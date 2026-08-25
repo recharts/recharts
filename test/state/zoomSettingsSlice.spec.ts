@@ -12,6 +12,7 @@ const initialState: ZoomSettingsState = {
   limits: { minZoom: 1, maxZoom: 25 },
   axis: 'xy',
   keyboardShortcuts: null,
+  controlledViewport: null,
 };
 
 describe('zoomSettingsSlice', () => {

@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { useAppDispatch, useAppSelector, useAppStateReader } from '../../state/hooks';
 import { selectIsZoomSupported, selectZoom } from '../../state/selectors/zoomSelectors';
 import { setZoom, ZoomAxis, ZoomState } from '../../state/zoomSlice';
-import { setZoomAxis, setZoomLimits } from '../../state/zoomSettingsSlice';
+import { setControlledZoomViewport, setZoomAxis, setZoomLimits } from '../../state/zoomSettingsSlice';
 import { useIsPanorama } from '../../context/PanoramaContext';
 import { FULL_VIEWPORT, viewportsEqual, ZoomViewport } from '../../util/zoom/viewport';
 import {
@@ -58,6 +58,23 @@ function MainChartZoomStateSync(props: ZoomStateSyncProps): null {
     dispatch(setZoomLimits({ minZoom, maxZoom }));
     dispatch(setZoomAxis(axis));
   }, [dispatch, axis, minZoom, maxZoom]);
+
+  const controlledViewport = viewport == null ? null : zoomStateFromViewport(viewport);
+  useLayoutEffect(() => {
+    dispatch(setControlledZoomViewport(controlledViewport));
+  }, [
+    dispatch,
+    controlledViewport?.x.start,
+    controlledViewport?.x.end,
+    controlledViewport?.y.start,
+    controlledViewport?.y.end,
+  ]);
+  useLayoutEffect(
+    () => () => {
+      dispatch(setControlledZoomViewport(null));
+    },
+    [dispatch],
+  );
 
   // 1. Initial (uncontrolled) viewport, applied once.
   const didApplyInitial = useRef(false);
