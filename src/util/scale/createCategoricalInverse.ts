@@ -40,6 +40,8 @@ export function createCategoricalInverse(
     return undefined;
   }
   const domain = allDataPointsOnAxis ?? scale.domain();
+  // Banded scales return the start of each band, but chart categories are centered in it.
+  const offset = (scale.bandwidth?.() ?? 0) / 2;
   const range = scale.range();
 
   if (domain.length === 0 || range.length < 2) {
@@ -56,7 +58,7 @@ export function createCategoricalInverse(
     // @ts-expect-error we're attempting to scale unknown without having guarantee that it is a Domain type
     const pixel = scale(value);
     if (isWellBehavedNumber(pixel)) {
-      placedValues.push({ value, pixel });
+      placedValues.push({ value, pixel: pixel + offset });
     }
   });
   placedValues.sort((a, b) => a.pixel - b.pixel);
