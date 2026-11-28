@@ -15,12 +15,18 @@ module.exports = {
       '@babel/preset-env',
       {
         modules: false,
+        /*
+         * Pinned to a Baseline year rather than "widely available" so the build output does not
+         * change whenever the browserslist database updates. These browsers support object
+         * rest/spread and class fields natively, so Babel inlines no helpers into the output.
+         */
         targets: {
-          browsers: 'supports es6-module',
+          browsers: 'baseline 2022',
         },
       },
     ],
-    '@babel/preset-react',
+    // Compile JSX spread props to native object spread instead of an inlined `_extends` helper.
+    ['@babel/preset-react', { useSpread: true }],
     '@babel/preset-typescript',
   ],
   env: {
