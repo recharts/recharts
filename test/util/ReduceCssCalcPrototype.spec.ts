@@ -126,6 +126,38 @@ describe('reduceCSSCalc', () => {
     });
   });
 
+  // CSS numbers may omit the integer part: https://www.w3.org/TR/css-syntax-3/#number-token-diagram
+  it.each([
+    ['calc(.5em)', '.5em'],
+    ['calc(.5em + 1em)', '1.5em'],
+    ['calc(1em + .5em)', '1.5em'],
+    ['calc(1em - .5em)', '0.5em'],
+    ['calc(.5em - .25em)', '0.25em'],
+    ['calc(-.5em + 1em)', '0.5em'],
+    ['calc(1em - -.5em)', '1.5em'],
+    ['calc(.5 * 4px)', '2px'],
+    ['calc(4px * .5)', '2px'],
+    ['calc(2 * -.5em)', '-1em'],
+    ['calc(.5em / 2)', '0.25em'],
+    ['calc(1px / .5)', '2px'],
+    ['calc(0 * -1em + (.5em / 2))', '0.25em'],
+    ['calc(1 * -.5em)', '-0.5em'],
+    // numbers with an integer part keep working as before
+    ['calc(0.5em + 1em)', '1.5em'],
+    ['calc(1em - 0.5em)', '0.5em'],
+    ['calc(10.5px + 0.5px)', '11px'],
+  ])('should accept numbers with a leading dot: %s -> %s', (input, expected) => {
+    expect(reduceCSSCalc(input)).toEqual(expected);
+  });
+
+  it.each([
+    ['calc(.em + 1em)', ''],
+    ['calc(1em + .)', ''],
+    ['calc(1 * .)', ''],
+  ])('should not treat a lone dot as a number: %s -> %s', (input, expected) => {
+    expect(reduceCSSCalc(input)).toEqual(expected);
+  });
+
   // https://github.com/recharts/recharts/issues/7609
   it.each(['$&', '$`', "$'", '$1', '$$'])(
     'should terminate when the expression contains the replacement pattern %s',
@@ -138,6 +170,8 @@ describe('reduceCSSCalc', () => {
     () => `calc(${'9'.repeat(50000)}+)`,
     () => `calc(${'9'.repeat(50000)}*)`,
     () => `calc(${'9'.repeat(50000)}+@)`,
+    () => `calc(.${'9'.repeat(50000)}+)`,
+    () => `calc(${'.9'.repeat(25000)}*)`,
   ])('should resolve quickly for a pathological digit run followed by an operator (ReDoS guard)', getInput => {
     const input = getInput();
     const start = Date.now();
