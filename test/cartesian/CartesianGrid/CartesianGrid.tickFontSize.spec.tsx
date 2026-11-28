@@ -27,7 +27,7 @@ describe('CartesianGrid with a custom tick fontSize', () => {
     // A font size without a unit is invalid CSS, so it is ignored, like in a browser.
     // Batched measurements put the font on a container around the measured spans.
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function mock(this: Element) {
-      const container = this.parentElement?.closest('.recharts-measurement-container');
+      const container = this.parentElement?.closest('.recharts_measurement_container');
       const styled = this.id === 'recharts_measurement_span' ? this : container;
       if (!(styled instanceof HTMLElement)) {
         return getMockDomRect();

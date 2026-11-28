@@ -33,7 +33,10 @@ const SPAN_STYLE = {
   whiteSpace: 'pre',
 };
 const MEASUREMENT_SPAN_ID = 'recharts_measurement_span';
-const MEASUREMENT_CONTAINER_CLASS = 'recharts-measurement-container';
+const SPAN_CSS_TEXT =
+  'display:inline-block;padding:0;margin:0;border:none;' +
+  'font:inherit;letter-spacing:inherit;text-transform:inherit;white-space:inherit';
+const MEASUREMENT_CONTAINER_CLASS = 'recharts_measurement_container';
 
 /**
  * The style properties that text measurement takes into account; they are also the cache key.
@@ -122,11 +125,13 @@ export const getStringSize = (text: string | number, style: CSSProperties = {}):
  *
  * @param texts - The texts to measure
  * @param style - The font of every text. Only these properties are inherited by the spans.
+ * @param measureElement - Reads the size of a rendered span. Tests pass a fake, because jsdom has no layout.
  * @returns The sizes, in the same order as `texts`
  */
 export const getStringSizes = (
   texts: ReadonlyArray<string | number | null | undefined>,
   style: TextMeasurementStyle = {},
+  measureElement: (element: Element) => Size = element => element.getBoundingClientRect(),
 ): ReadonlyArray<Size> => {
   const sizes: Array<Size> = texts.map(() => ({ width: 0, height: 0 }));
   if (Global.isSsr) {
@@ -165,7 +170,8 @@ export const getStringSizes = (
     const parent = container;
     const measured = Array.from(misses.entries(), ([cacheKey, { text, indexes }]) => {
       const span = document.createElement('span');
-      span.style.cssText = 'display:inline-block;padding:0;margin:0;border:none';
+      // Inherit the font explicitly, so stylesheet rules such as `span { font-size: 10px }` cannot override it.
+      span.style.cssText = SPAN_CSS_TEXT;
       span.textContent = `${text}`;
       parent.appendChild(span);
       return { cacheKey, indexes, span };
@@ -174,8 +180,8 @@ export const getStringSizes = (
 
     // Read every size before touching the DOM again, so the browser lays out only once.
     measured.forEach(({ cacheKey, indexes, span }) => {
-      const rect = span.getBoundingClientRect();
-      const size = { width: rect.width, height: rect.height };
+      const { width, height } = measureElement(span);
+      const size = { width, height };
       indexes.forEach(index => {
         sizes[index] = size;
       });

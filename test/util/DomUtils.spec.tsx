@@ -8,7 +8,7 @@ import {
   configureTextMeasurement,
   getTextMeasurementConfig,
 } from '../../src/util/DOMUtils';
-import { getMockDomRect, mockGetBoundingClientRect } from '../helper/mockGetBoundingClientRect';
+import { mockGetBoundingClientRect } from '../helper/mockGetBoundingClientRect';
 
 describe('DOMUtils', () => {
   beforeEach(() => {
@@ -115,15 +115,18 @@ describe('DOMUtils', () => {
   });
 
   describe('getStringSizes', () => {
+    // jsdom has no layout: make the width follow the text, so the sizes can be told apart.
+    const measureElement = vi.fn((element: Element) => ({
+      width: (element.textContent ?? '').length * 10,
+      height: 17,
+    }));
+
     beforeEach(() => {
-      // jsdom has no layout: make the width follow the text, so the sizes can be told apart.
-      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function mock(this: Element) {
-        return getMockDomRect({ width: (this.textContent ?? '').length * 10, height: 17 });
-      });
+      measureElement.mockClear();
     });
 
     test('returns the sizes in the same order as the texts, and 0 for missing texts', () => {
-      expect(getStringSizes(['a', 'abc', null, 12, undefined])).toEqual([
+      expect(getStringSizes(['a', 'abc', null, 12, undefined], {}, measureElement)).toEqual([
         { width: 10, height: 17 },
         { width: 30, height: 17 },
         { width: 0, height: 0 },
@@ -134,38 +137,56 @@ describe('DOMUtils', () => {
 
     test('measures every distinct uncached text once, and removes its spans afterwards', () => {
       getStringSize('cached');
-      const spy = vi.mocked(Element.prototype.getBoundingClientRect);
-      spy.mockClear();
 
-      getStringSizes(['cached', 'x', 'y', 'x']);
+      getStringSizes(['cached', 'x', 'y', 'x'], {}, measureElement);
 
-      expect(spy).toHaveBeenCalledTimes(2);
-      expect(document.querySelectorAll('.recharts-measurement-container')).toHaveLength(0);
+      expect(measureElement).toHaveBeenCalledTimes(2);
+      expect(document.querySelectorAll('.recharts_measurement_container')).toHaveLength(0);
     });
 
     test('fills the cache that getStringSize reads', () => {
-      getStringSizes(['shared'], { fontSize: '14px' });
+      getStringSizes(['shared'], { fontSize: '14px' }, measureElement);
 
       expect(getStringCacheStats().size).toBe(1);
       expect(getStringSize('shared', { fontSize: '14px' })).toEqual({ width: 60, height: 17 });
     });
 
     test('measures each span in the document, inheriting the given style from its container', () => {
-      const seen: Array<{ text: string | null; fontSize?: string; letterSpacing?: string; isConnected: boolean }> = [];
-      vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function mock(this: Element) {
-        const container = this.parentElement;
-        seen.push({
-          text: this.textContent,
-          fontSize: container?.style.fontSize,
-          letterSpacing: container?.style.letterSpacing,
-          isConnected: this.isConnected,
-        });
-        return getMockDomRect();
+      const seen: Array<{
+        text: string | null;
+        font: string;
+        letterSpacing: string;
+        containerFontSize?: string;
+        containerLetterSpacing?: string;
+        isConnected: boolean;
+      }> = [];
+      measureElement.mockImplementation((element: Element) => {
+        if (element instanceof HTMLElement) {
+          seen.push({
+            text: element.textContent,
+            // Inherited explicitly, so a stylesheet rule such as `span { font-size: 10px }` cannot override it.
+            font: element.style.font,
+            letterSpacing: element.style.letterSpacing,
+            containerFontSize: element.parentElement?.style.fontSize,
+            containerLetterSpacing: element.parentElement?.style.letterSpacing,
+            isConnected: element.isConnected,
+          });
+        }
+        return { width: 0, height: 0 };
       });
 
-      getStringSizes(['styled'], { fontSize: '14px', letterSpacing: '2px' });
+      getStringSizes(['styled'], { fontSize: '14px', letterSpacing: '2px' }, measureElement);
 
-      expect(seen).toEqual([{ text: 'styled', fontSize: '14px', letterSpacing: '2px', isConnected: true }]);
+      expect(seen).toEqual([
+        {
+          text: 'styled',
+          font: 'inherit',
+          letterSpacing: 'inherit',
+          containerFontSize: '14px',
+          containerLetterSpacing: '2px',
+          isConnected: true,
+        },
+      ]);
     });
   });
 
