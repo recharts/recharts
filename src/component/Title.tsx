@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { clsx } from 'clsx';
+import { clsx } from '../util/clsx';
 import { useId } from '../util/useId';
 import { Label } from './Label';
 import { useIsPanorama } from '../context/PanoramaContext';
