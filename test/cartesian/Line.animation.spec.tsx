@@ -7,6 +7,7 @@ import { PageData } from '../_data';
 import { mockGetTotalLength, restoreMockGetTotalLength } from '../helper/mockGetTotalLength';
 import { ExpectedLabel, expectLabels } from '../helper/expectLabel';
 import { mockGetBoundingClientRect, mockSequenceOfGetBoundingClientRect } from '../helper/mockGetBoundingClientRect';
+import { mockHTMLElementProperty } from '../helper/mockHTMLElementProperty';
 import { expectDots } from '../helper/expectDots';
 import { expectLines } from '../helper/expectLine';
 import { MockAnimationManager } from '../animation/MockProgressAnimationManager';
@@ -514,7 +515,10 @@ describe('Line animation', () => {
       const { container, animationManager } = renderTestCase();
 
       act(() => {
-        resizeObserverCallback([{ contentRect: { width: 500, height: 400 } }] as ResizeObserverEntry[]);
+        // The chart reads its size from the DOM, the entry only tells it to measure again
+        mockHTMLElementProperty('clientWidth', 500);
+        mockHTMLElementProperty('clientHeight', 400);
+        resizeObserverCallback([] as ResizeObserverEntry[]);
         vi.runOnlyPendingTimers();
       });
 
@@ -569,7 +573,10 @@ describe('Line animation', () => {
       const { container, animationManager } = renderResponsiveComposed();
 
       act(() => {
-        resizeObserverCallback([{ contentRect: { width: 500, height: 400 } }] as ResizeObserverEntry[]);
+        // The chart reads its size from the DOM, the entry only tells it to measure again
+        mockHTMLElementProperty('clientWidth', 500);
+        mockHTMLElementProperty('clientHeight', 400);
+        resizeObserverCallback([] as ResizeObserverEntry[]);
         vi.runOnlyPendingTimers();
       });
 
@@ -860,6 +867,29 @@ describe('Line animation', () => {
         // dots should not change after the animation is completed
         await animationManager.completeAnimation();
         expectDots(container, finalDotPositions);
+      });
+    });
+
+    describe('when the initial animation ends with its final frame and onAnimationEnd in one render', () => {
+      it('should not mask the line again when the data changes', async () => {
+        const { container, animationManager } = renderTestCase();
+        await animationManager.setAnimationProgress(0.9);
+        expect(getLine(container)).toHaveAttribute('stroke-dasharray', '90px 100px');
+
+        // what the browser does: the final frame and the end of the animation in one batch
+        await animationManager.finishAnimationInOneFrame();
+        expect(getLine(container)).not.toHaveAttribute('stroke-dasharray');
+
+        const button = container.querySelector('button');
+        assertNotNull(button);
+        act(() => {
+          button.click();
+        });
+
+        // the line was fully drawn: the new animation must not draw it in again from 90px
+        expect(getLine(container)).not.toHaveAttribute('stroke-dasharray');
+        await animationManager.setAnimationProgress(0.5);
+        expect(getLine(container)).not.toHaveAttribute('stroke-dasharray');
       });
     });
 
