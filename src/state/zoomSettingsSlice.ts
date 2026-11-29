@@ -1,6 +1,6 @@
 import { createSlice, PayloadAction, Reducer } from '@reduxjs/toolkit';
 import { ZoomLimits } from '../util/zoom/zoomActions';
-import { ZoomAxis } from '../util/zoom/ZoomOptions';
+import { ZoomAxis } from './zoomSlice';
 
 /**
  * Chart-level zoom configuration shared across zoom consumers.

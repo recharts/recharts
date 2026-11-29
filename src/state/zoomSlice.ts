@@ -8,6 +8,11 @@ import { AxisViewport, clampViewport, FULL_VIEWPORT, viewportsEqual } from '../u
 export type ZoomDimension = 'x' | 'y';
 
 /**
+ * Which dimensions a zoom interaction acts on.
+ */
+export type ZoomAxis = ZoomDimension | 'xy';
+
+/**
  * Live zoom/pan state for a cartesian chart, expressed as a normalized {@link AxisViewport}
  * per dimension.
  *

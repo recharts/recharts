@@ -1,0 +1,277 @@
+import React from 'react';
+import { act, render } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { Line, LineChart, XAxis, YAxis } from '../../../src';
+import { useAppDispatch, useAppStateReader } from '../../../src/state/hooks';
+import { RechartsRootState } from '../../../src/state/store';
+import { setAxisViewport, ZoomAxis } from '../../../src/state/zoomSlice';
+import { setZoomLimits } from '../../../src/state/zoomSettingsSlice';
+import { useZoomApi, useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
+import { installWheelGesture, WheelGestureConfig } from '../../../src/chart/zoom/wheelGesture';
+import { SelectionRect, ZOOM_SCROLLBAR_ATTR, ZoomGestureApi } from '../../../src/chart/zoom/ZoomGestureApi';
+import { assertNotNull } from '../../helper/assertNotNull';
+
+const data = [
+  { name: 'A', value: 10 },
+  { name: 'B', value: 20 },
+  { name: 'C', value: 30 },
+  { name: 'D', value: 40 },
+];
+
+const noopSelection = (_rect: SelectionRect | null): void => {};
+
+type Captured = {
+  apis: Array<ZoomGestureApi | null>;
+  readState: () => RechartsRootState | undefined;
+  dispatch: ReturnType<typeof useAppDispatch>;
+};
+
+function Probe({ captured }: { captured: Captured }): null {
+  captured.apis.push(useZoomApi(noopSelection));
+  captured.readState = useAppStateReader();
+  captured.dispatch = useAppDispatch();
+  return null;
+}
+
+function WheelGesture({ axis }: { axis: ZoomAxis }): null {
+  const config: WheelGestureConfig = { axis, regions: ['plot'], step: 2, panStep: 0.001 };
+  useZoomGesture(installWheelGesture, config);
+  return null;
+}
+
+function Chart({
+  captured,
+  reversed = false,
+  children,
+}: {
+  captured: Captured;
+  reversed?: boolean;
+  children?: React.ReactNode;
+}) {
+  return (
+    <LineChart width={320} height={240} data={data}>
+      <XAxis dataKey="name" reversed={reversed} />
+      <YAxis />
+      <Line dataKey="value" isAnimationActive={false} />
+      <Probe captured={captured} />
+      {children}
+    </LineChart>
+  );
+}
+
+describe('useZoomApi', () => {
+  let captured: Captured;
+
+  const api = (): ZoomGestureApi => {
+    const latest = captured.apis[captured.apis.length - 1];
+    assertNotNull(latest);
+    return latest;
+  };
+  const zoom = () => captured.readState()?.zoom;
+  const plot = () => {
+    const offset = api().getOffset();
+    assertNotNull(offset);
+    return offset;
+  };
+
+  beforeEach(() => {
+    captured = { apis: [], readState: () => undefined, dispatch: a => a };
+  });
+
+  it('keeps the same api object while the chart zooms', () => {
+    render(<Chart captured={captured} />);
+    const first = api();
+    act(() => first.zoomBy('x', 2, 0.5));
+
+    expect(zoom()?.x).toEqual({ startRatio: 0.25, endRatio: 0.75 });
+    expect(new Set(captured.apis.filter(Boolean)).size).toBe(1);
+  });
+
+  it('sees its own previous change within the same event', () => {
+    render(<Chart captured={captured} />);
+    act(() => {
+      api().zoomBy('x', 2, 0.5);
+      api().panBy('x', 0.5);
+    });
+
+    expect(zoom()?.x).toEqual({ startRatio: 0.5, endRatio: 1 });
+  });
+
+  it('clamps zooming to the default limits', () => {
+    render(<Chart captured={captured} />);
+    act(() => api().zoomBy('x', 1000, 0));
+
+    expect(zoom()?.x.endRatio).toBeCloseTo(1 / 25);
+  });
+
+  it('clamps zooming to the limits registered on the chart', () => {
+    render(<Chart captured={captured} />);
+    act(() => {
+      captured.dispatch(setZoomLimits({ minZoom: 1, maxZoom: 2 }));
+    });
+    act(() => api().zoomBy('x', 10, 0));
+
+    expect(zoom()?.x).toEqual({ startRatio: 0, endRatio: 0.5 });
+  });
+
+  describe('panBy works in screen directions', () => {
+    it('moves a normal x axis toward its end for a positive delta', () => {
+      render(<Chart captured={captured} />);
+      act(() => {
+        captured.dispatch(setAxisViewport({ dimension: 'x', viewport: { startRatio: 0.25, endRatio: 0.5 } }));
+      });
+      act(() => api().panBy('x', 1));
+
+      expect(zoom()?.x).toEqual({ startRatio: 0.5, endRatio: 0.75 });
+    });
+
+    it('moves a reversed x axis toward its start for a positive delta', () => {
+      render(<Chart captured={captured} reversed />);
+      act(() => {
+        captured.dispatch(setAxisViewport({ dimension: 'x', viewport: { startRatio: 0.25, endRatio: 0.5 } }));
+      });
+      act(() => api().panBy('x', 1));
+
+      expect(zoom()?.x).toEqual({ startRatio: 0, endRatio: 0.25 });
+    });
+
+    it('moves a value y axis toward lower values (the screen bottom) for a positive delta', () => {
+      render(<Chart captured={captured} />);
+      act(() => {
+        captured.dispatch(setAxisViewport({ dimension: 'y', viewport: { startRatio: 0.5, endRatio: 0.75 } }));
+      });
+      act(() => api().panBy('y', 1));
+
+      expect(zoom()?.y).toEqual({ startRatio: 0.25, endRatio: 0.5 });
+    });
+  });
+
+  describe('plotFractions', () => {
+    it('measures x from the left and y from the bottom of the plot', () => {
+      render(<Chart captured={captured} />);
+      const { left, top, width, height } = plot();
+
+      expect(api().plotFractions(left + width / 4, top)).toEqual({ x: 0.25, y: 1 });
+      expect(api().plotFractions(left, top + height)).toEqual({ x: 0, y: 0 });
+    });
+
+    it('measures a reversed x axis from the right', () => {
+      render(<Chart captured={captured} reversed />);
+      const { left, top, width } = plot();
+
+      expect(api().plotFractions(left + width / 4, top)?.x).toBe(0.75);
+    });
+  });
+
+  describe('pointerRegion', () => {
+    it('tells the plot from the outside', () => {
+      const { container } = render(<Chart captured={captured} />);
+      const { left, top, width, height } = plot();
+      const surface = container.querySelector('.recharts-surface');
+
+      expect(api().pointerRegion(left + width / 2, top + height / 2, surface)).toBe('plot');
+      expect(api().pointerRegion(left - 1, top + height / 2, surface)).toBe('outside');
+    });
+
+    it('recognizes the axis bands from the event target', () => {
+      const { container } = render(<Chart captured={captured} />);
+
+      expect(api().pointerRegion(0, 0, container.querySelector('.recharts-xAxis line'))).toBe('xAxis');
+      expect(api().pointerRegion(0, 0, container.querySelector('.recharts-yAxis line'))).toBe('yAxis');
+    });
+
+    it('recognizes a zoom scrollbar from the event target', () => {
+      render(<Chart captured={captured} />);
+      const scrollbar = document.createElement('div');
+      scrollbar.setAttribute(ZOOM_SCROLLBAR_ATTR, 'y');
+
+      expect(api().pointerRegion(0, 0, scrollbar)).toBe('yScrollbar');
+    });
+  });
+
+  it('turns a selection into a viewport without applying it', () => {
+    render(<Chart captured={captured} />);
+
+    expect(api().selectionToViewport('x', 0.6, 0.2)).toEqual({ startRatio: 0.2, endRatio: 0.6 });
+    expect(zoom()?.x).toEqual({ startRatio: 0, endRatio: 1 });
+  });
+
+  it('resets only the given dimensions', () => {
+    render(<Chart captured={captured} />);
+    act(() => {
+      api().zoomBy('x', 2, 0.5);
+      api().zoomBy('y', 2, 0.5);
+    });
+    act(() => api().reset('x'));
+
+    expect(zoom()?.x).toEqual({ startRatio: 0, endRatio: 1 });
+    expect(zoom()?.y).toEqual({ startRatio: 0.25, endRatio: 0.75 });
+  });
+});
+
+describe('useZoomGesture', () => {
+  let captured: Captured;
+
+  beforeEach(() => {
+    captured = { apis: [], readState: () => undefined, dispatch: a => a };
+  });
+
+  const wheelOverPlot = (container: HTMLElement) => {
+    const offset = captured.apis[captured.apis.length - 1]?.getOffset();
+    assertNotNull(offset);
+    const surface = container.querySelector('.recharts-surface');
+    assertNotNull(surface);
+    act(() => {
+      surface.dispatchEvent(
+        new WheelEvent('wheel', {
+          bubbles: true,
+          cancelable: true,
+          deltaY: -100,
+          clientX: offset.left + offset.width / 2,
+          clientY: offset.top + offset.height / 2,
+        }),
+      );
+    });
+  };
+
+  it('installs the gesture on the chart', () => {
+    const { container } = render(
+      <Chart captured={captured}>
+        <WheelGesture axis="x" />
+      </Chart>,
+    );
+    wheelOverPlot(container);
+
+    expect(captured.readState()?.zoom.x).toEqual({ startRatio: 0.25, endRatio: 0.75 });
+    expect(captured.readState()?.zoom.y).toEqual({ startRatio: 0, endRatio: 1 });
+  });
+
+  it('uses the latest config without re-installing', () => {
+    const { container, rerender } = render(
+      <Chart captured={captured}>
+        <WheelGesture axis="x" />
+      </Chart>,
+    );
+    rerender(
+      <Chart captured={captured}>
+        <WheelGesture axis="y" />
+      </Chart>,
+    );
+    wheelOverPlot(container);
+
+    expect(captured.readState()?.zoom.x).toEqual({ startRatio: 0, endRatio: 1 });
+    expect(captured.readState()?.zoom.y).toEqual({ startRatio: 0.25, endRatio: 0.75 });
+  });
+
+  it('removes the gesture on unmount', () => {
+    const { container, rerender } = render(
+      <Chart captured={captured}>
+        <WheelGesture axis="x" />
+      </Chart>,
+    );
+    rerender(<Chart captured={captured} />);
+    wheelOverPlot(container);
+
+    expect(captured.readState()?.zoom.x).toEqual({ startRatio: 0, endRatio: 1 });
+  });
+});
