@@ -1,32 +1,32 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1026256,
-    "totalSizeLabel": "1002.20 KB",
+    "totalSize": 1026477,
+    "totalSizeLabel": "1002.42 KB",
     "moduleCount": 389,
-    "generatedAt": "2026-11-28T21:11:26.208Z",
+    "generatedAt": "2026-11-29T11:13:31.786Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1677213,
+        "bytes": 1677435,
         "humanReadableSize": "1.60 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1029187,
-        "humanReadableSize": "1005.07 KB",
+        "bytes": 1029408,
+        "humanReadableSize": "1005.28 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 329230,
-        "humanReadableSize": "321.51 KB",
+        "bytes": 329272,
+        "humanReadableSize": "321.55 KB",
         "reductionFromBaselinePercent": 68.01
       },
       {
         "stage": "minified+gzip",
-        "bytes": 108214,
+        "bytes": 108221,
         "humanReadableSize": "105.68 KB",
         "reductionFromBaselinePercent": 89.49
       }
@@ -34,12 +34,12 @@
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1026256,
+      "value": 1026477,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 616190,
+          "value": 616411,
           "children": [
             {
               "name": "state",
@@ -452,7 +452,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 126083,
+              "value": 126304,
               "children": [
                 {
                   "name": "scale",
@@ -531,6 +531,11 @@
                   "value": 5637
                 },
                 {
+                  "name": "ReduceCSSCalc.ts",
+                  "fullPath": "src/util/ReduceCSSCalc.ts",
+                  "value": 5366
+                },
+                {
                   "name": "propsAreEqual.ts",
                   "fullPath": "src/util/propsAreEqual.ts",
                   "value": 5237
@@ -539,11 +544,6 @@
                   "name": "DataUtils.ts",
                   "fullPath": "src/util/DataUtils.ts",
                   "value": 5220
-                },
-                {
-                  "name": "ReduceCSSCalc.ts",
-                  "fullPath": "src/util/ReduceCSSCalc.ts",
-                  "value": 5145
                 },
                 {
                   "name": "resolveDefaultProps.tsx",
@@ -2672,32 +2672,32 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1026256,
-    "totalSizeLabel": "1002.20 KB",
+    "totalSize": 1026477,
+    "totalSizeLabel": "1002.42 KB",
     "moduleCount": 389,
-    "generatedAt": "2026-11-28T21:11:28.525Z",
+    "generatedAt": "2026-11-29T11:13:29.808Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1677213,
+        "bytes": 1677435,
         "humanReadableSize": "1.60 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1029187,
-        "humanReadableSize": "1005.07 KB",
+        "bytes": 1029408,
+        "humanReadableSize": "1005.28 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 329230,
-        "humanReadableSize": "321.51 KB",
+        "bytes": 329272,
+        "humanReadableSize": "321.55 KB",
         "reductionFromBaselinePercent": 68.01
       },
       {
         "stage": "minified+gzip",
-        "bytes": 108214,
+        "bytes": 108221,
         "humanReadableSize": "105.68 KB",
         "reductionFromBaselinePercent": 89.49
       }
@@ -2705,12 +2705,12 @@
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1026256,
+      "value": 1026477,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 616190,
+          "value": 616411,
           "children": [
             {
               "name": "state",
@@ -3123,7 +3123,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 126083,
+              "value": 126304,
               "children": [
                 {
                   "name": "scale",
@@ -3202,6 +3202,11 @@
                   "value": 5637
                 },
                 {
+                  "name": "ReduceCSSCalc.ts",
+                  "fullPath": "src/util/ReduceCSSCalc.ts",
+                  "value": 5366
+                },
+                {
                   "name": "propsAreEqual.ts",
                   "fullPath": "src/util/propsAreEqual.ts",
                   "value": 5237
@@ -3210,11 +3215,6 @@
                   "name": "DataUtils.ts",
                   "fullPath": "src/util/DataUtils.ts",
                   "value": 5220
-                },
-                {
-                  "name": "ReduceCSSCalc.ts",
-                  "fullPath": "src/util/ReduceCSSCalc.ts",
-                  "value": 5145
                 },
                 {
                   "name": "resolveDefaultProps.tsx",
