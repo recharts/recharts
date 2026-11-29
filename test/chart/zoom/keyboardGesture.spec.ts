@@ -1,0 +1,170 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { installKeyboardGesture, KeyboardGestureConfig } from '../../../src/chart/zoom/keyboardGesture';
+import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi } from './zoomGestureTestHelpers';
+
+const STEP = 1.15;
+const PAN_STEP = 0.25;
+
+const defaultConfig: KeyboardGestureConfig = { axis: 'xy', step: STEP, panStep: PAN_STEP };
+
+describe('installKeyboardGesture', () => {
+  let api: MockZoomApi, uninstall: () => void;
+
+  const install = (config: Partial<KeyboardGestureConfig> = {}): void => {
+    uninstall = installKeyboardGesture(api, () => ({ ...defaultConfig, ...config }));
+  };
+
+  const press = (key: string, init: KeyboardEventInit = {}, target: Element = api.element): KeyboardEvent => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+    target.dispatchEvent(event);
+    return event;
+  };
+
+  beforeEach(() => {
+    api = createMockZoomApi();
+  });
+
+  afterEach(() => {
+    uninstall?.();
+    cleanupMockZoomApi(api);
+  });
+
+  describe('zoom', () => {
+    it.each(['+', '='])('zooms in around the middle of the plot on %s', key => {
+      install();
+      const event = press(key);
+
+      expect(api.zoomBy).toHaveBeenCalledWith('x', STEP, 0.5);
+      expect(api.zoomBy).toHaveBeenCalledWith('y', STEP, 0.5);
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it.each(['-', '_'])('zooms out on %s', key => {
+      install();
+      press(key);
+
+      expect(api.zoomBy).toHaveBeenCalledWith('x', 1 / STEP, 0.5);
+      expect(api.zoomBy).toHaveBeenCalledWith('y', 1 / STEP, 0.5);
+    });
+
+    it('zooms only the configured dimension', () => {
+      install({ axis: 'x' });
+      press('+');
+
+      expect(api.zoomBy).toHaveBeenCalledWith('x', STEP, 0.5);
+      expect(api.zoomBy).not.toHaveBeenCalledWith('y', expect.anything(), expect.anything());
+    });
+
+    it.each([{ ctrlKey: true }, { metaKey: true }])('leaves browser zoom shortcuts alone (%o)', modifier => {
+      install();
+      const event = press('+', modifier);
+
+      expect(api.zoomBy).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+    });
+  });
+
+  describe('reset', () => {
+    it('resets the configured dimensions on 0', () => {
+      install({ axis: 'y' });
+      const event = press('0');
+
+      expect(api.reset).toHaveBeenCalledWith('y');
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('leaves Escape alone', () => {
+      install();
+      const event = press('Escape');
+
+      expect(api.reset).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('leaves Ctrl + 0 to the browser', () => {
+      install();
+      press('0', { ctrlKey: true });
+
+      expect(api.reset).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('pan', () => {
+    it.each([
+      ['ArrowLeft', 'x', -PAN_STEP],
+      ['ArrowRight', 'x', PAN_STEP],
+      ['ArrowUp', 'y', -PAN_STEP],
+      ['ArrowDown', 'y', PAN_STEP],
+    ] as const)('pans in the screen direction of Shift + %s', (key, dimension, delta) => {
+      install();
+      const event = press(key, { shiftKey: true });
+
+      expect(api.panBy).toHaveBeenCalledWith(dimension, delta);
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('leaves plain arrows to the accessibility layer', () => {
+      install();
+      const event = press('ArrowRight');
+
+      expect(api.panBy).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it.each([{ altKey: true }, { ctrlKey: true }, { metaKey: true }])(
+      'leaves Shift + arrow with another modifier alone (%o)',
+      modifier => {
+        install();
+        press('ArrowLeft', { shiftKey: true, ...modifier });
+
+        expect(api.panBy).not.toHaveBeenCalled();
+      },
+    );
+
+    it('does not pan a dimension that is not configured, and leaves the key alone', () => {
+      install({ axis: 'x' });
+      const event = press('ArrowUp', { shiftKey: true });
+
+      expect(api.panBy).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+    });
+  });
+
+  describe('opt-outs', () => {
+    it('ignores keys from interactive targets', () => {
+      const input = document.createElement('input');
+      api.element.appendChild(input);
+      install();
+      press('+', {}, input);
+
+      expect(api.zoomBy).not.toHaveBeenCalled();
+    });
+
+    it('ignores a key another listener already handled', () => {
+      const child = document.createElement('div');
+      api.element.appendChild(child);
+      child.addEventListener('keydown', event => event.preventDefault());
+      install();
+      press('+', {}, child);
+
+      expect(api.zoomBy).not.toHaveBeenCalled();
+    });
+
+    it('ignores other keys', () => {
+      install();
+      const event = press('a');
+
+      expect(api.zoomBy).not.toHaveBeenCalled();
+      expect(api.panBy).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('stops handling keys after cleanup', () => {
+      install();
+      uninstall();
+      press('+');
+
+      expect(api.zoomBy).not.toHaveBeenCalled();
+    });
+  });
+});

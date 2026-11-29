@@ -334,7 +334,10 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
         //
         // With Alt, Ctrl or Meta held the key is a browser or OS shortcut (Alt+ArrowLeft goes back,
         // Cmd+ArrowLeft too on macOS), so leave it alone entirely: no preventDefault and no tooltip move.
-        if (e.altKey || e.ctrlKey || e.metaKey) {
+        //
+        // A key whose default is already prevented was handled by a listener closer to the target,
+        // such as the zoom keyboard gesture panning on Shift + arrow, so it is not a tooltip move.
+        if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) {
           return;
         }
         if (
