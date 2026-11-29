@@ -38,7 +38,7 @@ export const SelectionOverData = () => (
   </ComposedChart>
 );
 
-const selectX: PointerGestureConfig = { axis: 'x', action: 'select', modifier: 'none' };
+const selectX: PointerGestureConfig = { axis: 'x', action: 'select', modifier: 'none', regions: ['plot'] };
 
 function DragSelection() {
   const selection = useZoomGesture(installPointerGesture, selectX);
