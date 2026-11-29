@@ -44,8 +44,14 @@ function renderChart() {
   return { container, surface, zoom: () => readState()?.zoom };
 }
 
+function cursorPath(container: Element): string | null {
+  const cursor = container.querySelector('.recharts-tooltip-cursor');
+  assertNotNull(cursor);
+  return cursor.getAttribute('d');
+}
+
 describe('keyboard gesture in a chart', () => {
-  it('pans on Shift + arrow without also moving the keyboard tooltip', () => {
+  it('pans on Shift + arrow without also stepping the keyboard tooltip', () => {
     const { container, surface, zoom } = renderChart();
     act(() => surface.focus());
     expectTooltipPayload(container, 'A', ['value : 10']);
@@ -55,7 +61,8 @@ describe('keyboard gesture in a chart', () => {
 
     fireEvent.keyDown(surface, { key: 'ArrowRight', shiftKey: true });
     expect(zoom()?.x).toEqual({ startRatio: 0.5, endRatio: 1 });
-    expectTooltipPayload(container, 'A', ['value : 10']);
+    // C is still in view after the pan, so the tooltip stays on it instead of stepping to D
+    expectTooltipPayload(container, 'C', ['value : 30']);
   });
 
   it('leaves plain arrows to the accessibility layer', () => {
@@ -65,6 +72,59 @@ describe('keyboard gesture in a chart', () => {
 
     fireEvent.keyDown(surface, { key: 'ArrowRight' });
     expect(zoom()?.x).toEqual({ startRatio: 0.25, endRatio: 0.75 });
+    expectTooltipPayload(container, 'C', ['value : 30']);
+  });
+});
+
+describe('keyboard tooltip while zoomed', () => {
+  it('moves to the nearest visible point when a zoom hides its own', () => {
+    const { container, surface } = renderChart();
+    act(() => surface.focus());
+    expectTooltipPayload(container, 'A', ['value : 10']);
+
+    fireEvent.keyDown(surface, { key: '+' });
+    expectTooltipPayload(container, 'B', ['value : 20']);
+  });
+
+  it('moves to the nearest visible point when a pan hides its own', () => {
+    const { container, surface } = renderChart();
+    act(() => surface.focus());
+    fireEvent.keyDown(surface, { key: '+' });
+    expectTooltipPayload(container, 'B', ['value : 20']);
+
+    fireEvent.keyDown(surface, { key: 'ArrowRight', shiftKey: true });
+    expectTooltipPayload(container, 'C', ['value : 30']);
+  });
+
+  it('follows the point it is on when the zoom moves it', () => {
+    const { container, surface } = renderChart();
+    act(() => surface.focus());
+    fireEvent.keyDown(surface, { key: '+' });
+    const before = cursorPath(container);
+
+    fireEvent.keyDown(surface, { key: '0' });
+    expectTooltipPayload(container, 'B', ['value : 20']);
+    expect(cursorPath(container)).not.toEqual(before);
+  });
+
+  it('does not step onto points outside the visible window', () => {
+    const { container, surface } = renderChart();
+    act(() => surface.focus());
+    fireEvent.keyDown(surface, { key: '+' });
+    expectTooltipPayload(container, 'B', ['value : 20']);
+
+    fireEvent.keyDown(surface, { key: 'ArrowLeft' });
+    expectTooltipPayload(container, 'B', ['value : 20']);
+    fireEvent.keyDown(surface, { key: 'ArrowRight' });
+    fireEvent.keyDown(surface, { key: 'ArrowRight' });
+    expectTooltipPayload(container, 'C', ['value : 30']);
+  });
+
+  it('starts on the first visible point when the chart is focused while zoomed', () => {
+    const { container, surface } = renderChart();
+    fireEvent.keyDown(surface, { key: '+' });
+    act(() => surface.focus());
+
     expectTooltipPayload(container, 'B', ['value : 20']);
   });
 });

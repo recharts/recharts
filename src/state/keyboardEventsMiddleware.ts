@@ -1,6 +1,7 @@
 import {
   AnyAction,
   createAction,
+  isAnyOf,
   createListenerMiddleware,
   ListenerEffectAPI,
   ListenerMiddlewareInstance,
@@ -17,6 +18,13 @@ import { selectCoordinateForDefaultIndex } from './selectors/selectors';
 import { selectChartDirection, selectTooltipAxisDataKey } from './selectors/axisSelectors';
 import { combineActiveTooltipIndex } from './selectors/combiners/combineActiveTooltipIndex';
 import { selectTooltipEventType } from './selectors/selectTooltipEventType';
+import { resetZoom, setAxisViewport, setZoom } from './zoomSlice';
+import {
+  findNearestVisibleIndex,
+  findNextVisibleIndex,
+  selectVisibleKeyboardCoordinate,
+  VisibleKeyboardIndex,
+} from './keyboardTooltipVisibility';
 
 export const keyDownAction = createAction<KeyboardEvent['key']>('keyDown');
 export const focusAction = createAction('focus');
@@ -102,7 +110,7 @@ keyboardEventsMiddleware.startListening({
         const direction = selectChartDirection(currentState);
         const directionMultiplier = direction === 'left-to-right' ? 1 : -1;
         const movement = key === 'ArrowRight' ? 1 : -1;
-        let nextIndex: number;
+        let next: VisibleKeyboardIndex | undefined;
         if (isOutsideDomain) {
           const axisDataKey = selectTooltipAxisDataKey(currentState);
           const domain = selectTooltipAxisDomain(currentState);
@@ -117,39 +125,39 @@ keyboardEventsMiddleware.startListening({
             coordinate: undefined,
           });
 
-          nextIndex = -1;
-          if (effectiveMovement > 0) {
-            for (let i = 0; i < displayedData.length; i++) {
-              if (combineActiveTooltipIndex(mkInteraction(i), displayedData, axisDataKey, domain) != null) {
-                nextIndex = i;
+          const start = effectiveMovement > 0 ? 0 : displayedData.length - 1;
+          for (let i = start; i >= 0 && i < displayedData.length; i += effectiveMovement) {
+            if (combineActiveTooltipIndex(mkInteraction(i), displayedData, axisDataKey, domain) != null) {
+              const coordinate = selectVisibleKeyboardCoordinate(currentState, tooltipEventType, i);
+              if (coordinate != null) {
+                next = { index: i, coordinate };
                 break;
               }
             }
-          } else {
-            for (let i = displayedData.length - 1; i >= 0; i--) {
-              if (combineActiveTooltipIndex(mkInteraction(i), displayedData, axisDataKey, domain) != null) {
-                nextIndex = i;
-                break;
-              }
-            }
-          }
-
-          if (nextIndex < 0) {
-            return;
           }
         } else {
-          nextIndex = currentIndex + movement * directionMultiplier;
           const dataLength = tooltipTicks?.length || displayedData.length;
-          if (dataLength === 0 || nextIndex >= dataLength || nextIndex < 0) {
-            return;
-          }
+          // Skip the points zoomed out of view. From a point that is itself out of view, go to the
+          // nearest visible one first.
+          next =
+            selectVisibleKeyboardCoordinate(currentState, tooltipEventType, currentIndex) == null
+              ? findNearestVisibleIndex(currentState, tooltipEventType, currentIndex, dataLength)
+              : findNextVisibleIndex(
+                  currentState,
+                  tooltipEventType,
+                  currentIndex,
+                  movement * directionMultiplier > 0 ? 1 : -1,
+                  dataLength,
+                );
         }
-        const coordinate = selectCoordinateForDefaultIndex(currentState, tooltipEventType, 'hover', String(nextIndex));
+        if (next == null) {
+          return;
+        }
         listenerApi.dispatch(
           setKeyboardInteraction({
             active: true,
-            activeIndex: nextIndex.toString(),
-            activeCoordinate: coordinate,
+            activeIndex: next.index.toString(),
+            activeCoordinate: next.coordinate,
           }),
         );
       } finally {
@@ -196,14 +204,15 @@ keyboardEventsMiddleware.startListening({
       return;
     }
     if (keyboardInteraction.index == null) {
-      const nextIndex = '0';
       const tooltipEventType = selectTooltipEventType(state, state.tooltip.settings.shared);
-      const coordinate = selectCoordinateForDefaultIndex(state, tooltipEventType, 'hover', String(nextIndex));
+      const dataLength = selectTooltipAxisTicks(state)?.length || selectTooltipDisplayedData(state).length;
+      // start at the first visible point; when nothing is visible, fall back to the first point
+      const first = findNearestVisibleIndex(state, tooltipEventType, 0, dataLength);
       listenerApi.dispatch(
         setKeyboardInteraction({
           active: true,
-          activeIndex: nextIndex,
-          activeCoordinate: coordinate,
+          activeIndex: String(first?.index ?? 0),
+          activeCoordinate: first?.coordinate ?? selectCoordinateForDefaultIndex(state, tooltipEventType, 'hover', '0'),
         }),
       );
     }
@@ -228,5 +237,42 @@ keyboardEventsMiddleware.startListening({
         }),
       );
     }
+  },
+});
+
+/**
+ * The keyboard tooltip stores its coordinate, so it would not follow a zoom or pan on its own, and
+ * its point could leave the visible window. Moves an active keyboard tooltip along with the zoom,
+ * to the nearest visible point when its own has left the view, and hides it when no point is visible.
+ */
+keyboardEventsMiddleware.startListening({
+  matcher: isAnyOf(setAxisViewport, setZoom, resetZoom),
+  effect: (_action, listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>) => {
+    const state: RechartsRootState = listenerApi.getState();
+    const accessibilityLayerIsActive = state.rootProps.accessibilityLayer !== false;
+    const { keyboardInteraction } = state.tooltip;
+    if (!accessibilityLayerIsActive || !keyboardInteraction.active || keyboardInteraction.index == null) {
+      return;
+    }
+    const currentIndex = Number(keyboardInteraction.index);
+    if (!Number.isInteger(currentIndex) || currentIndex < 0) {
+      return;
+    }
+    const tooltipEventType = selectTooltipEventType(state, state.tooltip.settings.shared);
+    const dataLength = selectTooltipAxisTicks(state)?.length || selectTooltipDisplayedData(state).length;
+    const nearest = findNearestVisibleIndex(state, tooltipEventType, currentIndex, dataLength);
+    listenerApi.dispatch(
+      nearest == null
+        ? setKeyboardInteraction({
+            active: false,
+            activeIndex: keyboardInteraction.index,
+            activeCoordinate: keyboardInteraction.coordinate,
+          })
+        : setKeyboardInteraction({
+            active: true,
+            activeIndex: String(nearest.index),
+            activeCoordinate: nearest.coordinate,
+          }),
+    );
   },
 });
