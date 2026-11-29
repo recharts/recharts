@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installDoubleClickGesture } from '../../../src/chart/zoom/doubleClickGesture';
+import { ZoomAxis } from '../../../src/state/zoomSlice';
 import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi } from './zoomGestureTestHelpers';
 
 const doubleClick = (target: Element, clientX = 50, clientY = 50): void => {
@@ -9,8 +10,8 @@ const doubleClick = (target: Element, clientX = 50, clientY = 50): void => {
 describe('installDoubleClickGesture', () => {
   let api: MockZoomApi, uninstall: () => void;
 
-  const install = (): void => {
-    uninstall = installDoubleClickGesture(api);
+  const install = (axis: ZoomAxis = 'xy'): void => {
+    uninstall = installDoubleClickGesture(api, () => ({ axis }));
   };
 
   beforeEach(() => {
@@ -27,7 +28,16 @@ describe('installDoubleClickGesture', () => {
     doubleClick(api.element, 25, 75);
 
     expect(api.reset).toHaveBeenCalledTimes(1);
+    expect(api.reset).toHaveBeenCalledWith('xy');
     expect(api.refreshPointer).toHaveBeenCalledWith(25, 75);
+  });
+
+  it('resets only the configured dimensions', () => {
+    install('x');
+    doubleClick(api.element);
+
+    expect(api.reset).toHaveBeenCalledTimes(1);
+    expect(api.reset).toHaveBeenCalledWith('x');
   });
 
   it.each(['xAxis', 'yAxis'] as const)('resets when double-clicking the %s band', region => {
@@ -40,14 +50,6 @@ describe('installDoubleClickGesture', () => {
 
   it('does nothing outside the chart', () => {
     api.pointerRegion.mockReturnValue('outside');
-    install();
-    doubleClick(api.element);
-
-    expect(api.reset).not.toHaveBeenCalled();
-  });
-
-  it('does nothing when doubleClickReset is off', () => {
-    api = createMockZoomApi({ doubleClickReset: false });
     install();
     doubleClick(api.element);
 
@@ -76,7 +78,7 @@ describe('installDoubleClickGesture', () => {
 
   it('leaves a scrollbar double-click to the scrollbar itself', () => {
     const scrollbar = document.createElement('div');
-    scrollbar.setAttribute('data-recharts-zoom-scrollbar', 'true');
+    scrollbar.setAttribute('data-recharts-zoom-scrollbar', 'x');
     api.element.appendChild(scrollbar);
     install();
     doubleClick(scrollbar);

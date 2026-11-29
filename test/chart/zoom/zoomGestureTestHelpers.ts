@@ -1,6 +1,5 @@
 import { Mock, vi } from 'vitest';
 import { PointerRegion, ZoomGestureApi } from '../../../src/chart/zoom/ZoomGestureApi';
-import { ResolvedZoomOptions, resolveZoomOptions } from '../../../src/util/zoom/ZoomOptions';
 
 /**
  * The mocked plot area spans this many client pixels from the client origin, so a client coordinate
@@ -22,16 +21,12 @@ const clampToPlot = (value: number): number => Math.min(Math.max(value, 0), PLOT
  * and whose geometry is a square plot at the client origin. `y` fractions are flipped to follow the
  * data direction, matching the real controller.
  */
-export function createMockZoomApi(overrides: Partial<ResolvedZoomOptions> = {}): MockZoomApi {
+export function createMockZoomApi(): MockZoomApi {
   const element = document.createElement('div');
   document.body.appendChild(element);
-  // Overrides are applied to the resolved options so specs can set the internal ones the
-  // composable components use (wheelRegions, pointerMode, onSelectRegion) as well as public ones.
-  const options: ResolvedZoomOptions = { ...resolveZoomOptions({}), ...overrides };
 
   return {
     element,
-    getOptions: vi.fn(() => options),
     getOffset: vi.fn(() => ({ left: 0, top: 0, width: PLOT_SIZE, height: PLOT_SIZE })),
     plotFractions: vi.fn((clientX: number, clientY: number) => ({
       x: clampToPlot(clientX) / PLOT_SIZE,
@@ -44,13 +39,10 @@ export function createMockZoomApi(overrides: Partial<ResolvedZoomOptions> = {}):
     pointerRegion: vi.fn((): PointerRegion => 'plot'),
     zoomBy: vi.fn(),
     panBy: vi.fn(),
-    panByPixels: vi.fn(),
-    getFlipped: vi.fn(() => ({ x: false, y: false })),
-    selectInto: vi.fn(),
-    previewSelection: vi.fn(() => ({ startRatio: 0.25, endRatio: 0.75 })),
+    selectionToViewport: vi.fn(() => ({ startRatio: 0.25, endRatio: 0.75 })),
+    setAxisViewport: vi.fn(),
     reset: vi.fn(),
     refreshPointer: vi.fn(),
-    refreshActivePointer: vi.fn(),
     setSelection: vi.fn(),
   };
 }

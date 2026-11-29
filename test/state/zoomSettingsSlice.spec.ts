@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { setZoomAxis, setZoomLimits, ZoomSettingsState, zoomSettingsReducer } from '../../src/state/zoomSettingsSlice';
-import { ZoomAxis } from '../../src/util/zoom/ZoomOptions';
+import { ZoomAxis } from '../../src/state/zoomSlice';
 
 const initialState: ZoomSettingsState = {
   limits: null,

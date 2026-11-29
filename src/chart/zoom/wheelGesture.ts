@@ -1,105 +1,81 @@
-import { isInteractiveZoomTarget, ZoomGestureInstaller } from './ZoomGestureApi';
+import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
+import { axisIncludes, isInteractiveZoomTarget, PointerRegion, ZoomGestureInstaller } from './ZoomGestureApi';
+
+export type WheelRegion = Exclude<PointerRegion, 'outside'>;
+
+export type WheelGestureConfig = {
+  /** Which dimensions the wheel may change. */
+  axis: ZoomAxis;
+  /** Where the wheel is handled. Elsewhere the page scrolls as usual. */
+  regions: ReadonlyArray<WheelRegion>;
+  /** Zoom factor per wheel notch; `1.15` zooms in by 15%. Must be greater than 1. */
+  step: number;
+  /** Fraction of the visible window panned per unit of wheel delta. */
+  panStep: number;
+};
+
+type WheelAction = { zoom: ReadonlyArray<ZoomDimension> } | { pan: ZoomDimension };
 
 /**
- * All wheel / trackpad behavior, which depends on where the pointer is and which modifiers are held:
- *
- * - over the plot: zoom (both enabled axes); Shift = pan horizontally; Ctrl/Cmd + Shift = pan vertically.
- * - over an axis band: zoom that axis; Shift = pan that axis.
- * - over a scrollbar band: pan that axis; Shift = zoom that axis.
- *
- * Calls `preventDefault` so the page does not scroll while interacting with the chart.
+ * What the wheel does in each region. Over the plot it zooms, and Shift pans (Ctrl/Cmd + Shift pans
+ * vertically). Over an axis band it zooms that axis, and Shift pans it. A scrollbar swaps the two:
+ * the wheel pans, and Shift zooms.
  */
-export const installWheelGesture: ZoomGestureInstaller = api => {
+function wheelAction(region: WheelRegion, shift: boolean, ctrl: boolean): WheelAction {
+  switch (region) {
+    case 'plot':
+      if (shift) {
+        return { pan: ctrl ? 'y' : 'x' };
+      }
+      return { zoom: ['x', 'y'] };
+    case 'xAxis':
+      return shift ? { pan: 'x' } : { zoom: ['x'] };
+    case 'yAxis':
+      return shift ? { pan: 'y' } : { zoom: ['y'] };
+    case 'xScrollbar':
+      return shift ? { zoom: ['x'] } : { pan: 'x' };
+    case 'yScrollbar':
+    default:
+      return shift ? { zoom: ['y'] } : { pan: 'y' };
+  }
+}
+
+/**
+ * Wheel / trackpad zoom and pan. Calls `preventDefault` where it acts, so the page does not scroll
+ * while the pointer is over a region the gesture handles.
+ */
+export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (api, getConfig) => {
   const onWheel = (event: WheelEvent) => {
-    const options = api.getOptions();
-    if (!options.wheel) {
-      return;
-    }
+    const { axis, regions, step, panStep } = getConfig();
     const region = api.pointerRegion(event.clientX, event.clientY, event.target);
-    if (region === 'outside') {
+    if (region === 'outside' || !regions.includes(region)) {
       return;
     }
-    // The dedicated ZoomScrollbar wheel installer deliberately owns its own scrollbar region. All
-    // other embedded controls and interaction islands keep their native wheel behavior.
-    const ownsScrollbarWheel =
-      (region === 'xScrollbar' || region === 'yScrollbar') && options.wheelRegions?.includes(region) === true;
-    if (isInteractiveZoomTarget(event.target) && !ownsScrollbarWheel) {
-      return;
-    }
-    // Composable components scope the wheel to specific regions so they don't double-count.
-    if (options.wheelRegions != null && !options.wheelRegions.includes(region)) {
-      return;
-    }
-    if ((region === 'xAxis' || region === 'yAxis') && !options.axisInteractions) {
+    // Scrollbars are interactive targets too, but a configured scrollbar region belongs to the wheel.
+    const isScrollbar = region === 'xScrollbar' || region === 'yScrollbar';
+    if (!isScrollbar && isInteractiveZoomTarget(event.target)) {
       return;
     }
     const fractions = api.plotFractions(event.clientX, event.clientY);
     if (fractions == null) {
       return;
     }
+    const action = wheelAction(region, event.shiftKey, event.ctrlKey || event.metaKey);
+    const dimensions = 'zoom' in action ? action.zoom : [action.pan];
+    if (!dimensions.some(dimension => axisIncludes(axis, dimension))) {
+      return;
+    }
     event.preventDefault();
 
-    const step = options.wheelStep > 1 ? options.wheelStep : 1.15;
-    // Trackpads can report a horizontal-only swipe (deltaY === 0), so the dominant axis - not deltaY -
-    // decides both the zoom direction and the pan amount.
-    const rawDelta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
-    const zoomFactor = rawDelta < 0 ? step : 1 / step;
-    const panAmount = rawDelta * options.wheelPanStep;
-
-    // Flip the wheel-pan direction on a flipped axis so scrolling moves the view the same screen way
-    // in either layout (zoom focus is already orientation-correct via plotFractions).
-    const flipped = api.getFlipped();
-    const zoomX = () => api.zoomBy('x', zoomFactor, fractions.x);
-    const zoomY = () => api.zoomBy('y', zoomFactor, fractions.y);
-    const panX = () => api.panBy('x', (flipped.x ? -1 : 1) * panAmount);
-    const panY = () => api.panBy('y', (flipped.y ? -1 : 1) * panAmount);
-
-    const shift = event.shiftKey;
-    const ctrl = event.ctrlKey || event.metaKey;
-
-    switch (region) {
-      case 'plot':
-        if (shift && ctrl) {
-          panY();
-        } else if (shift) {
-          panX();
-        } else {
-          zoomX();
-          zoomY();
-        }
-        break;
-      case 'xAxis':
-        if (shift) {
-          panX();
-        } else {
-          zoomX();
-        }
-        break;
-      case 'yAxis':
-        if (shift) {
-          panY();
-        } else {
-          zoomY();
-        }
-        break;
-      case 'xScrollbar':
-        if (shift) {
-          zoomX();
-        } else {
-          panX();
-        }
-        break;
-      case 'yScrollbar':
-        if (shift) {
-          zoomY();
-        } else {
-          panY();
-        }
-        break;
-      default:
-        break;
+    // Trackpads can report a horizontal-only swipe (deltaY === 0), so the dominant delta decides both
+    // the zoom direction and the pan amount.
+    const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+    if ('zoom' in action) {
+      const factor = delta < 0 ? step : 1 / step;
+      action.zoom.filter(dimension => axisIncludes(axis, dimension)).forEach(d => api.zoomBy(d, factor, fractions[d]));
+    } else {
+      api.panBy(action.pan, delta * panStep);
     }
-
     api.refreshPointer(event.clientX, event.clientY);
   };
 

@@ -1,192 +1,208 @@
-import { isInteractiveZoomTarget, ZoomGestureInstaller, SelectionRect } from './ZoomGestureApi';
-import { ZoomViewport, viewportToWindow, zoomEnabledForDimension } from '../../util/zoom/ZoomOptions';
+import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
+import {
+  axisIncludes,
+  isInteractiveZoomTarget,
+  SelectionRect,
+  ZoomGestureInstaller,
+  ZoomSelection,
+} from './ZoomGestureApi';
 
-/** Minimum drag length (as a fraction of the visible window) before a drag-to-zoom selection counts. */
+/** Minimum drag length (as a fraction of the visible window) before a selection counts. */
 const MIN_SELECT_FRACTION = 0.01;
 
-/**
- * Pointer gestures: drag to pan, or (with a modifier, or when panning is off) drag-to-zoom a region.
- * Pan/move/up are tracked on `window` so a drag keeps working when the pointer leaves the chart.
- */
-export const installPointerGesture: ZoomGestureInstaller = api => {
-  let mode: 'pan' | 'select' | null = null;
-  // The window listeners see every pointer, so a second pointer (touch or pen on a hybrid device)
-  // must not drive or commit the gesture the first one started.
-  let activePointerId: number | null = null;
-  let lastX = 0;
-  let lastY = 0;
-  let startClientX = 0;
-  let startClientY = 0;
-  let startPixels: { x: number; y: number } | null = null;
+const DIMENSIONS: ReadonlyArray<ZoomDimension> = ['x', 'y'];
 
-  const buildSelectionRect = (currentPixels: { x: number; y: number }): SelectionRect | null => {
+export type PointerGestureConfig = {
+  /** Which dimensions the drag may change. */
+  axis: ZoomAxis;
+  /** `pan` moves the view with the pointer; `select` draws a rectangle and zooms into it. */
+  action: 'pan' | 'select';
+  /**
+   * Which drag starts the gesture: a plain drag (`none`) or a Shift + drag (`shift`). A plain-drag
+   * gesture ignores Shift + drags, so a pan and a select gesture can be installed side by side.
+   */
+  modifier: 'none' | 'shift';
+  /** For `select`: report the selected window here instead of zooming into it. */
+  onSelect?: (selection: ZoomSelection) => void;
+};
+
+type Drag = {
+  pointerId: number;
+  action: 'pan' | 'select';
+  lastX: number;
+  lastY: number;
+  startX: number;
+  startY: number;
+  startPixels: { x: number; y: number };
+  /** Removes the `window` listeners that track this drag. */
+  tracking: AbortController;
+};
+
+/**
+ * Mouse and pen drag: pan the view, or select a region to zoom into. Touch is left to the touch
+ * gesture. Move and up are tracked on `window` while a drag is active, so it keeps working when the
+ * pointer leaves the chart.
+ */
+export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> = (api, getConfig) => {
+  let drag: Drag | null = null;
+
+  const selectionRect = (start: { x: number; y: number }, current: { x: number; y: number }): SelectionRect => {
+    const { axis } = getConfig();
     const offset = api.getOffset();
-    const options = api.getOptions();
-    const start = startPixels;
-    if (start == null) {
-      return null;
+    const rect = {
+      x: Math.min(start.x, current.x),
+      y: Math.min(start.y, current.y),
+      width: Math.abs(current.x - start.x),
+      height: Math.abs(current.y - start.y),
+    };
+    // A selection constrained to one dimension spans the full extent of the other.
+    if (offset != null && !axisIncludes(axis, 'x')) {
+      rect.x = offset.left;
+      rect.width = offset.width;
     }
-    let x = Math.min(start.x, currentPixels.x);
-    let y = Math.min(start.y, currentPixels.y);
-    let width = Math.abs(currentPixels.x - start.x);
-    let height = Math.abs(currentPixels.y - start.y);
-    // An axis-constrained selection spans the full extent of the other axis.
-    if (offset != null) {
-      if (!zoomEnabledForDimension(options, 'x')) {
-        x = offset.left;
-        width = offset.width;
-      }
-      if (!zoomEnabledForDimension(options, 'y')) {
-        y = offset.top;
-        height = offset.height;
-      }
+    if (offset != null && !axisIncludes(axis, 'y')) {
+      rect.y = offset.top;
+      rect.height = offset.height;
     }
-    return { x, y, width, height };
+    return rect;
   };
 
-  const onPointerDown = (event: PointerEvent) => {
-    // The pointer that started the gesture stays authoritative until it ends, so a second one cannot
-    // take the gesture over and strand the first pointer's pointerup behind the active-id guard.
-    if (activePointerId != null) {
+  const commitSelection = (endX: number, endY: number) => {
+    if (drag == null) {
       return;
     }
-    if (event.button !== 0 || isInteractiveZoomTarget(event.target)) {
+    const from = api.plotFractions(drag.startX, drag.startY);
+    const to = api.plotFractions(endX, endY);
+    if (from == null || to == null) {
       return;
     }
-    // Touch is handled by the dedicated touch gesture (pinch, two-finger pan, double-tap).
-    if (event.pointerType === 'touch') {
-      return;
-    }
-    // Dragging on an axis band is handled by the axis gesture (pans only that axis).
-    if (api.pointerRegion(event.clientX, event.clientY, event.target) !== 'plot') {
-      return;
-    }
-    const options = api.getOptions();
-    let wantsSelect: boolean;
-    if (options.pointerMode === 'pan') {
-      // Plain drag pans; a Shift drag is left for a coexisting select component.
-      if (event.shiftKey) {
-        return;
+    const { axis, onSelect } = getConfig();
+    // Only a dimension that was actually dragged counts, so a horizontal selection in `xy` mode does
+    // not collapse the y axis to maximum zoom.
+    const selection: ZoomSelection = {};
+    DIMENSIONS.forEach(dimension => {
+      if (axisIncludes(axis, dimension) && Math.abs(to[dimension] - from[dimension]) > MIN_SELECT_FRACTION) {
+        const viewport = api.selectionToViewport(dimension, from[dimension], to[dimension]);
+        if (viewport != null) {
+          selection[dimension] = viewport;
+        }
       }
-      wantsSelect = false;
-    } else if (options.pointerMode === 'select') {
-      // Plain drag selects.
-      wantsSelect = true;
-    } else if (options.pointerMode === 'selectShift') {
-      // Shift + drag selects, so it can coexist with a plain-drag pan component.
-      if (!event.shiftKey) {
-        return;
+    });
+    if (onSelect != null) {
+      if (selection.x != null || selection.y != null) {
+        onSelect(selection);
       }
-      wantsSelect = true;
-    } else {
-      wantsSelect = options.dragToZoom && (event.shiftKey || !options.pan);
+      return;
     }
-    if (wantsSelect) {
-      const pixels = api.plotPixels(event.clientX, event.clientY);
-      if (pixels == null) {
-        return;
+    DIMENSIONS.forEach(dimension => {
+      const viewport = selection[dimension];
+      if (viewport != null) {
+        api.setAxisViewport(dimension, viewport);
       }
-      mode = 'select';
-      activePointerId = event.pointerId;
-      startClientX = event.clientX;
-      startClientY = event.clientY;
-      startPixels = pixels;
-      api.setSelection(buildSelectionRect(pixels));
-    } else if (options.pan) {
-      mode = 'pan';
-      activePointerId = event.pointerId;
-      lastX = event.clientX;
-      lastY = event.clientY;
-    }
+    });
   };
 
   const onPointerMove = (event: PointerEvent) => {
-    if (event.pointerId !== activePointerId) {
+    if (drag == null || event.pointerId !== drag.pointerId) {
       return;
     }
-    if (mode === 'pan') {
-      const dx = event.clientX - lastX;
-      const dy = event.clientY - lastY;
-      lastX = event.clientX;
-      lastY = event.clientY;
-      api.panByPixels('x', dx);
-      api.panByPixels('y', dy);
-      api.refreshPointer(event.clientX, event.clientY);
-    } else if (mode === 'select' && startPixels != null) {
-      const pixels = api.plotPixels(event.clientX, event.clientY);
-      if (pixels != null) {
-        api.setSelection(buildSelectionRect(pixels));
+    if (drag.action === 'pan') {
+      const offset = api.getOffset();
+      const { axis } = getConfig();
+      if (offset != null && offset.width > 0 && offset.height > 0) {
+        // The content follows the pointer, so the view moves the opposite way.
+        if (axisIncludes(axis, 'x')) {
+          api.panBy('x', -(event.clientX - drag.lastX) / offset.width);
+        }
+        if (axisIncludes(axis, 'y')) {
+          api.panBy('y', -(event.clientY - drag.lastY) / offset.height);
+        }
       }
+      drag.lastX = event.clientX;
+      drag.lastY = event.clientY;
+      api.refreshPointer(event.clientX, event.clientY);
+      return;
     }
+    const pixels = api.plotPixels(event.clientX, event.clientY);
+    if (pixels != null) {
+      api.setSelection(selectionRect(drag.startPixels, pixels));
+    }
+  };
+
+  const endDrag = () => {
+    if (drag == null) {
+      return;
+    }
+    if (drag.action === 'select') {
+      api.setSelection(null);
+    }
+    drag.tracking.abort();
+    drag = null;
   };
 
   const onPointerUp = (event: PointerEvent) => {
-    if (event.pointerId !== activePointerId) {
+    if (drag == null || event.pointerId !== drag.pointerId) {
       return;
     }
-    if (mode === 'select' && startPixels != null) {
-      const from = api.plotFractions(startClientX, startClientY);
-      const to = api.plotFractions(event.clientX, event.clientY);
-      if (from != null && to != null) {
-        const draggedX = Math.abs(to.x - from.x) > MIN_SELECT_FRACTION;
-        const draggedY = Math.abs(to.y - from.y) > MIN_SELECT_FRACTION;
-        const options = api.getOptions();
-        const { onSelectRegion } = options;
-        if (onSelectRegion != null) {
-          // Drag-to-select: emit the selected window instead of zooming into it.
-          const selection: ZoomViewport = {};
-          const vx = draggedX && zoomEnabledForDimension(options, 'x') ? api.previewSelection('x', from.x, to.x) : null;
-          const vy = draggedY && zoomEnabledForDimension(options, 'y') ? api.previewSelection('y', from.y, to.y) : null;
-          if (vx != null) {
-            selection.x = viewportToWindow(vx);
-          }
-          if (vy != null) {
-            selection.y = viewportToWindow(vy);
-          }
-          if (selection.x != null || selection.y != null) {
-            onSelectRegion(selection);
-          }
-        } else {
-          // Only zoom a dimension that was actually dragged, so a horizontal selection in xy mode
-          // doesn't collapse the y axis to maximum zoom.
-          if (draggedX) {
-            api.selectInto('x', from.x, to.x);
-          }
-          if (draggedY) {
-            api.selectInto('y', from.y, to.y);
-          }
-        }
-      }
-      api.setSelection(null);
+    const isSelect = drag.action === 'select';
+    if (isSelect) {
+      commitSelection(event.clientX, event.clientY);
+    }
+    endDrag();
+    if (isSelect) {
       api.refreshPointer(event.clientX, event.clientY);
     }
-    mode = null;
-    startPixels = null;
-    activePointerId = null;
   };
 
-  // A canceled drag (browser took over the gesture, window lost focus, ...) must not commit the
-  // selection or zoom; it only clears the in-progress state.
+  // A canceled drag (the browser took over the gesture, the window lost focus, ...) commits nothing.
   const onPointerCancel = (event: PointerEvent) => {
-    if (event.pointerId !== activePointerId) {
+    if (drag != null && event.pointerId === drag.pointerId) {
+      endDrag();
+    }
+  };
+
+  const onPointerDown = (event: PointerEvent) => {
+    // The pointer that started a drag stays in charge until it ends.
+    if (drag != null || event.button !== 0 || event.pointerType === 'touch') {
       return;
     }
-    if (mode === 'select') {
-      api.setSelection(null);
+    if (isInteractiveZoomTarget(event.target)) {
+      return;
     }
-    mode = null;
-    startPixels = null;
-    activePointerId = null;
+    // Axis bands and scrollbars have their own gestures.
+    if (api.pointerRegion(event.clientX, event.clientY, event.target) !== 'plot') {
+      return;
+    }
+    const { action, modifier } = getConfig();
+    if (event.shiftKey !== (modifier === 'shift')) {
+      return;
+    }
+    const startPixels = api.plotPixels(event.clientX, event.clientY);
+    if (startPixels == null) {
+      return;
+    }
+    drag = {
+      pointerId: event.pointerId,
+      action,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      startX: event.clientX,
+      startY: event.clientY,
+      startPixels,
+      tracking: new AbortController(),
+    };
+    if (action === 'select') {
+      api.setSelection(selectionRect(startPixels, startPixels));
+    }
+    const { signal } = drag.tracking;
+    window.addEventListener('pointermove', onPointerMove, { signal });
+    window.addEventListener('pointerup', onPointerUp, { signal });
+    window.addEventListener('pointercancel', onPointerCancel, { signal });
   };
 
   api.element.addEventListener('pointerdown', onPointerDown);
-  window.addEventListener('pointermove', onPointerMove);
-  window.addEventListener('pointerup', onPointerUp);
-  window.addEventListener('pointercancel', onPointerCancel);
   return () => {
     api.element.removeEventListener('pointerdown', onPointerDown);
-    window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('pointerup', onPointerUp);
-    window.removeEventListener('pointercancel', onPointerCancel);
+    endDrag();
   };
 };

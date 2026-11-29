@@ -1,33 +1,47 @@
 import * as React from 'react';
 import { render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { renderSelectionOverlay, SelectionStyle } from '../../../src/chart/zoom/SelectionOverlay';
+import { SelectionOverlay } from '../../../src/chart/zoom/SelectionOverlay';
 import { SelectionRect } from '../../../src/chart/zoom/ZoomGestureApi';
+import { TooltipPortalContext } from '../../../src/context/tooltipPortalContext';
+import { assertNotNull } from '../../helper/assertNotNull';
 
 const SELECTION: SelectionRect = { x: 10, y: 20, width: 30, height: 40 };
+
+type OverlayLook = { className?: string; style?: React.CSSProperties };
 
 function Overlay({
   selection,
   element,
-  selectionStyle,
+  look = {},
 }: {
   selection: SelectionRect | null;
   element: HTMLElement | null;
-  selectionStyle?: SelectionStyle;
-}): React.ReactPortal | null {
-  return renderSelectionOverlay(selection, element, selectionStyle);
+  look?: OverlayLook;
+}) {
+  return (
+    <TooltipPortalContext.Provider value={element}>
+      <SelectionOverlay selection={selection} className={look.className} style={look.style} />
+    </TooltipPortalContext.Provider>
+  );
 }
 
-describe('renderSelectionOverlay', () => {
+describe('SelectionOverlay', () => {
   let host: HTMLElement;
 
   const renderOverlay = (
     selection: SelectionRect | null,
     element: HTMLElement | null = host,
-    selectionStyle?: SelectionStyle,
+    look?: OverlayLook,
   ): HTMLElement | null => {
-    render(<Overlay selection={selection} element={element} selectionStyle={selectionStyle} />);
+    render(<Overlay selection={selection} element={element} look={look} />);
     return host.querySelector<HTMLElement>('.recharts-zoom-selection');
+  };
+
+  const renderVisibleOverlay = (selection: SelectionRect, look?: OverlayLook): HTMLElement => {
+    const rect = renderOverlay(selection, host, look);
+    assertNotNull(rect);
+    return rect;
   };
 
   beforeEach(() => {
@@ -48,15 +62,14 @@ describe('renderSelectionOverlay', () => {
     expect(document.querySelector('.recharts-zoom-selection')).toBeNull();
   });
 
-  it('portals the rectangle into the given element', () => {
-    const rect = renderOverlay(SELECTION);
+  it('portals the rectangle into the chart wrapper element', () => {
+    const rect = renderVisibleOverlay(SELECTION);
 
-    expect(rect).not.toBeNull();
-    expect(rect!.parentElement).toBe(host);
+    expect(rect.parentElement).toBe(host);
   });
 
   it('positions the rectangle from the selection geometry', () => {
-    const rect = renderOverlay(SELECTION)!;
+    const rect = renderVisibleOverlay(SELECTION);
 
     expect(rect.style.position).toBe('absolute');
     expect(rect.style.left).toBe('10px');
@@ -66,25 +79,25 @@ describe('renderSelectionOverlay', () => {
   });
 
   it('does not intercept pointer events', () => {
-    expect(renderOverlay(SELECTION)!.style.pointerEvents).toBe('none');
+    expect(renderVisibleOverlay(SELECTION).style.pointerEvents).toBe('none');
   });
 
   it('renders a zero-sized rectangle at the drag origin', () => {
-    const rect = renderOverlay({ x: 5, y: 6, width: 0, height: 0 })!;
+    const rect = renderVisibleOverlay({ x: 5, y: 6, width: 0, height: 0 });
 
     expect(rect.style.width).toBe('0px');
     expect(rect.style.height).toBe('0px');
   });
 
   it('appends a custom className to the stable one', () => {
-    const rect = renderOverlay(SELECTION, host, { className: 'my-selection' })!;
+    const rect = renderVisibleOverlay(SELECTION, { className: 'my-selection' });
 
     expect(rect).toHaveClass('recharts-zoom-selection');
     expect(rect).toHaveClass('my-selection');
   });
 
   it('lets a custom style override the defaults', () => {
-    const rect = renderOverlay(SELECTION, host, { style: { background: 'red', border: '2px dashed red' } })!;
+    const rect = renderVisibleOverlay(SELECTION, { style: { background: 'red', border: '2px dashed red' } });
 
     expect(rect.style.background).toBe('red');
     expect(rect.style.borderWidth).toBe('2px');

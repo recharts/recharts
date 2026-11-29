@@ -1,15 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { installWheelGesture } from '../../../src/chart/zoom/wheelGesture';
+import { installWheelGesture, WheelGestureConfig } from '../../../src/chart/zoom/wheelGesture';
 import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi, wheelEvent } from './zoomGestureTestHelpers';
 
 const WHEEL_STEP = 1.15;
 const WHEEL_PAN_STEP = 0.0015;
 
+const defaultConfig: WheelGestureConfig = {
+  axis: 'xy',
+  regions: ['plot', 'xAxis', 'yAxis', 'xScrollbar', 'yScrollbar'],
+  step: WHEEL_STEP,
+  panStep: WHEEL_PAN_STEP,
+};
+
 describe('installWheelGesture', () => {
   let api: MockZoomApi, uninstall: () => void;
 
-  const install = (): void => {
-    uninstall = installWheelGesture(api);
+  const install = (config: Partial<WheelGestureConfig> = {}): void => {
+    uninstall = installWheelGesture(api, () => ({ ...defaultConfig, ...config }));
   };
 
   beforeEach(() => {
@@ -115,12 +122,11 @@ describe('installWheelGesture', () => {
       expect(api.panBy).toHaveBeenCalledWith('x', -100 * WHEEL_PAN_STEP);
     });
 
-    it('flips the pan direction on a flipped axis', () => {
-      api.getFlipped.mockReturnValue({ x: true, y: false });
+    it('pans toward the screen right for a positive delta, leaving axis orientation to the api', () => {
       install();
       api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50, shiftKey: true }));
 
-      expect(api.panBy).toHaveBeenCalledWith('x', -(100 * WHEEL_PAN_STEP));
+      expect(api.panBy).toHaveBeenCalledWith('x', 100 * WHEEL_PAN_STEP);
     });
   });
 
@@ -163,21 +169,13 @@ describe('installWheelGesture', () => {
       expect(event.defaultPrevented).toBe(false);
     });
 
-    it('ignores an axis band when axisInteractions is off', () => {
-      api = createMockZoomApi({ axisInteractions: false });
-      api.pointerRegion.mockReturnValue('xAxis');
-      install();
-      api.element.dispatchEvent(wheelEvent({ deltaY: -100, clientX: 50, clientY: 50 }));
-
-      expect(api.zoomBy).not.toHaveBeenCalled();
-    });
-
-    it('only handles the regions listed in wheelRegions', () => {
-      api = createMockZoomApi({ wheelRegions: ['xAxis'] });
+    it('only handles the configured regions, and lets the page scroll elsewhere', () => {
       api.pointerRegion.mockReturnValue('plot');
-      install();
-      api.element.dispatchEvent(wheelEvent({ deltaY: -100, clientX: 50, clientY: 50 }));
+      install({ regions: ['xAxis'] });
+      const event = wheelEvent({ deltaY: -100, clientX: 50, clientY: 50 });
+      api.element.dispatchEvent(event);
       expect(api.zoomBy).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
 
       api.pointerRegion.mockReturnValue('xAxis');
       api.element.dispatchEvent(wheelEvent({ deltaY: -100, clientX: 50, clientY: 50 }));
@@ -185,10 +183,18 @@ describe('installWheelGesture', () => {
     });
   });
 
-  describe('opt-outs', () => {
-    it('does nothing when the wheel option is off', () => {
-      api = createMockZoomApi({ wheel: false });
-      install();
+  describe('axis', () => {
+    it('zooms only the configured dimension over the plot', () => {
+      install({ axis: 'x' });
+      api.element.dispatchEvent(wheelEvent({ deltaY: -100, clientX: 50, clientY: 50 }));
+
+      expect(api.zoomBy).toHaveBeenCalledWith('x', WHEEL_STEP, 0.5);
+      expect(api.zoomBy).not.toHaveBeenCalledWith('y', expect.anything(), expect.anything());
+    });
+
+    it('lets the page scroll when the wheel would only act on a dimension that is not configured', () => {
+      api.pointerRegion.mockReturnValue('yAxis');
+      install({ axis: 'x' });
       const event = wheelEvent({ deltaY: -100, clientX: 50, clientY: 50 });
       api.element.dispatchEvent(event);
 
@@ -196,6 +202,18 @@ describe('installWheelGesture', () => {
       expect(event.defaultPrevented).toBe(false);
     });
 
+    it('reads the latest config at event time', () => {
+      let config: WheelGestureConfig = { ...defaultConfig, axis: 'x' };
+      uninstall = installWheelGesture(api, () => config);
+      config = { ...config, axis: 'y' };
+      api.element.dispatchEvent(wheelEvent({ deltaY: -100, clientX: 50, clientY: 50 }));
+
+      expect(api.zoomBy).toHaveBeenCalledWith('y', WHEEL_STEP, 0.5);
+      expect(api.zoomBy).not.toHaveBeenCalledWith('x', expect.anything(), expect.anything());
+    });
+  });
+
+  describe('opt-outs', () => {
     it('leaves interactive targets to their native wheel behavior', () => {
       const button = document.createElement('button');
       api.element.appendChild(button);
@@ -205,13 +223,12 @@ describe('installWheelGesture', () => {
       expect(api.zoomBy).not.toHaveBeenCalled();
     });
 
-    it('still handles a scrollbar target when the scrollbar region is opted in', () => {
-      api = createMockZoomApi({ wheelRegions: ['xScrollbar'] });
+    it('still handles a scrollbar target when the scrollbar region is configured', () => {
       api.pointerRegion.mockReturnValue('xScrollbar');
       const scrollbar = document.createElement('div');
-      scrollbar.setAttribute('data-recharts-zoom-scrollbar', 'true');
+      scrollbar.setAttribute('data-recharts-zoom-scrollbar', 'x');
       api.element.appendChild(scrollbar);
-      install();
+      install({ regions: ['xScrollbar'] });
       scrollbar.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50 }));
 
       expect(api.panBy).toHaveBeenCalledWith('x', 100 * WHEEL_PAN_STEP);

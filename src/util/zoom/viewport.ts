@@ -51,8 +51,7 @@ export const MIN_VIEWPORT_WIDTH = 1e-4;
  * `selectAxisRangeWithReverse`).
  *
  * This is a screen-space-vs-domain-space orientation flag, not a data transform: it does not change
- * any values, it only tells gesture code which way is "up" for this axis. See {@link ZoomGestureApi.getFlipped}
- * for how gestures use it.
+ * any values. The zoom api uses it so that gestures can work in screen directions only.
  */
 export function isRangeFlipped(range: readonly [number, number] | undefined): boolean {
   if (range == null) {

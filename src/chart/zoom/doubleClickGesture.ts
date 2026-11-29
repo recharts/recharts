@@ -1,25 +1,25 @@
+import { ZoomAxis } from '../../state/zoomSlice';
 import { isInteractiveZoomTarget, ZoomGestureInstaller } from './ZoomGestureApi';
 
+export type DoubleClickGestureConfig = {
+  /** Which dimensions a double-click resets. */
+  axis: ZoomAxis;
+};
+
 /**
- * Double-click to reset the chart to the full (un-zoomed) view.
+ * Double-click the plot or an axis band to reset to the most zoomed-out view. Interactive targets,
+ * including the scrollbars (where a double-click just pages quickly), keep their own behavior.
  */
-export const installDoubleClickGesture: ZoomGestureInstaller = api => {
+export const installDoubleClickGesture: ZoomGestureInstaller<DoubleClickGestureConfig> = (api, getConfig) => {
   const onDoubleClick = (event: MouseEvent) => {
-    if (!api.getOptions().doubleClickReset) {
-      return;
-    }
     if (isInteractiveZoomTarget(event.target)) {
-      return;
-    }
-    // A double-click on a scrollbar just pages quickly, it must not reset the whole chart.
-    if (event.target instanceof Element && event.target.closest('[data-recharts-zoom-scrollbar]') != null) {
       return;
     }
     const region = api.pointerRegion(event.clientX, event.clientY, event.target);
     if (region !== 'plot' && region !== 'xAxis' && region !== 'yAxis') {
       return;
     }
-    api.reset();
+    api.reset(getConfig().axis);
     api.refreshPointer(event.clientX, event.clientY);
   };
 
