@@ -1,73 +1,63 @@
-import { isInteractiveZoomTarget, ZoomGestureInstaller } from './ZoomGestureApi';
+import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
+import { axisIncludes, isInteractiveZoomTarget, ZoomGestureInstaller } from './ZoomGestureApi';
+
+export type KeyboardGestureConfig = {
+  /** Which dimensions the keys may change. */
+  axis: ZoomAxis;
+  /** Zoom factor per key press; `1.15` zooms in by 15%. Must be greater than 1. */
+  step: number;
+  /** Fraction of the visible window panned per arrow key press. */
+  panStep: number;
+};
+
+/** Screen direction of each arrow: which dimension it pans, and which way. */
+const ARROWS: Readonly<Record<string, { dimension: ZoomDimension; sign: 1 | -1 }>> = {
+  ArrowLeft: { dimension: 'x', sign: -1 },
+  ArrowRight: { dimension: 'x', sign: 1 },
+  ArrowUp: { dimension: 'y', sign: -1 },
+  ArrowDown: { dimension: 'y', sign: 1 },
+};
 
 /**
- * Keyboard zoom/pan when the chart is focused:
- * - `+` / `=` zoom in, `-` / `_` zoom out (centred on the plot),
- * - `0` / `Escape` reset,
- * - <kbd>Shift</kbd> + arrow keys pan.
+ * Keyboard zoom and pan while the chart has focus:
+ * - `+` / `=` zoom in and `-` / `_` zoom out, around the middle of the plot,
+ * - `0` resets,
+ * - Shift + arrow keys pan.
  *
- * Unmodified arrows are reserved for the chart's accessibility data-point navigation.
+ * Plain arrow keys stay with the accessibility layer, which moves the tooltip. A key this gesture
+ * handles has its default prevented, which also tells the accessibility layer to leave it alone.
+ * Ctrl / Cmd + `+`, `-` and `0` are the browser's own zoom shortcuts and are never taken.
  */
-export const installKeyboardGesture: ZoomGestureInstaller = api => {
+export const installKeyboardGesture: ZoomGestureInstaller<KeyboardGestureConfig> = (api, getConfig) => {
+  const zoomEnabled = (factor: number) => {
+    const { axis } = getConfig();
+    (['x', 'y'] as const).filter(d => axisIncludes(axis, d)).forEach(d => api.zoomBy(d, factor, 0.5));
+  };
+
   const onKeyDown = (event: KeyboardEvent) => {
-    const options = api.getOptions();
-    if (!options.keyboard) {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) {
       return;
     }
     if (isInteractiveZoomTarget(event.target)) {
       return;
     }
-    if ((event.ctrlKey || event.metaKey) && ['+', '=', '-', '_', '0'].includes(event.key)) {
+    const { axis, step, panStep } = getConfig();
+    const arrow = ARROWS[event.key];
+    if (arrow != null) {
+      if (!event.shiftKey || !axisIncludes(axis, arrow.dimension)) {
+        return;
+      }
+      api.panBy(arrow.dimension, arrow.sign * panStep);
+    } else if (event.key === '+' || event.key === '=') {
+      zoomEnabled(step);
+    } else if (event.key === '-' || event.key === '_') {
+      zoomEnabled(1 / step);
+    } else if (event.key === '0') {
+      api.reset(axis);
+    } else {
       return;
     }
-    const step = options.wheelStep > 1 ? options.wheelStep : 1.15;
-
-    switch (event.key) {
-      case '+':
-      case '=':
-        api.zoomBy('x', step, 0.5);
-        api.zoomBy('y', step, 0.5);
-        event.preventDefault();
-        break;
-      case '-':
-      case '_':
-        api.zoomBy('x', 1 / step, 0.5);
-        api.zoomBy('y', 1 / step, 0.5);
-        event.preventDefault();
-        break;
-      case '0':
-        api.reset();
-        event.preventDefault();
-        break;
-      case 'Escape':
-        api.reset();
-        break;
-      case 'ArrowLeft':
-      case 'ArrowRight':
-      case 'ArrowUp':
-      case 'ArrowDown': {
-        if (!event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) {
-          break;
-        }
-        const dist = options.panStep * options.panFastMultiplier;
-        // Arrows move the view in screen direction (Up/Left toward the top-left edge) in any layout.
-        const flipped = api.getFlipped();
-        if (event.key === 'ArrowLeft') {
-          api.panBy('x', (flipped.x ? 1 : -1) * dist);
-        } else if (event.key === 'ArrowRight') {
-          api.panBy('x', (flipped.x ? -1 : 1) * dist);
-        } else if (event.key === 'ArrowUp') {
-          api.panBy('y', (flipped.y ? 1 : -1) * dist);
-        } else {
-          api.panBy('y', (flipped.y ? -1 : 1) * dist);
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        break;
-      }
-      default:
-        break;
-    }
+    event.preventDefault();
   };
 
   api.element.addEventListener('keydown', onKeyDown);
