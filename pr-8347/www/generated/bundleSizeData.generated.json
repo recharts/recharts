@@ -1,50 +1,50 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1032277,
-    "totalSizeLabel": "1008.08 KB",
+    "totalSize": 1032246,
+    "totalSizeLabel": "1008.05 KB",
     "moduleCount": 390,
-    "generatedAt": "2026-11-29T17:33:41.996Z",
+    "generatedAt": "2026-11-29T20:28:00.340Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1708705,
+        "bytes": 1708384,
         "humanReadableSize": "1.63 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1035210,
-        "humanReadableSize": "1010.95 KB",
+        "bytes": 1035179,
+        "humanReadableSize": "1010.92 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 330821,
-        "humanReadableSize": "323.07 KB",
+        "bytes": 330834,
+        "humanReadableSize": "323.08 KB",
         "reductionFromBaselinePercent": 68.04
       },
       {
         "stage": "minified+gzip",
-        "bytes": 108693,
-        "humanReadableSize": "106.15 KB",
+        "bytes": 108686,
+        "humanReadableSize": "106.14 KB",
         "reductionFromBaselinePercent": 89.5
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1032277,
+      "value": 1032246,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 621771,
+          "value": 621740,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 198555,
+              "value": 198524,
               "children": [
                 {
                   "name": "selectors",
@@ -273,7 +273,7 @@
                 {
                   "name": "keyboardEventsMiddleware.ts",
                   "fullPath": "src/state/keyboardEventsMiddleware.ts",
-                  "value": 8549
+                  "value": 8405
                 },
                 {
                   "name": "tooltipSlice.ts",
@@ -318,7 +318,7 @@
                 {
                   "name": "keyboardTooltipVisibility.ts",
                   "fullPath": "src/state/keyboardTooltipVisibility.ts",
-                  "value": 2466
+                  "value": 2579
                 },
                 {
                   "name": "zoomSlice.ts",
@@ -2677,50 +2677,50 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1032277,
-    "totalSizeLabel": "1008.08 KB",
+    "totalSize": 1032246,
+    "totalSizeLabel": "1008.05 KB",
     "moduleCount": 390,
-    "generatedAt": "2026-11-29T17:33:39.627Z",
+    "generatedAt": "2026-11-29T20:27:57.958Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1708705,
+        "bytes": 1708384,
         "humanReadableSize": "1.63 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1035210,
-        "humanReadableSize": "1010.95 KB",
+        "bytes": 1035179,
+        "humanReadableSize": "1010.92 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 330821,
-        "humanReadableSize": "323.07 KB",
+        "bytes": 330834,
+        "humanReadableSize": "323.08 KB",
         "reductionFromBaselinePercent": 68.04
       },
       {
         "stage": "minified+gzip",
-        "bytes": 108693,
-        "humanReadableSize": "106.15 KB",
+        "bytes": 108686,
+        "humanReadableSize": "106.14 KB",
         "reductionFromBaselinePercent": 89.5
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1032277,
+      "value": 1032246,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 621771,
+          "value": 621740,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 198555,
+              "value": 198524,
               "children": [
                 {
                   "name": "selectors",
@@ -2949,7 +2949,7 @@
                 {
                   "name": "keyboardEventsMiddleware.ts",
                   "fullPath": "src/state/keyboardEventsMiddleware.ts",
-                  "value": 8549
+                  "value": 8405
                 },
                 {
                   "name": "tooltipSlice.ts",
@@ -2994,7 +2994,7 @@
                 {
                   "name": "keyboardTooltipVisibility.ts",
                   "fullPath": "src/state/keyboardTooltipVisibility.ts",
-                  "value": 2466
+                  "value": 2579
                 },
                 {
                   "name": "zoomSlice.ts",
