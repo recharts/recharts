@@ -29,7 +29,7 @@
       rel="stylesheet"
       type="text/css"
     />
-    <script type="module" crossorigin src="/recharts/canary/www/assets/index-CIm5dfmW.js"></script>
+    <script type="module" crossorigin src="/recharts/canary/www/assets/index-BsIkslqv.js"></script>
     <link rel="stylesheet" crossorigin href="/recharts/canary/www/assets/index-CuDuxXOS.css">
     <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
   </head>
@@ -87,22 +87,20 @@ export default function PieChartDefaultIndex({ isAnimationActive = true }: { isA
             A 2,2,0,0,1,5,13 Z" style="stroke-dasharray:0px 1px"></path></svg><span class="codemirror-toolbar-label">Copy to clipboard</span></button><button type="button" class="codemirror-toolbar-item"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg><span>Edit</span></button><button type="button" class="codemirror-toolbar-item"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"></line><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"></line></svg><span>Open in StackBlitz</span></button></div><div style="height:100%;display:block;overflow:hidden"><div class="codemirror-example-editor  tsx" style="height:100%;overflow:auto"><pre>import { Bar, BarChart, Tooltip } from &#x27;recharts&#x27;;
 import { RechartsDevtools } from &#x27;@recharts/devtools&#x27;;
 
+const data = [
+  { name: &#x27;Page A&#x27;, uv: 590 },
+  { name: &#x27;Page B&#x27;, uv: 290 },
+  { name: &#x27;Page C&#x27;, uv: 868 },
+];
+
 export default function BarChartClickable() {
   return (
-    &lt;BarChart
-      width={550}
-      height={240}
-      data={[
-        { name: &#x27;Page A&#x27;, uv: 590 },
-        { name: &#x27;Page B&#x27;, uv: 290 },
-        { name: &#x27;Page C&#x27;, uv: 868 },
-      ]}
-    &gt;
+    &lt;BarChart width={550} height={240} data={data}&gt;
       &lt;Tooltip trigger=&quot;click&quot; content={() =&gt; null} cursor={false} shared={false} /&gt;
       &lt;Bar dataKey=&quot;uv&quot; stackId=&quot;a&quot; fill=&quot;green&quot; activeBar={{ stroke: &#x27;black&#x27;, strokeWidth: 7 }} /&gt;
       &lt;RechartsDevtools /&gt;
     &lt;/BarChart&gt;
   );
-}</pre><div></div></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-R8q9" style="height:100%;background:var(--color-bg);color:var(--color-text);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-R8q9-annotations" style="height:100%;background:var(--color-surface-base);color:var(--color-text-1);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div style="padding:10px;height:100%;overflow:auto"><div style="display:flex;gap:12px;margin:1ex"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Raaoq9:" checked=""/>Autoplay Animations (default)</label><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Raaoq9:"/>Manual Animations</label></div></div></div></div></div></article></div></div></main><footer><p><span>Released under the </span><a href="https://opensource.org/licenses/MIT" target="_blank" rel="noreferrer">MIT License</a></p><p>Copyright (c) 2016-<!-- -->2026<!-- --> Recharts Group</p><p>Commit: <code title="aee68b438f31a85bb7c8efef9d8ffed5c2612966">aee68b43</code></p></footer></div></div>
+}</pre><div></div></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-R8q9" style="height:100%;background:var(--color-bg);color:var(--color-text);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-R8q9-annotations" style="height:100%;background:var(--color-surface-base);color:var(--color-text-1);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div style="padding:10px;height:100%;overflow:auto"><div style="display:flex;gap:12px;margin:1ex"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Raaoq9:" checked=""/>Autoplay Animations (default)</label><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Raaoq9:"/>Manual Animations</label></div></div></div></div></div></article></div></div></main><footer><p><span>Released under the </span><a href="https://opensource.org/licenses/MIT" target="_blank" rel="noreferrer">MIT License</a></p><p>Copyright (c) 2016-<!-- -->2026<!-- --> Recharts Group</p><p>Commit: <code title="942485ab08f47361acaa9f14e0cfbaf092c74c01">942485ab</code></p></footer></div></div>
   </body>
 </html>
