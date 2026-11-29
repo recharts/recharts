@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installPointerGesture, PointerGestureConfig } from '../../../src/chart/zoom/pointerGesture';
 import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi, pointerEvent } from './zoomGestureTestHelpers';
 
-const pan: PointerGestureConfig = { axis: 'xy', action: 'pan', modifier: 'none' };
-const shiftSelect: PointerGestureConfig = { axis: 'xy', action: 'select', modifier: 'shift' };
+const pan: PointerGestureConfig = { axis: 'xy', regions: ['plot'], action: 'pan', modifier: 'none' };
+const shiftSelect: PointerGestureConfig = { axis: 'xy', regions: ['plot'], action: 'select', modifier: 'shift' };
 
 describe('installPointerGesture', () => {
   let api: MockZoomApi, cleanups: Array<() => void>;
@@ -203,13 +203,85 @@ describe('installPointerGesture', () => {
       expect(api.panBy).not.toHaveBeenCalled();
     });
 
-    it('leaves axis bands to the axis gesture', () => {
+    it('ignores a region that is not configured', () => {
       api.pointerRegion.mockReturnValue('xAxis');
       install(pan);
       down({ clientX: 50, clientY: 50 });
       move({ clientX: 60, clientY: 50 });
 
       expect(api.panBy).not.toHaveBeenCalled();
+    });
+
+    it.each(['xScrollbar', 'yScrollbar', 'outside'] as const)('never starts a drag over %s', region => {
+      api.pointerRegion.mockReturnValue(region);
+      install({ ...pan, regions: ['plot', 'xAxis', 'yAxis'] });
+      down({ clientX: 50, clientY: 50 });
+      move({ clientX: 60, clientY: 60 });
+
+      expect(api.panBy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('axis bands', () => {
+    const axisPan: PointerGestureConfig = { ...pan, regions: ['plot', 'xAxis', 'yAxis'] };
+
+    it('pans only x when the drag starts on the x axis band', () => {
+      api.pointerRegion.mockReturnValue('xAxis');
+      install(axisPan);
+      down({ clientX: 50, clientY: 110 });
+      move({ clientX: 60, clientY: 130 });
+
+      expect(api.panBy).toHaveBeenCalledWith('x', -0.1);
+      expect(api.panBy).not.toHaveBeenCalledWith('y', expect.anything());
+    });
+
+    it('pans only y when the drag starts on the y axis band', () => {
+      api.pointerRegion.mockReturnValue('yAxis');
+      install(axisPan);
+      down({ clientX: -10, clientY: 50 });
+      move({ clientX: 10, clientY: 40 });
+
+      expect(api.panBy).toHaveBeenCalledWith('y', 0.1);
+      expect(api.panBy).not.toHaveBeenCalledWith('x', expect.anything());
+    });
+
+    it('keeps the axis of the band for the whole drag, even when the pointer moves onto the plot', () => {
+      api.pointerRegion.mockReturnValueOnce('xAxis').mockReturnValue('plot');
+      install(axisPan);
+      down({ clientX: 50, clientY: 110 });
+      move({ clientX: 60, clientY: 50 });
+
+      expect(api.panBy).not.toHaveBeenCalledWith('y', expect.anything());
+    });
+
+    it('refreshes the tooltip at its own position, since the pointer is off the plot', () => {
+      api.pointerRegion.mockReturnValue('xAxis');
+      install(axisPan);
+      down({ clientX: 50, clientY: 110 });
+      move({ clientX: 60, clientY: 110 });
+
+      expect(api.refreshPointer).toHaveBeenCalledWith();
+    });
+
+    it('does nothing on a band whose axis is not configured', () => {
+      api.pointerRegion.mockReturnValue('yAxis');
+      install({ ...axisPan, axis: 'x' });
+      down({ clientX: -10, clientY: 50 });
+      move({ clientX: 10, clientY: 40 });
+
+      expect(api.panBy).not.toHaveBeenCalled();
+    });
+
+    it('selects a range of the band axis only, spanning the full plot height', () => {
+      api.pointerRegion.mockReturnValue('xAxis');
+      install({ ...shiftSelect, regions: ['xAxis'] });
+      down({ clientX: 20, clientY: 110, shiftKey: true });
+      move({ clientX: 60, clientY: 130, shiftKey: true });
+      expect(api.setSelection).toHaveBeenLastCalledWith({ x: 20, y: 0, width: 40, height: 100 });
+
+      up({ clientX: 60, clientY: 30, shiftKey: true });
+      expect(api.setAxisViewport).toHaveBeenCalledWith('x', expect.anything());
+      expect(api.setAxisViewport).not.toHaveBeenCalledWith('y', expect.anything());
     });
   });
 
