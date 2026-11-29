@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1026534,
-    "totalSizeLabel": "1002.47 KB",
+    "totalSize": 1027380,
+    "totalSizeLabel": "1003.30 KB",
     "moduleCount": 389,
-    "generatedAt": "2026-11-29T17:10:43.949Z",
+    "generatedAt": "2026-11-29T17:29:19.743Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1699680,
+        "bytes": 1703374,
         "humanReadableSize": "1.62 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1029465,
-        "humanReadableSize": "1005.34 KB",
+        "bytes": 1030311,
+        "humanReadableSize": "1006.16 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 329272,
-        "humanReadableSize": "321.55 KB",
+        "bytes": 329455,
+        "humanReadableSize": "321.73 KB",
         "reductionFromBaselinePercent": 68.02
       },
       {
         "stage": "minified+gzip",
-        "bytes": 108221,
-        "humanReadableSize": "105.68 KB",
+        "bytes": 108278,
+        "humanReadableSize": "105.74 KB",
         "reductionFromBaselinePercent": 89.49
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1026534,
+      "value": 1027380,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 616468,
+          "value": 617314,
           "children": [
             {
               "name": "state",
@@ -452,12 +452,12 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 126304,
+              "value": 126929,
               "children": [
                 {
                   "name": "scale",
                   "fullPath": "src/util/scale",
-                  "value": 16385,
+                  "value": 17010,
                   "children": [
                     {
                       "name": "getNiceTickValues.ts",
@@ -467,7 +467,7 @@
                     {
                       "name": "createCategoricalInverse.ts",
                       "fullPath": "src/util/scale/createCategoricalInverse.ts",
-                      "value": 2115
+                      "value": 2740
                     },
                     {
                       "name": "RechartsScale.ts",
@@ -977,12 +977,12 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 16311,
+              "value": 16532,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
                   "fullPath": "src/chart/RechartsWrapper.tsx",
-                  "value": 11939
+                  "value": 12160
                 },
                 {
                   "name": "CartesianChart.tsx",
@@ -2672,45 +2672,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1026534,
-    "totalSizeLabel": "1002.47 KB",
+    "totalSize": 1027380,
+    "totalSizeLabel": "1003.30 KB",
     "moduleCount": 389,
-    "generatedAt": "2026-11-29T17:10:42.467Z",
+    "generatedAt": "2026-11-29T17:29:17.464Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1699680,
+        "bytes": 1703374,
         "humanReadableSize": "1.62 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1029465,
-        "humanReadableSize": "1005.34 KB",
+        "bytes": 1030311,
+        "humanReadableSize": "1006.16 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 329272,
-        "humanReadableSize": "321.55 KB",
+        "bytes": 329455,
+        "humanReadableSize": "321.73 KB",
         "reductionFromBaselinePercent": 68.02
       },
       {
         "stage": "minified+gzip",
-        "bytes": 108221,
-        "humanReadableSize": "105.68 KB",
+        "bytes": 108278,
+        "humanReadableSize": "105.74 KB",
         "reductionFromBaselinePercent": 89.49
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1026534,
+      "value": 1027380,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 616468,
+          "value": 617314,
           "children": [
             {
               "name": "state",
@@ -3123,12 +3123,12 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 126304,
+              "value": 126929,
               "children": [
                 {
                   "name": "scale",
                   "fullPath": "src/util/scale",
-                  "value": 16385,
+                  "value": 17010,
                   "children": [
                     {
                       "name": "getNiceTickValues.ts",
@@ -3138,7 +3138,7 @@
                     {
                       "name": "createCategoricalInverse.ts",
                       "fullPath": "src/util/scale/createCategoricalInverse.ts",
-                      "value": 2115
+                      "value": 2740
                     },
                     {
                       "name": "RechartsScale.ts",
@@ -3648,12 +3648,12 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 16311,
+              "value": 16532,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
                   "fullPath": "src/chart/RechartsWrapper.tsx",
-                  "value": 11939
+                  "value": 12160
                 },
                 {
                   "name": "CartesianChart.tsx",
