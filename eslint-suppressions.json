@@ -1204,9 +1204,6 @@
     }
   },
   "www/src/components/GuideView/ActiveIndex/BarChartClickable.tsx": {
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-function-as-prop": {
       "count": 1
     },
