@@ -1,8 +1,11 @@
 import * as React from 'react';
-import { CSSProperties, useContext } from 'react';
-import { createPortal } from 'react-dom';
+import { CSSProperties } from 'react';
 import { clsx } from '../../util/clsx';
-import { TooltipPortalContext } from '../../context/tooltipPortalContext';
+import { useFillPaint } from '../../fill/fillDefinitions';
+import { ColorStyles2D, useThemeFillObject, withFillColor } from '../../theme/themeFill';
+import { useBackwardsCompatibleTheme } from '../../theme/useBackwardsCompatibleTheme';
+import { ZIndexLayer } from '../../zIndex/ZIndexLayer';
+import { DefaultZIndexes } from '../../zIndex/DefaultZIndexes';
 import { SelectionRect } from './ZoomGestureApi';
 
 type SelectionOverlayProps = {
@@ -10,34 +13,54 @@ type SelectionOverlayProps = {
   selection: SelectionRect | null;
   /** Class added next to the stable `recharts-zoom-selection` class. */
   className?: string;
-  /** Inline style merged over the default look. */
+  /** Inline style of the rectangle. It wins over the theme. */
   style?: CSSProperties;
 };
 
 /**
- * The drag selection rectangle, portalled into the chart wrapper so it sits over the SVG. The default
- * colors are inline, so `style` wins over them, and `.recharts-zoom-selection` is stable for plain CSS.
+ * The look of the selection in charts without a theme.
+ */
+const legacySelectionStyle: ColorStyles2D = {
+  fill: '#7878ff',
+  fillOpacity: 0.15,
+  stroke: '#5050c8',
+  strokeOpacity: 0.6,
+};
+
+const noExplicitStyle: ColorStyles2D = {};
+
+/**
+ * The drag selection rectangle. It is interaction feedback like the Tooltip cursor, so it takes the
+ * `cursor` styles of the theme, fill objects included, and draws in the cursor layer, under the data.
+ * `.recharts-zoom-selection` is stable for plain CSS.
  */
 export function SelectionOverlay({ selection, className, style }: SelectionOverlayProps) {
-  const element = useContext(TooltipPortalContext);
-  if (selection == null || element == null) {
+  const themeStyle = useBackwardsCompatibleTheme(
+    theme => withFillColor(theme.cursor),
+    noExplicitStyle,
+    legacySelectionStyle,
+  );
+  const { paint, definition } = useFillPaint(
+    useThemeFillObject(theme => theme.cursor),
+    themeStyle.fill,
+    'recharts-zoom-selection-fill',
+  );
+  if (selection == null) {
     return null;
   }
-  return createPortal(
-    <div
-      className={clsx('recharts-zoom-selection', className)}
-      style={{
-        position: 'absolute',
-        left: selection.x,
-        top: selection.y,
-        width: selection.width,
-        height: selection.height,
-        background: 'rgba(120, 120, 255, 0.15)',
-        border: '1px solid rgba(80, 80, 200, 0.6)',
-        pointerEvents: 'none',
-        ...style,
-      }}
-    />,
-    element,
+  return (
+    <ZIndexLayer zIndex={DefaultZIndexes.cursorRectangle}>
+      {definition != null && <defs>{definition}</defs>}
+      <rect
+        className={clsx('recharts-zoom-selection', className)}
+        x={selection.x}
+        y={selection.y}
+        width={selection.width}
+        height={selection.height}
+        {...themeStyle}
+        fill={paint}
+        style={{ pointerEvents: 'none', ...style }}
+      />
+    </ZIndexLayer>
   );
 }
