@@ -1,28 +1,28 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1026477,
-    "totalSizeLabel": "1002.42 KB",
+    "totalSize": 1026534,
+    "totalSizeLabel": "1002.47 KB",
     "moduleCount": 389,
-    "generatedAt": "2026-11-29T12:47:42.849Z",
+    "generatedAt": "2026-11-29T13:03:23.572Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1677435,
-        "humanReadableSize": "1.60 MB",
+        "bytes": 1698370,
+        "humanReadableSize": "1.62 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1029408,
-        "humanReadableSize": "1005.28 KB",
+        "bytes": 1029465,
+        "humanReadableSize": "1005.34 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
         "bytes": 329272,
         "humanReadableSize": "321.55 KB",
-        "reductionFromBaselinePercent": 68.01
+        "reductionFromBaselinePercent": 68.02
       },
       {
         "stage": "minified+gzip",
@@ -34,17 +34,17 @@
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1026477,
+      "value": 1026534,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 616411,
+          "value": 616468,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 194041,
+              "value": 194098,
               "children": [
                 {
                   "name": "selectors",
@@ -323,7 +323,7 @@
                 {
                   "name": "zoomSlice.ts",
                   "fullPath": "src/state/zoomSlice.ts",
-                  "value": 2148
+                  "value": 2205
                 },
                 {
                   "name": "legendSlice.ts",
@@ -2672,28 +2672,28 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1026477,
-    "totalSizeLabel": "1002.42 KB",
+    "totalSize": 1026534,
+    "totalSizeLabel": "1002.47 KB",
     "moduleCount": 389,
-    "generatedAt": "2026-11-29T12:47:41.252Z",
+    "generatedAt": "2026-11-29T13:03:25.269Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1677435,
-        "humanReadableSize": "1.60 MB",
+        "bytes": 1698370,
+        "humanReadableSize": "1.62 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1029408,
-        "humanReadableSize": "1005.28 KB",
+        "bytes": 1029465,
+        "humanReadableSize": "1005.34 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
         "bytes": 329272,
         "humanReadableSize": "321.55 KB",
-        "reductionFromBaselinePercent": 68.01
+        "reductionFromBaselinePercent": 68.02
       },
       {
         "stage": "minified+gzip",
@@ -2705,17 +2705,17 @@
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1026477,
+      "value": 1026534,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 616411,
+          "value": 616468,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 194041,
+              "value": 194098,
               "children": [
                 {
                   "name": "selectors",
@@ -2994,7 +2994,7 @@
                 {
                   "name": "zoomSlice.ts",
                   "fullPath": "src/state/zoomSlice.ts",
-                  "value": 2148
+                  "value": 2205
                 },
                 {
                   "name": "legendSlice.ts",
