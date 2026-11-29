@@ -18,13 +18,19 @@ const data = [
 
 const config: KeyboardGestureConfig = { axis: 'x', step: 2, panStep: 0.5 };
 
-function KeyboardGesture({ onState }: { onState: (read: () => RechartsRootState | undefined) => void }): null {
-  useZoomGesture(installKeyboardGesture, config);
+function KeyboardGesture({
+  gestureConfig,
+  onState,
+}: {
+  gestureConfig: KeyboardGestureConfig;
+  onState: (read: () => RechartsRootState | undefined) => void;
+}): null {
+  useZoomGesture(installKeyboardGesture, gestureConfig);
   onState(useAppStateReader());
   return null;
 }
 
-function renderChart() {
+function renderChart(gestureConfig: KeyboardGestureConfig = config) {
   let readState: () => RechartsRootState | undefined = () => undefined;
   const { container } = render(
     <LineChart width={320} height={240} data={data}>
@@ -33,6 +39,7 @@ function renderChart() {
       <Tooltip />
       <Line dataKey="value" isAnimationActive={false} />
       <KeyboardGesture
+        gestureConfig={gestureConfig}
         onState={read => {
           readState = read;
         }}
@@ -118,6 +125,28 @@ describe('keyboard tooltip while zoomed', () => {
     fireEvent.keyDown(surface, { key: 'ArrowRight' });
     fireEvent.keyDown(surface, { key: 'ArrowRight' });
     expectTooltipPayload(container, 'C', ['value : 30']);
+  });
+
+  // a zoom of 5 around the middle shows 0.4 to 0.6 of the axis, between the points B and C
+  const zoomBetweenPoints: KeyboardGestureConfig = { ...config, step: 5 };
+
+  it('hides when a zoom leaves no point in view', () => {
+    const { container, surface, zoom } = renderChart(zoomBetweenPoints);
+    act(() => surface.focus());
+    expectTooltipPayload(container, 'A', ['value : 10']);
+
+    fireEvent.keyDown(surface, { key: '+' });
+    expect(zoom()?.x?.startRatio).toBeCloseTo(0.4);
+    expect(zoom()?.x?.endRatio).toBeCloseTo(0.6);
+    expect(container.querySelector('.recharts-tooltip-cursor')).toBeNull();
+  });
+
+  it('stays hidden when the chart is focused with no point in view', () => {
+    const { container, surface } = renderChart(zoomBetweenPoints);
+    fireEvent.keyDown(surface, { key: '+' });
+    act(() => surface.focus());
+
+    expect(container.querySelector('.recharts-tooltip-cursor')).toBeNull();
   });
 
   it('starts on the first visible point when the chart is focused while zoomed', () => {

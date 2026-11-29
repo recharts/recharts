@@ -10,42 +10,44 @@ import { selectChartLayout } from '../context/chartLayoutContext';
  */
 const EDGE_TOLERANCE = 1e-6;
 
+export type VisibleKeyboardIndex = {
+  index: number;
+  /** Where the tooltip sits, or `undefined` when the chart cannot place this point. */
+  coordinate: Coordinate | PolarCoordinate | undefined;
+};
+
 /**
- * Where the keyboard tooltip would sit for `index`, or `undefined` when that point is outside the
- * plot area along the tooltip axis, for example because it has been zoomed or panned out of view.
+ * The keyboard tooltip target for `index`, or `undefined` when that point is placed outside the plot
+ * area along the tooltip axis, for example because it has been zoomed or panned out of view.
  *
- * Only cartesian charts can be zoomed, so in polar charts every point is visible.
+ * A point the chart cannot place counts as visible, so charts without positions keep their keyboard
+ * navigation as before. Only cartesian charts can be zoomed, so in polar charts every point is visible.
  */
-export function selectVisibleKeyboardCoordinate(
+export function selectVisibleKeyboardIndex(
   state: RechartsRootState,
   tooltipEventType: TooltipEventType | undefined,
   index: number,
-): Coordinate | PolarCoordinate | undefined {
+): VisibleKeyboardIndex | undefined {
   const coordinate = selectCoordinateForDefaultIndex(state, tooltipEventType, 'hover', String(index));
   if (coordinate == null) {
-    return undefined;
+    return { index, coordinate };
   }
   const layout = selectChartLayout(state);
   const offset = selectChartOffsetInternal(state);
   if (layout === 'horizontal') {
     const { x } = coordinate;
     return x >= offset.left - EDGE_TOLERANCE && x <= offset.left + offset.width + EDGE_TOLERANCE
-      ? coordinate
+      ? { index, coordinate }
       : undefined;
   }
   if (layout === 'vertical') {
     const { y } = coordinate;
     return y >= offset.top - EDGE_TOLERANCE && y <= offset.top + offset.height + EDGE_TOLERANCE
-      ? coordinate
+      ? { index, coordinate }
       : undefined;
   }
-  return coordinate;
+  return { index, coordinate };
 }
-
-export type VisibleKeyboardIndex = {
-  index: number;
-  coordinate: Coordinate | PolarCoordinate;
-};
 
 /**
  * The first visible index after `from`, walking by `step`, or `undefined` when there is none.
@@ -58,9 +60,9 @@ export function findNextVisibleIndex(
   count: number,
 ): VisibleKeyboardIndex | undefined {
   for (let index = from + step; index >= 0 && index < count; index += step) {
-    const coordinate = selectVisibleKeyboardCoordinate(state, tooltipEventType, index);
-    if (coordinate != null) {
-      return { index, coordinate };
+    const visible = selectVisibleKeyboardIndex(state, tooltipEventType, index);
+    if (visible != null) {
+      return visible;
     }
   }
   return undefined;
@@ -81,9 +83,9 @@ export function findNearestVisibleIndex(
     const candidates = distance === 0 ? [from] : [from - distance, from + distance];
     for (const index of candidates) {
       if (index >= 0 && index < count) {
-        const coordinate = selectVisibleKeyboardCoordinate(state, tooltipEventType, index);
-        if (coordinate != null) {
-          return { index, coordinate };
+        const visible = selectVisibleKeyboardIndex(state, tooltipEventType, index);
+        if (visible != null) {
+          return visible;
         }
       }
     }

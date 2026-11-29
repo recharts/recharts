@@ -22,7 +22,7 @@ import { resetZoom, setAxisViewport, setZoom } from './zoomSlice';
 import {
   findNearestVisibleIndex,
   findNextVisibleIndex,
-  selectVisibleKeyboardCoordinate,
+  selectVisibleKeyboardIndex,
   VisibleKeyboardIndex,
 } from './keyboardTooltipVisibility';
 
@@ -128,9 +128,8 @@ keyboardEventsMiddleware.startListening({
           const start = effectiveMovement > 0 ? 0 : displayedData.length - 1;
           for (let i = start; i >= 0 && i < displayedData.length; i += effectiveMovement) {
             if (combineActiveTooltipIndex(mkInteraction(i), displayedData, axisDataKey, domain) != null) {
-              const coordinate = selectVisibleKeyboardCoordinate(currentState, tooltipEventType, i);
-              if (coordinate != null) {
-                next = { index: i, coordinate };
+              next = selectVisibleKeyboardIndex(currentState, tooltipEventType, i);
+              if (next != null) {
                 break;
               }
             }
@@ -140,7 +139,7 @@ keyboardEventsMiddleware.startListening({
           // Skip the points zoomed out of view. From a point that is itself out of view, go to the
           // nearest visible one first.
           next =
-            selectVisibleKeyboardCoordinate(currentState, tooltipEventType, currentIndex) == null
+            selectVisibleKeyboardIndex(currentState, tooltipEventType, currentIndex) == null
               ? findNearestVisibleIndex(currentState, tooltipEventType, currentIndex, dataLength)
               : findNextVisibleIndex(
                   currentState,
@@ -206,13 +205,16 @@ keyboardEventsMiddleware.startListening({
     if (keyboardInteraction.index == null) {
       const tooltipEventType = selectTooltipEventType(state, state.tooltip.settings.shared);
       const dataLength = selectTooltipAxisTicks(state)?.length || selectTooltipDisplayedData(state).length;
-      // start at the first visible point; when nothing is visible, fall back to the first point
-      const first = findNearestVisibleIndex(state, tooltipEventType, 0, dataLength);
+      // start at the first visible point, and stay hidden while every point is zoomed out of view
+      const first = findNearestVisibleIndex(state, tooltipEventType, 0, Math.max(dataLength, 1));
+      if (first == null) {
+        return;
+      }
       listenerApi.dispatch(
         setKeyboardInteraction({
           active: true,
-          activeIndex: String(first?.index ?? 0),
-          activeCoordinate: first?.coordinate ?? selectCoordinateForDefaultIndex(state, tooltipEventType, 'hover', '0'),
+          activeIndex: String(first.index),
+          activeCoordinate: first.coordinate,
         }),
       );
     }
