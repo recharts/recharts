@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { RechartsDevtools } from '@recharts/devtools';
 import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from '../../../src';
 import { SelectionOverlay } from '../../../src/chart/zoom/SelectionOverlay';
 import { useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
@@ -21,6 +22,7 @@ function ChartContent() {
       <YAxis />
       <Bar dataKey="uv" isAnimationActive={false} />
       <Line dataKey="pv" isAnimationActive={false} />
+      <RechartsDevtools />
     </>
   );
 }

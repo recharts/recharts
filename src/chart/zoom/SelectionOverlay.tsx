@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { CSSProperties } from 'react';
 import { clsx } from '../../util/clsx';
-import { useFillPaint } from '../../fill/fillDefinitions';
+import { getShapeBounds, useFillPaint } from '../../fill/fillDefinitions';
 import { ColorStyles2D, useThemeFillObject, withFillColor } from '../../theme/themeFill';
 import { useBackwardsCompatibleTheme } from '../../theme/useBackwardsCompatibleTheme';
 import { ZIndexLayer } from '../../zIndex/ZIndexLayer';
@@ -40,10 +40,12 @@ export function SelectionOverlay({ selection, className, style }: SelectionOverl
     noExplicitStyle,
     legacySelectionStyle,
   );
+  // the definition paints one rectangle, so a pattern can shrink its tiles to fit a narrow selection
   const { paint, definition } = useFillPaint(
     useThemeFillObject(theme => theme.cursor),
     themeStyle.fill,
     'recharts-zoom-selection-fill',
+    getShapeBounds(selection?.width, selection?.height),
   );
   if (selection == null) {
     return null;

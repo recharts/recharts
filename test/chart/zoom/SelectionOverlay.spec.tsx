@@ -106,6 +106,18 @@ describe('SelectionOverlay', () => {
       expect(rect).toHaveAttribute('fill', `url(#${definition.id})`);
     });
 
+    it('shrinks the pattern tiles to fit a narrow selection', () => {
+      const theme: RechartsTheme = {
+        ...lightTheme,
+        cursor: { fill: { color: '#2b6cb0', definition: pattern(patterns.diagonal) } },
+      };
+      const narrow = renderOverlay({ selection: { x: 0, y: 0, width: 3, height: 200 } }, theme).container;
+      const wide = renderOverlay({ selection: { x: 0, y: 0, width: 400, height: 200 } }, theme).container;
+
+      expect(narrow.querySelector('pattern')?.getAttribute('patternTransform')).toMatch(/scale\(/);
+      expect(wide.querySelector('pattern')?.getAttribute('patternTransform') ?? '').not.toMatch(/scale\(/);
+    });
+
     it('lets a custom style win over the theme', () => {
       const rect = renderVisibleOverlay(
         { selection: SELECTION, style: { fill: 'red', strokeDasharray: '4 2' } },
