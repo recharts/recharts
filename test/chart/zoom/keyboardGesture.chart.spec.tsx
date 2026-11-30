@@ -1,11 +1,13 @@
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
+import { Provider } from 'react-redux';
 import { describe, expect, it } from 'vitest';
 import { Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
-import { RechartsRootState } from '../../../src/state/store';
-import { useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
-import { installKeyboardGesture, KeyboardGestureConfig } from '../../../src/chart/zoom/keyboardGesture';
+import { RechartsRootState, createRechartsStore } from '../../../src/state/store';
+import { ZoomAxis } from '../../../src/state/zoomSlice';
+import { selectKeyboardShortcuts } from '../../../src/state/selectors/zoomSelectors';
+import { useKeyboardGesture } from '../../../src/chart/zoom/keyboardGesture';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { expectTooltipPayload } from '../../component/Tooltip/tooltipTestHelpers';
 
@@ -16,32 +18,46 @@ const data = [
   { name: 'D', value: 40 },
 ];
 
-const config: KeyboardGestureConfig = { axis: 'x', step: 2, panStep: 0.5 };
-
-function KeyboardGesture({ onState }: { onState: (read: () => RechartsRootState | undefined) => void }): null {
-  useZoomGesture(installKeyboardGesture, config);
+function KeyboardGesture({
+  axis,
+  onState,
+}: {
+  axis: ZoomAxis;
+  onState: (read: () => RechartsRootState | undefined) => void;
+}): null {
+  useKeyboardGesture({ axis, step: 2, panStep: 0.5 });
   onState(useAppStateReader());
   return null;
 }
 
-function renderChart() {
+function renderChart({ axis = 'x', withGesture = true }: { axis?: ZoomAxis; withGesture?: boolean } = {}) {
   let readState: () => RechartsRootState | undefined = () => undefined;
-  const { container } = render(
+  const chart = (showGesture: boolean, gestureAxis: ZoomAxis) => (
     <LineChart width={320} height={240} data={data}>
       <XAxis dataKey="name" />
       <YAxis />
       <Tooltip />
       <Line dataKey="value" isAnimationActive={false} />
-      <KeyboardGesture
-        onState={read => {
-          readState = read;
-        }}
-      />
-    </LineChart>,
+      {showGesture ? (
+        <KeyboardGesture
+          axis={gestureAxis}
+          onState={read => {
+            readState = read;
+          }}
+        />
+      ) : null}
+    </LineChart>
   );
-  const surface = container.querySelector<SVGSVGElement>('svg.recharts-surface');
+  const renderResult = render(chart(withGesture, axis));
+  const surface = renderResult.container.querySelector<SVGSVGElement>('svg.recharts-surface');
   assertNotNull(surface);
-  return { container, surface, zoom: () => readState()?.zoom };
+  return {
+    ...renderResult,
+    surface,
+    zoom: () => readState()?.zoom,
+    rerenderChart: (next: { axis?: ZoomAxis; withGesture?: boolean }) =>
+      renderResult.rerender(chart(next.withGesture ?? true, next.axis ?? 'x')),
+  };
 }
 
 describe('keyboard gesture in a chart', () => {
@@ -66,5 +82,49 @@ describe('keyboard gesture in a chart', () => {
     fireEvent.keyDown(surface, { key: 'ArrowRight' });
     expect(zoom()?.x).toEqual({ startRatio: 0.25, endRatio: 0.75 });
     expectTooltipPayload(container, 'B', ['value : 20']);
+  });
+
+  describe('aria-keyshortcuts', () => {
+    it('lists exactly the installed gesture shortcuts for axis x', () => {
+      const { surface } = renderChart({ axis: 'x' });
+      expect(surface.getAttribute('aria-keyshortcuts')).toBe('Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight');
+    });
+
+    it('lists all pan keys for axis xy', () => {
+      const { surface } = renderChart({ axis: 'xy' });
+      expect(surface.getAttribute('aria-keyshortcuts')).toBe(
+        'Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown',
+      );
+    });
+
+    it('omits the attribute when the gesture is not installed', () => {
+      const { surface } = renderChart({ withGesture: false });
+      expect(surface.getAttribute('aria-keyshortcuts')).toBeNull();
+    });
+
+    it('removes the attribute when the gesture unmounts', () => {
+      const { container, rerenderChart } = renderChart({ axis: 'x' });
+      const getSurface = () => container.querySelector('svg.recharts-surface');
+      expect(getSurface()?.getAttribute('aria-keyshortcuts')).toBe('Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight');
+
+      rerenderChart({ withGesture: false });
+      expect(getSurface()?.getAttribute('aria-keyshortcuts')).toBeNull();
+    });
+
+    it('does not register shortcuts when there is no chart element to install on', () => {
+      const store = createRechartsStore();
+      function OrphanGesture(): null {
+        useKeyboardGesture({ axis: 'x', step: 2, panStep: 0.5 });
+        return null;
+      }
+
+      render(
+        <Provider store={store}>
+          <OrphanGesture />
+        </Provider>,
+      );
+
+      expect(selectKeyboardShortcuts(store.getState())).toBeNull();
+    });
   });
 });
