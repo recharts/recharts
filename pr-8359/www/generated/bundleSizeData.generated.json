@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1045631,
-    "totalSizeLabel": "1021.12 KB",
+    "totalSize": 1047226,
+    "totalSizeLabel": "1022.68 KB",
     "moduleCount": 394,
-    "generatedAt": "2026-11-30T19:38:14.023Z",
+    "generatedAt": "2026-11-30T20:59:08.381Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1746033,
+        "bytes": 1748564,
         "humanReadableSize": "1.67 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1048572,
-        "humanReadableSize": "1024.00 KB",
+        "bytes": 1050167,
+        "humanReadableSize": "1.00 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 333521,
-        "humanReadableSize": "325.70 KB",
-        "reductionFromBaselinePercent": 68.19
+        "bytes": 333784,
+        "humanReadableSize": "325.96 KB",
+        "reductionFromBaselinePercent": 68.22
       },
       {
         "stage": "minified+gzip",
-        "bytes": 109603,
-        "humanReadableSize": "107.03 KB",
-        "reductionFromBaselinePercent": 89.55
+        "bytes": 109687,
+        "humanReadableSize": "107.12 KB",
+        "reductionFromBaselinePercent": 89.56
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1045631,
+      "value": 1047226,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 635119,
+          "value": 636714,
           "children": [
             {
               "name": "state",
@@ -467,7 +467,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 130629,
+              "value": 131363,
               "children": [
                 {
                   "name": "scale",
@@ -511,7 +511,7 @@
                 {
                   "name": "zoom",
                   "fullPath": "src/util/zoom",
-                  "value": 12178,
+                  "value": 12912,
                   "children": [
                     {
                       "name": "viewport.ts",
@@ -521,7 +521,7 @@
                     {
                       "name": "projection.ts",
                       "fullPath": "src/util/zoom/projection.ts",
-                      "value": 3700
+                      "value": 4434
                     },
                     {
                       "name": "transform.ts",
@@ -888,7 +888,7 @@
             {
               "name": "animation",
               "fullPath": "src/animation",
-              "value": 35374,
+              "value": 36235,
               "children": [
                 {
                   "name": "AnimationHandle.ts",
@@ -918,7 +918,7 @@
                 {
                   "name": "useZoomAwareAnimation.ts",
                   "fullPath": "src/animation/useZoomAwareAnimation.ts",
-                  "value": 2747
+                  "value": 3608
                 },
                 {
                   "name": "JavascriptAnimate.tsx",
@@ -2697,45 +2697,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1045631,
-    "totalSizeLabel": "1021.12 KB",
+    "totalSize": 1047226,
+    "totalSizeLabel": "1022.68 KB",
     "moduleCount": 394,
-    "generatedAt": "2026-11-30T19:38:16.518Z",
+    "generatedAt": "2026-11-30T20:59:10.936Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1746033,
+        "bytes": 1748564,
         "humanReadableSize": "1.67 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1048572,
-        "humanReadableSize": "1024.00 KB",
+        "bytes": 1050167,
+        "humanReadableSize": "1.00 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 333521,
-        "humanReadableSize": "325.70 KB",
-        "reductionFromBaselinePercent": 68.19
+        "bytes": 333784,
+        "humanReadableSize": "325.96 KB",
+        "reductionFromBaselinePercent": 68.22
       },
       {
         "stage": "minified+gzip",
-        "bytes": 109603,
-        "humanReadableSize": "107.03 KB",
-        "reductionFromBaselinePercent": 89.55
+        "bytes": 109687,
+        "humanReadableSize": "107.12 KB",
+        "reductionFromBaselinePercent": 89.56
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1045631,
+      "value": 1047226,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 635119,
+          "value": 636714,
           "children": [
             {
               "name": "state",
@@ -3163,7 +3163,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 130629,
+              "value": 131363,
               "children": [
                 {
                   "name": "scale",
@@ -3207,7 +3207,7 @@
                 {
                   "name": "zoom",
                   "fullPath": "src/util/zoom",
-                  "value": 12178,
+                  "value": 12912,
                   "children": [
                     {
                       "name": "viewport.ts",
@@ -3217,7 +3217,7 @@
                     {
                       "name": "projection.ts",
                       "fullPath": "src/util/zoom/projection.ts",
-                      "value": 3700
+                      "value": 4434
                     },
                     {
                       "name": "transform.ts",
@@ -3584,7 +3584,7 @@
             {
               "name": "animation",
               "fullPath": "src/animation",
-              "value": 35374,
+              "value": 36235,
               "children": [
                 {
                   "name": "AnimationHandle.ts",
@@ -3614,7 +3614,7 @@
                 {
                   "name": "useZoomAwareAnimation.ts",
                   "fullPath": "src/animation/useZoomAwareAnimation.ts",
-                  "value": 2747
+                  "value": 3608
                 },
                 {
                   "name": "JavascriptAnimate.tsx",
