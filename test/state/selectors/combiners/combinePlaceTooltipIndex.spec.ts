@@ -71,4 +71,36 @@ describe('combinePlaceTooltipIndex', () => {
 
     expect(place('1')).toEqual({ inView: false, coordinate: { x: 100, y: 500 } });
   });
+
+  it("keeps a pointer's position across the tooltip axis", () => {
+    const place = combinePlaceTooltipIndex(300, 120, 'horizontal', offset, ticks, [], undefined, true);
+
+    expect(place('1', { x: 7, y: 30 })).toEqual({ inView: true, coordinate: { x: 100, y: 30 } });
+  });
+
+  it("keeps a pointer's position across a vertical tooltip axis", () => {
+    const verticalTicks: ReadonlyArray<TickItem> = [{ coordinate: 50, value: 'A', index: 0, offset: 0 }];
+    const place = combinePlaceTooltipIndex(300, 120, 'vertical', offset, verticalTicks, [], undefined, true);
+
+    expect(place('0', { x: 70, y: 7 })).toEqual({ inView: true, coordinate: { x: 70, y: 50 } });
+  });
+
+  it('keeps the own position of a point over a pointer', () => {
+    const scatterLike: ReadonlyArray<TooltipPayloadConfiguration> = [
+      {
+        dataDefinedOnItem: [],
+        getPosition: () => ({ x: 100, y: 40 }),
+        settings: { dataKey: 'y', nameKey: undefined, name: 'y', graphicalItemId: 'scatter' },
+      },
+    ];
+    const place = combinePlaceTooltipIndex(300, 120, 'horizontal', offset, ticks, scatterLike, undefined, true);
+
+    expect(place('1', { x: 7, y: 30 })).toEqual({ inView: true, coordinate: { x: 100, y: 40 } });
+  });
+
+  it('places nothing it cannot place, with or without a pointer', () => {
+    const place = combinePlaceTooltipIndex(300, 120, 'horizontal', offset, ticks, [], undefined, true);
+
+    expect(place('9', { x: 7, y: 30 })).toEqual({ inView: true, coordinate: undefined });
+  });
 });
