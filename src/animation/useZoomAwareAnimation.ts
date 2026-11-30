@@ -147,17 +147,18 @@ function projectAnimationItem<Item>(item: AnimationItem<Item>, projectOne: (item
  * Keeps a custom `animationInterpolateFn` working in pixels while the series animates in un-zoomed
  * positions (see {@link useZoomAwareAnimation}): it receives the items where they render, and what it
  * returns is brought back to un-zoomed positions, so that projecting the frame renders it as returned.
- * The series' own default interpolator is passed through: it interpolates linearly, which the zoom
- * does not change.
+ * The series' default interpolator, when given, is passed through, which saves the round trip on every
+ * frame. Give it only when it interpolates every projected field linearly, so that the zoom does not
+ * change its result; otherwise pass `undefined`.
  */
 export function useZoomAwareInterpolator<Item, Layout extends CartesianLayout>(
   interpolate: AnimationInterpolateFn<Item, Layout>,
-  defaultInterpolate: AnimationInterpolateFn<Item, Layout>,
+  defaultInterpolate: AnimationInterpolateFn<Item, Layout> | undefined,
   projection: ZoomProjection,
   projectItems: ItemsProjector<Item>,
 ): AnimationInterpolateFn<Item, Layout> {
   return useMemo(() => {
-    if (interpolate === defaultInterpolate || isIdentityProjection(projection)) {
+    if (isIdentityProjection(projection) || (defaultInterpolate != null && interpolate === defaultInterpolate)) {
       return interpolate;
     }
     const inverse = invertProjection(projection);

@@ -379,3 +379,36 @@ describe('zoom-aware animation with a custom interpolator', () => {
     expect(received[0]?.x).toBeCloseTo(Number(bar.getAttribute('x')));
   });
 });
+
+describe('zoom-aware animation of scatter symbols', () => {
+  it('animates the default interpolation in pixels, as when not zoomed', async () => {
+    const shapeY: Array<number> = [];
+    // The default interpolator moves cy, and keeps y (the corner of the symbol) at the target.
+    const RecordY = (props: { y?: number }) => {
+      if (props.y != null) {
+        shapeY.push(props.y);
+      }
+      return null;
+    };
+    const TestCase = withToggle(({ variant }) => (
+      <ScatterChart width={100} height={100}>
+        <XAxis dataKey="x" type="number" hide domain={[0, 5]} />
+        <YAxis dataKey="y" type="number" hide domain={[0, 500]} />
+        <Scatter data={variant === 'a' ? scatterA : scatterB} animationEasing="linear" shape={RecordY} />
+        <ZoomDispatcher />
+      </ScatterChart>
+    ));
+    const { container, animationManager } = createSelectorTestCase(TestCase)();
+    await animationManager.completeAnimation();
+    clickButton(container);
+    await animationManager.setAnimationProgress(0.5);
+    applyZoom(ZOOM_Y);
+    shapeY.length = 0;
+    await animationManager.setAnimationProgress(0.75);
+    const midway = shapeY[0];
+    shapeY.length = 0;
+    await animationManager.completeAnimation();
+
+    expect(midway).toBeCloseTo(shapeY[0] ?? NaN);
+  });
+});
