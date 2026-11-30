@@ -1,0 +1,364 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installTouchGesture, TouchGestureConfig } from '../../../src/chart/zoom/touchGesture';
+import { PointerRegion } from '../../../src/chart/zoom/ZoomGestureApi';
+import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi, touchEvent } from './zoomGestureTestHelpers';
+
+type Finger = { clientX: number; clientY: number };
+
+const config: TouchGestureConfig = {
+  axis: 'xy',
+  regions: ['plot', 'xAxis', 'yAxis'],
+  singleFingerDrag: 'tooltip',
+  doubleTap: 'reset',
+  doubleTapDrag: 'zoom',
+  pinchThreshold: 0,
+};
+
+const at = (clientX: number, clientY: number): Finger => ({ clientX, clientY });
+
+describe('installTouchGesture', () => {
+  let api: MockZoomApi, cleanups: Array<() => void>;
+
+  const install = (overrides: Partial<TouchGestureConfig> = {}): void => {
+    const merged = { ...config, ...overrides };
+    cleanups.push(installTouchGesture(api, () => merged));
+  };
+
+  /** Dispatches the event and returns whether the gesture claimed it (prevented its default). */
+  const dispatch = (
+    type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel',
+    touches: ReadonlyArray<Finger>,
+  ): boolean => {
+    const event = touchEvent(type, touches);
+    api.element.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const start = (...touches: Finger[]) => dispatch('touchstart', touches);
+  const move = (...touches: Finger[]) => dispatch('touchmove', touches);
+  const end = (...touches: Finger[]) => dispatch('touchend', touches);
+
+  const regionIs = (region: PointerRegion) => api.pointerRegion.mockReturnValue(region);
+
+  const tap = (finger: Finger) => {
+    start(finger);
+    end();
+  };
+
+  beforeEach(() => {
+    api = createMockZoomApi();
+    cleanups = [];
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    cleanups.forEach(cleanup => cleanup());
+    cleanupMockZoomApi(api);
+    vi.useRealTimers();
+  });
+
+  describe('pinch', () => {
+    it('zooms every dimension around the midpoint of the fingers', () => {
+      install();
+      expect(start(at(40, 50), at(60, 50))).toBe(true);
+      expect(move(at(30, 50), at(70, 50))).toBe(true);
+
+      expect(api.zoomBy).toHaveBeenCalledWith('x', 2, 0.5);
+      expect(api.zoomBy).toHaveBeenCalledWith('y', 2, 0.5);
+    });
+
+    it('zooms by the spread since the previous move, not since the start', () => {
+      install();
+      start(at(40, 50), at(60, 50));
+      move(at(30, 50), at(70, 50));
+      api.zoomBy.mockClear();
+      move(at(10, 50), at(90, 50));
+
+      expect(api.zoomBy).toHaveBeenCalledWith('x', 2, 0.5);
+    });
+
+    it('waits for the fingers to spread past the threshold, then zooms without a jump', () => {
+      install({ pinchThreshold: 10 });
+      start(at(40, 50), at(60, 50));
+      move(at(35, 50), at(65, 50));
+      expect(api.zoomBy).not.toHaveBeenCalled();
+
+      // 40px apart: the zoom starts from the 30px edge of the dead zone, not from the 20px start
+      move(at(30, 50), at(70, 50));
+      expect(api.zoomBy).toHaveBeenCalledWith('x', 40 / 30, 0.5);
+    });
+
+    it('pans with the midpoint of the fingers, the content following them', () => {
+      install();
+      start(at(40, 50), at(60, 50));
+      move(at(50, 40), at(70, 40));
+
+      expect(api.panBy).toHaveBeenCalledWith('x', -0.1);
+      expect(api.panBy).toHaveBeenCalledWith('y', 0.1);
+      expect(api.refreshPointer).toHaveBeenCalledWith(60, 40);
+    });
+
+    it('only changes the configured dimension', () => {
+      install({ axis: 'x' });
+      start(at(40, 50), at(60, 50));
+      move(at(25, 60), at(75, 60));
+
+      expect(api.zoomBy).toHaveBeenCalledWith('x', expect.any(Number), expect.any(Number));
+      expect(api.zoomBy).not.toHaveBeenCalledWith('y', expect.anything(), expect.anything());
+      expect(api.panBy).not.toHaveBeenCalledWith('y', expect.anything());
+    });
+
+    it('over an axis band, changes only that axis', () => {
+      install();
+      regionIs('yAxis');
+      start(at(40, 50), at(60, 50));
+      move(at(30, 50), at(70, 50));
+
+      expect(api.zoomBy).toHaveBeenCalledWith('y', 2, 0.5);
+      expect(api.zoomBy).not.toHaveBeenCalledWith('x', expect.anything(), expect.anything());
+    });
+
+    it('leaves a pinch outside its regions to the browser', () => {
+      install({ regions: ['plot'] });
+      regionIs('xAxis');
+
+      expect(start(at(40, 50), at(60, 50))).toBe(false);
+      expect(move(at(30, 50), at(70, 50))).toBe(false);
+      expect(api.zoomBy).not.toHaveBeenCalled();
+    });
+
+    it('leaves a pinch outside the chart to the browser', () => {
+      install();
+      regionIs('outside');
+
+      expect(start(at(40, 50), at(60, 50))).toBe(false);
+    });
+
+    it('ends when a finger lifts, and the remaining finger does not pan', () => {
+      install({ singleFingerDrag: 'pan' });
+      start(at(40, 50), at(60, 50));
+      end(at(40, 50));
+      api.panBy.mockClear();
+
+      expect(move(at(20, 50))).toBe(false);
+      expect(api.panBy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('one finger on the plot', () => {
+    it('is left to the tooltip and the page by default', () => {
+      install();
+
+      expect(start(at(50, 50))).toBe(false);
+      expect(move(at(80, 50))).toBe(false);
+      expect(api.panBy).not.toHaveBeenCalled();
+    });
+
+    it('pans once it moves past the tap tolerance when singleFingerDrag is pan', () => {
+      install({ singleFingerDrag: 'pan' });
+      start(at(50, 50));
+      expect(move(at(52, 50))).toBe(false);
+      expect(api.panBy).not.toHaveBeenCalled();
+
+      expect(move(at(60, 50))).toBe(true);
+      expect(api.panBy).toHaveBeenCalledWith('x', -0.1);
+      expect(api.refreshPointer).toHaveBeenCalledWith();
+    });
+
+    it('is ignored when the plot is not one of its regions', () => {
+      install({ regions: ['xAxis'], singleFingerDrag: 'pan' });
+      start(at(50, 50));
+
+      expect(move(at(80, 50))).toBe(false);
+      expect(api.panBy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('one finger on an axis band', () => {
+    it('pans only that axis', () => {
+      install();
+      regionIs('xAxis');
+
+      expect(start(at(50, 50))).toBe(true);
+      move(at(60, 70));
+
+      expect(api.panBy).toHaveBeenCalledWith('x', -0.1);
+      expect(api.panBy).not.toHaveBeenCalledWith('y', expect.anything());
+    });
+
+    it('is left to the page when that axis is not configured', () => {
+      install({ axis: 'y' });
+      regionIs('xAxis');
+
+      expect(start(at(50, 50))).toBe(false);
+      move(at(60, 50));
+      expect(api.panBy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('double-tap', () => {
+    it('resets the configured dimensions', () => {
+      install({ axis: 'x' });
+      tap(at(50, 50));
+      expect(start(at(52, 50))).toBe(true);
+      end();
+
+      expect(api.reset).toHaveBeenCalledWith('x');
+      expect(api.refreshPointer).toHaveBeenCalledWith(52, 50);
+    });
+
+    it('needs the second tap close to the first one', () => {
+      install();
+      tap(at(10, 10));
+      tap(at(80, 80));
+
+      expect(api.reset).not.toHaveBeenCalled();
+    });
+
+    it('needs the second tap soon after the first one', () => {
+      install();
+      tap(at(50, 50));
+      vi.advanceTimersByTime(400);
+      tap(at(50, 50));
+
+      expect(api.reset).not.toHaveBeenCalled();
+    });
+
+    it('does not count a drag as the first tap', () => {
+      install();
+      start(at(50, 50));
+      move(at(70, 50));
+      end();
+      tap(at(70, 50));
+
+      expect(api.reset).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when doubleTap is none', () => {
+      install({ doubleTap: 'none' });
+      tap(at(50, 50));
+      tap(at(50, 50));
+
+      expect(api.reset).not.toHaveBeenCalled();
+    });
+
+    it('leaves the second tap to the tooltip when neither double-tap gesture is enabled', () => {
+      install({ doubleTap: 'none', doubleTapDrag: 'none' });
+      tap(at(50, 50));
+
+      expect(start(at(50, 50))).toBe(false);
+    });
+  });
+
+  describe('double-tap, then drag', () => {
+    it('zooms in when dragging up and out when dragging down, around the tap', () => {
+      install();
+      tap(at(25, 50));
+      start(at(25, 50));
+      expect(move(at(25, 30))).toBe(true);
+
+      expect(api.zoomBy).toHaveBeenCalledWith('x', 1.2, 0.25);
+      expect(api.zoomBy).toHaveBeenCalledWith('y', 1.2, 0.5);
+
+      api.zoomBy.mockClear();
+      move(at(25, 40));
+      expect(api.zoomBy).toHaveBeenCalledWith('x', 0.9, 0.25);
+    });
+
+    it('is a drag, not a double-tap, so lifting the finger does not reset', () => {
+      install();
+      tap(at(50, 50));
+      start(at(50, 50));
+      move(at(50, 30));
+      end();
+
+      expect(api.reset).not.toHaveBeenCalled();
+    });
+
+    it('draws a selection and zooms into it on select', () => {
+      install({ doubleTapDrag: 'select' });
+      tap(at(20, 20));
+      start(at(20, 20));
+      move(at(60, 80));
+
+      expect(api.setSelection).toHaveBeenLastCalledWith({ x: 20, y: 20, width: 40, height: 60 });
+
+      end();
+      expect(api.selectionToViewport).toHaveBeenCalledWith('x', 0.2, 0.6);
+      expect(api.selectionToViewport).toHaveBeenCalledWith('y', 0.8, expect.closeTo(0.2));
+      expect(api.setAxisViewport).toHaveBeenCalledWith('x', { startRatio: 0.25, endRatio: 0.75 });
+      expect(api.setAxisViewport).toHaveBeenCalledWith('y', { startRatio: 0.25, endRatio: 0.75 });
+      expect(api.setSelection).toHaveBeenLastCalledWith(null);
+    });
+
+    it('spans the whole plot in a dimension it may not change', () => {
+      install({ axis: 'x', doubleTapDrag: 'select' });
+      tap(at(20, 20));
+      start(at(20, 20));
+      move(at(60, 80));
+
+      expect(api.setSelection).toHaveBeenLastCalledWith({ x: 20, y: 0, width: 40, height: 100 });
+      end();
+      expect(api.setAxisViewport).toHaveBeenCalledTimes(1);
+      expect(api.setAxisViewport).toHaveBeenCalledWith('x', expect.anything());
+    });
+
+    it('reports the selection to onSelect instead of zooming', () => {
+      const onSelect = vi.fn();
+      install({ doubleTapDrag: 'select', onSelect });
+      tap(at(20, 20));
+      start(at(20, 20));
+      move(at(60, 20));
+      end();
+
+      expect(onSelect).toHaveBeenCalledWith({ x: { startRatio: 0.25, endRatio: 0.75 } });
+      expect(api.setAxisViewport).not.toHaveBeenCalled();
+    });
+
+    it('is abandoned when doubleTapDrag is none, so it neither zooms nor resets', () => {
+      install({ doubleTapDrag: 'none' });
+      tap(at(50, 50));
+      start(at(50, 50));
+      move(at(50, 20));
+      end();
+
+      expect(api.zoomBy).not.toHaveBeenCalled();
+      expect(api.reset).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('cancellation and cleanup', () => {
+    it('ignores touches on interactive elements inside the chart', () => {
+      install();
+      const button = document.createElement('button');
+      api.element.appendChild(button);
+      const event = touchEvent('touchstart', [at(40, 50), at(60, 50)]);
+      button.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(false);
+      move(at(30, 50), at(70, 50));
+      expect(api.zoomBy).not.toHaveBeenCalled();
+    });
+
+    it('drops a selection in progress on touchcancel, without committing it', () => {
+      install({ doubleTapDrag: 'select' });
+      tap(at(20, 20));
+      start(at(20, 20));
+      move(at(60, 80));
+      dispatch('touchcancel', []);
+
+      expect(api.setSelection).toHaveBeenLastCalledWith(null);
+      end();
+      expect(api.setAxisViewport).not.toHaveBeenCalled();
+    });
+
+    it('removes its listeners on cleanup', () => {
+      install();
+      cleanups.forEach(cleanup => cleanup());
+      cleanups = [];
+
+      expect(start(at(40, 50), at(60, 50))).toBe(false);
+      move(at(30, 50), at(70, 50));
+      expect(api.zoomBy).not.toHaveBeenCalled();
+    });
+  });
+});
