@@ -1,55 +1,55 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1032246,
-    "totalSizeLabel": "1008.05 KB",
-    "moduleCount": 390,
-    "generatedAt": "2026-11-29T20:28:00.340Z",
+    "totalSize": 1034810,
+    "totalSizeLabel": "1010.56 KB",
+    "moduleCount": 391,
+    "generatedAt": "2026-11-30T12:39:17.393Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1708384,
+        "bytes": 1711876,
         "humanReadableSize": "1.63 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1035179,
-        "humanReadableSize": "1010.92 KB",
+        "bytes": 1037745,
+        "humanReadableSize": "1013.42 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 330834,
-        "humanReadableSize": "323.08 KB",
-        "reductionFromBaselinePercent": 68.04
+        "bytes": 331138,
+        "humanReadableSize": "323.38 KB",
+        "reductionFromBaselinePercent": 68.09
       },
       {
         "stage": "minified+gzip",
-        "bytes": 108686,
-        "humanReadableSize": "106.14 KB",
-        "reductionFromBaselinePercent": 89.5
+        "bytes": 108822,
+        "humanReadableSize": "106.27 KB",
+        "reductionFromBaselinePercent": 89.51
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1032246,
+      "value": 1034810,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 621740,
+          "value": 624304,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 198524,
+              "value": 201088,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 121875,
+                  "value": 124670,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -59,12 +59,17 @@
                     {
                       "name": "combiners",
                       "fullPath": "src/state/selectors/combiners",
-                      "value": 21321,
+                      "value": 23624,
                       "children": [
                         {
                           "name": "combineTooltipPayload.ts",
                           "fullPath": "src/state/selectors/combiners/combineTooltipPayload.ts",
                           "value": 7292
+                        },
+                        {
+                          "name": "combineTooltipInteractionState.ts",
+                          "fullPath": "src/state/selectors/combiners/combineTooltipInteractionState.ts",
+                          "value": 2366
                         },
                         {
                           "name": "combineActiveTooltipIndex.ts",
@@ -87,9 +92,9 @@
                           "value": 1723
                         },
                         {
-                          "name": "combineTooltipInteractionState.ts",
-                          "fullPath": "src/state/selectors/combiners/combineTooltipInteractionState.ts",
-                          "value": 1708
+                          "name": "combinePlaceTooltipIndex.ts",
+                          "fullPath": "src/state/selectors/combiners/combinePlaceTooltipIndex.ts",
+                          "value": 1645
                         },
                         {
                           "name": "combineConfiguredScale.ts",
@@ -126,7 +131,7 @@
                     {
                       "name": "tooltipSelectors.ts",
                       "fullPath": "src/state/selectors/tooltipSelectors.ts",
-                      "value": 14194
+                      "value": 14661
                     },
                     {
                       "name": "polarAxisSelectors.ts",
@@ -136,7 +141,7 @@
                     {
                       "name": "selectors.ts",
                       "fullPath": "src/state/selectors/selectors.ts",
-                      "value": 3918
+                      "value": 3943
                     },
                     {
                       "name": "effectiveDataKeySelectors.ts",
@@ -273,7 +278,7 @@
                 {
                   "name": "keyboardEventsMiddleware.ts",
                   "fullPath": "src/state/keyboardEventsMiddleware.ts",
-                  "value": 8405
+                  "value": 9105
                 },
                 {
                   "name": "tooltipSlice.ts",
@@ -316,11 +321,6 @@
                   "value": 3195
                 },
                 {
-                  "name": "keyboardTooltipVisibility.ts",
-                  "fullPath": "src/state/keyboardTooltipVisibility.ts",
-                  "value": 2579
-                },
-                {
                   "name": "zoomSlice.ts",
                   "fullPath": "src/state/zoomSlice.ts",
                   "value": 2278
@@ -334,6 +334,11 @@
                   "name": "legendSlice.ts",
                   "fullPath": "src/state/legendSlice.ts",
                   "value": 2129
+                },
+                {
+                  "name": "keyboardTooltipVisibility.ts",
+                  "fullPath": "src/state/keyboardTooltipVisibility.ts",
+                  "value": 1648
                 },
                 {
                   "name": "hooks.ts",
@@ -2677,55 +2682,55 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1032246,
-    "totalSizeLabel": "1008.05 KB",
-    "moduleCount": 390,
-    "generatedAt": "2026-11-29T20:27:57.958Z",
+    "totalSize": 1034810,
+    "totalSizeLabel": "1010.56 KB",
+    "moduleCount": 391,
+    "generatedAt": "2026-11-30T12:39:15.069Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1708384,
+        "bytes": 1711876,
         "humanReadableSize": "1.63 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1035179,
-        "humanReadableSize": "1010.92 KB",
+        "bytes": 1037745,
+        "humanReadableSize": "1013.42 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 330834,
-        "humanReadableSize": "323.08 KB",
-        "reductionFromBaselinePercent": 68.04
+        "bytes": 331138,
+        "humanReadableSize": "323.38 KB",
+        "reductionFromBaselinePercent": 68.09
       },
       {
         "stage": "minified+gzip",
-        "bytes": 108686,
-        "humanReadableSize": "106.14 KB",
-        "reductionFromBaselinePercent": 89.5
+        "bytes": 108822,
+        "humanReadableSize": "106.27 KB",
+        "reductionFromBaselinePercent": 89.51
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1032246,
+      "value": 1034810,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 621740,
+          "value": 624304,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 198524,
+              "value": 201088,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 121875,
+                  "value": 124670,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -2735,12 +2740,17 @@
                     {
                       "name": "combiners",
                       "fullPath": "src/state/selectors/combiners",
-                      "value": 21321,
+                      "value": 23624,
                       "children": [
                         {
                           "name": "combineTooltipPayload.ts",
                           "fullPath": "src/state/selectors/combiners/combineTooltipPayload.ts",
                           "value": 7292
+                        },
+                        {
+                          "name": "combineTooltipInteractionState.ts",
+                          "fullPath": "src/state/selectors/combiners/combineTooltipInteractionState.ts",
+                          "value": 2366
                         },
                         {
                           "name": "combineActiveTooltipIndex.ts",
@@ -2763,9 +2773,9 @@
                           "value": 1723
                         },
                         {
-                          "name": "combineTooltipInteractionState.ts",
-                          "fullPath": "src/state/selectors/combiners/combineTooltipInteractionState.ts",
-                          "value": 1708
+                          "name": "combinePlaceTooltipIndex.ts",
+                          "fullPath": "src/state/selectors/combiners/combinePlaceTooltipIndex.ts",
+                          "value": 1645
                         },
                         {
                           "name": "combineConfiguredScale.ts",
@@ -2802,7 +2812,7 @@
                     {
                       "name": "tooltipSelectors.ts",
                       "fullPath": "src/state/selectors/tooltipSelectors.ts",
-                      "value": 14194
+                      "value": 14661
                     },
                     {
                       "name": "polarAxisSelectors.ts",
@@ -2812,7 +2822,7 @@
                     {
                       "name": "selectors.ts",
                       "fullPath": "src/state/selectors/selectors.ts",
-                      "value": 3918
+                      "value": 3943
                     },
                     {
                       "name": "effectiveDataKeySelectors.ts",
@@ -2949,7 +2959,7 @@
                 {
                   "name": "keyboardEventsMiddleware.ts",
                   "fullPath": "src/state/keyboardEventsMiddleware.ts",
-                  "value": 8405
+                  "value": 9105
                 },
                 {
                   "name": "tooltipSlice.ts",
@@ -2992,11 +3002,6 @@
                   "value": 3195
                 },
                 {
-                  "name": "keyboardTooltipVisibility.ts",
-                  "fullPath": "src/state/keyboardTooltipVisibility.ts",
-                  "value": 2579
-                },
-                {
                   "name": "zoomSlice.ts",
                   "fullPath": "src/state/zoomSlice.ts",
                   "value": 2278
@@ -3010,6 +3015,11 @@
                   "name": "legendSlice.ts",
                   "fullPath": "src/state/legendSlice.ts",
                   "value": 2129
+                },
+                {
+                  "name": "keyboardTooltipVisibility.ts",
+                  "fullPath": "src/state/keyboardTooltipVisibility.ts",
+                  "value": 1648
                 },
                 {
                   "name": "hooks.ts",
