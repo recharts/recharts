@@ -1,55 +1,55 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1034810,
-    "totalSizeLabel": "1010.56 KB",
+    "totalSize": 1035723,
+    "totalSizeLabel": "1011.45 KB",
     "moduleCount": 391,
-    "generatedAt": "2026-11-30T12:39:17.393Z",
+    "generatedAt": "2026-11-30T14:46:23.923Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1711876,
+        "bytes": 1712884,
         "humanReadableSize": "1.63 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1037745,
-        "humanReadableSize": "1013.42 KB",
+        "bytes": 1038658,
+        "humanReadableSize": "1014.31 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 331138,
-        "humanReadableSize": "323.38 KB",
-        "reductionFromBaselinePercent": 68.09
+        "bytes": 331191,
+        "humanReadableSize": "323.43 KB",
+        "reductionFromBaselinePercent": 68.11
       },
       {
         "stage": "minified+gzip",
-        "bytes": 108822,
-        "humanReadableSize": "106.27 KB",
-        "reductionFromBaselinePercent": 89.51
+        "bytes": 108836,
+        "humanReadableSize": "106.29 KB",
+        "reductionFromBaselinePercent": 89.52
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1034810,
+      "value": 1035723,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 624304,
+          "value": 625217,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 201088,
+              "value": 201249,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 124670,
+                  "value": 124831,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -59,7 +59,7 @@
                     {
                       "name": "combiners",
                       "fullPath": "src/state/selectors/combiners",
-                      "value": 23624,
+                      "value": 23785,
                       "children": [
                         {
                           "name": "combineTooltipPayload.ts",
@@ -87,14 +87,14 @@
                           "value": 2021
                         },
                         {
+                          "name": "combinePlaceTooltipIndex.ts",
+                          "fullPath": "src/state/selectors/combiners/combinePlaceTooltipIndex.ts",
+                          "value": 1806
+                        },
+                        {
                           "name": "combineDisplayedStackedData.ts",
                           "fullPath": "src/state/selectors/combiners/combineDisplayedStackedData.ts",
                           "value": 1723
-                        },
-                        {
-                          "name": "combinePlaceTooltipIndex.ts",
-                          "fullPath": "src/state/selectors/combiners/combinePlaceTooltipIndex.ts",
-                          "value": 1645
                         },
                         {
                           "name": "combineConfiguredScale.ts",
@@ -754,7 +754,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 93452,
+              "value": 94204,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -782,14 +782,14 @@
                   "value": 6869
                 },
                 {
+                  "name": "LineDrawShape.tsx",
+                  "fullPath": "src/cartesian/LineDrawShape.tsx",
+                  "value": 6824
+                },
+                {
                   "name": "XAxis.tsx",
                   "fullPath": "src/cartesian/XAxis.tsx",
                   "value": 6744
-                },
-                {
-                  "name": "LineDrawShape.tsx",
-                  "fullPath": "src/cartesian/LineDrawShape.tsx",
-                  "value": 6072
                 },
                 {
                   "name": "getEquidistantTicks.ts",
@@ -2682,55 +2682,55 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1034810,
-    "totalSizeLabel": "1010.56 KB",
+    "totalSize": 1035723,
+    "totalSizeLabel": "1011.45 KB",
     "moduleCount": 391,
-    "generatedAt": "2026-11-30T12:39:15.069Z",
+    "generatedAt": "2026-11-30T14:46:21.464Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1711876,
+        "bytes": 1712884,
         "humanReadableSize": "1.63 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1037745,
-        "humanReadableSize": "1013.42 KB",
+        "bytes": 1038658,
+        "humanReadableSize": "1014.31 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 331138,
-        "humanReadableSize": "323.38 KB",
-        "reductionFromBaselinePercent": 68.09
+        "bytes": 331191,
+        "humanReadableSize": "323.43 KB",
+        "reductionFromBaselinePercent": 68.11
       },
       {
         "stage": "minified+gzip",
-        "bytes": 108822,
-        "humanReadableSize": "106.27 KB",
-        "reductionFromBaselinePercent": 89.51
+        "bytes": 108836,
+        "humanReadableSize": "106.29 KB",
+        "reductionFromBaselinePercent": 89.52
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1034810,
+      "value": 1035723,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 624304,
+          "value": 625217,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 201088,
+              "value": 201249,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 124670,
+                  "value": 124831,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -2740,7 +2740,7 @@
                     {
                       "name": "combiners",
                       "fullPath": "src/state/selectors/combiners",
-                      "value": 23624,
+                      "value": 23785,
                       "children": [
                         {
                           "name": "combineTooltipPayload.ts",
@@ -2768,14 +2768,14 @@
                           "value": 2021
                         },
                         {
+                          "name": "combinePlaceTooltipIndex.ts",
+                          "fullPath": "src/state/selectors/combiners/combinePlaceTooltipIndex.ts",
+                          "value": 1806
+                        },
+                        {
                           "name": "combineDisplayedStackedData.ts",
                           "fullPath": "src/state/selectors/combiners/combineDisplayedStackedData.ts",
                           "value": 1723
-                        },
-                        {
-                          "name": "combinePlaceTooltipIndex.ts",
-                          "fullPath": "src/state/selectors/combiners/combinePlaceTooltipIndex.ts",
-                          "value": 1645
                         },
                         {
                           "name": "combineConfiguredScale.ts",
@@ -3435,7 +3435,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 93452,
+              "value": 94204,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -3463,14 +3463,14 @@
                   "value": 6869
                 },
                 {
+                  "name": "LineDrawShape.tsx",
+                  "fullPath": "src/cartesian/LineDrawShape.tsx",
+                  "value": 6824
+                },
+                {
                   "name": "XAxis.tsx",
                   "fullPath": "src/cartesian/XAxis.tsx",
                   "value": 6744
-                },
-                {
-                  "name": "LineDrawShape.tsx",
-                  "fullPath": "src/cartesian/LineDrawShape.tsx",
-                  "value": 6072
                 },
                 {
                   "name": "getEquidistantTicks.ts",
