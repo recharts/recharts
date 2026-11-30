@@ -173,6 +173,7 @@
   "es6/state/selectors/combiners/combineCoordinateForDefaultIndex.js",
   "es6/state/selectors/combiners/combineDisplayedStackedData.js",
   "es6/state/selectors/combiners/combineInverseScaleFunction.js",
+  "es6/state/selectors/combiners/combinePlaceTooltipIndex.js",
   "es6/state/selectors/combiners/combineRealScaleType.js",
   "es6/state/selectors/combiners/combineStackedData.js",
   "es6/state/selectors/combiners/combineTooltipInteractionState.js",

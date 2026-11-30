@@ -173,6 +173,7 @@
   "types/state/selectors/combiners/combineCoordinateForDefaultIndex.d.ts",
   "types/state/selectors/combiners/combineDisplayedStackedData.d.ts",
   "types/state/selectors/combiners/combineInverseScaleFunction.d.ts",
+  "types/state/selectors/combiners/combinePlaceTooltipIndex.d.ts",
   "types/state/selectors/combiners/combineRealScaleType.d.ts",
   "types/state/selectors/combiners/combineStackedData.d.ts",
   "types/state/selectors/combiners/combineTooltipInteractionState.d.ts",

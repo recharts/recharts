@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
+import { Line, LineChart, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
 import { useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
@@ -145,7 +145,30 @@ describe('keyboard tooltip while zoomed', () => {
     const { container, surface } = renderChart(zoomBetweenPoints);
     fireEvent.keyDown(surface, { key: '+' });
     act(() => surface.focus());
+    expect(container.querySelector('.recharts-tooltip-cursor')).toBeNull();
 
+    fireEvent.keyDown(surface, { key: '0' });
+    expectTooltipPayload(container, 'A', ['value : 10']);
+  });
+
+  it('shows again when a reset brings its point back into view', () => {
+    const { container, surface } = renderChart(zoomBetweenPoints);
+    act(() => surface.focus());
+    fireEvent.keyDown(surface, { key: '+' });
+    expect(container.querySelector('.recharts-tooltip-cursor')).toBeNull();
+
+    fireEvent.keyDown(surface, { key: '0' });
+    expectTooltipPayload(container, 'A', ['value : 10']);
+  });
+
+  it('stays dismissed with Enter while zooming', () => {
+    const { container, surface } = renderChart();
+    act(() => surface.focus());
+    fireEvent.keyDown(surface, { key: 'Enter' });
+    expect(container.querySelector('.recharts-tooltip-cursor')).toBeNull();
+
+    fireEvent.keyDown(surface, { key: '+' });
+    fireEvent.keyDown(surface, { key: '0' });
     expect(container.querySelector('.recharts-tooltip-cursor')).toBeNull();
   });
 
@@ -155,5 +178,34 @@ describe('keyboard tooltip while zoomed', () => {
     act(() => surface.focus());
 
     expectTooltipPayload(container, 'B', ['value : 20']);
+  });
+});
+
+describe('keyboard tooltip in a zoomed scatter chart', () => {
+  const points = [
+    { x: 0, y: 10 },
+    { x: 1, y: 20 },
+    { x: 2, y: 30 },
+    { x: 3, y: 40 },
+  ];
+
+  it('moves off a point that the zoom hides, using the zoomed point positions', () => {
+    const { container } = render(
+      <ScatterChart width={320} height={240}>
+        <XAxis dataKey="x" type="number" domain={[0, 4]} />
+        <YAxis dataKey="y" />
+        <Tooltip />
+        <Scatter data={points} isAnimationActive={false} />
+        <KeyboardGesture gestureConfig={config} onState={() => {}} />
+      </ScatterChart>,
+    );
+    const surface = container.querySelector<SVGSVGElement>('svg.recharts-surface');
+    assertNotNull(surface);
+    act(() => surface.focus());
+    expect(container.querySelector('.recharts-tooltip-item')?.textContent).toBe('x : 0');
+
+    // shows 1 to 3 of the 0 to 4 domain
+    fireEvent.keyDown(surface, { key: '+' });
+    expect(container.querySelector('.recharts-tooltip-item')?.textContent).toBe('x : 1');
   });
 });

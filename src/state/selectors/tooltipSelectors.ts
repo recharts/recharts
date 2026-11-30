@@ -71,6 +71,7 @@ import { combineTooltipInteractionState } from './combiners/combineTooltipIntera
 import { combineActiveTooltipIndex } from './combiners/combineActiveTooltipIndex';
 import { selectPolarViewBox } from './polarAxisSelectors';
 import { combineCoordinateForDefaultIndex } from './combiners/combineCoordinateForDefaultIndex';
+import { combinePlaceTooltipIndex, PlaceTooltipIndex } from './combiners/combinePlaceTooltipIndex';
 import { selectIsZoomed } from './zoomSelectors';
 import { selectChartHeight, selectChartWidth } from './containerSelectors';
 import { selectChartOffsetInternal } from './selectChartOffsetInternal';
@@ -459,8 +460,31 @@ const selectTooltipTrigger = (state: RechartsRootState) => state.tooltip.setting
 const selectDefaultIndex: (state: RechartsRootState) => TooltipIndex | undefined = state =>
   state.tooltip.settings.defaultIndex;
 
-const selectTooltipInteractionState: (state: RechartsRootState) => TooltipInteractionState | undefined = createSelector(
+const selectTooltipPayloadConfigurations = createSelector(
   [selectTooltipState, selectTooltipEventType, selectTooltipTrigger, selectDefaultIndex],
+  combineTooltipPayloadConfigurations,
+);
+
+/**
+ * Places any tooltip index in the current zoom: where its tooltip sits and whether its point is in
+ * view. Returns `undefined` for every index while the chart is not zoomed.
+ */
+export const selectPlaceTooltipIndex: (state: RechartsRootState) => PlaceTooltipIndex = createSelector(
+  [
+    selectChartWidth,
+    selectChartHeight,
+    selectChartLayout,
+    selectChartOffsetInternal,
+    selectTooltipAxisTicks,
+    selectTooltipPayloadConfigurations,
+    selectPolarViewBox,
+    selectIsZoomed,
+  ],
+  combinePlaceTooltipIndex,
+);
+
+const selectTooltipInteractionState: (state: RechartsRootState) => TooltipInteractionState | undefined = createSelector(
+  [selectTooltipState, selectTooltipEventType, selectTooltipTrigger, selectDefaultIndex, selectPlaceTooltipIndex],
   combineTooltipInteractionState,
 );
 
@@ -494,11 +518,6 @@ export const selectActiveTooltipGraphicalItemId: (state: RechartsRootState) => s
 
     return tooltipInteraction.graphicalItemId;
   },
-);
-
-const selectTooltipPayloadConfigurations = createSelector(
-  [selectTooltipState, selectTooltipEventType, selectTooltipTrigger, selectDefaultIndex],
-  combineTooltipPayloadConfigurations,
 );
 
 const selectTooltipCoordinateForDefaultIndex: (state: RechartsRootState) => Coordinate | undefined = createSelector(
