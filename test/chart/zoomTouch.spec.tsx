@@ -1,0 +1,325 @@
+import * as React from 'react';
+import { act, render, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { Line, LineChart, XAxis, YAxis, ZoomAndPan } from '../../src';
+import type { ZoomAndPanProps } from '../../src';
+import { assertNotNull } from '../helper/assertNotNull';
+
+const data = Array.from({ length: 20 }, (_, i) => ({ name: `#${i}`, uv: 1000 + i * 50 }));
+
+function renderChart(zoom: ZoomAndPanProps) {
+  const utils = render(
+    <LineChart width={400} height={300} data={data}>
+      <XAxis dataKey="name" />
+      <YAxis />
+      <Line type="monotone" dataKey="uv" isAnimationActive={false} />
+      <ZoomAndPan {...zoom} />
+    </LineChart>,
+  );
+  const wrapper = utils.container.querySelector('.recharts-wrapper');
+  assertNotNull(wrapper);
+  return { ...utils, wrapper };
+}
+
+function flushRaf(): void {
+  act(() => {
+    vi.runOnlyPendingTimers();
+  });
+}
+
+function touchTap(target: Element, clientX: number, clientY: number): void {
+  fireEvent.touchStart(target, { touches: [{ clientX, clientY }] });
+  fireEvent.touchEnd(target, { touches: [] });
+}
+
+describe('touch zoom gestures', () => {
+  it('does not render axis touch blockers when touch is disabled', () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: true,
+      media: '(any-pointer: coarse)',
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    });
+
+    try {
+      const { container, wrapper } = renderChart({ axis: 'xy', touch: false });
+      expect(container.querySelector('[data-recharts-zoom-axis-target]')).toBeNull();
+      expect(
+        fireEvent.touchStart(wrapper, {
+          cancelable: true,
+          touches: [{ clientX: 200, clientY: 296 }],
+        }),
+      ).toBe(true);
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it('leaves touch axis pan and pinch disabled when axisInteractions is false', async () => {
+    const onZoomChange = vi.fn();
+    const { wrapper } = renderChart({
+      axis: 'xy',
+      axisInteractions: false,
+      initialZoom: { x: { start: 0.2, end: 0.6 } },
+      onZoomChange,
+    });
+    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
+    onZoomChange.mockClear();
+    const xAxis = wrapper.querySelector('.recharts-xAxis');
+    if (xAxis == null) {
+      throw new Error('Expected an x axis');
+    }
+
+    expect(
+      fireEvent.touchStart(xAxis, {
+        cancelable: true,
+        touches: [{ clientX: 180, clientY: 290 }],
+      }),
+    ).toBe(true);
+    fireEvent.touchMove(xAxis, { cancelable: true, touches: [{ clientX: 230, clientY: 290 }] });
+    fireEvent.touchEnd(xAxis, { touches: [] });
+
+    expect(
+      fireEvent.touchStart(xAxis, {
+        cancelable: true,
+        touches: [
+          { clientX: 150, clientY: 290 },
+          { clientX: 250, clientY: 290 },
+        ],
+      }),
+    ).toBe(true);
+    fireEvent.touchMove(xAxis, {
+      cancelable: true,
+      touches: [
+        { clientX: 100, clientY: 290 },
+        { clientX: 300, clientY: 290 },
+      ],
+    });
+    fireEvent.touchEnd(xAxis, { touches: [] });
+    flushRaf();
+
+    expect(onZoomChange).not.toHaveBeenCalled();
+  });
+
+  it('double-tap then drag up zooms in (Google-Maps gesture)', async () => {
+    const onZoomChange = vi.fn();
+    const { wrapper } = renderChart({ axis: 'xy', onZoomChange });
+    // First tap.
+    fireEvent.touchStart(wrapper, { touches: [{ clientX: 150, clientY: 150 }] });
+    fireEvent.touchEnd(wrapper, { touches: [] });
+    // Second tap, held, then dragged up.
+    fireEvent.touchStart(wrapper, { touches: [{ clientX: 150, clientY: 150 }] });
+    fireEvent.touchMove(wrapper, { touches: [{ clientX: 150, clientY: 100 }] });
+    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
+    const last = onZoomChange.mock.lastCall?.[0];
+    assertNotNull(last);
+    expect(last.x.end - last.x.start).toBeLessThan(1);
+  });
+
+  it('double-tap then drag selects a region and zooms into it', async () => {
+    const onZoomChange = vi.fn();
+    const { wrapper } = renderChart({ axis: 'xy', touchDoubleTapDrag: 'select', onZoomChange });
+    fireEvent.touchStart(wrapper, { touches: [{ clientX: 150, clientY: 150 }] });
+    fireEvent.touchEnd(wrapper, { touches: [] });
+    fireEvent.touchStart(wrapper, { touches: [{ clientX: 150, clientY: 150 }] });
+    fireEvent.touchMove(wrapper, { touches: [{ clientX: 220, clientY: 100 }] });
+    fireEvent.touchEnd(wrapper, { touches: [] });
+
+    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
+    const last = onZoomChange.mock.lastCall?.[0];
+    assertNotNull(last);
+    expect(last.x.end - last.x.start).toBeLessThan(1);
+    expect(last.y.end - last.y.start).toBeLessThan(1);
+  });
+
+  it('double-tap then drag reports the selected region to onTouchSelect instead of zooming', async () => {
+    const onZoomChange = vi.fn();
+    const onTouchSelect = vi.fn();
+    const { wrapper } = renderChart({ axis: 'xy', touchDoubleTapDrag: 'select', onTouchSelect, onZoomChange });
+    fireEvent.touchStart(wrapper, { touches: [{ clientX: 150, clientY: 150 }] });
+    fireEvent.touchEnd(wrapper, { touches: [] });
+    fireEvent.touchStart(wrapper, { touches: [{ clientX: 150, clientY: 150 }] });
+    fireEvent.touchMove(wrapper, { touches: [{ clientX: 220, clientY: 100 }] });
+    fireEvent.touchEnd(wrapper, { touches: [] });
+
+    await waitFor(() => expect(onTouchSelect).toHaveBeenCalled());
+    expect(onTouchSelect.mock.lastCall?.[0]).toMatchObject({
+      x: expect.objectContaining({ start: expect.any(Number), end: expect.any(Number) }),
+      y: expect.objectContaining({ start: expect.any(Number), end: expect.any(Number) }),
+    });
+    expect(onZoomChange).not.toHaveBeenCalled();
+  });
+
+  it('double-tap resets', async () => {
+    const onZoomChange = vi.fn();
+    const { wrapper } = renderChart({ axis: 'x', initialZoom: { x: { start: 0.2, end: 0.6 } }, onZoomChange });
+    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
+    const tap = { touches: [{ clientX: 150, clientY: 150 }] };
+    const release = { touches: [] };
+    fireEvent.touchStart(wrapper, tap);
+    fireEvent.touchEnd(wrapper, release);
+    fireEvent.touchStart(wrapper, tap);
+    fireEvent.touchEnd(wrapper, release);
+    await waitFor(() => {
+      const last = onZoomChange.mock.lastCall?.[0];
+      assertNotNull(last);
+      expect(last.x).toEqual({ start: 0, end: 1 });
+    });
+  });
+
+  it('does not combine spatially distant taps', async () => {
+    const onZoomChange = vi.fn();
+    const { wrapper } = renderChart({ axis: 'x', initialZoom: { x: { start: 0.2, end: 0.6 } }, onZoomChange });
+    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
+    onZoomChange.mockClear();
+
+    touchTap(wrapper, 120, 120);
+    touchTap(wrapper, 320, 120);
+    flushRaf();
+
+    expect(onZoomChange).not.toHaveBeenCalled();
+  });
+
+  it('does not register a panning touch as the first tap', async () => {
+    const onZoomChange = vi.fn();
+    const { wrapper } = renderChart({
+      axis: 'x',
+      touchDrag: 'pan',
+      initialZoom: { x: { start: 0.2, end: 0.6 } },
+      onZoomChange,
+    });
+    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
+    onZoomChange.mockClear();
+
+    fireEvent.touchStart(wrapper, { touches: [{ clientX: 150, clientY: 150 }] });
+    fireEvent.touchMove(wrapper, { cancelable: true, touches: [{ clientX: 210, clientY: 150 }] });
+    fireEvent.touchEnd(wrapper, { touches: [] });
+    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
+    onZoomChange.mockClear();
+
+    touchTap(wrapper, 210, 150);
+    flushRaf();
+
+    expect(onZoomChange).not.toHaveBeenCalled();
+  });
+
+  it('invalidates a tap candidate on axis, pinch, and touchcancel sequences', async () => {
+    const onZoomChange = vi.fn();
+    const { wrapper } = renderChart({ axis: 'x', initialZoom: { x: { start: 0.2, end: 0.6 } }, onZoomChange });
+    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
+    onZoomChange.mockClear();
+    const xAxis = wrapper.querySelector('.recharts-xAxis');
+    if (xAxis == null) {
+      throw new Error('Expected an x axis');
+    }
+
+    touchTap(wrapper, 150, 150);
+    fireEvent.touchStart(xAxis, { cancelable: true, touches: [{ clientX: 150, clientY: 290 }] });
+    fireEvent.touchEnd(xAxis, { touches: [] });
+    touchTap(wrapper, 150, 150);
+
+    fireEvent.touchStart(wrapper, {
+      cancelable: true,
+      touches: [
+        { clientX: 130, clientY: 150 },
+        { clientX: 170, clientY: 150 },
+      ],
+    });
+    fireEvent.touchEnd(wrapper, { touches: [] });
+    touchTap(wrapper, 150, 150);
+
+    fireEvent.touchCancel(wrapper, { touches: [] });
+    touchTap(wrapper, 150, 150);
+    flushRaf();
+
+    expect(onZoomChange).not.toHaveBeenCalled();
+  });
+
+  it('leaves outside touches to the page and keeps them out of double-tap and pinch state', async () => {
+    const onZoomChange = vi.fn();
+    const { wrapper } = renderChart({ axis: 'x', initialZoom: { x: { start: 0.2, end: 0.6 } }, onZoomChange });
+    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
+    onZoomChange.mockClear();
+
+    touchTap(wrapper, 150, 150);
+    expect(
+      fireEvent.touchStart(wrapper, {
+        cancelable: true,
+        touches: [
+          { clientX: 130, clientY: 290 },
+          { clientX: 170, clientY: 290 },
+        ],
+      }),
+    ).toBe(true);
+    expect(
+      fireEvent.touchMove(wrapper, {
+        cancelable: true,
+        touches: [
+          { clientX: 100, clientY: 290 },
+          { clientX: 200, clientY: 290 },
+        ],
+      }),
+    ).toBe(true);
+    fireEvent.touchEnd(wrapper, { touches: [] });
+    touchTap(wrapper, 150, 150);
+    flushRaf();
+
+    expect(onZoomChange).not.toHaveBeenCalled();
+  });
+
+  it('does not reset when a pending double-tap is cancelled', async () => {
+    const onZoomChange = vi.fn();
+    const { wrapper } = renderChart({ axis: 'x', initialZoom: { x: { start: 0.2, end: 0.6 } }, onZoomChange });
+    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
+    onZoomChange.mockClear();
+
+    const tap = { touches: [{ clientX: 150, clientY: 150 }] };
+    fireEvent.touchStart(wrapper, tap);
+    fireEvent.touchEnd(wrapper, { touches: [] });
+    fireEvent.touchStart(wrapper, tap);
+    fireEvent.touchCancel(wrapper, { touches: [] });
+
+    flushRaf();
+    expect(onZoomChange).not.toHaveBeenCalled();
+  });
+
+  it('does not commit a double-tap-drag selection when cancelled', async () => {
+    const onZoomChange = vi.fn();
+    const onTouchSelect = vi.fn();
+    const { wrapper } = renderChart({ axis: 'xy', touchDoubleTapDrag: 'select', onTouchSelect, onZoomChange });
+
+    fireEvent.touchStart(wrapper, { touches: [{ clientX: 150, clientY: 150 }] });
+    fireEvent.touchEnd(wrapper, { touches: [] });
+    fireEvent.touchStart(wrapper, { touches: [{ clientX: 150, clientY: 150 }] });
+    fireEvent.touchMove(wrapper, { touches: [{ clientX: 220, clientY: 100 }] });
+    fireEvent.touchCancel(wrapper, { touches: [] });
+
+    flushRaf();
+    expect(onTouchSelect).not.toHaveBeenCalled();
+    expect(onZoomChange).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when touch is disabled', async () => {
+    const onZoomChange = vi.fn();
+    const { wrapper } = renderChart({ axis: 'xy', touch: false, onZoomChange });
+    fireEvent.touchStart(wrapper, {
+      touches: [
+        { clientX: 150, clientY: 150 },
+        { clientX: 250, clientY: 150 },
+      ],
+    });
+    fireEvent.touchMove(wrapper, {
+      touches: [
+        { clientX: 100, clientY: 150 },
+        { clientX: 300, clientY: 150 },
+      ],
+    });
+    flushRaf();
+    expect(onZoomChange).not.toHaveBeenCalled();
+  });
+});
