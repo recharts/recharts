@@ -83,13 +83,16 @@ export const combineTooltipInteractionState = (
       };
     }
   } else if (defaultIndex != null) {
-    return {
-      active: true,
-      coordinate: undefined,
-      dataKey: undefined,
-      index: defaultIndex,
-      graphicalItemId: undefined,
-    };
+    return followIndexWhileZoomed(
+      {
+        active: true,
+        coordinate: undefined,
+        dataKey: undefined,
+        index: defaultIndex,
+        graphicalItemId: undefined,
+      },
+      placeIndex,
+    );
   }
 
   return {
