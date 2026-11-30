@@ -2,7 +2,17 @@ import React, { ReactNode, useState } from 'react';
 import { afterAll, describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { act } from '@testing-library/react';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
-import { ComposedChart, Legend, Line, LineChart, Scatter, XAxis, YAxis } from '../../src';
+import {
+  ComposedChart,
+  Legend,
+  Line,
+  LineChart,
+  LineDrawShape,
+  LineDrawShapeProps,
+  Scatter,
+  XAxis,
+  YAxis,
+} from '../../src';
 import { PageData } from '../_data';
 import { mockGetTotalLength, restoreMockGetTotalLength } from '../helper/mockGetTotalLength';
 import { ExpectedLabel, expectLabels } from '../helper/expectLabel';
@@ -145,6 +155,27 @@ describe('Line animation', () => {
       </LineChart>
     ));
 
+    it('should never hide the line', () => {
+      const visibilities: unknown[] = [];
+      function RecordingShape(props: LineDrawShapeProps) {
+        const element = LineDrawShape(props);
+        assertNotNull(element);
+        visibilities.push(element.props.visibility);
+        return element;
+      }
+      const { container } = createSelectorTestCase(({ children }) => (
+        <LineChart data={PageData} width={100} height={100}>
+          {/* eslint-disable-next-line react/jsx-no-bind */}
+          <Line dataKey="uv" isAnimationActive={false} shape={RecordingShape} />
+          {children}
+        </LineChart>
+      ))();
+
+      expect(visibilities.length).toBeGreaterThan(0);
+      expect(visibilities.every(v => v === undefined)).toBe(true);
+      expect(getLine(container)).not.toHaveAttribute('visibility');
+    });
+
     it('should render the line without stroke-dasharray', () => {
       const { container } = renderTestCase();
 
@@ -211,6 +242,31 @@ describe('Line animation', () => {
       expect(line).toHaveAttribute('d', 'M5,5L23,27.5L41,27.5L59,50L77,32.45L95,52.475');
       // but the strokeDasharray is 0px (dash) - 100px (gap) so the line is not visible
       expect(line).toHaveAttribute('stroke-dasharray', '0px 100px');
+    });
+
+    it('should hide the line on its first render, before its path can be measured', () => {
+      const renders: Array<{ visibility: unknown; strokeDasharray: unknown }> = [];
+      // LineDrawShape has no hooks, so calling it here shows what each of its renders returned
+      function RecordingShape(props: LineDrawShapeProps) {
+        const element = LineDrawShape(props);
+        assertNotNull(element);
+        renders.push({ visibility: element.props.visibility, strokeDasharray: element.props.strokeDasharray });
+        return element;
+      }
+      const { container } = createSelectorTestCase(({ children }) => (
+        <LineChart data={PageData} width={100} height={100}>
+          {/* eslint-disable-next-line react/jsx-no-bind */}
+          <Line dataKey="uv" animationEasing="linear" shape={RecordingShape} />
+          {children}
+        </LineChart>
+      ))();
+
+      // first render: the path is not in the DOM and cannot be measured, so no dasharray can mask it
+      // (an unmeasured length of 0 gives "0px 0px", which SVG draws as a solid line): it must be hidden
+      expect(renders[0]?.visibility).toBe('hidden');
+      // once the path is measured, the dasharray hides the undrawn part and the line is not hidden any more
+      expect(renders.at(-1)).toEqual({ visibility: undefined, strokeDasharray: '0px 100px' });
+      expect(getLine(container)).not.toHaveAttribute('visibility');
     });
 
     it('should animate line left-to-right by continually extending the stroke-dasharray', async () => {
