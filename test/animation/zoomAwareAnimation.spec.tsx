@@ -267,3 +267,83 @@ describe.each(series)('zoom-aware animation of $name', ({ TestCase, zoom, read, 
     expect(after.value).not.toBeCloseTo(before.value);
   });
 });
+
+describe('zoom-aware animation of bars sized in pixels', () => {
+  /*
+   * A fixed `barSize` and the `barGap` between grouped bars stay the same number of pixels while the
+   * zoom stretches the band around them, so no projection maps these bars before and after a zoom.
+   */
+  const TestCase = withToggle(({ variant }) => (
+    <BarChart data={PageData} width={100} height={100} barSize={4} barGap={2}>
+      <YAxis hide domain={[0, 10000]} />
+      <Bar dataKey={variant === 'a' ? 'uv' : 'pv'} animationEasing="linear" onAnimationStart={onAnimationStart} />
+      <Bar dataKey="amt" isAnimationActive={false} />
+      <ZoomDispatcher />
+    </BarChart>
+  ));
+  const renderTestCase = createSelectorTestCase(TestCase);
+
+  const readBar = (container: Element) => {
+    const bar = firstBarElement(container);
+    return {
+      center: Number(bar.getAttribute('x')) + Number(bar.getAttribute('width')) / 2,
+      width: Number(bar.getAttribute('width')),
+      value: Number(bar.getAttribute('y')),
+    };
+  };
+
+  beforeEach(() => {
+    onAnimationStart.mockClear();
+  });
+
+  it('does not start an animation when zooming a chart at rest, and keeps the bar size', async () => {
+    const { container, animationManager } = renderTestCase();
+    await animationManager.completeAnimation();
+    const before = readBar(container);
+
+    applyZoom(ZOOM_X);
+
+    expect(animationManager.isAnimating()).toBe(false);
+    expect(onAnimationStart).toHaveBeenCalledTimes(1);
+    const after = readBar(container);
+    expect(after.width).toBeCloseTo(4);
+    expect(after.center).not.toBeCloseTo(before.center);
+    expect(after.value).toBeCloseTo(before.value);
+  });
+
+  it('keeps a running animation going through a zoom', async () => {
+    const { container, animationManager } = renderTestCase();
+    await animationManager.completeAnimation();
+    const start = readBar(container);
+    clickButton(container);
+    await animationManager.setAnimationProgress(0.5);
+    const halfway = readBar(container);
+
+    applyZoom(ZOOM_X);
+    expect(onAnimationStart).toHaveBeenCalledTimes(2);
+    expect(readBar(container).value).toBeCloseTo(halfway.value);
+
+    await animationManager.setAnimationProgress(0.75);
+    expect(readBar(container).value).toBeCloseTo(halfway.value + (halfway.value - start.value) / 2);
+    await animationManager.completeAnimation();
+    expect(onAnimationStart).toHaveBeenCalledTimes(2);
+    expect(readBar(container).width).toBeCloseTo(4);
+  });
+});
+
+describe('zoom-aware animation with a custom interpolator', () => {
+  it('renders what the interpolator returns for the final frame, also while zoomed', async () => {
+    const TestCase = ({ children }: { children: ReactNode }) => (
+      <BarChart data={PageData} width={100} height={100}>
+        <Bar dataKey="uv" animationInterpolateFn={() => []} />
+        <ZoomDispatcher />
+        {children}
+      </BarChart>
+    );
+    const { container, animationManager } = createSelectorTestCase(TestCase)();
+    await animationManager.completeAnimation();
+    applyZoom(ZOOM_X);
+
+    expect(container.querySelectorAll('.recharts-bar-rectangle')).toHaveLength(0);
+  });
+});

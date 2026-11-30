@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { useAppSelector } from '../state/hooks';
 import { useIsPanorama } from '../context/PanoramaContext';
 import { AxisId } from '../state/cartesianAxisSlice';
@@ -18,6 +18,14 @@ import {
  */
 export type GeometryProjector<Geometry> = (geometry: Geometry, projection: ZoomProjection) => Geometry;
 
+/**
+ * Whether two un-zoomed geometries show the same items, so that a change between them needs no
+ * animation. Defaults to {@link geometriesEqual}, which works when the projector moves every pixel
+ * field of the geometry. A series with fields that do not follow the zoom (a fixed bar size, a gap in
+ * pixels) compares the data behind its items instead.
+ */
+export type SameItems<Geometry> = (previous: Geometry, next: Geometry) => boolean;
+
 export type ZoomAwareAnimation<Geometry> = {
   /**
    * Pass to the animation instead of the series' own animation input. It stays the same across a
@@ -27,9 +35,10 @@ export type ZoomAwareAnimation<Geometry> = {
   /** The geometry in un-zoomed positions. Animate this, and keep it in the previous-frame refs. */
   geometry: Geometry;
   /**
-   * Turns an animation frame of the un-zoomed geometry into what to render. The final frame
-   * (`animationElapsedTime >= 1`) renders the series' own zoomed geometry as it is, so a chart at
-   * rest renders exactly what its scales compute.
+   * Turns an animation frame of the un-zoomed geometry into what to render. A final frame
+   * (`animationElapsedTime >= 1`) that reached the target geometry renders the series' own zoomed
+   * geometry as it is, so a chart at rest renders exactly what its scales compute. Any other frame,
+   * such as the output of a custom interpolator, is projected.
    */
   toZoomed: (frame: Geometry, animationElapsedTime: number) => Geometry;
 };
@@ -70,6 +79,7 @@ export function useZoomAwareAnimation<Geometry>(
   animationInput: unknown,
   projection: ZoomProjection,
   project: GeometryProjector<Geometry>,
+  sameItems: SameItems<Geometry> = geometriesEqual,
 ): ZoomAwareAnimation<Geometry> {
   const computedGeometry = useMemo(
     () => (isIdentityProjection(projection) ? zoomedGeometry : project(zoomedGeometry, invertProjection(projection))),
@@ -84,25 +94,33 @@ export function useZoomAwareAnimation<Geometry>(
     // Nothing changed.
     stableInput = previous.stableInput;
     geometry = previous.geometry;
-  } else if (
-    previous != null &&
-    previous.projection !== projection &&
-    geometriesEqual(previous.geometry, computedGeometry)
-  ) {
-    // Only the zoom changed: carry on with the same animation, and the very same geometry.
+  } else if (previous != null && previous.projection !== projection && sameItems(previous.geometry, computedGeometry)) {
+    /*
+     * Only the zoom changed: carry on with the same animation. Keep the very same geometry when it is
+     * equal, or else animate towards the new one, which differs only in fields that do not follow the
+     * zoom, such as a fixed bar size.
+     */
     stableInput = previous.stableInput;
-    geometry = previous.geometry;
+    geometry = geometriesEqual(previous.geometry, computedGeometry) ? previous.geometry : computedGeometry;
   }
-  previousRef.current = { projection, rawInput: animationInput, stableInput, geometry };
+
+  // Remember only what React commits: a render that is thrown away must not change the next one.
+  const current: Previous<Geometry> = { projection, rawInput: animationInput, stableInput, geometry };
+  useLayoutEffect(() => {
+    previousRef.current = current;
+  });
 
   const toZoomed = useCallback(
     (frame: Geometry, animationElapsedTime: number): Geometry => {
       if (isIdentityProjection(projection)) {
         return frame;
       }
-      return animationElapsedTime >= 1 ? zoomedGeometry : project(frame, projection);
+      if (animationElapsedTime >= 1 && geometriesEqual(frame, geometry)) {
+        return zoomedGeometry;
+      }
+      return project(frame, projection);
     },
-    [projection, project, zoomedGeometry],
+    [projection, project, zoomedGeometry, geometry],
   );
 
   return { animationInput: stableInput, geometry, toZoomed };

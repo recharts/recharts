@@ -106,11 +106,24 @@ function numbersClose(a: number, b: number): boolean {
 }
 
 /**
- * Whether two geometries are the same, up to the floating point noise of a projection round trip.
- * Arrays and plain objects are compared field by field, numbers with a tolerance, and everything else
- * (data payloads, class instances, functions) by reference.
+ * Records that `a` and `b` are being compared, and tells whether they already were. Tracking the pairs
+ * ends the recursion on cyclic data, such as a payload that refers to itself: a pair met again is
+ * assumed equal, and any difference shows up where it was first met.
  */
-export function geometriesEqual(a: unknown, b: unknown): boolean {
+function alreadyComparing(a: object, b: object, comparing: Map<object, Set<object>>): boolean {
+  const seen = comparing.get(a);
+  if (seen == null) {
+    comparing.set(a, new Set([b]));
+    return false;
+  }
+  if (seen.has(b)) {
+    return true;
+  }
+  seen.add(b);
+  return false;
+}
+
+function geometriesEqualTracked(a: unknown, b: unknown, comparing: Map<object, Set<object>>): boolean {
   if (a === b) {
     return true;
   }
@@ -118,14 +131,29 @@ export function geometriesEqual(a: unknown, b: unknown): boolean {
     return numbersClose(a, b);
   }
   if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((item, index) => geometriesEqual(item, b[index]));
+    return (
+      alreadyComparing(a, b, comparing) ||
+      (a.length === b.length && a.every((item, index) => geometriesEqualTracked(item, b[index], comparing)))
+    );
   }
   if (isPlainObject(a) && isPlainObject(b)) {
     const keys = Object.keys(a);
     return (
-      keys.length === Object.keys(b).length &&
-      keys.every(key => Object.prototype.hasOwnProperty.call(b, key) && geometriesEqual(a[key], b[key]))
+      alreadyComparing(a, b, comparing) ||
+      (keys.length === Object.keys(b).length &&
+        keys.every(
+          key => Object.prototype.hasOwnProperty.call(b, key) && geometriesEqualTracked(a[key], b[key], comparing),
+        ))
     );
   }
   return false;
+}
+
+/**
+ * Whether two geometries are the same, up to the floating point noise of a projection round trip.
+ * Arrays and plain objects are compared field by field, numbers with a tolerance, and everything else
+ * (class instances, functions) by reference. Cyclic data is fine.
+ */
+export function geometriesEqual(a: unknown, b: unknown): boolean {
+  return geometriesEqualTracked(a, b, new Map());
 }

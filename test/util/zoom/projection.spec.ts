@@ -96,3 +96,17 @@ describe('geometriesEqual', () => {
     expect(geometriesEqual([{ node: new Node(1) }], [{ node: new Node(1) }])).toBe(false);
   });
 });
+
+describe('geometriesEqual on cyclic data', () => {
+  type Row = { name: string; self?: Row };
+  const cyclic = (name: string): Row => {
+    const row: Row = { name };
+    row.self = row;
+    return row;
+  };
+
+  it('terminates, and still tells the rows apart', () => {
+    expect(geometriesEqual([{ payload: cyclic('A') }], [{ payload: cyclic('A') }])).toBe(true);
+    expect(geometriesEqual([{ payload: cyclic('A') }], [{ payload: cyclic('B') }])).toBe(false);
+  });
+});
