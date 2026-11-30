@@ -37,7 +37,14 @@ function TouchGesture({ onState }: { onState: (read: () => RechartsRootState | u
  */
 const PLOT_CENTER = { clientX: 190, clientY: 105 };
 
-function renderChart() {
+type RenderedChart = {
+  wrapper: HTMLElement;
+  /** The x-axis line, queried on demand because zooming re-renders the axis. */
+  xAxisLine: () => Element;
+  zoom: () => RechartsRootState['zoom'] | undefined;
+};
+
+function renderChart(): RenderedChart {
   let readState: () => RechartsRootState | undefined = () => undefined;
   const { container } = render(
     <LineChart width={320} height={240} data={data}>
@@ -55,7 +62,7 @@ function renderChart() {
   const wrapper = container.querySelector<HTMLElement>('.recharts-wrapper');
   assertNotNull(wrapper);
   // Queried on demand: zooming re-renders the axis ticks.
-  const xAxisLine = () => {
+  const xAxisLine = (): Element => {
     const line = container.querySelector('.recharts-xAxis line');
     assertNotNull(line);
     return line;

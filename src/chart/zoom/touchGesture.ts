@@ -3,6 +3,7 @@ import {
   axisIncludes,
   isInteractiveZoomTarget,
   PointerRegion,
+  SelectionRect,
   ZoomGestureInstaller,
   ZoomSelection,
 } from './ZoomGestureApi';
@@ -58,6 +59,11 @@ function midpoint(a: Pt, b: Pt): Pt {
   return { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 };
 }
 
+/** Whether an event carries touches. A guard rather than `instanceof`, which some environments lack. */
+function isTouchEvent(event: Event): event is TouchEvent {
+  return 'touches' in event;
+}
+
 function isDragRegion(region: PointerRegion): region is DragRegion {
   return region === 'plot' || region === 'xAxis' || region === 'yAxis';
 }
@@ -99,8 +105,19 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
   let zoomDistance = 0;
   let zooming = false;
   let lastMid: Pt | null = null;
+  // Elements a touch started on, also listened to directly: see `trackTarget`.
+  let targetListeners: AbortController | null = null;
+  const trackedTargets = new Set<EventTarget>();
+  // A touch event reaches both a tracked target and, by bubbling, the chart element. Handle it once.
+  const handledEvents = new WeakSet<Event>();
 
-  const clearState = () => {
+  const untrackTargets = (): void => {
+    targetListeners?.abort();
+    targetListeners = null;
+    trackedTargets.clear();
+  };
+
+  const clearState = (): void => {
     mode = 'none';
     panDimensions = [];
     lastPan = null;
@@ -119,7 +136,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
   };
 
   /** Pans so the content follows a finger that moved by `delta` screen pixels. */
-  const panWithFinger = (dimensions: ReadonlyArray<ZoomDimension>, from: Pt, to: Pt) => {
+  const panWithFinger = (dimensions: ReadonlyArray<ZoomDimension>, from: Pt, to: Pt): void => {
     const offset = api.getOffset();
     if (offset == null || offset.width <= 0 || offset.height <= 0) {
       return;
@@ -137,14 +154,14 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     return isDragRegion(region) && getConfig().regions.includes(region) ? region : null;
   };
 
-  const selectionRect = (currentPixels: { x: number; y: number }) => {
+  const selectionRect = (currentPixels: { x: number; y: number }): SelectionRect | null => {
     const start = anchorPixels;
     if (start == null) {
       return null;
     }
     const offset = api.getOffset();
     const { axis } = getConfig();
-    const rect = {
+    const rect: SelectionRect = {
       x: Math.min(start.x, currentPixels.x),
       y: Math.min(start.y, currentPixels.y),
       width: Math.abs(currentPixels.x - start.x),
@@ -162,7 +179,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     return rect;
   };
 
-  const commitSelection = (endClient: Pt) => {
+  const commitSelection = (endClient: Pt): void => {
     const from = anchor;
     const to = api.plotFractions(endClient.clientX, endClient.clientY);
     if (from == null || to == null) {
@@ -193,7 +210,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     api.refreshPointer(endClient.clientX, endClient.clientY);
   };
 
-  const startPinch = (event: TouchEvent, a: Pt, b: Pt) => {
+  const startPinch = (event: TouchEvent, a: Pt, b: Pt): void => {
     const m = midpoint(a, b);
     const region = regionAt(m.clientX, m.clientY, event.target);
     const dimensions = region == null ? [] : regionDimensions(region, getConfig().axis);
@@ -212,7 +229,17 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     lastMid = m;
   };
 
-  const onTouchStart = (event: TouchEvent) => {
+  /** Restarts the pinch from the current pair, so a change of fingers neither zooms nor pans by itself. */
+  const rebaselinePinch = (a: Pt, b: Pt): void => {
+    const d = distance(a, b);
+    if (!zooming) {
+      initialDistance = d;
+    }
+    zoomDistance = d;
+    lastMid = midpoint(a, b);
+  };
+
+  const onTouchStart = (event: TouchEvent): void => {
     if (isInteractiveZoomTarget(event.target)) {
       tapCandidate = null;
       clearState();
@@ -283,7 +310,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     }
   };
 
-  const movePinch = (event: TouchEvent, a: Pt, b: Pt) => {
+  const movePinch = (event: TouchEvent, a: Pt, b: Pt): void => {
     if (event.cancelable) {
       event.preventDefault();
     }
@@ -310,7 +337,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     lastMid = m;
   };
 
-  const moveDoubleTap = (event: TouchEvent, t: Pt) => {
+  const moveDoubleTap = (event: TouchEvent, t: Pt): void => {
     if (
       mode === 'doubleTapPending' &&
       doubleTapStart != null &&
@@ -347,7 +374,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     }
   };
 
-  const onTouchMove = (event: TouchEvent) => {
+  const onTouchMove = (event: TouchEvent): void => {
     const { touches } = event;
     const a = touches[0];
     const b = touches[1];
@@ -391,7 +418,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     }
   };
 
-  const onTouchEnd = (event: TouchEvent) => {
+  const onTouchEnd = (event: TouchEvent): void => {
     const fingersLeft = event.touches.length;
     const completedTap =
       fingersLeft === 0 && tapStart != null && (mode === 'plotTap' || (mode === 'plotPan' && !plotPanEngaged))
@@ -409,30 +436,79 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     }
     // event.touches is authoritative: reconcile state with however many fingers actually remain.
     if (fingersLeft === 0) {
+      untrackTargets();
       clearState();
       if (completedTap != null) {
         tapCandidate = { endedAt: Date.now(), position: completedTap };
       }
-    } else if (fingersLeft < 2 && mode === 'pinch') {
-      // Lifting one finger of a pinch ends it; the remaining finger starts nothing new.
-      clearState();
+    } else if (mode === 'pinch') {
+      const a = event.touches[0];
+      const b = event.touches[1];
+      if (a != null && b != null) {
+        // A third finger lifted, or one of the pair did and the third took its place.
+        rebaselinePinch(a, b);
+      } else {
+        // Lifting one finger of a pinch ends it; the remaining finger starts nothing new.
+        clearState();
+      }
     }
   };
 
-  const onTouchCancel = () => {
+  const onTouchCancel = (): void => {
+    untrackTargets();
     tapCandidate = null;
     clearState();
   };
 
-  api.element.addEventListener('touchstart', onTouchStart, { passive: false });
-  api.element.addEventListener('touchmove', onTouchMove, { passive: false });
-  api.element.addEventListener('touchend', onTouchEnd);
-  api.element.addEventListener('touchcancel', onTouchCancel);
+  /** Wraps a handler so it runs once per event, whichever of its listeners sees the event first. */
+  const once =
+    (handler: (event: TouchEvent) => void) =>
+    (event: Event): void => {
+      if (!isTouchEvent(event) || handledEvents.has(event)) {
+        return;
+      }
+      handledEvents.add(event);
+      handler(event);
+    };
+  const handleMove = once(onTouchMove);
+  const handleEnd = once(onTouchEnd);
+  const handleCancel = once(onTouchCancel);
+
+  /*
+   * Touch events keep going to the element a touch started on, even after it leaves the document.
+   * Zooming re-renders axis ticks, so a touch that starts on a tick label can lose its target mid
+   * gesture, and the events of a detached target no longer bubble to the chart element. Listening on
+   * the target itself keeps the gesture alive until every finger lifts.
+   */
+  const trackTarget = (target: EventTarget | null): void => {
+    if (target == null || target === api.element || trackedTargets.has(target)) {
+      return;
+    }
+    if (targetListeners == null) {
+      targetListeners = new AbortController();
+    }
+    trackedTargets.add(target);
+    const { signal } = targetListeners;
+    target.addEventListener('touchmove', handleMove, { passive: false, signal });
+    target.addEventListener('touchend', handleEnd, { signal });
+    target.addEventListener('touchcancel', handleCancel, { signal });
+  };
+
+  const handleStart = (event: TouchEvent): void => {
+    trackTarget(event.target);
+    onTouchStart(event);
+  };
+
+  api.element.addEventListener('touchstart', handleStart, { passive: false });
+  api.element.addEventListener('touchmove', handleMove, { passive: false });
+  api.element.addEventListener('touchend', handleEnd);
+  api.element.addEventListener('touchcancel', handleCancel);
   return () => {
-    api.element.removeEventListener('touchstart', onTouchStart);
-    api.element.removeEventListener('touchmove', onTouchMove);
-    api.element.removeEventListener('touchend', onTouchEnd);
-    api.element.removeEventListener('touchcancel', onTouchCancel);
+    api.element.removeEventListener('touchstart', handleStart);
+    api.element.removeEventListener('touchmove', handleMove);
+    api.element.removeEventListener('touchend', handleEnd);
+    api.element.removeEventListener('touchcancel', handleCancel);
+    untrackTargets();
     clearState();
   };
 };

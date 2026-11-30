@@ -33,6 +33,16 @@ describe('installTouchGesture', () => {
     api.element.dispatchEvent(event);
     return event.defaultPrevented;
   };
+  /** Like `dispatch`, but on a given element inside the chart, or one already removed from it. */
+  const dispatchOn = (
+    target: Element,
+    type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel',
+    touches: ReadonlyArray<Finger>,
+  ): boolean => {
+    const event = touchEvent(type, touches);
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
   const start = (...touches: Finger[]) => dispatch('touchstart', touches);
   const move = (...touches: Finger[]) => dispatch('touchmove', touches);
   const end = (...touches: Finger[]) => dispatch('touchend', touches);
@@ -131,6 +141,33 @@ describe('installTouchGesture', () => {
       regionIs('outside');
 
       expect(start(at(40, 50), at(60, 50))).toBe(false);
+    });
+
+    it('carries on from the remaining pair when a third finger lifts, without a jump', () => {
+      install();
+      start(at(40, 50), at(60, 50), at(10, 10));
+      move(at(30, 50), at(70, 50), at(10, 10));
+      api.zoomBy.mockClear();
+      api.panBy.mockClear();
+
+      // The first finger lifts: the pair is now the second and the third finger.
+      end(at(70, 50), at(10, 10));
+      move(at(70, 50), at(10, 10));
+      expect(api.zoomBy).toHaveBeenCalledWith('x', 1, expect.any(Number));
+      expect(api.panBy).toHaveBeenCalledWith('x', expect.closeTo(0));
+
+      api.zoomBy.mockClear();
+      move(at(75, 50), at(5, 10));
+      expect(api.zoomBy).toHaveBeenCalledWith('x', expect.closeTo(Math.hypot(70, 40) / Math.hypot(60, 40)), 0.4);
+    });
+
+    it('waits for the dead zone again after a finger change before it starts zooming', () => {
+      install({ pinchThreshold: 10 });
+      start(at(40, 50), at(60, 50), at(10, 10));
+      end(at(60, 50), at(10, 10));
+      // 50 apart -> 55 apart: still inside the dead zone of the new pair
+      move(at(60, 50), at(5, 50));
+      expect(api.zoomBy).not.toHaveBeenCalled();
     });
 
     it('ends when a finger lifts, and the remaining finger does not pan', () => {
@@ -349,6 +386,62 @@ describe('installTouchGesture', () => {
       expect(api.setSelection).toHaveBeenLastCalledWith(null);
       end();
       expect(api.setAxisViewport).not.toHaveBeenCalled();
+    });
+
+    it('keeps a gesture going after the element it started on leaves the document', () => {
+      install();
+      regionIs('xAxis');
+      const tick = document.createElement('span');
+      api.element.appendChild(tick);
+      dispatchOn(tick, 'touchstart', [at(50, 50)]);
+      tick.remove();
+
+      expect(dispatchOn(tick, 'touchmove', [at(60, 50)])).toBe(true);
+      expect(api.panBy).toHaveBeenCalledWith('x', -0.1);
+    });
+
+    it('handles a move once, though both the touched element and the chart see it', () => {
+      install();
+      regionIs('xAxis');
+      const tick = document.createElement('span');
+      api.element.appendChild(tick);
+      dispatchOn(tick, 'touchstart', [at(50, 50)]);
+      dispatchOn(tick, 'touchmove', [at(60, 50)]);
+
+      expect(api.panBy).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops listening to a removed element once every finger lifts', () => {
+      install();
+      regionIs('xAxis');
+      const tick = document.createElement('span');
+      api.element.appendChild(tick);
+      dispatchOn(tick, 'touchstart', [at(50, 50)]);
+      tick.remove();
+      dispatchOn(tick, 'touchend', []);
+      api.panBy.mockClear();
+
+      expect(dispatchOn(tick, 'touchmove', [at(70, 50)])).toBe(false);
+      expect(api.panBy).not.toHaveBeenCalled();
+    });
+
+    it('stops listening to a removed element on touchcancel and on cleanup', () => {
+      install();
+      regionIs('xAxis');
+      const tick = document.createElement('span');
+      api.element.appendChild(tick);
+      dispatchOn(tick, 'touchstart', [at(50, 50)]);
+      tick.remove();
+      dispatchOn(tick, 'touchcancel', []);
+      // a new touch on the same element is tracked again, until cleanup
+      api.element.appendChild(tick);
+      dispatchOn(tick, 'touchstart', [at(50, 50)]);
+      tick.remove();
+      cleanups.forEach(cleanup => cleanup());
+      cleanups = [];
+
+      expect(dispatchOn(tick, 'touchmove', [at(70, 50)])).toBe(false);
+      expect(api.panBy).not.toHaveBeenCalled();
     });
 
     it('removes its listeners on cleanup', () => {
