@@ -1,0 +1,125 @@
+import{R as e}from"./iframe-DGpydBRS.js";import{A as a}from"./AreaChart-BBosE_H0.js";import{R as r}from"./zIndexSlice-CSfHXNZL.js";import{p as d}from"./Page-Cj8EiXz7.js";import{C as o}from"./CartesianGrid-D4zNkN7S.js";import{X as i}from"./XAxis-DSquEEJY.js";import{Y as m}from"./YAxis-CxhcPaD8.js";import{A as s}from"./Area-BYRRpXQc.js";import{T as p}from"./Tooltip-0rpHVpYh.js";import{L as f}from"./LineChart-DLdbhsdA.js";import{L as x}from"./Line-CPwqJdhK.js";import"./preload-helper-Dp1pzeXC.js";import"./RechartsWrapper-CzvwkwrF.js";import"./resolveDefaultProps-DiMyXUkr.js";import"./get-CjriyByo.js";import"./axisSelectors-CMM1iHSI.js";import"./redux-toolkit.esm-fCOynwQ0.js";import"./index-CWRM2hM6.js";import"./index-CsLNsi4p.js";import"./polarAxisSelectors-B8sjy7Dp.js";import"./PolarUtils-CTnnDHZv.js";import"./diverging-Bpjc8bNk.js";import"./index-C6jv6x9o.js";import"./index-Bt8X7UMl.js";import"./renderedTicksSlice-QrlVBCZA.js";import"./index-RmSVpRLj.js";import"./fillDefinitions-DMvLYfWA.js";import"./CartesianChart-CHsSdF_z.js";import"./chartDataContext-BRFzdDXM.js";import"./CategoricalChart-CStB4SO8.js";import"./CartesianAxis-wIJTfZXc.js";import"./Layer-Caipigic.js";import"./Text-CKNS-CXa.js";import"./ZIndexLayer-B9wln-bc.js";import"./Label-Cny6kGcP.js";import"./types-YXtUh4DU.js";import"./getClassNameFromUnknown-Jg1grEQN.js";import"./isBuffer-AZzsDYE7.js";import"./getRadiusAndStrokeWidthFromDot-BaEXwx1c.js";import"./dataEntryStyles-DwQoIkvM.js";import"./ActivePoints-Di6izkpy.js";import"./Dot-DH8PnNOR.js";import"./activeStyles-CLv-QTNf.js";import"./useAnimationId-CfwzM10p.js";import"./Symbols-D6tgrxJM.js";import"./symbol-BkLbKY6F.js";import"./path-BBMZd4YL.js";import"./SetGraphicalItem-DX1y49cD.js";import"./ActiveShapeUtils-BYH3ugyg.js";import"./Curve-9BUG1fYM.js";import"./step-C4r9joge.js";import"./useEffectiveDataKey-xJjHDo4_.js";import"./getUniqPayload-Bpapr4NH.js";import"./uniqBy-D207ZKg5.js";import"./iteratee-qq-um3YR.js";import"./isArguments-yB-y1yaH.js";import"./Cross-Bzj1AeCL.js";import"./Rectangle-Cp8htT9g.js";import"./util-Dxo8gN5i.js";import"./Sector-BXjIfFRi.js";import"./ErrorBarContext-BhhQD29j.js";const Pe={component:a},t={render:()=>e.createElement(e.Fragment,null,e.createElement("p",null,"Resize the window to test ResponsiveContainer"),e.createElement("div",{className:"flex-parent"},e.createElement(r,{width:"100%",className:"flex-child"},e.createElement(a,{data:d,margin:{top:10,right:30,left:0,bottom:0}},e.createElement(o,{strokeDasharray:"3 3"}),e.createElement(i,{dataKey:"name"}),e.createElement(m,null),e.createElement(s,{type:"monotone",dataKey:"uv",stroke:"#8884d8",fill:"#8884d8"}),e.createElement(p,null))),e.createElement(r,{className:"flex-child"},e.createElement(f,{data:d,margin:{top:10,right:30,left:0,bottom:0}},e.createElement(o,{strokeDasharray:"3 3"}),e.createElement(i,{dataKey:"name"}),e.createElement(m,null),e.createElement(x,{type:"monotone",dataKey:"amt",stroke:"orange"}),e.createElement(p,null))))),args:{}},n={render:()=>{const l=[{name:"Page A",uv:4e3,pv:2400,amt:2400},{name:"Page B",uv:3e3,pv:1398,amt:2210},{name:"Page C",uv:2e3,pv:9800,amt:2290},{name:"Page D",uv:2780,pv:3908,amt:2e3},{name:"Page E",uv:1890,pv:4800,amt:2181},{name:"Page F",uv:2390,pv:3800,amt:2500},{name:"Page G",uv:3490,pv:4300,amt:2100}];return e.createElement("div",{style:{height:"100%",width:"100%",margin:0}},e.createElement("div",{style:{display:"flex",flexDirection:"row",height:"200px"}},e.createElement("div",{style:{flex:1}},e.createElement(r,null,e.createElement(a,{data:l,margin:{top:10,right:30,left:0,bottom:0}},e.createElement(i,{dataKey:"name"}),e.createElement(m,null),e.createElement(o,{strokeDasharray:"3 3"}),e.createElement(s,{type:"monotone",dataKey:"uv",stroke:"#8884d8",fill:"#8884d8"}),e.createElement(p,null)))),e.createElement("div",{style:{flex:1}},e.createElement(r,null,e.createElement(a,{data:l,margin:{top:10,right:30,left:0,bottom:0}},e.createElement(i,{dataKey:"name"}),e.createElement(m,null),e.createElement(o,{strokeDasharray:"3 3"}),e.createElement(s,{type:"monotone",dataKey:"uv",stroke:"#8884d8",fill:"#8884d8"}),e.createElement(p,null))))))}},be=["MultiChartFlexbox","ResponsiveContainerWithFlexbox"];var c,v,h;t.parameters={...t.parameters,docs:{...(c=t.parameters)==null?void 0:c.docs,source:{originalSource:`{
+  render: () => {
+    return <>
+        <p>Resize the window to test ResponsiveContainer</p>
+        <div className="flex-parent">
+          <ResponsiveContainer width="100%" className="flex-child">
+            <AreaChart data={pageData} margin={{
+            top: 10,
+            right: 30,
+            left: 0,
+            bottom: 0
+          }}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="name" />
+              <YAxis />
+              <Area type="monotone" dataKey="uv" stroke="#8884d8" fill="#8884d8" />
+              <Tooltip />
+            </AreaChart>
+          </ResponsiveContainer>
+          <ResponsiveContainer className="flex-child">
+            <LineChart data={pageData} margin={{
+            top: 10,
+            right: 30,
+            left: 0,
+            bottom: 0
+          }}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="name" />
+              <YAxis />
+              <Line type="monotone" dataKey="amt" stroke="orange" />
+              <Tooltip />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </>;
+  },
+  args: {}
+}`,...(h=(v=t.parameters)==null?void 0:v.docs)==null?void 0:h.source}}};var g,u,y;n.parameters={...n.parameters,docs:{...(g=n.parameters)==null?void 0:g.docs,source:{originalSource:`{
+  render: () => {
+    const data = [{
+      name: 'Page A',
+      uv: 4000,
+      pv: 2400,
+      amt: 2400
+    }, {
+      name: 'Page B',
+      uv: 3000,
+      pv: 1398,
+      amt: 2210
+    }, {
+      name: 'Page C',
+      uv: 2000,
+      pv: 9800,
+      amt: 2290
+    }, {
+      name: 'Page D',
+      uv: 2780,
+      pv: 3908,
+      amt: 2000
+    }, {
+      name: 'Page E',
+      uv: 1890,
+      pv: 4800,
+      amt: 2181
+    }, {
+      name: 'Page F',
+      uv: 2390,
+      pv: 3800,
+      amt: 2500
+    }, {
+      name: 'Page G',
+      uv: 3490,
+      pv: 4300,
+      amt: 2100
+    }];
+    return <div style={{
+      height: '100%',
+      width: '100%',
+      margin: 0
+    }}>
+        <div style={{
+        display: 'flex',
+        flexDirection: 'row',
+        height: '200px'
+      }}>
+          <div style={{
+          flex: 1
+        }}>
+            <ResponsiveContainer>
+              <AreaChart data={data} margin={{
+              top: 10,
+              right: 30,
+              left: 0,
+              bottom: 0
+            }}>
+                <XAxis dataKey="name" />
+                <YAxis />
+                <CartesianGrid strokeDasharray="3 3" />
+                <Area type="monotone" dataKey="uv" stroke="#8884d8" fill="#8884d8" />
+                <Tooltip />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+          <div style={{
+          flex: 1
+        }}>
+            <ResponsiveContainer>
+              <AreaChart data={data} margin={{
+              top: 10,
+              right: 30,
+              left: 0,
+              bottom: 0
+            }}>
+                <XAxis dataKey="name" />
+                <YAxis />
+                <CartesianGrid strokeDasharray="3 3" />
+                <Area type="monotone" dataKey="uv" stroke="#8884d8" fill="#8884d8" />
+                <Tooltip />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>;
+  }
+}`,...(y=(u=n.parameters)==null?void 0:u.docs)==null?void 0:y.source}}};export{t as MultiChartFlexbox,n as ResponsiveContainerWithFlexbox,be as __namedExportsOrder,Pe as default};
