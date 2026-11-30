@@ -18,7 +18,8 @@ import {
   selectSharedZoomAxis,
   selectSharedZoomLimits,
 } from './state/selectors/zoomSelectors';
-import { setZoom, ZoomState } from './state/zoomSlice';
+import { setZoom, ZoomAxis, ZoomState } from './state/zoomSlice';
+import type { RechartsRootState } from './state/store';
 import { ZoomViewport, windowToViewport, zoomStateFromViewport, zoomStateToViewport } from './util/zoom/ZoomOptions';
 import { FULL_VIEWPORT } from './util/zoom/viewport';
 import {
@@ -27,6 +28,7 @@ import {
   panDimension,
   resetDimensionWithLimits,
   zoomDimension,
+  ZoomLimits,
 } from './util/zoom/zoomActions';
 import { axisIncludes } from './chart/zoom/ZoomGestureApi';
 import {
@@ -440,6 +442,20 @@ export const usePlotArea = (): PlotArea | undefined => {
 /** Default zoom factor for `zoomIn` / `zoomOut` when no factor is given. */
 const DEFAULT_ZOOM_STEP = 1.5;
 
+type LatestZoom = { zoom: ZoomState; limits: ZoomLimits; axis: ZoomAxis };
+
+/** The viewport and the chart-wide zoom settings as they are in the store right now. */
+function readLatestZoom(state: RechartsRootState | undefined, renderedZoom: ZoomState): LatestZoom {
+  if (state == null) {
+    return { zoom: renderedZoom, limits: DEFAULT_ZOOM_LIMITS, axis: 'xy' };
+  }
+  return {
+    zoom: selectZoom(state),
+    limits: selectSharedZoomLimits(state) ?? DEFAULT_ZOOM_LIMITS,
+    axis: selectSharedZoomAxis(state) ?? 'xy',
+  };
+}
+
 /**
  * What {@link useZoom} returns.
  *
@@ -479,40 +495,35 @@ export const useZoom = (): UseZoomResult => {
   const rawZoom = useAppSelector(selectZoom);
   const zoom = useMemo(() => rawZoom ?? { x: FULL_VIEWPORT, y: FULL_VIEWPORT }, [rawZoom]);
   const isZoomed = useAppSelector(selectIsZoomed) ?? false;
-  const sharedLimits = useAppSelector(selectSharedZoomLimits) ?? DEFAULT_ZOOM_LIMITS;
-  const sharedAxis = useAppSelector(selectSharedZoomAxis) ?? 'xy';
 
   /*
-   * Relative changes read the store at call time, not the rendered `zoom`: two calls in one
-   * handler, or a callback kept from an older render, must build on the latest viewport.
+   * Changes read the viewport, limits and axis from the store at call time, not from the render:
+   * two calls in one handler, or a callback kept from an older render, must build on the latest
+   * viewport and obey the latest settings.
    */
   const update = useCallback(
-    (next: (latest: ZoomState) => ZoomState) => {
-      const latestState = readState();
-      const latest = latestState == null ? zoom : selectZoom(latestState);
-      dispatch(setZoom(next(latest)));
-    },
+    (next: (latest: LatestZoom) => ZoomState) => dispatch(setZoom(next(readLatestZoom(readState(), zoom)))),
     [dispatch, readState, zoom],
   );
 
   const setViewport = useCallback(
     (viewport: ZoomViewport) => {
       const next = zoomStateFromViewport(viewport);
-      update(latest => ({
-        x: axisIncludes(sharedAxis, 'x') ? clampDimensionToLimits(next.x, sharedLimits) : latest.x,
-        y: axisIncludes(sharedAxis, 'y') ? clampDimensionToLimits(next.y, sharedLimits) : latest.y,
+      update(({ zoom: latest, limits, axis }) => ({
+        x: axisIncludes(axis, 'x') ? clampDimensionToLimits(next.x, limits) : latest.x,
+        y: axisIncludes(axis, 'y') ? clampDimensionToLimits(next.y, limits) : latest.y,
       }));
     },
-    [update, sharedAxis, sharedLimits],
+    [update],
   );
 
   const zoomByFactor = useCallback(
     (factor: number) =>
-      update(latest => ({
-        x: axisIncludes(sharedAxis, 'x') ? zoomDimension(latest.x, factor, 0.5, sharedLimits) : latest.x,
-        y: axisIncludes(sharedAxis, 'y') ? zoomDimension(latest.y, factor, 0.5, sharedLimits) : latest.y,
+      update(({ zoom: latest, limits, axis }) => ({
+        x: axisIncludes(axis, 'x') ? zoomDimension(latest.x, factor, 0.5, limits) : latest.x,
+        y: axisIncludes(axis, 'y') ? zoomDimension(latest.y, factor, 0.5, limits) : latest.y,
       })),
-    [update, sharedAxis, sharedLimits],
+    [update],
   );
 
   const zoomIn = useCallback((factor = DEFAULT_ZOOM_STEP) => zoomByFactor(factor), [zoomByFactor]);
@@ -520,20 +531,24 @@ export const useZoom = (): UseZoomResult => {
 
   const pan = useCallback(
     (deltaX: number, deltaY: number) =>
-      update(latest => ({
-        x: axisIncludes(sharedAxis, 'x') ? panDimension(latest.x, deltaX) : latest.x,
-        y: axisIncludes(sharedAxis, 'y') ? panDimension(latest.y, deltaY) : latest.y,
+      update(({ zoom: latest, axis }) => ({
+        x: axisIncludes(axis, 'x') ? panDimension(latest.x, deltaX) : latest.x,
+        y: axisIncludes(axis, 'y') ? panDimension(latest.y, deltaY) : latest.y,
       })),
-    [update, sharedAxis],
+    [update],
   );
 
-  const reset = useCallback(() => {
-    const floor = resetDimensionWithLimits(sharedLimits);
-    update(latest => ({
-      x: axisIncludes(sharedAxis, 'x') ? floor : latest.x,
-      y: axisIncludes(sharedAxis, 'y') ? floor : latest.y,
-    }));
-  }, [update, sharedAxis, sharedLimits]);
+  const reset = useCallback(
+    () =>
+      update(({ zoom: latest, limits, axis }) => {
+        const floor = resetDimensionWithLimits(limits);
+        return {
+          x: axisIncludes(axis, 'x') ? floor : latest.x,
+          y: axisIncludes(axis, 'y') ? floor : latest.y,
+        };
+      }),
+    [update],
+  );
 
   return { viewport: zoomStateToViewport(zoom), isZoomed, setViewport, zoomIn, zoomOut, pan, reset };
 };
@@ -561,25 +576,22 @@ export const useZoomState = (): [Required<ZoomViewport>, (viewport: ZoomViewport
   const readState = useAppStateReader();
   const rawZoom = useAppSelector(selectZoom);
   const zoom = useMemo(() => rawZoom ?? { x: FULL_VIEWPORT, y: FULL_VIEWPORT }, [rawZoom]);
-  const sharedLimits = useAppSelector(selectSharedZoomLimits) ?? DEFAULT_ZOOM_LIMITS;
-  const sharedAxis = useAppSelector(selectSharedZoomAxis) ?? 'xy';
 
   const setZoomWindows = useCallback(
     (viewport: ZoomViewport) => {
-      const latestState = readState();
-      const latestZoom = latestState == null ? zoom : selectZoom(latestState);
+      const { zoom: latest, limits, axis } = readLatestZoom(readState(), zoom);
       const nextX =
-        viewport.x != null && axisIncludes(sharedAxis, 'x')
-          ? clampDimensionToLimits(windowToViewport(viewport.x), sharedLimits)
-          : latestZoom.x;
+        viewport.x != null && axisIncludes(axis, 'x')
+          ? clampDimensionToLimits(windowToViewport(viewport.x), limits)
+          : latest.x;
       const nextY =
-        viewport.y != null && axisIncludes(sharedAxis, 'y')
-          ? clampDimensionToLimits(windowToViewport(viewport.y), sharedLimits)
-          : latestZoom.y;
+        viewport.y != null && axisIncludes(axis, 'y')
+          ? clampDimensionToLimits(windowToViewport(viewport.y), limits)
+          : latest.y;
 
       dispatch(setZoom({ x: nextX, y: nextY }));
     },
-    [dispatch, readState, sharedAxis, sharedLimits, zoom],
+    [dispatch, readState, zoom],
   );
 
   return [zoomStateToViewport(zoom), setZoomWindows];

@@ -98,11 +98,12 @@ export function ZoomStateSync(options: ZoomStateSyncProps): null {
     if (applied.axis === options.axis && applied.minZoom === options.minZoom && applied.maxZoom === options.maxZoom) {
       return;
     }
-    appliedSettingsRef.current = { axis: options.axis, minZoom: options.minZoom, maxZoom: options.maxZoom };
     const state = readState();
     if (isPanorama || viewport != null || state == null) {
+      // not applied yet: a viewport that becomes uncontrolled later still gets clamped
       return;
     }
+    appliedSettingsRef.current = { axis: options.axis, minZoom: options.minZoom, maxZoom: options.maxZoom };
     const current = selectZoom(state);
     const nextLimits = { minZoom: options.minZoom, maxZoom: options.maxZoom };
     const next = {

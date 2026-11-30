@@ -112,6 +112,40 @@ describe('useZoom', () => {
   });
 });
 
+describe('retained callbacks', () => {
+  function chart(maxZoom: number, capture: React.ReactNode) {
+    return (
+      <LineChart width={400} height={300} data={data}>
+        <XAxis dataKey="name" />
+        <YAxis />
+        <Line dataKey="uv" isAnimationActive={false} />
+        <ZoomAndPan axis="x" maxZoom={maxZoom} />
+        {capture}
+      </LineChart>
+    );
+  }
+
+  it('useZoom applies the limits current at call time', () => {
+    const { rerender } = render(chart(25, <Capture />));
+    const { zoomIn } = api;
+    act(() => api.setViewport({ x: { start: 0.4, end: 0.6 } }));
+    rerender(chart(5, <Capture />));
+
+    // width 0.2 is already the narrowest maxZoom 5 allows
+    act(() => zoomIn(2));
+    expect(api.viewport.x.end - api.viewport.x.start).toBeCloseTo(0.2);
+  });
+
+  it('useZoomState applies the limits current at call time', () => {
+    const { rerender } = render(chart(25, <CaptureZoomState />));
+    const [, setZoom] = zoomStateTuple;
+    rerender(chart(5, <CaptureZoomState />));
+
+    act(() => setZoom({ x: { start: 0.45, end: 0.55 } }));
+    expect(zoomStateTuple[0].x.end - zoomStateTuple[0].x.start).toBeCloseTo(0.2);
+  });
+});
+
 describe('useZoomState', () => {
   it('returns a useState-shaped tuple over the shared viewport', async () => {
     render(

@@ -138,6 +138,16 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
     expect(state()?.zoom.x.endRatio).toBeCloseTo(0.62);
   });
 
+  it('clamps a viewport to limits that changed while it was controlled, once it is uncontrolled', () => {
+    const viewport = { x: { start: 0.5, end: 0.54 } };
+    const { state, rerender } = renderChart({ axis: 'x', viewport });
+    rerender({ axis: 'x', maxZoom: 5, viewport });
+    rerender({ axis: 'x', maxZoom: 5 });
+
+    expect(state()?.zoom.x.startRatio).toBeCloseTo(0.42);
+    expect(state()?.zoom.x.endRatio).toBeCloseTo(0.62);
+  });
+
   it('leaves a controlled viewport alone when the limits change', () => {
     const viewport = { x: { start: 0.5, end: 0.54 } };
     const { state, rerender } = renderChart({ axis: 'x', viewport });
