@@ -17,6 +17,11 @@ export type ZoomLimits = {
 };
 
 /**
+ * The limits zoom interactions use until a chart registers its own.
+ */
+export const DEFAULT_ZOOM_LIMITS: ZoomLimits = { minZoom: 1, maxZoom: 25 };
+
+/**
  * Zooms one axis by `factor` (>1 in, <1 out) keeping the point at `plotFocus` visually fixed.
  * The factor is clamped so the resulting width stays within the `[1/maxZoom, 1/minZoom]` bounds.
  */

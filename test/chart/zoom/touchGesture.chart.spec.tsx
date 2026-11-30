@@ -1,0 +1,142 @@
+import React from 'react';
+import { act, render } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
+import { useAppStateReader } from '../../../src/state/hooks';
+import { RechartsRootState } from '../../../src/state/store';
+import { useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
+import { installTouchGesture, TouchGestureConfig } from '../../../src/chart/zoom/touchGesture';
+import { assertNotNull } from '../../helper/assertNotNull';
+import { touchEvent } from './zoomGestureTestHelpers';
+
+const data = [
+  { name: 'A', value: 10 },
+  { name: 'B', value: 20 },
+  { name: 'C', value: 30 },
+  { name: 'D', value: 40 },
+];
+
+const config: TouchGestureConfig = {
+  axis: 'x',
+  regions: ['plot', 'xAxis', 'yAxis'],
+  singleFingerDrag: 'tooltip',
+  doubleTap: 'reset',
+  doubleTapDrag: 'zoom',
+  pinchThreshold: 0,
+};
+
+function TouchGesture({ onState }: { onState: (read: () => RechartsRootState | undefined) => void }): null {
+  useZoomGesture(installTouchGesture, config);
+  onState(useAppStateReader());
+  return null;
+}
+
+/*
+ * jsdom lays nothing out, so client coordinates are chart-wrapper pixels. With a 60px YAxis, a 30px
+ * XAxis and the default 5px margin, the 320x240 chart has a 250x200 plot area from (65, 5).
+ */
+const PLOT_CENTER = { clientX: 190, clientY: 105 };
+
+type RenderedChart = {
+  wrapper: HTMLElement;
+  /** The x-axis line, queried on demand because zooming re-renders the axis. */
+  xAxisLine: () => Element;
+  zoom: () => RechartsRootState['zoom'] | undefined;
+};
+
+function renderChart(): RenderedChart {
+  let readState: () => RechartsRootState | undefined = () => undefined;
+  const { container } = render(
+    <LineChart width={320} height={240} data={data}>
+      <XAxis dataKey="name" />
+      <YAxis />
+      <Tooltip />
+      <Line dataKey="value" isAnimationActive={false} />
+      <TouchGesture
+        onState={read => {
+          readState = read;
+        }}
+      />
+    </LineChart>,
+  );
+  const wrapper = container.querySelector<HTMLElement>('.recharts-wrapper');
+  assertNotNull(wrapper);
+  // Queried on demand: zooming re-renders the axis ticks.
+  const xAxisLine = (): Element => {
+    const line = container.querySelector('.recharts-xAxis line');
+    assertNotNull(line);
+    return line;
+  };
+  return { wrapper, xAxisLine, zoom: () => readState()?.zoom };
+}
+
+function touch(
+  target: Element,
+  type: 'touchstart' | 'touchmove' | 'touchend',
+  touches: ReadonlyArray<{ clientX: number; clientY: number }>,
+): boolean {
+  const event = touchEvent(type, touches);
+  act(() => {
+    target.dispatchEvent(event);
+  });
+  return event.defaultPrevented;
+}
+
+/** Spreads two fingers around the plot center from 100px to 200px apart: a 2x zoom. */
+function pinchOut(target: Element) {
+  const { clientX, clientY } = PLOT_CENTER;
+  touch(target, 'touchstart', [
+    { clientX: clientX - 50, clientY },
+    { clientX: clientX + 50, clientY },
+  ]);
+  touch(target, 'touchmove', [
+    { clientX: clientX - 100, clientY },
+    { clientX: clientX + 100, clientY },
+  ]);
+  touch(target, 'touchend', []);
+}
+
+describe('touch gesture in a chart', () => {
+  it('pinch zooms the configured axis around the fingers', () => {
+    const { wrapper, zoom } = renderChart();
+    pinchOut(wrapper);
+
+    expect(zoom()?.x).toEqual({ startRatio: 0.25, endRatio: 0.75 });
+    expect(zoom()?.y).toEqual({ startRatio: 0, endRatio: 1 });
+  });
+
+  it('pans the x axis with one finger on the x-axis band', () => {
+    const { wrapper, xAxisLine, zoom } = renderChart();
+    pinchOut(wrapper);
+    const xAxis = xAxisLine();
+
+    expect(touch(xAxis, 'touchstart', [{ clientX: 150, clientY: 220 }])).toBe(true);
+    // 25px of the 250px plot is a tenth of the visible half, i.e. 0.05 of the axis
+    touch(xAxis, 'touchmove', [{ clientX: 125, clientY: 220 }]);
+    touch(xAxis, 'touchend', []);
+
+    expect(zoom()?.x?.startRatio).toBeCloseTo(0.3);
+    expect(zoom()?.x?.endRatio).toBeCloseTo(0.8);
+  });
+
+  it('leaves a one-finger drag on the plot to the page', () => {
+    const { wrapper, zoom } = renderChart();
+    pinchOut(wrapper);
+
+    expect(touch(wrapper, 'touchstart', [PLOT_CENTER])).toBe(false);
+    expect(touch(wrapper, 'touchmove', [{ clientX: 120, clientY: 105 }])).toBe(false);
+    expect(zoom()?.x).toEqual({ startRatio: 0.25, endRatio: 0.75 });
+  });
+
+  it('resets on a double-tap', () => {
+    const { wrapper, zoom } = renderChart();
+    pinchOut(wrapper);
+
+    touch(wrapper, 'touchstart', [PLOT_CENTER]);
+    touch(wrapper, 'touchend', []);
+    touch(wrapper, 'touchstart', [PLOT_CENTER]);
+    touch(wrapper, 'touchend', []);
+
+    expect(zoom()?.x).toEqual({ startRatio: 0, endRatio: 1 });
+  });
+});

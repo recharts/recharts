@@ -178,14 +178,32 @@ export function LineDrawShape(props: LineDrawShapeProps): React.ReactElement | n
   const finalConnectNulls = connectNulls ?? false;
 
   let strokeDasharray: string | undefined;
+  let hideUnmeasuredPath = false;
 
   if (visibleLength != null) {
-    const { pathRef } = curveProps;
-    const totalLength = getTotalLength(pathRef?.current ?? null);
+    const path = curveProps.pathRef?.current ?? null;
+    const totalLength = getTotalLength(path);
     strokeDasharray = computeAnimatedStrokeDasharray(userStrokeDasharray, totalLength, visibleLength);
+    /*
+     * On the first render the path is not in the DOM yet, so its length reads 0 and the dasharray
+     * comes out as "0px 0px". SVG draws a dasharray that sums to zero as a solid line. The render
+     * that measures the path comes when the animation starts (a state update from an effect), and
+     * React 18 runs that render in a later task, so the browser can paint the whole line once
+     * before the entrance animation hides it and draws it in.
+     * Hide the path until it is in the DOM. A dasharray cannot do this: with round or square caps,
+     * zero-length dashes still paint their caps.
+     */
+    hideUnmeasuredPath = path == null;
   } else if (userStrokeDasharray != null) {
     strokeDasharray = String(userStrokeDasharray);
   }
 
-  return <Curve {...curveProps} connectNulls={finalConnectNulls} strokeDasharray={strokeDasharray} />;
+  return (
+    <Curve
+      {...curveProps}
+      visibility={hideUnmeasuredPath ? 'hidden' : curveProps.visibility}
+      connectNulls={finalConnectNulls}
+      strokeDasharray={strokeDasharray}
+    />
+  );
 }
