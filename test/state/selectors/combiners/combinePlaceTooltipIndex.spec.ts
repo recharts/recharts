@@ -16,22 +16,13 @@ const offset: ChartOffsetInternal = {
 };
 
 describe('isTooltipCoordinateInPlotArea', () => {
-  it.each([
-    [{ x: 50, y: 0 }, true],
-    [{ x: 250, y: 0 }, true],
-    [{ x: 49, y: 0 }, false],
-    [{ x: 251, y: 0 }, false],
-  ])('checks x in a horizontal layout: %o', (coordinate, expected) => {
-    expect(isTooltipCoordinateInPlotArea(coordinate, 'horizontal', offset)).toBe(expected);
-  });
-
-  it.each([
-    [{ x: 0, y: 10 }, true],
-    [{ x: 0, y: 110 }, true],
-    [{ x: 0, y: 9 }, false],
-    [{ x: 0, y: 111 }, false],
-  ])('checks y in a vertical layout: %o', (coordinate, expected) => {
-    expect(isTooltipCoordinateInPlotArea(coordinate, 'vertical', offset)).toBe(expected);
+  it.each(['horizontal', 'vertical'] as const)('checks both axes in a %s layout', layout => {
+    expect(isTooltipCoordinateInPlotArea({ x: 50, y: 10 }, layout, offset)).toBe(true);
+    expect(isTooltipCoordinateInPlotArea({ x: 250, y: 110 }, layout, offset)).toBe(true);
+    expect(isTooltipCoordinateInPlotArea({ x: 49, y: 60 }, layout, offset)).toBe(false);
+    expect(isTooltipCoordinateInPlotArea({ x: 251, y: 60 }, layout, offset)).toBe(false);
+    expect(isTooltipCoordinateInPlotArea({ x: 150, y: 9 }, layout, offset)).toBe(false);
+    expect(isTooltipCoordinateInPlotArea({ x: 150, y: 111 }, layout, offset)).toBe(false);
   });
 
   it('treats a missing coordinate and polar layouts as inside', () => {

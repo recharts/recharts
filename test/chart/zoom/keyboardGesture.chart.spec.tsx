@@ -208,4 +208,24 @@ describe('keyboard tooltip in a zoomed scatter chart', () => {
     fireEvent.keyDown(surface, { key: '+' });
     expect(container.querySelector('.recharts-tooltip-item')?.textContent).toBe('x : 1');
   });
+
+  it('moves off a point that a zoom of the other axis hides', () => {
+    const { container } = render(
+      <ScatterChart width={320} height={240}>
+        <XAxis dataKey="x" type="number" domain={[0, 4]} />
+        <YAxis dataKey="y" domain={[0, 50]} />
+        <Tooltip />
+        <Scatter data={points} isAnimationActive={false} />
+        <KeyboardGesture gestureConfig={{ ...config, axis: 'y' }} onState={() => {}} />
+      </ScatterChart>,
+    );
+    const surface = container.querySelector<SVGSVGElement>('svg.recharts-surface');
+    assertNotNull(surface);
+    act(() => surface.focus());
+    expect(container.querySelector('.recharts-tooltip-item')?.textContent).toBe('x : 0');
+
+    // shows 12.5 to 37.5 of the 0 to 50 y domain, which hides y = 10
+    fireEvent.keyDown(surface, { key: '+' });
+    expect(container.querySelector('.recharts-tooltip-item')?.textContent).toBe('x : 1');
+  });
 });

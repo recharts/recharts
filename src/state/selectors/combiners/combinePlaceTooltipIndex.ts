@@ -29,7 +29,9 @@ export type TooltipIndexPlacement = {
 export type PlaceTooltipIndex = (index: TooltipIndex) => TooltipIndexPlacement | undefined;
 
 /**
- * Whether a tooltip coordinate lies inside the plot area along the axis a zoom can move it on.
+ * Whether a tooltip coordinate lies inside the plot area. Both axes can be zoomed, so both are checked:
+ * a Scatter point can leave the plot along either axis. Items without their own position, such as
+ * Line or Bar, sit in the vertical middle of the plot, so for them only the tooltip axis matters.
  * A point without a coordinate, and every point of a chart that is not cartesian, counts as inside.
  */
 export function isTooltipCoordinateInPlotArea(
@@ -37,16 +39,15 @@ export function isTooltipCoordinateInPlotArea(
   layout: LayoutType,
   offset: ChartOffsetInternal,
 ): boolean {
-  if (coordinate == null) {
+  if (coordinate == null || (layout !== 'horizontal' && layout !== 'vertical')) {
     return true;
   }
-  if (layout === 'horizontal') {
-    return coordinate.x >= offset.left - EDGE_TOLERANCE && coordinate.x <= offset.left + offset.width + EDGE_TOLERANCE;
-  }
-  if (layout === 'vertical') {
-    return coordinate.y >= offset.top - EDGE_TOLERANCE && coordinate.y <= offset.top + offset.height + EDGE_TOLERANCE;
-  }
-  return true;
+  return (
+    coordinate.x >= offset.left - EDGE_TOLERANCE &&
+    coordinate.x <= offset.left + offset.width + EDGE_TOLERANCE &&
+    coordinate.y >= offset.top - EDGE_TOLERANCE &&
+    coordinate.y <= offset.top + offset.height + EDGE_TOLERANCE
+  );
 }
 
 /**
