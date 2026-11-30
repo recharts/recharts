@@ -172,6 +172,24 @@ describe('keyboard tooltip while zoomed', () => {
     expect(container.querySelector('.recharts-tooltip-cursor')).toBeNull();
   });
 
+  it('stays visible when the plot does not reach the middle of the chart', () => {
+    const { container } = render(
+      <LineChart width={320} height={240} data={data} margin={{ top: 5, right: 5, bottom: 150, left: 5 }}>
+        <XAxis dataKey="name" />
+        <YAxis />
+        <Tooltip />
+        <Line dataKey="value" isAnimationActive={false} />
+        <KeyboardGesture gestureConfig={config} onState={() => {}} />
+      </LineChart>,
+    );
+    const surface = container.querySelector<SVGSVGElement>('svg.recharts-surface');
+    assertNotNull(surface);
+    act(() => surface.focus());
+    fireEvent.keyDown(surface, { key: '+' });
+
+    expectTooltipPayload(container, 'B', ['value : 20']);
+  });
+
   it('starts on the first visible point when the chart is focused while zoomed', () => {
     const { container, surface } = renderChart();
     fireEvent.keyDown(surface, { key: '+' });

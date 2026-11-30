@@ -4,6 +4,7 @@ import {
   isTooltipCoordinateInPlotArea,
 } from '../../../../src/state/selectors/combiners/combinePlaceTooltipIndex';
 import { ChartOffsetInternal, TickItem } from '../../../../src/util/types';
+import { TooltipPayloadConfiguration } from '../../../../src/state/tooltipSlice';
 
 const offset: ChartOffsetInternal = {
   top: 10,
@@ -16,18 +17,25 @@ const offset: ChartOffsetInternal = {
 };
 
 describe('isTooltipCoordinateInPlotArea', () => {
-  it.each(['horizontal', 'vertical'] as const)('checks both axes in a %s layout', layout => {
-    expect(isTooltipCoordinateInPlotArea({ x: 50, y: 10 }, layout, offset)).toBe(true);
-    expect(isTooltipCoordinateInPlotArea({ x: 250, y: 110 }, layout, offset)).toBe(true);
-    expect(isTooltipCoordinateInPlotArea({ x: 49, y: 60 }, layout, offset)).toBe(false);
-    expect(isTooltipCoordinateInPlotArea({ x: 251, y: 60 }, layout, offset)).toBe(false);
-    expect(isTooltipCoordinateInPlotArea({ x: 150, y: 9 }, layout, offset)).toBe(false);
-    expect(isTooltipCoordinateInPlotArea({ x: 150, y: 111 }, layout, offset)).toBe(false);
+  it.each(['horizontal', 'vertical'] as const)('checks both axes of an own position in a %s layout', layout => {
+    expect(isTooltipCoordinateInPlotArea({ x: 50, y: 10 }, layout, offset, true)).toBe(true);
+    expect(isTooltipCoordinateInPlotArea({ x: 250, y: 110 }, layout, offset, true)).toBe(true);
+    expect(isTooltipCoordinateInPlotArea({ x: 49, y: 60 }, layout, offset, true)).toBe(false);
+    expect(isTooltipCoordinateInPlotArea({ x: 251, y: 60 }, layout, offset, true)).toBe(false);
+    expect(isTooltipCoordinateInPlotArea({ x: 150, y: 9 }, layout, offset, true)).toBe(false);
+    expect(isTooltipCoordinateInPlotArea({ x: 150, y: 111 }, layout, offset, true)).toBe(false);
+  });
+
+  it('checks only the tooltip axis without an own position', () => {
+    expect(isTooltipCoordinateInPlotArea({ x: 150, y: 500 }, 'horizontal', offset, false)).toBe(true);
+    expect(isTooltipCoordinateInPlotArea({ x: 49, y: 60 }, 'horizontal', offset, false)).toBe(false);
+    expect(isTooltipCoordinateInPlotArea({ x: 500, y: 60 }, 'vertical', offset, false)).toBe(true);
+    expect(isTooltipCoordinateInPlotArea({ x: 150, y: 111 }, 'vertical', offset, false)).toBe(false);
   });
 
   it('treats a missing coordinate and polar layouts as inside', () => {
-    expect(isTooltipCoordinateInPlotArea(undefined, 'horizontal', offset)).toBe(true);
-    expect(isTooltipCoordinateInPlotArea({ x: -100, y: -100 }, 'centric', offset)).toBe(true);
+    expect(isTooltipCoordinateInPlotArea(undefined, 'horizontal', offset, true)).toBe(true);
+    expect(isTooltipCoordinateInPlotArea({ x: -100, y: -100 }, 'centric', offset, true)).toBe(true);
   });
 });
 
@@ -49,5 +57,18 @@ describe('combinePlaceTooltipIndex', () => {
 
     expect(place('0')).toEqual({ inView: false, coordinate: { x: 0, y: 65 } });
     expect(place('1')).toEqual({ inView: true, coordinate: { x: 100, y: 65 } });
+  });
+
+  it('checks both axes for an item that places its own points', () => {
+    const scatterLike: ReadonlyArray<TooltipPayloadConfiguration> = [
+      {
+        dataDefinedOnItem: [],
+        getPosition: () => ({ x: 100, y: 500 }),
+        settings: { dataKey: 'y', nameKey: undefined, name: 'y', graphicalItemId: 'scatter' },
+      },
+    ];
+    const place = combinePlaceTooltipIndex(300, 120, 'horizontal', offset, ticks, scatterLike, undefined, true);
+
+    expect(place('1')).toEqual({ inView: false, coordinate: { x: 100, y: 500 } });
   });
 });

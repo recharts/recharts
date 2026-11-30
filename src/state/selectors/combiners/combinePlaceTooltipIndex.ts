@@ -29,25 +29,32 @@ export type TooltipIndexPlacement = {
 export type PlaceTooltipIndex = (index: TooltipIndex) => TooltipIndexPlacement | undefined;
 
 /**
- * Whether a tooltip coordinate lies inside the plot area. Both axes can be zoomed, so both are checked:
- * a Scatter point can leave the plot along either axis. Items without their own position, such as
- * Line or Bar, sit in the vertical middle of the plot, so for them only the tooltip axis matters.
+ * Whether a tooltip coordinate lies inside the plot area.
+ *
+ * Both axes can be zoomed, so a point that has its own position, like a Scatter point, is checked on
+ * both: it can leave the plot along either axis. Items without their own position, like Line or Bar,
+ * get a coordinate whose cross-axis value is a placeholder that is not tied to the plot, so for them
+ * only the tooltip axis is checked.
+ *
  * A point without a coordinate, and every point of a chart that is not cartesian, counts as inside.
  */
 export function isTooltipCoordinateInPlotArea(
   coordinate: Coordinate | PolarCoordinate | undefined,
   layout: LayoutType,
   offset: ChartOffsetInternal,
+  hasOwnPosition: boolean,
 ): boolean {
   if (coordinate == null || (layout !== 'horizontal' && layout !== 'vertical')) {
     return true;
   }
-  return (
-    coordinate.x >= offset.left - EDGE_TOLERANCE &&
-    coordinate.x <= offset.left + offset.width + EDGE_TOLERANCE &&
-    coordinate.y >= offset.top - EDGE_TOLERANCE &&
-    coordinate.y <= offset.top + offset.height + EDGE_TOLERANCE
-  );
+  const xInPlot =
+    coordinate.x >= offset.left - EDGE_TOLERANCE && coordinate.x <= offset.left + offset.width + EDGE_TOLERANCE;
+  const yInPlot =
+    coordinate.y >= offset.top - EDGE_TOLERANCE && coordinate.y <= offset.top + offset.height + EDGE_TOLERANCE;
+  if (hasOwnPosition) {
+    return xInPlot && yInPlot;
+  }
+  return layout === 'horizontal' ? xInPlot : yInPlot;
 }
 
 /**
@@ -79,6 +86,7 @@ export const combinePlaceTooltipIndex = (
       tooltipConfigurations,
       polarViewBox,
     );
-    return { inView: isTooltipCoordinateInPlotArea(coordinate, layout, offset), coordinate };
+    const hasOwnPosition = index != null && tooltipConfigurations[0]?.getPosition(index) != null;
+    return { inView: isTooltipCoordinateInPlotArea(coordinate, layout, offset, hasOwnPosition), coordinate };
   };
 };
