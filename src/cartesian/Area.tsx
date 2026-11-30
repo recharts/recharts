@@ -73,6 +73,9 @@ import { StackDataPoint } from '../util/stacks/stackTypes';
 import { AreaRevealShape, AreaRevealShapeProps } from './AreaRevealShape';
 import { ColorGraphicalItemStyle, ColorStyles2D } from '../theme/themeFill';
 import { RechartsFill } from '../fill/RechartsFill';
+import { GeometryProjector, useZoomAwareAnimation, useZoomProjection } from '../animation/useZoomAwareAnimation';
+import { projectNullablePosition, projectPosition, ZoomProjection } from '../util/zoom/projection';
+import { ZoomDimension } from '../state/zoomSlice';
 import { FillObjectDefinition, getFillUrl, getSeriesFillId, splitFill } from '../fill/fillDefinitions';
 import { useRechartsTheme } from '../theme/RechartsThemeContext';
 import { useBackwardsCompatibleTheme } from '../theme/useBackwardsCompatibleTheme';
@@ -749,6 +752,47 @@ function interpolateScalarBaseLine(
   return baseLine;
 }
 
+type AreaGeometry = {
+  points: ReadonlyArray<AreaPointItem>;
+  baseLine: BaseLineType | undefined;
+};
+
+function projectCoordinates<T extends NullableCoordinate>(
+  coordinates: ReadonlyArray<T>,
+  projection: ZoomProjection,
+): ReadonlyArray<T> {
+  return coordinates.map(coordinate => ({
+    ...coordinate,
+    x: projectNullablePosition(projection, 'x', coordinate.x),
+    y: projectNullablePosition(projection, 'y', coordinate.y),
+  }));
+}
+
+function projectAreaGeometry(
+  { points, baseLine }: AreaGeometry,
+  projection: ZoomProjection,
+  valueDimension: ZoomDimension,
+): AreaGeometry {
+  let projectedBaseLine: BaseLineType | undefined;
+  if (Array.isArray(baseLine)) {
+    projectedBaseLine = projectCoordinates(baseLine, projection);
+  } else if (isNumber(baseLine)) {
+    projectedBaseLine = projectPosition(projection, valueDimension, baseLine);
+  } else {
+    projectedBaseLine = baseLine;
+  }
+  return { points: projectCoordinates(points, projection), baseLine: projectedBaseLine };
+}
+
+/*
+ * Moves the area with the zoom, see {@link useZoomAwareAnimation}. A number baseline lies on the value
+ * axis: y in a horizontal layout, x in a vertical one.
+ */
+const projectHorizontalArea: GeometryProjector<AreaGeometry> = (geometry, projection) =>
+  projectAreaGeometry(geometry, projection, 'y');
+const projectVerticalArea: GeometryProjector<AreaGeometry> = (geometry, projection) =>
+  projectAreaGeometry(geometry, projection, 'x');
+
 function AreaWithAnimation({
   needClip,
   clipPathId,
@@ -772,9 +816,19 @@ function AreaWithAnimation({
     animationMatchBy,
     animationInterpolateFn,
   } = props;
-  const animationInput = useMemo(() => ({ points, baseLine }), [points, baseLine]);
-  const baseLineAnimationState = useAnimationStartSnapshot(animationInput, previousBaselineRef);
   const layout = useCartesianChartLayout();
+  const zoomedGeometry: AreaGeometry = useMemo(() => ({ points, baseLine }), [points, baseLine]);
+  const zoomProjection = useZoomProjection(props.xAxisId, props.yAxisId);
+  const zoomAware = useZoomAwareAnimation(
+    zoomedGeometry,
+    zoomedGeometry,
+    zoomProjection,
+    layout === 'vertical' ? projectVerticalArea : projectHorizontalArea,
+  );
+  const { animationInput } = zoomAware;
+  // Animate in un-zoomed positions; every frame is projected with the current zoom before rendering.
+  const { points: animatedPoints, baseLine: animatedBaseLine } = zoomAware.geometry;
+  const baseLineAnimationState = useAnimationStartSnapshot(animationInput, previousBaselineRef);
 
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks(
     props.onAnimationStart,
@@ -788,10 +842,10 @@ function AreaWithAnimation({
   }
 
   let baseLineAnimationItems: ReadonlyArray<AnimationItem<NullableCoordinate>> | null;
-  if (Array.isArray(baseLine) && Array.isArray(prevBaseLine)) {
-    baseLineAnimationItems = matchAnimationItems(prevBaseLine, baseLine, animationMatchBy);
-  } else if (Array.isArray(baseLine)) {
-    baseLineAnimationItems = matchAnimationItems(null, baseLine, animationMatchBy);
+  if (Array.isArray(animatedBaseLine) && Array.isArray(prevBaseLine)) {
+    baseLineAnimationItems = matchAnimationItems(prevBaseLine, animatedBaseLine, animationMatchBy);
+  } else if (Array.isArray(animatedBaseLine)) {
+    baseLineAnimationItems = matchAnimationItems(null, animatedBaseLine, animationMatchBy);
   } else {
     baseLineAnimationItems = null;
   }
@@ -800,7 +854,7 @@ function AreaWithAnimation({
     <AnimatedItems
       animationInput={animationInput}
       animationIdPrefix="recharts-area-"
-      items={points}
+      items={animatedPoints}
       previousItemsRef={previousPointsRef}
       isAnimationActive={isAnimationActive}
       animationBegin={animationBegin}
@@ -815,21 +869,22 @@ function AreaWithAnimation({
       {(stepPoints, animationElapsedTime, isEntrance) => {
         let stepBaseLine: number | ReadonlyArray<NullableCoordinate> | undefined;
         if (animationElapsedTime === 1) {
-          stepBaseLine = baseLine;
-        } else if (Array.isArray(baseLine)) {
+          stepBaseLine = animatedBaseLine;
+        } else if (Array.isArray(animatedBaseLine)) {
           stepBaseLine = animationInterpolateFn(baseLineAnimationItems, animationElapsedTime, layout);
         } else {
           stepBaseLine = isEntrance
-            ? baseLine
-            : interpolateScalarBaseLine(baseLine, prevBaseLine, animationElapsedTime);
+            ? animatedBaseLine
+            : interpolateScalarBaseLine(animatedBaseLine, prevBaseLine, animationElapsedTime);
         }
         baseLineAnimationState.syncStepValue(stepBaseLine, animationElapsedTime);
+        const frame = zoomAware.toZoomed({ points: stepPoints, baseLine: stepBaseLine }, animationElapsedTime);
         return (
           <AreaLabelListProvider showLabels={!isAnimating} points={points}>
             {props.children}
             <StaticArea
-              points={stepPoints}
-              baseLine={stepBaseLine}
+              points={frame.points}
+              baseLine={frame.baseLine}
               needClip={needClip}
               clipPathId={clipPathId}
               props={props}

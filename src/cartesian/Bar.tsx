@@ -105,6 +105,9 @@ import {
   useUnthemedColors,
 } from '../theme/dataEntryStyles';
 import { getActiveStyleOverrides, useThemedActiveStyles } from '../theme/activeStyles';
+import { GeometryProjector, useZoomAwareAnimation, useZoomProjection } from '../animation/useZoomAwareAnimation';
+import { projectLength, projectNullablePosition, projectPosition, ZoomProjection } from '../util/zoom/projection';
+import { ZoomDimension } from '../state/zoomSlice';
 import { RechartsFill } from '../fill/RechartsFill';
 import {
   EntryFillDefinitions,
@@ -1051,6 +1054,46 @@ const defaultBarAnimateItems: AnimationInterpolateFn<BarRectangleItem, Cartesian
   });
 };
 
+function projectBarRectangles(
+  rectangles: ReadonlyArray<BarRectangleItem> | undefined,
+  projection: ZoomProjection,
+  valueDimension: ZoomDimension,
+): ReadonlyArray<BarRectangleItem> | undefined {
+  return rectangles?.map(rect => ({
+    ...rect,
+    x: projectPosition(projection, 'x', rect.x),
+    y: projectPosition(projection, 'y', rect.y),
+    width: projectLength(projection, 'x', rect.width),
+    height: projectLength(projection, 'y', rect.height),
+    stackedBarStart: projectPosition(projection, valueDimension, rect.stackedBarStart),
+    tooltipPosition: {
+      x: projectPosition(projection, 'x', rect.tooltipPosition.x),
+      y: projectPosition(projection, 'y', rect.tooltipPosition.y),
+    },
+    background:
+      rect.background == null
+        ? rect.background
+        : {
+            ...rect.background,
+            x: projectNullablePosition(projection, 'x', rect.background.x),
+            y: projectNullablePosition(projection, 'y', rect.background.y),
+            width: projectLength(projection, 'x', rect.background.width),
+            height: projectLength(projection, 'y', rect.background.height),
+          },
+  }));
+}
+
+/*
+ * Moves bar rectangles with the zoom, see {@link useZoomAwareAnimation}. `stackedBarStart` lies on
+ * the value axis: y when the bars stand up (horizontal layout), x when they lie down.
+ */
+const projectVerticalBars: GeometryProjector<ReadonlyArray<BarRectangleItem> | undefined> = (rectangles, projection) =>
+  projectBarRectangles(rectangles, projection, 'y');
+const projectHorizontalBars: GeometryProjector<ReadonlyArray<BarRectangleItem> | undefined> = (
+  rectangles,
+  projection,
+) => projectBarRectangles(rectangles, projection, 'x');
+
 function RectanglesWithAnimation({
   props,
   previousRectanglesRef,
@@ -1066,11 +1109,20 @@ function RectanglesWithAnimation({
     animationEasing,
     animationInterpolateFn,
     layout,
+    xAxisId,
+    yAxisId,
   } = props;
 
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks(
     props.onAnimationStart,
     props.onAnimationEnd,
+  );
+  const zoomProjection = useZoomProjection(xAxisId, yAxisId);
+  const zoomAware = useZoomAwareAnimation(
+    data,
+    data,
+    zoomProjection,
+    layout === 'vertical' ? projectHorizontalBars : projectVerticalBars,
   );
 
   return (
@@ -1082,9 +1134,9 @@ function RectanglesWithAnimation({
       unthemedColors={props.unthemedColors}
     >
       <AnimatedItems
-        animationInput={data}
+        animationInput={zoomAware.animationInput}
         animationIdPrefix="recharts-bar-"
-        items={data}
+        items={zoomAware.geometry}
         previousItemsRef={previousRectanglesRef}
         isAnimationActive={isAnimationActive}
         animationBegin={animationBegin}
@@ -1100,7 +1152,7 @@ function RectanglesWithAnimation({
           <Layer>
             <BarRectangles
               props={props}
-              data={stepData}
+              data={zoomAware.toZoomed(stepData, animationElapsedTime) ?? stepData}
               animationElapsedTime={animationElapsedTime}
               isAnimating={isAnimating || animationElapsedTime < 1}
               isEntrance={isEntrance}

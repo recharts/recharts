@@ -91,6 +91,8 @@ import {
 import { getActiveStyleOverrides, useThemedActiveStyles } from '../theme/activeStyles';
 import { ColorStyles2D } from '../theme/themeFill';
 import { RechartsFill } from '../fill/RechartsFill';
+import { GeometryProjector, useZoomAwareAnimation, useZoomProjection } from '../animation/useZoomAwareAnimation';
+import { projectNullablePosition, projectPosition } from '../util/zoom/projection';
 import {
   EntryFillDefinitions,
   FillObjectDefinition,
@@ -889,6 +891,27 @@ const defaultScatterAnimateItems: AnimationInterpolateFn<ScatterPointItem, Carte
   });
 };
 
+/**
+ * Moves scatter points with the zoom, see {@link useZoomAwareAnimation}. The symbols move with their
+ * centers and keep their size: zooming spreads the points apart, it does not make them bigger.
+ */
+const projectScatterPoints: GeometryProjector<ReadonlyArray<ScatterPointItem>> = (points, projection) =>
+  points.map(point => {
+    const cx = projectNullablePosition(projection, 'x', point.cx);
+    const cy = projectNullablePosition(projection, 'y', point.cy);
+    return {
+      ...point,
+      cx,
+      cy,
+      x: point.x == null || point.cx == null || cx == null ? point.x : point.x + (cx - point.cx),
+      y: point.y == null || point.cy == null || cy == null ? point.y : point.y + (cy - point.cy),
+      tooltipPosition: {
+        x: projectPosition(projection, 'x', point.tooltipPosition.x),
+        y: projectPosition(projection, 'y', point.tooltipPosition.y),
+      },
+    };
+  });
+
 function SymbolsWithAnimation({
   previousPointsRef,
   props,
@@ -901,6 +924,8 @@ function SymbolsWithAnimation({
 
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks();
   const layout = useCartesianChartLayout();
+  const zoomProjection = useZoomProjection(props.xAxisId, props.yAxisId);
+  const zoomAware = useZoomAwareAnimation(points, props, zoomProjection, projectScatterPoints);
 
   if (layout == null) return null;
 
@@ -913,9 +938,9 @@ function SymbolsWithAnimation({
       unthemedColors={props.unthemedColors}
     >
       <AnimatedItems
-        animationInput={props}
+        animationInput={zoomAware.animationInput}
         animationIdPrefix="recharts-scatter-"
-        items={points}
+        items={zoomAware.geometry}
         previousItemsRef={previousPointsRef}
         isAnimationActive={isAnimationActive}
         animationBegin={animationBegin}
@@ -930,7 +955,7 @@ function SymbolsWithAnimation({
         {(stepData, animationElapsedTime, isEntrance) => (
           <Layer>
             <ScatterSymbols
-              points={stepData}
+              points={zoomAware.toZoomed(stepData, animationElapsedTime)}
               allOtherScatterProps={props}
               showLabels={!isAnimating}
               animationElapsedTime={animationElapsedTime}
