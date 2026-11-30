@@ -1,55 +1,55 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1028132,
-    "totalSizeLabel": "1004.04 KB",
-    "moduleCount": 389,
-    "generatedAt": "2026-11-30T14:33:06.343Z",
+    "totalSize": 1037250,
+    "totalSizeLabel": "1012.94 KB",
+    "moduleCount": 391,
+    "generatedAt": "2026-11-30T16:59:28.608Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1704221,
-        "humanReadableSize": "1.63 MB",
+        "bytes": 1714707,
+        "humanReadableSize": "1.64 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1031063,
-        "humanReadableSize": "1006.90 KB",
+        "bytes": 1040185,
+        "humanReadableSize": "1015.81 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 329508,
-        "humanReadableSize": "321.79 KB",
-        "reductionFromBaselinePercent": 68.04
+        "bytes": 331512,
+        "humanReadableSize": "323.74 KB",
+        "reductionFromBaselinePercent": 68.13
       },
       {
         "stage": "minified+gzip",
-        "bytes": 108294,
-        "humanReadableSize": "105.76 KB",
-        "reductionFromBaselinePercent": 89.5
+        "bytes": 108936,
+        "humanReadableSize": "106.38 KB",
+        "reductionFromBaselinePercent": 89.53
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1028132,
+      "value": 1037250,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 618066,
+          "value": 626744,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 194098,
+              "value": 202776,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 121875,
+                  "value": 126358,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -59,12 +59,22 @@
                     {
                       "name": "combiners",
                       "fullPath": "src/state/selectors/combiners",
-                      "value": 21321,
+                      "value": 25312,
                       "children": [
                         {
                           "name": "combineTooltipPayload.ts",
                           "fullPath": "src/state/selectors/combiners/combineTooltipPayload.ts",
                           "value": 7292
+                        },
+                        {
+                          "name": "combinePlaceTooltipIndex.ts",
+                          "fullPath": "src/state/selectors/combiners/combinePlaceTooltipIndex.ts",
+                          "value": 3044
+                        },
+                        {
+                          "name": "combineTooltipInteractionState.ts",
+                          "fullPath": "src/state/selectors/combiners/combineTooltipInteractionState.ts",
+                          "value": 2655
                         },
                         {
                           "name": "combineActiveTooltipIndex.ts",
@@ -85,11 +95,6 @@
                           "name": "combineDisplayedStackedData.ts",
                           "fullPath": "src/state/selectors/combiners/combineDisplayedStackedData.ts",
                           "value": 1723
-                        },
-                        {
-                          "name": "combineTooltipInteractionState.ts",
-                          "fullPath": "src/state/selectors/combiners/combineTooltipInteractionState.ts",
-                          "value": 1708
                         },
                         {
                           "name": "combineConfiguredScale.ts",
@@ -126,7 +131,7 @@
                     {
                       "name": "tooltipSelectors.ts",
                       "fullPath": "src/state/selectors/tooltipSelectors.ts",
-                      "value": 14194
+                      "value": 14661
                     },
                     {
                       "name": "polarAxisSelectors.ts",
@@ -136,7 +141,7 @@
                     {
                       "name": "selectors.ts",
                       "fullPath": "src/state/selectors/selectors.ts",
-                      "value": 3918
+                      "value": 3943
                     },
                     {
                       "name": "effectiveDataKeySelectors.ts",
@@ -271,14 +276,14 @@
                   ]
                 },
                 {
+                  "name": "keyboardEventsMiddleware.ts",
+                  "fullPath": "src/state/keyboardEventsMiddleware.ts",
+                  "value": 9105
+                },
+                {
                   "name": "tooltipSlice.ts",
                   "fullPath": "src/state/tooltipSlice.ts",
                   "value": 7703
-                },
-                {
-                  "name": "keyboardEventsMiddleware.ts",
-                  "fullPath": "src/state/keyboardEventsMiddleware.ts",
-                  "value": 6631
                 },
                 {
                   "name": "cartesianAxisSlice.ts",
@@ -316,19 +321,24 @@
                   "value": 3195
                 },
                 {
+                  "name": "zoomSlice.ts",
+                  "fullPath": "src/state/zoomSlice.ts",
+                  "value": 2278
+                },
+                {
                   "name": "graphicalItemsSlice.ts",
                   "fullPath": "src/state/graphicalItemsSlice.ts",
                   "value": 2231
                 },
                 {
-                  "name": "zoomSlice.ts",
-                  "fullPath": "src/state/zoomSlice.ts",
-                  "value": 2205
-                },
-                {
                   "name": "legendSlice.ts",
                   "fullPath": "src/state/legendSlice.ts",
                   "value": 2129
+                },
+                {
+                  "name": "keyboardTooltipVisibility.ts",
+                  "fullPath": "src/state/keyboardTooltipVisibility.ts",
+                  "value": 1648
                 },
                 {
                   "name": "hooks.ts",
@@ -1195,27 +1205,27 @@
         {
           "name": "node_modules",
           "fullPath": "node_modules",
-          "value": 409025,
+          "value": 409465,
           "children": [
             {
               "name": "@reduxjs",
               "fullPath": "node_modules/@reduxjs",
-              "value": 73113,
+              "value": 73549,
               "children": [
                 {
                   "name": "toolkit",
                   "fullPath": "node_modules/@reduxjs/toolkit",
-                  "value": 73113,
+                  "value": 73549,
                   "children": [
                     {
                       "name": "dist",
                       "fullPath": "node_modules/@reduxjs/toolkit/dist",
-                      "value": 60435,
+                      "value": 60871,
                       "children": [
                         {
                           "name": "redux-toolkit.esm.js",
                           "fullPath": "node_modules/@reduxjs/toolkit/dist/redux-toolkit.esm.js",
-                          "value": 60435
+                          "value": 60871
                         }
                       ]
                     },
@@ -1252,22 +1262,22 @@
             {
               "name": "es-toolkit",
               "fullPath": "node_modules/es-toolkit",
-              "value": 67139,
+              "value": 67143,
               "children": [
                 {
                   "name": "dist",
                   "fullPath": "node_modules/es-toolkit/dist",
-                  "value": 67139,
+                  "value": 67143,
                   "children": [
                     {
                       "name": "compat",
                       "fullPath": "node_modules/es-toolkit/dist/compat",
-                      "value": 40496,
+                      "value": 40500,
                       "children": [
                         {
                           "name": "predicate",
                           "fullPath": "node_modules/es-toolkit/dist/compat/predicate",
-                          "value": 14219,
+                          "value": 14221,
                           "children": [
                             {
                               "name": "isMatchWith.mjs",
@@ -1282,7 +1292,7 @@
                             {
                               "name": "matches.mjs",
                               "fullPath": "node_modules/es-toolkit/dist/compat/predicate/matches.mjs",
-                              "value": 990
+                              "value": 992
                             },
                             {
                               "name": "isObject.mjs",
@@ -1356,7 +1366,7 @@
                         {
                           "name": "util",
                           "fullPath": "node_modules/es-toolkit/dist/compat/util",
-                          "value": 5958,
+                          "value": 5960,
                           "children": [
                             {
                               "name": "toPath.mjs",
@@ -1366,7 +1376,7 @@
                             {
                               "name": "iteratee.mjs",
                               "fullPath": "node_modules/es-toolkit/dist/compat/util/iteratee.mjs",
-                              "value": 1697
+                              "value": 1699
                             },
                             {
                               "name": "toString.mjs",
@@ -2672,55 +2682,55 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1028132,
-    "totalSizeLabel": "1004.04 KB",
-    "moduleCount": 389,
-    "generatedAt": "2026-11-30T14:33:04.444Z",
+    "totalSize": 1037250,
+    "totalSizeLabel": "1012.94 KB",
+    "moduleCount": 391,
+    "generatedAt": "2026-11-30T16:59:30.482Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1704221,
-        "humanReadableSize": "1.63 MB",
+        "bytes": 1714707,
+        "humanReadableSize": "1.64 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1031063,
-        "humanReadableSize": "1006.90 KB",
+        "bytes": 1040185,
+        "humanReadableSize": "1015.81 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 329508,
-        "humanReadableSize": "321.79 KB",
-        "reductionFromBaselinePercent": 68.04
+        "bytes": 331512,
+        "humanReadableSize": "323.74 KB",
+        "reductionFromBaselinePercent": 68.13
       },
       {
         "stage": "minified+gzip",
-        "bytes": 108294,
-        "humanReadableSize": "105.76 KB",
-        "reductionFromBaselinePercent": 89.5
+        "bytes": 108936,
+        "humanReadableSize": "106.38 KB",
+        "reductionFromBaselinePercent": 89.53
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1028132,
+      "value": 1037250,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 618066,
+          "value": 626744,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 194098,
+              "value": 202776,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 121875,
+                  "value": 126358,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -2730,12 +2740,22 @@
                     {
                       "name": "combiners",
                       "fullPath": "src/state/selectors/combiners",
-                      "value": 21321,
+                      "value": 25312,
                       "children": [
                         {
                           "name": "combineTooltipPayload.ts",
                           "fullPath": "src/state/selectors/combiners/combineTooltipPayload.ts",
                           "value": 7292
+                        },
+                        {
+                          "name": "combinePlaceTooltipIndex.ts",
+                          "fullPath": "src/state/selectors/combiners/combinePlaceTooltipIndex.ts",
+                          "value": 3044
+                        },
+                        {
+                          "name": "combineTooltipInteractionState.ts",
+                          "fullPath": "src/state/selectors/combiners/combineTooltipInteractionState.ts",
+                          "value": 2655
                         },
                         {
                           "name": "combineActiveTooltipIndex.ts",
@@ -2756,11 +2776,6 @@
                           "name": "combineDisplayedStackedData.ts",
                           "fullPath": "src/state/selectors/combiners/combineDisplayedStackedData.ts",
                           "value": 1723
-                        },
-                        {
-                          "name": "combineTooltipInteractionState.ts",
-                          "fullPath": "src/state/selectors/combiners/combineTooltipInteractionState.ts",
-                          "value": 1708
                         },
                         {
                           "name": "combineConfiguredScale.ts",
@@ -2797,7 +2812,7 @@
                     {
                       "name": "tooltipSelectors.ts",
                       "fullPath": "src/state/selectors/tooltipSelectors.ts",
-                      "value": 14194
+                      "value": 14661
                     },
                     {
                       "name": "polarAxisSelectors.ts",
@@ -2807,7 +2822,7 @@
                     {
                       "name": "selectors.ts",
                       "fullPath": "src/state/selectors/selectors.ts",
-                      "value": 3918
+                      "value": 3943
                     },
                     {
                       "name": "effectiveDataKeySelectors.ts",
@@ -2942,14 +2957,14 @@
                   ]
                 },
                 {
+                  "name": "keyboardEventsMiddleware.ts",
+                  "fullPath": "src/state/keyboardEventsMiddleware.ts",
+                  "value": 9105
+                },
+                {
                   "name": "tooltipSlice.ts",
                   "fullPath": "src/state/tooltipSlice.ts",
                   "value": 7703
-                },
-                {
-                  "name": "keyboardEventsMiddleware.ts",
-                  "fullPath": "src/state/keyboardEventsMiddleware.ts",
-                  "value": 6631
                 },
                 {
                   "name": "cartesianAxisSlice.ts",
@@ -2987,19 +3002,24 @@
                   "value": 3195
                 },
                 {
+                  "name": "zoomSlice.ts",
+                  "fullPath": "src/state/zoomSlice.ts",
+                  "value": 2278
+                },
+                {
                   "name": "graphicalItemsSlice.ts",
                   "fullPath": "src/state/graphicalItemsSlice.ts",
                   "value": 2231
                 },
                 {
-                  "name": "zoomSlice.ts",
-                  "fullPath": "src/state/zoomSlice.ts",
-                  "value": 2205
-                },
-                {
                   "name": "legendSlice.ts",
                   "fullPath": "src/state/legendSlice.ts",
                   "value": 2129
+                },
+                {
+                  "name": "keyboardTooltipVisibility.ts",
+                  "fullPath": "src/state/keyboardTooltipVisibility.ts",
+                  "value": 1648
                 },
                 {
                   "name": "hooks.ts",
@@ -3866,27 +3886,27 @@
         {
           "name": "node_modules",
           "fullPath": "node_modules",
-          "value": 409025,
+          "value": 409465,
           "children": [
             {
               "name": "@reduxjs",
               "fullPath": "node_modules/@reduxjs",
-              "value": 73113,
+              "value": 73549,
               "children": [
                 {
                   "name": "toolkit",
                   "fullPath": "node_modules/@reduxjs/toolkit",
-                  "value": 73113,
+                  "value": 73549,
                   "children": [
                     {
                       "name": "dist",
                       "fullPath": "node_modules/@reduxjs/toolkit/dist",
-                      "value": 60435,
+                      "value": 60871,
                       "children": [
                         {
                           "name": "redux-toolkit.esm.js",
                           "fullPath": "node_modules/@reduxjs/toolkit/dist/redux-toolkit.esm.js",
-                          "value": 60435
+                          "value": 60871
                         }
                       ]
                     },
@@ -3923,22 +3943,22 @@
             {
               "name": "es-toolkit",
               "fullPath": "node_modules/es-toolkit",
-              "value": 67139,
+              "value": 67143,
               "children": [
                 {
                   "name": "dist",
                   "fullPath": "node_modules/es-toolkit/dist",
-                  "value": 67139,
+                  "value": 67143,
                   "children": [
                     {
                       "name": "compat",
                       "fullPath": "node_modules/es-toolkit/dist/compat",
-                      "value": 40496,
+                      "value": 40500,
                       "children": [
                         {
                           "name": "predicate",
                           "fullPath": "node_modules/es-toolkit/dist/compat/predicate",
-                          "value": 14219,
+                          "value": 14221,
                           "children": [
                             {
                               "name": "isMatchWith.mjs",
@@ -3953,7 +3973,7 @@
                             {
                               "name": "matches.mjs",
                               "fullPath": "node_modules/es-toolkit/dist/compat/predicate/matches.mjs",
-                              "value": 990
+                              "value": 992
                             },
                             {
                               "name": "isObject.mjs",
@@ -4027,7 +4047,7 @@
                         {
                           "name": "util",
                           "fullPath": "node_modules/es-toolkit/dist/compat/util",
-                          "value": 5958,
+                          "value": 5960,
                           "children": [
                             {
                               "name": "toPath.mjs",
@@ -4037,7 +4057,7 @@
                             {
                               "name": "iteratee.mjs",
                               "fullPath": "node_modules/es-toolkit/dist/compat/util/iteratee.mjs",
-                              "value": 1697
+                              "value": 1699
                             },
                             {
                               "name": "toString.mjs",
