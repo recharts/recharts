@@ -91,7 +91,12 @@ import {
 import { getActiveStyleOverrides, useThemedActiveStyles } from '../theme/activeStyles';
 import { ColorStyles2D } from '../theme/themeFill';
 import { RechartsFill } from '../fill/RechartsFill';
-import { GeometryProjector, useZoomAwareAnimation, useZoomProjection } from '../animation/useZoomAwareAnimation';
+import {
+  GeometryProjector,
+  useZoomAwareAnimation,
+  useZoomAwareInterpolator,
+  useZoomProjection,
+} from '../animation/useZoomAwareAnimation';
 import { projectNullablePosition, projectPosition } from '../util/zoom/projection';
 import {
   EntryFillDefinitions,
@@ -926,6 +931,12 @@ function SymbolsWithAnimation({
   const layout = useCartesianChartLayout();
   const zoomProjection = useZoomProjection(props.xAxisId, props.yAxisId);
   const zoomAware = useZoomAwareAnimation(points, props, zoomProjection, projectScatterPoints);
+  const zoomAwareInterpolate = useZoomAwareInterpolator(
+    animationInterpolateFn,
+    defaultScatterAnimateItems,
+    zoomProjection,
+    projectScatterPoints,
+  );
 
   if (layout == null) return null;
 
@@ -948,7 +959,7 @@ function SymbolsWithAnimation({
         animationEasing={animationEasing}
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
-        animationInterpolateFn={animationInterpolateFn}
+        animationInterpolateFn={zoomAwareInterpolate}
         animationMatchBy={props.animationMatchBy}
         layout={layout}
       >

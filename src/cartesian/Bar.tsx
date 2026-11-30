@@ -107,8 +107,10 @@ import {
 import { getActiveStyleOverrides, useThemedActiveStyles } from '../theme/activeStyles';
 import {
   GeometryProjector,
+  ItemsProjector,
   SameItems,
   useZoomAwareAnimation,
+  useZoomAwareInterpolator,
   useZoomProjection,
 } from '../animation/useZoomAwareAnimation';
 import {
@@ -1104,6 +1106,10 @@ const projectHorizontalBars: GeometryProjector<ReadonlyArray<BarRectangleItem> |
   rectangles,
   projection,
 ) => projectBarRectangles(rectangles, projection, 'x');
+const projectVerticalBarItems: ItemsProjector<BarRectangleItem> = (rectangles, projection) =>
+  projectBarRectangles(rectangles, projection, 'y') ?? rectangles;
+const projectHorizontalBarItems: ItemsProjector<BarRectangleItem> = (rectangles, projection) =>
+  projectBarRectangles(rectangles, projection, 'x') ?? rectangles;
 
 /*
  * Bars do not follow the zoom on their category axis: a fixed `barSize`, a `maxBarSize` and a `barGap`
@@ -1151,6 +1157,12 @@ function RectanglesWithAnimation({
     layout === 'vertical' ? projectHorizontalBars : projectVerticalBars,
     sameBars,
   );
+  const zoomAwareInterpolate = useZoomAwareInterpolator(
+    animationInterpolateFn,
+    defaultBarAnimateItems,
+    zoomProjection,
+    layout === 'vertical' ? projectHorizontalBarItems : projectVerticalBarItems,
+  );
 
   return (
     <BarLabelListProvider
@@ -1171,7 +1183,7 @@ function RectanglesWithAnimation({
         animationEasing={animationEasing}
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
-        animationInterpolateFn={animationInterpolateFn}
+        animationInterpolateFn={zoomAwareInterpolate}
         animationMatchBy={props.animationMatchBy}
         layout={layout}
       >

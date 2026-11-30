@@ -5,6 +5,9 @@ import { Area, AreaChart, Bar, BarChart, Line, LineChart, Scatter, ScatterChart,
 import { useAppDispatch } from '../../src/state/hooks';
 import { setZoom, ZoomState } from '../../src/state/zoomSlice';
 import { FULL_VIEWPORT } from '../../src/util/zoom/viewport';
+import { AnimationInterpolateFn } from '../../src/animation/AnimatedItems';
+import { BarRectangleItem } from '../../src/cartesian/Bar';
+import { CartesianLayout } from '../../src/util/types';
 import { PageData } from '../_data';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
 import { assertNotNull } from '../helper/assertNotNull';
@@ -345,5 +348,34 @@ describe('zoom-aware animation with a custom interpolator', () => {
     applyZoom(ZOOM_X);
 
     expect(container.querySelectorAll('.recharts-bar-rectangle')).toHaveLength(0);
+  });
+
+  it('works in pixels while zoomed, as when not zoomed', async () => {
+    const received: Array<{ x: number; width: number }> = [];
+    // every bar 3 pixels wide, wherever it is
+    const narrowBars: AnimationInterpolateFn<BarRectangleItem, CartesianLayout> = items =>
+      (items ?? []).flatMap(item => {
+        if (item.status === 'removed') {
+          return [];
+        }
+        received.push({ x: item.next.x, width: item.next.width });
+        return [{ ...item.next, width: 3 }];
+      });
+    const TestCase = ({ children }: { children: ReactNode }) => (
+      <BarChart data={PageData} width={100} height={100} barSize={4}>
+        <Bar dataKey="uv" animationInterpolateFn={narrowBars} />
+        <ZoomDispatcher />
+        {children}
+      </BarChart>
+    );
+    const { container, animationManager } = createSelectorTestCase(TestCase)();
+    await animationManager.completeAnimation();
+    received.length = 0;
+    applyZoom(ZOOM_X);
+
+    const bar = firstBarElement(container);
+    expect(Number(bar.getAttribute('width'))).toBeCloseTo(3);
+    expect(received[0]?.width).toBeCloseTo(4);
+    expect(received[0]?.x).toBeCloseTo(Number(bar.getAttribute('x')));
   });
 });

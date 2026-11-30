@@ -73,7 +73,12 @@ import { StackDataPoint } from '../util/stacks/stackTypes';
 import { AreaRevealShape, AreaRevealShapeProps } from './AreaRevealShape';
 import { ColorGraphicalItemStyle, ColorStyles2D } from '../theme/themeFill';
 import { RechartsFill } from '../fill/RechartsFill';
-import { GeometryProjector, useZoomAwareAnimation, useZoomProjection } from '../animation/useZoomAwareAnimation';
+import {
+  GeometryProjector,
+  useZoomAwareAnimation,
+  useZoomAwareInterpolator,
+  useZoomProjection,
+} from '../animation/useZoomAwareAnimation';
 import { projectNullablePosition, projectPosition, ZoomProjection } from '../util/zoom/projection';
 import { ZoomDimension } from '../state/zoomSlice';
 import { FillObjectDefinition, getFillUrl, getSeriesFillId, splitFill } from '../fill/fillDefinitions';
@@ -826,6 +831,12 @@ function AreaWithAnimation({
     layout === 'vertical' ? projectVerticalArea : projectHorizontalArea,
   );
   const { animationInput } = zoomAware;
+  const zoomAwareInterpolate = useZoomAwareInterpolator(
+    animationInterpolateFn,
+    defaultAreaAnimateItems,
+    zoomProjection,
+    projectCoordinates,
+  );
   // Animate in un-zoomed positions; every frame is projected with the current zoom before rendering.
   const { points: animatedPoints, baseLine: animatedBaseLine } = zoomAware.geometry;
   const baseLineAnimationState = useAnimationStartSnapshot(animationInput, previousBaselineRef);
@@ -862,7 +873,7 @@ function AreaWithAnimation({
       animationEasing={animationEasing}
       onAnimationStart={handleAnimationStart}
       onAnimationEnd={handleAnimationEnd}
-      animationInterpolateFn={animationInterpolateFn}
+      animationInterpolateFn={zoomAwareInterpolate}
       animationMatchBy={animationMatchBy}
       layout={layout}
     >
@@ -871,7 +882,7 @@ function AreaWithAnimation({
         if (animationElapsedTime === 1) {
           stepBaseLine = animatedBaseLine;
         } else if (Array.isArray(animatedBaseLine)) {
-          stepBaseLine = animationInterpolateFn(baseLineAnimationItems, animationElapsedTime, layout);
+          stepBaseLine = zoomAwareInterpolate(baseLineAnimationItems, animationElapsedTime, layout);
         } else {
           stepBaseLine = isEntrance
             ? animatedBaseLine

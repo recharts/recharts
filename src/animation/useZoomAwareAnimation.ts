@@ -10,6 +10,9 @@ import {
   isIdentityProjection,
   ZoomProjection,
 } from '../util/zoom/projection';
+import { AnimationInterpolateFn } from './AnimatedItems';
+import { AnimationItem } from './matchBy';
+import { CartesianLayout } from '../util/types';
 
 /**
  * Moves every pixel position of a series geometry with a {@link ZoomProjection}. It must be the
@@ -124,4 +127,49 @@ export function useZoomAwareAnimation<Geometry>(
   );
 
   return { animationInput: stableInput, geometry, toZoomed };
+}
+
+/** Moves the pixel positions of a list of animation items with a {@link ZoomProjection}. */
+export type ItemsProjector<Item> = (items: ReadonlyArray<Item>, projection: ZoomProjection) => ReadonlyArray<Item>;
+
+function projectAnimationItem<Item>(item: AnimationItem<Item>, projectOne: (item: Item) => Item): AnimationItem<Item> {
+  switch (item.status) {
+    case 'matched':
+      return { status: 'matched', prev: projectOne(item.prev), next: projectOne(item.next) };
+    case 'added':
+      return { status: 'added', next: projectOne(item.next) };
+    default:
+      return { status: 'removed', prev: projectOne(item.prev) };
+  }
+}
+
+/**
+ * Keeps a custom `animationInterpolateFn` working in pixels while the series animates in un-zoomed
+ * positions (see {@link useZoomAwareAnimation}): it receives the items where they render, and what it
+ * returns is brought back to un-zoomed positions, so that projecting the frame renders it as returned.
+ * The series' own default interpolator is passed through: it interpolates linearly, which the zoom
+ * does not change.
+ */
+export function useZoomAwareInterpolator<Item, Layout extends CartesianLayout>(
+  interpolate: AnimationInterpolateFn<Item, Layout>,
+  defaultInterpolate: AnimationInterpolateFn<Item, Layout>,
+  projection: ZoomProjection,
+  projectItems: ItemsProjector<Item>,
+): AnimationInterpolateFn<Item, Layout> {
+  return useMemo(() => {
+    if (interpolate === defaultInterpolate || isIdentityProjection(projection)) {
+      return interpolate;
+    }
+    const inverse = invertProjection(projection);
+    const projectOne = (item: Item): Item => projectItems([item], projection)[0] ?? item;
+    return (items, animationElapsedTime, layout) =>
+      projectItems(
+        interpolate(
+          items == null ? null : items.map(item => projectAnimationItem(item, projectOne)),
+          animationElapsedTime,
+          layout,
+        ),
+        inverse,
+      );
+  }, [interpolate, defaultInterpolate, projection, projectItems]);
 }

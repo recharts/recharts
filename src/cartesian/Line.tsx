@@ -5,7 +5,12 @@ import { once } from 'es-toolkit';
 import { CurveType, Props as CurveProps } from '../shape/Curve';
 import { Layer } from '../container/Layer';
 import { LineDrawShape, LineDrawShapeProps } from './LineDrawShape';
-import { GeometryProjector, useZoomAwareAnimation, useZoomProjection } from '../animation/useZoomAwareAnimation';
+import {
+  GeometryProjector,
+  useZoomAwareAnimation,
+  useZoomAwareInterpolator,
+  useZoomProjection,
+} from '../animation/useZoomAwareAnimation';
 import { projectNullablePosition } from '../util/zoom/projection';
 import { useAnimatedLineLength } from './useAnimatedLineLength';
 import {
@@ -762,6 +767,12 @@ function CurveWithAnimation({
   const totalLength = getTotalLength(pathRef.current);
   const zoomProjection = useZoomProjection(xAxisId, yAxisId);
   const zoomAware = useZoomAwareAnimation(points, points, zoomProjection, projectLinePoints);
+  const zoomAwareInterpolate = useZoomAwareInterpolator(
+    animationInterpolateFn,
+    defaultLineAnimateItems,
+    zoomProjection,
+    projectLinePoints,
+  );
 
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks(
     props.onAnimationStart,
@@ -790,7 +801,7 @@ function CurveWithAnimation({
         animationEasing={animationEasing}
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
-        animationInterpolateFn={animationInterpolateFn}
+        animationInterpolateFn={zoomAwareInterpolate}
         animationMatchBy={animationMatchBy}
         shouldUpdatePreviousRef={shouldUpdatePreviousRef}
         layout={layout}
