@@ -13,11 +13,18 @@ import { ZoomAxis } from './zoomSlice';
 export type ZoomSettingsState = {
   limits: ZoomLimits | null;
   axis: ZoomAxis | null;
+  /**
+   * The `aria-keyshortcuts` value describing the shortcuts of the installed keyboard zoom
+   * gesture (see `getKeyboardGestureKeyShortcuts`), or `null` when that gesture is not installed.
+   * The chart surface renders the attribute from this, and omits it while it is `null`.
+   */
+  keyboardShortcuts: string | null;
 };
 
 const initialState: ZoomSettingsState = {
   limits: null,
   axis: null,
+  keyboardShortcuts: null,
 };
 
 const zoomSettingsSlice = createSlice({
@@ -34,8 +41,15 @@ const zoomSettingsSlice = createSlice({
     setZoomAxis(state: ZoomSettingsState, action: PayloadAction<ZoomAxis | null>) {
       state.axis = action.payload;
     },
+    setKeyboardShortcuts(state: ZoomSettingsState, action: PayloadAction<string | null>) {
+      const next = action.payload;
+      if (state.keyboardShortcuts === next) {
+        return;
+      }
+      state.keyboardShortcuts = next;
+    },
   },
 });
 
-export const { setZoomAxis, setZoomLimits } = zoomSettingsSlice.actions;
+export const { setZoomAxis, setZoomLimits, setKeyboardShortcuts } = zoomSettingsSlice.actions;
 export const zoomSettingsReducer: Reducer<ZoomSettingsState> = zoomSettingsSlice.reducer;
