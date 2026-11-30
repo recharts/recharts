@@ -29,7 +29,7 @@
       rel="stylesheet"
       type="text/css"
     />
-    <script type="module" crossorigin src="/recharts/pr-8360/www/assets/index-qVDkLbwf.js"></script>
+    <script type="module" crossorigin src="/recharts/pr-8360/www/assets/index-C2HRyA-V.js"></script>
     <link rel="stylesheet" crossorigin href="/recharts/pr-8360/www/assets/index-CuDuxXOS.css">
     <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
   </head>
@@ -143,7 +143,8 @@ export default function ControlledSyncExample() {
             L 15,13
             A 2,2,0,0,1,13,15
             L 7,15
-            A 2,2,0,0,1,5,13 Z" style="stroke-dasharray:0px 1px"></path></svg><span class="codemirror-toolbar-label">Copy to clipboard</span></button><button type="button" class="codemirror-toolbar-item"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg><span>Edit</span></button><button type="button" class="codemirror-toolbar-item"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"></line><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"></line></svg><span>Open in StackBlitz</span></button></div><div style="height:100%;display:block;overflow:hidden"><div class="codemirror-example-editor  tsx" style="height:100%;overflow:auto"><pre>import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis, useZoom } from &#x27;recharts&#x27;;
+            A 2,2,0,0,1,5,13 Z" style="stroke-dasharray:0px 1px"></path></svg><span class="codemirror-toolbar-label">Copy to clipboard</span></button><button type="button" class="codemirror-toolbar-item"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg><span>Edit</span></button><button type="button" class="codemirror-toolbar-item"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"></line><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"></line></svg><span>Open in StackBlitz</span></button></div><div style="height:100%;display:block;overflow:hidden"><div class="codemirror-example-editor  tsx" style="height:100%;overflow:auto"><pre>import type { KeyboardEvent } from &#x27;react&#x27;;
+import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis, useZoom } from &#x27;recharts&#x27;;
 import { generateMockData, RechartsDevtools } from &#x27;@recharts/devtools&#x27;;
 
 const data = generateMockData(60, 11);
@@ -158,21 +159,36 @@ const margin = { bottom: 50 };
 function ZoomButtons() {
   const { viewport, isZoomed, zoomIn, zoomOut, reset } = useZoom();
   const buttons = [
-    { label: &#x27;+&#x27;, onClick: () =&gt; zoomIn() },
-    { label: &#x27;−&#x27;, onClick: () =&gt; zoomOut() },
-    { label: &#x27;Reset&#x27;, onClick: reset },
+    { label: &#x27;+&#x27;, name: &#x27;Zoom in&#x27;, onClick: () =&gt; zoomIn() },
+    { label: &#x27;−&#x27;, name: &#x27;Zoom out&#x27;, onClick: () =&gt; zoomOut() },
+    { label: &#x27;Reset&#x27;, name: &#x27;Reset zoom&#x27;, onClick: reset },
   ];
   return (
     &lt;g transform=&quot;translate(70, 330)&quot;&gt;
-      {buttons.map(({ label, onClick }, index) =&gt; (
-        &lt;g key={label} transform={`translate(${index * 70}, 0)`} onClick={onClick} style={buttonStyle}&gt;
+      {buttons.map(({ label, name, onClick }, index) =&gt; (
+        // SVG has no &lt;button&gt;: role, tabIndex and the Enter / Space handler make these keyboard-operable
+        &lt;g
+          key={label}
+          transform={`translate(${index * 70}, 0)`}
+          role=&quot;button&quot;
+          tabIndex={0}
+          aria-label={name}
+          onClick={onClick}
+          onKeyDown={(event: KeyboardEvent) =&gt; {
+            if (event.key === &#x27;Enter&#x27; || event.key === &#x27; &#x27;) {
+              event.preventDefault();
+              onClick();
+            }
+          }}
+          style={buttonStyle}
+        &gt;
           &lt;rect width={60} height={26} rx={4} fill=&quot;none&quot; stroke=&quot;currentColor&quot; /&gt;
           &lt;text x={30} y={18} textAnchor=&quot;middle&quot; fill=&quot;currentColor&quot;&gt;
             {label}
           &lt;/text&gt;
         &lt;/g&gt;
       ))}
-      &lt;text x={220} y={18} fill=&quot;currentColor&quot;&gt;
+      &lt;text x={220} y={18} fill=&quot;currentColor&quot; aria-live=&quot;polite&quot;&gt;
         {isZoomed ? `x: ${viewport.x.start.toFixed(2)} – ${viewport.x.end.toFixed(2)}` : &#x27;not zoomed&#x27;}
       &lt;/text&gt;
     &lt;/g&gt;
@@ -192,6 +208,6 @@ export default function CustomControlsExample() {
       &lt;RechartsDevtools /&gt;
     &lt;/LineChart&gt;
   );
-}</pre><div></div></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-Rba9" style="height:100%;background:var(--color-bg);color:var(--color-text);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-Rba9-annotations" style="height:100%;background:var(--color-surface-base);color:var(--color-text-1);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div style="padding:10px;height:100%;overflow:auto"><div style="display:flex;gap:12px;margin:1ex"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Raara9:" checked=""/>Autoplay Animations (default)</label><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Raara9:"/>Manual Animations</label></div></div></div></div></div><p>For controls outside the chart, keep the viewport in your own state and pass it to a controlled<!-- --> <code>&lt;ZoomAndPan /&gt;</code>, as in the synced charts above.</p><h2>How it renders</h2><p>Each axis maps data to pixels with a scale, from its <strong>domain</strong> to its <strong>range</strong>. Zooming stretches the range so that the visible window fills the plot area, and leaves the domain alone. Lines, bars, grid, ticks and reference elements all use the same scales, so they all follow the zoom, and the plot clip path hides what falls outside. The tooltip uses the same scales too, so it stays on the right data point.</p><p>This is different from the <a href="/en-US/api/Brush" data-discover="true">Brush</a>, which filters the data to an index range. The Brush moves by whole data points; zoom moves smoothly, also between categories.</p></article></div></div></main><footer><p><span>Released under the </span><a href="https://opensource.org/licenses/MIT" target="_blank" rel="noreferrer">MIT License</a></p><p>Copyright (c) 2016-<!-- -->2026<!-- --> Recharts Group</p><p>Commit: <code title="a8313a9ea99202094ab83e90036cdbaeaf0f446e">a8313a9e</code></p></footer></div></div>
+}</pre><div></div></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-Rba9" style="height:100%;background:var(--color-bg);color:var(--color-text);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-Rba9-annotations" style="height:100%;background:var(--color-surface-base);color:var(--color-text-1);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div style="padding:10px;height:100%;overflow:auto"><div style="display:flex;gap:12px;margin:1ex"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Raara9:" checked=""/>Autoplay Animations (default)</label><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Raara9:"/>Manual Animations</label></div></div></div></div></div><p>For controls outside the chart, keep the viewport in your own state and pass it to a controlled<!-- --> <code>&lt;ZoomAndPan /&gt;</code>, as in the synced charts above.</p><h2>How it renders</h2><p>Each axis maps data to pixels with a scale, from its <strong>domain</strong> to its <strong>range</strong>. Zooming stretches the range so that the visible window fills the plot area, and leaves the domain alone. Lines, bars, grid, ticks and reference elements all use the same scales, so they all follow the zoom, and the plot clip path hides what falls outside. The tooltip uses the same scales too, so it stays on the right data point.</p><p>This is different from the <a href="/en-US/api/Brush" data-discover="true">Brush</a>, which filters the data to an index range. The Brush moves by whole data points; zoom moves smoothly, also between categories.</p></article></div></div></main><footer><p><span>Released under the </span><a href="https://opensource.org/licenses/MIT" target="_blank" rel="noreferrer">MIT License</a></p><p>Copyright (c) 2016-<!-- -->2026<!-- --> Recharts Group</p><p>Commit: <code title="0c65ae399cad5052e37acd842a15d482aa3e35fe">0c65ae39</code></p></footer></div></div>
   </body>
 </html>
