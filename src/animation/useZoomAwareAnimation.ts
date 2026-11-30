@@ -1,0 +1,109 @@
+import { useCallback, useMemo, useRef } from 'react';
+import { useAppSelector } from '../state/hooks';
+import { useIsPanorama } from '../context/PanoramaContext';
+import { AxisId } from '../state/cartesianAxisSlice';
+import { selectZoomProjection } from '../state/selectors/zoomProjectionSelectors';
+import {
+  geometriesEqual,
+  IDENTITY_PROJECTION,
+  invertProjection,
+  isIdentityProjection,
+  ZoomProjection,
+} from '../util/zoom/projection';
+
+/**
+ * Moves every pixel position of a series geometry with a {@link ZoomProjection}. It must be the
+ * exact inverse of itself under {@link invertProjection}: project, then project with the inverse,
+ * gives back the same geometry.
+ */
+export type GeometryProjector<Geometry> = (geometry: Geometry, projection: ZoomProjection) => Geometry;
+
+export type ZoomAwareAnimation<Geometry> = {
+  /**
+   * Pass to the animation instead of the series' own animation input. It stays the same across a
+   * change that only zooms, so zooming neither starts a new animation nor restarts a running one.
+   */
+  animationInput: unknown;
+  /** The geometry in un-zoomed positions. Animate this, and keep it in the previous-frame refs. */
+  geometry: Geometry;
+  /**
+   * Turns an animation frame of the un-zoomed geometry into what to render. The final frame
+   * (`animationElapsedTime >= 1`) renders the series' own zoomed geometry as it is, so a chart at
+   * rest renders exactly what its scales compute.
+   */
+  toZoomed: (frame: Geometry, animationElapsedTime: number) => Geometry;
+};
+
+type Previous<Geometry> = {
+  projection: ZoomProjection;
+  /** The animation input the series passed in. */
+  rawInput: unknown;
+  /** The animation input handed on to the animation, which outlives zoom-only changes of `rawInput`. */
+  stableInput: unknown;
+  geometry: Geometry;
+};
+
+/**
+ * The projection of the current zoom for a series on the given axes. The identity on the Brush
+ * panorama, which never zooms.
+ */
+export function useZoomProjection(xAxisId: AxisId, yAxisId: AxisId): ZoomProjection {
+  const isPanorama = useIsPanorama();
+  return useAppSelector(state => selectZoomProjection(state, xAxisId, yAxisId, isPanorama)) ?? IDENTITY_PROJECTION;
+}
+
+/**
+ * Lets an animated series animate in un-zoomed positions and render every frame through the zoom.
+ *
+ * Zoom changes the pixel positions of every item, and series start a new animation whenever their
+ * positions change, so without this each zoom or pan step would start an animation, and a zoom
+ * during a running animation would restart it from wherever it was. Instead:
+ * - the geometry is brought back to un-zoomed positions, where a pure zoom changes nothing,
+ * - a change that only zooms keeps the previous animation input, so the animation is not restarted,
+ * - each frame is projected with the current zoom, so a running animation keeps its timing and
+ *   follows the zoom as it moves.
+ *
+ * When the chart is not zoomed this is a no-op: everything is passed through unchanged.
+ */
+export function useZoomAwareAnimation<Geometry>(
+  zoomedGeometry: Geometry,
+  animationInput: unknown,
+  projection: ZoomProjection,
+  project: GeometryProjector<Geometry>,
+): ZoomAwareAnimation<Geometry> {
+  const computedGeometry = useMemo(
+    () => (isIdentityProjection(projection) ? zoomedGeometry : project(zoomedGeometry, invertProjection(projection))),
+    [zoomedGeometry, projection, project],
+  );
+
+  const previousRef = useRef<Previous<Geometry> | null>(null);
+  const previous = previousRef.current;
+  let stableInput = animationInput;
+  let geometry = computedGeometry;
+  if (previous != null && previous.rawInput === animationInput && previous.projection === projection) {
+    // Nothing changed.
+    stableInput = previous.stableInput;
+    geometry = previous.geometry;
+  } else if (
+    previous != null &&
+    previous.projection !== projection &&
+    geometriesEqual(previous.geometry, computedGeometry)
+  ) {
+    // Only the zoom changed: carry on with the same animation, and the very same geometry.
+    stableInput = previous.stableInput;
+    geometry = previous.geometry;
+  }
+  previousRef.current = { projection, rawInput: animationInput, stableInput, geometry };
+
+  const toZoomed = useCallback(
+    (frame: Geometry, animationElapsedTime: number): Geometry => {
+      if (isIdentityProjection(projection)) {
+        return frame;
+      }
+      return animationElapsedTime >= 1 ? zoomedGeometry : project(frame, projection);
+    },
+    [projection, project, zoomedGeometry],
+  );
+
+  return { animationInput: stableInput, geometry, toZoomed };
+}
