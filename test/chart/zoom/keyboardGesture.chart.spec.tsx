@@ -7,6 +7,7 @@ import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState, createRechartsStore } from '../../../src/state/store';
 import { ZoomAxis } from '../../../src/state/zoomSlice';
 import { selectKeyboardShortcuts } from '../../../src/state/selectors/zoomSelectors';
+import { RechartsReduxContext } from '../../../src/state/RechartsReduxContext';
 import { useKeyboardGesture } from '../../../src/chart/zoom/keyboardGesture';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { expectTooltipPayload } from '../../component/Tooltip/tooltipTestHelpers';
@@ -118,8 +119,13 @@ describe('keyboard gesture in a chart', () => {
         return null;
       }
 
+      // The plain react-redux <Provider> uses the default ReactReduxContext, which Recharts
+      // never reads: useAppDispatch would return a no-op and this assertion would pass even if
+      // the hook registered shortcuts. Supply the RechartsReduxContext so the hook dispatches
+      // into this store for real.
       render(
-        <Provider store={store}>
+        // @ts-expect-error React-Redux types demand that the context internal value is not null, but we have that as default.
+        <Provider context={RechartsReduxContext} store={store}>
           <OrphanGesture />
         </Provider>,
       );
