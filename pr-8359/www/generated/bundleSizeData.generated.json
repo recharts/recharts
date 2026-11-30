@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1047226,
-    "totalSizeLabel": "1022.68 KB",
+    "totalSize": 1048953,
+    "totalSizeLabel": "1.00 MB",
     "moduleCount": 394,
-    "generatedAt": "2026-11-30T20:59:08.381Z",
+    "generatedAt": "2026-11-30T21:39:31.136Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1748564,
+        "bytes": 1751516,
         "humanReadableSize": "1.67 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1050167,
+        "bytes": 1051894,
         "humanReadableSize": "1.00 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 333784,
-        "humanReadableSize": "325.96 KB",
-        "reductionFromBaselinePercent": 68.22
+        "bytes": 334162,
+        "humanReadableSize": "326.33 KB",
+        "reductionFromBaselinePercent": 68.23
       },
       {
         "stage": "minified+gzip",
-        "bytes": 109687,
-        "humanReadableSize": "107.12 KB",
+        "bytes": 109827,
+        "humanReadableSize": "107.25 KB",
         "reductionFromBaselinePercent": 89.56
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1047226,
+      "value": 1048953,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 636714,
+          "value": 638441,
           "children": [
             {
               "name": "state",
@@ -764,12 +764,12 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 94753,
+              "value": 94892,
               "children": [
                 {
                   "name": "Line.tsx",
                   "fullPath": "src/cartesian/Line.tsx",
-                  "value": 19145
+                  "value": 19284
                 },
                 {
                   "name": "CartesianGrid.tsx",
@@ -888,7 +888,7 @@
             {
               "name": "animation",
               "fullPath": "src/animation",
-              "value": 36235,
+              "value": 37823,
               "children": [
                 {
                   "name": "AnimationHandle.ts",
@@ -906,6 +906,11 @@
                   "value": 5288
                 },
                 {
+                  "name": "useZoomAwareAnimation.ts",
+                  "fullPath": "src/animation/useZoomAwareAnimation.ts",
+                  "value": 5196
+                },
+                {
                   "name": "useAnimationStartSnapshot.ts",
                   "fullPath": "src/animation/useAnimationStartSnapshot.ts",
                   "value": 4279
@@ -914,11 +919,6 @@
                   "name": "AnimatedItems.tsx",
                   "fullPath": "src/animation/AnimatedItems.tsx",
                   "value": 3729
-                },
-                {
-                  "name": "useZoomAwareAnimation.ts",
-                  "fullPath": "src/animation/useZoomAwareAnimation.ts",
-                  "value": 3608
                 },
                 {
                   "name": "JavascriptAnimate.tsx",
@@ -2697,45 +2697,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1047226,
-    "totalSizeLabel": "1022.68 KB",
+    "totalSize": 1048953,
+    "totalSizeLabel": "1.00 MB",
     "moduleCount": 394,
-    "generatedAt": "2026-11-30T20:59:10.936Z",
+    "generatedAt": "2026-11-30T21:39:28.771Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1748564,
+        "bytes": 1751516,
         "humanReadableSize": "1.67 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1050167,
+        "bytes": 1051894,
         "humanReadableSize": "1.00 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 333784,
-        "humanReadableSize": "325.96 KB",
-        "reductionFromBaselinePercent": 68.22
+        "bytes": 334162,
+        "humanReadableSize": "326.33 KB",
+        "reductionFromBaselinePercent": 68.23
       },
       {
         "stage": "minified+gzip",
-        "bytes": 109687,
-        "humanReadableSize": "107.12 KB",
+        "bytes": 109827,
+        "humanReadableSize": "107.25 KB",
         "reductionFromBaselinePercent": 89.56
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1047226,
+      "value": 1048953,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 636714,
+          "value": 638441,
           "children": [
             {
               "name": "state",
@@ -3460,12 +3460,12 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 94753,
+              "value": 94892,
               "children": [
                 {
                   "name": "Line.tsx",
                   "fullPath": "src/cartesian/Line.tsx",
-                  "value": 19145
+                  "value": 19284
                 },
                 {
                   "name": "CartesianGrid.tsx",
@@ -3584,7 +3584,7 @@
             {
               "name": "animation",
               "fullPath": "src/animation",
-              "value": 36235,
+              "value": 37823,
               "children": [
                 {
                   "name": "AnimationHandle.ts",
@@ -3602,6 +3602,11 @@
                   "value": 5288
                 },
                 {
+                  "name": "useZoomAwareAnimation.ts",
+                  "fullPath": "src/animation/useZoomAwareAnimation.ts",
+                  "value": 5196
+                },
+                {
                   "name": "useAnimationStartSnapshot.ts",
                   "fullPath": "src/animation/useAnimationStartSnapshot.ts",
                   "value": 4279
@@ -3610,11 +3615,6 @@
                   "name": "AnimatedItems.tsx",
                   "fullPath": "src/animation/AnimatedItems.tsx",
                   "value": 3729
-                },
-                {
-                  "name": "useZoomAwareAnimation.ts",
-                  "fullPath": "src/animation/useZoomAwareAnimation.ts",
-                  "value": 3608
                 },
                 {
                   "name": "JavascriptAnimate.tsx",
