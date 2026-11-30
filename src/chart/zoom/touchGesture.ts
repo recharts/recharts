@@ -1,15 +1,52 @@
-import { axisIncludes, isInteractiveZoomTarget, ZoomGestureInstaller, ZoomSelection } from './ZoomGestureApi';
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
+import {
+  axisIncludes,
+  isInteractiveZoomTarget,
+  PointerRegion,
+  ZoomGestureInstaller,
+  ZoomSelection,
+} from './ZoomGestureApi';
+import type { DragRegion } from './pointerGesture';
 
 const DOUBLE_TAP_MS = 300;
 /** Maximum distance (px) between the two tap positions in a double-tap. */
 const DOUBLE_TAP_MAX_DISTANCE = 32;
-/** Movement (px) after the second tap before it becomes a drag-zoom rather than a reset. */
+/** Movement (px) after the second tap before it becomes a double-tap-drag rather than a double-tap. */
 const DOUBLE_TAP_MOVE_TOLERANCE = 8;
-/** Zoom factor change per pixel of vertical drag in the double-tap-drag gesture. */
+/** Zoom factor change per pixel of vertical drag in the double-tap-drag zoom. */
 const DRAG_ZOOM_SENSITIVITY = 0.01;
 /** Movement (px) before a one-finger plot touch becomes a pan instead of a tap/tooltip update. */
 const SINGLE_TOUCH_PAN_TOLERANCE = 4;
+/** Minimum drag length (as a fraction of the visible window) before a selection counts. */
+const MIN_SELECT_FRACTION = 0.01;
+
+const DIMENSIONS: ReadonlyArray<ZoomDimension> = ['x', 'y'];
+
+export type TouchGestureConfig = {
+  /** Which dimensions the touch gestures may change. */
+  axis: ZoomAxis;
+  /**
+   * Where a touch gesture may start. On the plot, gestures change every dimension of `axis`; on an
+   * axis band, a one-finger drag pans that axis and a pinch zooms only that axis.
+   */
+  regions: ReadonlyArray<DragRegion>;
+  /**
+   * What a one-finger drag on the plot does: leave it to the tooltip and the page (`tooltip`), or pan
+   * (`pan`). A tap updates the tooltip either way.
+   */
+  singleFingerDrag: 'tooltip' | 'pan';
+  /** What a double-tap on the plot does. */
+  doubleTap: 'reset' | 'none';
+  /**
+   * What a double-tap, then drag, on the plot does: zoom in and out by dragging up and down (`zoom`,
+   * like a maps app), draw a rectangle and zoom into it (`select`), or nothing (`none`).
+   */
+  doubleTapDrag: 'zoom' | 'select' | 'none';
+  /** For `doubleTapDrag: 'select'`: report the selected window here instead of zooming into it. */
+  onSelect?: (selection: ZoomSelection) => void;
+  /** Finger spread (px) before a pinch starts zooming, so small two-finger moves stay a pure pan. */
+  pinchThreshold: number;
+};
 
 type Pt = { clientX: number; clientY: number };
 
@@ -21,50 +58,35 @@ function midpoint(a: Pt, b: Pt): Pt {
   return { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 };
 }
 
-type TouchRegion = 'plot' | 'xAxis' | 'yAxis' | 'outside';
+function isDragRegion(region: PointerRegion): region is DragRegion {
+  return region === 'plot' || region === 'xAxis' || region === 'yAxis';
+}
 
-export type TouchGestureConfig = {
-  /** Which dimensions the touch gestures may change. */
-  axis: ZoomAxis;
-  /** Whether one-finger drags may pan (on an axis band, or on the plot with `touchDrag: 'pan'`). */
-  pan: boolean;
-  /** Whether gestures over the axis bands are handled (one-finger axis pan, single-axis pinch). */
-  axisInteractions: boolean;
-  /** Whether a plain double-tap resets the view. */
-  doubleClickReset: boolean;
-  /** What a one-finger drag on the plot does: leave it to the tooltip, or pan. */
-  touchDrag: 'tooltip' | 'pan';
-  /** Whether two-finger pinch / pan is handled. */
-  touchPinch: boolean;
-  /** Whether a one-finger drag on an axis band pans that axis. */
-  touchAxisPan: boolean;
-  /** What double-tap-then-drag does: maps-style zoom, a selection (zoomed into and/or reported), or nothing. */
-  touchDoubleTapDrag: 'zoom' | 'selectZoom' | 'selectCallback' | 'none';
-  /** Finger-spread (px) before a pinch starts zooming, so small two-finger moves stay pure pan. */
-  pinchThreshold: number;
-  /** Receives the selected window of a double-tap-drag selection. */
-  onTouchSelectRegion?: (selection: ZoomSelection) => void;
-};
+/** The dimensions a gesture that starts in `region` may change: an axis band changes only its own axis. */
+function regionDimensions(region: DragRegion, axis: ZoomAxis): ReadonlyArray<ZoomDimension> {
+  const candidates: ReadonlyArray<ZoomDimension> = region === 'plot' ? DIMENSIONS : [region === 'xAxis' ? 'x' : 'y'];
+  return candidates.filter(dimension => axisIncludes(axis, dimension));
+}
 
 /**
- * All touch gestures, using `event.touches` as the single source of truth (so a missed touchend can
+ * Touch zoom and pan, using `event.touches` as the single source of truth (so a missed touchend can
  * never leave a phantom finger stuck):
- * - one finger on an axis (the label area outside the plot): pan that axis,
- * - one finger on the plot: left to the tooltip, with double-tap to reset and double-tap-then-drag to zoom,
- * - two fingers: pinch to zoom + pan; over an axis it zooms only that axis, over the plot both.
+ * - two fingers: pinch to zoom and drag to pan; over an axis band only that axis changes,
+ * - one finger on an axis band: pan that axis,
+ * - one finger on the plot: left to the tooltip and the page unless `singleFingerDrag` is `pan`,
+ * - double-tap on the plot: reset, and double-tap then drag: zoom or select.
  *
- * Mouse / pen pan and wheel are handled by the pointer / axis / wheel gestures, which ignore touch.
+ * A touch is only claimed (its default prevented) once it starts a gesture this config enables, so
+ * the page keeps scrolling everywhere else. Mouse and pen are left to the pointer and wheel gestures.
  */
 export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (api, getConfig) => {
   let mode: 'none' | 'axisPan' | 'plotTap' | 'plotPan' | 'pinch' | 'doubleTapPending' | 'doubleTapDrag' = 'none';
-  // single-finger axis/plot pan
-  let panAxis: ZoomDimension | null = null;
-  let lastAxis: Pt | null = null;
+  // one-finger axis / plot pan
+  let panDimensions: ReadonlyArray<ZoomDimension> = [];
+  let lastPan: Pt | null = null;
   let tapStart: Pt | null = null;
-  let plotPanStart: Pt | null = null;
-  let lastPlotPan: Pt | null = null;
   let plotPanEngaged = false;
-  // double-tap / double-tap-drag (Google-Maps style)
+  // double-tap / double-tap-drag
   let tapCandidate: { endedAt: number; position: Pt } | null = null;
   let doubleTapStart: Pt | null = null;
   let anchor: { x: number; y: number } | null = null;
@@ -72,7 +94,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
   let lastDragClient: Pt | null = null;
   let lastDragY = 0;
   // pinch
-  let pinchAxis: ZoomDimension | 'both' = 'both';
+  let pinchDimensions: ReadonlyArray<ZoomDimension> = [];
   let initialDistance = 0;
   let zoomDistance = 0;
   let zooming = false;
@@ -80,16 +102,15 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
 
   const clearState = () => {
     mode = 'none';
-    panAxis = null;
-    lastAxis = null;
+    panDimensions = [];
+    lastPan = null;
     tapStart = null;
-    plotPanStart = null;
-    lastPlotPan = null;
     plotPanEngaged = false;
     doubleTapStart = null;
     anchor = null;
     anchorPixels = null;
     lastDragClient = null;
+    pinchDimensions = [];
     lastMid = null;
     zooming = false;
     initialDistance = 0;
@@ -97,178 +118,134 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     api.setSelection(null);
   };
 
-  // The content follows the finger, so the view moves the opposite way.
-  const panByPixels = (dimension: ZoomDimension, deltaPixels: number) => {
+  /** Pans so the content follows a finger that moved by `delta` screen pixels. */
+  const panWithFinger = (dimensions: ReadonlyArray<ZoomDimension>, from: Pt, to: Pt) => {
     const offset = api.getOffset();
-    if (offset == null) {
+    if (offset == null || offset.width <= 0 || offset.height <= 0) {
       return;
     }
-    const size = dimension === 'x' ? offset.width : offset.height;
-    if (size > 0 && axisIncludes(getConfig().axis, dimension)) {
-      api.panBy(dimension, -deltaPixels / size);
+    if (dimensions.includes('x')) {
+      api.panBy('x', -(to.clientX - from.clientX) / offset.width);
+    }
+    if (dimensions.includes('y')) {
+      api.panBy('y', -(to.clientY - from.clientY) / offset.height);
     }
   };
 
-  const zoomBy = (dimension: ZoomDimension, factor: number, plotFocus: number) => {
-    if (axisIncludes(getConfig().axis, dimension)) {
-      api.zoomBy(dimension, factor, plotFocus);
-    }
-  };
-
-  const selectInto = (dimension: ZoomDimension, from: number, to: number) => {
-    const viewport = api.selectionToViewport(dimension, from, to);
-    if (viewport != null) {
-      api.setAxisViewport(dimension, viewport);
-    }
-  };
-
-  const invalidateTapCandidate = () => {
-    tapCandidate = null;
-  };
-
-  const regionAt = (clientX: number, clientY: number, target: EventTarget | null): TouchRegion => {
+  const regionAt = (clientX: number, clientY: number, target: EventTarget | null): DragRegion | null => {
     const region = api.pointerRegion(clientX, clientY, target);
-    if (region === 'plot' || region === 'xAxis' || region === 'yAxis') {
-      return region;
-    }
-    return 'outside';
+    return isDragRegion(region) && getConfig().regions.includes(region) ? region : null;
   };
 
-  const pinchAxisFor = (region: TouchRegion): ZoomDimension | 'both' => {
-    if (region === 'xAxis') {
-      return 'x';
-    }
-    if (region === 'yAxis') {
-      return 'y';
-    }
-    return 'both';
-  };
-
-  const buildSelectionRect = (currentPixels: { x: number; y: number }) => {
-    const offset = api.getOffset();
-    const { axis } = getConfig();
+  const selectionRect = (currentPixels: { x: number; y: number }) => {
     const start = anchorPixels;
     if (start == null) {
       return null;
     }
-    let x = Math.min(start.x, currentPixels.x);
-    let y = Math.min(start.y, currentPixels.y);
-    let width = Math.abs(currentPixels.x - start.x);
-    let height = Math.abs(currentPixels.y - start.y);
-    if (offset != null) {
-      if (!axisIncludes(axis, 'x')) {
-        x = offset.left;
-        width = offset.width;
-      }
-      if (!axisIncludes(axis, 'y')) {
-        y = offset.top;
-        height = offset.height;
-      }
-    }
-    return { x, y, width, height };
-  };
-
-  const emitTouchSelection = (endClient: Pt) => {
-    const { onTouchSelectRegion, axis } = getConfig();
-    if (anchor == null || onTouchSelectRegion == null) {
-      return;
-    }
-    const to = api.plotFractions(endClient.clientX, endClient.clientY);
-    if (to == null) {
-      return;
-    }
-    const selection: ZoomSelection = {};
-    const vx =
-      Math.abs(to.x - anchor.x) > 0.01 && axisIncludes(axis, 'x') ? api.selectionToViewport('x', anchor.x, to.x) : null;
-    const vy =
-      Math.abs(to.y - anchor.y) > 0.01 && axisIncludes(axis, 'y') ? api.selectionToViewport('y', anchor.y, to.y) : null;
-    if (vx != null) {
-      selection.x = vx;
-    }
-    if (vy != null) {
-      selection.y = vy;
-    }
-    if (selection.x != null || selection.y != null) {
-      onTouchSelectRegion(selection);
-    }
-  };
-
-  const zoomIntoTouchSelection = (endClient: Pt) => {
-    if (anchor == null) {
-      return;
-    }
-    const to = api.plotFractions(endClient.clientX, endClient.clientY);
-    if (to == null) {
-      return;
-    }
+    const offset = api.getOffset();
     const { axis } = getConfig();
-    if (Math.abs(to.x - anchor.x) > 0.01 && axisIncludes(axis, 'x')) {
-      selectInto('x', anchor.x, to.x);
+    const rect = {
+      x: Math.min(start.x, currentPixels.x),
+      y: Math.min(start.y, currentPixels.y),
+      width: Math.abs(currentPixels.x - start.x),
+      height: Math.abs(currentPixels.y - start.y),
+    };
+    // A selection constrained to one dimension spans the full extent of the other.
+    if (offset != null && !axisIncludes(axis, 'x')) {
+      rect.x = offset.left;
+      rect.width = offset.width;
     }
-    if (Math.abs(to.y - anchor.y) > 0.01 && axisIncludes(axis, 'y')) {
-      selectInto('y', anchor.y, to.y);
+    if (offset != null && !axisIncludes(axis, 'y')) {
+      rect.y = offset.top;
+      rect.height = offset.height;
     }
+    return rect;
+  };
+
+  const commitSelection = (endClient: Pt) => {
+    const from = anchor;
+    const to = api.plotFractions(endClient.clientX, endClient.clientY);
+    if (from == null || to == null) {
+      return;
+    }
+    const { axis, onSelect } = getConfig();
+    const selection: ZoomSelection = {};
+    DIMENSIONS.forEach(dimension => {
+      if (axisIncludes(axis, dimension) && Math.abs(to[dimension] - from[dimension]) > MIN_SELECT_FRACTION) {
+        const viewport = api.selectionToViewport(dimension, from[dimension], to[dimension]);
+        if (viewport != null) {
+          selection[dimension] = viewport;
+        }
+      }
+    });
+    if (onSelect != null) {
+      if (selection.x != null || selection.y != null) {
+        onSelect(selection);
+      }
+      return;
+    }
+    DIMENSIONS.forEach(dimension => {
+      const viewport = selection[dimension];
+      if (viewport != null) {
+        api.setAxisViewport(dimension, viewport);
+      }
+    });
+    api.refreshPointer(endClient.clientX, endClient.clientY);
+  };
+
+  const startPinch = (event: TouchEvent, a: Pt, b: Pt) => {
+    const m = midpoint(a, b);
+    const region = regionAt(m.clientX, m.clientY, event.target);
+    const dimensions = region == null ? [] : regionDimensions(region, getConfig().axis);
+    if (dimensions.length === 0) {
+      return;
+    }
+    // Suppress the browser's native pinch-zoom only after the touch has been accepted.
+    if (event.cancelable) {
+      event.preventDefault();
+    }
+    mode = 'pinch';
+    pinchDimensions = dimensions;
+    initialDistance = distance(a, b);
+    zoomDistance = initialDistance;
+    zooming = false;
+    lastMid = m;
   };
 
   const onTouchStart = (event: TouchEvent) => {
-    const options = getConfig();
     if (isInteractiveZoomTarget(event.target)) {
-      invalidateTapCandidate();
+      tapCandidate = null;
       clearState();
       return;
     }
     const { touches } = event;
+    const a = touches[0];
+    const b = touches[1];
 
-    if (touches.length >= 2) {
-      invalidateTapCandidate();
+    if (a != null && b != null) {
+      tapCandidate = null;
       clearState();
-      const a = touches[0];
-      const b = touches[1];
-      if (a == null || b == null) {
-        return;
-      }
-      const m = midpoint(a, b);
-      const region = regionAt(m.clientX, m.clientY, event.target);
-      if (
-        options.touchPinch === false ||
-        region === 'outside' ||
-        ((region === 'xAxis' || region === 'yAxis') && !options.axisInteractions)
-      ) {
-        return;
-      }
-      // Suppress the browser's native pinch-zoom only after the touch has been accepted.
-      if (event.cancelable) {
-        event.preventDefault();
-      }
-      pinchAxis = pinchAxisFor(region);
-      initialDistance = distance(a, b);
-      zoomDistance = initialDistance;
-      zooming = false;
-      lastMid = m;
-      mode = 'pinch';
+      startPinch(event, a, b);
       return;
     }
 
-    const t = touches[0];
-    if (t == null) {
-      invalidateTapCandidate();
-      clearState();
+    const candidate = tapCandidate;
+    tapCandidate = null;
+    clearState();
+    if (a == null) {
       return;
     }
-    const position = { clientX: t.clientX, clientY: t.clientY };
-    const region = regionAt(t.clientX, t.clientY, event.target);
-    if (region === 'outside') {
-      invalidateTapCandidate();
-      clearState();
+    const position = { clientX: a.clientX, clientY: a.clientY };
+    const region = regionAt(a.clientX, a.clientY, event.target);
+    const config = getConfig();
+    if (region == null) {
       return;
     }
-    if (region === 'xAxis' || region === 'yAxis') {
-      invalidateTapCandidate();
-      clearState();
-      if (options.axisInteractions && options.pan && options.touchAxisPan !== false) {
+    if (region !== 'plot') {
+      panDimensions = regionDimensions(region, config.axis);
+      if (panDimensions.length > 0) {
         mode = 'axisPan';
-        panAxis = region === 'xAxis' ? 'x' : 'y';
-        lastAxis = position;
+        lastPan = position;
         if (event.cancelable) {
           event.preventDefault();
         }
@@ -276,221 +253,174 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
       return;
     }
 
-    // On the plot a single finger either stays with the tooltip/cursor, or pans when requested.
-    // In both modes a plain tap is left alone so it can update the tooltip/cursor at that position.
-    const now = Date.now();
-    const candidate = tapCandidate;
-    const isDoubleTap =
-      candidate != null &&
-      now - candidate.endedAt <= DOUBLE_TAP_MS &&
-      distance(candidate.position, position) <= DOUBLE_TAP_MAX_DISTANCE;
-    invalidateTapCandidate();
-    clearState();
+    // On the plot a single finger stays with the tooltip/cursor, or pans when requested. In both
+    // modes a plain tap is left alone so it can update the tooltip/cursor at that position.
     tapStart = position;
+    const isDoubleTap =
+      (config.doubleTap !== 'none' || config.doubleTapDrag !== 'none') &&
+      candidate != null &&
+      Date.now() - candidate.endedAt <= DOUBLE_TAP_MS &&
+      distance(candidate.position, position) <= DOUBLE_TAP_MAX_DISTANCE;
     if (isDoubleTap) {
       mode = 'doubleTapPending';
-      anchor = api.plotFractions(t.clientX, t.clientY);
-      anchorPixels = api.plotPixels(t.clientX, t.clientY);
+      anchor = api.plotFractions(a.clientX, a.clientY);
+      anchorPixels = api.plotPixels(a.clientX, a.clientY);
       doubleTapStart = position;
       lastDragClient = position;
-      lastDragY = t.clientY;
+      lastDragY = a.clientY;
       if (event.cancelable) {
         event.preventDefault();
       }
       return;
     }
-    if (options.touchDrag === 'pan' && options.pan) {
+    if (config.singleFingerDrag === 'pan') {
+      panDimensions = regionDimensions('plot', config.axis);
       mode = 'plotPan';
-      plotPanStart = position;
-      lastPlotPan = position;
+      lastPan = position;
       plotPanEngaged = false;
     } else {
       mode = 'plotTap';
     }
   };
 
+  const movePinch = (event: TouchEvent, a: Pt, b: Pt) => {
+    if (event.cancelable) {
+      event.preventDefault();
+    }
+    const d = distance(a, b);
+    const m = midpoint(a, b);
+    const { pinchThreshold } = getConfig();
+    if (!zooming && Math.abs(d - initialDistance) > pinchThreshold) {
+      zooming = true;
+      // Start zooming from the edge of the dead zone so there is no jump when it engages.
+      zoomDistance = initialDistance + Math.sign(d - initialDistance) * pinchThreshold;
+    }
+    if (zooming && zoomDistance > 0 && d > 0) {
+      const fractions = api.plotFractions(m.clientX, m.clientY);
+      if (fractions != null) {
+        const factor = d / zoomDistance;
+        pinchDimensions.forEach(dimension => api.zoomBy(dimension, factor, fractions[dimension]));
+      }
+      zoomDistance = d;
+    }
+    if (lastMid != null) {
+      panWithFinger(pinchDimensions, lastMid, m);
+      api.refreshPointer(m.clientX, m.clientY);
+    }
+    lastMid = m;
+  };
+
+  const moveDoubleTap = (event: TouchEvent, t: Pt) => {
+    if (
+      mode === 'doubleTapPending' &&
+      doubleTapStart != null &&
+      distance(doubleTapStart, t) < DOUBLE_TAP_MOVE_TOLERANCE
+    ) {
+      return;
+    }
+    const { doubleTapDrag, axis } = getConfig();
+    if (doubleTapDrag === 'none') {
+      // Abandon the gesture, so the move neither zooms nor counts as a double-tap when the finger lifts.
+      mode = 'none';
+      return;
+    }
+    mode = 'doubleTapDrag';
+    if (event.cancelable) {
+      event.preventDefault();
+    }
+    lastDragClient = { clientX: t.clientX, clientY: t.clientY };
+    if (doubleTapDrag === 'select') {
+      const pixels = api.plotPixels(t.clientX, t.clientY);
+      api.setSelection(pixels == null ? null : selectionRect(pixels));
+      return;
+    }
+    const dy = t.clientY - lastDragY;
+    lastDragY = t.clientY;
+    // Drag up (dy < 0) zooms in, drag down zooms out.
+    const factor = 1 - dy * DRAG_ZOOM_SENSITIVITY;
+    const focus = anchor;
+    if (focus != null && factor > 0) {
+      DIMENSIONS.filter(dimension => axisIncludes(axis, dimension)).forEach(dimension =>
+        api.zoomBy(dimension, factor, focus[dimension]),
+      );
+      api.refreshPointer(t.clientX, t.clientY);
+    }
+  };
+
   const onTouchMove = (event: TouchEvent) => {
     const { touches } = event;
+    const a = touches[0];
+    const b = touches[1];
 
-    if (mode === 'pinch' && touches.length >= 2) {
-      invalidateTapCandidate();
-      if (event.cancelable) {
-        event.preventDefault();
+    if (mode === 'pinch') {
+      if (a != null && b != null) {
+        tapCandidate = null;
+        movePinch(event, a, b);
       }
-      const a = touches[0];
-      const b = touches[1];
-      if (a == null || b == null) {
-        return;
-      }
-      const d = distance(a, b);
-      const m = midpoint(a, b);
-
-      const threshold = getConfig().pinchThreshold;
-      if (!zooming && Math.abs(d - initialDistance) > threshold) {
-        zooming = true;
-        // Start zooming from the edge of the dead zone so there is no jump when it engages.
-        zoomDistance = initialDistance + Math.sign(d - initialDistance) * threshold;
-      }
-      if (zooming && zoomDistance > 0 && d > 0) {
-        const fractions = api.plotFractions(m.clientX, m.clientY);
-        if (fractions != null) {
-          const factor = d / zoomDistance;
-          if (pinchAxis === 'both' || pinchAxis === 'x') {
-            zoomBy('x', factor, fractions.x);
-          }
-          if (pinchAxis === 'both' || pinchAxis === 'y') {
-            zoomBy('y', factor, fractions.y);
-          }
-        }
-        zoomDistance = d;
-      }
-
-      if (lastMid != null) {
-        if (pinchAxis === 'both' || pinchAxis === 'x') {
-          panByPixels('x', m.clientX - lastMid.clientX);
-        }
-        if (pinchAxis === 'both' || pinchAxis === 'y') {
-          panByPixels('y', m.clientY - lastMid.clientY);
-        }
-        api.refreshPointer(m.clientX, m.clientY);
-      }
-      lastMid = m;
       return;
     }
-
-    if (mode === 'axisPan' && touches.length === 1 && panAxis != null && lastAxis != null) {
-      invalidateTapCandidate();
-      const t = touches[0];
-      if (t == null) {
-        return;
-      }
-      if (event.cancelable) {
-        event.preventDefault();
-      }
-      const dx = t.clientX - lastAxis.clientX;
-      const dy = t.clientY - lastAxis.clientY;
-      if (panAxis === 'x') {
-        panByPixels('x', dx);
-        api.refreshPointer();
-      } else if (panAxis === 'y') {
-        panByPixels('y', dy);
-        api.refreshPointer();
-      }
-      lastAxis = { clientX: t.clientX, clientY: t.clientY };
+    if (a == null || touches.length !== 1) {
       return;
     }
-
-    if (mode === 'plotTap' && touches.length === 1 && tapStart != null) {
-      const t = touches[0];
-      if (t != null && distance(tapStart, t) >= SINGLE_TOUCH_PAN_TOLERANCE) {
-        invalidateTapCandidate();
+    if (mode === 'plotTap' && tapStart != null) {
+      if (distance(tapStart, a) >= SINGLE_TOUCH_PAN_TOLERANCE) {
+        // A drag, not a tap: leave it to the tooltip and the page.
         mode = 'none';
         tapStart = null;
       }
       return;
     }
-
-    if (mode === 'plotPan' && touches.length === 1 && plotPanStart != null && lastPlotPan != null) {
-      const t = touches[0];
-      if (t == null) {
-        return;
+    if ((mode === 'axisPan' || mode === 'plotPan') && lastPan != null) {
+      if (mode === 'plotPan' && !plotPanEngaged && tapStart != null) {
+        if (distance(tapStart, a) < SINGLE_TOUCH_PAN_TOLERANCE) {
+          return;
+        }
+        plotPanEngaged = true;
       }
-      const totalDx = t.clientX - plotPanStart.clientX;
-      const totalDy = t.clientY - plotPanStart.clientY;
-      if (!plotPanEngaged && Math.hypot(totalDx, totalDy) < SINGLE_TOUCH_PAN_TOLERANCE) {
-        return;
-      }
-      invalidateTapCandidate();
-      plotPanEngaged = true;
       if (event.cancelable) {
         event.preventDefault();
       }
-      const dx = t.clientX - lastPlotPan.clientX;
-      const dy = t.clientY - lastPlotPan.clientY;
-      panByPixels('x', dx);
-      panByPixels('y', dy);
+      panWithFinger(panDimensions, lastPan, a);
+      lastPan = { clientX: a.clientX, clientY: a.clientY };
+      // The finger may be off the plot (axis band): keep the active tooltip on its data point.
       api.refreshPointer();
-      lastPlotPan = { clientX: t.clientX, clientY: t.clientY };
       return;
     }
-
-    if ((mode === 'doubleTapPending' || mode === 'doubleTapDrag') && touches.length === 1) {
-      const t = touches[0];
-      if (t == null) {
-        return;
-      }
-      if (
-        mode === 'doubleTapPending' &&
-        doubleTapStart != null &&
-        distance(doubleTapStart, t) < DOUBLE_TAP_MOVE_TOLERANCE
-      ) {
-        return;
-      }
-      const doubleTapDrag = getConfig().touchDoubleTapDrag;
-      if (doubleTapDrag === 'none') {
-        // Double-tap-drag is disabled: abandon the gesture entirely, so the move neither zooms nor
-        // counts as a plain double-tap when the finger lifts.
-        mode = 'none';
-        return;
-      }
-      mode = 'doubleTapDrag';
-      if (event.cancelable) {
-        event.preventDefault();
-      }
-      lastDragClient = { clientX: t.clientX, clientY: t.clientY };
-      if (doubleTapDrag === 'selectCallback' || doubleTapDrag === 'selectZoom') {
-        const pixels = api.plotPixels(t.clientX, t.clientY);
-        const rect = pixels == null ? null : buildSelectionRect(pixels);
-        api.setSelection(rect);
-        return;
-      }
-      const dy = t.clientY - lastDragY;
-      lastDragY = t.clientY;
-      // Drag up (dy < 0) zooms in, drag down zooms out.
-      const factor = 1 - dy * DRAG_ZOOM_SENSITIVITY;
-      if (anchor != null && factor > 0) {
-        zoomBy('x', factor, anchor.x);
-        zoomBy('y', factor, anchor.y);
-        api.refreshPointer(t.clientX, t.clientY);
-      }
+    if (mode === 'doubleTapPending' || mode === 'doubleTapDrag') {
+      moveDoubleTap(event, a);
     }
   };
 
   const onTouchEnd = (event: TouchEvent) => {
-    const completedTapPosition =
-      event.touches.length === 0 && tapStart != null && (mode === 'plotTap' || (mode === 'plotPan' && !plotPanEngaged))
+    const fingersLeft = event.touches.length;
+    const completedTap =
+      fingersLeft === 0 && tapStart != null && (mode === 'plotTap' || (mode === 'plotPan' && !plotPanEngaged))
         ? tapStart
         : null;
-    if (mode === 'doubleTapDrag' && lastDragClient != null) {
-      const { touchDoubleTapDrag } = getConfig();
-      if (touchDoubleTapDrag === 'selectCallback') {
-        emitTouchSelection(lastDragClient);
-      } else if (touchDoubleTapDrag === 'selectZoom') {
-        zoomIntoTouchSelection(lastDragClient);
-        emitTouchSelection(lastDragClient);
-        api.refreshPointer(lastDragClient.clientX, lastDragClient.clientY);
-      }
-      api.setSelection(null);
+    if (mode === 'doubleTapDrag' && lastDragClient != null && getConfig().doubleTapDrag === 'select') {
+      commitSelection(lastDragClient);
     }
-    if (mode === 'doubleTapPending' && getConfig().doubleClickReset) {
-      // Released without dragging -> plain double-tap -> reset.
+    if (mode === 'doubleTapPending' && getConfig().doubleTap === 'reset') {
+      // Released without dragging: a plain double-tap.
       api.reset(getConfig().axis);
+      if (doubleTapStart != null) {
+        api.refreshPointer(doubleTapStart.clientX, doubleTapStart.clientY);
+      }
     }
     // event.touches is authoritative: reconcile state with however many fingers actually remain.
-    if (event.touches.length === 0) {
+    if (fingersLeft === 0) {
       clearState();
-      if (completedTapPosition != null) {
-        tapCandidate = { endedAt: Date.now(), position: completedTapPosition };
+      if (completedTap != null) {
+        tapCandidate = { endedAt: Date.now(), position: completedTap };
       }
-    } else if (event.touches.length < 2 && mode === 'pinch') {
-      mode = 'none';
-      lastMid = null;
-      zooming = false;
+    } else if (fingersLeft < 2 && mode === 'pinch') {
+      // Lifting one finger of a pinch ends it; the remaining finger starts nothing new.
+      clearState();
     }
   };
 
   const onTouchCancel = () => {
-    invalidateTapCandidate();
+    tapCandidate = null;
     clearState();
   };
 
@@ -503,5 +433,6 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     api.element.removeEventListener('touchmove', onTouchMove);
     api.element.removeEventListener('touchend', onTouchEnd);
     api.element.removeEventListener('touchcancel', onTouchCancel);
+    clearState();
   };
 };
