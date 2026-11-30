@@ -1529,9 +1529,6 @@
     }
   },
   "www/src/docs/exampleComponents/BarChart/AnimatedBarTimeSeriesExample.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 2
     }
