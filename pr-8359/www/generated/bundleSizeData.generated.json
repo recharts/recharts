@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1048953,
+    "totalSize": 1049119,
     "totalSizeLabel": "1.00 MB",
     "moduleCount": 394,
-    "generatedAt": "2026-11-30T21:39:31.136Z",
+    "generatedAt": "2026-11-30T22:06:08.701Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1751516,
+        "bytes": 1751920,
         "humanReadableSize": "1.67 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1051894,
+        "bytes": 1052060,
         "humanReadableSize": "1.00 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 334162,
-        "humanReadableSize": "326.33 KB",
-        "reductionFromBaselinePercent": 68.23
+        "bytes": 334171,
+        "humanReadableSize": "326.34 KB",
+        "reductionFromBaselinePercent": 68.24
       },
       {
         "stage": "minified+gzip",
-        "bytes": 109827,
-        "humanReadableSize": "107.25 KB",
+        "bytes": 109830,
+        "humanReadableSize": "107.26 KB",
         "reductionFromBaselinePercent": 89.56
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1048953,
+      "value": 1049119,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 638441,
+          "value": 638607,
           "children": [
             {
               "name": "state",
@@ -888,7 +888,7 @@
             {
               "name": "animation",
               "fullPath": "src/animation",
-              "value": 37823,
+              "value": 37989,
               "children": [
                 {
                   "name": "AnimationHandle.ts",
@@ -901,14 +901,14 @@
                   "value": 5890
                 },
                 {
+                  "name": "useZoomAwareAnimation.ts",
+                  "fullPath": "src/animation/useZoomAwareAnimation.ts",
+                  "value": 5362
+                },
+                {
                   "name": "easing.ts",
                   "fullPath": "src/animation/easing.ts",
                   "value": 5288
-                },
-                {
-                  "name": "useZoomAwareAnimation.ts",
-                  "fullPath": "src/animation/useZoomAwareAnimation.ts",
-                  "value": 5196
                 },
                 {
                   "name": "useAnimationStartSnapshot.ts",
@@ -2697,45 +2697,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1048953,
+    "totalSize": 1049119,
     "totalSizeLabel": "1.00 MB",
     "moduleCount": 394,
-    "generatedAt": "2026-11-30T21:39:28.771Z",
+    "generatedAt": "2026-11-30T22:06:10.659Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1751516,
+        "bytes": 1751920,
         "humanReadableSize": "1.67 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1051894,
+        "bytes": 1052060,
         "humanReadableSize": "1.00 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 334162,
-        "humanReadableSize": "326.33 KB",
-        "reductionFromBaselinePercent": 68.23
+        "bytes": 334171,
+        "humanReadableSize": "326.34 KB",
+        "reductionFromBaselinePercent": 68.24
       },
       {
         "stage": "minified+gzip",
-        "bytes": 109827,
-        "humanReadableSize": "107.25 KB",
+        "bytes": 109830,
+        "humanReadableSize": "107.26 KB",
         "reductionFromBaselinePercent": 89.56
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1048953,
+      "value": 1049119,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 638441,
+          "value": 638607,
           "children": [
             {
               "name": "state",
@@ -3584,7 +3584,7 @@
             {
               "name": "animation",
               "fullPath": "src/animation",
-              "value": 37823,
+              "value": 37989,
               "children": [
                 {
                   "name": "AnimationHandle.ts",
@@ -3597,14 +3597,14 @@
                   "value": 5890
                 },
                 {
+                  "name": "useZoomAwareAnimation.ts",
+                  "fullPath": "src/animation/useZoomAwareAnimation.ts",
+                  "value": 5362
+                },
+                {
                   "name": "easing.ts",
                   "fullPath": "src/animation/easing.ts",
                   "value": 5288
-                },
-                {
-                  "name": "useZoomAwareAnimation.ts",
-                  "fullPath": "src/animation/useZoomAwareAnimation.ts",
-                  "value": 5196
                 },
                 {
                   "name": "useAnimationStartSnapshot.ts",
