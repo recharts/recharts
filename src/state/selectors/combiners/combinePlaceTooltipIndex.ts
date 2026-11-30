@@ -25,8 +25,11 @@ export type TooltipIndexPlacement = {
 /**
  * Places a tooltip index in the current zoom, or returns `undefined` when the chart is not zoomed
  * and every interaction can keep the coordinate it was given.
+ *
+ * With a `pointer` coordinate, as a synced tooltip has, a cartesian placement of an item without its
+ * own point positions keeps the pointer's position across the tooltip axis and moves only along it.
  */
-export type PlaceTooltipIndex = (index: TooltipIndex) => TooltipIndexPlacement | undefined;
+export type PlaceTooltipIndex = (index: TooltipIndex, pointer?: Coordinate) => TooltipIndexPlacement | undefined;
 
 /**
  * Whether a tooltip coordinate lies inside the plot area.
@@ -75,7 +78,7 @@ export const combinePlaceTooltipIndex = (
   if (!isZoomed) {
     return placeWithoutZoom;
   }
-  return index => {
+  return (index, pointer) => {
     const coordinate = combineCoordinateForDefaultIndex(
       width,
       height,
@@ -87,6 +90,18 @@ export const combinePlaceTooltipIndex = (
       polarViewBox,
     );
     const hasOwnPosition = index != null && tooltipConfigurations[0]?.getPosition(index) != null;
-    return { inView: isTooltipCoordinateInPlotArea(coordinate, layout, offset, hasOwnPosition), coordinate };
+    const inView = isTooltipCoordinateInPlotArea(coordinate, layout, offset, hasOwnPosition);
+    // A point with its own position keeps it. Otherwise the cross-axis value is only a placeholder,
+    // so a pointer's position across the tooltip axis takes its place.
+    if (pointer == null || coordinate == null || hasOwnPosition) {
+      return { inView, coordinate };
+    }
+    if (layout === 'horizontal') {
+      return { inView, coordinate: { x: coordinate.x, y: pointer.y } };
+    }
+    if (layout === 'vertical') {
+      return { inView, coordinate: { x: pointer.x, y: coordinate.y } };
+    }
+    return { inView, coordinate };
   };
 };

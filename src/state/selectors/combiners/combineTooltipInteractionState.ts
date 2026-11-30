@@ -27,11 +27,12 @@ function chooseAppropriateMouseInteraction(
 function followIndexWhileZoomed(
   interaction: TooltipInteractionState,
   placeIndex: PlaceTooltipIndex | undefined,
+  { keepPointer = false }: { keepPointer?: boolean } = {},
 ): TooltipInteractionState {
   if (placeIndex == null || interaction.index == null) {
     return interaction;
   }
-  const placement = placeIndex(interaction.index);
+  const placement = placeIndex(interaction.index, keepPointer ? interaction.coordinate : undefined);
   if (placement == null) {
     return interaction;
   }
@@ -70,7 +71,8 @@ export const combineTooltipInteractionState = (
   }
 
   if (tooltipState.syncInteraction.active && tooltipState.syncInteraction.index != null) {
-    return tooltipState.syncInteraction;
+    // the synced coordinate comes from the source chart's pointer; keep its position across the axis
+    return followIndexWhileZoomed(tooltipState.syncInteraction, placeIndex, { keepPointer: true });
   }
 
   const activeFromProps = tooltipState.settings.active === true;
