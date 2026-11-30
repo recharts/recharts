@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { Line, LineChart, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from '../../../src';
+import { Bar, BarChart, Line, LineChart, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
 import { useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
@@ -196,6 +196,48 @@ describe('keyboard tooltip while zoomed', () => {
     act(() => surface.focus());
 
     expectTooltipPayload(container, 'B', ['value : 20']);
+  });
+});
+
+describe('keyboard tooltip of an item tooltip while zoomed', () => {
+  // BarChart is a chart that supports an item tooltip. An item tooltip shows no label.
+  function renderItemChart() {
+    const { container } = render(
+      <BarChart width={320} height={240} data={data}>
+        <XAxis dataKey="name" />
+        <YAxis />
+        <Tooltip shared={false} />
+        <Bar dataKey="value" isAnimationActive={false} />
+        <KeyboardGesture gestureConfig={config} onState={() => {}} />
+      </BarChart>,
+    );
+    const surface = container.querySelector<SVGSVGElement>('svg.recharts-surface');
+    assertNotNull(surface);
+    return { container, surface };
+  }
+
+  it('moves off a point that the zoom hides, and does not step onto the ones it keeps out of view', () => {
+    const { container, surface } = renderItemChart();
+    act(() => surface.focus());
+    expectTooltipPayload(container, '', ['value : 10']);
+
+    // shows 0.25 to 0.75 of the axis, which hides A and D
+    fireEvent.keyDown(surface, { key: '+' });
+    expectTooltipPayload(container, '', ['value : 20']);
+
+    fireEvent.keyDown(surface, { key: 'ArrowLeft' });
+    expectTooltipPayload(container, '', ['value : 20']);
+    fireEvent.keyDown(surface, { key: 'ArrowRight' });
+    fireEvent.keyDown(surface, { key: 'ArrowRight' });
+    expectTooltipPayload(container, '', ['value : 30']);
+  });
+
+  it('starts on the first visible point when the chart is focused while zoomed', () => {
+    const { container, surface } = renderItemChart();
+    fireEvent.keyDown(surface, { key: '+' });
+    act(() => surface.focus());
+
+    expectTooltipPayload(container, '', ['value : 20']);
   });
 });
 
