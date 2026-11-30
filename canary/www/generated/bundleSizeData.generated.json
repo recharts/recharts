@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1027380,
-    "totalSizeLabel": "1003.30 KB",
+    "totalSize": 1028132,
+    "totalSizeLabel": "1004.04 KB",
     "moduleCount": 389,
-    "generatedAt": "2026-11-30T12:27:37.212Z",
+    "generatedAt": "2026-11-30T14:33:06.343Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1703374,
-        "humanReadableSize": "1.62 MB",
+        "bytes": 1704221,
+        "humanReadableSize": "1.63 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1030311,
-        "humanReadableSize": "1006.16 KB",
+        "bytes": 1031063,
+        "humanReadableSize": "1006.90 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 329455,
-        "humanReadableSize": "321.73 KB",
-        "reductionFromBaselinePercent": 68.02
+        "bytes": 329508,
+        "humanReadableSize": "321.79 KB",
+        "reductionFromBaselinePercent": 68.04
       },
       {
         "stage": "minified+gzip",
-        "bytes": 108278,
-        "humanReadableSize": "105.74 KB",
-        "reductionFromBaselinePercent": 89.49
+        "bytes": 108294,
+        "humanReadableSize": "105.76 KB",
+        "reductionFromBaselinePercent": 89.5
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1027380,
+      "value": 1028132,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 617314,
+          "value": 618066,
           "children": [
             {
               "name": "state",
@@ -744,7 +744,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 93452,
+              "value": 94204,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -772,14 +772,14 @@
                   "value": 6869
                 },
                 {
+                  "name": "LineDrawShape.tsx",
+                  "fullPath": "src/cartesian/LineDrawShape.tsx",
+                  "value": 6824
+                },
+                {
                   "name": "XAxis.tsx",
                   "fullPath": "src/cartesian/XAxis.tsx",
                   "value": 6744
-                },
-                {
-                  "name": "LineDrawShape.tsx",
-                  "fullPath": "src/cartesian/LineDrawShape.tsx",
-                  "value": 6072
                 },
                 {
                   "name": "getEquidistantTicks.ts",
@@ -2672,45 +2672,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1027380,
-    "totalSizeLabel": "1003.30 KB",
+    "totalSize": 1028132,
+    "totalSizeLabel": "1004.04 KB",
     "moduleCount": 389,
-    "generatedAt": "2026-11-30T12:27:39.593Z",
+    "generatedAt": "2026-11-30T14:33:04.444Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1703374,
-        "humanReadableSize": "1.62 MB",
+        "bytes": 1704221,
+        "humanReadableSize": "1.63 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1030311,
-        "humanReadableSize": "1006.16 KB",
+        "bytes": 1031063,
+        "humanReadableSize": "1006.90 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 329455,
-        "humanReadableSize": "321.73 KB",
-        "reductionFromBaselinePercent": 68.02
+        "bytes": 329508,
+        "humanReadableSize": "321.79 KB",
+        "reductionFromBaselinePercent": 68.04
       },
       {
         "stage": "minified+gzip",
-        "bytes": 108278,
-        "humanReadableSize": "105.74 KB",
-        "reductionFromBaselinePercent": 89.49
+        "bytes": 108294,
+        "humanReadableSize": "105.76 KB",
+        "reductionFromBaselinePercent": 89.5
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1027380,
+      "value": 1028132,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 617314,
+          "value": 618066,
           "children": [
             {
               "name": "state",
@@ -3415,7 +3415,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 93452,
+              "value": 94204,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -3443,14 +3443,14 @@
                   "value": 6869
                 },
                 {
+                  "name": "LineDrawShape.tsx",
+                  "fullPath": "src/cartesian/LineDrawShape.tsx",
+                  "value": 6824
+                },
+                {
                   "name": "XAxis.tsx",
                   "fullPath": "src/cartesian/XAxis.tsx",
                   "value": 6744
-                },
-                {
-                  "name": "LineDrawShape.tsx",
-                  "fullPath": "src/cartesian/LineDrawShape.tsx",
-                  "value": 6072
                 },
                 {
                   "name": "getEquidistantTicks.ts",
