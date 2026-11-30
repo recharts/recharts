@@ -99,6 +99,17 @@ describe('clampDimensionToLimits', () => {
     expect((result.startRatio + result.endRatio) / 2).toBeCloseTo(0.5);
   });
 
+  it('keeps the minimum width at an edge by shifting the window, not clipping it', () => {
+    expectViewportCloseTo(clampDimensionToLimits({ startRatio: 0, endRatio: 0.01 }, limits), {
+      startRatio: 0,
+      endRatio: 0.1,
+    });
+    expectViewportCloseTo(clampDimensionToLimits({ startRatio: 0.99, endRatio: 1 }, limits), {
+      startRatio: 0.9,
+      endRatio: 1,
+    });
+  });
+
   it('stays within [0, 1] when the centre sits near an edge', () => {
     const result = clampDimensionToLimits({ startRatio: 0, endRatio: 0.9 }, limits);
     expect(result.startRatio).toBeGreaterThanOrEqual(0);

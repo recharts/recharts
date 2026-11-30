@@ -52,6 +52,22 @@ describe('useZoom', () => {
     expect(api.viewport.x.end - api.viewport.x.start).toBeCloseTo(0.5, 5);
   });
 
+  it('builds each call on the latest viewport, also within one handler', () => {
+    renderChart();
+    const { zoomIn, pan } = api;
+    act(() => {
+      zoomIn(2);
+      zoomIn(2);
+    });
+    expect(api.viewport.x.start).toBeCloseTo(0.375);
+    expect(api.viewport.x.end).toBeCloseTo(0.625);
+
+    // callbacks kept from an earlier render still act on the current viewport
+    act(() => pan(1, 0));
+    expect(api.viewport.x.start).toBeCloseTo(0.625);
+    expect(api.viewport.x.end).toBeCloseTo(0.875);
+  });
+
   it('setViewport applies a window and reset clears it', () => {
     renderChart();
     act(() => api.setViewport({ x: { start: 0.2, end: 0.6 } }));

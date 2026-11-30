@@ -18,7 +18,7 @@ import {
   selectSharedZoomAxis,
   selectSharedZoomLimits,
 } from './state/selectors/zoomSelectors';
-import { setZoom } from './state/zoomSlice';
+import { setZoom, ZoomState } from './state/zoomSlice';
 import { ZoomViewport, windowToViewport, zoomStateFromViewport, zoomStateToViewport } from './util/zoom/ZoomOptions';
 import { FULL_VIEWPORT } from './util/zoom/viewport';
 import {
@@ -475,34 +475,44 @@ export type UseZoomResult = {
  */
 export const useZoom = (): UseZoomResult => {
   const dispatch = useAppDispatch();
+  const readState = useAppStateReader();
   const rawZoom = useAppSelector(selectZoom);
   const zoom = useMemo(() => rawZoom ?? { x: FULL_VIEWPORT, y: FULL_VIEWPORT }, [rawZoom]);
   const isZoomed = useAppSelector(selectIsZoomed) ?? false;
   const sharedLimits = useAppSelector(selectSharedZoomLimits) ?? DEFAULT_ZOOM_LIMITS;
   const sharedAxis = useAppSelector(selectSharedZoomAxis) ?? 'xy';
 
+  /*
+   * Relative changes read the store at call time, not the rendered `zoom`: two calls in one
+   * handler, or a callback kept from an older render, must build on the latest viewport.
+   */
+  const update = useCallback(
+    (next: (latest: ZoomState) => ZoomState) => {
+      const latestState = readState();
+      const latest = latestState == null ? zoom : selectZoom(latestState);
+      dispatch(setZoom(next(latest)));
+    },
+    [dispatch, readState, zoom],
+  );
+
   const setViewport = useCallback(
     (viewport: ZoomViewport) => {
       const next = zoomStateFromViewport(viewport);
-      dispatch(
-        setZoom({
-          x: axisIncludes(sharedAxis, 'x') ? clampDimensionToLimits(next.x, sharedLimits) : zoom.x,
-          y: axisIncludes(sharedAxis, 'y') ? clampDimensionToLimits(next.y, sharedLimits) : zoom.y,
-        }),
-      );
+      update(latest => ({
+        x: axisIncludes(sharedAxis, 'x') ? clampDimensionToLimits(next.x, sharedLimits) : latest.x,
+        y: axisIncludes(sharedAxis, 'y') ? clampDimensionToLimits(next.y, sharedLimits) : latest.y,
+      }));
     },
-    [dispatch, sharedAxis, sharedLimits, zoom],
+    [update, sharedAxis, sharedLimits],
   );
 
   const zoomByFactor = useCallback(
     (factor: number) =>
-      dispatch(
-        setZoom({
-          x: axisIncludes(sharedAxis, 'x') ? zoomDimension(zoom.x, factor, 0.5, sharedLimits) : zoom.x,
-          y: axisIncludes(sharedAxis, 'y') ? zoomDimension(zoom.y, factor, 0.5, sharedLimits) : zoom.y,
-        }),
-      ),
-    [dispatch, sharedAxis, sharedLimits, zoom],
+      update(latest => ({
+        x: axisIncludes(sharedAxis, 'x') ? zoomDimension(latest.x, factor, 0.5, sharedLimits) : latest.x,
+        y: axisIncludes(sharedAxis, 'y') ? zoomDimension(latest.y, factor, 0.5, sharedLimits) : latest.y,
+      })),
+    [update, sharedAxis, sharedLimits],
   );
 
   const zoomIn = useCallback((factor = DEFAULT_ZOOM_STEP) => zoomByFactor(factor), [zoomByFactor]);
@@ -510,24 +520,20 @@ export const useZoom = (): UseZoomResult => {
 
   const pan = useCallback(
     (deltaX: number, deltaY: number) =>
-      dispatch(
-        setZoom({
-          x: axisIncludes(sharedAxis, 'x') ? panDimension(zoom.x, deltaX) : zoom.x,
-          y: axisIncludes(sharedAxis, 'y') ? panDimension(zoom.y, deltaY) : zoom.y,
-        }),
-      ),
-    [dispatch, sharedAxis, zoom],
+      update(latest => ({
+        x: axisIncludes(sharedAxis, 'x') ? panDimension(latest.x, deltaX) : latest.x,
+        y: axisIncludes(sharedAxis, 'y') ? panDimension(latest.y, deltaY) : latest.y,
+      })),
+    [update, sharedAxis],
   );
 
   const reset = useCallback(() => {
     const floor = resetDimensionWithLimits(sharedLimits);
-    dispatch(
-      setZoom({
-        x: axisIncludes(sharedAxis, 'x') ? floor : zoom.x,
-        y: axisIncludes(sharedAxis, 'y') ? floor : zoom.y,
-      }),
-    );
-  }, [dispatch, sharedAxis, sharedLimits, zoom]);
+    update(latest => ({
+      x: axisIncludes(sharedAxis, 'x') ? floor : latest.x,
+      y: axisIncludes(sharedAxis, 'y') ? floor : latest.y,
+    }));
+  }, [update, sharedAxis, sharedLimits]);
 
   return { viewport: zoomStateToViewport(zoom), isZoomed, setViewport, zoomIn, zoomOut, pan, reset };
 };

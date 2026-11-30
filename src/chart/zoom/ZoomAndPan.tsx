@@ -3,6 +3,7 @@ import { CSSProperties, useMemo } from 'react';
 import { useIsPanorama } from '../../context/PanoramaContext';
 import { ZoomAxis } from '../../state/zoomSlice';
 import { DEFAULT_ZOOM_LIMITS } from '../../util/zoom/zoomActions';
+import { resolveDefaultProps } from '../../util/resolveDefaultProps';
 import { viewportToWindow, ZoomViewport } from '../../util/zoom/ZoomOptions';
 import { ZoomGestureInstaller, ZoomSelection } from './ZoomGestureApi';
 import { useZoomGesture } from './useZoomApi';
@@ -166,7 +167,7 @@ function selectionToViewport(selection: ZoomSelection): ZoomViewport {
  * @public
  */
 export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
-  const props = { ...zoomAndPanDefaultProps, ...outsideProps };
+  const props = resolveDefaultProps(outsideProps, zoomAndPanDefaultProps);
   const isPanorama = useIsPanorama();
   const {
     axis,

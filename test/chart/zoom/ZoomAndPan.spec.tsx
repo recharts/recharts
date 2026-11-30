@@ -120,6 +120,32 @@ describe('<ZoomAndPan /> drag gestures', () => {
 });
 
 describe('<ZoomAndPan /> chart-wide settings', () => {
+  it('keeps the defaults for props passed as undefined', () => {
+    const { wrapper, state } = renderChart({ axis: undefined, initialZoom: { x: { start: 0.5, end: 1 } } });
+    expect(state()?.zoomSettings.axis).toBe('xy');
+    drag(wrapper, 200, 233);
+    release(233);
+
+    expect(state()?.zoom.x.startRatio).toBeCloseTo(0.45);
+  });
+
+  it('pulls an uncontrolled viewport inside new limits', () => {
+    const { state, rerender } = renderChart({ axis: 'x', initialZoom: { x: { start: 0.5, end: 0.54 } } });
+    expect(state()?.zoom.x.endRatio).toBeCloseTo(0.54);
+
+    rerender({ axis: 'x', maxZoom: 5, initialZoom: { x: { start: 0.5, end: 0.54 } } });
+    expect(state()?.zoom.x.startRatio).toBeCloseTo(0.42);
+    expect(state()?.zoom.x.endRatio).toBeCloseTo(0.62);
+  });
+
+  it('leaves a controlled viewport alone when the limits change', () => {
+    const viewport = { x: { start: 0.5, end: 0.54 } };
+    const { state, rerender } = renderChart({ axis: 'x', viewport });
+    rerender({ axis: 'x', maxZoom: 5, viewport });
+
+    expect(state()?.zoom.x).toEqual({ startRatio: 0.5, endRatio: 0.54 });
+  });
+
   it('registers its axis and limits while mounted, and clears them on unmount', () => {
     const { state, rerender } = renderChart({ axis: 'x', minZoom: 1, maxZoom: 10 });
     expect(state()?.zoomSettings).toEqual({ axis: 'x', limits: { minZoom: 1, maxZoom: 10 } });

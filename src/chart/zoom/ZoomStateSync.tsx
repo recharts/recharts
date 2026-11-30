@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { useAppDispatch, useAppSelector } from '../../state/hooks';
+import { useAppDispatch, useAppSelector, useAppStateReader } from '../../state/hooks';
 import { selectZoom } from '../../state/selectors/zoomSelectors';
 import { setZoom, ZoomAxis, ZoomState } from '../../state/zoomSlice';
 import { setZoomAxis, setZoomLimits } from '../../state/zoomSettingsSlice';
@@ -39,6 +39,7 @@ function zoomStatesEqual(a: ZoomState, b: ZoomState): boolean {
 export function ZoomStateSync(options: ZoomStateSyncProps): null {
   const { viewport, initialZoom, onZoomChange } = options;
   const dispatch = useAppDispatch();
+  const readState = useAppStateReader();
   const zoom = useAppSelector(selectZoom);
   const isPanorama = useIsPanorama();
   const limits = { minZoom: options.minZoom, maxZoom: options.maxZoom };
@@ -86,6 +87,32 @@ export function ZoomStateSync(options: ZoomStateSyncProps): null {
     // Only ever runs once - intentionally not reacting to later prop changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /*
+   * 1b. Limits or axis changed after mount: pull an uncontrolled viewport back inside them. A
+   * controlled `viewport` stays as the parent passed it.
+   */
+  const appliedSettingsRef = useRef({ axis: options.axis, minZoom: options.minZoom, maxZoom: options.maxZoom });
+  useLayoutEffect(() => {
+    const applied = appliedSettingsRef.current;
+    if (applied.axis === options.axis && applied.minZoom === options.minZoom && applied.maxZoom === options.maxZoom) {
+      return;
+    }
+    appliedSettingsRef.current = { axis: options.axis, minZoom: options.minZoom, maxZoom: options.maxZoom };
+    const state = readState();
+    if (isPanorama || viewport != null || state == null) {
+      return;
+    }
+    const current = selectZoom(state);
+    const nextLimits = { minZoom: options.minZoom, maxZoom: options.maxZoom };
+    const next = {
+      x: axisIncludes(options.axis, 'x') ? clampDimensionToLimits(current.x, nextLimits) : current.x,
+      y: axisIncludes(options.axis, 'y') ? clampDimensionToLimits(current.y, nextLimits) : current.y,
+    };
+    if (!zoomStatesEqual(current, next)) {
+      dispatch(setZoom(next));
+    }
+  }, [dispatch, readState, isPanorama, viewport, options.axis, options.minZoom, options.maxZoom]);
 
   /*
    * 2. Synchronise controlled state and notify changes through one state machine.
