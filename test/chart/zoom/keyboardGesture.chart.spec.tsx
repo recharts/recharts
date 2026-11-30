@@ -73,12 +73,6 @@ function cursorPath(container: Element): string | null {
   return cursor.getAttribute('d');
 }
 
-function cursorPath(container: Element): string | null {
-  const cursor = container.querySelector('.recharts-tooltip-cursor');
-  assertNotNull(cursor);
-  return cursor.getAttribute('d');
-}
-
 describe('keyboard gesture in a chart', () => {
   it('pans on Shift + arrow without also stepping the keyboard tooltip', () => {
     const { container, surface, zoom } = renderChart();
