@@ -70,7 +70,7 @@ export const combineTooltipInteractionState = (
   }
 
   if (tooltipState.syncInteraction.active && tooltipState.syncInteraction.index != null) {
-    return tooltipState.syncInteraction;
+    return followIndexWhileZoomed(tooltipState.syncInteraction, placeIndex);
   }
 
   const activeFromProps = tooltipState.settings.active === true;

@@ -6,7 +6,7 @@ import { useAppDispatch } from '../../../src/state/hooks';
 import { setAxisViewport } from '../../../src/state/zoomSlice';
 import { AxisViewport } from '../../../src/util/zoom/viewport';
 import { assertNotNull } from '../../helper/assertNotNull';
-import { expectTooltipPayload } from '../../component/Tooltip/tooltipTestHelpers';
+import { expectTooltipPayload, showTooltipOnCoordinate } from '../../component/Tooltip/tooltipTestHelpers';
 
 const data = [
   { name: 'A', value: 10 },
@@ -67,5 +67,63 @@ describe('defaultIndex tooltip while zoomed', () => {
 
     zoom({ startRatio: 0, endRatio: 1 });
     expectTooltipPayload(container, 'B', ['value : 20']);
+  });
+});
+
+describe('synced tooltip while the receiving chart is zoomed', () => {
+  function renderCharts() {
+    let zoom: Zoom = () => {};
+    const { container } = render(
+      <>
+        <div id="source">
+          <LineChart width={320} height={240} data={data} syncId="zoomed">
+            <XAxis dataKey="name" />
+            <YAxis />
+            <Tooltip />
+            <Line dataKey="value" isAnimationActive={false} />
+          </LineChart>
+        </div>
+        <div id="receiver">
+          <LineChart width={320} height={240} data={data} syncId="zoomed">
+            <XAxis dataKey="name" />
+            <YAxis />
+            <Tooltip />
+            <Line dataKey="value" isAnimationActive={false} />
+            <ZoomControl
+              onZoom={z => {
+                zoom = z;
+              }}
+            />
+          </LineChart>
+        </div>
+      </>,
+    );
+    const source = container.querySelector('#source');
+    const receiver = container.querySelector('#receiver');
+    assertNotNull(source);
+    assertNotNull(receiver);
+    // the receiver shows B to D, from 1/3 to 1 of its x axis
+    zoom({ startRatio: 1 / 3, endRatio: 1 });
+    return { source, receiver };
+  }
+
+  it('hides while the synced point is out of its view', () => {
+    const { source, receiver } = renderCharts();
+    // A, at the left edge of the source plot
+    showTooltipOnCoordinate(source, '.recharts-wrapper', { clientX: 66, clientY: 100 });
+
+    expectTooltipPayload(source, 'A', ['value : 10']);
+    expect(cursorPath(receiver)).toBeUndefined();
+  });
+
+  it('places the synced point on its own zoomed axis', () => {
+    const { source, receiver } = renderCharts();
+    // C, two thirds across the source plot, is half way across the zoomed receiver
+    showTooltipOnCoordinate(source, '.recharts-wrapper', { clientX: 232, clientY: 100 });
+
+    expectTooltipPayload(source, 'C', ['value : 30']);
+    expectTooltipPayload(receiver, 'C', ['value : 30']);
+    expect(cursorPath(source)).toBe('M231.667,5L231.667,205');
+    expect(cursorPath(receiver)).toBe('M190,5L190,205');
   });
 });
