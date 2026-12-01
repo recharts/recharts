@@ -430,6 +430,16 @@ describe('installPointerGesture', () => {
       expect(selectStart().defaultPrevented).toBe(false);
     });
 
+    it('ends a drag whose release was lost, at the next move without a button', () => {
+      install(shiftSelect);
+      down({ clientX: 50, clientY: 50, shiftKey: true, buttons: 1 });
+      move({ clientX: 60, clientY: 50, shiftKey: true, buttons: 0 });
+
+      expect(selectStart().defaultPrevented).toBe(false);
+      expect(api.setSelection).toHaveBeenLastCalledWith(null);
+      expect(api.setAxisViewport).not.toHaveBeenCalled();
+    });
+
     it('leaves text selection alone for a press the gesture does not take', () => {
       install(shiftSelect);
       down({ clientX: 50, clientY: 50 });

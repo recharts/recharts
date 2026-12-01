@@ -51,8 +51,16 @@ export function cleanupMockZoomApi(api: MockZoomApi): void {
   api.element.remove();
 }
 
+/** A mouse pointer event, by default with the primary button pressed, as during a press and a drag. */
 export function pointerEvent(type: string, init: PointerEventInit = {}): PointerEvent {
-  return new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', ...init });
+  return new PointerEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    pointerId: 1,
+    pointerType: 'mouse',
+    buttons: 1,
+    ...init,
+  });
 }
 
 export function wheelEvent(init: WheelEventInit = {}): WheelEvent {

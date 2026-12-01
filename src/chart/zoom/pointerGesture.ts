@@ -126,8 +126,28 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     });
   };
 
+  const endDrag = () => {
+    if (drag == null) {
+      return;
+    }
+    if (drag.action === 'select') {
+      api.setSelection(null);
+    }
+    drag.tracking.abort();
+    drag = null;
+  };
+
   const onPointerMove = (event: PointerEvent) => {
     if (drag == null || event.pointerId !== drag.pointerId) {
+      return;
+    }
+    /*
+     * No button is pressed any more, but no pointerup came: the browser lost the release, as some do
+     * when it happens off the chart. End the drag like a canceled one, committing nothing, because
+     * where it ended is unknown; otherwise it would keep panning and keep text unselectable.
+     */
+    if (event.buttons === 0) {
+      endDrag();
       return;
     }
     if (drag.action === 'pan') {
@@ -155,17 +175,6 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     if (pixels != null) {
       api.setSelection(selectionRect(drag.dimensions, drag.startPixels, pixels));
     }
-  };
-
-  const endDrag = () => {
-    if (drag == null) {
-      return;
-    }
-    if (drag.action === 'select') {
-      api.setSelection(null);
-    }
-    drag.tracking.abort();
-    drag = null;
   };
 
   const onPointerUp = (event: PointerEvent) => {
