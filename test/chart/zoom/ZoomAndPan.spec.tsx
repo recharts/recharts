@@ -168,9 +168,13 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
 
   it('registers its axis and limits while mounted, and clears them on unmount', () => {
     const { state, rerender } = renderChart({ axis: 'x', minZoom: 1, maxZoom: 10 });
-    expect(state()?.zoomSettings).toEqual({ axis: 'x', limits: { minZoom: 1, maxZoom: 10 } });
+    expect(state()?.zoomSettings).toEqual({
+      axis: 'x',
+      limits: { minZoom: 1, maxZoom: 10 },
+      keyboardShortcuts: null,
+    });
 
     rerender(null);
-    expect(state()?.zoomSettings).toEqual({ axis: null, limits: null });
+    expect(state()?.zoomSettings).toEqual({ axis: null, limits: null, keyboardShortcuts: null });
   });
 });
