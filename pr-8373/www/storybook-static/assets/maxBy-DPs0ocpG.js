@@ -1,0 +1,1 @@
+import{i as m,a as s}from"./iteratee-D0peAXlB.js";function u(t){return Array.isArray(t)?t:Array.from(t)}function c(t,l=m){if(t==null)return;const e=u(t);if(e.length===0)return;const f=s(l);let a,n;for(let o=0;o<e.length;o++){const i=e[o],r=f(i);r==null||Number.isNaN(r)||typeof r=="symbol"||(n===void 0||r>n)&&(n=r,a=i)}return a}export{c as m,u as t};
