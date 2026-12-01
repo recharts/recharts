@@ -1,50 +1,50 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1047466,
-    "totalSizeLabel": "1022.92 KB",
-    "moduleCount": 396,
-    "generatedAt": "2026-12-01T16:26:45.582Z",
+    "totalSize": 1055897,
+    "totalSizeLabel": "1.01 MB",
+    "moduleCount": 397,
+    "generatedAt": "2026-12-01T19:28:24.446Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1777382,
-        "humanReadableSize": "1.70 MB",
+        "bytes": 1789733,
+        "humanReadableSize": "1.71 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1050411,
-        "humanReadableSize": "1.00 MB",
+        "bytes": 1058856,
+        "humanReadableSize": "1.01 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 334520,
-        "humanReadableSize": "326.68 KB",
-        "reductionFromBaselinePercent": 68.15
+        "bytes": 336023,
+        "humanReadableSize": "328.15 KB",
+        "reductionFromBaselinePercent": 68.27
       },
       {
         "stage": "minified+gzip",
-        "bytes": 110325,
-        "humanReadableSize": "107.74 KB",
-        "reductionFromBaselinePercent": 89.5
+        "bytes": 110887,
+        "humanReadableSize": "108.29 KB",
+        "reductionFromBaselinePercent": 89.53
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1047466,
+      "value": 1055897,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 639668,
+          "value": 648099,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 204647,
+              "value": 205809,
               "children": [
                 {
                   "name": "selectors",
@@ -296,6 +296,11 @@
                   "value": 6468
                 },
                 {
+                  "name": "touchEventsMiddleware.ts",
+                  "fullPath": "src/state/touchEventsMiddleware.ts",
+                  "value": 5630
+                },
+                {
                   "name": "mouseEventsMiddleware.ts",
                   "fullPath": "src/state/mouseEventsMiddleware.ts",
                   "value": 5225
@@ -304,11 +309,6 @@
                   "name": "externalEventsMiddleware.ts",
                   "fullPath": "src/state/externalEventsMiddleware.ts",
                   "value": 5218
-                },
-                {
-                  "name": "touchEventsMiddleware.ts",
-                  "fullPath": "src/state/touchEventsMiddleware.ts",
-                  "value": 4468
                 },
                 {
                   "name": "store.ts",
@@ -764,12 +764,12 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 94892,
+              "value": 102051,
               "children": [
                 {
                   "name": "Line.tsx",
                   "fullPath": "src/cartesian/Line.tsx",
-                  "value": 19284
+                  "value": 19856
                 },
                 {
                   "name": "CartesianGrid.tsx",
@@ -782,6 +782,11 @@
                   "value": 15343
                 },
                 {
+                  "name": "LineDrawShape.tsx",
+                  "fullPath": "src/cartesian/LineDrawShape.tsx",
+                  "value": 7803
+                },
+                {
                   "name": "getCartesianPosition.tsx",
                   "fullPath": "src/cartesian/getCartesianPosition.tsx",
                   "value": 7207
@@ -790,11 +795,6 @@
                   "name": "YAxis.tsx",
                   "fullPath": "src/cartesian/YAxis.tsx",
                   "value": 6869
-                },
-                {
-                  "name": "LineDrawShape.tsx",
-                  "fullPath": "src/cartesian/LineDrawShape.tsx",
-                  "value": 6824
                 },
                 {
                   "name": "XAxis.tsx",
@@ -807,19 +807,24 @@
                   "value": 5429
                 },
                 {
+                  "name": "zoomedLineLength.ts",
+                  "fullPath": "src/cartesian/zoomedLineLength.ts",
+                  "value": 5261
+                },
+                {
                   "name": "getTicks.ts",
                   "fullPath": "src/cartesian/getTicks.ts",
                   "value": 5123
                 },
                 {
+                  "name": "useAnimatedLineLength.ts",
+                  "fullPath": "src/cartesian/useAnimatedLineLength.ts",
+                  "value": 2635
+                },
+                {
                   "name": "GraphicalItemClipPath.tsx",
                   "fullPath": "src/cartesian/GraphicalItemClipPath.tsx",
                   "value": 2630
-                },
-                {
-                  "name": "useAnimatedLineLength.ts",
-                  "fullPath": "src/cartesian/useAnimatedLineLength.ts",
-                  "value": 2288
                 },
                 {
                   "name": "cartesianPositionToCSSTranslate.tsx",
@@ -1002,12 +1007,12 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 16532,
+              "value": 16642,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
                   "fullPath": "src/chart/RechartsWrapper.tsx",
-                  "value": 12160
+                  "value": 12270
                 },
                 {
                   "name": "CartesianChart.tsx",
@@ -2700,50 +2705,50 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1047466,
-    "totalSizeLabel": "1022.92 KB",
-    "moduleCount": 396,
-    "generatedAt": "2026-12-01T16:26:47.247Z",
+    "totalSize": 1055897,
+    "totalSizeLabel": "1.01 MB",
+    "moduleCount": 397,
+    "generatedAt": "2026-12-01T19:28:22.738Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1777382,
-        "humanReadableSize": "1.70 MB",
+        "bytes": 1789733,
+        "humanReadableSize": "1.71 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1050411,
-        "humanReadableSize": "1.00 MB",
+        "bytes": 1058856,
+        "humanReadableSize": "1.01 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 334520,
-        "humanReadableSize": "326.68 KB",
-        "reductionFromBaselinePercent": 68.15
+        "bytes": 336023,
+        "humanReadableSize": "328.15 KB",
+        "reductionFromBaselinePercent": 68.27
       },
       {
         "stage": "minified+gzip",
-        "bytes": 110325,
-        "humanReadableSize": "107.74 KB",
-        "reductionFromBaselinePercent": 89.5
+        "bytes": 110887,
+        "humanReadableSize": "108.29 KB",
+        "reductionFromBaselinePercent": 89.53
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1047466,
+      "value": 1055897,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 639668,
+          "value": 648099,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 204647,
+              "value": 205809,
               "children": [
                 {
                   "name": "selectors",
@@ -2995,6 +3000,11 @@
                   "value": 6468
                 },
                 {
+                  "name": "touchEventsMiddleware.ts",
+                  "fullPath": "src/state/touchEventsMiddleware.ts",
+                  "value": 5630
+                },
+                {
                   "name": "mouseEventsMiddleware.ts",
                   "fullPath": "src/state/mouseEventsMiddleware.ts",
                   "value": 5225
@@ -3003,11 +3013,6 @@
                   "name": "externalEventsMiddleware.ts",
                   "fullPath": "src/state/externalEventsMiddleware.ts",
                   "value": 5218
-                },
-                {
-                  "name": "touchEventsMiddleware.ts",
-                  "fullPath": "src/state/touchEventsMiddleware.ts",
-                  "value": 4468
                 },
                 {
                   "name": "store.ts",
@@ -3463,12 +3468,12 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 94892,
+              "value": 102051,
               "children": [
                 {
                   "name": "Line.tsx",
                   "fullPath": "src/cartesian/Line.tsx",
-                  "value": 19284
+                  "value": 19856
                 },
                 {
                   "name": "CartesianGrid.tsx",
@@ -3481,6 +3486,11 @@
                   "value": 15343
                 },
                 {
+                  "name": "LineDrawShape.tsx",
+                  "fullPath": "src/cartesian/LineDrawShape.tsx",
+                  "value": 7803
+                },
+                {
                   "name": "getCartesianPosition.tsx",
                   "fullPath": "src/cartesian/getCartesianPosition.tsx",
                   "value": 7207
@@ -3489,11 +3499,6 @@
                   "name": "YAxis.tsx",
                   "fullPath": "src/cartesian/YAxis.tsx",
                   "value": 6869
-                },
-                {
-                  "name": "LineDrawShape.tsx",
-                  "fullPath": "src/cartesian/LineDrawShape.tsx",
-                  "value": 6824
                 },
                 {
                   "name": "XAxis.tsx",
@@ -3506,19 +3511,24 @@
                   "value": 5429
                 },
                 {
+                  "name": "zoomedLineLength.ts",
+                  "fullPath": "src/cartesian/zoomedLineLength.ts",
+                  "value": 5261
+                },
+                {
                   "name": "getTicks.ts",
                   "fullPath": "src/cartesian/getTicks.ts",
                   "value": 5123
                 },
                 {
+                  "name": "useAnimatedLineLength.ts",
+                  "fullPath": "src/cartesian/useAnimatedLineLength.ts",
+                  "value": 2635
+                },
+                {
                   "name": "GraphicalItemClipPath.tsx",
                   "fullPath": "src/cartesian/GraphicalItemClipPath.tsx",
                   "value": 2630
-                },
-                {
-                  "name": "useAnimatedLineLength.ts",
-                  "fullPath": "src/cartesian/useAnimatedLineLength.ts",
-                  "value": 2288
                 },
                 {
                   "name": "cartesianPositionToCSSTranslate.tsx",
@@ -3701,12 +3711,12 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 16532,
+              "value": 16642,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
                   "fullPath": "src/chart/RechartsWrapper.tsx",
-                  "value": 12160
+                  "value": 12270
                 },
                 {
                   "name": "CartesianChart.tsx",
