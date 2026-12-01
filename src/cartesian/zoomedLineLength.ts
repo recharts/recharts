@@ -21,17 +21,52 @@ export function unzoomedLineLengths(totalLength: number): LineLengths {
   return { unzoomed: totalLength, zoomed: totalLength, toZoomed: length => length };
 }
 
+type Coordinate = { x: number; y: number };
+
 /**
- * The length of the polyline through the points, cumulative at every drawn point. A gap (a point
- * without a position) breaks the line unless `connectNulls` is on.
+ * The straight legs that a Line draws from one point to the next, as vectors. A step Line draws
+ * horizontal and vertical legs; any other Line is counted as one straight leg per pair of points,
+ * which a curve follows closely. Every leg lies along the same direction at any zoom, so zoom only
+ * stretches each one.
  */
-function cumulativeChords(
+function legs(from: Coordinate, to: Coordinate, type: unknown): ReadonlyArray<Coordinate> {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  switch (type) {
+    case 'stepBefore':
+      return [
+        { x: 0, y: dy },
+        { x: dx, y: 0 },
+      ];
+    case 'stepAfter':
+      return [
+        { x: dx, y: 0 },
+        { x: 0, y: dy },
+      ];
+    case 'step':
+      return [
+        { x: dx / 2, y: 0 },
+        { x: 0, y: dy },
+        { x: dx / 2, y: 0 },
+      ];
+    default:
+      return [{ x: dx, y: dy }];
+  }
+}
+
+/**
+ * The length of the legs of the line through the points, cumulative at the end of every leg. A gap
+ * (a point without a position) breaks the line unless `connectNulls` is on. Every projection gives
+ * the same legs in the same order, so the cumulative lengths line up index by index.
+ */
+function cumulativeLegs(
   points: ReadonlyArray<NullablePoint>,
   projection: ZoomProjection,
+  type: unknown,
   connectNulls: boolean,
 ): ReadonlyArray<number> {
-  const cumulative: number[] = [];
-  let previous: { x: number; y: number } | null = null;
+  const cumulative: number[] = [0];
+  let previous: Coordinate | null = null;
   let total = 0;
   points.forEach(point => {
     if (point.x == null || point.y == null) {
@@ -42,9 +77,11 @@ function cumulativeChords(
     }
     const current = { x: projectPosition(projection, 'x', point.x), y: projectPosition(projection, 'y', point.y) };
     if (previous != null) {
-      total += Math.hypot(current.x - previous.x, current.y - previous.y);
+      legs(previous, current, type).forEach(leg => {
+        total += Math.hypot(leg.x, leg.y);
+        cumulative.push(total);
+      });
     }
-    cumulative.push(total);
     previous = current;
   });
   return cumulative;
@@ -55,14 +92,15 @@ function cumulativeChords(
  *
  * Zoom stretches each dimension by its own factor, so it lengthens flat stretches of a line more than
  * steep ones: the same length along the path ends at a different place in the data before and after a
- * zoom. This maps lengths through the data points, where the zoomed path and the un-zoomed path pass
- * through the same places, and in proportion within the stretch between two points.
+ * zoom. This maps lengths leg by leg (see {@link legs}): the zoomed path and the un-zoomed path pass
+ * through the same places at the ends of the legs, and in proportion along each leg.
  *
  * @param measuredLength the length of the path in the DOM, which renders `points` under `renderedProjection`.
  *   The DOM still holds the previous render while rendering, so this is not always the current projection.
  * @param points the un-zoomed points of the Line
  * @param renderedProjection the zoom that the measured path was rendered with
  * @param projection the zoom that the Line renders with now
+ * @param type the Line's curve type
  * @param connectNulls whether the Line connects across points without a position
  */
 export function zoomedLineLengths(
@@ -70,36 +108,38 @@ export function zoomedLineLengths(
   points: ReadonlyArray<NullablePoint>,
   renderedProjection: ZoomProjection,
   projection: ZoomProjection,
+  type: unknown,
   connectNulls: boolean,
 ): LineLengths {
-  if (isIdentityProjection(projection) && isIdentityProjection(renderedProjection)) {
+  if (measuredLength <= 0 || (isIdentityProjection(projection) && isIdentityProjection(renderedProjection))) {
+    // Not zoomed, or not measured yet: there is nothing to convert.
     return unzoomedLineLengths(measuredLength);
   }
-  const unzoomedChords = cumulativeChords(points, IDENTITY_PROJECTION, connectNulls);
-  const renderedChords = cumulativeChords(points, renderedProjection, connectNulls);
-  const zoomedChords = cumulativeChords(points, projection, connectNulls);
-  const unzoomedTotal = unzoomedChords[unzoomedChords.length - 1] ?? 0;
-  const renderedTotal = renderedChords[renderedChords.length - 1] ?? 0;
-  const zoomedTotal = zoomedChords[zoomedChords.length - 1] ?? 0;
+  const unzoomedLegs = cumulativeLegs(points, IDENTITY_PROJECTION, type, connectNulls);
+  const renderedLegs = cumulativeLegs(points, renderedProjection, type, connectNulls);
+  const zoomedLegs = cumulativeLegs(points, projection, type, connectNulls);
+  const unzoomedTotal = unzoomedLegs[unzoomedLegs.length - 1] ?? 0;
+  const renderedTotal = renderedLegs[renderedLegs.length - 1] ?? 0;
+  const zoomedTotal = zoomedLegs[zoomedLegs.length - 1] ?? 0;
   if (unzoomedTotal <= 0 || renderedTotal <= 0 || zoomedTotal <= 0) {
     return unzoomedLineLengths(measuredLength);
   }
 
-  // A curve is a little longer than the polyline through its points, by about the same factor at any zoom.
+  // A curve is a little longer than its legs, by about the same factor at any zoom.
   const unzoomed = (measuredLength * unzoomedTotal) / renderedTotal;
   const zoomed = (measuredLength * zoomedTotal) / renderedTotal;
 
   const toZoomed = (unzoomedLength: number): number => {
-    const chordLength = (unzoomedLength / unzoomed) * unzoomedTotal;
+    const legLength = (unzoomedLength / unzoomed) * unzoomedTotal;
     let index = 1;
-    while (index < unzoomedChords.length - 1 && (unzoomedChords[index] ?? 0) < chordLength) {
+    while (index < unzoomedLegs.length - 1 && (unzoomedLegs[index] ?? 0) < legLength) {
       index++;
     }
-    const segmentStart = unzoomedChords[index - 1] ?? 0;
-    const segmentEnd = unzoomedChords[index] ?? segmentStart;
-    const fraction = segmentEnd > segmentStart ? (chordLength - segmentStart) / (segmentEnd - segmentStart) : 0;
-    const zoomedStart = zoomedChords[index - 1] ?? 0;
-    const zoomedEnd = zoomedChords[index] ?? zoomedStart;
+    const legStart = unzoomedLegs[index - 1] ?? 0;
+    const legEnd = unzoomedLegs[index] ?? legStart;
+    const fraction = legEnd > legStart ? (legLength - legStart) / (legEnd - legStart) : 0;
+    const zoomedStart = zoomedLegs[index - 1] ?? 0;
+    const zoomedEnd = zoomedLegs[index] ?? zoomedStart;
     return ((zoomedStart + fraction * (zoomedEnd - zoomedStart)) / zoomedTotal) * zoomed;
   };
 

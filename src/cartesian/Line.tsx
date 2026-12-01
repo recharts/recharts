@@ -838,7 +838,14 @@ function CurveWithAnimation({
             animationActive || animationElapsedTime >= 1
               ? getVisibleLength(
                   animationElapsedTime,
-                  zoomedLineLengths(totalLength, stepData, measuredProjection, zoomProjection, props.connectNulls),
+                  zoomedLineLengths(
+                    totalLength,
+                    stepData,
+                    measuredProjection,
+                    zoomProjection,
+                    props.type,
+                    props.connectNulls,
+                  ),
                 )
               : null;
           const visibleLength = animationActive ? lineLength : null;

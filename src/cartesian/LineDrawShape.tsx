@@ -209,11 +209,12 @@ export function LineDrawShape(props: LineDrawShapeProps): React.ReactElement | n
    * before the browser paints it, and render again if it is too long for the pattern.
    */
   useLayoutEffect(() => {
-    if (
-      measuredLength != null &&
-      visibleLength != null &&
-      getTotalLength(pathRef?.current ?? null) > visibleLength + measuredLength
-    ) {
+    if (measuredLength == null || visibleLength == null) {
+      return;
+    }
+    const currentLength = getTotalLength(pathRef?.current ?? null);
+    // Only a path that got longer needs another render: one that did not change would render the same.
+    if (currentLength > measuredLength && currentLength > visibleLength + measuredLength) {
       remeasure();
     }
   });
