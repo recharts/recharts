@@ -1,5 +1,15 @@
 import * as React from 'react';
-import { Component, MutableRefObject, ReactElement, ReactNode, RefObject, useCallback, useMemo, useRef } from 'react';
+import {
+  Component,
+  MutableRefObject,
+  ReactElement,
+  ReactNode,
+  RefObject,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 
 import { once } from 'es-toolkit';
 import { CurveType, Props as CurveProps } from '../shape/Curve';
@@ -11,7 +21,8 @@ import {
   useZoomAwareInterpolator,
   useZoomProjection,
 } from '../animation/useZoomAwareAnimation';
-import { projectNullablePosition } from '../util/zoom/projection';
+import { IDENTITY_PROJECTION, projectNullablePosition, ZoomProjection } from '../util/zoom/projection';
+import { zoomedLineLengths } from './zoomedLineLength';
 import { useAnimatedLineLength } from './useAnimatedLineLength';
 import {
   CartesianLabelListContextProvider,
@@ -780,6 +791,16 @@ function CurveWithAnimation({
   );
   const showLabels = !isAnimating;
   const getVisibleLength = useAnimatedLineLength(zoomAware.animationInput);
+  /*
+   * `totalLength` measures the path that the DOM holds while this renders, which the previous commit
+   * rendered with the zoom remembered here. Animation frames re-render only the children, so both stay
+   * as they were measured until this renders again.
+   */
+  const renderedProjectionRef = useRef<ZoomProjection>(IDENTITY_PROJECTION);
+  const measuredProjection = renderedProjectionRef.current;
+  useLayoutEffect(() => {
+    renderedProjectionRef.current = zoomProjection;
+  });
 
   // Guard for totalLength: don't update previousPointsRef before SVG path is measured
   const shouldUpdatePreviousRef = useCallback(
@@ -814,7 +835,19 @@ function CurveWithAnimation({
            * learns that the line is fully drawn and the next data update draws it in again.
            */
           const lineLength =
-            animationActive || animationElapsedTime >= 1 ? getVisibleLength(animationElapsedTime, totalLength) : null;
+            animationActive || animationElapsedTime >= 1
+              ? getVisibleLength(
+                  animationElapsedTime,
+                  zoomedLineLengths(
+                    totalLength,
+                    stepData,
+                    measuredProjection,
+                    zoomProjection,
+                    props.type,
+                    props.connectNulls,
+                  ),
+                )
+              : null;
           const visibleLength = animationActive ? lineLength : null;
           return (
             <StaticCurve
