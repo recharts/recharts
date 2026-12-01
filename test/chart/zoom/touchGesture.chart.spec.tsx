@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
@@ -42,6 +42,8 @@ type RenderedChart = {
   /** The x-axis line, queried on demand because zooming re-renders the axis. */
   xAxisLine: () => Element;
   zoom: () => RechartsRootState['zoom'] | undefined;
+  /** Whether the tooltip shows, for the default `axis` tooltip of a Line. */
+  tooltipActive: () => boolean;
 };
 
 function renderChart(): RenderedChart {
@@ -67,7 +69,12 @@ function renderChart(): RenderedChart {
     assertNotNull(line);
     return line;
   };
-  return { wrapper, xAxisLine, zoom: () => readState()?.zoom };
+  return {
+    wrapper,
+    xAxisLine,
+    zoom: () => readState()?.zoom,
+    tooltipActive: () => readState()?.tooltip.axisInteraction.hover.active ?? false,
+  };
 }
 
 function touch(
@@ -138,5 +145,45 @@ describe('touch gesture in a chart', () => {
     touch(wrapper, 'touchend', []);
 
     expect(zoom()?.x).toEqual({ startRatio: 0, endRatio: 1 });
+  });
+});
+
+describe('the tooltip under a multi-finger touch', () => {
+  /** Lets throttled touch moves through. */
+  const flush = (): void => {
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+  };
+
+  it('stays hidden while pinching, and while the last finger of the pinch moves on', () => {
+    const { wrapper, tooltipActive } = renderChart();
+    const { clientX, clientY } = PLOT_CENTER;
+    const left = { clientX: clientX - 50, clientY };
+    const right = { clientX: clientX + 50, clientY };
+
+    touch(wrapper, 'touchstart', [left]);
+    touch(wrapper, 'touchstart', [left, right]);
+    touch(wrapper, 'touchmove', [
+      { clientX: clientX - 100, clientY },
+      { clientX: clientX + 100, clientY },
+    ]);
+    flush();
+    expect(tooltipActive()).toBe(false);
+
+    touch(wrapper, 'touchend', [{ clientX: clientX - 100, clientY }]);
+    touch(wrapper, 'touchmove', [{ clientX: clientX - 80, clientY }]);
+    flush();
+    expect(tooltipActive()).toBe(false);
+  });
+
+  it('shows again for the next touch with one finger', () => {
+    const { wrapper, tooltipActive } = renderChart();
+    pinchOut(wrapper);
+
+    touch(wrapper, 'touchstart', [PLOT_CENTER]);
+    touch(wrapper, 'touchmove', [{ clientX: PLOT_CENTER.clientX + 10, clientY: PLOT_CENTER.clientY }]);
+    flush();
+    expect(tooltipActive()).toBe(true);
   });
 });

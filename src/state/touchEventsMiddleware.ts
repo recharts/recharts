@@ -20,6 +20,9 @@ import { createEventProxy } from '../util/createEventProxy';
 
 export const touchEventAction = createAction<React.TouchEvent<HTMLDivElement>>('touchMove');
 
+/** A finger touched the chart. The payload is how many fingers are touching it now. */
+export const touchStartAction = createAction<number>('touchStart');
+
 /**
  * Creates the middleware that throttles touchmove events and turns them into tooltip updates.
  *
@@ -35,6 +38,35 @@ export function createTouchEventMiddleware(): ListenerMiddlewareInstance<Rechart
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
   let latestChartPointers: ReadonlyArray<RelativePointer> | null = null;
   let latestTouchEvent: React.TouchEvent<HTMLDivElement> | null = null;
+  /*
+   * Whether more than one finger has touched since the last touch that started alone. Two fingers
+   * pinch or pan; they do not point at data, so they show no tooltip. That lasts until a new touch
+   * starts with one finger, so the finger left on the chart after a pinch does not show one either.
+   */
+  let multiTouch = false;
+
+  const cancelPending = (): void => {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (timeoutId !== null) {
+      clearTimeout(timeoutId);
+      timeoutId = null;
+    }
+    latestTouchEvent = null;
+  };
+
+  touchEventMiddleware.startListening({
+    actionCreator: touchStartAction,
+    effect: (action: PayloadAction<number>) => {
+      multiTouch = action.payload > 1;
+      if (multiTouch) {
+        // a move of the first finger may still be waiting to show the tooltip
+        cancelPending();
+      }
+    },
+  });
 
   touchEventMiddleware.startListening({
     actionCreator: touchEventAction,
@@ -44,6 +76,13 @@ export function createTouchEventMiddleware(): ListenerMiddlewareInstance<Rechart
     ) => {
       const touchEvent = action.payload;
       if (touchEvent.touches == null || touchEvent.touches.length === 0) {
+        return;
+      }
+      if (touchEvent.touches.length > 1) {
+        multiTouch = true;
+      }
+      if (multiTouch) {
+        cancelPending();
         return;
       }
 
