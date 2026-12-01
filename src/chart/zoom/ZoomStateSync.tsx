@@ -89,21 +89,27 @@ export function ZoomStateSync(options: ZoomStateSyncProps): null {
   }, []);
 
   /*
-   * 1b. Limits or axis changed after mount: pull an uncontrolled viewport back inside them. A
-   * controlled `viewport` stays as the parent passed it.
+   * 1b. Pull an uncontrolled viewport inside the limits when they change after mount, and when the
+   * parent stops controlling it: a controlled window may sit outside the limits, and stays as the
+   * parent passed it only while it is controlled.
    */
-  const appliedSettingsRef = useRef({ axis: options.axis, minZoom: options.minZoom, maxZoom: options.maxZoom });
+  const lastSyncRef = useRef({
+    axis: options.axis,
+    minZoom: options.minZoom,
+    maxZoom: options.maxZoom,
+    controlled: viewport != null,
+  });
   useLayoutEffect(() => {
-    const applied = appliedSettingsRef.current;
-    if (applied.axis === options.axis && applied.minZoom === options.minZoom && applied.maxZoom === options.maxZoom) {
-      return;
-    }
+    const last = lastSyncRef.current;
+    const controlled = viewport != null;
+    const settingsChanged =
+      last.axis !== options.axis || last.minZoom !== options.minZoom || last.maxZoom !== options.maxZoom;
+    const leftControlledMode = last.controlled && !controlled;
+    lastSyncRef.current = { axis: options.axis, minZoom: options.minZoom, maxZoom: options.maxZoom, controlled };
     const state = readState();
-    if (isPanorama || viewport != null || state == null) {
-      // not applied yet: a viewport that becomes uncontrolled later still gets clamped
+    if (isPanorama || controlled || state == null || (!settingsChanged && !leftControlledMode)) {
       return;
     }
-    appliedSettingsRef.current = { axis: options.axis, minZoom: options.minZoom, maxZoom: options.maxZoom };
     const current = selectZoom(state);
     const nextLimits = { minZoom: options.minZoom, maxZoom: options.maxZoom };
     const next = {
