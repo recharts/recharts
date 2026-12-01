@@ -46,7 +46,6 @@ describe('Documentation Examples Coverage', () => {
     'GridLineType',
     'GridLineTypeFunctionProps',
     'HorizontalAlignmentType',
-    'ImplicitLabelListType',
     'ImplicitLabelType',
     'LabelContentType',
     'LabelPosition',
@@ -54,7 +53,6 @@ describe('Documentation Examples Coverage', () => {
     'Orientation',
     'CellProps',
     'ChartOffset',
-    'Coordinate',
     'Cross',
     'CrossProps',
     'CursorDefinition',
@@ -130,7 +128,6 @@ describe('Documentation Examples Coverage', () => {
     'TextProps',
     'TickItem',
     'TickOrientation',
-    'TickProp',
     'TooltipContentType',
     'TooltipPayloadEntry',
     'TooltipTrigger',
@@ -152,8 +149,6 @@ describe('Documentation Examples Coverage', () => {
     'TextVerticalAnchor',
     'XAxisOrientation',
     'YAxisOrientation',
-    'XAxisPadding',
-    'YAxisPadding',
     'CartesianTickItem',
     'TextAnchor',
     'TooltipItemSorter',
@@ -196,6 +191,20 @@ describe('Documentation Examples Coverage', () => {
     'CSSTransitionAnimation',
     'JavascriptAnimation',
     'TimeoutController',
+    /*
+     * Zoom is experimental and documented in a guide that is not linked from the navigation yet, so
+     * these exports have no examples in the website corpus indexed by ExampleReader. Keep this debt
+     * explicit until those examples move into `www/src/docs/exampleComponents` or `www/src/docs/apiExamples`.
+     */
+    'AxisWindow',
+    'useZoom',
+    'UseZoomResult',
+    'useZoomState',
+    'ZoomAndPan',
+    'ZoomAndPanProps',
+    'ZoomAxis',
+    'ZoomDimension',
+    'ZoomViewport',
   ];
 
   /*

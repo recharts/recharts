@@ -26,7 +26,7 @@
     "sax": "^1.4.3",
     "tsx": "^4.21.1",
     "vite": "^6.4.3",
-    "vite-plugin-sitemap": "^0.8.2"
+    "vite-plugin-sitemap": "^0.11.0"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.0",
@@ -37,12 +37,12 @@
     "@lezer/highlight": "^1.2.3",
     "@stackblitz/sdk": "^1.11.0",
     "d3-scale": "^4.0.2",
-    "d3-shape": "^3.2.0",
+    "d3-shape": "^3.2.1",
     "react-ga4": "^3.0.1",
     "react-github-btn": "^1.4.0",
     "react-helmet": "^6.1.0",
     "react-icons": "^5.5.0",
-    "react-router": "^7.9.5",
+    "react-router": "^7.18.5",
     "react-router-dom": "^7.17.0",
     "react-runner": "^1.0.5",
     "recharts": "*"

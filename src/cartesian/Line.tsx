@@ -1,10 +1,17 @@
 import * as React from 'react';
 import { Component, MutableRefObject, ReactElement, ReactNode, RefObject, useCallback, useMemo, useRef } from 'react';
 
-import { clsx } from 'clsx';
+import { once } from 'es-toolkit';
 import { CurveType, Props as CurveProps } from '../shape/Curve';
 import { Layer } from '../container/Layer';
 import { LineDrawShape, LineDrawShapeProps } from './LineDrawShape';
+import {
+  GeometryProjector,
+  useZoomAwareAnimation,
+  useZoomAwareInterpolator,
+  useZoomProjection,
+} from '../animation/useZoomAwareAnimation';
+import { projectNullablePosition } from '../util/zoom/projection';
 import { useAnimatedLineLength } from './useAnimatedLineLength';
 import {
   CartesianLabelListContextProvider,
@@ -17,6 +24,7 @@ import { Dots } from '../component/Dots';
 import { getLegendPayloadDot, getNoDotsLegendType } from '../shape/DotSymbol';
 import { ErrorBarDataItem, ErrorBarDataPointFormatter } from './ErrorBar';
 import { interpolate, isNullish, noop } from '../util/DataUtils';
+import { clsx } from '../util/clsx';
 import { isClipDot } from '../util/ReactUtils';
 import { getCateCoordinateOfLine, getTooltipNameProp, getValueByDataKey } from '../util/ChartUtils';
 import {
@@ -627,6 +635,9 @@ function LineDotsWrapper({
   );
 }
 
+/**
+ * Shares lazily built label entries for each points array, hiding them while labels are disabled during animation.
+ */
 function LineLabelListProvider({
   showLabels,
   children,
@@ -636,32 +647,36 @@ function LineLabelListProvider({
   children: ReactNode;
   points: ReadonlyArray<LinePointItem>;
 }) {
-  const labelListEntries: ReadonlyArray<CartesianLabelListEntry> = useMemo(() => {
-    return points?.map((point): CartesianLabelListEntry => {
-      const viewBox: TrapezoidViewBox = {
-        x: point.x ?? 0,
-        y: point.y ?? 0,
-        width: 0,
-        lowerWidth: 0,
-        upperWidth: 0,
-        height: 0,
-      };
-      return {
-        ...viewBox,
-        value: point.value,
-        payload: point.payload,
-        viewBox,
-        /*
-         * Line is not passing parentViewBox to the LabelList so the labels can escape - looks like a bug, should we pass parentViewBox?
-         * Or should this just be the root chart viewBox?
-         */
-        parentViewBox: undefined,
-        fill: undefined,
-      };
-    });
-  }, [points]);
+  const getLabelListEntries = useMemo(
+    () =>
+      once(() =>
+        points?.map((point): CartesianLabelListEntry => {
+          const viewBox: TrapezoidViewBox = {
+            x: point.x ?? 0,
+            y: point.y ?? 0,
+            width: 0,
+            lowerWidth: 0,
+            upperWidth: 0,
+            height: 0,
+          };
+          return {
+            ...viewBox,
+            value: point.value,
+            payload: point.payload,
+            viewBox,
+            /*
+             * Line is not passing parentViewBox to the LabelList so the labels can escape - looks like a bug, should we pass parentViewBox?
+             * Or should this just be the root chart viewBox?
+             */
+            parentViewBox: undefined,
+            fill: undefined,
+          };
+        }),
+      ),
+    [points],
+  );
   return (
-    <CartesianLabelListContextProvider value={showLabels ? labelListEntries : undefined}>
+    <CartesianLabelListContextProvider value={showLabels ? getLabelListEntries : undefined}>
       {children}
     </CartesianLabelListContextProvider>
   );
@@ -718,6 +733,14 @@ function StaticCurve({
   );
 }
 
+/** Moves line points with the zoom, see {@link useZoomAwareAnimation}. */
+const projectLinePoints: GeometryProjector<ReadonlyArray<LinePointItem>> = (points, projection) =>
+  points.map(point => ({
+    ...point,
+    x: projectNullablePosition(projection, 'x', point.x),
+    y: projectNullablePosition(projection, 'y', point.y),
+  }));
+
 function CurveWithAnimation({
   clipPathId,
   props,
@@ -738,15 +761,25 @@ function CurveWithAnimation({
     animationMatchBy,
     animationInterpolateFn,
     layout,
+    xAxisId,
+    yAxisId,
   } = props;
   const totalLength = getTotalLength(pathRef.current);
+  const zoomProjection = useZoomProjection(xAxisId, yAxisId);
+  const zoomAware = useZoomAwareAnimation(points, points, zoomProjection, projectLinePoints);
+  const zoomAwareInterpolate = useZoomAwareInterpolator(
+    animationInterpolateFn,
+    defaultLineAnimateItems,
+    zoomProjection,
+    projectLinePoints,
+  );
 
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks(
     props.onAnimationStart,
     props.onAnimationEnd,
   );
   const showLabels = !isAnimating;
-  const getVisibleLength = useAnimatedLineLength(points);
+  const getVisibleLength = useAnimatedLineLength(zoomAware.animationInput);
 
   // Guard for totalLength: don't update previousPointsRef before SVG path is measured
   const shouldUpdatePreviousRef = useCallback(
@@ -758,9 +791,9 @@ function CurveWithAnimation({
     <LineLabelListProvider points={points} showLabels={showLabels}>
       {props.children}
       <AnimatedItems
-        animationInput={points}
+        animationInput={zoomAware.animationInput}
         animationIdPrefix="recharts-line-"
-        items={points}
+        items={zoomAware.geometry}
         previousItemsRef={previousPointsRef}
         isAnimationActive={isAnimationActive}
         animationBegin={animationBegin}
@@ -768,18 +801,25 @@ function CurveWithAnimation({
         animationEasing={animationEasing}
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
-        animationInterpolateFn={animationInterpolateFn}
+        animationInterpolateFn={zoomAwareInterpolate}
         animationMatchBy={animationMatchBy}
         shouldUpdatePreviousRef={shouldUpdatePreviousRef}
         layout={layout}
       >
         {(stepData, animationElapsedTime, isEntrance) => {
           const animationActive = isAnimating || animationElapsedTime < 1;
-          const visibleLength = animationActive ? getVisibleLength(animationElapsedTime, totalLength) : null;
+          /*
+           * The final frame (animationElapsedTime=1) renders in the same batch as onAnimationEnd,
+           * so isAnimating is already false. It must still reach getVisibleLength, or the hook never
+           * learns that the line is fully drawn and the next data update draws it in again.
+           */
+          const lineLength =
+            animationActive || animationElapsedTime >= 1 ? getVisibleLength(animationElapsedTime, totalLength) : null;
+          const visibleLength = animationActive ? lineLength : null;
           return (
             <StaticCurve
               props={props}
-              points={stepData}
+              points={zoomAware.toZoomed(stepData, animationElapsedTime)}
               clipPathId={clipPathId}
               pathRef={pathRef}
               animationElapsedTime={animationElapsedTime}

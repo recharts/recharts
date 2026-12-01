@@ -378,6 +378,11 @@ export const commentSimilarityExceptions: ReadonlyArray<CommentSimilarityGroup> 
   },
   {
     components: ['Treemap'],
+    props: ['label'],
+    reason: 'Treemap shows the node names by default, unlike other components where labels are off by default.',
+  },
+  {
+    components: ['Treemap'],
     props: ['data'],
     reason: 'Treemap data structure allows `children` properties for nested nodes',
   },
@@ -441,5 +446,10 @@ export const commentSimilarityExceptions: ReadonlyArray<CommentSimilarityGroup> 
     props: ['labelStyle'],
     reason:
       'labelStyle in Tooltip styles the title, where the same labelStyle in Legend styles the individual items. Naming inconsistency we keep for backwards compatibility.',
+  },
+  {
+    components: ['RechartsThemeProvider'],
+    props: ['axis'],
+    reason: 'RechartsThemeProvider.axis contains axis theme styles rather than selecting zoom dimensions.',
   },
 ];
