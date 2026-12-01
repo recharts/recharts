@@ -6,6 +6,8 @@ const data = generateMockData(60, 11);
 const buttonStyle = { cursor: 'pointer' };
 // room below the x axis for the buttons
 const margin = { bottom: 50 };
+// A fixed height keeps the SVG buttons in place; the width shrinks to fit narrow screens
+const chartStyle = { width: '100%', maxWidth: 700, height: 370 };
 
 /*
  * useZoom works inside the chart. This component renders its buttons as SVG, so they sit in the
@@ -52,7 +54,7 @@ function ZoomButtons() {
 
 export default function CustomControlsExample() {
   return (
-    <LineChart width={700} height={370} data={data} margin={margin}>
+    <LineChart style={chartStyle} responsive data={data} margin={margin}>
       <CartesianGrid strokeDasharray="3 3" />
       <XAxis dataKey="label" />
       <YAxis />
