@@ -110,7 +110,8 @@ type ZoomViewport = { x?: AxisWindow; y?: AxisWindow };
             <td>Keyboard, while the chart has focus</td>
             <td>
               <code>+</code> / <code>-</code> zoom, <code>Shift</code> + arrow keys pan, <code>0</code> resets. Plain
-              arrow keys keep moving the tooltip.
+              arrow keys move the tooltip when the accessibility layer is enabled. Keyboard zoom adds the chart to the
+              tab order even when that layer is off. Set the chart’s <code>tabIndex</code> to override this.
             </td>
             <td>
               <code>keyboard</code>, <code>panStep</code>

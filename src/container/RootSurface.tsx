@@ -57,7 +57,7 @@ const MainChartSurface = forwardRef<SVGSVGElement, RootSurfaceProps>((props: Roo
     if (typeof otherAttributes.tabIndex === 'number') {
       tabIndex = otherAttributes.tabIndex;
     } else {
-      tabIndex = hasAccessibilityLayer ? 0 : undefined;
+      tabIndex = hasAccessibilityLayer || keyboardShortcuts != null ? 0 : undefined;
     }
 
     if (typeof otherAttributes.role === 'string') {

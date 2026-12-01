@@ -5,6 +5,7 @@ import { Line, LineChart, XAxis, YAxis, ZoomAndPan, ZoomAndPanProps } from '../.
 import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
 import { assertNotNull } from '../../helper/assertNotNull';
+import { userEventSetup } from '../../helper/userEventSetup';
 import { pointerEvent } from './zoomGestureTestHelpers';
 
 const data = Array.from({ length: 10 }, (_, i) => ({ name: `#${i}`, value: i * 10 }));
@@ -25,10 +26,13 @@ type RenderedChart = {
  * jsdom lays nothing out, so client coordinates are chart-wrapper pixels. With a 60px YAxis, a 30px
  * XAxis and the default 5px margin, the 400x300 chart has a 330x260 plot area from (65, 5).
  */
-function renderChart(props: ZoomAndPanProps | null): RenderedChart {
+function renderChart(
+  props: ZoomAndPanProps | null,
+  chartProps: Pick<React.ComponentProps<typeof LineChart>, 'accessibilityLayer' | 'tabIndex' | 'role'> = {},
+): RenderedChart {
   let readState: () => RechartsRootState | undefined = () => undefined;
   const chart = (zoomProps: ZoomAndPanProps | null) => (
-    <LineChart width={400} height={300} data={data}>
+    <LineChart width={400} height={300} data={data} {...chartProps}>
       <XAxis dataKey="name" />
       <YAxis />
       <Line dataKey="value" isAnimationActive={false} />
@@ -119,6 +123,36 @@ describe('<ZoomAndPan /> drag gestures', () => {
   });
 });
 
+describe('<ZoomAndPan /> keyboard focus', () => {
+  it('lets a user tab to the chart and zoom with the accessibility layer off', async () => {
+    const user = userEventSetup();
+    const { container, state, rerender } = renderChart({ axis: 'x', wheelStep: 2 }, { accessibilityLayer: false });
+    const surface = container.querySelector('svg.recharts-surface');
+    assertNotNull(surface);
+
+    await user.tab();
+    expect(document.activeElement).toBe(surface);
+    await user.keyboard('+');
+    expect(state()?.zoom.x).toEqual({ startRatio: 0.25, endRatio: 0.75 });
+    expect(surface).not.toHaveAttribute('role');
+    expect(surface).toHaveAttribute('aria-keyshortcuts', expect.stringContaining('Plus'));
+
+    rerender({ keyboard: false });
+    expect(surface).not.toHaveAttribute('tabindex');
+    rerender({ keyboard: true });
+    expect(surface).toHaveAttribute('tabindex', '0');
+    rerender(null);
+    expect(surface).not.toHaveAttribute('tabindex');
+  });
+
+  it('preserves an explicit tabIndex and role when keyboard zoom is enabled', () => {
+    const { container } = renderChart({}, { accessibilityLayer: false, tabIndex: -1, role: 'group' });
+    const surface = container.querySelector('svg.recharts-surface');
+    expect(surface).toHaveAttribute('tabindex', '-1');
+    expect(surface).toHaveAttribute('role', 'group');
+  });
+});
+
 describe('<ZoomAndPan /> chart-wide settings', () => {
   it('keeps the defaults for props passed as undefined', () => {
     const { wrapper, state } = renderChart({ axis: undefined, initialZoom: { x: { start: 0.5, end: 1 } } });
@@ -168,9 +202,13 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
 
   it('registers its axis and limits while mounted, and clears them on unmount', () => {
     const { state, rerender } = renderChart({ axis: 'x', minZoom: 1, maxZoom: 10 });
-    expect(state()?.zoomSettings).toEqual({ axis: 'x', limits: { minZoom: 1, maxZoom: 10 } });
+    expect(state()?.zoomSettings).toEqual({
+      axis: 'x',
+      keyboardShortcuts: expect.any(String),
+      limits: { minZoom: 1, maxZoom: 10 },
+    });
 
     rerender(null);
-    expect(state()?.zoomSettings).toEqual({ axis: null, limits: null });
+    expect(state()?.zoomSettings).toEqual({ axis: null, keyboardShortcuts: null, limits: null });
   });
 });

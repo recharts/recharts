@@ -10,7 +10,7 @@ import { useZoomGesture } from './useZoomApi';
 import { installWheelGesture, WheelGestureConfig } from './wheelGesture';
 import { DragRegion, installPointerGesture, PointerGestureConfig } from './pointerGesture';
 import { DoubleClickGestureConfig, installDoubleClickGesture } from './doubleClickGesture';
-import { installKeyboardGesture, KeyboardGestureConfig } from './keyboardGesture';
+import { KeyboardGestureConfig, useKeyboardGesture } from './keyboardGesture';
 import { installTouchGesture, TouchGestureConfig } from './touchGesture';
 import { SelectionOverlay } from './SelectionOverlay';
 import { ZoomStateSync } from './ZoomStateSync';
@@ -51,7 +51,8 @@ export type ZoomAndPanProps = {
   doubleClickReset?: boolean;
   /**
    * When the chart has focus: `+` / `-` zoom, Shift + arrow keys pan, `0` resets. Plain arrow keys
-   * stay with the accessibility layer. @defaultValue true
+   * stay with the accessibility layer. Enabling keyboard zoom also puts the chart in the tab order
+   * unless it has an explicit tabIndex. @defaultValue true
    */
   keyboard?: boolean;
   /** Fraction of the visible window panned per Shift + arrow key press. @defaultValue 0.1 */
@@ -120,6 +121,11 @@ export const zoomAndPanDefaultProps = {
 
 function Gesture<Config>({ installer, config }: { installer: ZoomGestureInstaller<Config>; config: Config }): null {
   useZoomGesture(installer, config);
+  return null;
+}
+
+function KeyboardGesture({ config }: { config: KeyboardGestureConfig }): null {
+  useKeyboardGesture(config);
   return null;
 }
 
@@ -243,7 +249,7 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
         />
       )}
       {props.doubleClickReset && <Gesture installer={installDoubleClickGesture} config={doubleClick} />}
-      {props.keyboard && <Gesture installer={installKeyboardGesture} config={keyboard} />}
+      {props.keyboard && <KeyboardGesture config={keyboard} />}
       {props.touch && (
         <GestureWithSelection
           installer={installTouchGesture}
