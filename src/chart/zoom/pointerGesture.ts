@@ -126,8 +126,28 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     });
   };
 
+  const endDrag = () => {
+    if (drag == null) {
+      return;
+    }
+    if (drag.action === 'select') {
+      api.setSelection(null);
+    }
+    drag.tracking.abort();
+    drag = null;
+  };
+
   const onPointerMove = (event: PointerEvent) => {
     if (drag == null || event.pointerId !== drag.pointerId) {
+      return;
+    }
+    /*
+     * No button is pressed any more, but no pointerup came: the browser lost the release, as some do
+     * when it happens off the chart. End the drag like a canceled one, committing nothing, because
+     * where it ended is unknown; otherwise it would keep panning and keep text unselectable.
+     */
+    if (event.buttons === 0) {
+      endDrag();
       return;
     }
     if (drag.action === 'pan') {
@@ -157,17 +177,6 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     }
   };
 
-  const endDrag = () => {
-    if (drag == null) {
-      return;
-    }
-    if (drag.action === 'select') {
-      api.setSelection(null);
-    }
-    drag.tracking.abort();
-    drag = null;
-  };
-
   const onPointerUp = (event: PointerEvent) => {
     if (drag == null || event.pointerId !== drag.pointerId) {
       return;
@@ -187,6 +196,15 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     if (drag != null && event.pointerId === drag.pointerId) {
       endDrag();
     }
+  };
+
+  /*
+   * Dragging across the chart would otherwise select the text it passes over, such as the axis tick
+   * labels. The browser starts that selection as a default action of the press that started the drag,
+   * so cancel it for as long as the drag lasts.
+   */
+  const onSelectStart = (event: Event) => {
+    event.preventDefault();
   };
 
   const onPointerDown = (event: PointerEvent) => {
@@ -229,6 +247,7 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     window.addEventListener('pointermove', onPointerMove, { signal });
     window.addEventListener('pointerup', onPointerUp, { signal });
     window.addEventListener('pointercancel', onPointerCancel, { signal });
+    window.addEventListener('selectstart', onSelectStart, { signal });
   };
 
   api.element.addEventListener('pointerdown', onPointerDown);
