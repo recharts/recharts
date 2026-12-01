@@ -403,6 +403,41 @@ describe('installPointerGesture', () => {
     });
   });
 
+  describe('text selection', () => {
+    const selectStart = (): Event => {
+      const event = new Event('selectstart', { bubbles: true, cancelable: true });
+      document.body.dispatchEvent(event);
+      return event;
+    };
+
+    it.each([
+      ['select', shiftSelect, true],
+      ['pan', pan, false],
+    ] as const)('does not select the text that a %s drag passes over', (_name, config, shiftKey) => {
+      install(config);
+      down({ clientX: 50, clientY: 50, shiftKey });
+      move({ clientX: 60, clientY: 50, shiftKey });
+
+      expect(selectStart().defaultPrevented).toBe(true);
+    });
+
+    it('leaves text selection alone outside a drag', () => {
+      install(shiftSelect);
+      expect(selectStart().defaultPrevented).toBe(false);
+
+      down({ clientX: 50, clientY: 50, shiftKey: true });
+      up({ clientX: 60, clientY: 50, shiftKey: true });
+      expect(selectStart().defaultPrevented).toBe(false);
+    });
+
+    it('leaves text selection alone for a press the gesture does not take', () => {
+      install(shiftSelect);
+      down({ clientX: 50, clientY: 50 });
+
+      expect(selectStart().defaultPrevented).toBe(false);
+    });
+  });
+
   it('removes its listeners on cleanup, including those of a drag in progress', () => {
     install(pan);
     down({ clientX: 50, clientY: 50 });

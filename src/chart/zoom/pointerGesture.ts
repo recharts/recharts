@@ -189,6 +189,15 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     }
   };
 
+  /*
+   * Dragging across the chart would otherwise select the text it passes over, such as the axis tick
+   * labels. The browser starts that selection as a default action of the press that started the drag,
+   * so cancel it for as long as the drag lasts.
+   */
+  const onSelectStart = (event: Event) => {
+    event.preventDefault();
+  };
+
   const onPointerDown = (event: PointerEvent) => {
     // The pointer that started a drag stays in charge until it ends.
     if (drag != null || event.button !== 0 || event.pointerType === 'touch') {
@@ -229,6 +238,7 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     window.addEventListener('pointermove', onPointerMove, { signal });
     window.addEventListener('pointerup', onPointerUp, { signal });
     window.addEventListener('pointercancel', onPointerCancel, { signal });
+    window.addEventListener('selectstart', onSelectStart, { signal });
   };
 
   api.element.addEventListener('pointerdown', onPointerDown);
