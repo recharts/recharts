@@ -1,11 +1,12 @@
 import React from 'react';
 import { act, render } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { Line, LineChart, XAxis, YAxis } from '../../../src';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppDispatch, useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
 import { setAxisViewport, ZoomAxis } from '../../../src/state/zoomSlice';
 import { setZoomLimits } from '../../../src/state/zoomSettingsSlice';
+import { mouseLeaveChart } from '../../../src/state/tooltipSlice';
 import { useZoomApi, useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
 import { installWheelGesture, WheelGestureConfig } from '../../../src/chart/zoom/wheelGesture';
 import { SelectionRect, ZOOM_SCROLLBAR_ATTR, ZoomGestureApi } from '../../../src/chart/zoom/ZoomGestureApi';
@@ -186,6 +187,45 @@ describe('useZoomApi', () => {
       scrollbar.setAttribute(ZOOM_SCROLLBAR_ATTR, 'y');
 
       expect(api().pointerRegion(0, 0, scrollbar)).toBe('yScrollbar');
+    });
+  });
+
+  describe('refreshPointer without a position', () => {
+    const tooltipActive = () => captured.readState()?.tooltip.axisInteraction.hover.active ?? false;
+    const refresh = (...position: [] | [number, number]): void => {
+      act(() => {
+        api().refreshPointer(...position);
+        vi.runOnlyPendingTimers();
+      });
+    };
+
+    it('keeps an active tooltip active', () => {
+      render(
+        <Chart captured={captured}>
+          <Tooltip />
+        </Chart>,
+      );
+      refresh(150, 100);
+      expect(tooltipActive()).toBe(true);
+
+      refresh();
+      expect(tooltipActive()).toBe(true);
+    });
+
+    it('does not show a tooltip that the pointer left, where it was last', () => {
+      render(
+        <Chart captured={captured}>
+          <Tooltip />
+        </Chart>,
+      );
+      refresh(150, 100);
+      act(() => {
+        captured.dispatch(mouseLeaveChart());
+      });
+      expect(tooltipActive()).toBe(false);
+
+      refresh();
+      expect(tooltipActive()).toBe(false);
     });
   });
 

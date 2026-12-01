@@ -104,7 +104,15 @@ describe('installTouchGesture', () => {
 
       expect(api.panBy).toHaveBeenCalledWith('x', -0.1);
       expect(api.panBy).toHaveBeenCalledWith('y', 0.1);
-      expect(api.refreshPointer).toHaveBeenCalledWith(60, 40);
+    });
+
+    it('shows no tooltip where the fingers are, and keeps an active one on its data point', () => {
+      install();
+      start(at(40, 50), at(60, 50));
+      move(at(30, 40), at(90, 40));
+
+      expect(api.refreshPointer).toHaveBeenCalledWith();
+      expect(api.refreshPointer).not.toHaveBeenCalledWith(expect.any(Number), expect.any(Number));
     });
 
     it('only changes the configured dimension', () => {

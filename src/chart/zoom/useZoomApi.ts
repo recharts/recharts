@@ -5,7 +5,7 @@ import { setAxisViewport, setZoom, ZoomDimension } from '../../state/zoomSlice';
 import { AxisId, defaultAxisId } from '../../state/cartesianAxisSlice';
 import { selectChartOffsetInternal } from '../../state/selectors/selectChartOffsetInternal';
 import { selectAxisRangeWithReverse } from '../../state/selectors/axisSelectors';
-import { selectTooltipPointerCoordinate } from '../../state/selectors/tooltipSelectors';
+import { selectIsTooltipActive, selectTooltipPointerCoordinate } from '../../state/selectors/tooltipSelectors';
 import { selectAllXAxes, selectAllYAxes } from '../../state/selectors/selectAllAxes';
 import { selectSharedZoomLimits } from '../../state/selectors/zoomSelectors';
 import { mouseMoveAction } from '../../state/mouseEventsMiddleware';
@@ -179,9 +179,13 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
           return;
         }
         // A pan without a pointer event would freeze the cursor: re-dispatch a move at the active
-        // tooltip coordinate, which follows its data point as the chart pans.
+        // tooltip coordinate, which follows its data point as the chart pans. Only an active tooltip:
+        // the coordinate outlives the tooltip, and a move there would show it again.
         const state = readState();
-        const coordinate = state == null ? undefined : selectTooltipPointerCoordinate(state);
+        if (state == null || !selectIsTooltipActive(state)) {
+          return;
+        }
+        const coordinate = selectTooltipPointerCoordinate(state);
         if (coordinate == null) {
           return;
         }

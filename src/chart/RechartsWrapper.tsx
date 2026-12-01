@@ -21,7 +21,7 @@ import { focusAction, keyDownAction, blurAction } from '../state/keyboardEventsM
 import { useReportScale } from '../util/useReportScale';
 import { ExternalMouseEvents } from './types';
 import { externalEventAction } from '../state/externalEventsMiddleware';
-import { touchEventAction } from '../state/touchEventsMiddleware';
+import { touchEventAction, touchStartAction } from '../state/touchEventsMiddleware';
 import { TooltipPortalContext } from '../context/tooltipPortalContext';
 import { LegendPortalContext } from '../context/legendPortalContext';
 import { ReportChartSize } from '../context/chartLayoutContext';
@@ -382,9 +382,12 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnTouchStart = useCallback(
       (e: React.TouchEvent<HTMLDivElement>) => {
+        if (dispatchTouchEvents) {
+          dispatch(touchStartAction(e.touches.length));
+        }
         dispatch(externalEventAction({ handler: onTouchStart, reactEvent: e }));
       },
-      [dispatch, onTouchStart],
+      [dispatch, dispatchTouchEvents, onTouchStart],
     );
 
     /*

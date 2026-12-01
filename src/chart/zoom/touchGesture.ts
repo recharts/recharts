@@ -332,7 +332,11 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     }
     if (lastMid != null) {
       panWithFinger(pinchDimensions, lastMid, m);
-      api.refreshPointer(m.clientX, m.clientY);
+      /*
+       * A pinch points at no data, so it shows no tooltip: keep a tooltip that was already active on
+       * its data point as the view moves, rather than refreshing it where the fingers are.
+       */
+      api.refreshPointer();
     }
     lastMid = m;
   };
