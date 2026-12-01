@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { RefObject } from 'react';
+import { RefObject, useLayoutEffect, useReducer } from 'react';
 import { Curve, Props as CurveProps } from '../shape/Curve';
 import { ShapeAnimationProps } from '../util/types';
 
@@ -176,13 +176,17 @@ export function LineDrawShape(props: LineDrawShapeProps): React.ReactElement | n
     ...curveProps
   } = props;
   const finalConnectNulls = connectNulls ?? false;
+  const { pathRef } = curveProps;
+  const [, remeasure] = useReducer((count: number) => count + 1, 0);
 
   let strokeDasharray: string | undefined;
   let hideUnmeasuredPath = false;
+  let measuredLength: number | null = null;
 
   if (visibleLength != null) {
-    const path = curveProps.pathRef?.current ?? null;
+    const path = pathRef?.current ?? null;
     const totalLength = getTotalLength(path);
+    measuredLength = path == null ? null : totalLength;
     strokeDasharray = computeAnimatedStrokeDasharray(userStrokeDasharray, totalLength, visibleLength);
     /*
      * On the first render the path is not in the DOM yet, so its length reads 0 and the dasharray
@@ -197,6 +201,22 @@ export function LineDrawShape(props: LineDrawShapeProps): React.ReactElement | n
   } else if (userStrokeDasharray != null) {
     strokeDasharray = String(userStrokeDasharray);
   }
+
+  /*
+   * The length above is of the path that the DOM held while rendering, which is the previous one. When
+   * the path got longer than the visible part and the trailing gap together, as when the chart zooms
+   * in, the pattern repeats and draws a second piece of the line further on. Measure the new path
+   * before the browser paints it, and render again if it is too long for the pattern.
+   */
+  useLayoutEffect(() => {
+    if (
+      measuredLength != null &&
+      visibleLength != null &&
+      getTotalLength(pathRef?.current ?? null) > visibleLength + measuredLength
+    ) {
+      remeasure();
+    }
+  });
 
   return (
     <Curve

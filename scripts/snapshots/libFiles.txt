@@ -39,6 +39,7 @@
   "lib/cartesian/getEquidistantTicks.js",
   "lib/cartesian/getTicks.js",
   "lib/cartesian/useAnimatedLineLength.js",
+  "lib/cartesian/zoomedLineLength.js",
   "lib/chart",
   "lib/chart/AreaChart.js",
   "lib/chart/BarChart.js",
