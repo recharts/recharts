@@ -1,11 +1,37 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { installKeyboardGesture, KeyboardGestureConfig } from '../../../src/chart/zoom/keyboardGesture';
+import {
+  installKeyboardGesture,
+  getKeyboardGestureKeyShortcuts,
+  KeyboardGestureConfig,
+} from '../../../src/chart/zoom/keyboardGesture';
 import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi } from './zoomGestureTestHelpers';
 
 const STEP = 1.15;
 const PAN_STEP = 0.25;
 
 const defaultConfig: KeyboardGestureConfig = { axis: 'xy', step: STEP, panStep: PAN_STEP };
+
+describe('getKeyboardGestureKeyShortcuts', () => {
+  it('lists all shortcuts for axis xy', () => {
+    expect(getKeyboardGestureKeyShortcuts('xy')).toBe(
+      'Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown',
+    );
+  });
+
+  it('lists only the horizontal pan keys for axis x', () => {
+    expect(getKeyboardGestureKeyShortcuts('x')).toBe('Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight');
+  });
+
+  it('lists only the vertical pan keys for axis y', () => {
+    expect(getKeyboardGestureKeyShortcuts('y')).toBe('Plus = - _ 0 Shift+ArrowUp Shift+ArrowDown');
+  });
+
+  it('spells the plus key Plus because + is the separator inside aria-keyshortcuts', () => {
+    const shortcuts = getKeyboardGestureKeyShortcuts('x').split(' ');
+    expect(shortcuts).not.toContain('+');
+    expect(shortcuts).toContain('Plus');
+  });
+});
 
 describe('installKeyboardGesture', () => {
   let api: MockZoomApi, uninstall: () => void;

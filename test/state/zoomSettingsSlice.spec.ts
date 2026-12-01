@@ -1,10 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { setZoomAxis, setZoomLimits, ZoomSettingsState, zoomSettingsReducer } from '../../src/state/zoomSettingsSlice';
+import {
+  setKeyboardShortcuts,
+  setZoomAxis,
+  setZoomLimits,
+  ZoomSettingsState,
+  zoomSettingsReducer,
+} from '../../src/state/zoomSettingsSlice';
 import { ZoomAxis } from '../../src/state/zoomSlice';
 
 const initialState: ZoomSettingsState = {
   limits: null,
   axis: null,
+  keyboardShortcuts: null,
 };
 
 describe('zoomSettingsSlice', () => {
@@ -55,6 +62,27 @@ describe('zoomSettingsSlice', () => {
       const state = zoomSettingsReducer(initialState, setZoomAxis('xy'));
 
       expect(zoomSettingsReducer(state, setZoomAxis(null))).toEqual(initialState);
+    });
+  });
+
+  describe('setKeyboardShortcuts', () => {
+    it('registers the installed keyboard gesture shortcuts', () => {
+      const shortcuts = 'Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight';
+
+      expect(zoomSettingsReducer(initialState, setKeyboardShortcuts(shortcuts)).keyboardShortcuts).toBe(shortcuts);
+    });
+
+    it('clears the shortcuts when the gesture is removed', () => {
+      const state = zoomSettingsReducer(initialState, setKeyboardShortcuts('Plus = - _ 0'));
+
+      expect(zoomSettingsReducer(state, setKeyboardShortcuts(null))).toEqual(initialState);
+    });
+
+    it('does not change state for redundant shortcuts', () => {
+      const shortcuts = 'Plus = - _ 0';
+      const state = zoomSettingsReducer(initialState, setKeyboardShortcuts(shortcuts));
+
+      expect(zoomSettingsReducer(state, setKeyboardShortcuts(shortcuts))).toBe(state);
     });
   });
 });

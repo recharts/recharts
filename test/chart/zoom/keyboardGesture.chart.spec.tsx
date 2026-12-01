@@ -1,11 +1,13 @@
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
+import { Provider } from 'react-redux';
 import { describe, expect, it } from 'vitest';
 import { Line, LineChart, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
-import { RechartsRootState } from '../../../src/state/store';
-import { useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
-import { installKeyboardGesture, KeyboardGestureConfig } from '../../../src/chart/zoom/keyboardGesture';
+import { RechartsRootState, createRechartsStore } from '../../../src/state/store';
+import { selectKeyboardShortcuts } from '../../../src/state/selectors/zoomSelectors';
+import { RechartsReduxContext } from '../../../src/state/RechartsReduxContext';
+import { KeyboardGestureConfig, useKeyboardGesture } from '../../../src/chart/zoom/keyboardGesture';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { expectTooltipPayload } from '../../component/Tooltip/tooltipTestHelpers';
 
@@ -25,30 +27,44 @@ function KeyboardGesture({
   gestureConfig: KeyboardGestureConfig;
   onState: (read: () => RechartsRootState | undefined) => void;
 }): null {
-  useZoomGesture(installKeyboardGesture, gestureConfig);
+  // The new install site: it installs the gesture and registers its shortcuts
+  // in the store, so the chart surface can advertise them with aria-keyshortcuts.
+  useKeyboardGesture(gestureConfig);
   onState(useAppStateReader());
   return null;
 }
 
-function renderChart(gestureConfig: KeyboardGestureConfig = config) {
+function renderChart({
+  gestureConfig = config,
+  withGesture = true,
+}: { gestureConfig?: KeyboardGestureConfig; withGesture?: boolean } = {}) {
   let readState: () => RechartsRootState | undefined = () => undefined;
-  const { container } = render(
+  const chart = (showGesture: boolean, gc: KeyboardGestureConfig) => (
     <LineChart width={320} height={240} data={data}>
       <XAxis dataKey="name" />
       <YAxis />
       <Tooltip />
       <Line dataKey="value" isAnimationActive={false} />
-      <KeyboardGesture
-        gestureConfig={gestureConfig}
-        onState={read => {
-          readState = read;
-        }}
-      />
-    </LineChart>,
+      {showGesture ? (
+        <KeyboardGesture
+          gestureConfig={gc}
+          onState={read => {
+            readState = read;
+          }}
+        />
+      ) : null}
+    </LineChart>
   );
-  const surface = container.querySelector<SVGSVGElement>('svg.recharts-surface');
+  const renderResult = render(chart(withGesture, gestureConfig));
+  const surface = renderResult.container.querySelector<SVGSVGElement>('svg.recharts-surface');
   assertNotNull(surface);
-  return { container, surface, zoom: () => readState()?.zoom };
+  return {
+    ...renderResult,
+    surface,
+    zoom: () => readState()?.zoom,
+    rerenderChart: (next: { gestureConfig?: KeyboardGestureConfig; withGesture?: boolean }) =>
+      renderResult.rerender(chart(next.withGesture ?? true, next.gestureConfig ?? gestureConfig)),
+  };
 }
 
 function cursorPath(container: Element): string | null {
@@ -80,6 +96,55 @@ describe('keyboard gesture in a chart', () => {
     fireEvent.keyDown(surface, { key: 'ArrowRight' });
     expect(zoom()?.x).toEqual({ startRatio: 0.25, endRatio: 0.75 });
     expectTooltipPayload(container, 'C', ['value : 30']);
+  });
+
+  describe('aria-keyshortcuts', () => {
+    it('lists exactly the installed gesture shortcuts for axis x', () => {
+      const { surface } = renderChart({ gestureConfig: { ...config, axis: 'x' } });
+      expect(surface.getAttribute('aria-keyshortcuts')).toBe('Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight');
+    });
+
+    it('lists all pan keys for axis xy', () => {
+      const { surface } = renderChart({ gestureConfig: { ...config, axis: 'xy' } });
+      expect(surface.getAttribute('aria-keyshortcuts')).toBe(
+        'Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown',
+      );
+    });
+
+    it('omits the attribute when the gesture is not installed', () => {
+      const { surface } = renderChart({ withGesture: false });
+      expect(surface.getAttribute('aria-keyshortcuts')).toBeNull();
+    });
+
+    it('removes the attribute when the gesture unmounts', () => {
+      const { container, rerenderChart } = renderChart({ gestureConfig: { ...config, axis: 'x' } });
+      const getSurface = () => container.querySelector('svg.recharts-surface');
+      expect(getSurface()?.getAttribute('aria-keyshortcuts')).toBe('Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight');
+
+      rerenderChart({ withGesture: false });
+      expect(getSurface()?.getAttribute('aria-keyshortcuts')).toBeNull();
+    });
+
+    it('does not register shortcuts when there is no chart element to install on', () => {
+      const store = createRechartsStore();
+      function OrphanGesture(): null {
+        useKeyboardGesture({ axis: 'x', step: 2, panStep: 0.5 });
+        return null;
+      }
+
+      // The plain react-redux <Provider> uses the default ReactReduxContext, which Recharts
+      // never reads: useAppDispatch would return a no-op and this assertion would pass even if
+      // the hook registered shortcuts. Supply the RechartsReduxContext so the hook dispatches
+      // into this store for real.
+      render(
+        // @ts-expect-error React-Redux types demand that the context internal value is not null, but we have that as default.
+        <Provider context={RechartsReduxContext} store={store}>
+          <OrphanGesture />
+        </Provider>,
+      );
+
+      expect(selectKeyboardShortcuts(store.getState())).toBeNull();
+    });
   });
 });
 
@@ -131,7 +196,7 @@ describe('keyboard tooltip while zoomed', () => {
   const zoomBetweenPoints: KeyboardGestureConfig = { ...config, step: 5 };
 
   it('hides when a zoom leaves no point in view', () => {
-    const { container, surface, zoom } = renderChart(zoomBetweenPoints);
+    const { container, surface, zoom } = renderChart({ gestureConfig: zoomBetweenPoints });
     act(() => surface.focus());
     expectTooltipPayload(container, 'A', ['value : 10']);
 
@@ -142,7 +207,7 @@ describe('keyboard tooltip while zoomed', () => {
   });
 
   it('stays hidden when the chart is focused with no point in view', () => {
-    const { container, surface } = renderChart(zoomBetweenPoints);
+    const { container, surface } = renderChart({ gestureConfig: zoomBetweenPoints });
     fireEvent.keyDown(surface, { key: '+' });
     act(() => surface.focus());
     expect(container.querySelector('.recharts-tooltip-cursor')).toBeNull();
@@ -152,7 +217,7 @@ describe('keyboard tooltip while zoomed', () => {
   });
 
   it('shows again when a reset brings its point back into view', () => {
-    const { container, surface } = renderChart(zoomBetweenPoints);
+    const { container, surface } = renderChart({ gestureConfig: zoomBetweenPoints });
     act(() => surface.focus());
     fireEvent.keyDown(surface, { key: '+' });
     expect(container.querySelector('.recharts-tooltip-cursor')).toBeNull();

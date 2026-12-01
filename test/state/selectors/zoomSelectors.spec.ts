@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { createRechartsStore } from '../../../src/state/store';
 import { setAxisViewport } from '../../../src/state/zoomSlice';
-import { setZoomAxis, setZoomLimits } from '../../../src/state/zoomSettingsSlice';
+import { setKeyboardShortcuts, setZoomAxis, setZoomLimits } from '../../../src/state/zoomSettingsSlice';
 import {
   selectAxisViewport,
   selectIsZoomed,
+  selectKeyboardShortcuts,
   selectSharedZoomAxis,
   selectSharedZoomLimits,
   selectZoom,
@@ -43,6 +44,17 @@ describe('zoom selectors', () => {
     store.dispatch(setZoomAxis('x'));
 
     expect(selectSharedZoomAxis(store.getState())).toBe('x');
+  });
+
+  it('selectKeyboardShortcuts returns the installed keyboard gesture shortcuts', () => {
+    const store = createRechartsStore();
+    const shortcuts = 'Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight';
+
+    expect(selectKeyboardShortcuts(store.getState())).toBeNull();
+
+    store.dispatch(setKeyboardShortcuts(shortcuts));
+
+    expect(selectKeyboardShortcuts(store.getState())).toBe(shortcuts);
   });
 
   describe('selectIsZoomed', () => {
