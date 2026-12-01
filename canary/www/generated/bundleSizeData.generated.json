@@ -1,55 +1,55 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1037312,
-    "totalSizeLabel": "1013.00 KB",
-    "moduleCount": 391,
-    "generatedAt": "2026-12-01T09:33:28.201Z",
+    "totalSize": 1049181,
+    "totalSizeLabel": "1.00 MB",
+    "moduleCount": 394,
+    "generatedAt": "2026-12-01T10:22:41.066Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1752347,
-        "humanReadableSize": "1.67 MB",
+        "bytes": 1773382,
+        "humanReadableSize": "1.69 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1040247,
-        "humanReadableSize": "1015.87 KB",
+        "bytes": 1052122,
+        "humanReadableSize": "1.00 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 331518,
-        "humanReadableSize": "323.75 KB",
-        "reductionFromBaselinePercent": 68.13
+        "bytes": 334177,
+        "humanReadableSize": "326.34 KB",
+        "reductionFromBaselinePercent": 68.24
       },
       {
         "stage": "minified+gzip",
-        "bytes": 109171,
-        "humanReadableSize": "106.61 KB",
-        "reductionFromBaselinePercent": 89.51
+        "bytes": 110106,
+        "humanReadableSize": "107.53 KB",
+        "reductionFromBaselinePercent": 89.53
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1037312,
+      "value": 1049181,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 626806,
+          "value": 638669,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 202838,
+              "value": 204217,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 126358,
+                  "value": 127737,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -162,6 +162,11 @@
                       "name": "lineSelectors.ts",
                       "fullPath": "src/state/selectors/lineSelectors.ts",
                       "value": 2681
+                    },
+                    {
+                      "name": "zoomProjectionSelectors.ts",
+                      "fullPath": "src/state/selectors/zoomProjectionSelectors.ts",
+                      "value": 1379
                     },
                     {
                       "name": "touchSelectors.ts",
@@ -462,7 +467,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 126929,
+              "value": 131363,
               "children": [
                 {
                   "name": "scale",
@@ -506,12 +511,17 @@
                 {
                   "name": "zoom",
                   "fullPath": "src/util/zoom",
-                  "value": 8478,
+                  "value": 12912,
                   "children": [
                     {
                       "name": "viewport.ts",
                       "fullPath": "src/util/zoom/viewport.ts",
                       "value": 5109
+                    },
+                    {
+                      "name": "projection.ts",
+                      "fullPath": "src/util/zoom/projection.ts",
+                      "value": 4434
                     },
                     {
                       "name": "transform.ts",
@@ -754,12 +764,12 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 94204,
+              "value": 94892,
               "children": [
                 {
                   "name": "Line.tsx",
                   "fullPath": "src/cartesian/Line.tsx",
-                  "value": 18596
+                  "value": 19284
                 },
                 {
                   "name": "CartesianGrid.tsx",
@@ -878,7 +888,7 @@
             {
               "name": "animation",
               "fullPath": "src/animation",
-              "value": 32627,
+              "value": 37989,
               "children": [
                 {
                   "name": "AnimationHandle.ts",
@@ -889,6 +899,11 @@
                   "name": "matchBy.ts",
                   "fullPath": "src/animation/matchBy.ts",
                   "value": 5890
+                },
+                {
+                  "name": "useZoomAwareAnimation.ts",
+                  "fullPath": "src/animation/useZoomAwareAnimation.ts",
+                  "value": 5362
                 },
                 {
                   "name": "easing.ts",
@@ -1205,7 +1220,7 @@
         {
           "name": "node_modules",
           "fullPath": "node_modules",
-          "value": 409465,
+          "value": 409471,
           "children": [
             {
               "name": "@reduxjs",
@@ -1262,12 +1277,12 @@
             {
               "name": "es-toolkit",
               "fullPath": "node_modules/es-toolkit",
-              "value": 67143,
+              "value": 67149,
               "children": [
                 {
                   "name": "dist",
                   "fullPath": "node_modules/es-toolkit/dist",
-                  "value": 67143,
+                  "value": 67149,
                   "children": [
                     {
                       "name": "compat",
@@ -1508,17 +1523,17 @@
                     {
                       "name": "predicate",
                       "fullPath": "node_modules/es-toolkit/dist/predicate",
-                      "value": 10834,
+                      "value": 10840,
                       "children": [
                         {
                           "name": "isEqualWith.mjs",
                           "fullPath": "node_modules/es-toolkit/dist/predicate/isEqualWith.mjs",
-                          "value": 5643
+                          "value": 5647
                         },
                         {
                           "name": "isPlainObject.mjs",
                           "fullPath": "node_modules/es-toolkit/dist/predicate/isPlainObject.mjs",
-                          "value": 1705
+                          "value": 1707
                         },
                         {
                           "name": "isLength.mjs",
@@ -2682,55 +2697,55 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1037312,
-    "totalSizeLabel": "1013.00 KB",
-    "moduleCount": 391,
-    "generatedAt": "2026-12-01T09:33:30.223Z",
+    "totalSize": 1049181,
+    "totalSizeLabel": "1.00 MB",
+    "moduleCount": 394,
+    "generatedAt": "2026-12-01T10:22:39.122Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1752347,
-        "humanReadableSize": "1.67 MB",
+        "bytes": 1773382,
+        "humanReadableSize": "1.69 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1040247,
-        "humanReadableSize": "1015.87 KB",
+        "bytes": 1052122,
+        "humanReadableSize": "1.00 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 331518,
-        "humanReadableSize": "323.75 KB",
-        "reductionFromBaselinePercent": 68.13
+        "bytes": 334177,
+        "humanReadableSize": "326.34 KB",
+        "reductionFromBaselinePercent": 68.24
       },
       {
         "stage": "minified+gzip",
-        "bytes": 109171,
-        "humanReadableSize": "106.61 KB",
-        "reductionFromBaselinePercent": 89.51
+        "bytes": 110106,
+        "humanReadableSize": "107.53 KB",
+        "reductionFromBaselinePercent": 89.53
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1037312,
+      "value": 1049181,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 626806,
+          "value": 638669,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 202838,
+              "value": 204217,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 126358,
+                  "value": 127737,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -2843,6 +2858,11 @@
                       "name": "lineSelectors.ts",
                       "fullPath": "src/state/selectors/lineSelectors.ts",
                       "value": 2681
+                    },
+                    {
+                      "name": "zoomProjectionSelectors.ts",
+                      "fullPath": "src/state/selectors/zoomProjectionSelectors.ts",
+                      "value": 1379
                     },
                     {
                       "name": "touchSelectors.ts",
@@ -3143,7 +3163,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 126929,
+              "value": 131363,
               "children": [
                 {
                   "name": "scale",
@@ -3187,12 +3207,17 @@
                 {
                   "name": "zoom",
                   "fullPath": "src/util/zoom",
-                  "value": 8478,
+                  "value": 12912,
                   "children": [
                     {
                       "name": "viewport.ts",
                       "fullPath": "src/util/zoom/viewport.ts",
                       "value": 5109
+                    },
+                    {
+                      "name": "projection.ts",
+                      "fullPath": "src/util/zoom/projection.ts",
+                      "value": 4434
                     },
                     {
                       "name": "transform.ts",
@@ -3435,12 +3460,12 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 94204,
+              "value": 94892,
               "children": [
                 {
                   "name": "Line.tsx",
                   "fullPath": "src/cartesian/Line.tsx",
-                  "value": 18596
+                  "value": 19284
                 },
                 {
                   "name": "CartesianGrid.tsx",
@@ -3559,7 +3584,7 @@
             {
               "name": "animation",
               "fullPath": "src/animation",
-              "value": 32627,
+              "value": 37989,
               "children": [
                 {
                   "name": "AnimationHandle.ts",
@@ -3570,6 +3595,11 @@
                   "name": "matchBy.ts",
                   "fullPath": "src/animation/matchBy.ts",
                   "value": 5890
+                },
+                {
+                  "name": "useZoomAwareAnimation.ts",
+                  "fullPath": "src/animation/useZoomAwareAnimation.ts",
+                  "value": 5362
                 },
                 {
                   "name": "easing.ts",
@@ -3886,7 +3916,7 @@
         {
           "name": "node_modules",
           "fullPath": "node_modules",
-          "value": 409465,
+          "value": 409471,
           "children": [
             {
               "name": "@reduxjs",
@@ -3943,12 +3973,12 @@
             {
               "name": "es-toolkit",
               "fullPath": "node_modules/es-toolkit",
-              "value": 67143,
+              "value": 67149,
               "children": [
                 {
                   "name": "dist",
                   "fullPath": "node_modules/es-toolkit/dist",
-                  "value": 67143,
+                  "value": 67149,
                   "children": [
                     {
                       "name": "compat",
@@ -4189,17 +4219,17 @@
                     {
                       "name": "predicate",
                       "fullPath": "node_modules/es-toolkit/dist/predicate",
-                      "value": 10834,
+                      "value": 10840,
                       "children": [
                         {
                           "name": "isEqualWith.mjs",
                           "fullPath": "node_modules/es-toolkit/dist/predicate/isEqualWith.mjs",
-                          "value": 5643
+                          "value": 5647
                         },
                         {
                           "name": "isPlainObject.mjs",
                           "fullPath": "node_modules/es-toolkit/dist/predicate/isPlainObject.mjs",
-                          "value": 1705
+                          "value": 1707
                         },
                         {
                           "name": "isLength.mjs",
