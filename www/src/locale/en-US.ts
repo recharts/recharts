@@ -54,6 +54,7 @@ export const map = {
     'theme-color-testing': 'Theme color testing',
     'label-colors': 'Label colors',
     patterns: 'Patterns and gradients',
+    'zoom-and-pan': 'Zoom & Pan',
   },
   guideSections: {
     'getting-started': 'Getting started',

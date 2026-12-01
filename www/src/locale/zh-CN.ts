@@ -54,6 +54,7 @@ export const map = {
     'theme-color-testing': '主题颜色测试',
     'label-colors': '标签颜色',
     patterns: '图案与渐变',
+    'zoom-and-pan': '缩放与平移',
   },
   guideSections: {
     'getting-started': '入门',

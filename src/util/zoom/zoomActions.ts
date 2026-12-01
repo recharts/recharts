@@ -63,7 +63,9 @@ export function clampDimensionToLimits(current: AxisViewport, limits: ZoomLimits
     return current;
   }
   const center = (current.startRatio + current.endRatio) / 2;
-  return clampViewport({ startRatio: center - targetWidth / 2, endRatio: center + targetWidth / 2 });
+  // shift, never clip, so the window keeps its target width at the axis edges
+  const startRatio = Math.min(Math.max(center - targetWidth / 2, 0), 1 - targetWidth);
+  return clampViewport({ startRatio, endRatio: startRatio + targetWidth });
 }
 
 /**

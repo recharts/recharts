@@ -191,6 +191,20 @@ describe('Documentation Examples Coverage', () => {
     'CSSTransitionAnimation',
     'JavascriptAnimation',
     'TimeoutController',
+    /*
+     * Zoom is experimental and documented in a guide that is not linked from the navigation yet, so
+     * these exports have no examples in the website corpus indexed by ExampleReader. Keep this debt
+     * explicit until those examples move into `www/src/docs/exampleComponents` or `www/src/docs/apiExamples`.
+     */
+    'AxisWindow',
+    'useZoom',
+    'UseZoomResult',
+    'useZoomState',
+    'ZoomAndPan',
+    'ZoomAndPanProps',
+    'ZoomAxis',
+    'ZoomDimension',
+    'ZoomViewport',
   ];
 
   /*
