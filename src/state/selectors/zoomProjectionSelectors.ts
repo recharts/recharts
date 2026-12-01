@@ -10,27 +10,24 @@ import {
   ZoomProjection,
 } from '../../util/zoom/projection';
 
+const selectAxisProjection = createSelector(
+  [selectAxisRangeWithReverse, selectZoomedAxisRangeWithReverse],
+  axisProjectionBetween,
+);
+
 const selectXAxisProjection = (
   state: RechartsRootState,
   xAxisId: AxisId,
   _yAxisId: AxisId,
   isPanorama: boolean,
-): AxisProjection =>
-  axisProjectionBetween(
-    selectAxisRangeWithReverse(state, 'xAxis', xAxisId, isPanorama),
-    selectZoomedAxisRangeWithReverse(state, 'xAxis', xAxisId, isPanorama),
-  );
+): AxisProjection => selectAxisProjection(state, 'xAxis', xAxisId, isPanorama);
 
 const selectYAxisProjection = (
   state: RechartsRootState,
   _xAxisId: AxisId,
   yAxisId: AxisId,
   isPanorama: boolean,
-): AxisProjection =>
-  axisProjectionBetween(
-    selectAxisRangeWithReverse(state, 'yAxis', yAxisId, isPanorama),
-    selectZoomedAxisRangeWithReverse(state, 'yAxis', yAxisId, isPanorama),
-  );
+): AxisProjection => selectAxisProjection(state, 'yAxis', yAxisId, isPanorama);
 
 /**
  * How the current zoom moves the pixel positions of a cartesian series drawn on the given axes, as a

@@ -1,5 +1,6 @@
 import React, { ReactNode, useState } from 'react';
 import { act } from '@testing-library/react';
+import { setGlobalDevModeChecks } from 'reselect';
 import { describe, expect, it, vi } from 'vitest';
 import { Line, LineChart } from '../../../src';
 import { selectZoomProjection } from '../../../src/state/selectors/zoomProjectionSelectors';
@@ -64,6 +65,18 @@ describe('selectZoomProjection', () => {
 
     applyZoom({ x: FULL_VIEWPORT, y: FULL_VIEWPORT });
     expect(spy).toHaveBeenLastCalledWith(IDENTITY_PROJECTION);
+  });
+
+  it('passes Reselect development checks when an axis is zoomed', () => {
+    // Exercise the check even if an earlier chart was first drawn without zoom.
+    setGlobalDevModeChecks({ inputStabilityCheck: 'always' });
+    try {
+      const { spy } = renderTestCase(mainChart);
+      applyZoom({ x: { startRatio: 0.25, endRatio: 0.75 }, y: FULL_VIEWPORT });
+      expect(spy.mock.lastCall?.[0].x.scale).toBe(2);
+    } finally {
+      setGlobalDevModeChecks({ inputStabilityCheck: 'once' });
+    }
   });
 
   it('is the identity on the Brush panorama, which never zooms', () => {
