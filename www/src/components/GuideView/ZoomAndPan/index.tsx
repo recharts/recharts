@@ -24,7 +24,7 @@ export function ZoomAndPanGuide() {
       <p>
         Recharts can zoom and pan cartesian charts (<LinkToApi>LineChart</LinkToApi>, <LinkToApi>AreaChart</LinkToApi>,{' '}
         <LinkToApi>BarChart</LinkToApi>, <LinkToApi>ScatterChart</LinkToApi>, <LinkToApi>ComposedChart</LinkToApi>). It
-        is off by default: add <code>&lt;ZoomAndPan /&gt;</code> to a chart to turn it on.
+        is off by default: add <LinkToApi>ZoomAndPan</LinkToApi> to a chart to turn it on.
       </p>
 
       <h2>Quick start</h2>

@@ -5,6 +5,13 @@ import { once } from 'es-toolkit';
 import { CurveType, Props as CurveProps } from '../shape/Curve';
 import { Layer } from '../container/Layer';
 import { LineDrawShape, LineDrawShapeProps } from './LineDrawShape';
+import {
+  GeometryProjector,
+  useZoomAwareAnimation,
+  useZoomAwareInterpolator,
+  useZoomProjection,
+} from '../animation/useZoomAwareAnimation';
+import { projectNullablePosition } from '../util/zoom/projection';
 import { useAnimatedLineLength } from './useAnimatedLineLength';
 import {
   CartesianLabelListContextProvider,
@@ -726,6 +733,14 @@ function StaticCurve({
   );
 }
 
+/** Moves line points with the zoom, see {@link useZoomAwareAnimation}. */
+const projectLinePoints: GeometryProjector<ReadonlyArray<LinePointItem>> = (points, projection) =>
+  points.map(point => ({
+    ...point,
+    x: projectNullablePosition(projection, 'x', point.x),
+    y: projectNullablePosition(projection, 'y', point.y),
+  }));
+
 function CurveWithAnimation({
   clipPathId,
   props,
@@ -746,15 +761,25 @@ function CurveWithAnimation({
     animationMatchBy,
     animationInterpolateFn,
     layout,
+    xAxisId,
+    yAxisId,
   } = props;
   const totalLength = getTotalLength(pathRef.current);
+  const zoomProjection = useZoomProjection(xAxisId, yAxisId);
+  const zoomAware = useZoomAwareAnimation(points, points, zoomProjection, projectLinePoints);
+  const zoomAwareInterpolate = useZoomAwareInterpolator(
+    animationInterpolateFn,
+    defaultLineAnimateItems,
+    zoomProjection,
+    projectLinePoints,
+  );
 
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks(
     props.onAnimationStart,
     props.onAnimationEnd,
   );
   const showLabels = !isAnimating;
-  const getVisibleLength = useAnimatedLineLength(points);
+  const getVisibleLength = useAnimatedLineLength(zoomAware.animationInput);
 
   // Guard for totalLength: don't update previousPointsRef before SVG path is measured
   const shouldUpdatePreviousRef = useCallback(
@@ -766,9 +791,9 @@ function CurveWithAnimation({
     <LineLabelListProvider points={points} showLabels={showLabels}>
       {props.children}
       <AnimatedItems
-        animationInput={points}
+        animationInput={zoomAware.animationInput}
         animationIdPrefix="recharts-line-"
-        items={points}
+        items={zoomAware.geometry}
         previousItemsRef={previousPointsRef}
         isAnimationActive={isAnimationActive}
         animationBegin={animationBegin}
@@ -776,7 +801,7 @@ function CurveWithAnimation({
         animationEasing={animationEasing}
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
-        animationInterpolateFn={animationInterpolateFn}
+        animationInterpolateFn={zoomAwareInterpolate}
         animationMatchBy={animationMatchBy}
         shouldUpdatePreviousRef={shouldUpdatePreviousRef}
         layout={layout}
@@ -794,7 +819,7 @@ function CurveWithAnimation({
           return (
             <StaticCurve
               props={props}
-              points={stepData}
+              points={zoomAware.toZoomed(stepData, animationElapsedTime)}
               clipPathId={clipPathId}
               pathRef={pathRef}
               animationElapsedTime={animationElapsedTime}
