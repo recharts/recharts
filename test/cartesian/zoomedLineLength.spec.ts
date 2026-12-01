@@ -78,6 +78,20 @@ describe('zoomedLineLengths', () => {
     });
   });
 
+  it('counts a point without a finite position as a gap, as the path does', () => {
+    const withNaN = [
+      { x: 0, y: 0 },
+      { x: 0, y: 50 },
+      { x: 15, y: NaN },
+      { x: 30, y: -Infinity },
+      { x: 30, y: 50 },
+      { x: 60, y: 50 },
+    ];
+    const lengths = zoomedLineLengths(80, withNaN, IDENTITY_PROJECTION, ZOOM_X, 'linear', false);
+    expect(lengths.zoomed).toBeCloseTo(110);
+    expect(lengths.toZoomed(65)).toBeCloseTo(80);
+  });
+
   it('converts nothing before the path is measured', () => {
     const lengths = zoomedLineLengths(0, points, IDENTITY_PROJECTION, ZOOM_X, 'linear', false);
     expect(lengths.unzoomed).toBe(0);

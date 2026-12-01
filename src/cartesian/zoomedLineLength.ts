@@ -1,4 +1,5 @@
 import { IDENTITY_PROJECTION, isIdentityProjection, projectPosition, ZoomProjection } from '../util/zoom/projection';
+import { isWellBehavedNumber } from '../util/isWellBehavedNumber';
 
 type NullablePoint = { readonly x?: number | null; readonly y?: number | null };
 
@@ -56,7 +57,7 @@ function legs(from: Coordinate, to: Coordinate, type: unknown): ReadonlyArray<Co
 
 /**
  * The length of the legs of the line through the points, cumulative at the end of every leg. A gap
- * (a point without a position) breaks the line unless `connectNulls` is on. Every projection gives
+ * (a point without a finite position) breaks the line unless `connectNulls` is on. Every projection gives
  * the same legs in the same order, so the cumulative lengths line up index by index.
  */
 function cumulativeLegs(
@@ -69,7 +70,8 @@ function cumulativeLegs(
   let previous: Coordinate | null = null;
   let total = 0;
   points.forEach(point => {
-    if (point.x == null || point.y == null) {
+    // The same points that Curve leaves out of the path: one without a finite position is a gap.
+    if (!isWellBehavedNumber(point.x) || !isWellBehavedNumber(point.y)) {
       if (!connectNulls) {
         previous = null;
       }
