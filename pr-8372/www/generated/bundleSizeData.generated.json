@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1054492,
+    "totalSize": 1054625,
     "totalSizeLabel": "1.01 MB",
     "moduleCount": 397,
-    "generatedAt": "2026-12-01T16:52:31.881Z",
+    "generatedAt": "2026-12-01T17:18:12.685Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1787852,
+        "bytes": 1788052,
         "humanReadableSize": "1.71 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1057451,
+        "bytes": 1057584,
         "humanReadableSize": "1.01 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 335754,
+        "bytes": 335752,
         "humanReadableSize": "327.88 KB",
         "reductionFromBaselinePercent": 68.25
       },
       {
         "stage": "minified+gzip",
-        "bytes": 110807,
-        "humanReadableSize": "108.21 KB",
+        "bytes": 110817,
+        "humanReadableSize": "108.22 KB",
         "reductionFromBaselinePercent": 89.52
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1054492,
+      "value": 1054625,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 646694,
+          "value": 646827,
           "children": [
             {
               "name": "state",
@@ -764,7 +764,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 101918,
+              "value": 102051,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -809,7 +809,7 @@
                 {
                   "name": "zoomedLineLength.ts",
                   "fullPath": "src/cartesian/zoomedLineLength.ts",
-                  "value": 5128
+                  "value": 5261
                 },
                 {
                   "name": "getTicks.ts",
@@ -2705,45 +2705,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1054492,
+    "totalSize": 1054625,
     "totalSizeLabel": "1.01 MB",
     "moduleCount": 397,
-    "generatedAt": "2026-12-01T16:52:33.326Z",
+    "generatedAt": "2026-12-01T17:18:10.242Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1787852,
+        "bytes": 1788052,
         "humanReadableSize": "1.71 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1057451,
+        "bytes": 1057584,
         "humanReadableSize": "1.01 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 335754,
+        "bytes": 335752,
         "humanReadableSize": "327.88 KB",
         "reductionFromBaselinePercent": 68.25
       },
       {
         "stage": "minified+gzip",
-        "bytes": 110807,
-        "humanReadableSize": "108.21 KB",
+        "bytes": 110817,
+        "humanReadableSize": "108.22 KB",
         "reductionFromBaselinePercent": 89.52
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1054492,
+      "value": 1054625,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 646694,
+          "value": 646827,
           "children": [
             {
               "name": "state",
@@ -3468,7 +3468,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 101918,
+              "value": 102051,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -3513,7 +3513,7 @@
                 {
                   "name": "zoomedLineLength.ts",
                   "fullPath": "src/cartesian/zoomedLineLength.ts",
-                  "value": 5128
+                  "value": 5261
                 },
                 {
                   "name": "getTicks.ts",
