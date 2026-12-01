@@ -1,50 +1,50 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1049119,
+    "totalSize": 1049181,
     "totalSizeLabel": "1.00 MB",
     "moduleCount": 394,
-    "generatedAt": "2026-11-30T22:06:08.701Z",
+    "generatedAt": "2026-12-01T09:37:42.988Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1751920,
-        "humanReadableSize": "1.67 MB",
+        "bytes": 1773382,
+        "humanReadableSize": "1.69 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1052060,
+        "bytes": 1052122,
         "humanReadableSize": "1.00 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 334171,
+        "bytes": 334177,
         "humanReadableSize": "326.34 KB",
         "reductionFromBaselinePercent": 68.24
       },
       {
         "stage": "minified+gzip",
-        "bytes": 109830,
-        "humanReadableSize": "107.26 KB",
-        "reductionFromBaselinePercent": 89.56
+        "bytes": 110106,
+        "humanReadableSize": "107.53 KB",
+        "reductionFromBaselinePercent": 89.53
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1049119,
+      "value": 1049181,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 638607,
+          "value": 638669,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 204155,
+              "value": 204217,
               "children": [
                 {
                   "name": "selectors",
@@ -328,7 +328,7 @@
                 {
                   "name": "zoomSlice.ts",
                   "fullPath": "src/state/zoomSlice.ts",
-                  "value": 2278
+                  "value": 2340
                 },
                 {
                   "name": "graphicalItemsSlice.ts",
@@ -398,7 +398,7 @@
                 {
                   "name": "zoomSettingsSlice.ts",
                   "fullPath": "src/state/zoomSettingsSlice.ts",
-                  "value": 952
+                  "value": 970
                 },
                 {
                   "name": "layoutSlice.ts",
@@ -445,7 +445,7 @@
                 {
                   "name": "polarOptionsSlice.ts",
                   "fullPath": "src/state/polarOptionsSlice.ts",
-                  "value": 610
+                  "value": 592
                 },
                 {
                   "name": "reduxDevtoolsJsonStringifyReplacer.ts",
@@ -2697,50 +2697,50 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1049119,
+    "totalSize": 1049181,
     "totalSizeLabel": "1.00 MB",
     "moduleCount": 394,
-    "generatedAt": "2026-11-30T22:06:10.659Z",
+    "generatedAt": "2026-12-01T09:37:45.534Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1751920,
-        "humanReadableSize": "1.67 MB",
+        "bytes": 1773382,
+        "humanReadableSize": "1.69 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1052060,
+        "bytes": 1052122,
         "humanReadableSize": "1.00 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 334171,
+        "bytes": 334177,
         "humanReadableSize": "326.34 KB",
         "reductionFromBaselinePercent": 68.24
       },
       {
         "stage": "minified+gzip",
-        "bytes": 109830,
-        "humanReadableSize": "107.26 KB",
-        "reductionFromBaselinePercent": 89.56
+        "bytes": 110106,
+        "humanReadableSize": "107.53 KB",
+        "reductionFromBaselinePercent": 89.53
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1049119,
+      "value": 1049181,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 638607,
+          "value": 638669,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 204155,
+              "value": 204217,
               "children": [
                 {
                   "name": "selectors",
@@ -3024,7 +3024,7 @@
                 {
                   "name": "zoomSlice.ts",
                   "fullPath": "src/state/zoomSlice.ts",
-                  "value": 2278
+                  "value": 2340
                 },
                 {
                   "name": "graphicalItemsSlice.ts",
@@ -3094,7 +3094,7 @@
                 {
                   "name": "zoomSettingsSlice.ts",
                   "fullPath": "src/state/zoomSettingsSlice.ts",
-                  "value": 952
+                  "value": 970
                 },
                 {
                   "name": "layoutSlice.ts",
@@ -3141,7 +3141,7 @@
                 {
                   "name": "polarOptionsSlice.ts",
                   "fullPath": "src/state/polarOptionsSlice.ts",
-                  "value": 610
+                  "value": 592
                 },
                 {
                   "name": "reduxDevtoolsJsonStringifyReplacer.ts",
