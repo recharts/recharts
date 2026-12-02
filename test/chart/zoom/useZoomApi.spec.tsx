@@ -171,7 +171,7 @@ describe('useZoomApi', () => {
       const surface = container.querySelector('.recharts-surface');
 
       expect(api().pointerRegion(left + width / 2, top + height / 2, surface)).toBe('plot');
-      expect(api().pointerRegion(left - 1, top + height / 2, surface)).toBe('outside');
+      expect(api().pointerRegion(-10, -10, surface)).toBe('outside');
     });
 
     it('recognizes the axis bands from the event target', () => {
@@ -179,6 +179,34 @@ describe('useZoomApi', () => {
 
       expect(api().pointerRegion(0, 0, container.querySelector('.recharts-xAxis line'))).toBe('xAxis');
       expect(api().pointerRegion(0, 0, container.querySelector('.recharts-yAxis line'))).toBe('yAxis');
+    });
+
+    /*
+     * The tick labels are rendered in their own z-index layer, outside the axis group, so a pointer
+     * over them has no axis ancestor. The bands have to be measured instead.
+     */
+    it('recognizes the axis bands from the pointer position', () => {
+      const { container } = render(<Chart captured={captured} />);
+      const { left, top, width, height } = plot();
+      const surface = container.querySelector('.recharts-surface');
+      const xTickLabels = container.querySelector('.recharts-xAxis-tick-labels');
+      const yTickLabels = container.querySelector('.recharts-yAxis-tick-labels');
+
+      expect(api().pointerRegion(left + width / 2, top + height + 10, xTickLabels)).toBe('xAxis');
+      expect(api().pointerRegion(left + width / 2, top + height + 10, surface)).toBe('xAxis');
+      expect(api().pointerRegion(left - 10, top + height / 2, yTickLabels)).toBe('yAxis');
+      expect(api().pointerRegion(left - 10, top + height / 2, surface)).toBe('yAxis');
+    });
+
+    it('keeps the margins around the axis bands outside', () => {
+      const { container } = render(<Chart captured={captured} />);
+      const { left, top, width, height } = plot();
+      const surface = container.querySelector('.recharts-surface');
+
+      // 30px x axis plus the default 5px margin: 40px below the plot is past both.
+      expect(api().pointerRegion(left + width / 2, top + height + 40, surface)).toBe('outside');
+      // 60px y axis plus the default 5px margin.
+      expect(api().pointerRegion(left - 70, top + height / 2, surface)).toBe('outside');
     });
 
     it('recognizes a zoom scrollbar from the event target', () => {
