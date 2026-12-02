@@ -94,7 +94,6 @@ import { isWellBehavedNumber } from '../../util/isWellBehavedNumber';
 import { combineRealScaleType } from './combiners/combineRealScaleType';
 import { combineConfiguredScale } from './combiners/combineConfiguredScale';
 import { CustomScaleDefinition } from '../../util/scale/CustomScaleDefinition';
-import { transformCoordinateByCameraZoom } from '../../util/zoom/transform';
 import { selectAllUnfilteredGraphicalItems } from './graphicalItemSelectors';
 
 export { selectAllUnfilteredGraphicalItems } from './graphicalItemSelectors';
@@ -562,11 +561,7 @@ const selectActiveTooltipCoordinateFromIndex: (state: RechartsRootState) => Coor
     ),
 );
 
-/**
- * Coordinate used to synthesize chart-wrapper pointer moves. Camera transforms are deliberately not
- * applied because pointer hit-testing runs against the untransformed SVG geometry.
- */
-export const selectTooltipPointerCoordinate: (state: RechartsRootState) => Coordinate | undefined = createSelector(
+export const selectActiveTooltipCoordinate: (state: RechartsRootState) => Coordinate | undefined = createSelector(
   [
     selectTooltipInteractionState,
     selectTooltipCoordinateForDefaultIndex,
@@ -601,26 +596,6 @@ export const selectTooltipPointerCoordinate: (state: RechartsRootState) => Coord
       return stored;
     }
     return defaultIndexCoordinate;
-  },
-);
-
-export const selectActiveTooltipCoordinate: (state: RechartsRootState) => Coordinate | undefined = createSelector(
-  [
-    selectTooltipPointerCoordinate,
-    selectChartName,
-    selectChartOffsetInternal,
-    (state: RechartsRootState) => state.zoom,
-  ],
-  (coordinate, chartName, offset, zoom): Coordinate | undefined => {
-    if (coordinate == null || offset == null) {
-      return coordinate;
-    }
-    return transformCoordinateByCameraZoom(
-      coordinate,
-      { x: offset.left, y: offset.top, width: offset.width, height: offset.height },
-      chartName,
-      zoom,
-    );
   },
 );
 

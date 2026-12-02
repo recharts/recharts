@@ -1,16 +1,15 @@
 import React, { type ReactNode } from 'react';
 import { act } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { Bar, BarChart, Pie, PieChart, Tooltip, XAxis, YAxis } from '../../../src';
+import { Bar, BarChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppDispatch } from '../../../src/state/hooks';
 import { setMouseOverAxisIndex } from '../../../src/state/tooltipSlice';
-import { setAxisViewport, setZoom } from '../../../src/state/zoomSlice';
+import { setAxisViewport } from '../../../src/state/zoomSlice';
 import { selectChartOffsetInternal } from '../../../src/state/selectors/selectChartOffsetInternal';
 import {
   selectActiveTooltipCoordinate,
   selectTooltipAxisScale,
   selectTooltipAxisTicks,
-  selectTooltipPointerCoordinate,
 } from '../../../src/state/selectors/tooltipSelectors';
 import type { AppDispatch } from '../../../src/state/store';
 import type { CartesianLayout, ChartOffsetInternal, Coordinate, TickItem } from '../../../src/util/types';
@@ -25,12 +24,6 @@ const cartesianData = [
   { name: 'D', value: 40 },
 ];
 
-const pieData = [
-  { name: 'A', value: 1 },
-  { name: 'B', value: 2 },
-  { name: 'C', value: 3 },
-];
-
 type ProbeCallbacks = {
   onDispatch: (dispatch: AppDispatch) => void;
   onTicks: (ticks: ReadonlyArray<TickItem> | undefined) => void;
@@ -42,7 +35,7 @@ function SelectorProbes({ onDispatch, onTicks, onOffset, onPointer }: ProbeCallb
   onDispatch(useAppDispatch());
   onTicks(useAppSelectorWithStableTest(selectTooltipAxisTicks));
   onOffset(useAppSelectorWithStableTest(selectChartOffsetInternal));
-  onPointer(useAppSelectorWithStableTest(selectTooltipPointerCoordinate));
+  onPointer(useAppSelectorWithStableTest(selectActiveTooltipCoordinate));
   return null;
 }
 
@@ -67,19 +60,6 @@ function createCartesianChart(
         <SelectorProbes {...callbacks} />
         {children}
       </BarChart>
-    );
-  };
-}
-
-function createPieChart(callbacks: ProbeCallbacks): React.ComponentType<{ children: ReactNode }> {
-  return function PieChartTestCase({ children }): React.JSX.Element {
-    return (
-      <PieChart width={320} height={240} margin={{ top: 10, right: 20, bottom: 30, left: 40 }}>
-        <Pie data={pieData} dataKey="value" nameKey="name" />
-        <Tooltip defaultIndex={1} />
-        <SelectorProbes {...callbacks} />
-        {children}
-      </PieChart>
     );
   };
 }
@@ -157,7 +137,7 @@ describe('tooltip selectors with zoom', () => {
       onPointer: () => {},
     };
     const renderTestCase = createSelectorTestCase(createCartesianChart('horizontal', undefined, callbacks));
-    const { spy } = renderTestCase(selectTooltipPointerCoordinate);
+    const { spy } = renderTestCase(selectActiveTooltipCoordinate);
     const stored = { x: 17, y: 83 };
 
     const chartDispatch = dispatch;
@@ -186,7 +166,7 @@ describe('tooltip selectors with zoom', () => {
       onPointer: () => {},
     };
     const renderTestCase = createSelectorTestCase(createCartesianChart('vertical', undefined, callbacks));
-    const { spy } = renderTestCase(selectTooltipPointerCoordinate);
+    const { spy } = renderTestCase(selectActiveTooltipCoordinate);
     const stored = { x: 71, y: 19 };
 
     const chartDispatch = dispatch;
@@ -219,7 +199,7 @@ describe('tooltip selectors with zoom', () => {
       onPointer: () => {},
     };
     const renderTestCase = createSelectorTestCase(createCartesianChart('horizontal', 2, callbacks));
-    const { spy } = renderTestCase(selectTooltipPointerCoordinate);
+    const { spy } = renderTestCase(selectActiveTooltipCoordinate);
 
     expect(dispatch).toBeDefined();
     const activeTick = ticks?.find(tick => tick.index === 2);
@@ -230,42 +210,5 @@ describe('tooltip selectors with zoom', () => {
       x: activeTick.coordinate,
       y: (chartOffset.top + 240) / 2,
     });
-  });
-
-  it('projects camera-chart tooltip coordinates through the uniform zoom viewport', () => {
-    let dispatch: AppDispatch | undefined, offset: ChartOffsetInternal | undefined, rawPointer: Coordinate | undefined;
-    const callbacks: ProbeCallbacks = {
-      onDispatch: value => {
-        dispatch = value;
-      },
-      onTicks: () => {},
-      onOffset: value => {
-        offset = value;
-      },
-      onPointer: value => {
-        rawPointer = value;
-      },
-    };
-    const renderTestCase = createSelectorTestCase(createPieChart(callbacks));
-    const { spy } = renderTestCase(selectActiveTooltipCoordinate);
-
-    dispatchAndFlush(
-      dispatch,
-      setZoom({
-        x: { startRatio: 0.25, endRatio: 0.75 },
-        y: { startRatio: 0.25, endRatio: 0.75 },
-      }),
-    );
-
-    assertNotNull(rawPointer);
-    const raw = rawPointer;
-    assertNotNull(offset);
-    const chartOffset = offset;
-    const projected = getLastValue(spy);
-    const expectedX = chartOffset.left + (raw.x - chartOffset.left - chartOffset.width * 0.25) * 2;
-    const expectedY = chartOffset.top + (raw.y - chartOffset.top - chartOffset.height * 0.25) * 2;
-
-    expect(projected?.x).toBeCloseTo(expectedX);
-    expect(projected?.y).toBeCloseTo(expectedY);
   });
 });

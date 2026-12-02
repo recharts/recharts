@@ -11,7 +11,7 @@ import {
   selectTopAxesOffset,
 } from '../../state/selectors/selectChartOffsetInternal';
 import { selectAxisRangeWithReverse } from '../../state/selectors/axisSelectors';
-import { selectIsTooltipActive, selectTooltipPointerCoordinate } from '../../state/selectors/tooltipSelectors';
+import { selectIsTooltipActive, selectActiveTooltipCoordinate } from '../../state/selectors/tooltipSelectors';
 import { selectAllXAxes, selectAllYAxes } from '../../state/selectors/selectAllAxes';
 import { selectSharedZoomLimits } from '../../state/selectors/zoomSelectors';
 import { mouseMoveAction } from '../../state/mouseEventsMiddleware';
@@ -222,7 +222,7 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
         if (state == null || !selectIsTooltipActive(state)) {
           return;
         }
-        const coordinate = selectTooltipPointerCoordinate(state);
+        const coordinate = selectActiveTooltipCoordinate(state);
         if (coordinate == null) {
           return;
         }

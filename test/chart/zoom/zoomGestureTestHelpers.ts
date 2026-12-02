@@ -80,3 +80,7 @@ export function touchEvent(
   // @ts-expect-error the gesture reads only the TouchEvent fields defined above
   return event;
 }
+
+export function keyboardEvent(init: KeyboardEventInit = {}): KeyboardEvent {
+  return new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+}

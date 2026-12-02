@@ -1,6 +1,8 @@
 import * as React from 'react';
 import { CSSProperties, useMemo } from 'react';
 import { useIsPanorama } from '../../context/PanoramaContext';
+import { useAppSelector } from '../../state/hooks';
+import { selectIsZoomSupported } from '../../state/selectors/zoomSelectors';
 import { ZoomAxis } from '../../state/zoomSlice';
 import { DEFAULT_ZOOM_LIMITS } from '../../util/zoom/zoomActions';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
@@ -169,12 +171,16 @@ function selectionToViewport(selection: ZoomSelection): ZoomViewport {
  * and `onZoomChange`. `useZoom` and `useZoomState` read and change the same viewport
  * from your own controls.
  *
+ * Polar charts, `FunnelChart`, `Sankey`, `SunburstChart` and `Treemap` cannot be zoomed yet: there
+ * this component does nothing, and input such as the mouse wheel is left to the page.
+ *
  * @experimental
  * @public
  */
 export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
   const props = resolveDefaultProps(outsideProps, zoomAndPanDefaultProps);
   const isPanorama = useIsPanorama();
+  const isZoomSupported = useAppSelector(selectIsZoomSupported);
   const {
     axis,
     axisInteractions,
@@ -224,7 +230,7 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
     [axis, axisInteractions, pan, touchDrag, doubleClickReset, touchDoubleTapDrag, onTouchSelect, pinchThreshold],
   );
 
-  if (isPanorama) {
+  if (isPanorama || !isZoomSupported) {
     return null;
   }
 
