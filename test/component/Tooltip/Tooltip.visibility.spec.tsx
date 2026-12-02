@@ -112,6 +112,56 @@ const commonChartProps = {
   data: PageData,
 };
 
+const frameChartData = [{ name: 'Frame item', value: 8 }];
+
+it.each([
+  {
+    name: 'PieChart',
+    itemSelector: '.recharts-sector',
+    chart: (
+      <PieChart width={300} height={300} throttledEvents={[]}>
+        <Pie data={frameChartData} dataKey="value" isAnimationActive={false} />
+        <Tooltip isAnimationActive={false} />
+      </PieChart>
+    ),
+  },
+  {
+    name: 'Treemap',
+    itemSelector: '.recharts-treemap-depth-1 .recharts-rectangle',
+    chart: (
+      <Treemap width={300} height={300} data={frameChartData} dataKey="value" isAnimationActive={false}>
+        <Tooltip isAnimationActive={false} />
+      </Treemap>
+    ),
+  },
+])('shows an item tooltip when touching $name rendered in an iframe', ({ chart, itemSelector }) => {
+  const frame = document.createElement('iframe');
+  document.body.appendChild(frame);
+  const chartDocument = frame.contentDocument;
+  assertNotNull(chartDocument);
+  const mount = chartDocument.createElement('div');
+  chartDocument.body.appendChild(mount);
+
+  const { container, unmount } = render(chart, { container: mount });
+  const parentHitTest = document.elementFromPoint;
+
+  try {
+    const item = container.querySelector(itemSelector);
+    const tooltip = container.querySelector<HTMLElement>('.recharts-tooltip-wrapper');
+    assertNotNull(item);
+    assertNotNull(tooltip);
+    // A parent document only sees the iframe, while the iframe can hit-test the chart item.
+    document.elementFromPoint = () => frame;
+    chartDocument.elementFromPoint = () => item;
+    fireEvent.touchMove(item, { touches: [{ clientX: 150, clientY: 150 }] });
+    expect(getByText(tooltip, 'Frame item')).toBeVisible();
+  } finally {
+    document.elementFromPoint = parentHitTest;
+    unmount();
+    frame.remove();
+  }
+});
+
 const AreaChartTestCase: TooltipVisibilityTestCase = {
   name: 'AreaChart',
   Wrapper: ({ children }) => (

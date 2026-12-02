@@ -1587,7 +1587,7 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
     if (touchEvent == null) {
       return;
     }
-    const target = document.elementFromPoint(touchEvent.clientX, touchEvent.clientY);
+    const target = e.currentTarget.ownerDocument.elementFromPoint?.(touchEvent.clientX, touchEvent.clientY);
     if (!target || !target.getAttribute || this.state.formatRoot == null) {
       return;
     }
