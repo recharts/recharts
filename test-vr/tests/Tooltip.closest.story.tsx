@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { RechartsDevtools } from '@recharts/devtools';
 import { Line, LineChart, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from '../../src';
 import { pageData } from '../../storybook/stories/data';
 
@@ -20,6 +21,7 @@ export const ScatterChartWithClosestTooltip = () => (
     <Scatter name="A" data={seriesA} isAnimationActive={false} activeShape={{ fill: 'red' }} />
     <Scatter name="B" data={seriesB} isAnimationActive={false} activeShape={{ fill: 'red' }} />
     <Tooltip eventType="closest" isAnimationActive={false} />
+    <RechartsDevtools />
   </ScatterChart>
 );
 
@@ -30,5 +32,6 @@ export const LineChartWithClosestTooltip = () => (
     <Line dataKey="uv" isAnimationActive={false} />
     <Line dataKey="pv" isAnimationActive={false} />
     <Tooltip eventType="closest" isAnimationActive={false} />
+    <RechartsDevtools />
   </LineChart>
 );
