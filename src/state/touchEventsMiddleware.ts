@@ -134,10 +134,11 @@ export function createTouchEventMiddleware(): ListenerMiddlewareInstance<Rechart
             }
           } else if (tooltipEventType === 'item') {
             const touch = latestTouchEvent.touches[0];
-            if (document.elementFromPoint == null || touch == null) {
+            if (touch == null) {
               return;
             }
-            const target = document.elementFromPoint(touch.clientX, touch.clientY);
+            const { ownerDocument } = latestTouchEvent.currentTarget;
+            const target = ownerDocument.elementFromPoint?.(touch.clientX, touch.clientY);
             if (!target || !target.getAttribute) {
               return;
             }
