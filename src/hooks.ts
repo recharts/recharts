@@ -15,6 +15,7 @@ import { useIsPanorama } from './context/PanoramaContext';
 import {
   selectZoom,
   selectIsZoomed,
+  selectIsZoomSupported,
   selectSharedZoomAxis,
   selectSharedZoomLimits,
 } from './state/selectors/zoomSelectors';
@@ -456,6 +457,11 @@ function readLatestZoom(state: RechartsRootState | undefined, renderedZoom: Zoom
   };
 }
 
+/** Whether a zoom change may be written: it is dropped on charts that cannot draw it. */
+function acceptsZoom(state: RechartsRootState | undefined): boolean {
+  return state == null || selectIsZoomSupported(state);
+}
+
 /**
  * What {@link useZoom} returns.
  *
@@ -486,6 +492,9 @@ export type UseZoomResult = {
  * The chart zooms whenever the viewport is not full, so this works on its own, without
  * `ZoomAndPan` (the "bring your own controls" case).
  *
+ * On polar charts, `FunnelChart`, `Sankey`, `SunburstChart` and `Treemap`, which cannot be zoomed
+ * yet, the viewport stays full and changes are ignored.
+ *
  * @experimental
  * @public
  */
@@ -502,7 +511,12 @@ export const useZoom = (): UseZoomResult => {
    * viewport and obey the latest settings.
    */
   const update = useCallback(
-    (next: (latest: LatestZoom) => ZoomState) => dispatch(setZoom(next(readLatestZoom(readState(), zoom)))),
+    (next: (latest: LatestZoom) => ZoomState) => {
+      const state = readState();
+      if (acceptsZoom(state)) {
+        dispatch(setZoom(next(readLatestZoom(state, zoom))));
+      }
+    },
     [dispatch, readState, zoom],
   );
 
@@ -564,7 +578,8 @@ export const useZoom = (): UseZoomResult => {
  * without clobbering each other. Provided axes respect the chart's shared `axis`, `minZoom`, and
  * `maxZoom` settings. To reset an axis, pass a full-axis window from start 0 to end 1, or use
  * {@link useZoom}'s `reset()` (useZoom also exposes zoomIn/zoomOut/pan helpers, and its `setViewport`
- * replaces the whole viewport instead of merging).
+ * replaces the whole viewport instead of merging). Like {@link useZoom}, it ignores changes on charts
+ * that cannot be zoomed.
  *
  * Must be used inside a chart.
  *
@@ -579,7 +594,11 @@ export const useZoomState = (): [Required<ZoomViewport>, (viewport: ZoomViewport
 
   const setZoomWindows = useCallback(
     (viewport: ZoomViewport) => {
-      const { zoom: latest, limits, axis } = readLatestZoom(readState(), zoom);
+      const state = readState();
+      if (!acceptsZoom(state)) {
+        return;
+      }
+      const { zoom: latest, limits, axis } = readLatestZoom(state, zoom);
       const nextX =
         viewport.x != null && axisIncludes(axis, 'x')
           ? clampDimensionToLimits(windowToViewport(viewport.x), limits)

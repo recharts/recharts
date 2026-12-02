@@ -30,6 +30,11 @@ export function ZoomAndPanGuide() {
         is off by default: add <LinkToApi>ZoomAndPan</LinkToApi> to a chart to turn it on. Every gesture and limit is
         configurable.
       </p>
+      <p>
+        Polar charts, <LinkToApi>FunnelChart</LinkToApi>, <LinkToApi>Sankey</LinkToApi>,{' '}
+        <LinkToApi>SunburstChart</LinkToApi> and <LinkToApi>Treemap</LinkToApi> cannot be zoomed yet. On those charts{' '}
+        <code>&lt;ZoomAndPan /&gt;</code> does nothing, and the mouse wheel and touch gestures keep scrolling the page.
+      </p>
 
       <h2>Quick start</h2>
       <p>

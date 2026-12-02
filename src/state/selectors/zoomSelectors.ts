@@ -1,6 +1,7 @@
 import { RechartsRootState } from '../store';
 import { AxisViewport, isFullViewport } from '../../util/zoom/viewport';
 import { ZoomDimension, ZoomState } from '../zoomSlice';
+import { isZoomSupported } from '../../util/zoom/zoomSupport';
 
 /**
  * Selects the whole zoom state. Defaults to the full viewport on both dimensions.
@@ -19,6 +20,11 @@ export const selectAxisViewport = (state: RechartsRootState, dimension: ZoomDime
  */
 export const selectIsZoomed = (state: RechartsRootState): boolean =>
   !isFullViewport(state.zoom.x) || !isFullViewport(state.zoom.y);
+
+/**
+ * Returns `false` on charts whose drawing cannot follow the viewport. Zoom must stay inert there.
+ */
+export const selectIsZoomSupported = (state: RechartsRootState): boolean => isZoomSupported(state.options.chartName);
 
 /**
  * The chart-level zoom limits registered by the chart's zoom setup (`<ZoomAndPan />` / the `zoom`
