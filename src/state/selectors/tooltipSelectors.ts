@@ -49,7 +49,7 @@ import {
 } from '../../util/types';
 import { AppliedChartData, ChartData } from '../chartDataSlice';
 import { selectChartDataWithIndexes, selectChartDataSliceWithIndexes } from './dataSelectors';
-import { GraphicalItemSettings } from '../graphicalItemsSlice';
+import { GraphicalItemId, GraphicalItemSettings } from '../graphicalItemsSlice';
 import { ReferenceAreaSettings, ReferenceDotSettings, ReferenceLineSettings } from '../referenceElementsSlice';
 import { selectChartName, selectReverseStackOrder, selectStackOffsetType } from './rootPropsSelectors';
 import { isNotNil } from '../../util/DataUtils';
@@ -452,7 +452,7 @@ export const selectTooltipAxisTicks: (state: RechartsRootState) => ReadonlyArray
 const selectTooltipEventType: (state: RechartsRootState) => TooltipEventType | undefined = createSelector(
   [selectDefaultTooltipEventType, selectValidateTooltipEventTypes, selectTooltipSettings],
   (defaultTooltipEventType, validateTooltipEventType, settings: TooltipSettingsState) =>
-    combineTooltipEventType(settings.shared, defaultTooltipEventType, validateTooltipEventType),
+    combineTooltipEventType(settings.shared, settings.eventType, defaultTooltipEventType, validateTooltipEventType),
 );
 
 const selectTooltipTrigger = (state: RechartsRootState) => state.tooltip.settings.trigger;
@@ -641,6 +641,15 @@ export const selectActiveTooltipPayload: (state: RechartsRootState) => TooltipPa
   ],
   combineTooltipPayload,
 );
+
+/**
+ * Whether the active tooltip shows an entry of this graphical item.
+ * With a tooltip that shows one item, only that item highlights its active data point.
+ */
+export const selectIsGraphicalItemInActiveTooltip = (
+  state: RechartsRootState,
+  graphicalItemId: GraphicalItemId,
+): boolean => selectActiveTooltipPayload(state)?.some(entry => entry.graphicalItemId === graphicalItemId) ?? false;
 
 export const selectActiveTooltipDataPoints = createSelector([selectActiveTooltipPayload], payload => {
   if (payload == null) {

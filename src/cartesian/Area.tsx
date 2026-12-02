@@ -47,6 +47,7 @@ import { GraphicalItemClipPath, useNeedsClip } from './GraphicalItemClipPath';
 import { BaseAxisWithScale } from '../state/selectors/axisSelectors';
 import { ChartData } from '../state/chartDataSlice';
 import { AreaPointItem, ComputedArea, selectArea } from '../state/selectors/areaSelectors';
+import { selectIsClosestTooltipEventType } from '../state/selectors/selectTooltipEventType';
 import { useIsPanorama } from '../context/PanoramaContext';
 import { useCartesianChartLayout, useChartLayout } from '../context/chartLayoutContext';
 import { useChartName } from '../state/selectors/selectors';
@@ -577,9 +578,19 @@ const SetAreaTooltipEntrySettings = React.memo(
     | 'tooltipType'
     | 'id'
   >) => {
+    const isPanorama = useIsPanorama();
+    // Only the 'closest' tooltip needs the point positions; other tooltips would re-render for nothing when they change.
+    const points = useAppSelector(state =>
+      selectIsClosestTooltipEventType(state) ? selectArea(state, id, isPanorama)?.points : undefined,
+    );
+    const dataPointPositions = useMemo(
+      () => points?.map(({ x, y }) => (x == null || y == null ? undefined : { x, y })),
+      [points],
+    );
     const tooltipEntrySettings: TooltipPayloadConfiguration = {
       dataDefinedOnItem: data,
       getPosition: noop,
+      dataPointPositions,
       settings: {
         stroke,
         strokeWidth,
@@ -986,6 +997,7 @@ class AreaWithState extends PureComponent<InternalProps> {
           points={points}
           mainColor={getLegendItemColor(this.props.stroke, this.props.fill)}
           itemDataKey={this.props.dataKey}
+          graphicalItemId={this.props.id}
           activeDot={this.props.activeDot}
           clipPath={activePointsClipPath}
           themedActiveStyles={this.props.themedActiveStyles}
@@ -995,6 +1007,7 @@ class AreaWithState extends PureComponent<InternalProps> {
             points={baseLine}
             mainColor={getLegendItemColor(this.props.stroke, this.props.fill)}
             itemDataKey={this.props.dataKey}
+            graphicalItemId={this.props.id}
             activeDot={this.props.activeDot}
             clipPath={activePointsClipPath}
             themedActiveStyles={this.props.themedActiveStyles}

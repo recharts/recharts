@@ -1150,6 +1150,8 @@ describe('Tooltip visibility', () => {
         settings: {
           axisId: 0,
           shared: undefined,
+          eventType: undefined,
+          activationRadius: 24,
           trigger: 'hover',
           active: undefined,
           defaultIndex: undefined,
@@ -1243,6 +1245,8 @@ describe('Tooltip visibility', () => {
         settings: {
           axisId: 0,
           shared: undefined,
+          eventType: undefined,
+          activationRadius: 24,
           trigger: 'hover',
           active: undefined,
           defaultIndex: undefined,

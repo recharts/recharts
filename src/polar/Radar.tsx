@@ -703,6 +703,7 @@ function RadarWithState(props: InternalRadarProps) {
         points={points}
         mainColor={getLegendItemColor(props.stroke, props.fill)}
         itemDataKey={props.dataKey}
+        graphicalItemId={props.id}
         activeDot={props.activeDot}
         themedActiveStyles={props.themedActiveStyles}
       />
