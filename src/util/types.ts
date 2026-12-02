@@ -1647,6 +1647,8 @@ interface BaseChartProps<DataPointType> extends DataProvider<DataPointType>, Ext
    * Useful for setting the mouse cursor when hovering over the chart (e.g. `"pointer"`, `"crosshair"`).
    */
   cursor?: CSSProperties['cursor'];
+  /** Controls clipping on the root SVG (for example, `"visible"` to show marks beyond the chart bounds). */
+  overflow?: SVGProps<SVGSVGElement>['overflow'];
   /**
    * Charts with the same syncId will synchronize Tooltip and Brush events.
    *
