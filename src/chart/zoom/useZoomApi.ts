@@ -3,7 +3,13 @@ import { useAppDispatch, useAppStateReader } from '../../state/hooks';
 import { RechartsRootState } from '../../state/store';
 import { setAxisViewport, setZoom, ZoomDimension } from '../../state/zoomSlice';
 import { AxisId, defaultAxisId } from '../../state/cartesianAxisSlice';
-import { selectChartOffsetInternal } from '../../state/selectors/selectChartOffsetInternal';
+import {
+  selectBottomAxesOffset,
+  selectChartOffsetInternal,
+  selectLeftAxesOffset,
+  selectRightAxesOffset,
+  selectTopAxesOffset,
+} from '../../state/selectors/selectChartOffsetInternal';
 import { selectAxisRangeWithReverse } from '../../state/selectors/axisSelectors';
 import { selectIsTooltipActive, selectTooltipPointerCoordinate } from '../../state/selectors/tooltipSelectors';
 import { selectAllXAxes, selectAllYAxes } from '../../state/selectors/selectAllAxes';
@@ -135,8 +141,39 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
         const rect = element.getBoundingClientRect();
         const px = clientX - rect.left;
         const py = clientY - rect.top;
-        const inside = px >= o.left && px <= o.left + o.width && py >= o.top && py <= o.top + o.height;
-        return inside ? 'plot' : 'outside';
+        const plotRight = o.left + o.width;
+        const plotBottom = o.top + o.height;
+        if (px >= o.left && px <= plotRight && py >= o.top && py <= plotBottom) {
+          return 'plot';
+        }
+        if (state == null) {
+          return 'outside';
+        }
+        /*
+         * The axis tick labels are rendered in their own z-index layer, outside the axis group, and
+         * most of an axis band is empty SVG, so the event target cannot tell which axis the pointer
+         * is over. Measure the bands from the axis sizes instead: they are the strips the axes
+         * occupy around the plot. Margins around them stay outside, so the page still scrolls
+         * there.
+         */
+        const topBand = selectTopAxesOffset(state);
+        const bottomBand = selectBottomAxesOffset(state);
+        const leftBand = selectLeftAxesOffset(state);
+        const rightBand = selectRightAxesOffset(state);
+        const inBand = (x0: number, x1: number, y0: number, y1: number): boolean =>
+          px >= x0 && px <= x1 && py >= y0 && py <= y1;
+        // The x axis bands span the plot plus the y axis corners, and the other way round.
+        const bandLeft = o.left - leftBand;
+        const bandRight = plotRight + rightBand;
+        const bandTop = o.top - topBand;
+        const bandBottom = plotBottom + bottomBand;
+        if (inBand(bandLeft, bandRight, bandTop, o.top) || inBand(bandLeft, bandRight, plotBottom, bandBottom)) {
+          return 'xAxis';
+        }
+        if (inBand(bandLeft, o.left, bandTop, bandBottom) || inBand(plotRight, bandRight, bandTop, bandBottom)) {
+          return 'yAxis';
+        }
+        return 'outside';
       },
       zoomBy: (dimension, factor, plotFocus) => {
         const state = readState();

@@ -69,11 +69,56 @@ describe('axis interactions', () => {
     expect(onZoomChange).not.toHaveBeenCalled();
   });
 
+  /*
+   * The tick labels are rendered in their own z-index layer, outside the axis group, and the rest of
+   * the band is empty SVG, so the event target alone cannot identify the band. The region has to be
+   * measured from the pointer position.
+   */
+  it('wheel over the x-axis band zooms only x when the target is the chart surface', async () => {
+    const onZoomChange = vi.fn();
+    const { wrapper } = renderChart({ axis: 'xy', onZoomChange });
+    // The 30px x-axis band sits 265px to 295px below the top of the 300px chart.
+    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 280 });
+    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
+    const last = onZoomChange.mock.lastCall?.[0];
+    assertNotNull(last);
+    expect(last.x.end - last.x.start).toBeLessThan(1);
+    expect(last.y).toEqual({ start: 0, end: 1 });
+  });
+
+  it('wheel over the tick labels zooms only x', async () => {
+    const onZoomChange = vi.fn();
+    const { wrapper } = renderChart({ axis: 'xy', onZoomChange });
+    const tickLabels = wrapper.querySelector('.recharts-xAxis-tick-labels');
+    if (tickLabels == null) {
+      throw new Error('Expected x axis tick labels');
+    }
+    fireEvent.wheel(tickLabels, { deltaY: -100, clientX: 200, clientY: 280 });
+    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
+    const last = onZoomChange.mock.lastCall?.[0];
+    assertNotNull(last);
+    expect(last.x.end - last.x.start).toBeLessThan(1);
+    expect(last.y).toEqual({ start: 0, end: 1 });
+  });
+
+  it('wheel over the y-axis band zooms only y', async () => {
+    const onZoomChange = vi.fn();
+    const { wrapper } = renderChart({ axis: 'xy', onZoomChange });
+    // The 60px y-axis band sits left of the plot, which starts 65px from the left edge.
+    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 30, clientY: 150 });
+    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
+    const last = onZoomChange.mock.lastCall?.[0];
+    assertNotNull(last);
+    expect(last.y.end - last.y.start).toBeLessThan(1);
+    expect(last.x).toEqual({ start: 0, end: 1 });
+  });
+
   it('does not treat an unrelated chart margin as an axis', () => {
     const onZoomChange = vi.fn();
     const { wrapper } = renderChart({ axis: 'xy', onZoomChange });
 
-    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 296 });
+    // The x-axis band ends at 295px; 295px to 300px is the default margin.
+    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 299 });
     flushRaf();
 
     expect(onZoomChange).not.toHaveBeenCalled();

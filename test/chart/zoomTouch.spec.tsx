@@ -246,13 +246,14 @@ describe('touch zoom gestures', () => {
     await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
     onZoomChange.mockClear();
 
+    // 295px to 300px is the margin below the x-axis band, so the page keeps the gesture.
     touchTap(wrapper, 150, 150);
     expect(
       fireEvent.touchStart(wrapper, {
         cancelable: true,
         touches: [
-          { clientX: 130, clientY: 290 },
-          { clientX: 170, clientY: 290 },
+          { clientX: 130, clientY: 299 },
+          { clientX: 170, clientY: 299 },
         ],
       }),
     ).toBe(true);
@@ -260,8 +261,8 @@ describe('touch zoom gestures', () => {
       fireEvent.touchMove(wrapper, {
         cancelable: true,
         touches: [
-          { clientX: 100, clientY: 290 },
-          { clientX: 200, clientY: 290 },
+          { clientX: 100, clientY: 299 },
+          { clientX: 200, clientY: 299 },
         ],
       }),
     ).toBe(true);
@@ -270,6 +271,34 @@ describe('touch zoom gestures', () => {
     flushRaf();
 
     expect(onZoomChange).not.toHaveBeenCalled();
+  });
+
+  it('pinches only x over the x-axis band', async () => {
+    const onZoomChange = vi.fn();
+    const { wrapper } = renderChart({ axis: 'xy', onZoomChange });
+
+    // Two fingers inside the 30px x-axis band, below the plot.
+    fireEvent.touchStart(wrapper, {
+      cancelable: true,
+      touches: [
+        { clientX: 150, clientY: 280 },
+        { clientX: 250, clientY: 280 },
+      ],
+    });
+    fireEvent.touchMove(wrapper, {
+      cancelable: true,
+      touches: [
+        { clientX: 100, clientY: 280 },
+        { clientX: 300, clientY: 280 },
+      ],
+    });
+    fireEvent.touchEnd(wrapper, { touches: [] });
+
+    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
+    const last = onZoomChange.mock.lastCall?.[0];
+    assertNotNull(last);
+    expect(last.x.end - last.x.start).toBeLessThan(1);
+    expect(last.y).toEqual({ start: 0, end: 1 });
   });
 
   it('does not reset when a pending double-tap is cancelled', async () => {
