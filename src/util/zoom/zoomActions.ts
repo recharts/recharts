@@ -17,6 +17,11 @@ export type ZoomLimits = {
 };
 
 /**
+ * The limits zoom interactions use until a chart registers its own.
+ */
+export const DEFAULT_ZOOM_LIMITS: ZoomLimits = { minZoom: 1, maxZoom: 25 };
+
+/**
  * Zooms one axis by `factor` (>1 in, <1 out) keeping the point at `plotFocus` visually fixed.
  * The factor is clamped so the resulting width stays within the `[1/maxZoom, 1/minZoom]` bounds.
  */
@@ -58,7 +63,9 @@ export function clampDimensionToLimits(current: AxisViewport, limits: ZoomLimits
     return current;
   }
   const center = (current.startRatio + current.endRatio) / 2;
-  return clampViewport({ startRatio: center - targetWidth / 2, endRatio: center + targetWidth / 2 });
+  // shift, never clip, so the window keeps its target width at the axis edges
+  const startRatio = Math.min(Math.max(center - targetWidth / 2, 0), 1 - targetWidth);
+  return clampViewport({ startRatio, endRatio: startRatio + targetWidth });
 }
 
 /**

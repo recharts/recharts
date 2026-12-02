@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { MutableRefObject, ReactElement, ReactNode, SVGProps, useMemo, useRef } from 'react';
 
-import { clsx } from 'clsx';
 import { Layer } from '../container/Layer';
 import {
   CartesianLabelListContextProvider,
@@ -10,6 +9,7 @@ import {
   LabelListFromLabelProp,
   SetLabelListClipArea,
 } from '../component/LabelList';
+import { clsx } from '../util/clsx';
 import { findAllByType } from '../util/ReactUtils';
 import { Curve, CurveType, Props as CurveProps } from '../shape/Curve';
 import { ErrorBarDataItem, ErrorBarDataPointFormatter, ErrorBarDirection } from './ErrorBar';
@@ -91,6 +91,13 @@ import {
 import { getActiveStyleOverrides, useThemedActiveStyles } from '../theme/activeStyles';
 import { ColorStyles2D } from '../theme/themeFill';
 import { RechartsFill } from '../fill/RechartsFill';
+import {
+  GeometryProjector,
+  useZoomAwareAnimation,
+  useZoomAwareInterpolator,
+  useZoomProjection,
+} from '../animation/useZoomAwareAnimation';
+import { projectNullablePosition, projectPosition } from '../util/zoom/projection';
 import {
   EntryFillDefinitions,
   FillObjectDefinition,
@@ -889,6 +896,27 @@ const defaultScatterAnimateItems: AnimationInterpolateFn<ScatterPointItem, Carte
   });
 };
 
+/**
+ * Moves scatter points with the zoom, see {@link useZoomAwareAnimation}. The symbols move with their
+ * centers and keep their size: zooming spreads the points apart, it does not make them bigger.
+ */
+const projectScatterPoints: GeometryProjector<ReadonlyArray<ScatterPointItem>> = (points, projection) =>
+  points.map(point => {
+    const cx = projectNullablePosition(projection, 'x', point.cx);
+    const cy = projectNullablePosition(projection, 'y', point.cy);
+    return {
+      ...point,
+      cx,
+      cy,
+      x: point.x == null || point.cx == null || cx == null ? point.x : point.x + (cx - point.cx),
+      y: point.y == null || point.cy == null || cy == null ? point.y : point.y + (cy - point.cy),
+      tooltipPosition: {
+        x: projectPosition(projection, 'x', point.tooltipPosition.x),
+        y: projectPosition(projection, 'y', point.tooltipPosition.y),
+      },
+    };
+  });
+
 function SymbolsWithAnimation({
   previousPointsRef,
   props,
@@ -901,6 +929,19 @@ function SymbolsWithAnimation({
 
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks();
   const layout = useCartesianChartLayout();
+  const zoomProjection = useZoomProjection(props.xAxisId, props.yAxisId);
+  const zoomAware = useZoomAwareAnimation(points, props, zoomProjection, projectScatterPoints);
+  /*
+   * No shortcut for the default interpolator: it moves the symbol centers but keeps `x` and `y` of the
+   * target, while the projection moves `x` and `y` by how far their center moves, so the two only agree
+   * when interpolating in pixels.
+   */
+  const zoomAwareInterpolate = useZoomAwareInterpolator(
+    animationInterpolateFn,
+    undefined,
+    zoomProjection,
+    projectScatterPoints,
+  );
 
   if (layout == null) return null;
 
@@ -913,9 +954,9 @@ function SymbolsWithAnimation({
       unthemedColors={props.unthemedColors}
     >
       <AnimatedItems
-        animationInput={props}
+        animationInput={zoomAware.animationInput}
         animationIdPrefix="recharts-scatter-"
-        items={points}
+        items={zoomAware.geometry}
         previousItemsRef={previousPointsRef}
         isAnimationActive={isAnimationActive}
         animationBegin={animationBegin}
@@ -923,14 +964,14 @@ function SymbolsWithAnimation({
         animationEasing={animationEasing}
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
-        animationInterpolateFn={animationInterpolateFn}
+        animationInterpolateFn={zoomAwareInterpolate}
         animationMatchBy={props.animationMatchBy}
         layout={layout}
       >
         {(stepData, animationElapsedTime, isEntrance) => (
           <Layer>
             <ScatterSymbols
-              points={stepData}
+              points={zoomAware.toZoomed(stepData, animationElapsedTime)}
               allOtherScatterProps={props}
               showLabels={!isAnimating}
               animationElapsedTime={animationElapsedTime}
