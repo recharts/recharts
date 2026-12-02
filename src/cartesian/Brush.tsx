@@ -274,6 +274,7 @@ function getAriaLabel(
 function TravellerLayer({
   otherProps,
   travellerX,
+  valueIndex,
   id,
   onMouseEnter,
   onMouseLeave,
@@ -285,6 +286,10 @@ function TravellerLayer({
 }: {
   id: BrushTravellerId;
   travellerX: number;
+  /**
+   * Index of the data point this traveller sits on.
+   */
+  valueIndex: number;
   otherProps: BrushWithStateProps;
   onMouseEnter: (e: MouseOrTouchEvent) => void;
   onMouseLeave: (e: MouseOrTouchEvent) => void;
@@ -334,7 +339,10 @@ function TravellerLayer({
       tabIndex={0}
       role="slider"
       aria-label={ariaLabelBrush}
-      aria-valuenow={travellerX}
+      aria-valuemin={0}
+      aria-valuemax={data.length - 1}
+      aria-valuenow={valueIndex}
+      aria-valuetext={getAriaLabelText(data, valueIndex, dataKey)}
       className="recharts-brush-traveller"
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
@@ -1045,6 +1053,8 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
     const layerClass = clsx('recharts-brush', className);
     const style = generatePrefixStyle('userSelect', 'none');
     const calculatedY = y + (dy ?? 0);
+    // The travellers can be dragged past each other, so the left one holds startIndex whatever its id.
+    const isStartTravellerLeft = startX <= endX;
 
     return (
       <Layer
@@ -1074,6 +1084,7 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
         />
         <TravellerLayer
           travellerX={startX}
+          valueIndex={isStartTravellerLeft ? startIndex : endIndex}
           id="startX"
           otherProps={{ ...this.props, y: calculatedY }}
           onMouseEnter={this.handleEnterSlideOrTraveller}
@@ -1090,6 +1101,7 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
         />
         <TravellerLayer
           travellerX={endX}
+          valueIndex={isStartTravellerLeft ? endIndex : startIndex}
           id="endX"
           otherProps={{ ...this.props, y: calculatedY }}
           onMouseEnter={this.handleEnterSlideOrTraveller}
