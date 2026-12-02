@@ -13,7 +13,7 @@ export default function QuickStartExample() {
       <Tooltip />
       <Line type="monotone" dataKey="x" dot={false} isAnimationActive={false} />
       <Line type="monotone" dataKey="y" dot={false} isAnimationActive={false} />
-      {/* Wheel to zoom, drag to pan, Shift + drag to zoom into a region, double-click to reset. */}
+      {/* Wheel, touch and keyboard gestures, all on by default. Configure them with props. */}
       <ZoomAndPan />
       <RechartsDevtools />
     </LineChart>

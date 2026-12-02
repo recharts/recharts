@@ -7,6 +7,9 @@ import ControlledSyncExample from './ControlledSyncExample.tsx';
 import controlledSyncExampleSource from './ControlledSyncExample.tsx?raw';
 import CustomControlsExample from './CustomControlsExample.tsx';
 import customControlsExampleSource from './CustomControlsExample.tsx?raw';
+import ConfiguredExample, { configuredExampleDefaultState } from './ConfiguredExample.tsx';
+import configuredExampleSource from './ConfiguredExample.tsx?raw';
+import configuredExampleLevers from './ConfiguredExampleLevers.tsx';
 
 /**
  * Guide for the experimental cartesian zoom and pan.
@@ -18,19 +21,20 @@ export function ZoomAndPanGuide() {
     <article>
       <h1>Zoom &amp; Pan</h1>
       <p>
-        <strong>Experimental.</strong> Everything on this page is marked <code>@experimental</code>: names and behavior
-        may change in any release, without a major version.
+        Zoom & pan feature is <strong>experimental</strong>: names and behavior may change in any release, without a
+        major version.
       </p>
       <p>
         Recharts can zoom and pan cartesian charts (<LinkToApi>LineChart</LinkToApi>, <LinkToApi>AreaChart</LinkToApi>,{' '}
         <LinkToApi>BarChart</LinkToApi>, <LinkToApi>ScatterChart</LinkToApi>, <LinkToApi>ComposedChart</LinkToApi>). It
-        is off by default: add <LinkToApi>ZoomAndPan</LinkToApi> to a chart to turn it on.
+        is off by default: add <LinkToApi>ZoomAndPan</LinkToApi> to a chart to turn it on. Every gesture and limit is
+        configurable.
       </p>
 
       <h2>Quick start</h2>
       <p>
-        Wheel over the chart to zoom around the pointer, drag to pan, Shift + drag to zoom into a region, and
-        double-click to reset.
+        Add <LinkToApi>ZoomAndPan</LinkToApi> to a chart and it responds to mouse, touch and keyboard. The gestures
+        below are defaults: each one can be switched off or tuned with props. Try them on the chart:
       </p>
       <CodeEditorWithPreview
         Component={QuickStartExample}
@@ -38,26 +42,11 @@ export function ZoomAndPanGuide() {
         stackBlitzTitle="Recharts zoom and pan quick start"
       />
 
-      <h2>The viewport</h2>
-      <p>
-        The zoom is described by a <strong>viewport</strong>: the visible window of each axis, as fractions of the axis
-        from <code>0</code> to <code>1</code>.
-      </p>
-      <pre>{`type AxisWindow = { start: number; end: number };
-type ZoomViewport = { x?: AxisWindow; y?: AxisWindow };
-
-// not zoomed
-{ x: { start: 0, end: 1 }, y: { start: 0, end: 1 } }
-
-// the last third of the x axis; y is not zoomed
-{ x: { start: 0.66, end: 1 } }`}</pre>
-      <p>
-        Fractions, rather than pixels or data values, stay correct when the chart resizes, and work the same for
-        numerical, time and categorical axes. A fraction can show two and a half categories, and pan smoothly between
-        them.
-      </p>
-
       <h2>Gestures</h2>
+      <p>
+        The table lists each input, what it does by default, and the props that control it. None of this behavior is
+        fixed: every gesture can be changed or switched off.
+      </p>
       <table className={styles.table}>
         <thead>
           <tr>
@@ -144,16 +133,38 @@ type ZoomViewport = { x?: AxisWindow; y?: AxisWindow };
           </tr>
         </tbody>
       </table>
+
+      <h2>Configuration</h2>
+      <p>All gestures are configurable.</p>
       <p>
-        Every gesture is on by default; switch one off with its prop, for example{' '}
-        <code>&lt;ZoomAndPan wheel=&#123;false&#125; /&gt;</code>. <code>axis</code> limits all gestures to one
-        dimension, and <code>minZoom</code> / <code>maxZoom</code> limit how far they zoom:
+        Use the Controls panel in the example to change these props without editing the code. Switch gestures on and
+        off, change the axis, and tune the zoom limits and speeds:
       </p>
-      <pre>{`<ZoomAndPan axis="x" minZoom={1} maxZoom={20} touch={false} />`}</pre>
+      <CodeEditorWithPreview
+        Component={ConfiguredExample}
+        sourceCode={configuredExampleSource}
+        defaultControlsState={configuredExampleDefaultState}
+        levers={configuredExampleLevers}
+        stackBlitzTitle="Recharts zoom and pan configuration"
+        defaultTool="controls"
+      />
+      <p>
+        The panel describes each gesture and tuning prop as you change it, and starts from the defaults so they are
+        visible there. The few props it does not expose are <code>wheelPanStep</code>, the fraction of the visible
+        window panned per unit of <code>Shift</code> + wheel delta (default <code>0.0015</code>);{' '}
+        <code>onTouchSelect</code>, called with the selected viewport when <code>touchDoubleTapDrag</code> is{' '}
+        <code>{`'select'`}</code>; and <code>selectionClassName</code> and <code>selectionStyle</code>, which style the
+        drag selection rectangle.
+      </p>
+
+      <p>
+        The <code>viewport</code>, <code>initialZoom</code> and <code>onZoomChange</code> props control the viewport
+        itself; they are covered in Controlled and uncontrolled below.
+      </p>
 
       <h2>Controlled and uncontrolled</h2>
       <p>
-        Without props, the chart keeps its own viewport. <code>initialZoom</code> sets where it starts, and{' '}
+        By default, the chart keeps its own viewport (uncontrolled). <code>initialZoom</code> sets where it starts, and{' '}
         <code>onZoomChange</code> reports every change. To control it, pass <code>viewport</code> and update it from{' '}
         <code>onZoomChange</code>:
       </p>
@@ -184,6 +195,25 @@ type ZoomViewport = { x?: AxisWindow; y?: AxisWindow };
       <p>
         For controls outside the chart, keep the viewport in your own state and pass it to a controlled{' '}
         <code>&lt;ZoomAndPan /&gt;</code>, as in the synced charts above.
+      </p>
+
+      <h2>The viewport</h2>
+      <p>
+        The zoom is described by a <strong>viewport</strong>: the visible window of each axis, as fractions of the axis
+        from <code>0</code> to <code>1</code>.
+      </p>
+      <pre>{`type AxisWindow = { start: number; end: number };
+type ZoomViewport = { x?: AxisWindow; y?: AxisWindow };
+
+// not zoomed
+{ x: { start: 0, end: 1 }, y: { start: 0, end: 1 } }
+
+// the last third of the x axis; y is not zoomed
+{ x: { start: 0.66, end: 1 } }`}</pre>
+      <p>
+        Fractions, rather than pixels or data values, stay correct when the chart resizes, and work the same for
+        numerical, time and categorical axes. A fraction can show two and a half categories, and pan smoothly between
+        them.
       </p>
 
       <h2>How it renders</h2>
