@@ -1,32 +1,32 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1055897,
+    "totalSize": 1055963,
     "totalSizeLabel": "1.01 MB",
     "moduleCount": 397,
-    "generatedAt": "2026-12-02T15:19:56.788Z",
+    "generatedAt": "2026-12-02T15:36:40.300Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1791717,
+        "bytes": 1792148,
         "humanReadableSize": "1.71 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1058856,
+        "bytes": 1058922,
         "humanReadableSize": "1.01 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 336023,
-        "humanReadableSize": "328.15 KB",
+        "bytes": 336018,
+        "humanReadableSize": "328.14 KB",
         "reductionFromBaselinePercent": 68.27
       },
       {
         "stage": "minified+gzip",
-        "bytes": 110887,
+        "bytes": 110889,
         "humanReadableSize": "108.29 KB",
         "reductionFromBaselinePercent": 89.53
       }
@@ -34,17 +34,17 @@
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1055897,
+      "value": 1055963,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 648099,
+          "value": 648165,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 205809,
+              "value": 205875,
               "children": [
                 {
                   "name": "selectors",
@@ -298,7 +298,7 @@
                 {
                   "name": "touchEventsMiddleware.ts",
                   "fullPath": "src/state/touchEventsMiddleware.ts",
-                  "value": 5630
+                  "value": 5696
                 },
                 {
                   "name": "mouseEventsMiddleware.ts",
@@ -2705,32 +2705,32 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1055897,
+    "totalSize": 1055963,
     "totalSizeLabel": "1.01 MB",
     "moduleCount": 397,
-    "generatedAt": "2026-12-02T15:19:54.192Z",
+    "generatedAt": "2026-12-02T15:36:42.486Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1791717,
+        "bytes": 1792148,
         "humanReadableSize": "1.71 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1058856,
+        "bytes": 1058922,
         "humanReadableSize": "1.01 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 336023,
-        "humanReadableSize": "328.15 KB",
+        "bytes": 336018,
+        "humanReadableSize": "328.14 KB",
         "reductionFromBaselinePercent": 68.27
       },
       {
         "stage": "minified+gzip",
-        "bytes": 110887,
+        "bytes": 110889,
         "humanReadableSize": "108.29 KB",
         "reductionFromBaselinePercent": 89.53
       }
@@ -2738,17 +2738,17 @@
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1055897,
+      "value": 1055963,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 648099,
+          "value": 648165,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 205809,
+              "value": 205875,
               "children": [
                 {
                   "name": "selectors",
@@ -3002,7 +3002,7 @@
                 {
                   "name": "touchEventsMiddleware.ts",
                   "fullPath": "src/state/touchEventsMiddleware.ts",
-                  "value": 5630
+                  "value": 5696
                 },
                 {
                   "name": "mouseEventsMiddleware.ts",
