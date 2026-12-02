@@ -27,12 +27,14 @@ export const selectIsZoomed = (state: RechartsRootState): boolean =>
 export const selectIsZoomSupported = (state: RechartsRootState): boolean => isZoomSupported(state.options.chartName);
 
 /**
- * The chart-level zoom limits registered by the chart's zoom setup (`<ZoomAndPan />` / the `zoom`
- * prop), or `null` when none registered. Window editors (Brush zoom mode, Minimap) fall back to
- * these when they get no explicit `minZoom`/`maxZoom` props.
+ * The chart-level zoom limits, from the chart's `zoomLimits` prop. Every zoom interaction obeys
+ * them.
  */
 export const selectSharedZoomLimits = (state: RechartsRootState) => state.zoomSettings.limits;
 
+/**
+ * Which dimensions of the viewport may change, from the chart's `zoomAxis` prop.
+ */
 export const selectSharedZoomAxis = (state: RechartsRootState) => state.zoomSettings.axis;
 
 /**

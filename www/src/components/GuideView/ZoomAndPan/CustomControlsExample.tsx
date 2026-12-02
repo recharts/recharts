@@ -11,7 +11,7 @@ const chartStyle = { width: '100%', maxWidth: 700, height: 370 };
 
 /*
  * useZoom works inside the chart. This component renders its buttons as SVG, so they sit in the
- * chart's bottom margin; for HTML controls outside the chart, use a controlled ZoomAndPan instead.
+ * chart's bottom margin; for HTML controls outside the chart, use the zoomViewport chart prop instead.
  */
 function ZoomButtons() {
   const { viewport, isZoomed, zoomIn, zoomOut, reset } = useZoom();

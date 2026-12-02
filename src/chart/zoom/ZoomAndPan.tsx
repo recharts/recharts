@@ -2,12 +2,11 @@ import * as React from 'react';
 import { CSSProperties, useMemo } from 'react';
 import { useIsPanorama } from '../../context/PanoramaContext';
 import { useAppSelector } from '../../state/hooks';
-import { selectIsZoomSupported } from '../../state/selectors/zoomSelectors';
+import { selectIsZoomSupported, selectSharedZoomAxis } from '../../state/selectors/zoomSelectors';
 import { ZoomAxis } from '../../state/zoomSlice';
-import { DEFAULT_ZOOM_LIMITS } from '../../util/zoom/zoomActions';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
 import { viewportToWindow, ZoomViewport } from '../../util/zoom/ZoomOptions';
-import { ZoomGestureInstaller, ZoomSelection } from './ZoomGestureApi';
+import { intersectZoomAxes, ZoomGestureInstaller, ZoomSelection } from './ZoomGestureApi';
 import { useZoomGesture } from './useZoomApi';
 import { installWheelGesture, WheelGestureConfig } from './wheelGesture';
 import { DragRegion, installPointerGesture, PointerGestureConfig } from './pointerGesture';
@@ -15,22 +14,20 @@ import { DoubleClickGestureConfig, installDoubleClickGesture } from './doubleCli
 import { KeyboardGestureConfig, useKeyboardGesture } from './keyboardGesture';
 import { installTouchGesture, TouchGestureConfig } from './touchGesture';
 import { SelectionOverlay } from './SelectionOverlay';
-import { ZoomStateSync } from './ZoomStateSync';
 
 /**
- * Props for {@link ZoomAndPan}: which gestures are on, how they behave, the zoom limits, and the
- * viewport state.
+ * Props for {@link ZoomAndPan}: which gestures are on and how they behave. The zoom limits and the
+ * viewport state are chart props.
  *
  * @experimental
  * @public
  */
 export type ZoomAndPanProps = {
-  /** Which dimensions can be zoomed and panned. @defaultValue 'xy' */
+  /**
+   * Which dimensions these gestures zoom and pan. The chart's `zoomAxis` prop restricts them
+   * further. @defaultValue 'xy'
+   */
   axis?: ZoomAxis;
-  /** Furthest zoom-out: `1` cannot zoom out past the full data. @defaultValue 1 */
-  minZoom?: number;
-  /** Deepest zoom-in: `25` shows a 25th of the data. @defaultValue 25 */
-  maxZoom?: number;
   /** Wheel or trackpad over the plot zooms around the pointer; Shift + wheel pans. @defaultValue true */
   wheel?: boolean;
   /** Zoom factor per wheel notch and per keyboard zoom step. `1.15` zooms in by 15%. @defaultValue 1.15 */
@@ -81,18 +78,6 @@ export type ZoomAndPanProps = {
   onTouchSelect?: (selection: ZoomViewport) => void;
   /** Finger spread (px) before a pinch starts zooming, so small two-finger moves stay a pure pan. @defaultValue 12 */
   pinchThreshold?: number;
-  /**
-   * Controlled viewport. The chart shows exactly this window, and you update it from
-   * `onZoomChange`. A dimension left out is shown un-zoomed.
-   */
-  viewport?: ZoomViewport;
-  /** Initial viewport of an uncontrolled chart, applied once on mount. Ignored when `viewport` is set. */
-  initialZoom?: ZoomViewport;
-  /**
-   * Called when the viewport changes, with both dimensions. In controlled mode it receives each
-   * proposed viewport; applying `viewport` itself does not call it.
-   */
-  onZoomChange?: (viewport: Required<ZoomViewport>) => void;
   /** Class added to the drag selection rectangle, next to the stable `recharts-zoom-selection` class. */
   selectionClassName?: string;
   /** Inline style of the drag selection rectangle. It wins over the theme. */
@@ -104,8 +89,6 @@ export type ZoomAndPanProps = {
  */
 export const zoomAndPanDefaultProps = {
   axis: 'xy',
-  minZoom: DEFAULT_ZOOM_LIMITS.minZoom,
-  maxZoom: DEFAULT_ZOOM_LIMITS.maxZoom,
   wheel: true,
   wheelStep: 1.15,
   wheelPanStep: 0.0015,
@@ -167,9 +150,10 @@ function selectionToViewport(selection: ZoomSelection): ZoomViewport {
  * wheel zoom, drag to pan, Shift + drag to zoom into a region, double-click reset, keyboard and
  * touch gestures. Switch gestures off or tune them with props.
  *
- * The viewport can be uncontrolled (optionally with `initialZoom`), or controlled with `viewport`
- * and `onZoomChange`. `useZoom` and `useZoomState` read and change the same viewport
- * from your own controls.
+ * This component only adds the gestures. The viewport and the limits belong to the chart: set them
+ * with the chart props `zoomViewport`, `defaultZoomViewport`, `onZoomViewportChange`, `zoomLimits`
+ * and `zoomAxis`. `useZoom` and `useZoomState` read and change the same viewport from your own
+ * controls.
  *
  * Polar charts, `FunnelChart`, `Sankey`, `SunburstChart` and `Treemap` cannot be zoomed yet: there
  * this component does nothing, and input such as the mouse wheel is left to the page.
@@ -181,8 +165,11 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
   const props = resolveDefaultProps(outsideProps, zoomAndPanDefaultProps);
   const isPanorama = useIsPanorama();
   const isZoomSupported = useAppSelector(selectIsZoomSupported);
+  const chartAxis = useAppSelector(selectSharedZoomAxis) ?? 'xy';
+  const gestureAxis = intersectZoomAxes(props.axis, chartAxis);
+  // With nothing in common there is no gesture to install; `axis` is then unused.
+  const axis = gestureAxis ?? props.axis;
   const {
-    axis,
     axisInteractions,
     wheelStep,
     wheelPanStep,
@@ -230,20 +217,12 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
     [axis, axisInteractions, pan, touchDrag, doubleClickReset, touchDoubleTapDrag, onTouchSelect, pinchThreshold],
   );
 
-  if (isPanorama || !isZoomSupported) {
+  if (isPanorama || !isZoomSupported || gestureAxis == null) {
     return null;
   }
 
   return (
     <>
-      <ZoomStateSync
-        axis={axis}
-        minZoom={props.minZoom}
-        maxZoom={props.maxZoom}
-        viewport={props.viewport}
-        initialZoom={props.initialZoom}
-        onZoomChange={props.onZoomChange}
-      />
       {props.wheel && <Gesture installer={installWheelGesture} config={wheel} />}
       {props.pan && <Gesture installer={installPointerGesture} config={dragPan} />}
       {props.dragToZoom && (

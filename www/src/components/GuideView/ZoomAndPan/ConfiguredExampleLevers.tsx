@@ -5,16 +5,16 @@ import { type ZoomConfigControls } from './ConfiguredExample.tsx';
 
 const configuredExampleLevers = [
   createSelectLever<ZoomConfigControls, ZoomAxis>({
-    key: 'axis',
-    label: 'axis',
+    key: 'zoomAxis',
+    label: 'zoomAxis (chart)',
     options: [
       { value: 'xy', label: 'xy (both axes, default)' },
       { value: 'x', label: 'x only' },
       { value: 'y', label: 'y only' },
     ],
-    description: 'Which dimensions gestures change',
-    getValue: state => state.axis,
-    onChange: (axis, state) => ({ ...state, axis }),
+    description: 'Chart prop: which dimensions of the viewport can change',
+    getValue: state => state.zoomAxis,
+    onChange: (zoomAxis, state) => ({ ...state, zoomAxis }),
   }),
   createCheckboxLever<ZoomConfigControls>({
     key: 'wheel',
@@ -109,7 +109,7 @@ const configuredExampleLevers = [
   }),
   createRangeLever<ZoomConfigControls>({
     key: 'minZoom',
-    label: 'minZoom',
+    label: 'zoomLimits.minZoom (chart)',
     min: 1,
     max: 10,
     step: 1,
@@ -125,7 +125,7 @@ const configuredExampleLevers = [
   }),
   createRangeLever<ZoomConfigControls>({
     key: 'maxZoom',
-    label: 'maxZoom',
+    label: 'zoomLimits.maxZoom (chart)',
     min: 1,
     max: 50,
     step: 1,

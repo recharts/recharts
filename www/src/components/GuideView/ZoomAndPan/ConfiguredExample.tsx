@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis, ZoomAndPan, ZoomAxis } from 'recharts';
 import { generateMockData, RechartsDevtools } from '@recharts/devtools';
 
@@ -5,7 +6,7 @@ const data = generateMockData(60, 7);
 const chartStyle = { width: '100%', maxWidth: 700, maxHeight: '70vh', aspectRatio: 1.618 };
 
 export type ZoomConfigControls = {
-  axis: ZoomAxis;
+  zoomAxis: ZoomAxis;
   wheel: boolean;
   pan: boolean;
   dragToZoom: boolean;
@@ -24,10 +25,10 @@ export type ZoomConfigControls = {
 
 /**
  * The values used before the reader changes anything in the controls.
- * They match the defaults of ZoomAndPan.
+ * They match the defaults of ZoomAndPan and of the chart zoom props.
  */
 export const configuredExampleDefaultState: ZoomConfigControls = {
-  axis: 'xy',
+  zoomAxis: 'xy',
   wheel: true,
   pan: true,
   dragToZoom: true,
@@ -45,20 +46,22 @@ export const configuredExampleDefaultState: ZoomConfigControls = {
 };
 
 /**
- * The same chart as the quick start, with every prop wired to the controls panel.
+ * The same chart as the quick start, with its zoom props wired to the controls panel: the axis and
+ * the limits belong to the chart, everything else to ZoomAndPan.
  */
 export default function ConfiguredExample(props: Partial<ZoomConfigControls>) {
-  const controls = { ...configuredExampleDefaultState, ...props };
+  const { zoomAxis, minZoom, maxZoom, ...gestures } = { ...configuredExampleDefaultState, ...props };
+  const zoomLimits = useMemo(() => ({ minZoom, maxZoom }), [minZoom, maxZoom]);
 
   return (
-    <LineChart style={chartStyle} responsive data={data}>
+    <LineChart style={chartStyle} responsive data={data} zoomAxis={zoomAxis} zoomLimits={zoomLimits}>
       <CartesianGrid strokeDasharray="3 3" />
       <XAxis dataKey="label" />
       <YAxis />
       <Tooltip />
       <Line type="monotone" dataKey="x" dot={false} isAnimationActive={false} />
       <Line type="monotone" dataKey="y" dot={false} isAnimationActive={false} />
-      <ZoomAndPan {...controls} />
+      <ZoomAndPan {...gestures} />
       <RechartsDevtools />
     </LineChart>
   );

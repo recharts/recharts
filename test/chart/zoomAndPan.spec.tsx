@@ -4,6 +4,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { Line, LineChart, XAxis, YAxis, ZoomAndPan } from '../../src';
 import type { ZoomAndPanProps } from '../../src';
 import { assertNotNull } from '../helper/assertNotNull';
+import { splitZoomProps, ZoomChartProps } from '../helper/splitZoomProps';
 
 const data = Array.from({ length: 20 }, (_, i) => ({ name: `#${i}`, uv: 1000 + i * 50 }));
 
@@ -13,13 +14,14 @@ function flushRaf(): void {
   });
 }
 
-function renderChart(zoomProps: ZoomAndPanProps = {}) {
+function renderChart(zoomProps: ZoomChartProps & ZoomAndPanProps = {}) {
+  const { chartProps, gestureProps } = splitZoomProps(zoomProps);
   const utils = render(
-    <LineChart width={400} height={300} data={data}>
+    <LineChart width={400} height={300} data={data} {...chartProps}>
       <XAxis dataKey="name" />
       <YAxis />
       <Line dataKey="uv" isAnimationActive={false} />
-      <ZoomAndPan {...zoomProps} />
+      <ZoomAndPan {...gestureProps} />
     </LineChart>,
   );
   const wrapper = utils.container.querySelector('.recharts-wrapper');
@@ -29,101 +31,101 @@ function renderChart(zoomProps: ZoomAndPanProps = {}) {
 
 describe('<ZoomAndPan />', () => {
   it('turns on wheel zoom out of the box', async () => {
-    const onZoomChange = vi.fn();
-    const { wrapper } = renderChart({ onZoomChange });
+    const onZoomViewportChange = vi.fn();
+    const { wrapper } = renderChart({ onZoomViewportChange });
     fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 150 });
-    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
-    const last = onZoomChange.mock.lastCall?.[0];
+    await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalled());
+    const last = onZoomViewportChange.mock.lastCall?.[0];
     assertNotNull(last);
     expect(last.x.end - last.x.start).toBeLessThan(1);
   });
 
   it('honours the axis prop (x only)', async () => {
-    const onZoomChange = vi.fn();
-    const { wrapper } = renderChart({ axis: 'x', onZoomChange });
+    const onZoomViewportChange = vi.fn();
+    const { wrapper } = renderChart({ axis: 'x', onZoomViewportChange });
     fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 150 });
-    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
-    const last = onZoomChange.mock.lastCall?.[0];
+    await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalled());
+    const last = onZoomViewportChange.mock.lastCall?.[0];
     assertNotNull(last);
     expect(last.x.end - last.x.start).toBeLessThan(1);
     expect(last.y).toEqual({ start: 0, end: 1 });
   });
 
   it('does not zoom on wheel when wheel is disabled', () => {
-    const onZoomChange = vi.fn();
-    const { wrapper } = renderChart({ wheel: false, onZoomChange });
+    const onZoomViewportChange = vi.fn();
+    const { wrapper } = renderChart({ wheel: false, onZoomViewportChange });
     fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 150 });
     flushRaf();
-    expect(onZoomChange).not.toHaveBeenCalled();
+    expect(onZoomViewportChange).not.toHaveBeenCalled();
   });
 
   it('keeps one-finger touch drag for tooltip/cursor by default', async () => {
-    const onZoomChange = vi.fn();
-    const { wrapper } = renderChart({ initialZoom: { x: { start: 0.25, end: 0.75 } }, onZoomChange });
-    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
-    onZoomChange.mockClear();
+    const onZoomViewportChange = vi.fn();
+    const { wrapper } = renderChart({ defaultZoomViewport: { x: { start: 0.25, end: 0.75 } }, onZoomViewportChange });
+    await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalled());
+    onZoomViewportChange.mockClear();
 
     fireEvent.touchStart(wrapper, { touches: [{ clientX: 200, clientY: 150 }] });
     fireEvent.touchMove(wrapper, { touches: [{ clientX: 240, clientY: 150 }] });
     fireEvent.touchEnd(wrapper, { touches: [] });
     flushRaf();
 
-    expect(onZoomChange).not.toHaveBeenCalled();
+    expect(onZoomViewportChange).not.toHaveBeenCalled();
   });
 
   it('can use one-finger touch drag to pan', async () => {
-    const onZoomChange = vi.fn();
+    const onZoomViewportChange = vi.fn();
     const { wrapper } = renderChart({
-      initialZoom: { x: { start: 0.25, end: 0.75 } },
+      defaultZoomViewport: { x: { start: 0.25, end: 0.75 } },
       touchDrag: 'pan',
-      onZoomChange,
+      onZoomViewportChange,
     });
-    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
-    onZoomChange.mockClear();
+    await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalled());
+    onZoomViewportChange.mockClear();
 
     fireEvent.touchStart(wrapper, { touches: [{ clientX: 200, clientY: 150 }] });
     fireEvent.touchMove(wrapper, { touches: [{ clientX: 240, clientY: 150 }] });
     fireEvent.touchEnd(wrapper, { touches: [] });
 
-    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
+    await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalled());
   });
 });
 
 describe('zoom limits', () => {
   it('minZoom > 1 applies on mount: the chart starts at the most zoomed-out allowed view', async () => {
-    const onZoomChange = vi.fn();
-    renderChart({ minZoom: 2, onZoomChange });
-    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
-    const last = onZoomChange.mock.lastCall?.[0];
+    const onZoomViewportChange = vi.fn();
+    renderChart({ zoomLimits: { minZoom: 2 }, onZoomViewportChange });
+    await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalled());
+    const last = onZoomViewportChange.mock.lastCall?.[0];
     assertNotNull(last);
     expect(last.x.end - last.x.start).toBeCloseTo(0.5, 5);
     expect(last.y.end - last.y.start).toBeCloseTo(0.5, 5);
   });
 
-  it('minZoom > 1 clamps initialZoom and keeps double-click reset at the allowed floor', async () => {
-    const onZoomChange = vi.fn();
+  it('minZoom > 1 clamps defaultZoomViewport and keeps double-click reset at the allowed floor', async () => {
+    const onZoomViewportChange = vi.fn();
     const { wrapper } = renderChart({
-      minZoom: 2,
+      zoomLimits: { minZoom: 2 },
       // Wider than 1/minZoom: must be clamped on mount.
-      initialZoom: { x: { start: 0.1, end: 0.9 } },
-      onZoomChange,
+      defaultZoomViewport: { x: { start: 0.1, end: 0.9 } },
+      onZoomViewportChange,
     });
-    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
-    const mounted = onZoomChange.mock.lastCall?.[0];
+    await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalled());
+    const mounted = onZoomViewportChange.mock.lastCall?.[0];
     assertNotNull(mounted);
     expect(mounted.x.end - mounted.x.start).toBeCloseTo(0.5, 5);
 
     // Zoom further in, then reset: it must land back on the floor (width 1/minZoom), not full view.
     fireEvent.wheel(wrapper, { deltaY: -240, clientX: 200, clientY: 150 });
     await waitFor(() => {
-      const zoomed = onZoomChange.mock.lastCall?.[0];
+      const zoomed = onZoomViewportChange.mock.lastCall?.[0];
       assertNotNull(zoomed);
       expect(zoomed.x.end - zoomed.x.start).toBeLessThan(0.5);
     });
-    onZoomChange.mockClear();
+    onZoomViewportChange.mockClear();
     fireEvent.doubleClick(wrapper, { clientX: 200, clientY: 150 });
-    await waitFor(() => expect(onZoomChange).toHaveBeenCalled());
-    const reset = onZoomChange.mock.lastCall?.[0];
+    await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalled());
+    const reset = onZoomViewportChange.mock.lastCall?.[0];
     assertNotNull(reset);
     expect(reset.x.end - reset.x.start).toBeCloseTo(0.5, 5);
   });

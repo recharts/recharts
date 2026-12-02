@@ -1,6 +1,6 @@
 import { ZoomState } from '../../state/zoomSlice';
 import { AxisViewport, clampRatio, clampViewport, getViewportWidth, panViewport } from './viewport';
-import { ZoomLimits } from './zoomActions';
+import { ResolvedZoomLimits } from './zoomActions';
 
 export type ViewportWindowArea = {
   x: number;
@@ -139,7 +139,7 @@ export function resizeZoomStateRect(
   handle: ViewportWindowHandle,
   pointerX: number,
   pointerY: number,
-  limits?: ZoomLimits,
+  limits?: ResolvedZoomLimits,
 ): ZoomState {
   const rect = zoomStateToRect(zoom, area, flipped);
   let left = rect.x;

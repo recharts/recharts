@@ -29,7 +29,7 @@ describe('zoom selectors', () => {
     const store = createRechartsStore();
     const limits = { minZoom: 2, maxZoom: 10 };
 
-    expect(selectSharedZoomLimits(store.getState())).toBeNull();
+    expect(selectSharedZoomLimits(store.getState())).toEqual({ minZoom: 1, maxZoom: 25 });
 
     store.dispatch(setZoomLimits(limits));
 
@@ -39,7 +39,7 @@ describe('zoom selectors', () => {
   it('selectSharedZoomAxis returns the chart-level zoom axis', () => {
     const store = createRechartsStore();
 
-    expect(selectSharedZoomAxis(store.getState())).toBeNull();
+    expect(selectSharedZoomAxis(store.getState())).toBe('xy');
 
     store.dispatch(setZoomAxis('x'));
 

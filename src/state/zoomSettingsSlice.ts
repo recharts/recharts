@@ -1,18 +1,18 @@
 import { createSlice, PayloadAction, Reducer } from '@reduxjs/toolkit';
-import { ZoomLimits } from '../util/zoom/zoomActions';
+import { DEFAULT_ZOOM_LIMITS, ResolvedZoomLimits } from '../util/zoom/zoomActions';
 import { ZoomAxis } from './zoomSlice';
 
 /**
  * Chart-level zoom configuration shared across zoom consumers.
  *
  * The geometric state (the viewport itself) lives in the `zoom` slice; this one holds the
- * configuration registered by the chart's zoom setup (`<ZoomAndPan />` or the `zoom` prop), so
- * window editors that come with their own defaults - Brush zoom mode, Minimap - can fall back to
- * the chart-wide `minZoom`/`maxZoom` instead of silently using different limits.
+ * configuration that gestures and the zoom hooks read. `limits` and `axis` come from the chart
+ * props `zoomLimits` and `zoomAxis`; charts without those props keep the defaults.
  */
 export type ZoomSettingsState = {
-  limits: ZoomLimits | null;
-  axis: ZoomAxis | null;
+  limits: ResolvedZoomLimits;
+  /** Which dimensions of the viewport may change. */
+  axis: ZoomAxis;
   /**
    * The `aria-keyshortcuts` value describing the shortcuts of the installed keyboard zoom
    * gesture (see `getKeyboardGestureKeyShortcuts`), or `null` when that gesture is not installed.
@@ -22,8 +22,8 @@ export type ZoomSettingsState = {
 };
 
 const initialState: ZoomSettingsState = {
-  limits: null,
-  axis: null,
+  limits: DEFAULT_ZOOM_LIMITS,
+  axis: 'xy',
   keyboardShortcuts: null,
 };
 
@@ -31,14 +31,14 @@ const zoomSettingsSlice = createSlice({
   name: 'zoomSettings',
   initialState,
   reducers: {
-    setZoomLimits(state: ZoomSettingsState, action: PayloadAction<ZoomLimits | null>) {
+    setZoomLimits(state: ZoomSettingsState, action: PayloadAction<ResolvedZoomLimits>) {
       const next = action.payload;
-      if (state.limits?.minZoom === next?.minZoom && state.limits?.maxZoom === next?.maxZoom) {
+      if (state.limits.minZoom === next.minZoom && state.limits.maxZoom === next.maxZoom) {
         return;
       }
       state.limits = next;
     },
-    setZoomAxis(state: ZoomSettingsState, action: PayloadAction<ZoomAxis | null>) {
+    setZoomAxis(state: ZoomSettingsState, action: PayloadAction<ZoomAxis>) {
       state.axis = action.payload;
     },
     setKeyboardShortcuts(state: ZoomSettingsState, action: PayloadAction<string | null>) {

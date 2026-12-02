@@ -1,21 +1,26 @@
+import * as React from 'react';
 import { useLayoutEffect, useRef } from 'react';
 import { useAppDispatch, useAppSelector, useAppStateReader } from '../../state/hooks';
-import { selectZoom } from '../../state/selectors/zoomSelectors';
+import { selectIsZoomSupported, selectZoom } from '../../state/selectors/zoomSelectors';
 import { setZoom, ZoomAxis, ZoomState } from '../../state/zoomSlice';
 import { setZoomAxis, setZoomLimits } from '../../state/zoomSettingsSlice';
 import { useIsPanorama } from '../../context/PanoramaContext';
 import { FULL_VIEWPORT, viewportsEqual } from '../../util/zoom/viewport';
-import { clampDimensionToLimits, resetDimensionWithLimits } from '../../util/zoom/zoomActions';
+import {
+  clampDimensionToLimits,
+  DEFAULT_ZOOM_LIMITS,
+  resetDimensionWithLimits,
+  ZoomLimits,
+} from '../../util/zoom/zoomActions';
 import { ZoomViewport, zoomStateFromViewport, zoomStateToViewport } from '../../util/zoom/ZoomOptions';
 import { axisIncludes } from './ZoomGestureApi';
 
 export type ZoomStateSyncProps = {
-  axis: ZoomAxis;
-  minZoom: number;
-  maxZoom: number;
-  viewport?: ZoomViewport;
-  initialZoom?: ZoomViewport;
-  onZoomChange?: (viewport: Required<ZoomViewport>) => void;
+  zoomViewport: ZoomViewport | undefined;
+  defaultZoomViewport: ZoomViewport | undefined;
+  onZoomViewportChange: ((viewport: Required<ZoomViewport>) => void) | undefined;
+  zoomLimits: ZoomLimits;
+  zoomAxis: ZoomAxis;
 };
 
 function zoomStatesEqual(a: ZoomState, b: ZoomState): boolean {
@@ -23,64 +28,61 @@ function zoomStatesEqual(a: ZoomState, b: ZoomState): boolean {
 }
 
 /**
- * Headless bridge between the public zoom props (`viewport`, `initialZoom`, `onZoomChange`) and the
- * internal zoom slice. Renders nothing. Mounted on the main chart only (never the brush panorama).
+ * Headless bridge between the chart's zoom props and the internal zoom slices. Renders nothing.
  *
- * - `initialZoom`: applied once on mount (ignored when `viewport` is controlled).
- * - `viewport` (controlled): reasserted into the store whenever prop and store diverge; gestures
+ * - `zoomLimits`, `zoomAxis`: registered for the gestures and the zoom hooks to read.
+ * - `defaultZoomViewport`: applied once on mount (ignored when `zoomViewport` is controlled).
+ * - `zoomViewport` (controlled): reasserted into the store whenever prop and store diverge; gestures
  *   may propose changes through the store, but a parent that rejects them keeps the rendered
  *   viewport authoritative.
- * - `onZoomChange`: reports uncontrolled changes or controlled proposals, with both dimensions in
- *   `[0, 1]` form; controlled prop applications and rollbacks stay silent.
+ * - `onZoomViewportChange`: reports uncontrolled changes or controlled proposals, with both
+ *   dimensions in `[0, 1]` form; controlled prop applications and rollbacks stay silent.
  *
  * Uses layout effects (like the axis reporters) so cross-chart sync, scrollbars, minimap, etc. that
  * follow a controlled viewport resolve in the same commit - before paint - with no one-frame lag.
+ *
+ * The effects depend on the numbers inside `zoomLimits`, and compare viewports by value, so object
+ * literals written inline in JSX do not re-run or loop anything.
  */
-export function ZoomStateSync(options: ZoomStateSyncProps): null {
-  const { viewport, initialZoom, onZoomChange } = options;
+function MainChartZoomStateSync(props: ZoomStateSyncProps): null {
+  const { zoomViewport: viewport, defaultZoomViewport, onZoomViewportChange, zoomAxis: axis } = props;
+  const minZoom = props.zoomLimits.minZoom ?? DEFAULT_ZOOM_LIMITS.minZoom;
+  const maxZoom = props.zoomLimits.maxZoom ?? DEFAULT_ZOOM_LIMITS.maxZoom;
   const dispatch = useAppDispatch();
   const readState = useAppStateReader();
   const zoom = useAppSelector(selectZoom);
-  const isPanorama = useIsPanorama();
-  const limits = { minZoom: options.minZoom, maxZoom: options.maxZoom };
+  const limits = { minZoom, maxZoom };
 
   // 0. Register the chart-wide limits and axis, which the gestures and the useZoom hooks read.
   useLayoutEffect(() => {
-    if (isPanorama) {
-      return undefined;
-    }
-    dispatch(setZoomLimits({ minZoom: options.minZoom, maxZoom: options.maxZoom }));
-    dispatch(setZoomAxis(options.axis));
-    return () => {
-      dispatch(setZoomLimits(null));
-      dispatch(setZoomAxis(null));
-    };
-  }, [dispatch, isPanorama, options.axis, options.minZoom, options.maxZoom]);
+    dispatch(setZoomLimits({ minZoom, maxZoom }));
+    dispatch(setZoomAxis(axis));
+  }, [dispatch, axis, minZoom, maxZoom]);
 
   // 1. Initial (uncontrolled) viewport, applied once.
   const didApplyInitial = useRef(false);
   useLayoutEffect(() => {
-    if (isPanorama || didApplyInitial.current) {
+    if (didApplyInitial.current) {
       return;
     }
     didApplyInitial.current = true;
-    if (initialZoom != null && viewport == null) {
+    if (defaultZoomViewport != null && viewport == null) {
       // Initial values obey the same limits as gestures, per zoom-enabled dimension.
-      const initial = zoomStateFromViewport(initialZoom);
+      const initial = zoomStateFromViewport(defaultZoomViewport);
       dispatch(
         setZoom({
-          x: axisIncludes(options.axis, 'x') ? clampDimensionToLimits(initial.x, limits) : initial.x,
-          y: axisIncludes(options.axis, 'y') ? clampDimensionToLimits(initial.y, limits) : initial.y,
+          x: axisIncludes(axis, 'x') ? clampDimensionToLimits(initial.x, limits) : initial.x,
+          y: axisIncludes(axis, 'y') ? clampDimensionToLimits(initial.y, limits) : initial.y,
         }),
       );
-    } else if (viewport == null && options.minZoom > 1) {
+    } else if (viewport == null && minZoom > 1) {
       // minZoom > 1 means the full view is not allowed: an un-zoomed mount starts at the most
       // zoomed-out viewport the limits permit.
       const floor = resetDimensionWithLimits(limits);
       dispatch(
         setZoom({
-          x: axisIncludes(options.axis, 'x') ? floor : FULL_VIEWPORT,
-          y: axisIncludes(options.axis, 'y') ? floor : FULL_VIEWPORT,
+          x: axisIncludes(axis, 'x') ? floor : FULL_VIEWPORT,
+          y: axisIncludes(axis, 'y') ? floor : FULL_VIEWPORT,
         }),
       );
     }
@@ -93,49 +95,44 @@ export function ZoomStateSync(options: ZoomStateSyncProps): null {
    * parent stops controlling it: a controlled window may sit outside the limits, and stays as the
    * parent passed it only while it is controlled.
    */
-  const lastSyncRef = useRef({
-    axis: options.axis,
-    minZoom: options.minZoom,
-    maxZoom: options.maxZoom,
-    controlled: viewport != null,
-  });
+  const lastSyncRef = useRef({ axis, minZoom, maxZoom, controlled: viewport != null });
   useLayoutEffect(() => {
     const last = lastSyncRef.current;
     const controlled = viewport != null;
-    const settingsChanged =
-      last.axis !== options.axis || last.minZoom !== options.minZoom || last.maxZoom !== options.maxZoom;
+    const settingsChanged = last.axis !== axis || last.minZoom !== minZoom || last.maxZoom !== maxZoom;
     const leftControlledMode = last.controlled && !controlled;
-    lastSyncRef.current = { axis: options.axis, minZoom: options.minZoom, maxZoom: options.maxZoom, controlled };
+    lastSyncRef.current = { axis, minZoom, maxZoom, controlled };
     const state = readState();
-    if (isPanorama || controlled || state == null || (!settingsChanged && !leftControlledMode)) {
+    if (controlled || state == null || (!settingsChanged && !leftControlledMode)) {
       return;
     }
     const current = selectZoom(state);
-    const nextLimits = { minZoom: options.minZoom, maxZoom: options.maxZoom };
+    const nextLimits = { minZoom, maxZoom };
     const next = {
-      x: axisIncludes(options.axis, 'x') ? clampDimensionToLimits(current.x, nextLimits) : current.x,
-      y: axisIncludes(options.axis, 'y') ? clampDimensionToLimits(current.y, nextLimits) : current.y,
+      x: axisIncludes(axis, 'x') ? clampDimensionToLimits(current.x, nextLimits) : current.x,
+      y: axisIncludes(axis, 'y') ? clampDimensionToLimits(current.y, nextLimits) : current.y,
     };
     if (!zoomStatesEqual(current, next)) {
       dispatch(setZoom(next));
     }
-  }, [dispatch, readState, isPanorama, viewport, options.axis, options.minZoom, options.maxZoom]);
+  }, [dispatch, readState, viewport, axis, minZoom, maxZoom]);
 
   /*
    * 2. Synchronise controlled state and notify changes through one state machine.
    *
    * In controlled mode, a store update that differs from the prop is a proposal. Notify that
    * proposal once, then restore the controlled value. The restoring dispatch and later prop-driven
-   * updates are implementation details and must not emit onZoomChange themselves.
+   * updates are implementation details and must not emit onZoomViewportChange themselves.
    *
-   * Keeping this in one effect also handles a parent accepting synchronously from onZoomChange: the
-   * prop update becomes the new controlled target, while the short-lived rollback stays silent.
+   * Keeping this in one effect also handles a parent accepting synchronously from
+   * onZoomViewportChange: the prop update becomes the new controlled target, while the short-lived
+   * rollback stays silent.
    */
   const controlledTargetRef = useRef<ZoomState | undefined>(undefined);
   const lastProposalRef = useRef<ZoomState | undefined>(undefined);
   const lastUncontrolledNotificationRef = useRef<ZoomState | undefined>(zoom);
   useLayoutEffect(() => {
-    if (isPanorama || zoom == null) {
+    if (zoom == null) {
       return;
     }
 
@@ -143,9 +140,9 @@ export function ZoomStateSync(options: ZoomStateSyncProps): null {
       controlledTargetRef.current = undefined;
       lastProposalRef.current = undefined;
       const lastNotification = lastUncontrolledNotificationRef.current;
-      if (onZoomChange != null && (lastNotification == null || !zoomStatesEqual(lastNotification, zoom))) {
+      if (onZoomViewportChange != null && (lastNotification == null || !zoomStatesEqual(lastNotification, zoom))) {
         lastUncontrolledNotificationRef.current = zoom;
-        onZoomChange(zoomStateToViewport(zoom));
+        onZoomViewportChange(zoomStateToViewport(zoom));
       }
       return;
     }
@@ -171,12 +168,23 @@ export function ZoomStateSync(options: ZoomStateSyncProps): null {
     }
 
     const lastProposal = lastProposalRef.current;
-    if (onZoomChange != null && (lastProposal == null || !zoomStatesEqual(lastProposal, zoom))) {
+    if (onZoomViewportChange != null && (lastProposal == null || !zoomStatesEqual(lastProposal, zoom))) {
       lastProposalRef.current = zoom;
-      onZoomChange(zoomStateToViewport(zoom));
+      onZoomViewportChange(zoomStateToViewport(zoom));
     }
     dispatch(setZoom(target));
-  }, [viewport, zoom, isPanorama, onZoomChange, dispatch]);
+  }, [viewport, zoom, onZoomViewportChange, dispatch]);
 
   return null;
+}
+
+/**
+ * Syncs the chart's zoom props into its store. It mounts nothing on charts that cannot be zoomed,
+ * where the viewport stays full, and on the Brush panorama, which shares the main chart's store and
+ * is never zoomed by its own props.
+ */
+export function ZoomStateSync(props: ZoomStateSyncProps) {
+  const isPanorama = useIsPanorama();
+  const isZoomSupported = useAppSelector(selectIsZoomSupported);
+  return isPanorama || !isZoomSupported ? null : <MainChartZoomStateSync {...props} />;
 }
