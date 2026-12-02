@@ -1782,7 +1782,7 @@ describe('<Pie />', () => {
       await user.tab();
       expect(firstSlice).toHaveFocus();
       expect(indicator()).toHaveAttribute('d', firstSlice.getAttribute('d'));
-      expect(firstSlice).toHaveStyle({ outline: 'none' });
+      expect(firstSlice).toHaveStyle({ outlineStyle: 'none' });
 
       await user.tab();
       expect(secondSlice).toHaveFocus();
@@ -1900,7 +1900,7 @@ describe('<Pie />', () => {
 
       const indicator = container.querySelector('.recharts-pie-focus-indicator');
       assertNotNull(indicator);
-      expect(slice).toHaveStyle({ outline: 'none' });
+      expect(slice).toHaveStyle({ outlineStyle: 'none' });
       expect(window.getComputedStyle(indicator).transform).toBe('translateX(10px)');
 
       const styleElement = container.querySelector('[data-testid="moving-slice-style"]');
@@ -1922,7 +1922,7 @@ describe('<Pie />', () => {
       });
 
       expect(window.getComputedStyle(indicator).transform).toBe('translateX(40px)');
-      expect(slice).toHaveStyle({ outline: 'none' });
+      expect(slice).toHaveStyle({ outlineStyle: 'none' });
     });
 
     test('the focus indicator follows a transform transition that is already running on focus', async () => {
@@ -1966,7 +1966,7 @@ describe('<Pie />', () => {
       await user.tab();
       const indicator = container.querySelector('.recharts-pie-focus-indicator');
       assertNotNull(indicator);
-      expect(slice).toHaveStyle({ outline: 'none' });
+      expect(slice).toHaveStyle({ outlineStyle: 'none' });
       expect(window.getComputedStyle(indicator).transform).toBe('translateX(5px)');
 
       const styleElement = container.querySelector('[data-testid="live-slice-style"]');
@@ -1988,7 +1988,7 @@ describe('<Pie />', () => {
       });
 
       expect(window.getComputedStyle(indicator).transform).toBe('translateX(25px)');
-      expect(slice).toHaveStyle({ outline: 'none' });
+      expect(slice).toHaveStyle({ outlineStyle: 'none' });
     });
 
     test('the focus indicator follows a transform-origin transition', async () => {
