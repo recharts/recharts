@@ -7,6 +7,7 @@ import {
   isPolarCoordinate,
   LayoutType,
   PolarCoordinate,
+  RechartsScaleType,
   TooltipEventType,
   WithFillObject,
 } from '../util/types';
@@ -22,6 +23,7 @@ import { useTooltipAxisBandSize } from '../context/useTooltipAxis';
 import { useChartName } from '../state/selectors/selectors';
 import { useAppSelector } from '../state/hooks';
 import { selectIsZoomed } from '../state/selectors/zoomSelectors';
+import { selectTooltipAxisRealScaleType } from '../state/selectors/tooltipSelectors';
 import { useClipPathId } from '../container/ClipPathProvider';
 import { TooltipIndex, TooltipPayload } from '../state/tooltipSlice';
 import { svgPropertiesNoEventsFromUnknown } from '../util/svgPropertiesNoEvents';
@@ -52,6 +54,11 @@ export type CursorConnectedProps = CursorProps & {
   layout: LayoutType;
   offset: ChartOffsetInternal;
   chartName: string;
+  /**
+   * Scale type of the axis that the tooltip follows.
+   * A band scale divides the axis into categories, and the cursor then highlights the whole hovered band.
+   */
+  tooltipAxisScaleType: RechartsScaleType | undefined;
 };
 
 const defaultLegacyCursorThemeProps: ColorStyles2D = {
@@ -75,8 +82,18 @@ function RenderCursor({
 }
 
 export function CursorInternal(props: CursorConnectedProps) {
-  const { coordinate, payload, index, offset, tooltipAxisBandSize, layout, cursor, tooltipEventType, chartName } =
-    props;
+  const {
+    coordinate,
+    payload,
+    index,
+    offset,
+    tooltipAxisBandSize,
+    tooltipAxisScaleType,
+    layout,
+    cursor,
+    tooltipEventType,
+    chartName,
+  } = props;
   const cursorPropsFromDefinition = svgPropertiesNoEventsFromUnknown(cursor) ?? {};
   const activeTheme = useRechartsTheme();
   const cursorThemeProps = useBackwardsCompatibleTheme(
@@ -117,7 +134,7 @@ export function CursorInternal(props: CursorConnectedProps) {
     restProps = activeCoordinate;
     cursorComp = Cross;
     preferredZIndex = DefaultZIndexes.cursorLine;
-  } else if (chartName === 'BarChart') {
+  } else if (tooltipAxisScaleType === 'band' && (layout === 'horizontal' || layout === 'vertical')) {
     restProps = getCursorRectangle(layout, activeCoordinate, offset, tooltipAxisBandSize);
     cursorComp = Rectangle;
     preferredZIndex = DefaultZIndexes.cursorRectangle;
@@ -176,6 +193,7 @@ export function Cursor(props: CursorProps) {
   const offset = useOffsetInternal();
   const layout = useChartLayout();
   const chartName = useChartName();
+  const tooltipAxisScaleType = useAppSelector(selectTooltipAxisRealScaleType);
 
   if (tooltipAxisBandSize == null || offset == null || layout == null || chartName == null) {
     return null;
@@ -188,6 +206,7 @@ export function Cursor(props: CursorProps) {
       layout={layout}
       tooltipAxisBandSize={tooltipAxisBandSize}
       chartName={chartName}
+      tooltipAxisScaleType={tooltipAxisScaleType}
     />
   );
 }
