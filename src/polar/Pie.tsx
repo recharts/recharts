@@ -1093,9 +1093,12 @@ export function computePieSectors({
   // natural angle falls below the minAngle threshold. Otherwise, minAngle
   // unnecessarily shifts all segments even when none need the boost.
   // See: https://github.com/recharts/recharts/issues/6814
+  // The minimums must also fit next to the padding, otherwise the remaining angle goes negative
+  // and the larger sectors would be drawn backwards.
   const needsMinAngleAdjustment =
     minAngle > 0 &&
     sum > 0 &&
+    notZeroItemCount * minAngle <= absDeltaAngle - totalPaddingAngle &&
     displayedData.some(entry => {
       const val = getValueByDataKey(entry, dataKey, 0);
       const percent = (isNumber(val) ? val : 0) / sum;

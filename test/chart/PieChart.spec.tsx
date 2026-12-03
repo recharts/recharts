@@ -132,6 +132,33 @@ describe('<PieChart />', () => {
     ]);
   });
 
+  test('minAngle is not applied when the minimums do not fit next to the padding', () => {
+    // data [10, 90] with paddingAngle=170 → 360 - 2 * 170 = 20° left for the sectors,
+    // which can't hold two 30° minimums. The sectors keep their natural 2° and 18° instead of running backwards.
+    const { container } = rechartsTestRender(
+      <PieChart width={800} height={400}>
+        <Pie
+          dataKey="value"
+          isAnimationActive={false}
+          data={[
+            { name: 'A', value: 10 },
+            { name: 'B', value: 90 },
+          ]}
+          cx={200}
+          cy={200}
+          outerRadius={80}
+          paddingAngle={170}
+          minAngle={30}
+        />
+      </PieChart>,
+    );
+
+    expectPieSectorAngles(container, [
+      { startAngle: 0, endAngle: 2 },
+      { startAngle: 172, endAngle: 190 },
+    ]);
+  });
+
   describe('missing values with a function dataKey', () => {
     type Datum = { name: string; value?: number };
     const sparseData: Array<Datum> = [{ name: 'A', value: 1 }, { name: 'Missing' }, { name: 'B', value: 1 }];
