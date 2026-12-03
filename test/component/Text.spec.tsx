@@ -135,6 +135,20 @@ describe('<Text />', () => {
     expect(tspan).toHaveAttribute('dy', '0.25em');
   });
 
+  test.each([20, '20px'])('centers a single line vertically when lineHeight is %s', lineHeight => {
+    const { container } = render(
+      <Surface width={300} height={300}>
+        <Text x={10} y={10} verticalAnchor="middle" lineHeight={lineHeight}>
+          hello
+        </Text>
+      </Surface>,
+    );
+
+    const tspan = container.querySelector('tspan');
+    assertNotNull(tspan);
+    expect(tspan).toHaveAttribute('dy', '0.355em');
+  });
+
   describe('textPath interactions', () => {
     const pathData = 'M0,0 A10,10,0,1,0,20,0';
 
