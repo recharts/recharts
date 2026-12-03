@@ -3,6 +3,7 @@ import {
   installKeyboardGesture,
   getKeyboardGestureKeyShortcuts,
   KeyboardGestureConfig,
+  ZoomKeyboardShortcuts,
 } from '../../../src/chart/zoom/keyboardGesture';
 import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi } from './zoomGestureTestHelpers';
 
@@ -30,6 +31,28 @@ describe('getKeyboardGestureKeyShortcuts', () => {
     const shortcuts = getKeyboardGestureKeyShortcuts('x').split(' ');
     expect(shortcuts).not.toContain('+');
     expect(shortcuts).toContain('Plus');
+  });
+
+  it('lists configured shortcuts in place of the defaults of their action', () => {
+    expect(getKeyboardGestureKeyShortcuts('x', { zoomIn: ['Alt+Plus'], panLeft: ['ArrowLeft', 'a'] })).toBe(
+      'Alt+Plus - _ 0 ArrowLeft a Shift+ArrowRight',
+    );
+  });
+
+  it('leaves out an action configured with no shortcuts', () => {
+    expect(getKeyboardGestureKeyShortcuts('y', { reset: [] })).toBe('Plus = - _ Shift+ArrowUp Shift+ArrowDown');
+  });
+
+  it('leaves out the pan shortcuts of a dimension that is not configured', () => {
+    expect(getKeyboardGestureKeyShortcuts('x', { panUp: ['w'], panDown: ['s'] })).toBe(
+      'Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight',
+    );
+  });
+
+  it.each(['', 'Hyper+Plus', 'Alt+', '+'])('leaves out the malformed shortcut %j', shortcut => {
+    expect(getKeyboardGestureKeyShortcuts('x', { zoomIn: [shortcut, 'Alt+Plus'] })).toBe(
+      'Alt+Plus - _ 0 Shift+ArrowLeft Shift+ArrowRight',
+    );
   });
 });
 
@@ -153,6 +176,102 @@ describe('installKeyboardGesture', () => {
 
       expect(api.panBy).not.toHaveBeenCalled();
       expect(event.defaultPrevented).toBe(false);
+    });
+  });
+
+  describe('configured shortcuts', () => {
+    it('zooms in on a configured shortcut that needs Alt', () => {
+      install({ shortcuts: { zoomIn: ['Alt+Plus'] } });
+      const event = press('+', { altKey: true });
+
+      expect(api.zoomBy).toHaveBeenCalledWith('x', STEP, 0.5);
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('replaces the default shortcuts of the configured action only', () => {
+      install({ shortcuts: { zoomIn: ['Alt+Plus'] } });
+      const plus = press('+');
+      expect(api.zoomBy).not.toHaveBeenCalled();
+      expect(plus.defaultPrevented).toBe(false);
+
+      press('-');
+      expect(api.zoomBy).toHaveBeenCalledWith('x', 1 / STEP, 0.5);
+    });
+
+    it.each([{}, { altKey: true, ctrlKey: true }, { metaKey: true }])(
+      'needs exactly the modifiers the shortcut names (%o)',
+      modifiers => {
+        install({ shortcuts: { zoomIn: ['Alt+Plus'] } });
+        press('+', modifiers);
+
+        expect(api.zoomBy).not.toHaveBeenCalled();
+      },
+    );
+
+    it('takes Control and Meta when a shortcut names them', () => {
+      install({ shortcuts: { reset: ['Control+Meta+r'] } });
+      press('r', { ctrlKey: true, metaKey: true });
+
+      expect(api.reset).toHaveBeenCalledWith('xy');
+    });
+
+    it('ignores Shift on a character shortcut that does not name it', () => {
+      install();
+      press('+', { shiftKey: true });
+
+      expect(api.zoomBy).toHaveBeenCalledWith('x', STEP, 0.5);
+    });
+
+    it('needs Shift when a character shortcut names it', () => {
+      install({ shortcuts: { zoomIn: ['Shift+Z'] } });
+      press('Z');
+      expect(api.zoomBy).not.toHaveBeenCalled();
+
+      press('Z', { shiftKey: true });
+      expect(api.zoomBy).toHaveBeenCalledWith('x', STEP, 0.5);
+    });
+
+    it('pans on a plain arrow when a shortcut takes it, but not on Shift + that arrow', () => {
+      install({ shortcuts: { panLeft: ['ArrowLeft'] } });
+      press('ArrowLeft', { shiftKey: true });
+      expect(api.panBy).not.toHaveBeenCalled();
+
+      const event = press('ArrowLeft');
+      expect(api.panBy).toHaveBeenCalledWith('x', -PAN_STEP);
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('reads Space as the space bar', () => {
+      install({ shortcuts: { reset: ['Space'] } });
+      press(' ');
+
+      expect(api.reset).toHaveBeenCalledWith('xy');
+    });
+
+    it('turns an action off with an empty list', () => {
+      install({ shortcuts: { reset: [] } });
+      const event = press('0');
+
+      expect(api.reset).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('never matches a malformed shortcut', () => {
+      install({ shortcuts: { zoomIn: ['Hyper+Plus', '+'] } });
+      press('+');
+
+      expect(api.zoomBy).not.toHaveBeenCalled();
+    });
+
+    it('reads the shortcuts again on every key press', () => {
+      let shortcuts: ZoomKeyboardShortcuts = { reset: ['r'] };
+      uninstall = installKeyboardGesture(api, () => ({ ...defaultConfig, shortcuts }));
+      shortcuts = { reset: ['x'] };
+      press('r');
+      expect(api.reset).not.toHaveBeenCalled();
+
+      press('x');
+      expect(api.reset).toHaveBeenCalledWith('xy');
     });
   });
 
