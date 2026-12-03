@@ -137,7 +137,7 @@ describe('<ZoomAndPan /> drag gestures', () => {
 describe('<ZoomAndPan /> keyboard focus', () => {
   it('lets a user tab to the chart and zoom with the accessibility layer off', async () => {
     const user = userEventSetup();
-    const { container, state, rerender } = renderChart({ axis: 'x', wheelStep: 2 }, { accessibilityLayer: false });
+    const { container, state, rerender } = renderChart({ axis: 'x', zoomFactor: 2 }, { accessibilityLayer: false });
     const surface = container.querySelector('svg.recharts-surface');
     assertNotNull(surface);
 
@@ -232,7 +232,7 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
 
 describe('<ZoomAndPan /> and the chart zoomAxis', () => {
   it('zooms only the dimensions of both its axis and the chart zoomAxis', () => {
-    const { wrapper, state } = renderChart({ zoomAxis: 'x', wheelStep: 2 });
+    const { wrapper, state } = renderChart({ zoomAxis: 'x', zoomFactor: 2 });
     fireEvent.wheel(wrapper, { deltaY: -100, clientX: 230, clientY: 135 });
 
     expect(state()?.zoom.x).not.toEqual({ startRatio: 0, endRatio: 1 });

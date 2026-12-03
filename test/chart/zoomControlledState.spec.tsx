@@ -153,6 +153,22 @@ describe('zoom chart props without <ZoomAndPan />', () => {
     expect(onZoomViewportChange).toHaveBeenLastCalledWith({ x: { start: 0.3, end: 0.7 }, y: { start: 0, end: 1 } });
   });
 
+  it('combines partial changes from one handler into a single proposal', async () => {
+    const zoomViewport = { x: { start: 0.2, end: 0.8 } };
+    const onZoomViewportChange = vi.fn();
+    render(<HeadlessChart zoomViewport={zoomViewport} onZoomViewportChange={onZoomViewportChange} />);
+    await waitFor(() => expect(zoomApi.viewport.x).toEqual(zoomViewport.x));
+
+    act(() => {
+      zoomApi.setViewport({ x: { start: 0.3, end: 0.7 } });
+      zoomApi.setViewport({ y: { start: 0.1, end: 0.9 } });
+    });
+
+    await waitFor(() => expect(zoomApi.viewport.x).toEqual(zoomViewport.x));
+    expect(onZoomViewportChange).toHaveBeenCalledTimes(1);
+    expect(onZoomViewportChange).toHaveBeenLastCalledWith({ x: { start: 0.3, end: 0.7 }, y: { start: 0.1, end: 0.9 } });
+  });
+
   it('applies defaultZoomViewport once, inside zoomLimits', async () => {
     const { rerender } = render(
       <HeadlessChart zoomLimits={{ maxZoom: 2 }} defaultZoomViewport={{ x: { start: 0.2, end: 0.3 } }} />,

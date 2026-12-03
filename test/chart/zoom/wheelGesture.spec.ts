@@ -8,7 +8,7 @@ const WHEEL_PAN_STEP = 0.0015;
 const defaultConfig: WheelGestureConfig = {
   axis: 'xy',
   regions: ['plot', 'xAxis', 'yAxis', 'xScrollbar', 'yScrollbar'],
-  step: WHEEL_STEP,
+  zoomFactor: WHEEL_STEP,
   panStep: WHEEL_PAN_STEP,
 };
 

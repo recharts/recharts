@@ -18,7 +18,7 @@ export type ZoomConfigControls = {
   touchDoubleTapDrag: 'zoom' | 'select';
   minZoom: number;
   maxZoom: number;
-  wheelStep: number;
+  zoomFactor: number;
   panStep: number;
   pinchThreshold: number;
 };
@@ -40,7 +40,7 @@ export const configuredExampleDefaultState: ZoomConfigControls = {
   touchDoubleTapDrag: 'zoom',
   minZoom: 1,
   maxZoom: 25,
-  wheelStep: 1.15,
+  zoomFactor: 1.15,
   panStep: 0.1,
   pinchThreshold: 12,
 };

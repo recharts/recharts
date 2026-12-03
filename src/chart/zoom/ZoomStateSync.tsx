@@ -53,7 +53,7 @@ function MainChartZoomStateSync(props: ZoomStateSyncProps): null {
   const zoom = useAppSelector(selectZoom);
   const limits = { minZoom, maxZoom };
 
-  // 0. Register the chart-wide limits and axis, which the gestures and the useZoom hooks read.
+  // 0. Register the chart-wide limits and axis, which the gestures and `useZoom` read.
   useLayoutEffect(() => {
     dispatch(setZoomLimits({ minZoom, maxZoom }));
     dispatch(setZoomAxis(axis));

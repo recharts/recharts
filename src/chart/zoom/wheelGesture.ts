@@ -9,7 +9,7 @@ export type WheelGestureConfig = {
   /** Where the wheel is handled. Elsewhere the page scrolls as usual. */
   regions: ReadonlyArray<WheelRegion>;
   /** Zoom factor per wheel notch; `1.15` zooms in by 15%. Must be greater than 1. */
-  step: number;
+  zoomFactor: number;
   /** Fraction of the visible window panned per unit of wheel delta. */
   panStep: number;
 };
@@ -46,7 +46,7 @@ function wheelAction(region: WheelRegion, shift: boolean, ctrl: boolean): WheelA
  */
 export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (api, getConfig) => {
   const onWheel = (event: WheelEvent) => {
-    const { axis, regions, step, panStep } = getConfig();
+    const { axis, regions, zoomFactor, panStep } = getConfig();
     const region = api.pointerRegion(event.clientX, event.clientY, event.target);
     if (region === 'outside' || !regions.includes(region)) {
       return;
@@ -71,7 +71,7 @@ export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (ap
     // the zoom direction and the pan amount.
     const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
     if ('zoom' in action) {
-      const factor = delta < 0 ? step : 1 / step;
+      const factor = delta < 0 ? zoomFactor : 1 / zoomFactor;
       action.zoom.filter(dimension => axisIncludes(axis, dimension)).forEach(d => api.zoomBy(d, factor, fractions[d]));
     } else {
       api.panBy(action.pan, delta * panStep);

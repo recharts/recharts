@@ -18,7 +18,7 @@ const data = [
   { name: 'D', value: 40 },
 ];
 
-const config: KeyboardGestureConfig = { axis: 'x', step: 2, panStep: 0.5 };
+const config: KeyboardGestureConfig = { axis: 'x', zoomFactor: 2, panStep: 0.5 };
 
 function KeyboardGesture({
   gestureConfig,
@@ -128,7 +128,7 @@ describe('keyboard gesture in a chart', () => {
     it('does not register shortcuts when there is no chart element to install on', () => {
       const store = createRechartsStore();
       function OrphanGesture(): null {
-        useKeyboardGesture({ axis: 'x', step: 2, panStep: 0.5 });
+        useKeyboardGesture({ axis: 'x', zoomFactor: 2, panStep: 0.5 });
         return null;
       }
 
@@ -193,7 +193,7 @@ describe('keyboard tooltip while zoomed', () => {
   });
 
   // a zoom of 5 around the middle shows 0.4 to 0.6 of the axis, between the points B and C
-  const zoomBetweenPoints: KeyboardGestureConfig = { ...config, step: 5 };
+  const zoomBetweenPoints: KeyboardGestureConfig = { ...config, zoomFactor: 5 };
 
   it('hides when a zoom leaves no point in view', () => {
     const { container, surface, zoom } = renderChart({ gestureConfig: zoomBetweenPoints });

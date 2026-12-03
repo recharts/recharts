@@ -1,5 +1,5 @@
 import { ZoomAxis, ZoomDimension, ZoomState } from '../../state/zoomSlice';
-import { AxisViewport } from '../../util/zoom/viewport';
+import { ViewportRatios } from '../../util/zoom/viewport';
 
 /**
  * A drag-to-zoom selection rectangle, in chart-wrapper pixel coordinates.
@@ -52,9 +52,9 @@ export type ZoomGestureApi = {
    * The viewport that selecting `[from, to]` ({@link plotFractions} values) would zoom one dimension
    * to, respecting the zoom limits. Apply it with {@link setAxisViewport}, or report it.
    */
-  selectionToViewport: (dimension: ZoomDimension, from: number, to: number) => AxisViewport | null;
+  selectionToViewport: (dimension: ZoomDimension, from: number, to: number) => ViewportRatios | null;
   /** Replace the viewport of one dimension. */
-  setAxisViewport: (dimension: ZoomDimension, viewport: AxisViewport) => void;
+  setAxisViewport: (dimension: ZoomDimension, viewport: ViewportRatios) => void;
   /** Reset the given dimensions to the most zoomed-out viewport the limits allow. */
   reset: (axis: ZoomAxis) => void;
   /**

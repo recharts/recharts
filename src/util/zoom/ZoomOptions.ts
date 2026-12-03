@@ -1,14 +1,15 @@
 import { ZoomState } from '../../state/zoomSlice';
-import { AxisViewport, clampViewport, FULL_VIEWPORT } from './viewport';
+import { ViewportRatios, clampViewport, FULL_VIEWPORT } from './viewport';
 
 /**
- * A visible window along a single axis, expressed as fractions in `[0, 1]` of the axis.
- * `{ start: 0, end: 1 }` is the whole axis (not zoomed).
+ * The viewport of a single axis: its visible window, expressed as fractions in `[0, 1]` of the axis.
+ * `{ start: 0, end: 1 }` is the whole axis (not zoomed). `start` and `end` are positions, not zoom
+ * factors: a window of width `0.25` is a zoom factor of `4`.
  *
  * @experimental
  * @public
  */
-export type AxisWindow = { start: number; end: number };
+export type AxisViewport = { start: number; end: number };
 
 /**
  * The zoom viewport: the visible window of each axis. Omitting a dimension means it is not zoomed.
@@ -16,18 +17,18 @@ export type AxisWindow = { start: number; end: number };
  * @experimental
  * @public
  */
-export type ZoomViewport = { x?: AxisWindow; y?: AxisWindow };
+export type ZoomViewport = { x?: AxisViewport; y?: AxisViewport };
 
 /* ---------------------------------------------------------------------------------------------- *
- * Mapping between the public `[0, 1]` window form and the internal AxisViewport / ZoomState.
+ * Mapping between the public AxisViewport / ZoomViewport and the internal ViewportRatios / ZoomState.
  * ---------------------------------------------------------------------------------------------- */
 
-export function windowToViewport(window: AxisWindow): AxisViewport {
-  return clampViewport({ startRatio: window.start, endRatio: window.end });
+export function axisViewportToRatios(viewport: AxisViewport): ViewportRatios {
+  return clampViewport({ startRatio: viewport.start, endRatio: viewport.end });
 }
 
-export function viewportToWindow(viewport: AxisViewport): AxisWindow {
-  return { start: viewport.startRatio, end: viewport.endRatio };
+export function ratiosToAxisViewport(ratios: ViewportRatios): AxisViewport {
+  return { start: ratios.startRatio, end: ratios.endRatio };
 }
 
 /**
@@ -35,11 +36,11 @@ export function viewportToWindow(viewport: AxisViewport): AxisWindow {
  */
 export function zoomStateFromViewport(viewport: ZoomViewport): ZoomState {
   return {
-    x: viewport.x ? windowToViewport(viewport.x) : FULL_VIEWPORT,
-    y: viewport.y ? windowToViewport(viewport.y) : FULL_VIEWPORT,
+    x: viewport.x ? axisViewportToRatios(viewport.x) : FULL_VIEWPORT,
+    y: viewport.y ? axisViewportToRatios(viewport.y) : FULL_VIEWPORT,
   };
 }
 
 export function zoomStateToViewport(state: ZoomState): Required<ZoomViewport> {
-  return { x: viewportToWindow(state.x), y: viewportToWindow(state.y) };
+  return { x: ratiosToAxisViewport(state.x), y: ratiosToAxisViewport(state.y) };
 }

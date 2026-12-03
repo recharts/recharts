@@ -5,7 +5,8 @@ import { useAppSelector } from '../../state/hooks';
 import { selectIsZoomSupported, selectSharedZoomAxis } from '../../state/selectors/zoomSelectors';
 import { ZoomAxis } from '../../state/zoomSlice';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
-import { viewportToWindow, ZoomViewport } from '../../util/zoom/ZoomOptions';
+import { ratiosToAxisViewport, ZoomViewport } from '../../util/zoom/ZoomOptions';
+import { DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
 import { intersectZoomAxes, ZoomGestureInstaller, ZoomSelection } from './ZoomGestureApi';
 import { useZoomGesture } from './useZoomApi';
 import { installWheelGesture, WheelGestureConfig } from './wheelGesture';
@@ -30,8 +31,11 @@ export type ZoomAndPanProps = {
   axis?: ZoomAxis;
   /** Wheel or trackpad over the plot zooms around the pointer; Shift + wheel pans. @defaultValue true */
   wheel?: boolean;
-  /** Zoom factor per wheel notch and per keyboard zoom step. `1.15` zooms in by 15%. @defaultValue 1.15 */
-  wheelStep?: number;
+  /**
+   * The multiplier of one wheel notch and of one keyboard zoom step: `1.15` zooms in by 15%.
+   * It does not change the default of `useZoom().zoomIn()`. @defaultValue 1.15
+   */
+  zoomFactor?: number;
   /** Fraction of the visible window panned per unit of Shift + wheel delta. @defaultValue 0.0015 */
   wheelPanStep?: number;
   /** Drag the plot to pan. @defaultValue true */
@@ -90,7 +94,7 @@ export type ZoomAndPanProps = {
 export const zoomAndPanDefaultProps = {
   axis: 'xy',
   wheel: true,
-  wheelStep: 1.15,
+  zoomFactor: DEFAULT_ZOOM_FACTOR,
   wheelPanStep: 0.0015,
   pan: true,
   axisInteractions: true,
@@ -137,10 +141,10 @@ function dragRegions(axisInteractions: boolean): ReadonlyArray<DragRegion> {
 function selectionToViewport(selection: ZoomSelection): ZoomViewport {
   const viewport: ZoomViewport = {};
   if (selection.x != null) {
-    viewport.x = viewportToWindow(selection.x);
+    viewport.x = ratiosToAxisViewport(selection.x);
   }
   if (selection.y != null) {
-    viewport.y = viewportToWindow(selection.y);
+    viewport.y = ratiosToAxisViewport(selection.y);
   }
   return viewport;
 }
@@ -152,8 +156,7 @@ function selectionToViewport(selection: ZoomSelection): ZoomViewport {
  *
  * This component only adds the gestures. The viewport and the limits belong to the chart: set them
  * with the chart props `zoomViewport`, `defaultZoomViewport`, `onZoomViewportChange`, `zoomLimits`
- * and `zoomAxis`. `useZoom` and `useZoomState` read and change the same viewport from your own
- * controls.
+ * and `zoomAxis`. `useZoom` reads and changes the same viewport from your own controls.
  *
  * Polar charts, `FunnelChart`, `Sankey`, `SunburstChart` and `Treemap` cannot be zoomed yet: there
  * this component does nothing, and input such as the mouse wheel is left to the page.
@@ -171,7 +174,7 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
   const axis = gestureAxis ?? props.axis;
   const {
     axisInteractions,
-    wheelStep,
+    zoomFactor,
     wheelPanStep,
     pan,
     panStep,
@@ -186,10 +189,10 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
     (): WheelGestureConfig => ({
       axis,
       regions: axisInteractions ? ['plot', 'xAxis', 'yAxis'] : ['plot'],
-      step: wheelStep,
+      zoomFactor,
       panStep: wheelPanStep,
     }),
-    [axis, axisInteractions, wheelStep, wheelPanStep],
+    [axis, axisInteractions, zoomFactor, wheelPanStep],
   );
   const dragPan = useMemo(
     (): PointerGestureConfig => ({ axis, regions: dragRegions(axisInteractions), action: 'pan', modifier: 'none' }),
@@ -200,10 +203,7 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
     [axis, pan],
   );
   const doubleClick = useMemo((): DoubleClickGestureConfig => ({ axis }), [axis]);
-  const keyboard = useMemo(
-    (): KeyboardGestureConfig => ({ axis, step: wheelStep, panStep }),
-    [axis, wheelStep, panStep],
-  );
+  const keyboard = useMemo((): KeyboardGestureConfig => ({ axis, zoomFactor, panStep }), [axis, zoomFactor, panStep]);
   const touch = useMemo(
     (): TouchGestureConfig => ({
       axis,

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Line, LineChart, Margin, Tooltip, TooltipProps, XAxis, YAxis } from '../../../src';
 import { useAppDispatch } from '../../../src/state/hooks';
 import { setAxisViewport } from '../../../src/state/zoomSlice';
-import { AxisViewport } from '../../../src/util/zoom/viewport';
+import { ViewportRatios } from '../../../src/util/zoom/viewport';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
 import { expectTooltipPayload, showTooltipOnCoordinate } from '../../component/Tooltip/tooltipTestHelpers';
@@ -16,7 +16,7 @@ const data = [
   { name: 'D', value: 40 },
 ];
 
-type Zoom = (viewport: AxisViewport) => void;
+type Zoom = (viewport: ViewportRatios) => void;
 
 function ZoomControl({ onZoom }: { onZoom: (zoom: Zoom) => void }): null {
   const dispatch = useAppDispatch();
@@ -44,7 +44,7 @@ describe('defaultIndex tooltip while zoomed', () => {
         />
       </LineChart>,
     );
-    return { container, zoom: (viewport: AxisViewport) => zoom(viewport) };
+    return { container, zoom: (viewport: ViewportRatios) => zoom(viewport) };
   }
 
   it('follows its point while the point is in view', () => {

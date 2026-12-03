@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   applyViewportToRange,
-  AxisViewport,
+  ViewportRatios,
   clampRatio,
   clampViewport,
   FULL_VIEWPORT,
@@ -12,7 +12,7 @@ import {
   zoomViewportAround,
 } from '../../../src/util/zoom/viewport';
 
-function expectViewportCloseTo(actual: AxisViewport, expected: AxisViewport) {
+function expectViewportCloseTo(actual: ViewportRatios, expected: ViewportRatios) {
   expect(actual.startRatio).toBeCloseTo(expected.startRatio, 10);
   expect(actual.endRatio).toBeCloseTo(expected.endRatio, 10);
 }
@@ -59,7 +59,7 @@ describe('viewport math', () => {
 
   describe('clampViewport', () => {
     it('leaves a valid viewport untouched', () => {
-      const viewport: AxisViewport = { startRatio: 0.2, endRatio: 0.8 };
+      const viewport: ViewportRatios = { startRatio: 0.2, endRatio: 0.8 };
       expect(clampViewport(viewport)).toEqual(viewport);
     });
 
@@ -132,7 +132,7 @@ describe('viewport math', () => {
     });
 
     it('zooms out by growing the width', () => {
-      const zoomedIn: AxisViewport = { startRatio: 0.25, endRatio: 0.75 };
+      const zoomedIn: ViewportRatios = { startRatio: 0.25, endRatio: 0.75 };
       const result = zoomViewportAround(zoomedIn, 0.5, 0.5);
       expect(getViewportWidth(result)).toBeCloseTo(1);
     });
@@ -148,7 +148,7 @@ describe('viewport math', () => {
     });
 
     it('ignores invalid factors', () => {
-      const viewport: AxisViewport = { startRatio: 0.2, endRatio: 0.8 };
+      const viewport: ViewportRatios = { startRatio: 0.2, endRatio: 0.8 };
       expect(zoomViewportAround(viewport, 0, 0.5)).toBe(viewport);
       expect(zoomViewportAround(viewport, -1, 0.5)).toBe(viewport);
       expect(zoomViewportAround(viewport, Number.POSITIVE_INFINITY, 0.5)).toBe(viewport);

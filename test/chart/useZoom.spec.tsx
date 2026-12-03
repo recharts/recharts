@@ -1,23 +1,17 @@
 import * as React from 'react';
 import { render, act, waitFor } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import { Line, LineChart, XAxis, YAxis, useZoom, useZoomState } from '../../src';
+import { Line, LineChart, XAxis, YAxis, useYAxisScale, useZoom } from '../../src';
 import type { UseZoomResult } from '../../src';
+import { assertNotNull } from '../helper/assertNotNull';
 import { RechartsReduxContext } from '../../src/state/RechartsReduxContext';
 
 const data = Array.from({ length: 20 }, (_, i) => ({ name: `#${i}`, uv: 1000 + i * 50 }));
 
-let api: UseZoomResult,
-  zoomStateTuple: ReturnType<typeof useZoomState>,
-  chartStore: NonNullable<React.ContextType<typeof RechartsReduxContext>>['store'];
+let api: UseZoomResult, chartStore: NonNullable<React.ContextType<typeof RechartsReduxContext>>['store'];
 
 function Capture() {
   api = useZoom();
-  return null;
-}
-
-function CaptureZoomState() {
-  zoomStateTuple = useZoomState();
   const context = React.useContext(RechartsReduxContext);
   if (context == null) {
     throw new Error('Expected a Recharts Redux store');
@@ -118,6 +112,52 @@ describe('useZoom', () => {
   });
 });
 
+describe('zoom steps and pan direction', () => {
+  it('zoomIn and zoomOut default to a factor of 1.15', () => {
+    renderChart();
+    act(() => api.zoomIn());
+    expect(api.viewport.x.end - api.viewport.x.start).toBeCloseTo(1 / 1.15);
+    act(() => api.zoomOut());
+    expect(api.viewport.x.end - api.viewport.x.start).toBeCloseTo(1);
+  });
+
+  it.each<[string, 'horizontal' | 'vertical', boolean, 'up' | 'down']>([
+    ['horizontal layout', 'horizontal', false, 'up'],
+    ['horizontal layout, reversed', 'horizontal', true, 'down'],
+    ['vertical layout', 'vertical', false, 'down'],
+    ['vertical layout, reversed', 'vertical', true, 'up'],
+  ])('pans y towards the end of the domain: %s', (_case, layout, reversed, direction) => {
+    let pixel: number | undefined;
+    function Probe() {
+      pixel = useYAxisScale()?.(1000);
+      return null;
+    }
+    render(
+      <LineChart width={400} height={300} data={data} layout={layout}>
+        {layout === 'horizontal' ? <XAxis dataKey="name" /> : <XAxis type="number" />}
+        {layout === 'horizontal' ? (
+          <YAxis domain={[0, 2000]} reversed={reversed} />
+        ) : (
+          <YAxis type="number" domain={[0, 2000]} reversed={reversed} />
+        )}
+        <Line dataKey="uv" isAnimationActive={false} />
+        <Capture />
+        <Probe />
+      </LineChart>,
+    );
+    act(() => api.setViewport({ y: { start: 0.25, end: 0.75 } }));
+    const before = pixel;
+    assertNotNull(before);
+
+    act(() => api.pan(0, 0.25));
+
+    expect(api.viewport.y.start).toBeCloseTo(0.375);
+    // Moving the viewport towards one screen edge shifts the content towards the opposite one.
+    assertNotNull(pixel);
+    expect(pixel > before ? 'up' : 'down').toBe(direction);
+  });
+});
+
 describe('retained callbacks', () => {
   function chart(maxZoom: number, capture: React.ReactNode) {
     return (
@@ -141,41 +181,27 @@ describe('retained callbacks', () => {
     expect(api.viewport.x.end - api.viewport.x.start).toBeCloseTo(0.2);
   });
 
-  it('useZoomState applies the limits current at call time', () => {
-    const { rerender } = render(chart(25, <CaptureZoomState />));
-    const [, setZoom] = zoomStateTuple;
-    rerender(chart(5, <CaptureZoomState />));
+  it('setViewport applies the limits current at call time', () => {
+    const { rerender } = render(chart(25, <Capture />));
+    const { setViewport } = api;
+    rerender(chart(5, <Capture />));
 
-    act(() => setZoom({ x: { start: 0.45, end: 0.55 } }));
-    expect(zoomStateTuple[0].x.end - zoomStateTuple[0].x.start).toBeCloseTo(0.2);
+    act(() => setViewport({ x: { start: 0.45, end: 0.55 } }));
+    expect(api.viewport.x.end - api.viewport.x.start).toBeCloseTo(0.2);
   });
 });
 
-describe('useZoomState', () => {
-  it('returns a useState-shaped tuple over the shared viewport', async () => {
-    render(
-      <LineChart width={400} height={300} data={data}>
-        <XAxis dataKey="name" />
-        <YAxis />
-        <Line dataKey="uv" isAnimationActive={false} />
-        <CaptureZoomState />
-      </LineChart>,
-    );
-    const [initial, setZoom] = zoomStateTuple;
-    expect(initial).toEqual({ x: { start: 0, end: 1 }, y: { start: 0, end: 1 } });
-    act(() => setZoom({ x: { start: 0.2, end: 0.6 } }));
-    await waitFor(() => expect(zoomStateTuple[0].x).toEqual({ start: 0.2, end: 0.6 }));
+describe('setViewport', () => {
+  it('keeps the window of an omitted axis', () => {
+    renderChart();
+    act(() => api.setViewport({ x: { start: 0.2, end: 0.6 } }));
+    act(() => api.setViewport({ y: { start: 0.3, end: 0.7 } }));
+
+    expect(api.viewport).toEqual({ x: { start: 0.2, end: 0.6 }, y: { start: 0.3, end: 0.7 } });
   });
 
   it('updates both axes in one store notification', () => {
-    render(
-      <LineChart width={400} height={300} data={data}>
-        <XAxis dataKey="name" />
-        <YAxis />
-        <Line dataKey="uv" isAnimationActive={false} />
-        <CaptureZoomState />
-      </LineChart>,
-    );
+    renderChart();
     let zoomNotificationCount = 0;
     let previousZoom = chartStore.getState().zoom;
     const unsubscribe = chartStore.subscribe(() => {
@@ -186,11 +212,11 @@ describe('useZoomState', () => {
       }
     });
 
-    act(() => zoomStateTuple[1]({ x: { start: 0.1, end: 0.5 }, y: { start: 0.3, end: 0.7 } }));
+    act(() => api.setViewport({ x: { start: 0.1, end: 0.5 }, y: { start: 0.3, end: 0.7 } }));
     unsubscribe();
 
     expect(zoomNotificationCount).toBe(1);
-    expect(zoomStateTuple[0]).toEqual({ x: { start: 0.1, end: 0.5 }, y: { start: 0.3, end: 0.7 } });
+    expect(api.viewport).toEqual({ x: { start: 0.1, end: 0.5 }, y: { start: 0.3, end: 0.7 } });
   });
 
   it('merges same-tick partial updates and applies chart-level axis and zoom limits', async () => {
@@ -206,18 +232,18 @@ describe('useZoomState', () => {
         <XAxis dataKey="name" />
         <YAxis />
         <Line dataKey="uv" isAnimationActive={false} />
-        <CaptureZoomState />
+        <Capture />
       </LineChart>,
     );
-    await waitFor(() => expect(zoomStateTuple[0].x.end - zoomStateTuple[0].x.start).toBeCloseTo(0.25, 5));
+    await waitFor(() => expect(api.viewport.x.end - api.viewport.x.start).toBeCloseTo(0.25, 5));
 
     act(() => {
-      zoomStateTuple[1]({ x: { start: 0.1, end: 0.2 } });
-      zoomStateTuple[1]({ y: { start: 0.1, end: 0.2 } });
+      api.setViewport({ x: { start: 0.1, end: 0.2 } });
+      api.setViewport({ y: { start: 0.1, end: 0.2 } });
     });
 
-    await waitFor(() => expect(zoomStateTuple[0].x.end - zoomStateTuple[0].x.start).toBeCloseTo(0.25, 5));
-    expect(zoomStateTuple[0].x.start).toBeCloseTo(0.025, 5);
-    expect(zoomStateTuple[0].y).toEqual({ start: 0.25, end: 0.55 });
+    await waitFor(() => expect(api.viewport.x.end - api.viewport.x.start).toBeCloseTo(0.25, 5));
+    expect(api.viewport.x.start).toBeCloseTo(0.025, 5);
+    expect(api.viewport.y).toEqual({ start: 0.25, end: 0.55 });
   });
 });

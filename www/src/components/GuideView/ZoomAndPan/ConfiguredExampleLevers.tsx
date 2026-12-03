@@ -139,8 +139,8 @@ const configuredExampleLevers = [
     formatValue: value => ` (deepest in: ${value}×)`,
   }),
   createRangeLever<ZoomConfigControls>({
-    key: 'wheelStep',
-    label: 'wheelStep',
+    key: 'zoomFactor',
+    label: 'zoomFactor',
     min: 1.05,
     max: 2,
     step: 0.05,
@@ -149,8 +149,8 @@ const configuredExampleLevers = [
         Zoom factor per wheel notch and keyboard zoom press. <code>1.15</code> zooms in by 15%.
       </>
     ),
-    getValue: state => state.wheelStep,
-    onChange: (wheelStep, state) => ({ ...state, wheelStep }),
+    getValue: state => state.zoomFactor,
+    onChange: (zoomFactor, state) => ({ ...state, zoomFactor }),
     formatValue: value => ` (${Math.round((value - 1) * 100)}% per notch)`,
   }),
   createRangeLever<ZoomConfigControls>({

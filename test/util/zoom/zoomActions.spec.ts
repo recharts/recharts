@@ -8,11 +8,11 @@ import {
   zoomDimension,
   ResolvedZoomLimits,
 } from '../../../src/util/zoom/zoomActions';
-import { AxisViewport, FULL_VIEWPORT, getViewportWidth } from '../../../src/util/zoom/viewport';
+import { ViewportRatios, FULL_VIEWPORT, getViewportWidth } from '../../../src/util/zoom/viewport';
 
 const NO_LIMITS: ResolvedZoomLimits = { minZoom: 1, maxZoom: 1000 };
 
-function expectViewportCloseTo(actual: AxisViewport, expected: AxisViewport) {
+function expectViewportCloseTo(actual: ViewportRatios, expected: ViewportRatios) {
   expect(actual.startRatio).toBeCloseTo(expected.startRatio, 10);
   expect(actual.endRatio).toBeCloseTo(expected.endRatio, 10);
 }
@@ -24,7 +24,7 @@ describe('zoomActions', () => {
     });
 
     it('keeps the focus point fixed when zooming a sub-window', () => {
-      const current: AxisViewport = { startRatio: 0.2, endRatio: 0.6 }; // width 0.4
+      const current: ViewportRatios = { startRatio: 0.2, endRatio: 0.6 }; // width 0.4
       // focus at the left edge of the window (plotFocus 0) should stay put
       const result = zoomDimension(current, 2, 0, NO_LIMITS);
       expect(result.startRatio).toBeCloseTo(0.2);
@@ -83,7 +83,7 @@ describe('clampDimensionToLimits', () => {
   const limits: ResolvedZoomLimits = { minZoom: 2, maxZoom: 10 };
 
   it('returns the viewport unchanged when already within the limits', () => {
-    const viewport: AxisViewport = { startRatio: 0.2, endRatio: 0.5 };
+    const viewport: ViewportRatios = { startRatio: 0.2, endRatio: 0.5 };
     expect(clampDimensionToLimits(viewport, limits)).toBe(viewport);
   });
 
@@ -121,24 +121,24 @@ describe('clampDimensionToLimitsAnchored', () => {
   const limits: ResolvedZoomLimits = { minZoom: 1, maxZoom: 4 };
 
   it('keeps the start edge when the end edge moved (traveller drag past maxZoom)', () => {
-    const previous: AxisViewport = { startRatio: 0.2, endRatio: 0.6 };
-    const next: AxisViewport = { startRatio: 0.2, endRatio: 0.3 }; // width 0.1 < 1/maxZoom
+    const previous: ViewportRatios = { startRatio: 0.2, endRatio: 0.6 };
+    const next: ViewportRatios = { startRatio: 0.2, endRatio: 0.3 }; // width 0.1 < 1/maxZoom
     const result = clampDimensionToLimitsAnchored(next, previous, limits);
     expect(result.startRatio).toBeCloseTo(0.2);
     expect(getViewportWidth(result)).toBeCloseTo(0.25);
   });
 
   it('keeps the end edge when the start edge moved', () => {
-    const previous: AxisViewport = { startRatio: 0.2, endRatio: 0.6 };
-    const next: AxisViewport = { startRatio: 0.55, endRatio: 0.6 };
+    const previous: ViewportRatios = { startRatio: 0.2, endRatio: 0.6 };
+    const next: ViewportRatios = { startRatio: 0.55, endRatio: 0.6 };
     const result = clampDimensionToLimitsAnchored(next, previous, limits);
     expect(result.endRatio).toBeCloseTo(0.6);
     expect(getViewportWidth(result)).toBeCloseTo(0.25);
   });
 
   it('passes through a width-preserving move (slide) untouched', () => {
-    const previous: AxisViewport = { startRatio: 0.2, endRatio: 0.6 };
-    const next: AxisViewport = { startRatio: 0.3, endRatio: 0.7 };
+    const previous: ViewportRatios = { startRatio: 0.2, endRatio: 0.6 };
+    const next: ViewportRatios = { startRatio: 0.3, endRatio: 0.7 };
     expect(clampDimensionToLimitsAnchored(next, previous, limits)).toBe(next);
   });
 });

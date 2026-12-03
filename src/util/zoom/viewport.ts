@@ -24,7 +24,7 @@
  * decouples it from any particular scale type: it applies equally to linear, band and point
  * scales because it is expressed relative to the axis itself.
  */
-export type AxisViewport = {
+export type ViewportRatios = {
   startRatio: number;
   endRatio: number;
 };
@@ -32,7 +32,7 @@ export type AxisViewport = {
 /**
  * The default viewport: the whole axis is visible, i.e. no zoom and no pan.
  */
-export const FULL_VIEWPORT: AxisViewport = { startRatio: 0, endRatio: 1 };
+export const FULL_VIEWPORT: ViewportRatios = { startRatio: 0, endRatio: 1 };
 
 /**
  * The smallest width a viewport is allowed to shrink to.
@@ -83,7 +83,7 @@ export function clampRatio(ratio: number): number {
  * The visible fraction of the axis, i.e. `endRatio - startRatio`.
  * A width of `1` means the whole axis is visible; smaller values mean a deeper zoom.
  */
-export function getViewportWidth(viewport: AxisViewport): number {
+export function getViewportWidth(viewport: ViewportRatios): number {
   return viewport.endRatio - viewport.startRatio;
 }
 
@@ -91,7 +91,7 @@ export function getViewportWidth(viewport: AxisViewport): number {
  * Returns `true` when the viewport covers (approximately) the whole axis,
  * i.e. when the axis is not zoomed at all.
  */
-export function isFullViewport(viewport: AxisViewport): boolean {
+export function isFullViewport(viewport: ViewportRatios): boolean {
   return viewport.startRatio <= EPSILON && viewport.endRatio >= 1 - EPSILON;
 }
 
@@ -99,7 +99,7 @@ export function isFullViewport(viewport: AxisViewport): boolean {
  * Returns `true` when two viewports are equal within a small tolerance. Used to break controlled
  * vs internal-state update loops where floating-point drift would otherwise make them differ.
  */
-export function viewportsEqual(a: AxisViewport, b: AxisViewport): boolean {
+export function viewportsEqual(a: ViewportRatios, b: ViewportRatios): boolean {
   return Math.abs(a.startRatio - b.startRatio) < 1e-6 && Math.abs(a.endRatio - b.endRatio) < 1e-6;
 }
 
@@ -112,7 +112,7 @@ export function viewportsEqual(a: AxisViewport, b: AxisViewport): boolean {
  * Every public helper and every reducer runs its result through this function so the rest
  * of the codebase can assume a viewport is always well-formed.
  */
-export function clampViewport(viewport: AxisViewport): AxisViewport {
+export function clampViewport(viewport: ViewportRatios): ViewportRatios {
   let start = clampRatio(viewport.startRatio);
   let end = clampRatio(viewport.endRatio);
 
@@ -140,7 +140,7 @@ export function clampViewport(viewport: AxisViewport): AxisViewport {
  * @param viewport   the current viewport (assumed valid)
  * @param deltaRatio how far to slide, in axis fractions. Positive moves towards the end.
  */
-export function panViewport(viewport: AxisViewport, deltaRatio: number): AxisViewport {
+export function panViewport(viewport: ViewportRatios, deltaRatio: number): ViewportRatios {
   const width = getViewportWidth(viewport);
   const maxStart = Math.max(0, 1 - width);
   const start = Math.max(0, Math.min(maxStart, viewport.startRatio + deltaRatio));
@@ -157,7 +157,7 @@ export function panViewport(viewport: AxisViewport, deltaRatio: number): AxisVie
  * The result is clamped so the width never drops below {@link MIN_VIEWPORT_WIDTH} nor grows
  * past the full axis, and so the window stays inside `[0, 1]`.
  */
-export function zoomViewportAround(viewport: AxisViewport, factor: number, focusRatio: number): AxisViewport {
+export function zoomViewportAround(viewport: ViewportRatios, factor: number, focusRatio: number): ViewportRatios {
   if (!Number.isFinite(factor) || factor <= 0) {
     return viewport;
   }
@@ -191,7 +191,7 @@ export function zoomViewportAround(viewport: AxisViewport, factor: number, focus
  * @param viewport the visible window
  * @returns the stretched range to feed the scale
  */
-export function applyViewportToRange(range: readonly [number, number], viewport: AxisViewport): [number, number] {
+export function applyViewportToRange(range: readonly [number, number], viewport: ViewportRatios): [number, number] {
   const width = getViewportWidth(viewport);
   if (isFullViewport(viewport) || width <= 0) {
     return [range[0], range[1]];

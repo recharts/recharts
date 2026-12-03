@@ -1,5 +1,5 @@
 import { ZoomState } from '../../state/zoomSlice';
-import { AxisViewport, clampRatio, clampViewport, getViewportWidth, panViewport } from './viewport';
+import { ViewportRatios, clampRatio, clampViewport, getViewportWidth, panViewport } from './viewport';
 import { ResolvedZoomLimits } from './zoomActions';
 
 export type ViewportWindowArea = {
@@ -36,7 +36,7 @@ function clampPixel(value: number, start: number, length: number): number {
 }
 
 export function axisViewportToPixelWindow(
-  viewport: AxisViewport,
+  viewport: ViewportRatios,
   start: number,
   length: number,
   flipped: boolean,
@@ -58,7 +58,7 @@ export function pixelWindowToAxisViewport(
   start: number,
   length: number,
   flipped: boolean,
-): AxisViewport {
+): ViewportRatios {
   if (length <= 0) {
     return { startRatio: 0, endRatio: 1 };
   }
@@ -111,7 +111,7 @@ export function panZoomStateByPixels(
   };
 }
 
-export function centerViewportAroundRatio(viewport: AxisViewport, centerRatio: number): AxisViewport {
+export function centerViewportAroundRatio(viewport: ViewportRatios, centerRatio: number): ViewportRatios {
   const width = getViewportWidth(viewport);
   const targetStart = clampRatio(centerRatio) - width / 2;
   return panViewport(viewport, targetStart - viewport.startRatio);

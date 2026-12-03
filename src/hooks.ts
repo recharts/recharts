@@ -21,10 +21,11 @@ import {
 } from './state/selectors/zoomSelectors';
 import { setZoom, ZoomAxis, ZoomState } from './state/zoomSlice';
 import type { RechartsRootState } from './state/store';
-import { ZoomViewport, windowToViewport, zoomStateFromViewport, zoomStateToViewport } from './util/zoom/ZoomOptions';
+import { ZoomViewport, axisViewportToRatios, zoomStateToViewport } from './util/zoom/ZoomOptions';
 import { FULL_VIEWPORT } from './util/zoom/viewport';
 import {
   clampDimensionToLimits,
+  DEFAULT_ZOOM_FACTOR,
   DEFAULT_ZOOM_LIMITS,
   panDimension,
   resetDimensionWithLimits,
@@ -440,9 +441,6 @@ export const usePlotArea = (): PlotArea | undefined => {
   return useAppSelector(selectPlotArea);
 };
 
-/** Default zoom factor for `zoomIn` / `zoomOut` when no factor is given. */
-const DEFAULT_ZOOM_STEP = 1.5;
-
 type LatestZoom = { zoom: ZoomState; limits: ResolvedZoomLimits; axis: ZoomAxis };
 
 /** The viewport and the chart-wide zoom settings as they are in the store right now. */
@@ -473,13 +471,24 @@ export type UseZoomResult = {
   viewport: Required<ZoomViewport>;
   /** Whether either axis is currently zoomed in. */
   isZoomed: boolean;
-  /** Replace the viewport. Omitted enabled axes reset to full; disabled axes retain their current window. */
+  /**
+   * Change the viewport. Only the axes you pass are written; an omitted axis keeps its current window, so
+   * separate controls can drive `x` and `y` without overwriting each other. This differs from the
+   * `zoomViewport` chart prop, where an omitted axis is not zoomed. Use `reset()` to zoom all the way out.
+   */
   setViewport: (viewport: ZoomViewport) => void;
-  /** Zoom both axes in around their centre. `factor > 1`; defaults to {@link DEFAULT_ZOOM_STEP}. */
-  zoomIn: (factor?: number) => void;
-  /** Zoom both axes out around their centre. */
-  zoomOut: (factor?: number) => void;
-  /** Pan by a fraction of the visible window on each axis (positive x = towards the end, positive y = up). */
+  /**
+   * Zoom both axes in around their centre. `zoomFactor` is a multiplier greater than `1`; it defaults
+   * to `1.15`, the same step as the `zoomFactor` default of `ZoomAndPan`.
+   */
+  zoomIn: (zoomFactor?: number) => void;
+  /** Zoom both axes out around their centre. `zoomFactor` is the same multiplier as in `zoomIn`. */
+  zoomOut: (zoomFactor?: number) => void;
+  /**
+   * Pan by a fraction of the visible window on each axis. Positive moves towards the end of the axis
+   * domain. With the default horizontal layout that is right and up; a `reversed` axis flips it, and
+   * the y axis of a `layout="vertical"` chart runs downwards.
+   */
   pan: (deltaX: number, deltaY: number) => void;
   /** Reset to the full, un-zoomed view. */
   reset: () => void;
@@ -524,10 +533,15 @@ export const useZoom = (): UseZoomResult => {
 
   const setViewport = useCallback(
     (viewport: ZoomViewport) => {
-      const next = zoomStateFromViewport(viewport);
       update(({ zoom: latest, limits, axis }) => ({
-        x: axisIncludes(axis, 'x') ? clampDimensionToLimits(next.x, limits) : latest.x,
-        y: axisIncludes(axis, 'y') ? clampDimensionToLimits(next.y, limits) : latest.y,
+        x:
+          viewport.x != null && axisIncludes(axis, 'x')
+            ? clampDimensionToLimits(axisViewportToRatios(viewport.x), limits)
+            : latest.x,
+        y:
+          viewport.y != null && axisIncludes(axis, 'y')
+            ? clampDimensionToLimits(axisViewportToRatios(viewport.y), limits)
+            : latest.y,
       }));
     },
     [update],
@@ -542,8 +556,8 @@ export const useZoom = (): UseZoomResult => {
     [update],
   );
 
-  const zoomIn = useCallback((factor = DEFAULT_ZOOM_STEP) => zoomByFactor(factor), [zoomByFactor]);
-  const zoomOut = useCallback((factor = DEFAULT_ZOOM_STEP) => zoomByFactor(1 / factor), [zoomByFactor]);
+  const zoomIn = useCallback((factor = DEFAULT_ZOOM_FACTOR) => zoomByFactor(factor), [zoomByFactor]);
+  const zoomOut = useCallback((factor = DEFAULT_ZOOM_FACTOR) => zoomByFactor(1 / factor), [zoomByFactor]);
 
   const pan = useCallback(
     (deltaX: number, deltaY: number) =>
@@ -567,55 +581,6 @@ export const useZoom = (): UseZoomResult => {
   );
 
   return { viewport: zoomStateToViewport(zoom), isZoomed, setViewport, zoomIn, zoomOut, pan, reset };
-};
-
-/**
- * The zoom viewport as a `useState`-shaped tuple: `const [zoom, setZoom] = useZoomState()`.
- *
- * Reads and writes the same shared viewport as `ZoomAndPan` and {@link useZoom}, so custom
- * controls built on it stay in sync with them.
- *
- * The setter MERGES per axis: an axis you leave out is left untouched (not reset), and each
- * provided axis is written atomically - so two controls can drive different axes concurrently
- * without clobbering each other. Provided axes respect the chart's `zoomAxis` and `zoomLimits`
- * props. To reset an axis, pass a full-axis window from start 0 to end 1, or use
- * {@link useZoom}'s `reset()` (useZoom also exposes zoomIn/zoomOut/pan helpers, and its `setViewport`
- * replaces the whole viewport instead of merging). Like {@link useZoom}, it ignores changes on charts
- * that cannot be zoomed.
- *
- * Must be used inside a chart.
- *
- * @experimental
- * @public
- */
-export const useZoomState = (): [Required<ZoomViewport>, (viewport: ZoomViewport) => void] => {
-  const dispatch = useAppDispatch();
-  const readState = useAppStateReader();
-  const rawZoom = useAppSelector(selectZoom);
-  const zoom = useMemo(() => rawZoom ?? { x: FULL_VIEWPORT, y: FULL_VIEWPORT }, [rawZoom]);
-
-  const setZoomWindows = useCallback(
-    (viewport: ZoomViewport) => {
-      const state = readState();
-      if (!acceptsZoom(state)) {
-        return;
-      }
-      const { zoom: latest, limits, axis } = readLatestZoom(state, zoom);
-      const nextX =
-        viewport.x != null && axisIncludes(axis, 'x')
-          ? clampDimensionToLimits(windowToViewport(viewport.x), limits)
-          : latest.x;
-      const nextY =
-        viewport.y != null && axisIncludes(axis, 'y')
-          ? clampDimensionToLimits(windowToViewport(viewport.y), limits)
-          : latest.y;
-
-      dispatch(setZoom({ x: nextX, y: nextY }));
-    },
-    [dispatch, readState, zoom],
-  );
-
-  return [zoomStateToViewport(zoom), setZoomWindows];
 };
 
 /**

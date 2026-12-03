@@ -90,7 +90,7 @@ import { AllAxisTypes, RenderableAxisType, selectTooltipAxisType } from './selec
 import { getDataKeyOnAxis, isValueAxis } from './effectiveDataKeySelectors';
 import { selectTooltipAxisId } from './selectTooltipAxisId';
 import { RechartsScale, rechartsScaleFactory } from '../../util/scale/RechartsScale';
-import { applyViewportToRange, AxisViewport, FULL_VIEWPORT, isFullViewport } from '../../util/zoom/viewport';
+import { applyViewportToRange, ViewportRatios, FULL_VIEWPORT, isFullViewport } from '../../util/zoom/viewport';
 import { combineCheckedDomain } from './combiners/combineCheckedDomain';
 import { CustomScaleDefinition } from '../../util/scale/CustomScaleDefinition';
 import { combineConfiguredScale } from './combiners/combineConfiguredScale';
@@ -1698,7 +1698,7 @@ export const selectCheckedAxisDomain: (
   combineCheckedDomain,
 );
 
-const selectViewportForAxisType = (state: RechartsRootState, axisType: RenderableAxisType): AxisViewport => {
+const selectViewportForAxisType = (state: RechartsRootState, axisType: RenderableAxisType): ViewportRatios => {
   if (axisType === 'xAxis') {
     return state.zoom.x;
   }
