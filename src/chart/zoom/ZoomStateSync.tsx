@@ -139,10 +139,12 @@ function MainChartZoomStateSync(props: ZoomStateSyncProps): null {
     if (viewport == null) {
       controlledTargetRef.current = undefined;
       lastProposalRef.current = undefined;
+      // The effects above may have replaced the rendered viewport in this commit: report what the store holds now.
+      const latest = readState()?.zoom ?? zoom;
       const lastNotification = lastUncontrolledNotificationRef.current;
-      if (onZoomViewportChange != null && (lastNotification == null || !zoomStatesEqual(lastNotification, zoom))) {
-        lastUncontrolledNotificationRef.current = zoom;
-        onZoomViewportChange(zoomStateToViewport(zoom));
+      if (onZoomViewportChange != null && (lastNotification == null || !zoomStatesEqual(lastNotification, latest))) {
+        lastUncontrolledNotificationRef.current = latest;
+        onZoomViewportChange(zoomStateToViewport(latest));
       }
       return;
     }
@@ -173,7 +175,7 @@ function MainChartZoomStateSync(props: ZoomStateSyncProps): null {
       onZoomViewportChange(zoomStateToViewport(zoom));
     }
     dispatch(setZoom(target));
-  }, [viewport, zoom, onZoomViewportChange, dispatch]);
+  }, [viewport, zoom, onZoomViewportChange, dispatch, readState]);
 
   return null;
 }

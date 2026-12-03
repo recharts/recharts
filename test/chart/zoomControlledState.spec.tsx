@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { Brush, Line, LineChart, XAxis, YAxis, ZoomAndPan, useZoom } from '../../src';
 import type { UseZoomResult, ZoomAndPanProps, ZoomViewport } from '../../src';
@@ -241,5 +241,38 @@ describe('zoom limits belong to the chart', () => {
     expect(readState()?.zoom.x).toEqual({ startRatio: 0.2, endRatio: 0.6 });
     expect(readState()?.zoomSettings.limits).toEqual({ minZoom: 1, maxZoom: 4 });
     expect(panoramaChange).not.toHaveBeenCalled();
+  });
+});
+
+/** Zooms and tightens the limits from one click, so that React commits both changes together. */
+function ZoomAndTightenLimits({ onZoomViewportChange }: ZoomChartProps) {
+  const [maxZoom, setMaxZoom] = React.useState(25);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          zoomApi.setViewport({ x: { start: 0.5, end: 0.54 } });
+          setMaxZoom(5);
+        }}
+      >
+        zoom
+      </button>
+      <HeadlessChart zoomLimits={{ maxZoom }} onZoomViewportChange={onZoomViewportChange} />
+    </>
+  );
+}
+
+describe('uncontrolled notifications', () => {
+  it('reports only the clamped viewport when the viewport and the limits change in the same update', () => {
+    const onZoomViewportChange = vi.fn();
+    const { getByRole } = render(<ZoomAndTightenLimits onZoomViewportChange={onZoomViewportChange} />);
+
+    fireEvent.click(getByRole('button', { name: 'zoom' }));
+
+    expect(onZoomViewportChange).toHaveBeenCalledTimes(1);
+    const reported: Required<ZoomViewport> = onZoomViewportChange.mock.calls[0]?.[0];
+    expect(reported.x.start).toBeCloseTo(0.42);
+    expect(reported.x.end).toBeCloseTo(0.62);
   });
 });

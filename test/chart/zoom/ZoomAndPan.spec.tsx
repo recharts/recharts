@@ -34,10 +34,10 @@ function renderChart(
   chartProps: Pick<React.ComponentProps<typeof LineChart>, 'accessibilityLayer' | 'tabIndex' | 'role'> = {},
 ): RenderedChart {
   let readState: () => RechartsRootState | undefined = () => undefined;
-  const chart = (zoom: ZoomProps | null) => {
+  const chart = (zoom: ZoomProps | null, nextChartProps?: ZoomChartProps) => {
     const { chartProps: zoomChartProps, gestureProps } = splitZoomProps(zoom ?? {});
     return (
-      <LineChart width={400} height={300} data={data} {...chartProps} {...zoomChartProps}>
+      <LineChart width={400} height={300} data={data} {...chartProps} {...zoomChartProps} {...nextChartProps}>
         <XAxis dataKey="name" />
         <YAxis />
         <Line dataKey="value" isAnimationActive={false} />
@@ -53,7 +53,12 @@ function renderChart(
   const { container, rerender } = render(chart(props));
   const wrapper = container.querySelector<HTMLElement>('.recharts-wrapper');
   assertNotNull(wrapper);
-  return { wrapper, container, state: () => readState(), rerender: next => rerender(chart(next)) };
+  return {
+    wrapper,
+    container,
+    state: () => readState(),
+    rerender: (next, nextChartProps) => rerender(chart(next, nextChartProps)),
+  };
 }
 
 function drag(wrapper: HTMLElement, from: number, to: number, init: PointerEventInit = {}): void {
@@ -216,8 +221,12 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
     });
 
     // removing the gestures keeps the chart settings
-    rerender(null);
-    expect(state()?.zoomSettings.keyboardShortcuts).toBeNull();
+    rerender(null, chart);
+    expect(state()?.zoomSettings).toEqual({
+      axis: 'x',
+      keyboardShortcuts: null,
+      limits: { minZoom: 1, maxZoom: 10 },
+    });
   });
 });
 
