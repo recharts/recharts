@@ -104,6 +104,34 @@ describe('<PieChart />', () => {
     ]);
   });
 
+  test('minAngle accounts for paddingAngle when deciding whether a segment needs the minimum', () => {
+    // data [10, 90] with paddingAngle=20 → 360 - 2 * 20 = 320° left for the sectors.
+    // The small sector would get 10% of 320° = 32°, below minAngle=34, so it must be enlarged:
+    // 34 + 10% of (320 - 2 * 34) = 59.2°, and the large one 34 + 90% of 252 = 260.8°.
+    const { container } = rechartsTestRender(
+      <PieChart width={800} height={400}>
+        <Pie
+          dataKey="value"
+          isAnimationActive={false}
+          data={[
+            { name: 'A', value: 10 },
+            { name: 'B', value: 90 },
+          ]}
+          cx={200}
+          cy={200}
+          outerRadius={80}
+          paddingAngle={20}
+          minAngle={34}
+        />
+      </PieChart>,
+    );
+
+    expectPieSectorAngles(container, [
+      { startAngle: 0, endAngle: 59.2 },
+      { startAngle: 79.2, endAngle: 340 },
+    ]);
+  });
+
   describe('missing values with a function dataKey', () => {
     type Datum = { name: string; value?: number };
     const sparseData: Array<Datum> = [{ name: 'A', value: 1 }, { name: 'Missing' }, { name: 'B', value: 1 }];

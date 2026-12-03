@@ -1099,7 +1099,7 @@ export function computePieSectors({
     displayedData.some(entry => {
       const val = getValueByDataKey(entry, dataKey, 0);
       const percent = (isNumber(val) ? val : 0) / sum;
-      return isNonZeroNumber(val) && percent * absDeltaAngle < minAngle;
+      return isNonZeroNumber(val) && percent * (absDeltaAngle - totalPaddingAngle) < minAngle;
     });
   const effectiveMinAngle = needsMinAngleAdjustment ? minAngle : 0;
 
