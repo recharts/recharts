@@ -69,6 +69,14 @@ class DecimalCSS {
   }
 
   add(other: DecimalCSS) {
+    if (other.num === 0) {
+      return this;
+    }
+
+    if (this.num === 0) {
+      return other;
+    }
+
     if (this.unit !== other.unit) {
       return new DecimalCSS(NaN, '');
     }
@@ -77,6 +85,14 @@ class DecimalCSS {
   }
 
   subtract(other: DecimalCSS) {
+    if (other.num === 0) {
+      return this;
+    }
+
+    if (this.num === 0) {
+      return new DecimalCSS(-other.num, other.unit);
+    }
+
     if (this.unit !== other.unit) {
       return new DecimalCSS(NaN, '');
     }

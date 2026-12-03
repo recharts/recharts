@@ -150,6 +150,21 @@ describe('reduceCSSCalc', () => {
     expect(reduceCSSCalc(input)).toEqual(expected);
   });
 
+  // A zero term has no meaningful unit, so it can be combined with any unit.
+  // Text builds `calc(0 * -20px + (0.71em / 2))` for a single line with a px or numeric lineHeight.
+  it.each([
+    ['calc(0px + 1em)', '1em'],
+    ['calc(1em + 0px)', '1em'],
+    ['calc(1em - 0px)', '1em'],
+    ['calc(0px - 1em)', '-1em'],
+    ['calc(0 + 1em)', '1em'],
+    ['calc(0 * -20px + (0.71em / 2))', '0.355em'],
+    ['calc(0 * -20 + (0.71em / 2))', '0.355em'],
+    ['calc(0.5 * -20px + (0.71em / 2))', ''], // non-zero mixed units still can't be reduced
+  ])('should combine a zero term with any unit: %s -> %s', (input, expected) => {
+    expect(reduceCSSCalc(input)).toEqual(expected);
+  });
+
   it.each([
     ['calc(.em + 1em)', ''],
     ['calc(1em + .)', ''],
