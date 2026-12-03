@@ -38,4 +38,29 @@ describe('LineDrawShape', () => {
 
     expect(container.querySelector('path')?.getAttribute('stroke-dasharray')).toBe('-12.5px 100px');
   });
+
+  it('keeps a user dash pattern that has leading or trailing whitespace', () => {
+    const pathRef = createRef<SVGPathElement>();
+    const shape = (strokeDasharray: string) => (
+      <svg>
+        <LineDrawShape
+          points={points}
+          pathRef={pathRef}
+          visibleLength={20}
+          strokeDasharray={strokeDasharray}
+          isAnimating
+          isEntrance
+          animationElapsedTime={0.2}
+        />
+      </svg>
+    );
+    const { container, rerender } = render(shape('5 5'));
+    // the path is in the DOM now, measured at 100
+    rerender(shape('5 5'));
+    const expected = container.querySelector('path')?.getAttribute('stroke-dasharray');
+    expect(expected).toBe('5px, 5px, 5px, 5px, 0px, 100px');
+
+    rerender(shape(' 5 5 '));
+    expect(container.querySelector('path')?.getAttribute('stroke-dasharray')).toBe(expected);
+  });
 });

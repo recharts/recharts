@@ -112,7 +112,11 @@ function computeAnimatedStrokeDasharray(
   visibleLength: number,
 ): string {
   if (userStrokeDasharray) {
-    const lines = `${userStrokeDasharray}`.split(/[,\s]+/gim).map(num => parseFloat(num));
+    // trim first: leading or trailing whitespace would otherwise leave an empty entry, which parses to NaN
+    const lines = `${userStrokeDasharray}`
+      .trim()
+      .split(/[,\s]+/gim)
+      .map(num => parseFloat(num));
     return getStrokeDasharray(visibleLength, totalLength, lines);
   }
   return generateSimpleStrokeDasharray(totalLength, visibleLength);
