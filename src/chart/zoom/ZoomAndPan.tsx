@@ -5,9 +5,9 @@ import { useAppSelector } from '../../state/hooks';
 import { selectIsZoomSupported, selectSharedZoomAxis } from '../../state/selectors/zoomSelectors';
 import { ZoomAxis } from '../../state/zoomSlice';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
-import { ratiosToAxisViewport, ZoomViewport } from '../../util/zoom/ZoomOptions';
+import { ZoomViewport } from '../../util/zoom/ZoomOptions';
 import { DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
-import { intersectZoomAxes, ZoomGestureInstaller, ZoomSelection } from './ZoomGestureApi';
+import { intersectZoomAxes, ZoomGestureInstaller } from './ZoomGestureApi';
 import { useZoomGesture } from './useZoomApi';
 import { installWheelGesture, WheelGestureConfig } from './wheelGesture';
 import { DragRegion, installPointerGesture, PointerGestureConfig } from './pointerGesture';
@@ -138,17 +138,6 @@ function dragRegions(axisInteractions: boolean): ReadonlyArray<DragRegion> {
   return axisInteractions ? ['plot', 'xAxis', 'yAxis'] : ['plot'];
 }
 
-function selectionToViewport(selection: ZoomSelection): ZoomViewport {
-  const viewport: ZoomViewport = {};
-  if (selection.x != null) {
-    viewport.x = ratiosToAxisViewport(selection.x);
-  }
-  if (selection.y != null) {
-    viewport.y = ratiosToAxisViewport(selection.y);
-  }
-  return viewport;
-}
-
 /**
  * Zoom and pan for a cartesian chart, in one component. Add it as a child of the chart to turn on
  * wheel zoom, drag to pan, Shift + drag to zoom into a region, double-click reset, keyboard and
@@ -211,7 +200,7 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
       singleFingerDrag: pan ? touchDrag : 'tooltip',
       doubleTap: doubleClickReset ? 'reset' : 'none',
       doubleTapDrag: touchDoubleTapDrag,
-      onSelect: onTouchSelect == null ? undefined : selection => onTouchSelect(selectionToViewport(selection)),
+      onSelect: onTouchSelect,
       pinchThreshold,
     }),
     [axis, axisInteractions, pan, touchDrag, doubleClickReset, touchDoubleTapDrag, onTouchSelect, pinchThreshold],

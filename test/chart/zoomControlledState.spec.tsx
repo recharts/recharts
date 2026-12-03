@@ -254,7 +254,7 @@ describe('zoom limits belong to the chart', () => {
       </HeadlessChart>,
     );
 
-    expect(readState()?.zoom.x).toEqual({ startRatio: 0.2, endRatio: 0.6 });
+    expect(readState()?.zoom.x).toEqual({ start: 0.2, end: 0.6 });
     expect(readState()?.zoomSettings.limits).toEqual({ minZoom: 1, maxZoom: 4 });
     expect(panoramaChange).not.toHaveBeenCalled();
   });

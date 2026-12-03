@@ -1,5 +1,5 @@
 import { ZoomState } from '../../state/zoomSlice';
-import { ViewportRatios, clampRatio, clampViewport, getViewportWidth, panViewport } from './viewport';
+import { AxisViewport, clampRatio, clampViewport, getViewportWidth, panViewport } from './viewport';
 import { ResolvedZoomLimits } from './zoomActions';
 
 export type ViewportWindowArea = {
@@ -12,8 +12,8 @@ export type ViewportWindowArea = {
 /**
  * Per-axis orientation flags, one per screen dimension - see {@link isRangeFlipped} for what "flipped"
  * means. Used throughout this module to keep screen direction and domain direction in sync:
- * - {@link axisViewportToPixelWindow} / {@link pixelWindowToAxisViewport} swap which ratio (`startRatio`
- *   vs `endRatio`) maps to the low-pixel edge.
+ * - {@link axisViewportToPixelWindow} / {@link pixelWindowToAxisViewport} swap which edge (`start`
+ *   vs `end`) maps to the low-pixel edge.
  * - Pan deltas get their sign flipped so dragging still moves the view the same screen way.
  * - A zoom focus point's pixel ratio gets mirrored (`1 - ratio`) into a domain ratio.
  */
@@ -36,7 +36,7 @@ function clampPixel(value: number, start: number, length: number): number {
 }
 
 export function axisViewportToPixelWindow(
-  viewport: ViewportRatios,
+  viewport: AxisViewport,
   start: number,
   length: number,
   flipped: boolean,
@@ -44,8 +44,8 @@ export function axisViewportToPixelWindow(
   if (length <= 0) {
     return { start, end: start };
   }
-  const pixelStartRatio = flipped ? 1 - viewport.endRatio : viewport.startRatio;
-  const pixelEndRatio = flipped ? 1 - viewport.startRatio : viewport.endRatio;
+  const pixelStartRatio = flipped ? 1 - viewport.end : viewport.start;
+  const pixelEndRatio = flipped ? 1 - viewport.start : viewport.end;
   return {
     start: start + pixelStartRatio * length,
     end: start + pixelEndRatio * length,
@@ -58,16 +58,16 @@ export function pixelWindowToAxisViewport(
   start: number,
   length: number,
   flipped: boolean,
-): ViewportRatios {
+): AxisViewport {
   if (length <= 0) {
-    return { startRatio: 0, endRatio: 1 };
+    return { start: 0, end: 1 };
   }
   const low = (Math.min(pixelStart, pixelEnd) - start) / length;
   const high = (Math.max(pixelStart, pixelEnd) - start) / length;
   if (flipped) {
-    return clampViewport({ startRatio: 1 - high, endRatio: 1 - low });
+    return clampViewport({ start: 1 - high, end: 1 - low });
   }
-  return clampViewport({ startRatio: low, endRatio: high });
+  return clampViewport({ start: low, end: high });
 }
 
 export function zoomStateToRect(
@@ -111,10 +111,10 @@ export function panZoomStateByPixels(
   };
 }
 
-export function centerViewportAroundRatio(viewport: ViewportRatios, centerRatio: number): ViewportRatios {
+export function centerViewportAroundRatio(viewport: AxisViewport, centerRatio: number): AxisViewport {
   const width = getViewportWidth(viewport);
   const targetStart = clampRatio(centerRatio) - width / 2;
-  return panViewport(viewport, targetStart - viewport.startRatio);
+  return panViewport(viewport, targetStart - viewport.start);
 }
 
 export function centerZoomStateAtPoint(

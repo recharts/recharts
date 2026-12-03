@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Line, LineChart, Margin, Tooltip, TooltipProps, XAxis, YAxis } from '../../../src';
 import { useAppDispatch } from '../../../src/state/hooks';
 import { setAxisViewport } from '../../../src/state/zoomSlice';
-import { ViewportRatios } from '../../../src/util/zoom/viewport';
+import { AxisViewport } from '../../../src/util/zoom/viewport';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
 import { expectTooltipPayload, showTooltipOnCoordinate } from '../../component/Tooltip/tooltipTestHelpers';
@@ -16,7 +16,7 @@ const data = [
   { name: 'D', value: 40 },
 ];
 
-type Zoom = (viewport: ViewportRatios) => void;
+type Zoom = (viewport: AxisViewport) => void;
 
 function ZoomControl({ onZoom }: { onZoom: (zoom: Zoom) => void }): null {
   const dispatch = useAppDispatch();
@@ -44,7 +44,7 @@ describe('defaultIndex tooltip while zoomed', () => {
         />
       </LineChart>,
     );
-    return { container, zoom: (viewport: ViewportRatios) => zoom(viewport) };
+    return { container, zoom: (viewport: AxisViewport) => zoom(viewport) };
   }
 
   it('follows its point while the point is in view', () => {
@@ -52,7 +52,7 @@ describe('defaultIndex tooltip while zoomed', () => {
     expectTooltipPayload(container, 'B', ['value : 20']);
     const before = cursorPath(container);
 
-    zoom({ startRatio: 0, endRatio: 0.5 });
+    zoom({ start: 0, end: 0.5 });
     expectTooltipPayload(container, 'B', ['value : 20']);
     expect(cursorPath(container)).not.toEqual(before);
   });
@@ -60,13 +60,13 @@ describe('defaultIndex tooltip while zoomed', () => {
   it('hides while its point is out of view, and shows again when it is back', () => {
     const { container, zoom } = renderChart();
 
-    zoom({ startRatio: 0.5, endRatio: 1 });
+    zoom({ start: 0.5, end: 1 });
     expect(cursorPath(container)).toBeUndefined();
     const wrapper = container.querySelector<HTMLElement>('.recharts-tooltip-wrapper');
     assertNotNull(wrapper);
     expect(wrapper.style.visibility).toBe('hidden');
 
-    zoom({ startRatio: 0, endRatio: 1 });
+    zoom({ start: 0, end: 1 });
     expectTooltipPayload(container, 'B', ['value : 20']);
   });
 });
@@ -109,7 +109,7 @@ describe('synced tooltip while the receiving chart is zoomed', () => {
     assertNotNull(source);
     assertNotNull(receiver);
     // the receiver shows B to D, from 1/3 to 1 of its x axis
-    zoom({ startRatio: 1 / 3, endRatio: 1 });
+    zoom({ start: 1 / 3, end: 1 });
     return { source, receiver };
   }
 

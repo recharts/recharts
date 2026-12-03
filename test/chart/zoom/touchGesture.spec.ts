@@ -330,8 +330,8 @@ describe('installTouchGesture', () => {
       end();
       expect(api.selectionToViewport).toHaveBeenCalledWith('x', 0.2, 0.6);
       expect(api.selectionToViewport).toHaveBeenCalledWith('y', 0.8, expect.closeTo(0.2));
-      expect(api.setAxisViewport).toHaveBeenCalledWith('x', { startRatio: 0.25, endRatio: 0.75 });
-      expect(api.setAxisViewport).toHaveBeenCalledWith('y', { startRatio: 0.25, endRatio: 0.75 });
+      expect(api.setAxisViewport).toHaveBeenCalledWith('x', { start: 0.25, end: 0.75 });
+      expect(api.setAxisViewport).toHaveBeenCalledWith('y', { start: 0.25, end: 0.75 });
       expect(api.setSelection).toHaveBeenLastCalledWith(null);
     });
 
@@ -355,7 +355,7 @@ describe('installTouchGesture', () => {
       move(at(60, 20));
       end();
 
-      expect(onSelect).toHaveBeenCalledWith({ x: { startRatio: 0.25, endRatio: 0.75 } });
+      expect(onSelect).toHaveBeenCalledWith({ x: { start: 0.25, end: 0.75 } });
       expect(api.setAxisViewport).not.toHaveBeenCalled();
     });
 

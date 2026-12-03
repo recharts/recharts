@@ -21,8 +21,8 @@ import {
 } from './state/selectors/zoomSelectors';
 import { setZoom, ZoomAxis, ZoomState } from './state/zoomSlice';
 import type { RechartsRootState } from './state/store';
-import { ZoomViewport, axisViewportToRatios, zoomStateToViewport } from './util/zoom/ZoomOptions';
-import { FULL_VIEWPORT } from './util/zoom/viewport';
+import { ZoomViewport, zoomStateToViewport } from './util/zoom/ZoomOptions';
+import { clampViewport, FULL_VIEWPORT } from './util/zoom/viewport';
 import {
   clampDimensionToLimits,
   DEFAULT_ZOOM_FACTOR,
@@ -536,11 +536,11 @@ export const useZoom = (): UseZoomResult => {
       update(({ zoom: latest, limits, axis }) => ({
         x:
           viewport.x != null && axisIncludes(axis, 'x')
-            ? clampDimensionToLimits(axisViewportToRatios(viewport.x), limits)
+            ? clampDimensionToLimits(clampViewport(viewport.x), limits)
             : latest.x,
         y:
           viewport.y != null && axisIncludes(axis, 'y')
-            ? clampDimensionToLimits(axisViewportToRatios(viewport.y), limits)
+            ? clampDimensionToLimits(clampViewport(viewport.y), limits)
             : latest.y,
       }));
     },

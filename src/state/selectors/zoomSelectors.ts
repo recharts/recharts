@@ -1,5 +1,5 @@
 import { RechartsRootState } from '../store';
-import { ViewportRatios, isFullViewport } from '../../util/zoom/viewport';
+import { AxisViewport, isFullViewport } from '../../util/zoom/viewport';
 import { ZoomDimension, ZoomState } from '../zoomSlice';
 import { isZoomSupported } from '../../util/zoom/zoomSupport';
 
@@ -11,7 +11,7 @@ export const selectZoom = (state: RechartsRootState): ZoomState => state.zoom;
 /**
  * Selects the current viewport for a single dimension.
  */
-export const selectAxisViewport = (state: RechartsRootState, dimension: ZoomDimension): ViewportRatios =>
+export const selectAxisViewport = (state: RechartsRootState, dimension: ZoomDimension): AxisViewport =>
   state.zoom[dimension];
 
 /**

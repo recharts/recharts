@@ -84,7 +84,7 @@ describe('useZoomApi', () => {
     const first = api();
     act(() => first.zoomBy('x', 2, 0.5));
 
-    expect(zoom()?.x).toEqual({ startRatio: 0.25, endRatio: 0.75 });
+    expect(zoom()?.x).toEqual({ start: 0.25, end: 0.75 });
     expect(new Set(captured.apis.filter(Boolean)).size).toBe(1);
   });
 
@@ -95,14 +95,14 @@ describe('useZoomApi', () => {
       api().panBy('x', 0.5);
     });
 
-    expect(zoom()?.x).toEqual({ startRatio: 0.5, endRatio: 1 });
+    expect(zoom()?.x).toEqual({ start: 0.5, end: 1 });
   });
 
   it('clamps zooming to the default limits', () => {
     render(<Chart captured={captured} />);
     act(() => api().zoomBy('x', 1000, 0));
 
-    expect(zoom()?.x.endRatio).toBeCloseTo(1 / 25);
+    expect(zoom()?.x.end).toBeCloseTo(1 / 25);
   });
 
   it('clamps zooming to the limits registered on the chart', () => {
@@ -112,38 +112,38 @@ describe('useZoomApi', () => {
     });
     act(() => api().zoomBy('x', 10, 0));
 
-    expect(zoom()?.x).toEqual({ startRatio: 0, endRatio: 0.5 });
+    expect(zoom()?.x).toEqual({ start: 0, end: 0.5 });
   });
 
   describe('panBy works in screen directions', () => {
     it('moves a normal x axis toward its end for a positive delta', () => {
       render(<Chart captured={captured} />);
       act(() => {
-        captured.dispatch(setAxisViewport({ dimension: 'x', viewport: { startRatio: 0.25, endRatio: 0.5 } }));
+        captured.dispatch(setAxisViewport({ dimension: 'x', viewport: { start: 0.25, end: 0.5 } }));
       });
       act(() => api().panBy('x', 1));
 
-      expect(zoom()?.x).toEqual({ startRatio: 0.5, endRatio: 0.75 });
+      expect(zoom()?.x).toEqual({ start: 0.5, end: 0.75 });
     });
 
     it('moves a reversed x axis toward its start for a positive delta', () => {
       render(<Chart captured={captured} reversed />);
       act(() => {
-        captured.dispatch(setAxisViewport({ dimension: 'x', viewport: { startRatio: 0.25, endRatio: 0.5 } }));
+        captured.dispatch(setAxisViewport({ dimension: 'x', viewport: { start: 0.25, end: 0.5 } }));
       });
       act(() => api().panBy('x', 1));
 
-      expect(zoom()?.x).toEqual({ startRatio: 0, endRatio: 0.25 });
+      expect(zoom()?.x).toEqual({ start: 0, end: 0.25 });
     });
 
     it('moves a value y axis toward lower values (the screen bottom) for a positive delta', () => {
       render(<Chart captured={captured} />);
       act(() => {
-        captured.dispatch(setAxisViewport({ dimension: 'y', viewport: { startRatio: 0.5, endRatio: 0.75 } }));
+        captured.dispatch(setAxisViewport({ dimension: 'y', viewport: { start: 0.5, end: 0.75 } }));
       });
       act(() => api().panBy('y', 1));
 
-      expect(zoom()?.y).toEqual({ startRatio: 0.25, endRatio: 0.5 });
+      expect(zoom()?.y).toEqual({ start: 0.25, end: 0.5 });
     });
   });
 
@@ -260,8 +260,8 @@ describe('useZoomApi', () => {
   it('turns a selection into a viewport without applying it', () => {
     render(<Chart captured={captured} />);
 
-    expect(api().selectionToViewport('x', 0.6, 0.2)).toEqual({ startRatio: 0.2, endRatio: 0.6 });
-    expect(zoom()?.x).toEqual({ startRatio: 0, endRatio: 1 });
+    expect(api().selectionToViewport('x', 0.6, 0.2)).toEqual({ start: 0.2, end: 0.6 });
+    expect(zoom()?.x).toEqual({ start: 0, end: 1 });
   });
 
   it('resets only the given dimensions', () => {
@@ -272,8 +272,8 @@ describe('useZoomApi', () => {
     });
     act(() => api().reset('x'));
 
-    expect(zoom()?.x).toEqual({ startRatio: 0, endRatio: 1 });
-    expect(zoom()?.y).toEqual({ startRatio: 0.25, endRatio: 0.75 });
+    expect(zoom()?.x).toEqual({ start: 0, end: 1 });
+    expect(zoom()?.y).toEqual({ start: 0.25, end: 0.75 });
   });
 });
 
@@ -310,8 +310,8 @@ describe('useZoomGesture', () => {
     );
     wheelOverPlot(container);
 
-    expect(captured.readState()?.zoom.x).toEqual({ startRatio: 0.25, endRatio: 0.75 });
-    expect(captured.readState()?.zoom.y).toEqual({ startRatio: 0, endRatio: 1 });
+    expect(captured.readState()?.zoom.x).toEqual({ start: 0.25, end: 0.75 });
+    expect(captured.readState()?.zoom.y).toEqual({ start: 0, end: 1 });
   });
 
   it('uses the latest config without re-installing', () => {
@@ -327,8 +327,8 @@ describe('useZoomGesture', () => {
     );
     wheelOverPlot(container);
 
-    expect(captured.readState()?.zoom.x).toEqual({ startRatio: 0, endRatio: 1 });
-    expect(captured.readState()?.zoom.y).toEqual({ startRatio: 0.25, endRatio: 0.75 });
+    expect(captured.readState()?.zoom.x).toEqual({ start: 0, end: 1 });
+    expect(captured.readState()?.zoom.y).toEqual({ start: 0.25, end: 0.75 });
   });
 
   it('removes the gesture on unmount', () => {
@@ -340,6 +340,6 @@ describe('useZoomGesture', () => {
     rerender(<Chart captured={captured} />);
     wheelOverPlot(container);
 
-    expect(captured.readState()?.zoom.x).toEqual({ startRatio: 0, endRatio: 1 });
+    expect(captured.readState()?.zoom.x).toEqual({ start: 0, end: 1 });
   });
 });

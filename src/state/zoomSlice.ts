@@ -1,5 +1,5 @@
 import { createSlice, PayloadAction, Reducer } from '@reduxjs/toolkit';
-import { ViewportRatios, clampViewport, FULL_VIEWPORT, viewportsEqual } from '../util/zoom/viewport';
+import { AxisViewport, clampViewport, FULL_VIEWPORT, viewportsEqual } from '../util/zoom/viewport';
 
 /**
  * The two spatial dimensions a cartesian chart can be zoomed along.
@@ -19,7 +19,7 @@ export type ZoomDimension = 'x' | 'y';
 export type ZoomAxis = ZoomDimension | 'xy';
 
 /**
- * Live zoom/pan state for a cartesian chart, expressed as a normalized {@link ViewportRatios}
+ * Live zoom/pan state for a cartesian chart, expressed as a normalized {@link AxisViewport}
  * per dimension.
  *
  * The default value is the full viewport on both dimensions, i.e. no zoom, which is why this
@@ -31,8 +31,8 @@ export type ZoomAxis = ZoomDimension | 'xy';
  * runtime state and the user configuration stay decoupled.
  */
 export type ZoomState = {
-  x: ViewportRatios;
-  y: ViewportRatios;
+  x: AxisViewport;
+  y: AxisViewport;
 };
 
 const initialState: ZoomState = {
@@ -48,7 +48,7 @@ const zoomSlice = createSlice({
      * Replaces the viewport of a single dimension. The incoming viewport is normalized so
      * callers never have to worry about producing an out-of-range or inverted window.
      */
-    setAxisViewport(state: ZoomState, action: PayloadAction<{ dimension: ZoomDimension; viewport: ViewportRatios }>) {
+    setAxisViewport(state: ZoomState, action: PayloadAction<{ dimension: ZoomDimension; viewport: AxisViewport }>) {
       const { dimension, viewport } = action.payload;
       const next = clampViewport(viewport);
       if (!viewportsEqual(state[dimension], next)) {

@@ -39,7 +39,7 @@ export function createMockZoomApi(): MockZoomApi {
     pointerRegion: vi.fn((): PointerRegion => 'plot'),
     zoomBy: vi.fn(),
     panBy: vi.fn(),
-    selectionToViewport: vi.fn(() => ({ startRatio: 0.25, endRatio: 0.75 })),
+    selectionToViewport: vi.fn(() => ({ start: 0.25, end: 0.75 })),
     setAxisViewport: vi.fn(),
     reset: vi.fn(),
     refreshPointer: vi.fn(),

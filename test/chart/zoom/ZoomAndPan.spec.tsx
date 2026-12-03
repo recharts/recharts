@@ -81,8 +81,8 @@ describe('<ZoomAndPan /> drag gestures', () => {
     drag(wrapper, 200, 233);
     release(233);
 
-    expect(state()?.zoom.x.startRatio).toBeCloseTo(0.45);
-    expect(state()?.zoom.x.endRatio).toBeCloseTo(0.95);
+    expect(state()?.zoom.x.start).toBeCloseTo(0.45);
+    expect(state()?.zoom.x.end).toBeCloseTo(0.95);
   });
 
   it('draws a selection on Shift + drag, with the selection class, and zooms into it on release', () => {
@@ -97,7 +97,7 @@ describe('<ZoomAndPan /> drag gestures', () => {
 
     release(230, { shiftKey: true });
     expect(container.querySelector('.recharts-zoom-selection')).toBeNull();
-    expect(state()?.zoom.x).toEqual({ startRatio: 0, endRatio: 0.5 });
+    expect(state()?.zoom.x).toEqual({ start: 0, end: 0.5 });
   });
 
   it('selects on a plain drag when pan is off', () => {
@@ -105,7 +105,7 @@ describe('<ZoomAndPan /> drag gestures', () => {
     drag(wrapper, 65, 230);
     release(230);
 
-    expect(state()?.zoom.x).toEqual({ startRatio: 0, endRatio: 0.5 });
+    expect(state()?.zoom.x).toEqual({ start: 0, end: 0.5 });
   });
 
   it('does not select when dragToZoom is off', () => {
@@ -114,7 +114,7 @@ describe('<ZoomAndPan /> drag gestures', () => {
     expect(container.querySelector('.recharts-zoom-selection')).toBeNull();
     release(230, { shiftKey: true });
 
-    expect(state()?.zoom.x).toEqual({ startRatio: 0, endRatio: 1 });
+    expect(state()?.zoom.x).toEqual({ start: 0, end: 1 });
   });
 
   it('does not pan when pan is off and dragToZoom is off', () => {
@@ -144,7 +144,7 @@ describe('<ZoomAndPan /> keyboard focus', () => {
     await user.tab();
     expect(document.activeElement).toBe(surface);
     await user.keyboard('+');
-    expect(state()?.zoom.x).toEqual({ startRatio: 0.25, endRatio: 0.75 });
+    expect(state()?.zoom.x).toEqual({ start: 0.25, end: 0.75 });
     expect(surface).not.toHaveAttribute('role');
     expect(surface).toHaveAttribute('aria-keyshortcuts', expect.stringContaining('Plus'));
 
@@ -171,16 +171,16 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
     drag(wrapper, 200, 233);
     release(233);
 
-    expect(state()?.zoom.x.startRatio).toBeCloseTo(0.45);
+    expect(state()?.zoom.x.start).toBeCloseTo(0.45);
   });
 
   it('pulls an uncontrolled viewport inside new limits', () => {
     const { state, rerender } = renderChart({ axis: 'x', defaultZoomViewport: { x: { start: 0.5, end: 0.54 } } });
-    expect(state()?.zoom.x.endRatio).toBeCloseTo(0.54);
+    expect(state()?.zoom.x.end).toBeCloseTo(0.54);
 
     rerender({ axis: 'x', zoomLimits: { maxZoom: 5 }, defaultZoomViewport: { x: { start: 0.5, end: 0.54 } } });
-    expect(state()?.zoom.x.startRatio).toBeCloseTo(0.42);
-    expect(state()?.zoom.x.endRatio).toBeCloseTo(0.62);
+    expect(state()?.zoom.x.start).toBeCloseTo(0.42);
+    expect(state()?.zoom.x.end).toBeCloseTo(0.62);
   });
 
   it('clamps a viewport to limits that changed while it was controlled, once it is uncontrolled', () => {
@@ -189,18 +189,18 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
     rerender({ axis: 'x', zoomLimits: { maxZoom: 5 }, zoomViewport: viewport });
     rerender({ axis: 'x', zoomLimits: { maxZoom: 5 } });
 
-    expect(state()?.zoom.x.startRatio).toBeCloseTo(0.42);
-    expect(state()?.zoom.x.endRatio).toBeCloseTo(0.62);
+    expect(state()?.zoom.x.start).toBeCloseTo(0.42);
+    expect(state()?.zoom.x.end).toBeCloseTo(0.62);
   });
 
   it('clamps a controlled viewport outside the limits once it becomes uncontrolled', () => {
     const viewport = { x: { start: 0.5, end: 0.54 } };
     const { state, rerender } = renderChart({ axis: 'x', zoomLimits: { maxZoom: 5 }, zoomViewport: viewport });
-    expect(state()?.zoom.x).toEqual({ startRatio: 0.5, endRatio: 0.54 });
+    expect(state()?.zoom.x).toEqual({ start: 0.5, end: 0.54 });
 
     rerender({ axis: 'x', zoomLimits: { maxZoom: 5 } });
-    expect(state()?.zoom.x.startRatio).toBeCloseTo(0.42);
-    expect(state()?.zoom.x.endRatio).toBeCloseTo(0.62);
+    expect(state()?.zoom.x.start).toBeCloseTo(0.42);
+    expect(state()?.zoom.x.end).toBeCloseTo(0.62);
   });
 
   it('leaves a controlled viewport alone when the limits change', () => {
@@ -208,7 +208,7 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
     const { state, rerender } = renderChart({ axis: 'x', zoomViewport: viewport });
     rerender({ axis: 'x', zoomLimits: { maxZoom: 5 }, zoomViewport: viewport });
 
-    expect(state()?.zoom.x).toEqual({ startRatio: 0.5, endRatio: 0.54 });
+    expect(state()?.zoom.x).toEqual({ start: 0.5, end: 0.54 });
   });
 
   it('takes its limits and axis from the chart, whether or not it is mounted', () => {
@@ -235,8 +235,8 @@ describe('<ZoomAndPan /> and the chart zoomAxis', () => {
     const { wrapper, state } = renderChart({ zoomAxis: 'x', zoomFactor: 2 });
     fireEvent.wheel(wrapper, { deltaY: -100, clientX: 230, clientY: 135 });
 
-    expect(state()?.zoom.x).not.toEqual({ startRatio: 0, endRatio: 1 });
-    expect(state()?.zoom.y).toEqual({ startRatio: 0, endRatio: 1 });
+    expect(state()?.zoom.x).not.toEqual({ start: 0, end: 1 });
+    expect(state()?.zoom.y).toEqual({ start: 0, end: 1 });
     expect(state()?.zoomSettings.keyboardShortcuts).not.toContain('ArrowUp');
   });
 
@@ -245,7 +245,7 @@ describe('<ZoomAndPan /> and the chart zoomAxis', () => {
     const notPrevented = fireEvent.wheel(wrapper, { deltaY: -100, clientX: 230, clientY: 135 });
 
     expect(notPrevented).toBe(true);
-    expect(state()?.zoom.y).toEqual({ startRatio: 0, endRatio: 1 });
+    expect(state()?.zoom.y).toEqual({ start: 0, end: 1 });
     expect(container.querySelector('svg.recharts-surface')).not.toHaveAttribute('aria-keyshortcuts');
   });
 });
