@@ -111,6 +111,16 @@ describe('keyboard gesture in a chart', () => {
       );
     });
 
+    it('lists the configured shortcuts, and follows them when they change', () => {
+      const { surface, rerenderChart } = renderChart({
+        gestureConfig: { ...config, axis: 'x', shortcuts: { zoomIn: ['Alt+Plus'] } },
+      });
+      expect(surface.getAttribute('aria-keyshortcuts')).toBe('Alt+Plus - _ 0 Shift+ArrowLeft Shift+ArrowRight');
+
+      rerenderChart({ gestureConfig: { ...config, axis: 'x', shortcuts: { zoomIn: ['i'] } } });
+      expect(surface.getAttribute('aria-keyshortcuts')).toBe('i - _ 0 Shift+ArrowLeft Shift+ArrowRight');
+    });
+
     it('omits the attribute when the gesture is not installed', () => {
       const { surface } = renderChart({ withGesture: false });
       expect(surface.getAttribute('aria-keyshortcuts')).toBeNull();
