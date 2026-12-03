@@ -15,6 +15,7 @@ import { Curve, CurveType, Props as CurveProps } from '../shape/Curve';
 import { ErrorBarDataItem, ErrorBarDataPointFormatter, ErrorBarDirection } from './ErrorBar';
 import { Cell } from '../component/Cell';
 import { getLinearRegression, interpolate, isNan, isNullish } from '../util/DataUtils';
+import { isWellBehavedNumber } from '../util/isWellBehavedNumber';
 import { getCateCoordinateOfLine, getTooltipNameProp, getValueByDataKey } from '../util/ChartUtils';
 import {
   ActiveShape,
@@ -576,12 +577,18 @@ function ScatterLine({ points, props }: { points: NonEmptyArray<ScatterPointItem
   if (lineType === 'joint') {
     linePoints = points.map(entry => ({ x: entry.cx ?? null, y: entry.cy ?? null }));
   } else if (lineType === 'fitting') {
-    const { xmin, xmax, a, b } = getLinearRegression(points);
-    const linearExp = (x: number) => a * x + b;
-    linePoints = [
-      { x: xmin, y: linearExp(xmin) },
-      { x: xmax, y: linearExp(xmax) },
-    ];
+    // A point without a position (a missing x or y value) is left out of the fit.
+    const positionedPoints = points.filter(entry => isWellBehavedNumber(entry.cx) && isWellBehavedNumber(entry.cy));
+    if (isNonEmptyArray(positionedPoints)) {
+      const { xmin, xmax, a, b } = getLinearRegression(positionedPoints);
+      const linearExp = (x: number) => a * x + b;
+      linePoints = [
+        { x: xmin, y: linearExp(xmin) },
+        { x: xmax, y: linearExp(xmax) },
+      ];
+    } else {
+      linePoints = [];
+    }
   }
 
   const lineProps: CurveProps = {
