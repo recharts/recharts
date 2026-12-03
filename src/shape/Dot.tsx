@@ -46,8 +46,10 @@ type StringFillProps = Omit<Props, 'fill'> & { fill?: string };
 const DotImpl: React.FC<StringFillProps> = props => {
   const { cx, cy, r, className } = props;
   const layerClass = clsx('recharts-dot', className);
+  // `r` may be given as a string, like the other SVG attributes.
+  const radius = typeof r === 'string' && r.trim() !== '' ? Number(r) : r;
 
-  if (isNumber(cx) && isNumber(cy) && isNumber(r)) {
+  if (isNumber(cx) && isNumber(cy) && isNumber(radius)) {
     return (
       <circle
         {...svgPropertiesNoEvents(props)}
@@ -55,7 +57,7 @@ const DotImpl: React.FC<StringFillProps> = props => {
         className={layerClass}
         cx={cx}
         cy={cy}
-        r={r}
+        r={radius}
       />
     );
   }
