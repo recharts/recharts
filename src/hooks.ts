@@ -29,7 +29,7 @@ import {
   panDimension,
   resetDimensionWithLimits,
   zoomDimension,
-  ZoomLimits,
+  ResolvedZoomLimits,
 } from './util/zoom/zoomActions';
 import { axisIncludes } from './chart/zoom/ZoomGestureApi';
 import {
@@ -443,7 +443,7 @@ export const usePlotArea = (): PlotArea | undefined => {
 /** Default zoom factor for `zoomIn` / `zoomOut` when no factor is given. */
 const DEFAULT_ZOOM_STEP = 1.5;
 
-type LatestZoom = { zoom: ZoomState; limits: ZoomLimits; axis: ZoomAxis };
+type LatestZoom = { zoom: ZoomState; limits: ResolvedZoomLimits; axis: ZoomAxis };
 
 /** The viewport and the chart-wide zoom settings as they are in the store right now. */
 function readLatestZoom(state: RechartsRootState | undefined, renderedZoom: ZoomState): LatestZoom {
@@ -452,8 +452,8 @@ function readLatestZoom(state: RechartsRootState | undefined, renderedZoom: Zoom
   }
   return {
     zoom: selectZoom(state),
-    limits: selectSharedZoomLimits(state) ?? DEFAULT_ZOOM_LIMITS,
-    axis: selectSharedZoomAxis(state) ?? 'xy',
+    limits: selectSharedZoomLimits(state),
+    axis: selectSharedZoomAxis(state),
   };
 }
 
@@ -490,7 +490,9 @@ export type UseZoomResult = {
  * gesture library entirely. Must be used inside a chart.
  *
  * The chart zooms whenever the viewport is not full, so this works on its own, without
- * `ZoomAndPan` (the "bring your own controls" case).
+ * `ZoomAndPan` (the "bring your own controls" case). Changes obey the chart's `zoomLimits` and
+ * `zoomAxis` props, and in a chart with a controlled `zoomViewport` they are proposals, reported to
+ * `onZoomViewportChange`.
  *
  * On polar charts, `FunnelChart`, `Sankey`, `SunburstChart` and `Treemap`, which cannot be zoomed
  * yet, the viewport stays full and changes are ignored.
@@ -575,8 +577,8 @@ export const useZoom = (): UseZoomResult => {
  *
  * The setter MERGES per axis: an axis you leave out is left untouched (not reset), and each
  * provided axis is written atomically - so two controls can drive different axes concurrently
- * without clobbering each other. Provided axes respect the chart's shared `axis`, `minZoom`, and
- * `maxZoom` settings. To reset an axis, pass a full-axis window from start 0 to end 1, or use
+ * without clobbering each other. Provided axes respect the chart's `zoomAxis` and `zoomLimits`
+ * props. To reset an axis, pass a full-axis window from start 0 to end 1, or use
  * {@link useZoom}'s `reset()` (useZoom also exposes zoomIn/zoomOut/pan helpers, and its `setViewport`
  * replaces the whole viewport instead of merging). Like {@link useZoom}, it ignores changes on charts
  * that cannot be zoomed.

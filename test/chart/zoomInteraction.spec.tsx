@@ -22,11 +22,11 @@ describe('cartesian chart with <ZoomAndPan/>', () => {
 
   it('renders with an axis-constrained zoom options object', () => {
     const { container } = render(
-      <LineChart width={400} height={300} data={data}>
+      <LineChart width={400} height={300} data={data} zoomLimits={{ maxZoom: 10 }}>
         <XAxis dataKey="name" />
         <YAxis />
         <Line type="monotone" dataKey="uv" />
-        <ZoomAndPan axis="x" maxZoom={10} wheel pan={false} />
+        <ZoomAndPan axis="x" wheel pan={false} />
       </LineChart>,
     );
     expect(container.querySelectorAll('.recharts-line')).toHaveLength(1);

@@ -11,6 +11,8 @@ import { TooltipPayloadSearcher } from '../state/tooltipSlice';
 import { CategoricalChart } from './CategoricalChart';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
 import { initialEventSettingsState } from '../state/eventSettingsSlice';
+import { ZoomStateSync } from './zoom/ZoomStateSync';
+import { DEFAULT_ZOOM_LIMITS } from '../util/zoom/zoomActions';
 
 const defaultMargin: Margin = { top: 5, right: 5, bottom: 5, left: 5 };
 
@@ -24,6 +26,8 @@ export const defaultCartesianChartProps = {
   reverseStackOrder: false,
   stackOffset: 'none',
   syncMethod: 'index',
+  zoomAxis: 'xy',
+  zoomLimits: DEFAULT_ZOOM_LIMITS,
   ...initialEventSettingsState,
 } as const satisfies Partial<CartesianChartProps>;
 
@@ -82,6 +86,13 @@ export const CartesianChart = forwardRef<SVGSVGElement, CartesianChartOptions>(f
         syncMethod={rootChartProps.syncMethod}
         className={rootChartProps.className}
         reverseStackOrder={rootChartProps.reverseStackOrder}
+      />
+      <ZoomStateSync
+        zoomViewport={rootChartProps.zoomViewport}
+        defaultZoomViewport={rootChartProps.defaultZoomViewport}
+        onZoomViewportChange={rootChartProps.onZoomViewportChange}
+        zoomLimits={rootChartProps.zoomLimits}
+        zoomAxis={rootChartProps.zoomAxis}
       />
       <CategoricalChart {...rootChartProps} ref={ref} />
     </RechartsStoreProvider>

@@ -23,6 +23,7 @@ import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
 import { FULL_VIEWPORT } from '../../../src/util/zoom/viewport';
 import { assertNotNull } from '../../helper/assertNotNull';
+import { ZoomChartProps } from '../../helper/splitZoomProps';
 import { keyboardEvent, pointerEvent, touchEvent, wheelEvent } from './zoomGestureTestHelpers';
 
 const data = [
@@ -152,8 +153,7 @@ const unzoomed = { x: FULL_VIEWPORT, y: FULL_VIEWPORT };
 describe('zoom on charts without cartesian x/y axes', () => {
   describe.each(unsupportedCharts)('%s', (_name, chart) => {
     it('leaves wheel, keyboard, drag and touch input to the page', () => {
-      const onZoomChange = vi.fn();
-      const { wrapper, zoom } = renderChart(chart, <ZoomAndPan onZoomChange={onZoomChange} />);
+      const { wrapper, zoom } = renderChart(chart, <ZoomAndPan />);
       const point = { clientX: 200, clientY: 200 };
 
       const wheel = dispatch(wrapper, wheelEvent({ ...point, deltaY: -100 }));
@@ -181,7 +181,6 @@ describe('zoom on charts without cartesian x/y axes', () => {
       expect(key.defaultPrevented).toBe(false);
       expect(pinch.defaultPrevented).toBe(false);
       expect(selection).toBeNull();
-      expect(onZoomChange).not.toHaveBeenCalled();
       expect(zoom()).toEqual(unzoomed);
     });
 
@@ -190,16 +189,6 @@ describe('zoom on charts without cartesian x/y axes', () => {
 
       expect(surface).not.toHaveAttribute('aria-keyshortcuts');
       expect(wrapper.style.touchAction).toBe('');
-    });
-
-    it.each([
-      ['a controlled viewport', <ZoomAndPan key="viewport" viewport={{ x: { start: 0.2, end: 0.6 } }} />],
-      ['initialZoom', <ZoomAndPan key="initialZoom" initialZoom={{ x: { start: 0.2, end: 0.6 } }} />],
-      ['minZoom above 1', <ZoomAndPan key="minZoom" minZoom={2} />],
-    ])('stays un-zoomed with %s', (_case, zoomAndPan) => {
-      const { zoom } = renderChart(chart, zoomAndPan);
-
-      expect(zoom()).toEqual(unzoomed);
     });
 
     it('ignores viewport changes from useZoom and useZoomState', () => {
@@ -220,6 +209,27 @@ describe('zoom on charts without cartesian x/y axes', () => {
       expect(zoom()).toEqual(unzoomed);
       expect(api?.isZoomed).toBe(false);
     });
+  });
+
+  // FunnelChart shares its props with the cartesian charts, so it accepts the zoom props too.
+  it.each<[string, ZoomChartProps]>([
+    ['a controlled viewport', { zoomViewport: { x: { start: 0.2, end: 0.6 } } }],
+    ['defaultZoomViewport', { defaultZoomViewport: { x: { start: 0.2, end: 0.6 } } }],
+    ['minZoom above 1', { zoomLimits: { minZoom: 2 } }],
+  ])('keeps FunnelChart un-zoomed with %s', (_case, chartProps) => {
+    const onZoomViewportChange = vi.fn();
+    const { zoom } = renderChart(
+      children => (
+        <FunnelChart {...size} {...chartProps} onZoomViewportChange={onZoomViewportChange}>
+          <Funnel data={data} dataKey="value" isAnimationActive={false} />
+          {children}
+        </FunnelChart>
+      ),
+      <ZoomAndPan />,
+    );
+
+    expect(zoom()).toEqual(unzoomed);
+    expect(onZoomViewportChange).not.toHaveBeenCalled();
   });
 
   it('still zooms a cartesian chart without visible axes', () => {

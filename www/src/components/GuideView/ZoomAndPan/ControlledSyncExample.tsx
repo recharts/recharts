@@ -6,8 +6,8 @@ const data = generateMockData(60, 17);
 const chartStyle = { width: '100%', maxWidth: 700, maxHeight: '35vh', aspectRatio: 3.5 };
 
 /*
- * The viewport lives in React state and both charts receive it as a controlled prop: zoom or pan
- * either chart and the other one follows. The same pattern keeps the zoom across remounts or puts
+ * The viewport lives in React state and both charts receive it as the controlled zoomViewport prop:
+ * zoom or pan either chart and the other one follows. The same pattern keeps the zoom across remounts or puts
  * it in the URL.
  */
 export default function ControlledSyncExample() {
@@ -15,22 +15,36 @@ export default function ControlledSyncExample() {
 
   return (
     <div style={{ width: '100%' }}>
-      <LineChart style={chartStyle} responsive data={data}>
+      <LineChart
+        style={chartStyle}
+        responsive
+        data={data}
+        zoomAxis="x"
+        zoomViewport={viewport}
+        onZoomViewportChange={setViewport}
+      >
         <CartesianGrid strokeDasharray="3 3" />
         <XAxis dataKey="label" />
         <YAxis />
         <Tooltip />
         <Line type="monotone" dataKey="x" dot={false} isAnimationActive={false} />
-        <ZoomAndPan axis="x" viewport={viewport} onZoomChange={setViewport} />
+        <ZoomAndPan />
         <RechartsDevtools />
       </LineChart>
-      <LineChart style={chartStyle} responsive data={data}>
+      <LineChart
+        style={chartStyle}
+        responsive
+        data={data}
+        zoomAxis="x"
+        zoomViewport={viewport}
+        onZoomViewportChange={setViewport}
+      >
         <CartesianGrid strokeDasharray="3 3" />
         <XAxis dataKey="label" />
         <YAxis />
         <Tooltip />
         <Line type="monotone" dataKey="y" dot={false} isAnimationActive={false} />
-        <ZoomAndPan axis="x" viewport={viewport} onZoomChange={setViewport} />
+        <ZoomAndPan />
       </LineChart>
     </div>
   );

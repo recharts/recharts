@@ -204,6 +204,7 @@ describe('Documentation Examples Coverage', () => {
     'ZoomAndPanProps',
     'ZoomAxis',
     'ZoomDimension',
+    'ZoomLimits',
     'ZoomViewport',
   ];
 

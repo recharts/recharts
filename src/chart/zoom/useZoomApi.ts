@@ -18,14 +18,7 @@ import { mouseMoveAction } from '../../state/mouseEventsMiddleware';
 import { TooltipPortalContext } from '../../context/tooltipPortalContext';
 import { useIsPanorama } from '../../context/PanoramaContext';
 import { clampRatio, isRangeFlipped } from '../../util/zoom/viewport';
-import {
-  DEFAULT_ZOOM_LIMITS,
-  panDimension,
-  resetDimensionWithLimits,
-  selectDimension,
-  zoomDimension,
-  ZoomLimits,
-} from '../../util/zoom/zoomActions';
+import { panDimension, resetDimensionWithLimits, selectDimension, zoomDimension } from '../../util/zoom/zoomActions';
 import {
   axisIncludes,
   SelectionRect,
@@ -90,7 +83,6 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
     if (element == null) {
       return null;
     }
-    const limits = (state: RechartsRootState): ZoomLimits => selectSharedZoomLimits(state) ?? DEFAULT_ZOOM_LIMITS;
     const offset = () => {
       const state = readState();
       return state == null ? undefined : selectChartOffsetInternal(state);
@@ -178,7 +170,7 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
       zoomBy: (dimension, factor, plotFocus) => {
         const state = readState();
         if (state != null) {
-          const viewport = zoomDimension(state.zoom[dimension], factor, plotFocus, limits(state));
+          const viewport = zoomDimension(state.zoom[dimension], factor, plotFocus, selectSharedZoomLimits(state));
           dispatch(setAxisViewport({ dimension, viewport }));
         }
       },
@@ -192,7 +184,7 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
       },
       selectionToViewport: (dimension, from, to) => {
         const state = readState();
-        return state == null ? null : selectDimension(state.zoom[dimension], from, to, limits(state));
+        return state == null ? null : selectDimension(state.zoom[dimension], from, to, selectSharedZoomLimits(state));
       },
       setAxisViewport: (dimension, viewport) => {
         dispatch(setAxisViewport({ dimension, viewport }));
@@ -202,7 +194,7 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
         if (state == null) {
           return;
         }
-        const floor = resetDimensionWithLimits(limits(state));
+        const floor = resetDimensionWithLimits(selectSharedZoomLimits(state));
         dispatch(
           setZoom({
             x: axisIncludes(axis, 'x') ? floor : state.zoom.x,

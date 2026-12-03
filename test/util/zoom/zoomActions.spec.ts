@@ -6,11 +6,11 @@ import {
   resetDimensionWithLimits,
   selectDimension,
   zoomDimension,
-  ZoomLimits,
+  ResolvedZoomLimits,
 } from '../../../src/util/zoom/zoomActions';
 import { AxisViewport, FULL_VIEWPORT, getViewportWidth } from '../../../src/util/zoom/viewport';
 
-const NO_LIMITS: ZoomLimits = { minZoom: 1, maxZoom: 1000 };
+const NO_LIMITS: ResolvedZoomLimits = { minZoom: 1, maxZoom: 1000 };
 
 function expectViewportCloseTo(actual: AxisViewport, expected: AxisViewport) {
   expect(actual.startRatio).toBeCloseTo(expected.startRatio, 10);
@@ -80,7 +80,7 @@ describe('zoomActions', () => {
 });
 
 describe('clampDimensionToLimits', () => {
-  const limits: ZoomLimits = { minZoom: 2, maxZoom: 10 };
+  const limits: ResolvedZoomLimits = { minZoom: 2, maxZoom: 10 };
 
   it('returns the viewport unchanged when already within the limits', () => {
     const viewport: AxisViewport = { startRatio: 0.2, endRatio: 0.5 };
@@ -118,7 +118,7 @@ describe('clampDimensionToLimits', () => {
 });
 
 describe('clampDimensionToLimitsAnchored', () => {
-  const limits: ZoomLimits = { minZoom: 1, maxZoom: 4 };
+  const limits: ResolvedZoomLimits = { minZoom: 1, maxZoom: 4 };
 
   it('keeps the start edge when the end edge moved (traveller drag past maxZoom)', () => {
     const previous: AxisViewport = { startRatio: 0.2, endRatio: 0.6 };

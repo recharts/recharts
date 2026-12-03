@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { render, act, waitFor } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import { Line, LineChart, XAxis, YAxis, ZoomAndPan, useZoom, useZoomState } from '../../src';
+import { Line, LineChart, XAxis, YAxis, useZoom, useZoomState } from '../../src';
 import type { UseZoomResult } from '../../src';
 import { RechartsReduxContext } from '../../src/state/RechartsReduxContext';
 
@@ -89,13 +89,19 @@ describe('useZoom', () => {
     expect(api.viewport.x.end).toBeCloseTo(0.8);
   });
 
-  it('respects chart-level axis and minZoom settings from ZoomAndPan', async () => {
+  it('respects the chart zoomAxis and minZoom without any gestures', async () => {
     render(
-      <LineChart width={400} height={300} data={data}>
+      <LineChart
+        width={400}
+        height={300}
+        data={data}
+        zoomAxis="x"
+        zoomLimits={{ minZoom: 2 }}
+        defaultZoomViewport={{ x: { start: 0.1, end: 0.3 }, y: { start: 0.25, end: 0.55 } }}
+      >
         <XAxis dataKey="name" />
         <YAxis />
         <Line dataKey="uv" isAnimationActive={false} />
-        <ZoomAndPan axis="x" minZoom={2} initialZoom={{ x: { start: 0.1, end: 0.3 }, y: { start: 0.25, end: 0.55 } }} />
         <Capture />
       </LineChart>,
     );
@@ -115,11 +121,10 @@ describe('useZoom', () => {
 describe('retained callbacks', () => {
   function chart(maxZoom: number, capture: React.ReactNode) {
     return (
-      <LineChart width={400} height={300} data={data}>
+      <LineChart width={400} height={300} data={data} zoomAxis="x" zoomLimits={{ maxZoom }}>
         <XAxis dataKey="name" />
         <YAxis />
         <Line dataKey="uv" isAnimationActive={false} />
-        <ZoomAndPan axis="x" maxZoom={maxZoom} />
         {capture}
       </LineChart>
     );
@@ -190,11 +195,17 @@ describe('useZoomState', () => {
 
   it('merges same-tick partial updates and applies chart-level axis and zoom limits', async () => {
     render(
-      <LineChart width={400} height={300} data={data}>
+      <LineChart
+        width={400}
+        height={300}
+        data={data}
+        zoomAxis="x"
+        zoomLimits={{ maxZoom: 4 }}
+        defaultZoomViewport={{ x: { start: 0.1, end: 0.3 }, y: { start: 0.25, end: 0.55 } }}
+      >
         <XAxis dataKey="name" />
         <YAxis />
         <Line dataKey="uv" isAnimationActive={false} />
-        <ZoomAndPan axis="x" maxZoom={4} initialZoom={{ x: { start: 0.1, end: 0.3 }, y: { start: 0.25, end: 0.55 } }} />
         <CaptureZoomState />
       </LineChart>,
     );

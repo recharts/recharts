@@ -79,6 +79,17 @@ export function axisIncludes(axis: ZoomAxis, dimension: ZoomDimension): boolean 
 }
 
 /**
+ * The dimensions that are in both `a` and `b`, or `null` when they have none in common. A gesture
+ * uses it to stay within the chart's `zoomAxis`.
+ */
+export function intersectZoomAxes(a: ZoomAxis, b: ZoomAxis): ZoomAxis | null {
+  if (a === 'xy') {
+    return b;
+  }
+  return b === 'xy' || a === b ? a : null;
+}
+
+/**
  * Attribute that marks a zoom scrollbar element; its value is the dimension it scrolls (`x` / `y`).
  */
 export const ZOOM_SCROLLBAR_ATTR = 'data-recharts-zoom-scrollbar';

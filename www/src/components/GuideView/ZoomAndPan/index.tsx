@@ -27,8 +27,8 @@ export function ZoomAndPanGuide() {
       <p>
         Recharts can zoom and pan cartesian charts (<LinkToApi>LineChart</LinkToApi>, <LinkToApi>AreaChart</LinkToApi>,{' '}
         <LinkToApi>BarChart</LinkToApi>, <LinkToApi>ScatterChart</LinkToApi>, <LinkToApi>ComposedChart</LinkToApi>). It
-        is off by default: add <LinkToApi>ZoomAndPan</LinkToApi> to a chart to turn it on. Every gesture and limit is
-        configurable.
+        is off by default: add <LinkToApi>ZoomAndPan</LinkToApi> to a chart to turn on the gestures. Every gesture is
+        configurable, and the zoom limits and the viewport are chart props.
       </p>
       <p>
         Polar charts, <LinkToApi>FunnelChart</LinkToApi>, <LinkToApi>Sankey</LinkToApi>,{' '}
@@ -140,7 +140,22 @@ export function ZoomAndPanGuide() {
       </table>
 
       <h2>Configuration</h2>
-      <p>All gestures are configurable.</p>
+      <p>
+        Gestures are configured on <code>&lt;ZoomAndPan /&gt;</code>. What the whole chart can do is configured on the
+        chart:
+      </p>
+      <ul>
+        <li>
+          <code>zoomLimits</code>: how far the chart can zoom, as zoom factors. The default is{' '}
+          <code>{`{ minZoom: 1, maxZoom: 25 }`}</code>; <code>25</code> shows a 25th of the data. A value you leave out
+          keeps its default.
+        </li>
+        <li>
+          <code>zoomAxis</code>: which dimensions of the viewport can change, <code>{`'x'`}</code>, <code>{`'y'`}</code>{' '}
+          or <code>{`'xy'`}</code> (default). The limits apply only to these. The <code>axis</code> prop of{' '}
+          <code>&lt;ZoomAndPan /&gt;</code> restricts its gestures further.
+        </li>
+      </ul>
       <p>
         Use the Controls panel in the example to change these props without editing the code. Switch gestures on and
         off, change the axis, and tune the zoom limits and speeds:
@@ -163,21 +178,25 @@ export function ZoomAndPanGuide() {
       </p>
 
       <p>
-        The <code>viewport</code>, <code>initialZoom</code> and <code>onZoomChange</code> props control the viewport
-        itself; they are covered in Controlled and uncontrolled below.
+        The <code>zoomViewport</code>, <code>defaultZoomViewport</code> and <code>onZoomViewportChange</code> chart
+        props control the viewport itself; they are covered in Controlled and uncontrolled below.
       </p>
 
       <h2>Controlled and uncontrolled</h2>
       <p>
-        By default, the chart keeps its own viewport (uncontrolled). <code>initialZoom</code> sets where it starts, and{' '}
-        <code>onZoomChange</code> reports every change. To control it, pass <code>viewport</code> and update it from{' '}
-        <code>onZoomChange</code>:
+        By default, the chart keeps its own viewport (uncontrolled). <code>defaultZoomViewport</code> sets where it
+        starts, and <code>onZoomViewportChange</code> reports every change. To control it, pass{' '}
+        <code>zoomViewport</code> and update it from <code>onZoomViewportChange</code>:
       </p>
       <pre>{`// uncontrolled, starting zoomed in
-<ZoomAndPan initialZoom={{ x: { start: 0.2, end: 0.6 } }} />
+<LineChart defaultZoomViewport={{ x: { start: 0.2, end: 0.6 } }}>
+  <ZoomAndPan />
+</LineChart>
 
 // controlled
-<ZoomAndPan viewport={viewport} onZoomChange={setViewport} />`}</pre>
+<LineChart zoomViewport={viewport} onZoomViewportChange={setViewport}>
+  <ZoomAndPan />
+</LineChart>`}</pre>
       <p>Two charts that share one controlled viewport stay in sync. Zoom or pan either chart:</p>
       <CodeEditorWithPreview
         Component={ControlledSyncExample}
@@ -190,7 +209,8 @@ export function ZoomAndPanGuide() {
         Inside a chart, <code>useZoom()</code> returns the viewport and functions to change it:{' '}
         <code>{`{ viewport, isZoomed, setViewport, zoomIn, zoomOut, pan, reset }`}</code>. <code>useZoomState()</code>{' '}
         returns the same viewport as a <code>useState</code>-like pair. Both work without{' '}
-        <code>&lt;ZoomAndPan /&gt;</code>. Here the buttons are the only way to zoom:
+        <code>&lt;ZoomAndPan /&gt;</code>, and obey the chart&apos;s zoom props. Here the buttons are the only way to
+        zoom:
       </p>
       <CodeEditorWithPreview
         Component={CustomControlsExample}
@@ -198,8 +218,8 @@ export function ZoomAndPanGuide() {
         stackBlitzTitle="Recharts custom zoom controls"
       />
       <p>
-        For controls outside the chart, keep the viewport in your own state and pass it to a controlled{' '}
-        <code>&lt;ZoomAndPan /&gt;</code>, as in the synced charts above.
+        For controls outside the chart, keep the viewport in your own state and pass it to the chart as{' '}
+        <code>zoomViewport</code>, as in the synced charts above.
       </p>
 
       <h2>The viewport</h2>

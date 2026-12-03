@@ -94,6 +94,7 @@ export type { Props as BrushProps, BrushTravellerType } from './cartesian/Brush'
 export { ZoomAndPan } from './chart/zoom/ZoomAndPan';
 export type { ZoomAndPanProps } from './chart/zoom/ZoomAndPan';
 export type { AxisWindow, ZoomViewport } from './util/zoom/ZoomOptions';
+export type { ZoomLimits } from './util/zoom/zoomActions';
 export type { ZoomAxis, ZoomDimension } from './state/zoomSlice';
 export { ReferenceLine } from './cartesian/ReferenceLine';
 export type { Props as ReferenceLineProps, ReferenceLineSegment } from './cartesian/ReferenceLine';
