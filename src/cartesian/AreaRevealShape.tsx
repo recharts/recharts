@@ -20,6 +20,18 @@ interface ClipRectProps {
 
 const EMPTY_POINTS: ClipRectProps['points'] = [];
 
+/**
+ * The largest value of one coordinate. A loop instead of Math.max(...values): spreading a large array into
+ * function arguments throws "Maximum call stack size exceeded" once an area has more than about 100 000 points.
+ */
+function getMaxCoordinate(points: ClipRectProps['points'], key: 'x' | 'y', initial: number): number {
+  let max = initial;
+  for (const point of points) {
+    max = Math.max(max, point[key] || 0);
+  }
+  return max;
+}
+
 function HorizontalClipRect({ alpha, baseLine, points, strokeWidth }: ClipRectProps) {
   const startX = points[0]?.x;
   const endX = points[points.length - 1]?.x;
@@ -27,12 +39,12 @@ function HorizontalClipRect({ alpha, baseLine, points, strokeWidth }: ClipRectPr
     return null;
   }
   const width = alpha * Math.abs(startX - endX);
-  let maxY = Math.max(...points.map(entry => entry.y || 0));
+  let maxY = getMaxCoordinate(points, 'y', -Infinity);
 
   if (isNumber(baseLine)) {
     maxY = Math.max(baseLine, maxY);
   } else if (baseLine && Array.isArray(baseLine) && baseLine.length) {
-    maxY = Math.max(...baseLine.map(entry => entry.y || 0), maxY);
+    maxY = getMaxCoordinate(baseLine, 'y', maxY);
   }
 
   if (isNumber(maxY)) {
@@ -56,12 +68,12 @@ function VerticalClipRect({ alpha, baseLine, points, strokeWidth }: ClipRectProp
     return null;
   }
   const height = alpha * Math.abs(startY - endY);
-  let maxX = Math.max(...points.map(entry => entry.x || 0));
+  let maxX = getMaxCoordinate(points, 'x', -Infinity);
 
   if (isNumber(baseLine)) {
     maxX = Math.max(baseLine, maxX);
   } else if (baseLine && Array.isArray(baseLine) && baseLine.length) {
-    maxX = Math.max(...baseLine.map(entry => entry.x || 0), maxX);
+    maxX = getMaxCoordinate(baseLine, 'x', maxX);
   }
 
   if (isNumber(maxX)) {
