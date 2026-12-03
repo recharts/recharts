@@ -28,7 +28,7 @@ describe('<Dot />', () => {
     expect(dot.getAttribute('r')).toBe('5');
   });
 
-  test.each(['', 'abc'])("Don't Render any circle when r is the string '%s'", r => {
+  test.each(['', 'abc', 'Infinity'])("Don't Render any circle when r is the string '%s'", r => {
     const { container } = render(
       <Surface width={400} height={400}>
         <Dot cx={100} cy={100} r={r} fill="#ff7300" />
