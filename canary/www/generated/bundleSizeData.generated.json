@@ -1,32 +1,32 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1066165,
+    "totalSize": 1066280,
     "totalSizeLabel": "1.02 MB",
     "moduleCount": 401,
-    "generatedAt": "2026-12-03T15:12:07.963Z",
+    "generatedAt": "2026-12-03T19:25:50.163Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1792283,
+        "bytes": 1792398,
         "humanReadableSize": "1.71 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1069132,
+        "bytes": 1069247,
         "humanReadableSize": "1.02 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 337443,
-        "humanReadableSize": "329.53 KB",
+        "bytes": 337450,
+        "humanReadableSize": "329.54 KB",
         "reductionFromBaselinePercent": 68.44
       },
       {
         "stage": "minified+gzip",
-        "bytes": 111439,
+        "bytes": 111445,
         "humanReadableSize": "108.83 KB",
         "reductionFromBaselinePercent": 89.58
       }
@@ -34,12 +34,12 @@
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1066165,
+      "value": 1066280,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 658367,
+          "value": 658482,
           "children": [
             {
               "name": "state",
@@ -774,7 +774,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 102051,
+              "value": 102166,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -794,7 +794,7 @@
                 {
                   "name": "LineDrawShape.tsx",
                   "fullPath": "src/cartesian/LineDrawShape.tsx",
-                  "value": 7803
+                  "value": 7918
                 },
                 {
                   "name": "getCartesianPosition.tsx",
@@ -2732,32 +2732,32 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1066165,
+    "totalSize": 1066280,
     "totalSizeLabel": "1.02 MB",
     "moduleCount": 401,
-    "generatedAt": "2026-12-03T15:12:10.451Z",
+    "generatedAt": "2026-12-03T19:25:47.704Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1792283,
+        "bytes": 1792398,
         "humanReadableSize": "1.71 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1069132,
+        "bytes": 1069247,
         "humanReadableSize": "1.02 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 337443,
-        "humanReadableSize": "329.53 KB",
+        "bytes": 337450,
+        "humanReadableSize": "329.54 KB",
         "reductionFromBaselinePercent": 68.44
       },
       {
         "stage": "minified+gzip",
-        "bytes": 111439,
+        "bytes": 111445,
         "humanReadableSize": "108.83 KB",
         "reductionFromBaselinePercent": 89.58
       }
@@ -2765,12 +2765,12 @@
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1066165,
+      "value": 1066280,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 658367,
+          "value": 658482,
           "children": [
             {
               "name": "state",
@@ -3505,7 +3505,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 102051,
+              "value": 102166,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -3525,7 +3525,7 @@
                 {
                   "name": "LineDrawShape.tsx",
                   "fullPath": "src/cartesian/LineDrawShape.tsx",
-                  "value": 7803
+                  "value": 7918
                 },
                 {
                   "name": "getCartesianPosition.tsx",
