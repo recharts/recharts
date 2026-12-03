@@ -1349,6 +1349,23 @@ describe('<PolarAngleAxis />', () => {
       ]);
     });
 
+    test.each([
+      ['outer', { top: 'end', bottom: 'start' }],
+      ['inner', { top: 'start', bottom: 'end' }],
+    ] as const)('anchors the top and bottom tick labels on the %s side of the axis', (orientation, expected) => {
+      const tick = vi.fn().mockImplementation(() => null);
+
+      render(
+        <RadarChart width={500} height={500} data={exampleRadarData}>
+          <PolarAngleAxis orientation={orientation} tick={tick} />
+        </RadarChart>,
+      );
+
+      const verticalAnchorAt = (coordinate: number) =>
+        tick.mock.calls.find(([props]) => props.payload.coordinate === coordinate)?.[0].verticalAnchor;
+      expect({ top: verticalAnchorAt(90), bottom: verticalAnchorAt(-90) }).toEqual(expected);
+    });
+
     test('does not render any line when axisLine=false', () => {
       const { container } = render(
         <RadarChart width={500} height={500} data={exampleRadarData}>
