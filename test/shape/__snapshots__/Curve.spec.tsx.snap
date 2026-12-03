@@ -26,7 +26,7 @@ exports[`<Curve /> > all points defined > renders 1 area 1`] = `
     <desc />
     <path
       class="recharts-curve"
-      d="M10,10L25,40L40,10L55,40L70,10L70,100L55,400L40,100L25,400L10,100Z"
+      d="M10,10C15,25,20,40,25,40C30,40,35,10,40,10C45,10,50,40,55,40C60,40,65,25,70,10L70,100C65,250,60,400,55,400C50,400,45,100,40,100C35,100,30,400,25,400C20,400,15,250,10,100Z"
       fill="none"
       stroke="#000"
     />
@@ -46,7 +46,7 @@ exports[`<Curve /> > all points defined > renders 1 curve 1`] = `
     <desc />
     <path
       class="recharts-curve"
-      d="M10,10L25,40L40,10L55,40L70,10"
+      d="M10,10C15,25,20,40,25,40C30,40,35,10,40,10C45,10,50,40,55,40C60,40,65,25,70,10"
       fill="none"
       stroke="#000"
     />
@@ -66,7 +66,7 @@ exports[`<Curve /> > all points defined > renders 1 horizontal layout area 1`] =
     <desc />
     <path
       class="recharts-curve"
-      d="M10,10L25,40L40,10L55,40L70,10L70,0L55,0L40,0L25,0L10,0Z"
+      d="M10,10C15,25,20,40,25,40C30,40,35,10,40,10C45,10,50,40,55,40C60,40,65,25,70,10L70,0C65,0,60,0,55,0C50,0,45,0,40,0C35,0,30,0,25,0C20,0,15,0,10,0Z"
       fill="none"
       stroke="#000"
     />
@@ -86,7 +86,7 @@ exports[`<Curve /> > all points defined > renders 1 vertical layout area 1`] = `
     <desc />
     <path
       class="recharts-curve"
-      d="M10,10L25,40L40,10L55,40L70,10L70,0L55,0L40,0L25,0L10,0Z"
+      d="M10,10C15,25,20,40,25,40C30,40,35,10,40,10C45,10,50,40,55,40C60,40,65,25,70,10L70,0C65,0,60,0,55,0C50,0,45,0,40,0C35,0,30,0,25,0C20,0,15,0,10,0Z"
       fill="none"
       stroke="#000"
     />
@@ -144,7 +144,7 @@ exports[`<Curve /> > connectNulls > renders a single connected line when connect
     <desc />
     <path
       class="recharts-curve"
-      d="M10,10L25,40L55,40L70,10"
+      d="M10,10C15,25,20,40,25,40C35,40,45,40,55,40C60,40,65,25,70,10"
       fill="none"
       stroke="#000"
     />

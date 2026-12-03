@@ -371,6 +371,20 @@ describe('getPath', () => {
     expect(actual).toBe('M5,5Z');
   });
 
+  it.each(['monotone', 'bump'] as const)(
+    'should follow x with a %s curve when there is no layout, as in a horizontal chart',
+    type => {
+      const points = [
+        { x: 10, y: 10 },
+        { x: 25, y: 40 },
+        { x: 40, y: 10 },
+      ];
+      const actual = getPath({ type, points });
+      expect(actual).toBe(getPath({ type, points, layout: 'horizontal' }));
+      expect(actual).not.toBe(getPath({ type: 'linear', points }));
+    },
+  );
+
   it('should return null when point.y is null', () => {
     const actual = getPath({
       type: 'linear',
