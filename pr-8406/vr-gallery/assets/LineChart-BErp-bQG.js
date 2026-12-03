@@ -1,1 +1,0 @@
-import{r as a}from"./entry-5SeReqJP.js";import{a8 as e}from"./RechartsWrapper-CxnHBXv1.js";import{C as o}from"./CartesianChart-CyLtPNlW.js";const i=["axis"],c=a.forwardRef((r,t)=>a.createElement(o,{chartName:"LineChart",defaultTooltipEventType:"axis",validateTooltipEventTypes:i,tooltipPayloadSearcher:e,categoricalChartProps:r,ref:t}));export{c as L};
