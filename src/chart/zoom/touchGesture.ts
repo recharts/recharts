@@ -1,13 +1,14 @@
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
-import {
-  axisIncludes,
-  isInteractiveZoomTarget,
-  PointerRegion,
-  SelectionRect,
-  ZoomGestureInstaller,
-} from './ZoomGestureApi';
+import { isInteractiveZoomTarget, ZoomGestureInstaller } from './ZoomGestureApi';
 import { ZoomViewport } from '../../util/zoom/viewport';
-import type { DragRegion } from './pointerGesture';
+import {
+  commitSelection,
+  DragRegion,
+  getSelectionRect,
+  isDragRegion,
+  panWithDrag,
+  regionDimensions,
+} from './dragGesture';
 
 const DOUBLE_TAP_MS = 300;
 /** Maximum distance (px) between the two tap positions in a double-tap. */
@@ -18,10 +19,6 @@ const DOUBLE_TAP_MOVE_TOLERANCE = 8;
 const DRAG_ZOOM_SENSITIVITY = 0.01;
 /** Movement (px) before a one-finger plot touch becomes a pan instead of a tap/tooltip update. */
 const SINGLE_TOUCH_PAN_TOLERANCE = 4;
-/** Minimum drag length (as a fraction of the visible window) before a selection counts. */
-const MIN_SELECT_FRACTION = 0.01;
-
-const DIMENSIONS: ReadonlyArray<ZoomDimension> = ['x', 'y'];
 
 export type TouchGestureConfig = {
   /** Which dimensions the touch gestures may change. */
@@ -62,16 +59,6 @@ function midpoint(a: Pt, b: Pt): Pt {
 /** Whether an event carries touches. A guard rather than `instanceof`, which some environments lack. */
 function isTouchEvent(event: Event): event is TouchEvent {
   return 'touches' in event;
-}
-
-function isDragRegion(region: PointerRegion): region is DragRegion {
-  return region === 'plot' || region === 'xAxis' || region === 'yAxis';
-}
-
-/** The dimensions a gesture that starts in `region` may change: an axis band changes only its own axis. */
-function regionDimensions(region: DragRegion, axis: ZoomAxis): ReadonlyArray<ZoomDimension> {
-  const candidates: ReadonlyArray<ZoomDimension> = region === 'plot' ? DIMENSIONS : [region === 'xAxis' ? 'x' : 'y'];
-  return candidates.filter(dimension => axisIncludes(axis, dimension));
 }
 
 /**
@@ -135,79 +122,25 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     api.setSelection(null);
   };
 
-  /** Pans so the content follows a finger that moved by `delta` screen pixels. */
-  const panWithFinger = (dimensions: ReadonlyArray<ZoomDimension>, from: Pt, to: Pt): void => {
-    const offset = api.getOffset();
-    if (offset == null || offset.width <= 0 || offset.height <= 0) {
-      return;
-    }
-    if (dimensions.includes('x')) {
-      api.panBy('x', -(to.clientX - from.clientX) / offset.width);
-    }
-    if (dimensions.includes('y')) {
-      api.panBy('y', -(to.clientY - from.clientY) / offset.height);
-    }
-  };
-
   const regionAt = (clientX: number, clientY: number, target: EventTarget | null): DragRegion | null => {
     const region = api.pointerRegion(clientX, clientY, target);
     return isDragRegion(region) && getConfig().regions.includes(region) ? region : null;
   };
 
-  const selectionRect = (currentPixels: { x: number; y: number }): SelectionRect | null => {
-    const start = anchorPixels;
-    if (start == null) {
-      return null;
-    }
-    const offset = api.getOffset();
-    const { axis } = getConfig();
-    const rect: SelectionRect = {
-      x: Math.min(start.x, currentPixels.x),
-      y: Math.min(start.y, currentPixels.y),
-      width: Math.abs(currentPixels.x - start.x),
-      height: Math.abs(currentPixels.y - start.y),
-    };
-    // A selection constrained to one dimension spans the full extent of the other.
-    if (offset != null && !axisIncludes(axis, 'x')) {
-      rect.x = offset.left;
-      rect.width = offset.width;
-    }
-    if (offset != null && !axisIncludes(axis, 'y')) {
-      rect.y = offset.top;
-      rect.height = offset.height;
-    }
-    return rect;
-  };
+  /** The dimensions a double-tap-drag, which always starts on the plot, may change. */
+  const plotDimensions = (): ReadonlyArray<ZoomDimension> => regionDimensions('plot', getConfig().axis);
 
-  const commitSelection = (endClient: Pt): void => {
+  const commitDoubleTapSelection = (endClient: Pt): void => {
     const from = anchor;
     const to = api.plotFractions(endClient.clientX, endClient.clientY);
     if (from == null || to == null) {
       return;
     }
-    const { axis, onSelect } = getConfig();
-    const selection: ZoomViewport = {};
-    DIMENSIONS.forEach(dimension => {
-      if (axisIncludes(axis, dimension) && Math.abs(to[dimension] - from[dimension]) > MIN_SELECT_FRACTION) {
-        const viewport = api.selectionToViewport(dimension, from[dimension], to[dimension]);
-        if (viewport != null) {
-          selection[dimension] = viewport;
-        }
-      }
-    });
-    if (onSelect != null) {
-      if (selection.x != null || selection.y != null) {
-        onSelect(selection);
-      }
-      return;
+    const { onSelect } = getConfig();
+    commitSelection(api, plotDimensions(), from, to, onSelect);
+    if (onSelect == null) {
+      api.refreshPointer(endClient.clientX, endClient.clientY);
     }
-    DIMENSIONS.forEach(dimension => {
-      const viewport = selection[dimension];
-      if (viewport != null) {
-        api.setAxisViewport(dimension, viewport);
-      }
-    });
-    api.refreshPointer(endClient.clientX, endClient.clientY);
   };
 
   const startPinch = (event: TouchEvent, a: Pt, b: Pt): void => {
@@ -331,7 +264,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
       zoomDistance = d;
     }
     if (lastMid != null) {
-      panWithFinger(pinchDimensions, lastMid, m);
+      panWithDrag(api, pinchDimensions, lastMid, m);
       /*
        * A pinch points at no data, so it shows no tooltip: keep a tooltip that was already active on
        * its data point as the view moves, rather than refreshing it where the fingers are.
@@ -349,7 +282,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     ) {
       return;
     }
-    const { doubleTapDrag, axis } = getConfig();
+    const { doubleTapDrag } = getConfig();
     if (doubleTapDrag === 'none') {
       // Abandon the gesture, so the move neither zooms nor counts as a double-tap when the finger lifts.
       mode = 'none';
@@ -362,7 +295,9 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     lastDragClient = { clientX: t.clientX, clientY: t.clientY };
     if (doubleTapDrag === 'select') {
       const pixels = api.plotPixels(t.clientX, t.clientY);
-      api.setSelection(pixels == null ? null : selectionRect(pixels));
+      api.setSelection(
+        pixels == null || anchorPixels == null ? null : getSelectionRect(api, plotDimensions(), anchorPixels, pixels),
+      );
       return;
     }
     const dy = t.clientY - lastDragY;
@@ -371,9 +306,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     const factor = 1 - dy * DRAG_ZOOM_SENSITIVITY;
     const focus = anchor;
     if (focus != null && factor > 0) {
-      DIMENSIONS.filter(dimension => axisIncludes(axis, dimension)).forEach(dimension =>
-        api.zoomBy(dimension, factor, focus[dimension]),
-      );
+      plotDimensions().forEach(dimension => api.zoomBy(dimension, factor, focus[dimension]));
       api.refreshPointer(t.clientX, t.clientY);
     }
   };
@@ -411,7 +344,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
       if (event.cancelable) {
         event.preventDefault();
       }
-      panWithFinger(panDimensions, lastPan, a);
+      panWithDrag(api, panDimensions, lastPan, a);
       lastPan = { clientX: a.clientX, clientY: a.clientY };
       // The finger may be off the plot (axis band): keep the active tooltip on its data point.
       api.refreshPointer();
@@ -429,7 +362,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
         ? tapStart
         : null;
     if (mode === 'doubleTapDrag' && lastDragClient != null && getConfig().doubleTapDrag === 'select') {
-      commitSelection(lastDragClient);
+      commitDoubleTapSelection(lastDragClient);
     }
     if (mode === 'doubleTapPending' && getConfig().doubleTap === 'reset') {
       // Released without dragging: a plain double-tap.
