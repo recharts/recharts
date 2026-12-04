@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1065813,
+    "totalSize": 1065968,
     "totalSizeLabel": "1.02 MB",
     "moduleCount": 401,
-    "generatedAt": "2026-12-04T17:01:48.131Z",
+    "generatedAt": "2026-12-04T17:23:26.720Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1791057,
+        "bytes": 1791206,
         "humanReadableSize": "1.71 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1068780,
+        "bytes": 1068935,
         "humanReadableSize": "1.02 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 337323,
-        "humanReadableSize": "329.42 KB",
+        "bytes": 337385,
+        "humanReadableSize": "329.48 KB",
         "reductionFromBaselinePercent": 68.44
       },
       {
         "stage": "minified+gzip",
-        "bytes": 111426,
-        "humanReadableSize": "108.81 KB",
+        "bytes": 111442,
+        "humanReadableSize": "108.83 KB",
         "reductionFromBaselinePercent": 89.57
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1065813,
+      "value": 1065968,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 658015,
+          "value": 658170,
           "children": [
             {
               "name": "state",
@@ -467,12 +467,12 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 131732,
+              "value": 131887,
               "children": [
                 {
                   "name": "scale",
                   "fullPath": "src/util/scale",
-                  "value": 17070,
+                  "value": 17225,
                   "children": [
                     {
                       "name": "getNiceTickValues.ts",
@@ -482,7 +482,7 @@
                     {
                       "name": "createCategoricalInverse.ts",
                       "fullPath": "src/util/scale/createCategoricalInverse.ts",
-                      "value": 2740
+                      "value": 2895
                     },
                     {
                       "name": "RechartsScale.ts",
@@ -2732,45 +2732,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1065813,
+    "totalSize": 1065968,
     "totalSizeLabel": "1.02 MB",
     "moduleCount": 401,
-    "generatedAt": "2026-12-04T17:01:45.750Z",
+    "generatedAt": "2026-12-04T17:23:24.800Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1791057,
+        "bytes": 1791206,
         "humanReadableSize": "1.71 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1068780,
+        "bytes": 1068935,
         "humanReadableSize": "1.02 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 337323,
-        "humanReadableSize": "329.42 KB",
+        "bytes": 337385,
+        "humanReadableSize": "329.48 KB",
         "reductionFromBaselinePercent": 68.44
       },
       {
         "stage": "minified+gzip",
-        "bytes": 111426,
-        "humanReadableSize": "108.81 KB",
+        "bytes": 111442,
+        "humanReadableSize": "108.83 KB",
         "reductionFromBaselinePercent": 89.57
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1065813,
+      "value": 1065968,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 658015,
+          "value": 658170,
           "children": [
             {
               "name": "state",
@@ -3198,12 +3198,12 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 131732,
+              "value": 131887,
               "children": [
                 {
                   "name": "scale",
                   "fullPath": "src/util/scale",
-                  "value": 17070,
+                  "value": 17225,
                   "children": [
                     {
                       "name": "getNiceTickValues.ts",
@@ -3213,7 +3213,7 @@
                     {
                       "name": "createCategoricalInverse.ts",
                       "fullPath": "src/util/scale/createCategoricalInverse.ts",
-                      "value": 2740
+                      "value": 2895
                     },
                     {
                       "name": "RechartsScale.ts",
