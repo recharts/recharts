@@ -447,6 +447,36 @@ describe('<Treemap />', () => {
     expect(rootLayer.querySelector('.recharts-polygon')).not.toBeInTheDocument();
   });
 
+  test('shows a numeric name in the breadcrumb', () => {
+    const data = [
+      {
+        name: 2024,
+        children: [
+          { name: 'Q1', value: 10 },
+          { name: 'Q2', value: 20 },
+        ],
+      },
+      { name: 2025, children: [{ name: 'Q1', value: 30 }] },
+    ];
+    const { container, getByText } = render(
+      <Treemap
+        width={500}
+        height={250}
+        data={data}
+        isAnimationActive={false}
+        nameKey="name"
+        dataKey="value"
+        type="nest"
+      />,
+    );
+
+    fireEvent.click(getByText('2024'));
+
+    const breadcrumbs = container.querySelectorAll('.recharts-treemap-nest-index-box');
+    expect(breadcrumbs).toHaveLength(2);
+    expect(breadcrumbs[1].textContent).toBe('2024');
+  });
+
   test('renders custom nestIndexContent when provided as function', () => {
     const customContent = vi.fn((item: TreemapNode, i: number) => (
       <span data-testid={`breadcrumb-${i}`}>Custom: {item.name || 'root'}</span>
