@@ -1500,6 +1500,27 @@ describe('<RadialBar />', () => {
     });
   });
 
+  describe('cornerRadius', () => {
+    const renderPaths = (cornerRadius: string | number) => {
+      const { container } = render(
+        <RadialBarChart width={400} height={400} data={PageData} innerRadius={20} outerRadius={180}>
+          <RadialBar isAnimationActive={false} dataKey="uv" cornerRadius={cornerRadius} background />
+        </RadialBarChart>,
+      );
+      return Array.from(
+        container.querySelectorAll('path.recharts-radial-bar-sector, path.recharts-radial-bar-background-sector'),
+        path => path.getAttribute('d'),
+      );
+    };
+
+    it('reads a decimal string the same as the number', () => {
+      const paths = renderPaths('7.5');
+      expect(paths).toHaveLength(PageData.length * 2);
+      expect(paths).toEqual(renderPaths(7.5));
+      expect(paths).not.toEqual(renderPaths(7));
+    });
+  });
+
   describe('state integration', () => {
     it('should report its settings to Redux state, and remove it when removed from DOM', () => {
       const polarItemsSpy = vi.fn();
