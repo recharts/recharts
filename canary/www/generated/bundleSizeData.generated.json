@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1066280,
+    "totalSize": 1066640,
     "totalSizeLabel": "1.02 MB",
     "moduleCount": 401,
-    "generatedAt": "2026-12-03T19:25:50.163Z",
+    "generatedAt": "2026-12-04T09:08:00.285Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1792398,
+        "bytes": 1792885,
         "humanReadableSize": "1.71 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1069247,
+        "bytes": 1069607,
         "humanReadableSize": "1.02 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 337450,
-        "humanReadableSize": "329.54 KB",
+        "bytes": 337545,
+        "humanReadableSize": "329.63 KB",
         "reductionFromBaselinePercent": 68.44
       },
       {
         "stage": "minified+gzip",
-        "bytes": 111445,
-        "humanReadableSize": "108.83 KB",
+        "bytes": 111472,
+        "humanReadableSize": "108.86 KB",
         "reductionFromBaselinePercent": 89.58
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1066280,
+      "value": 1066640,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 658482,
+          "value": 658842,
           "children": [
             {
               "name": "state",
@@ -1061,12 +1061,12 @@
             {
               "name": "shape",
               "fullPath": "src/shape",
-              "value": 14614,
+              "value": 14974,
               "children": [
                 {
                   "name": "Curve.tsx",
                   "fullPath": "src/shape/Curve.tsx",
-                  "value": 5163
+                  "value": 5254
                 },
                 {
                   "name": "Symbols.tsx",
@@ -1081,7 +1081,7 @@
                 {
                   "name": "Dot.tsx",
                   "fullPath": "src/shape/Dot.tsx",
-                  "value": 1155
+                  "value": 1424
                 }
               ]
             },
@@ -2732,45 +2732,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1066280,
+    "totalSize": 1066640,
     "totalSizeLabel": "1.02 MB",
     "moduleCount": 401,
-    "generatedAt": "2026-12-03T19:25:47.704Z",
+    "generatedAt": "2026-12-04T09:08:02.463Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1792398,
+        "bytes": 1792885,
         "humanReadableSize": "1.71 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1069247,
+        "bytes": 1069607,
         "humanReadableSize": "1.02 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 337450,
-        "humanReadableSize": "329.54 KB",
+        "bytes": 337545,
+        "humanReadableSize": "329.63 KB",
         "reductionFromBaselinePercent": 68.44
       },
       {
         "stage": "minified+gzip",
-        "bytes": 111445,
-        "humanReadableSize": "108.83 KB",
+        "bytes": 111472,
+        "humanReadableSize": "108.86 KB",
         "reductionFromBaselinePercent": 89.58
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1066280,
+      "value": 1066640,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 658482,
+          "value": 658842,
           "children": [
             {
               "name": "state",
@@ -3792,12 +3792,12 @@
             {
               "name": "shape",
               "fullPath": "src/shape",
-              "value": 14614,
+              "value": 14974,
               "children": [
                 {
                   "name": "Curve.tsx",
                   "fullPath": "src/shape/Curve.tsx",
-                  "value": 5163
+                  "value": 5254
                 },
                 {
                   "name": "Symbols.tsx",
@@ -3812,7 +3812,7 @@
                 {
                   "name": "Dot.tsx",
                   "fullPath": "src/shape/Dot.tsx",
-                  "value": 1155
+                  "value": 1424
                 }
               ]
             },
