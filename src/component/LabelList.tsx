@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { createContext, PropsWithoutRef, ReactNode, SVGProps, useContext } from 'react';
+import { createContext, PropsWithoutRef, ReactNode, SVGProps, useContext, useMemo } from 'react';
 import {
   LabelContentType,
   isLabelContentAFunction,
@@ -348,6 +348,8 @@ export function LabelList({ valueAccessor = defaultAccessor, ...restProps }: Pro
   const data = cartesianData || polarData;
   const labelZIndex = zIndex ?? DefaultZIndexes.label;
   const backgroundZIndex = getLabelBackgroundZIndex(labelZIndex, others.background);
+  // Memoized so that each label keeps the same view box object while its entry and clockWise are unchanged
+  const viewBoxes = useMemo(() => data?.map(entry => applyClockWise(entry.viewBox, clockWise)), [data, clockWise]);
 
   if (!data || !data.length) {
     return null;
@@ -408,7 +410,7 @@ export function LabelList({ valueAccessor = defaultAccessor, ...restProps }: Pro
                     parentViewBox={entry.parentViewBox}
                     value={value}
                     textBreakAll={textBreakAll}
-                    viewBox={applyClockWise(entry.viewBox, clockWise)}
+                    viewBox={viewBoxes?.[position] ?? entry.viewBox}
                     index={index}
                     /*
                      * Here we don't want to use the default Label zIndex,
