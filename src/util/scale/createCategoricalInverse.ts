@@ -13,13 +13,19 @@ import { isWellBehavedNumber } from '../isWellBehavedNumber';
  * @returns Index where x would fit in array a
  */
 export function bisect(haystack: ReadonlyArray<number>, needle: number): number {
+  const first = haystack[0];
+  const last = haystack[haystack.length - 1];
+  if (first === undefined || last === undefined) {
+    return 0;
+  }
+  const ascending = first < last;
   let lo = 0;
   let hi = haystack.length;
-  const ascending = haystack[0]! < haystack[haystack.length - 1]!;
 
   while (lo < hi) {
     const mid = Math.floor((lo + hi) / 2);
-    if (ascending ? haystack[mid]! < needle : haystack[mid]! > needle) {
+    const value = haystack[mid];
+    if (value !== undefined && (ascending ? value < needle : value > needle)) {
       lo = mid + 1;
     } else {
       hi = mid;
