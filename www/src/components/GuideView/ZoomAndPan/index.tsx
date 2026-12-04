@@ -67,7 +67,7 @@ export function ZoomAndPanGuide() {
               Zooms around the pointer. <code>Shift</code> pans horizontally, <code>Ctrl/Cmd + Shift</code> vertically.
             </td>
             <td>
-              <code>wheel</code>, <code>wheelStep</code>, <code>wheelPanStep</code>
+              <code>wheel</code>, <code>zoomFactor</code>, <code>wheelPanStep</code>
             </td>
           </tr>
           <tr>
@@ -108,7 +108,7 @@ export function ZoomAndPanGuide() {
               tab order even when that layer is off. Set the chart’s <code>tabIndex</code> to override this.
             </td>
             <td>
-              <code>keyboard</code>, <code>panStep</code>
+              <code>keyboard</code>, <code>zoomFactor</code>, <code>panStep</code>
             </td>
           </tr>
           <tr>
@@ -207,10 +207,10 @@ export function ZoomAndPanGuide() {
       <h2>Your own controls</h2>
       <p>
         Inside a chart, <code>useZoom()</code> returns the viewport and functions to change it:{' '}
-        <code>{`{ viewport, isZoomed, setViewport, zoomIn, zoomOut, pan, reset }`}</code>. <code>useZoomState()</code>{' '}
-        returns the same viewport as a <code>useState</code>-like pair. Both work without{' '}
-        <code>&lt;ZoomAndPan /&gt;</code>, and obey the chart&apos;s zoom props. Here the buttons are the only way to
-        zoom:
+        <code>{`{ viewport, isZoomed, setViewport, zoomIn, zoomOut, pan, reset }`}</code>. <code>setViewport</code>{' '}
+        changes only the axes you pass. <code>zoomIn</code> and <code>zoomOut</code> multiply the zoom by{' '}
+        <code>1.15</code> unless you pass another factor. The hook works without <code>&lt;ZoomAndPan /&gt;</code>, and
+        obeys the chart&apos;s zoom props. Here the buttons are the only way to zoom:
       </p>
       <CodeEditorWithPreview
         Component={CustomControlsExample}
@@ -227,14 +227,18 @@ export function ZoomAndPanGuide() {
         The zoom is described by a <strong>viewport</strong>: the visible window of each axis, as fractions of the axis
         from <code>0</code> to <code>1</code>.
       </p>
-      <pre>{`type AxisWindow = { start: number; end: number };
-type ZoomViewport = { x?: AxisWindow; y?: AxisWindow };
+      <pre>{`type AxisViewport = { start: number; end: number };
+type ZoomViewport = { x?: AxisViewport; y?: AxisViewport };
 
 // not zoomed
 { x: { start: 0, end: 1 }, y: { start: 0, end: 1 } }
 
 // the last third of the x axis; y is not zoomed
 { x: { start: 0.66, end: 1 } }`}</pre>
+      <p>
+        <code>zoomLimits</code> are not fractions but zoom factors: with <code>maxZoom: 4</code> the narrowest window is{' '}
+        <code>1 / 4</code> of an axis, so <code>end - start</code> is at least <code>0.25</code>.
+      </p>
       <p>
         Fractions, rather than pixels or data values, stay correct when the chart resizes, and work the same for
         numerical, time and categorical axes. A fraction can show two and a half categories, and pan smoothly between

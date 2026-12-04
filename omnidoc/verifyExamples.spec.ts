@@ -196,10 +196,9 @@ describe('Documentation Examples Coverage', () => {
      * these exports have no examples in the website corpus indexed by ExampleReader. Keep this debt
      * explicit until those examples move into `www/src/docs/exampleComponents` or `www/src/docs/apiExamples`.
      */
-    'AxisWindow',
+    'AxisViewport',
     'useZoom',
     'UseZoomResult',
-    'useZoomState',
     'ZoomAndPan',
     'ZoomAndPanProps',
     'ZoomAxis',

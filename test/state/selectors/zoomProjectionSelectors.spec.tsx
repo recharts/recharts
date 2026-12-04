@@ -60,7 +60,7 @@ describe('selectZoomProjection', () => {
   it('maps un-zoomed to zoomed positions on each dimension', () => {
     const { spy } = renderTestCase(mainChart);
 
-    applyZoom({ x: { startRatio: 0.25, endRatio: 0.75 }, y: FULL_VIEWPORT });
+    applyZoom({ x: { start: 0.25, end: 0.75 }, y: FULL_VIEWPORT });
     expect(spy).toHaveBeenLastCalledWith({ x: { scale: 2, offset: -50 }, y: { scale: 1, offset: 0 } });
 
     applyZoom({ x: FULL_VIEWPORT, y: FULL_VIEWPORT });
@@ -72,7 +72,7 @@ describe('selectZoomProjection', () => {
     setGlobalDevModeChecks({ inputStabilityCheck: 'always' });
     try {
       const { spy } = renderTestCase(mainChart);
-      applyZoom({ x: { startRatio: 0.25, endRatio: 0.75 }, y: FULL_VIEWPORT });
+      applyZoom({ x: { start: 0.25, end: 0.75 }, y: FULL_VIEWPORT });
       expect(spy.mock.lastCall?.[0].x.scale).toBe(2);
     } finally {
       setGlobalDevModeChecks({ inputStabilityCheck: 'once' });
@@ -81,13 +81,13 @@ describe('selectZoomProjection', () => {
 
   it('is the identity on the Brush panorama, which never zooms', () => {
     const { spy } = renderTestCase(panorama);
-    applyZoom({ x: { startRatio: 0.25, endRatio: 0.75 }, y: FULL_VIEWPORT });
+    applyZoom({ x: { start: 0.25, end: 0.75 }, y: FULL_VIEWPORT });
     expect(spy).toHaveBeenLastCalledWith(IDENTITY_PROJECTION);
   });
 
   it('returns the same object until the zoom changes, so animated series are not disturbed', () => {
     const { spy, container } = renderTestCase(state => state);
-    applyZoom({ x: { startRatio: 0.25, endRatio: 0.75 }, y: FULL_VIEWPORT });
+    applyZoom({ x: { start: 0.25, end: 0.75 }, y: FULL_VIEWPORT });
     const zoomedState = spy.mock.lastCall?.[0];
     assertNotNull(zoomedState);
 

@@ -23,7 +23,7 @@ import {
   WheelEvent,
 } from 'react';
 import type * as d3Scales from 'victory-vendor/d3-scale';
-import type { ZoomViewport } from './zoom/ZoomOptions';
+import type { ZoomViewport } from './zoom/viewport';
 import type { ZoomLimits } from './zoom/zoomActions';
 import type { ZoomAxis } from '../state/zoomSlice';
 import type { RechartsFill } from '../fill/RechartsFill';

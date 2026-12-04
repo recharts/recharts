@@ -16,7 +16,6 @@ import {
   SunburstChart,
   Treemap,
   useZoom,
-  useZoomState,
   ZoomAndPan,
 } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
@@ -191,11 +190,10 @@ describe('zoom on charts without cartesian x/y axes', () => {
       expect(wrapper.style.touchAction).toBe('');
     });
 
-    it('ignores viewport changes from useZoom and useZoomState', () => {
-      let api: ReturnType<typeof useZoom> | undefined, setWindows: ReturnType<typeof useZoomState>[1] | undefined;
+    it('ignores viewport changes from useZoom', () => {
+      let api: ReturnType<typeof useZoom> | undefined;
       function Controls(): null {
         api = useZoom();
-        [, setWindows] = useZoomState();
         return null;
       }
       const { zoom } = renderChart(chart, <Controls />);
@@ -203,7 +201,7 @@ describe('zoom on charts without cartesian x/y axes', () => {
       act(() => {
         api?.zoomIn(2);
         api?.setViewport({ x: { start: 0.2, end: 0.6 } });
-        setWindows?.({ y: { start: 0.2, end: 0.6 } });
+        api?.setViewport({ y: { start: 0.2, end: 0.6 } });
       });
 
       expect(zoom()).toEqual(unzoomed);

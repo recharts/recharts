@@ -5,14 +5,14 @@ import { selectIsZoomSupported, selectZoom } from '../../state/selectors/zoomSel
 import { setZoom, ZoomAxis, ZoomState } from '../../state/zoomSlice';
 import { setZoomAxis, setZoomLimits } from '../../state/zoomSettingsSlice';
 import { useIsPanorama } from '../../context/PanoramaContext';
-import { FULL_VIEWPORT, viewportsEqual } from '../../util/zoom/viewport';
+import { FULL_VIEWPORT, viewportsEqual, ZoomViewport } from '../../util/zoom/viewport';
 import {
   clampDimensionToLimits,
   DEFAULT_ZOOM_LIMITS,
   resetDimensionWithLimits,
   ZoomLimits,
 } from '../../util/zoom/zoomActions';
-import { ZoomViewport, zoomStateFromViewport, zoomStateToViewport } from '../../util/zoom/ZoomOptions';
+import { zoomStateFromViewport, zoomStateToViewport } from '../../util/zoom/ZoomOptions';
 import { axisIncludes } from './ZoomGestureApi';
 
 export type ZoomStateSyncProps = {
@@ -53,7 +53,7 @@ function MainChartZoomStateSync(props: ZoomStateSyncProps): null {
   const zoom = useAppSelector(selectZoom);
   const limits = { minZoom, maxZoom };
 
-  // 0. Register the chart-wide limits and axis, which the gestures and the useZoom hooks read.
+  // 0. Register the chart-wide limits and axis, which the gestures and `useZoom` read.
   useLayoutEffect(() => {
     dispatch(setZoomLimits({ minZoom, maxZoom }));
     dispatch(setZoomAxis(axis));

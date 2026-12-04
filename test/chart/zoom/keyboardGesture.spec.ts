@@ -9,7 +9,7 @@ import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi } from './zoomGestur
 const STEP = 1.15;
 const PAN_STEP = 0.25;
 
-const defaultConfig: KeyboardGestureConfig = { axis: 'xy', step: STEP, panStep: PAN_STEP };
+const defaultConfig: KeyboardGestureConfig = { axis: 'xy', zoomFactor: STEP, panStep: PAN_STEP };
 
 describe('getKeyboardGestureKeyShortcuts', () => {
   it('lists all shortcuts for axis xy', () => {

@@ -329,8 +329,8 @@ describe('installPointerGesture', () => {
       const [, fromY, toY] = api.selectionToViewport.mock.calls.find(([dimension]) => dimension === 'y') ?? [];
       expect(fromY).toBeCloseTo(0.2);
       expect(toY).toBeCloseTo(0.6);
-      expect(api.setAxisViewport).toHaveBeenCalledWith('x', { startRatio: 0.25, endRatio: 0.75 });
-      expect(api.setAxisViewport).toHaveBeenCalledWith('y', { startRatio: 0.25, endRatio: 0.75 });
+      expect(api.setAxisViewport).toHaveBeenCalledWith('x', { start: 0.25, end: 0.75 });
+      expect(api.setAxisViewport).toHaveBeenCalledWith('y', { start: 0.25, end: 0.75 });
       expect(api.setSelection).toHaveBeenLastCalledWith(null);
     });
 
@@ -389,7 +389,7 @@ describe('installPointerGesture', () => {
       down({ clientX: 20, clientY: 50, shiftKey: true });
       up({ clientX: 60, clientY: 50, shiftKey: true });
 
-      expect(onSelect).toHaveBeenCalledWith({ x: { startRatio: 0.25, endRatio: 0.75 } });
+      expect(onSelect).toHaveBeenCalledWith({ x: { start: 0.25, end: 0.75 } });
       expect(api.setAxisViewport).not.toHaveBeenCalled();
     });
 

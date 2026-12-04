@@ -12,7 +12,7 @@ import { assertNotNull } from '../helper/assertNotNull';
  * The chart is 100x100 without visible axes, so its plot spans 5 to 95 on both dimensions.
  * Zooming x into [0.25, 0.75] moves every x position p to 2p - 50 and leaves y alone.
  */
-const ZOOM_X: ZoomState = { x: { startRatio: 0.25, endRatio: 0.75 }, y: FULL_VIEWPORT };
+const ZOOM_X: ZoomState = { x: { start: 0.25, end: 0.75 }, y: FULL_VIEWPORT };
 const zoomed = (x: number): number => 2 * x - 50;
 
 // Steep and flat segments in turn: stretching x lengthens the flat ones far more than the steep ones.

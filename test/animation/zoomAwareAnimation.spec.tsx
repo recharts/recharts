@@ -18,7 +18,7 @@ import { mockGetTotalLength, restoreMockGetTotalLength } from '../helper/mockGet
  * Zooming a dimension into [0.25, 0.75] stretches that range to [-40, 140], which moves every
  * position p along it to 2p - 50.
  */
-const HALF: ZoomState['x'] = { startRatio: 0.25, endRatio: 0.75 };
+const HALF: ZoomState['x'] = { start: 0.25, end: 0.75 };
 const ZOOM_X: ZoomState = { x: HALF, y: FULL_VIEWPORT };
 const ZOOM_Y: ZoomState = { x: FULL_VIEWPORT, y: HALF };
 const zoomed = (position: number): number => 2 * position - 50;

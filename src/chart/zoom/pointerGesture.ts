@@ -5,8 +5,8 @@ import {
   PointerRegion,
   SelectionRect,
   ZoomGestureInstaller,
-  ZoomSelection,
 } from './ZoomGestureApi';
+import { ZoomViewport } from '../../util/zoom/viewport';
 
 /** Minimum drag length (as a fraction of the visible window) before a selection counts. */
 const MIN_SELECT_FRACTION = 0.01;
@@ -41,7 +41,7 @@ export type PointerGestureConfig = {
    */
   modifier: 'none' | 'shift';
   /** For `select`: report the selected window here instead of zooming into it. */
-  onSelect?: (selection: ZoomSelection) => void;
+  onSelect?: (selection: ZoomViewport) => void;
 };
 
 type Drag = {
@@ -103,7 +103,7 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     const { onSelect } = getConfig();
     // Only a dimension that was actually dragged counts, so a horizontal selection in `xy` mode does
     // not collapse the y axis to maximum zoom.
-    const selection: ZoomSelection = {};
+    const selection: ZoomViewport = {};
     DIMENSIONS.forEach(dimension => {
       if (drag?.dimensions.includes(dimension) && Math.abs(to[dimension] - from[dimension]) > MIN_SELECT_FRACTION) {
         const viewport = api.selectionToViewport(dimension, from[dimension], to[dimension]);

@@ -14,7 +14,7 @@ export type KeyboardGestureConfig = {
    */
   axis: ZoomAxis;
   /** Zoom factor per key press; `1.15` zooms in by 15%. Must be greater than 1. */
-  step: number;
+  zoomFactor: number;
   /** Fraction of the visible window panned per arrow key press. */
   panStep: number;
 };
@@ -72,7 +72,7 @@ export const installKeyboardGesture: ZoomGestureInstaller<KeyboardGestureConfig>
     if (isInteractiveZoomTarget(event.target)) {
       return;
     }
-    const { axis, step, panStep } = getConfig();
+    const { axis, zoomFactor, panStep } = getConfig();
     const arrow = ARROWS[event.key];
     if (arrow != null) {
       if (!event.shiftKey || !axisIncludes(axis, arrow.dimension)) {
@@ -80,9 +80,9 @@ export const installKeyboardGesture: ZoomGestureInstaller<KeyboardGestureConfig>
       }
       api.panBy(arrow.dimension, arrow.sign * panStep);
     } else if (event.key === '+' || event.key === '=') {
-      zoomEnabled(step);
+      zoomEnabled(zoomFactor);
     } else if (event.key === '-' || event.key === '_') {
-      zoomEnabled(1 / step);
+      zoomEnabled(1 / zoomFactor);
     } else if (event.key === '0') {
       api.reset(axis);
     } else {

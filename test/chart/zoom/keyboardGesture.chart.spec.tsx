@@ -18,7 +18,7 @@ const data = [
   { name: 'D', value: 40 },
 ];
 
-const config: KeyboardGestureConfig = { axis: 'x', step: 2, panStep: 0.5 };
+const config: KeyboardGestureConfig = { axis: 'x', zoomFactor: 2, panStep: 0.5 };
 
 function KeyboardGesture({
   gestureConfig,
@@ -80,10 +80,10 @@ describe('keyboard gesture in a chart', () => {
     expectTooltipPayload(container, 'A', ['value : 10']);
 
     fireEvent.keyDown(surface, { key: '+' });
-    expect(zoom()?.x).toEqual({ startRatio: 0.25, endRatio: 0.75 });
+    expect(zoom()?.x).toEqual({ start: 0.25, end: 0.75 });
 
     fireEvent.keyDown(surface, { key: 'ArrowRight', shiftKey: true });
-    expect(zoom()?.x).toEqual({ startRatio: 0.5, endRatio: 1 });
+    expect(zoom()?.x).toEqual({ start: 0.5, end: 1 });
     // C is still in view after the pan, so the tooltip stays on it instead of stepping to D
     expectTooltipPayload(container, 'C', ['value : 30']);
   });
@@ -94,7 +94,7 @@ describe('keyboard gesture in a chart', () => {
     fireEvent.keyDown(surface, { key: '+' });
 
     fireEvent.keyDown(surface, { key: 'ArrowRight' });
-    expect(zoom()?.x).toEqual({ startRatio: 0.25, endRatio: 0.75 });
+    expect(zoom()?.x).toEqual({ start: 0.25, end: 0.75 });
     expectTooltipPayload(container, 'C', ['value : 30']);
   });
 
@@ -128,7 +128,7 @@ describe('keyboard gesture in a chart', () => {
     it('does not register shortcuts when there is no chart element to install on', () => {
       const store = createRechartsStore();
       function OrphanGesture(): null {
-        useKeyboardGesture({ axis: 'x', step: 2, panStep: 0.5 });
+        useKeyboardGesture({ axis: 'x', zoomFactor: 2, panStep: 0.5 });
         return null;
       }
 
@@ -193,7 +193,7 @@ describe('keyboard tooltip while zoomed', () => {
   });
 
   // a zoom of 5 around the middle shows 0.4 to 0.6 of the axis, between the points B and C
-  const zoomBetweenPoints: KeyboardGestureConfig = { ...config, step: 5 };
+  const zoomBetweenPoints: KeyboardGestureConfig = { ...config, zoomFactor: 5 };
 
   it('hides when a zoom leaves no point in view', () => {
     const { container, surface, zoom } = renderChart({ gestureConfig: zoomBetweenPoints });
@@ -201,8 +201,8 @@ describe('keyboard tooltip while zoomed', () => {
     expectTooltipPayload(container, 'A', ['value : 10']);
 
     fireEvent.keyDown(surface, { key: '+' });
-    expect(zoom()?.x?.startRatio).toBeCloseTo(0.4);
-    expect(zoom()?.x?.endRatio).toBeCloseTo(0.6);
+    expect(zoom()?.x?.start).toBeCloseTo(0.4);
+    expect(zoom()?.x?.end).toBeCloseTo(0.6);
     expect(container.querySelector('.recharts-tooltip-cursor')).toBeNull();
   });
 

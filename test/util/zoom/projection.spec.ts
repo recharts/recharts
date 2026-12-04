@@ -15,7 +15,7 @@ import { applyViewportToRange } from '../../../src/util/zoom/viewport';
 describe('axisProjectionBetween', () => {
   it('maps every position of the un-zoomed range to where the zoomed range puts it', () => {
     const range: [number, number] = [5, 95];
-    const zoomed = applyViewportToRange(range, { startRatio: 0.25, endRatio: 0.75 });
+    const zoomed = applyViewportToRange(range, { start: 0.25, end: 0.75 });
     const projection = axisProjectionBetween(range, zoomed);
 
     expect(projection).toEqual({ scale: 2, offset: -50 });
@@ -26,7 +26,7 @@ describe('axisProjectionBetween', () => {
 
   it('works on a reversed range, such as a value y axis', () => {
     const range: [number, number] = [95, 5];
-    const zoomed = applyViewportToRange(range, { startRatio: 0, endRatio: 0.5 });
+    const zoomed = applyViewportToRange(range, { start: 0, end: 0.5 });
     const projection = axisProjectionBetween(range, zoomed);
 
     expect(projection.scale * 95 + projection.offset).toBe(95);

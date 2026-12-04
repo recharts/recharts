@@ -111,8 +111,8 @@ describe('touch gesture in a chart', () => {
     const { wrapper, zoom } = renderChart();
     pinchOut(wrapper);
 
-    expect(zoom()?.x).toEqual({ startRatio: 0.25, endRatio: 0.75 });
-    expect(zoom()?.y).toEqual({ startRatio: 0, endRatio: 1 });
+    expect(zoom()?.x).toEqual({ start: 0.25, end: 0.75 });
+    expect(zoom()?.y).toEqual({ start: 0, end: 1 });
   });
 
   it('pans the x axis with one finger on the x-axis band', () => {
@@ -125,8 +125,8 @@ describe('touch gesture in a chart', () => {
     touch(xAxis, 'touchmove', [{ clientX: 125, clientY: 220 }]);
     touch(xAxis, 'touchend', []);
 
-    expect(zoom()?.x?.startRatio).toBeCloseTo(0.3);
-    expect(zoom()?.x?.endRatio).toBeCloseTo(0.8);
+    expect(zoom()?.x?.start).toBeCloseTo(0.3);
+    expect(zoom()?.x?.end).toBeCloseTo(0.8);
   });
 
   it('leaves a one-finger drag on the plot to the page', () => {
@@ -135,7 +135,7 @@ describe('touch gesture in a chart', () => {
 
     expect(touch(wrapper, 'touchstart', [PLOT_CENTER])).toBe(false);
     expect(touch(wrapper, 'touchmove', [{ clientX: 120, clientY: 105 }])).toBe(false);
-    expect(zoom()?.x).toEqual({ startRatio: 0.25, endRatio: 0.75 });
+    expect(zoom()?.x).toEqual({ start: 0.25, end: 0.75 });
   });
 
   it('resets on a double-tap', () => {
@@ -147,7 +147,7 @@ describe('touch gesture in a chart', () => {
     touch(wrapper, 'touchstart', [PLOT_CENTER]);
     touch(wrapper, 'touchend', []);
 
-    expect(zoom()?.x).toEqual({ startRatio: 0, endRatio: 1 });
+    expect(zoom()?.x).toEqual({ start: 0, end: 1 });
   });
 });
 

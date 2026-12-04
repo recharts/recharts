@@ -94,7 +94,7 @@ describe('tooltip selectors with zoom', () => {
     const { spy } = renderTestCase(selectTooltipAxisScale);
     const fullScale = getLastValue(spy);
 
-    dispatchAndFlush(dispatch, setAxisViewport({ dimension: 'x', viewport: { startRatio: 0.25, endRatio: 0.75 } }));
+    dispatchAndFlush(dispatch, setAxisViewport({ dimension: 'x', viewport: { start: 0.25, end: 0.75 } }));
 
     const zoomedScale = getLastValue(spy);
     const fullRange = fullScale.range();
@@ -116,7 +116,7 @@ describe('tooltip selectors with zoom', () => {
     const { spy } = renderTestCase(selectTooltipAxisScale);
     const fullScale = getLastValue(spy);
 
-    dispatchAndFlush(dispatch, setAxisViewport({ dimension: 'y', viewport: { startRatio: 0.25, endRatio: 0.75 } }));
+    dispatchAndFlush(dispatch, setAxisViewport({ dimension: 'y', viewport: { start: 0.25, end: 0.75 } }));
 
     const zoomedScale = getLastValue(spy);
     const fullRange = fullScale.range();
@@ -143,7 +143,7 @@ describe('tooltip selectors with zoom', () => {
     const chartDispatch = dispatch;
     assertNotNull(chartDispatch);
     act(() => {
-      chartDispatch(setAxisViewport({ dimension: 'x', viewport: { startRatio: 0.25, endRatio: 0.75 } }));
+      chartDispatch(setAxisViewport({ dimension: 'x', viewport: { start: 0.25, end: 0.75 } }));
       chartDispatch(setMouseOverAxisIndex({ activeIndex: '1', activeDataKey: undefined, activeCoordinate: stored }));
       vi.runOnlyPendingTimers();
     });
@@ -172,7 +172,7 @@ describe('tooltip selectors with zoom', () => {
     const chartDispatch = dispatch;
     assertNotNull(chartDispatch);
     act(() => {
-      chartDispatch(setAxisViewport({ dimension: 'y', viewport: { startRatio: 0.25, endRatio: 0.75 } }));
+      chartDispatch(setAxisViewport({ dimension: 'y', viewport: { start: 0.25, end: 0.75 } }));
       chartDispatch(setMouseOverAxisIndex({ activeIndex: '2', activeDataKey: undefined, activeCoordinate: stored }));
       vi.runOnlyPendingTimers();
     });
