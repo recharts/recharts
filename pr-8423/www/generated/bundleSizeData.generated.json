@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1065546,
+    "totalSize": 1065813,
     "totalSizeLabel": "1.02 MB",
     "moduleCount": 401,
-    "generatedAt": "2026-12-03T20:54:34.089Z",
+    "generatedAt": "2026-12-04T09:14:12.790Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1790581,
+        "bytes": 1790974,
         "humanReadableSize": "1.71 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1068513,
+        "bytes": 1068780,
         "humanReadableSize": "1.02 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 337228,
-        "humanReadableSize": "329.32 KB",
+        "bytes": 337323,
+        "humanReadableSize": "329.42 KB",
         "reductionFromBaselinePercent": 68.44
       },
       {
         "stage": "minified+gzip",
-        "bytes": 111400,
-        "humanReadableSize": "108.79 KB",
+        "bytes": 111426,
+        "humanReadableSize": "108.81 KB",
         "reductionFromBaselinePercent": 89.57
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1065546,
+      "value": 1065813,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 657748,
+          "value": 658015,
           "children": [
             {
               "name": "state",
@@ -516,7 +516,7 @@
                     {
                       "name": "viewport.ts",
                       "fullPath": "src/util/zoom/viewport.ts",
-                      "value": 4881
+                      "value": 5021
                     },
                     {
                       "name": "projection.ts",
@@ -536,7 +536,7 @@
                     {
                       "name": "ZoomOptions.ts",
                       "fullPath": "src/util/zoom/ZoomOptions.ts",
-                      "value": 659
+                      "value": 519
                     }
                   ]
                 },
@@ -1017,7 +1017,7 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 25620,
+              "value": 25527,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
@@ -1027,7 +1027,7 @@
                 {
                   "name": "zoom",
                   "fullPath": "src/chart/zoom",
-                  "value": 8621,
+                  "value": 8528,
                   "children": [
                     {
                       "name": "ZoomStateSync.tsx",
@@ -1037,7 +1037,7 @@
                     {
                       "name": "ZoomGestureApi.ts",
                       "fullPath": "src/chart/zoom/ZoomGestureApi.ts",
-                      "value": 1195
+                      "value": 1102
                     }
                   ]
                 },
@@ -1061,12 +1061,12 @@
             {
               "name": "shape",
               "fullPath": "src/shape",
-              "value": 14614,
+              "value": 14974,
               "children": [
                 {
                   "name": "Curve.tsx",
                   "fullPath": "src/shape/Curve.tsx",
-                  "value": 5163
+                  "value": 5254
                 },
                 {
                   "name": "Symbols.tsx",
@@ -1081,7 +1081,7 @@
                 {
                   "name": "Dot.tsx",
                   "fullPath": "src/shape/Dot.tsx",
-                  "value": 1155
+                  "value": 1424
                 }
               ]
             },
@@ -2732,45 +2732,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1065546,
+    "totalSize": 1065813,
     "totalSizeLabel": "1.02 MB",
     "moduleCount": 401,
-    "generatedAt": "2026-12-03T20:54:36.283Z",
+    "generatedAt": "2026-12-04T09:14:10.763Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1790581,
+        "bytes": 1790974,
         "humanReadableSize": "1.71 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1068513,
+        "bytes": 1068780,
         "humanReadableSize": "1.02 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 337228,
-        "humanReadableSize": "329.32 KB",
+        "bytes": 337323,
+        "humanReadableSize": "329.42 KB",
         "reductionFromBaselinePercent": 68.44
       },
       {
         "stage": "minified+gzip",
-        "bytes": 111400,
-        "humanReadableSize": "108.79 KB",
+        "bytes": 111426,
+        "humanReadableSize": "108.81 KB",
         "reductionFromBaselinePercent": 89.57
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1065546,
+      "value": 1065813,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 657748,
+          "value": 658015,
           "children": [
             {
               "name": "state",
@@ -3247,7 +3247,7 @@
                     {
                       "name": "viewport.ts",
                       "fullPath": "src/util/zoom/viewport.ts",
-                      "value": 4881
+                      "value": 5021
                     },
                     {
                       "name": "projection.ts",
@@ -3267,7 +3267,7 @@
                     {
                       "name": "ZoomOptions.ts",
                       "fullPath": "src/util/zoom/ZoomOptions.ts",
-                      "value": 659
+                      "value": 519
                     }
                   ]
                 },
@@ -3748,7 +3748,7 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 25620,
+              "value": 25527,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
@@ -3758,7 +3758,7 @@
                 {
                   "name": "zoom",
                   "fullPath": "src/chart/zoom",
-                  "value": 8621,
+                  "value": 8528,
                   "children": [
                     {
                       "name": "ZoomStateSync.tsx",
@@ -3768,7 +3768,7 @@
                     {
                       "name": "ZoomGestureApi.ts",
                       "fullPath": "src/chart/zoom/ZoomGestureApi.ts",
-                      "value": 1195
+                      "value": 1102
                     }
                   ]
                 },
@@ -3792,12 +3792,12 @@
             {
               "name": "shape",
               "fullPath": "src/shape",
-              "value": 14614,
+              "value": 14974,
               "children": [
                 {
                   "name": "Curve.tsx",
                   "fullPath": "src/shape/Curve.tsx",
-                  "value": 5163
+                  "value": 5254
                 },
                 {
                   "name": "Symbols.tsx",
@@ -3812,7 +3812,7 @@
                 {
                   "name": "Dot.tsx",
                   "fullPath": "src/shape/Dot.tsx",
-                  "value": 1155
+                  "value": 1424
                 }
               ]
             },
