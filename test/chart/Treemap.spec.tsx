@@ -3,7 +3,13 @@ import { afterEach, beforeEach, describe, test, expect, it, vi } from 'vitest';
 import { render, fireEvent, within } from '@testing-library/react';
 import { LabelList, RechartsThemeProvider, Tooltip, Treemap, XAxis, YAxis } from '../../src';
 import { exampleTreemapData } from '../_data';
-import { TreemapNode, addToTreemapNodeIndex, computeNode, treemapPayloadSearcher } from '../../src/chart/Treemap';
+import {
+  TreemapDataType,
+  TreemapNode,
+  addToTreemapNodeIndex,
+  computeNode,
+  treemapPayloadSearcher,
+} from '../../src/chart/Treemap';
 import { useChartHeight, useChartWidth, useMargin, useViewBox } from '../../src/context/chartLayoutContext';
 import { getTooltip, showTooltip } from '../component/Tooltip/tooltipTestHelpers';
 import { treemapNodeChartMouseHoverTooltipSelector } from '../component/Tooltip/tooltipMouseHoverSelectors';
@@ -465,6 +471,30 @@ describe('<Treemap />', () => {
         data={data}
         isAnimationActive={false}
         nameKey="name"
+        dataKey="value"
+        type="nest"
+      />,
+    );
+
+    fireEvent.click(getByText('2024'));
+
+    const breadcrumbs = container.querySelectorAll('.recharts-treemap-nest-index-box');
+    expect(breadcrumbs).toHaveLength(2);
+    expect(breadcrumbs[1].textContent).toBe('2024');
+  });
+
+  test('shows a numeric name read by a nameKey function in the breadcrumb', () => {
+    const data = [
+      { year: 2024, children: [{ year: 1, value: 10 }] },
+      { year: 2025, children: [{ year: 2, value: 30 }] },
+    ];
+    const { container, getByText } = render(
+      <Treemap
+        width={500}
+        height={250}
+        data={data}
+        isAnimationActive={false}
+        nameKey={(entry: TreemapDataType) => entry.year}
         dataKey="value"
         type="nest"
       />,

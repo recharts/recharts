@@ -1546,7 +1546,7 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
       <div className="recharts-treemap-nest-index-wrapper" style={{ marginTop: '8px', textAlign: 'center' }}>
         {nestIndex.map((item: TreemapNode, i: number) => {
           // TODO need to verify nameKey type
-          const rawName = get(item, nameKey as string, 'root');
+          const rawName = typeof nameKey === 'function' ? item.name : get(item, nameKey as string, 'root');
           const name: string = typeof rawName === 'string' || typeof rawName === 'number' ? String(rawName) : 'root';
           let content: ReactNode;
           if (React.isValidElement(nestIndexContent)) {
