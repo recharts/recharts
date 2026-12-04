@@ -59,6 +59,11 @@ import {
 export interface SunburstData {
   [key: string]: any;
   name: string;
+  /**
+   * The value decides the angle of the sector, as a share of the value of the root node.
+   * A node without a value, or with a value that is not a finite number, takes the sum of the values of its children,
+   * or 0 if it has no children.
+   */
   value?: number;
   /**
    * A color, or a {@link RechartsFill} object with an SVG definition, such as a pattern or a gradient.
@@ -237,6 +242,30 @@ function getMaxDepthOf(node: SunburstData): number {
   // Calculate depth for each child and find the maximum
   const childDepths = node.children.map(d => getMaxDepthOf(d));
   return 1 + Math.max(...childDepths);
+}
+
+/**
+ * Gives every node a value the chart can draw, without changing the input data.
+ * A node keeps its value if it is not `null` and converts to a finite number,
+ * even if it differs from the sum of its children.
+ * Any other node takes the sum of the values of its children, or 0 if it has none.
+ * Returns the same object for a subtree in which every node keeps its value.
+ */
+function withComputedValues(node: SunburstData, dataKey: string): SunburstData {
+  const ownValue: unknown = node[dataKey];
+  const hasOwnValue = ownValue != null && Number.isFinite(Number(ownValue));
+  const { children } = node;
+  if (children == null) {
+    return hasOwnValue ? node : { ...node, [dataKey]: 0 };
+  }
+  const computedChildren = children.map((child: SunburstData): SunburstData => withComputedValues(child, dataKey));
+  if (hasOwnValue && computedChildren.every((child: SunburstData, i: number): boolean => child === children[i])) {
+    return node;
+  }
+  const value = hasOwnValue
+    ? ownValue
+    : computedChildren.reduce((sum: number, child: SunburstData): number => sum + Number(child[dataKey]), 0);
+  return { ...node, [dataKey]: value, children: computedChildren };
 }
 
 const SetSunburstTooltipEntrySettings = React.memo(
@@ -589,7 +618,8 @@ const SunburstChartContent = ({
     const cx = cxFromProps ?? width / 2;
     const cy = cyFromProps ?? height / 2;
 
-    const rScale = scaleLinear([0, data[dataKey]], [0, endAngle - startAngle]);
+    const rootValue = Number(data[dataKey]);
+    const rScale = scaleLinear([0, rootValue], [0, endAngle - startAngle]);
     const treeDepth = getMaxDepthOf(data);
     const thickness = (outerRadius - innerRadius) / treeDepth;
 
@@ -648,7 +678,8 @@ const SunburstChartContent = ({
         const currentTooltipIndex = depth === 1 ? `[${i}]` : addToSunburstNodeIndex(i, nestedActiveTooltipIndex);
         const nodeWithIndex: SunburstNode = { ...d, tooltipIndex: currentTooltipIndex };
 
-        const arcLength = rScale(d[dataKey]);
+        // With a root value of 0 the scale domain is empty, and d3 maps every value to the middle of the range.
+        const arcLength = rootValue === 0 ? 0 : rScale(d[dataKey]);
         const start = currentAngle;
         const branchStyle =
           options.branchStyle ??
@@ -820,6 +851,8 @@ export const SunburstChart = (outsideProps: SunburstChartProps) => {
     [theme],
   );
   const { className, width, height, responsive, style, id: externalId, throttleDelay, throttledEvents } = props;
+  const { data, dataKey } = props;
+  const dataWithValues = useMemo(() => withComputedValues(data, dataKey), [data, dataKey]);
   const [tooltipPortal, setTooltipPortal] = useState<HTMLElement | null>(null);
   return (
     <RechartsStoreProvider preloadedState={preloadedState} reduxStoreName={className ?? 'SunburstChart'}>
@@ -854,6 +887,7 @@ export const SunburstChart = (outsideProps: SunburstChartProps) => {
             {id => (
               <SunburstChartImpl
                 {...props}
+                data={dataWithValues}
                 // the sectors paint the fill object, everything else uses its color
                 fill={splitFill(props.fill).color}
                 chartFillObject={splitFill(props.fill).fillObject}
