@@ -56,12 +56,20 @@ export function JavascriptAnimate(outsideProps: JavascriptAnimateProps) {
 
   const animationController = useAnimationController(props.animationController);
   const [style, setStyle] = useState<number | string>(isActive ? from : to);
+  const [prevIsActive, setPrevIsActive] = useState(isActive);
 
-  useEffect(() => {
+  /*
+   * Jump to the final state when the animation is switched off. This runs during render
+   * and only when isActive changes, so it never queues a same-value state update
+   * (which React may answer with an extra render). While inactive we render the final
+   * state directly, so a stale mid-animation frame is never shown.
+   */
+  if (prevIsActive !== isActive) {
+    setPrevIsActive(isActive);
     if (!isActive) {
       setStyle(to);
     }
-  }, [isActive]);
+  }
 
   useEffect(() => {
     const easingFunction = createEasingFunction(easing);
@@ -86,5 +94,5 @@ export function JavascriptAnimate(outsideProps: JavascriptAnimateProps) {
     return animationController(timeoutController, animation, setStyle);
   }, [animationController, animationId, isActive, canBegin, duration, easing, begin, onAnimationStart, onAnimationEnd]);
 
-  return children(Number(style));
+  return children(Number(isActive ? style : to));
 }
