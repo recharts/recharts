@@ -1244,11 +1244,6 @@
       "count": 1
     }
   },
-  "www/src/components/GuideView/ChartSizing/ChartWithoutSize.tsx": {
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    }
-  },
   "www/src/components/GuideView/ChartSizing/ResponsiveChart.tsx": {
     "react-perf/jsx-no-new-array-as-prop": {
       "count": 1
