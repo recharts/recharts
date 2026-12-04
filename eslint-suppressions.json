@@ -719,11 +719,6 @@
       "count": 3
     }
   },
-  "src/util/scale/createCategoricalInverse.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    }
-  },
   "src/util/svgPropertiesAndEvents.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
