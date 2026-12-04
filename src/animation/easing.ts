@@ -38,8 +38,11 @@ const parseCubicBezier = (easing: string): [number, number, number, number] | nu
   if (numbers == null || numbers.length !== 4) {
     return null;
   }
-  const coords = numbers.map((x: string) => parseFloat(x));
-  return [coords[0]!, coords[1]!, coords[2]!, coords[3]!];
+  const [x1, y1, x2, y2] = numbers.map((x: string) => parseFloat(x));
+  if (x1 === undefined || y1 === undefined || x2 === undefined || y2 === undefined) {
+    return null;
+  }
+  return [x1, y1, x2, y2];
 };
 
 const getBezierCoordinates = (...args: BezierInput): [number, number, number, number] => {
