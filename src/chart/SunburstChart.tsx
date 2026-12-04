@@ -590,8 +590,12 @@ const SunburstChartContent = ({
     const cy = cyFromProps ?? height / 2;
 
     const rScale = scaleLinear([0, data[dataKey]], [0, endAngle - startAngle]);
-    const treeDepth = getMaxDepthOf(data);
-    const thickness = (outerRadius - innerRadius) / treeDepth;
+    // The root node is the center hole inside innerRadius and is not drawn as a ring.
+    const ringCount = Math.max(getMaxDepthOf(data) - 1, 1);
+    const availableRadius = Math.max(0, outerRadius - innerRadius);
+    const totalPadding = ringCount > 1 ? Math.min((ringCount - 1) * ringPadding, availableRadius) : 0;
+    const effectiveRingPadding = ringCount > 1 ? totalPadding / (ringCount - 1) : 0;
+    const thickness = Math.max(0, (availableRadius - totalPadding) / ringCount);
 
     const sectors: React.ReactNode[] = [];
     const labelListEntries: PolarLabelListEntry[] = [];
@@ -707,7 +711,7 @@ const SunburstChartContent = ({
           d.children,
           {
             radius,
-            innerR: innerR + radius + ringPadding,
+            innerR: innerR + radius + effectiveRingPadding,
             initialAngle: start,
             childColor: fillColor,
             branchStyle,

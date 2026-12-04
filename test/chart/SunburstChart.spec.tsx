@@ -273,7 +273,7 @@ describe('<Sunburst />', () => {
           dataKey: 'value',
           graphicalItemId: expect.stringMatching(/^recharts-sunburst-.+/),
           coordinate: {
-            x: 583.3333333333334,
+            x: 599.5,
             y: 250,
           },
         },
@@ -286,7 +286,7 @@ describe('<Sunburst />', () => {
         click: {
           active: true,
           coordinate: {
-            x: 583.3333333333334,
+            x: 599.5,
             y: 250,
           },
           dataKey: 'value',
@@ -296,7 +296,7 @@ describe('<Sunburst />', () => {
         hover: {
           active: true,
           coordinate: {
-            x: 583.3333333333334,
+            x: 599.5,
             y: 250,
           },
           dataKey: 'value',
@@ -312,7 +312,7 @@ describe('<Sunburst />', () => {
         click: {
           active: true,
           coordinate: {
-            x: 583.3333333333334,
+            x: 599.5,
             y: 250,
           },
           dataKey: 'value',
@@ -324,7 +324,7 @@ describe('<Sunburst />', () => {
           index: '[0]',
           dataKey: 'value',
           coordinate: {
-            x: 583.3333333333334,
+            x: 599.5,
             y: 250,
           },
           graphicalItemId: expect.stringMatching(/^recharts-sunburst-.+/),
@@ -352,11 +352,11 @@ describe('<Sunburst />', () => {
 
       expectTooltipPayload(container, '', ['Child1 : 30']);
       /*
-       * The chart is 400x400 so cx, cy are 200, 200. The first ring node starts at angle 0 and its
-       * label sits half way through the ring thickness, which is (200 - 50) / 3 = 50,
-       * so the coordinate is 200 + (50 + 50 / 2) = 275 on the x axis.
+       * The chart is 400x400 so cx, cy are 200, 200. There are 2 rings below the root with ringPadding=2,
+       * so each ring has thickness (200 - 50 - 2) / 2 = 74. The first ring node starts at angle 0 and its
+       * position sits half way through the ring thickness: 200 + (50 + 74 / 2) = 287 on the x axis (+10 tooltip offset = 297).
        */
-      expectTooltipCoordinate(container, { x: 285, y: 210 });
+      expectTooltipCoordinate(container, { x: 297, y: 210 });
     });
 
     it('should show the tooltip at the sector position when defaultIndex is the tooltip index of a nested node', () => {
@@ -367,8 +367,8 @@ describe('<Sunburst />', () => {
       );
 
       expectTooltipPayload(container, '', ['third child : 10']);
-      // The second ring starts at 50 + 50 + 2 and its label is half way through it, so 200 + 127 on the x axis.
-      expectTooltipCoordinate(container, { x: 337, y: 210 });
+      // The second ring starts at 50 + 74 + 2 = 126 and its midpoint is 126 + 37 = 163, so 200 + 163 = 363 (+10 offset = 373).
+      expectTooltipCoordinate(container, { x: 373, y: 210 });
     });
 
     it('should not show the tooltip when defaultIndex does not match any node', () => {
@@ -427,15 +427,106 @@ describe('<Sunburst />', () => {
         hoverCoordinates.push(coordinateSpy.mock.lastCall?.[0]);
       });
 
-      // A is at the start of the first ring, A/shared at the start of the second ring
-      expect(hoverCoordinates[0]).toEqual({ x: 275, y: 200 });
-      expect(hoverCoordinates[1]).toEqual({ x: 327, y: 200 });
+      // A is at the start of the first ring (200 + 50 + 74/2 = 287), A/shared at the second ring (200 + 126 + 74/2 = 363)
+      expect(hoverCoordinates[0]).toEqual({ x: 287, y: 200 });
+      expect(hoverCoordinates[1]).toEqual({ x: 363, y: 200 });
       /*
        * B and B/shared are half a circle away which is where the two `shared` sectors used to
        * collapse onto the same position.
        */
       expect(hoverCoordinates[3]).not.toEqual(hoverCoordinates[1]);
       expect(new Set(hoverCoordinates.map(coordinate => `${coordinate?.x},${coordinate?.y}`)).size).toBe(4);
+    });
+  });
+
+  describe('ring radii and outerRadius (#8246)', () => {
+    function collectSectorRadii(props: React.ComponentProps<typeof SunburstChart>) {
+      const radii: Array<{ innerRadius: number; outerRadius: number }> = [];
+      rechartsTestRender(
+        <SunburstChart
+          {...props}
+          label={labelProps => {
+            if (labelProps.viewBox && 'innerRadius' in labelProps.viewBox) {
+              radii.push({
+                innerRadius: labelProps.viewBox.innerRadius ?? NaN,
+                outerRadius: labelProps.viewBox.outerRadius ?? NaN,
+              });
+            }
+            return <g />;
+          }}
+        />,
+      );
+      return radii;
+    }
+
+    it('fills the full distance from innerRadius to outerRadius for a 1-ring chart', () => {
+      const oneRingData: SunburstData = {
+        name: 'root',
+        value: 10,
+        children: [{ name: 'a', value: 10 }],
+      };
+
+      const radii = collectSectorRadii({ width: 500, height: 500, data: oneRingData, innerRadius: 50 });
+
+      expect(radii).toEqual([{ innerRadius: 50, outerRadius: 250 }]);
+    });
+
+    it('ends the outermost ring at outerRadius for multi-ring charts with default and large ringPadding', () => {
+      const threeRingData: SunburstData = {
+        name: 'root',
+        value: 10,
+        children: [
+          {
+            name: 'a',
+            value: 10,
+            children: [{ name: 'b', value: 10, children: [{ name: 'c', value: 10 }] }],
+          },
+        ],
+      };
+
+      const defaultPaddingRadii = collectSectorRadii({ width: 500, height: 500, data: threeRingData });
+      expect(defaultPaddingRadii[0].innerRadius).toBe(50);
+      expect(defaultPaddingRadii[2].outerRadius).toBeCloseTo(250, 6);
+
+      const largePaddingRadii = collectSectorRadii({
+        width: 500,
+        height: 500,
+        data: threeRingData,
+        ringPadding: 30,
+      });
+      // Available radial span = 250 - 50 - 2 * 30 = 140 across 3 rings (thickness = 140 / 3)
+      expect(largePaddingRadii[0].innerRadius).toBe(50);
+      expect(largePaddingRadii[1].innerRadius - largePaddingRadii[0].outerRadius).toBeCloseTo(30, 6);
+      expect(largePaddingRadii[2].innerRadius - largePaddingRadii[1].outerRadius).toBeCloseTo(30, 6);
+      expect(largePaddingRadii[2].outerRadius).toBeCloseTo(250, 6);
+    });
+
+    it('does not produce negative thickness or overshoot outerRadius when ringPadding exceeds available space', () => {
+      const threeRingData: SunburstData = {
+        name: 'root',
+        value: 10,
+        children: [
+          {
+            name: 'a',
+            value: 10,
+            children: [{ name: 'b', value: 10, children: [{ name: 'c', value: 10 }] }],
+          },
+        ],
+      };
+
+      const radii = collectSectorRadii({
+        width: 200,
+        height: 200,
+        data: threeRingData,
+        innerRadius: 50,
+        outerRadius: 100,
+        ringPadding: 40,
+      });
+
+      for (const ring of radii) {
+        expect(ring.outerRadius).toBeGreaterThanOrEqual(ring.innerRadius);
+        expect(ring.outerRadius).toBeLessThanOrEqual(100);
+      }
     });
   });
 });
