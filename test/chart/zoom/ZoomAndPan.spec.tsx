@@ -156,6 +156,20 @@ describe('<ZoomAndPan /> keyboard focus', () => {
     expect(surface).not.toHaveAttribute('tabindex');
   });
 
+  it('zooms with configured keyboard shortcuts and advertises them', async () => {
+    const user = userEventSetup();
+    const { container, state } = renderChart({ axis: 'x', wheelStep: 2, keyboardShortcuts: { zoomIn: ['Alt+Plus'] } });
+    const surface = container.querySelector('svg.recharts-surface');
+    assertNotNull(surface);
+    expect(surface).toHaveAttribute('aria-keyshortcuts', 'Alt+Plus - _ 0 Shift+ArrowLeft Shift+ArrowRight');
+
+    await user.tab();
+    await user.keyboard('+');
+    expect(state()?.zoom.x).toEqual({ startRatio: 0, endRatio: 1 });
+    await user.keyboard('{Alt>}+{/Alt}');
+    expect(state()?.zoom.x).toEqual({ startRatio: 0.25, endRatio: 0.75 });
+  });
+
   it('preserves an explicit tabIndex and role when keyboard zoom is enabled', () => {
     const { container } = renderChart({}, { accessibilityLayer: false, tabIndex: -1, role: 'group' });
     const surface = container.querySelector('svg.recharts-surface');
