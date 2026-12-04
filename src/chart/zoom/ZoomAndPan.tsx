@@ -5,7 +5,7 @@ import { useAppSelector } from '../../state/hooks';
 import { selectIsZoomSupported, selectSharedZoomAxis } from '../../state/selectors/zoomSelectors';
 import { ZoomAxis } from '../../state/zoomSlice';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
-import { ZoomViewport } from '../../util/zoom/ZoomOptions';
+import { ZoomViewport } from '../../util/zoom/viewport';
 import { DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
 import { intersectZoomAxes, ZoomGestureInstaller } from './ZoomGestureApi';
 import { useZoomGesture } from './useZoomApi';

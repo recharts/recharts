@@ -22,8 +22,6 @@ export type ViewportWindowFlipped = {
   y: boolean;
 };
 
-export type ViewportWindowRect = ViewportWindowArea;
-
 export type ViewportWindowHandle =
   'body' | 'left' | 'right' | 'top' | 'bottom' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
@@ -74,7 +72,7 @@ export function zoomStateToRect(
   zoom: ZoomState,
   area: ViewportWindowArea,
   flipped: ViewportWindowFlipped,
-): ViewportWindowRect {
+): ViewportWindowArea {
   const xWindow = axisViewportToPixelWindow(zoom.x, area.x, area.width, flipped.x);
   const yWindow = axisViewportToPixelWindow(zoom.y, area.y, area.height, flipped.y);
   return {
@@ -86,7 +84,7 @@ export function zoomStateToRect(
 }
 
 export function rectToZoomState(
-  rect: ViewportWindowRect,
+  rect: ViewportWindowArea,
   area: ViewportWindowArea,
   flipped: ViewportWindowFlipped,
 ): ZoomState {
@@ -173,7 +171,7 @@ export function resizeZoomStateRect(
 }
 
 export function hitTestViewportWindow(
-  rect: ViewportWindowRect,
+  rect: ViewportWindowArea,
   x: number,
   y: number,
   handleSize = 8,

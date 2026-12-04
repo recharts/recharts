@@ -1,13 +1,5 @@
 import { ZoomState } from '../../state/zoomSlice';
-import { AxisViewport, clampViewport, FULL_VIEWPORT } from './viewport';
-
-/**
- * The zoom viewport: the visible window of each axis. Omitting a dimension means it is not zoomed.
- *
- * @experimental
- * @public
- */
-export type ZoomViewport = { x?: AxisViewport; y?: AxisViewport };
+import { clampViewport, FULL_VIEWPORT, ZoomViewport } from './viewport';
 
 /**
  * Converts a public viewport into a full {@link ZoomState}; omitted dimensions become the full view.

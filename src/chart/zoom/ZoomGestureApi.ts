@@ -1,4 +1,4 @@
-import { ZoomAxis, ZoomDimension, ZoomState } from '../../state/zoomSlice';
+import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
 import { AxisViewport } from '../../util/zoom/viewport';
 
 /**
@@ -12,11 +12,6 @@ export type SelectionRect = { x: number; y: number; width: number; height: numbe
  * x-axis zooms x).
  */
 export type PointerRegion = 'plot' | 'xAxis' | 'yAxis' | 'xScrollbar' | 'yScrollbar' | 'outside';
-
-/**
- * A selected window, per dimension. A dimension that was not selected is left out.
- */
-export type ZoomSelection = Partial<ZoomState>;
 
 /**
  * The single surface every zoom gesture module talks to. {@link useZoomApi} builds it; the gesture

@@ -21,8 +21,8 @@ import {
 } from './state/selectors/zoomSelectors';
 import { setZoom, ZoomAxis, ZoomState } from './state/zoomSlice';
 import type { RechartsRootState } from './state/store';
-import { ZoomViewport, zoomStateToViewport } from './util/zoom/ZoomOptions';
-import { clampViewport, FULL_VIEWPORT } from './util/zoom/viewport';
+import { zoomStateToViewport } from './util/zoom/ZoomOptions';
+import { clampViewport, FULL_VIEWPORT, ZoomViewport } from './util/zoom/viewport';
 import {
   clampDimensionToLimits,
   DEFAULT_ZOOM_FACTOR,

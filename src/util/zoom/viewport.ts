@@ -30,6 +30,14 @@ export type AxisViewport = {
 };
 
 /**
+ * The zoom viewport: the visible window of each axis. Omitting a dimension means it is not zoomed.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomViewport = { x?: AxisViewport; y?: AxisViewport };
+
+/**
  * The default viewport: the whole axis is visible, i.e. no zoom and no pan.
  */
 export const FULL_VIEWPORT: AxisViewport = { start: 0, end: 1 };

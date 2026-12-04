@@ -5,8 +5,8 @@ import {
   PointerRegion,
   SelectionRect,
   ZoomGestureInstaller,
-  ZoomSelection,
 } from './ZoomGestureApi';
+import { ZoomViewport } from '../../util/zoom/viewport';
 import type { DragRegion } from './pointerGesture';
 
 const DOUBLE_TAP_MS = 300;
@@ -44,7 +44,7 @@ export type TouchGestureConfig = {
    */
   doubleTapDrag: 'zoom' | 'select' | 'none';
   /** For `doubleTapDrag: 'select'`: report the selected window here instead of zooming into it. */
-  onSelect?: (selection: ZoomSelection) => void;
+  onSelect?: (selection: ZoomViewport) => void;
   /** Finger spread (px) before a pinch starts zooming, so small two-finger moves stay a pure pan. */
   pinchThreshold: number;
 };
@@ -186,7 +186,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
       return;
     }
     const { axis, onSelect } = getConfig();
-    const selection: ZoomSelection = {};
+    const selection: ZoomViewport = {};
     DIMENSIONS.forEach(dimension => {
       if (axisIncludes(axis, dimension) && Math.abs(to[dimension] - from[dimension]) > MIN_SELECT_FRACTION) {
         const viewport = api.selectionToViewport(dimension, from[dimension], to[dimension]);
