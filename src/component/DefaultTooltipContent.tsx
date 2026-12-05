@@ -170,7 +170,7 @@ export const DefaultTooltipContent = (props: Props) => {
         let finalValue: React.ReactNode = value;
         let finalName: React.ReactNode = name;
         if (finalFormatter) {
-          const formatted = finalFormatter(value, name, entry, i, payload);
+          const formatted = finalFormatter(value, name, entry, i, sortedPayload);
           if (Array.isArray(formatted)) {
             [finalValue, finalName] = formatted;
           } else if (formatted != null) {
