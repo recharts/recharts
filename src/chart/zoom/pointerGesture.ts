@@ -1,5 +1,10 @@
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
-import { isInteractiveZoomTarget, ZoomGestureInstaller } from './ZoomGestureApi';
+import {
+  consumePenPanTouch,
+  getSingleStylusTouch,
+  isInteractiveZoomTarget,
+  ZoomGestureInstaller,
+} from './ZoomGestureApi';
 import { ZoomViewport } from '../../util/zoom/viewport';
 import {
   commitSelection,
@@ -33,6 +38,7 @@ export type PointerGestureConfig = {
 
 type Drag = {
   pointerId: number;
+  penPan: boolean;
   action: 'pan' | 'select';
   /** Whether the drag started on the plot, where the pointer position can refresh the tooltip. */
   onPlot: boolean;
@@ -94,11 +100,13 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
       panWithDrag(api, drag.dimensions, { clientX: drag.lastX, clientY: drag.lastY }, event);
       drag.lastX = event.clientX;
       drag.lastY = event.clientY;
-      if (drag.onPlot) {
-        api.refreshPointer(event.clientX, event.clientY);
-      } else {
-        // Over an axis band the pointer is off the plot: keep the active tooltip on its data point.
-        api.refreshPointer();
+      if (!drag.penPan) {
+        if (drag.onPlot) {
+          api.refreshPointer(event.clientX, event.clientY);
+        } else {
+          // Over an axis band the pointer is off the plot: keep the active tooltip on its data point.
+          api.refreshPointer();
+        }
       }
       return;
     }
@@ -138,41 +146,55 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     event.preventDefault();
   };
 
+  const getDragStart = (
+    event: Pick<PointerEvent, 'clientX' | 'clientY' | 'shiftKey' | 'target'>,
+  ): Pick<Drag, 'action' | 'onPlot' | 'dimensions' | 'startPixels'> | undefined => {
+    if (isInteractiveZoomTarget(event.target)) {
+      return undefined;
+    }
+    const { action, modifier, axis, regions } = getConfig();
+    const region = api.pointerRegion(event.clientX, event.clientY, event.target);
+    if (!isDragRegion(region) || !regions.includes(region) || event.shiftKey !== (modifier === 'shift')) {
+      return undefined;
+    }
+    const dimensions = regionDimensions(region, axis);
+    if (dimensions.length === 0) {
+      return undefined;
+    }
+    const startPixels = api.plotPixels(event.clientX, event.clientY);
+    if (startPixels == null) {
+      return undefined;
+    }
+    return { action, onPlot: region === 'plot', dimensions, startPixels };
+  };
+
   const onPointerDown = (event: PointerEvent) => {
     // The pointer that started a drag stays in charge until it ends.
     if (drag != null || event.button !== 0 || event.pointerType === 'touch') {
       return;
     }
-    if (isInteractiveZoomTarget(event.target)) {
+    const start = getDragStart(event);
+    if (start == null) {
       return;
     }
-    const { action, modifier, axis, regions } = getConfig();
-    const region = api.pointerRegion(event.clientX, event.clientY, event.target);
-    if (!isDragRegion(region) || !regions.includes(region) || event.shiftKey !== (modifier === 'shift')) {
-      return;
-    }
-    const dimensions = regionDimensions(region, axis);
-    if (dimensions.length === 0) {
-      return;
-    }
-    const startPixels = api.plotPixels(event.clientX, event.clientY);
-    if (startPixels == null) {
-      return;
+    const penPan = event.pointerType === 'pen' && start.action === 'pan';
+    if (penPan) {
+      // Cancel compatibility mouse events and clear any hover that preceded the pen press.
+      event.preventDefault();
+      api.clearPointerTooltip();
     }
     drag = {
+      ...start,
       pointerId: event.pointerId,
-      action,
-      onPlot: region === 'plot',
-      dimensions,
+      penPan,
       lastX: event.clientX,
       lastY: event.clientY,
       startX: event.clientX,
       startY: event.clientY,
-      startPixels,
       tracking: new AbortController(),
     };
-    if (action === 'select') {
-      api.setSelection(getSelectionRect(api, dimensions, startPixels, startPixels));
+    if (start.action === 'select') {
+      api.setSelection(getSelectionRect(api, start.dimensions, start.startPixels, start.startPixels));
     }
     const { signal } = drag.tracking;
     window.addEventListener('pointermove', onPointerMove, { signal });
@@ -181,8 +203,34 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     window.addEventListener('selectstart', onSelectStart, { signal });
   };
 
+  const onStylusTouch = (event: TouchEvent): void => {
+    const stylus = getSingleStylusTouch(event);
+    if (stylus == null) {
+      return;
+    }
+    // Check the same drag config on touchstart even if the browser has not sent pointerdown yet.
+    const startsPenPan =
+      event.type === 'touchstart' &&
+      drag == null &&
+      getDragStart({
+        clientX: stylus.clientX,
+        clientY: stylus.clientY,
+        shiftKey: event.shiftKey,
+        target: event.target,
+      })?.action === 'pan';
+    if (drag?.penPan || startsPenPan) {
+      consumePenPanTouch(event);
+    }
+  };
+
+  // Claim the stylus touch before the touch gesture or React's tooltip handler receives it.
+  const stylusTouchOptions = { capture: true, passive: false };
+  api.element.addEventListener('touchstart', onStylusTouch, stylusTouchOptions);
+  api.element.addEventListener('touchmove', onStylusTouch, stylusTouchOptions);
   api.element.addEventListener('pointerdown', onPointerDown);
   return () => {
+    api.element.removeEventListener('touchstart', onStylusTouch, stylusTouchOptions);
+    api.element.removeEventListener('touchmove', onStylusTouch, stylusTouchOptions);
     api.element.removeEventListener('pointerdown', onPointerDown);
     endDrag();
   };
