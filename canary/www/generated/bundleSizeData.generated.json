@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1066057,
+    "totalSize": 1067087,
     "totalSizeLabel": "1.02 MB",
     "moduleCount": 401,
-    "generatedAt": "2026-12-05T12:50:58.286Z",
+    "generatedAt": "2026-12-05T13:09:21.106Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1794187,
+        "bytes": 1796915,
         "humanReadableSize": "1.71 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1069024,
+        "bytes": 1070054,
         "humanReadableSize": "1.02 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 337433,
-        "humanReadableSize": "329.52 KB",
-        "reductionFromBaselinePercent": 68.44
+        "bytes": 337553,
+        "humanReadableSize": "329.64 KB",
+        "reductionFromBaselinePercent": 68.45
       },
       {
         "stage": "minified+gzip",
-        "bytes": 111448,
-        "humanReadableSize": "108.84 KB",
-        "reductionFromBaselinePercent": 89.57
+        "bytes": 111505,
+        "humanReadableSize": "108.89 KB",
+        "reductionFromBaselinePercent": 89.58
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1066057,
+      "value": 1067087,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 658259,
+          "value": 659289,
           "children": [
             {
               "name": "state",
@@ -851,7 +851,7 @@
             {
               "name": "component",
               "fullPath": "src/component",
-              "value": 66788,
+              "value": 67370,
               "children": [
                 {
                   "name": "Text.tsx",
@@ -876,7 +876,7 @@
                 {
                   "name": "LabelList.tsx",
                   "fullPath": "src/component/LabelList.tsx",
-                  "value": 7562
+                  "value": 8144
                 },
                 {
                   "name": "ActivePoints.tsx",
@@ -903,7 +903,7 @@
             {
               "name": "animation",
               "fullPath": "src/animation",
-              "value": 38078,
+              "value": 38526,
               "children": [
                 {
                   "name": "AnimationHandle.ts",
@@ -938,7 +938,7 @@
                 {
                   "name": "JavascriptAnimate.tsx",
                   "fullPath": "src/animation/JavascriptAnimate.tsx",
-                  "value": 1601
+                  "value": 2049
                 },
                 {
                   "name": "useAnimationController.tsx",
@@ -2732,45 +2732,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1066057,
+    "totalSize": 1067087,
     "totalSizeLabel": "1.02 MB",
     "moduleCount": 401,
-    "generatedAt": "2026-12-05T12:51:00.647Z",
+    "generatedAt": "2026-12-05T13:09:23.168Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1794187,
+        "bytes": 1796915,
         "humanReadableSize": "1.71 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1069024,
+        "bytes": 1070054,
         "humanReadableSize": "1.02 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 337433,
-        "humanReadableSize": "329.52 KB",
-        "reductionFromBaselinePercent": 68.44
+        "bytes": 337553,
+        "humanReadableSize": "329.64 KB",
+        "reductionFromBaselinePercent": 68.45
       },
       {
         "stage": "minified+gzip",
-        "bytes": 111448,
-        "humanReadableSize": "108.84 KB",
-        "reductionFromBaselinePercent": 89.57
+        "bytes": 111505,
+        "humanReadableSize": "108.89 KB",
+        "reductionFromBaselinePercent": 89.58
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1066057,
+      "value": 1067087,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 658259,
+          "value": 659289,
           "children": [
             {
               "name": "state",
@@ -3582,7 +3582,7 @@
             {
               "name": "component",
               "fullPath": "src/component",
-              "value": 66788,
+              "value": 67370,
               "children": [
                 {
                   "name": "Text.tsx",
@@ -3607,7 +3607,7 @@
                 {
                   "name": "LabelList.tsx",
                   "fullPath": "src/component/LabelList.tsx",
-                  "value": 7562
+                  "value": 8144
                 },
                 {
                   "name": "ActivePoints.tsx",
@@ -3634,7 +3634,7 @@
             {
               "name": "animation",
               "fullPath": "src/animation",
-              "value": 38078,
+              "value": 38526,
               "children": [
                 {
                   "name": "AnimationHandle.ts",
@@ -3669,7 +3669,7 @@
                 {
                   "name": "JavascriptAnimate.tsx",
                   "fullPath": "src/animation/JavascriptAnimate.tsx",
-                  "value": 1601
+                  "value": 2049
                 },
                 {
                   "name": "useAnimationController.tsx",
