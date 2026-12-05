@@ -1426,6 +1426,47 @@ describe('Tooltip payload', () => {
     });
   });
 
+  describe('hidden series', () => {
+    const data = [
+      { name: 'a', uv: 1, pv: 2 },
+      { name: 'b', uv: 3, pv: 4 },
+      { name: 'c', uv: 5, pv: 6 },
+    ];
+
+    it.each([undefined, true, false])('should not show a hidden series when filterNull = %s', filterNull => {
+      const { container } = render(
+        <LineChart width={400} height={400} data={data}>
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" />
+          <Line dataKey="pv" hide />
+          <Tooltip filterNull={filterNull} />
+        </LineChart>,
+      );
+
+      showTooltip(container, lineChartMouseHoverTooltipSelector);
+
+      expectTooltipPayload(container, 'b', ['uv : 3']);
+    });
+
+    it.each([undefined, true, false])(
+      'should show a hidden series with includeHidden when filterNull = %s',
+      filterNull => {
+        const { container } = render(
+          <LineChart width={400} height={400} data={data}>
+            <XAxis dataKey="name" />
+            <Line dataKey="uv" />
+            <Line dataKey="pv" hide />
+            <Tooltip filterNull={filterNull} includeHidden />
+          </LineChart>,
+        );
+
+        showTooltip(container, lineChartMouseHoverTooltipSelector);
+
+        expectTooltipPayload(container, 'b', ['pv : 4', 'uv : 3']);
+      },
+    );
+  });
+
   /*
    * I cannot find any meaningful difference that the payloadUniqBy prop makes.
    * If you can think of a test case please add.

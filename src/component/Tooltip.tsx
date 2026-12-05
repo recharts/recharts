@@ -392,9 +392,13 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
     finalPayload = emptyPayload;
   }
 
+  if (!props.includeHidden) {
+    finalPayload = finalPayload.filter(entry => entry.hide !== true);
+  }
+
   if (filterNull && finalPayload.length) {
     finalPayload = getUniqPayload(
-      finalPayload.filter(entry => entry.value != null && (entry.hide !== true || props.includeHidden)),
+      finalPayload.filter(entry => entry.value != null),
       payloadUniqBy,
       defaultUniqBy,
     );
