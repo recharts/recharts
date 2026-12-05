@@ -1894,11 +1894,6 @@
       "count": 2
     }
   },
-  "www/src/docs/exampleComponents/LineChart/SynchronizedLineChart.tsx": {
-    "react-perf/jsx-no-new-object-as-prop": {
-      "count": 6
-    }
-  },
   "www/src/docs/exampleComponents/LineChart/TinyLineChart.tsx": {
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 1
