@@ -1500,11 +1500,6 @@
       "count": 2
     }
   },
-  "www/src/docs/exampleComponents/AreaChart/SynchronizedAreaChart.tsx": {
-    "react-perf/jsx-no-new-object-as-prop": {
-      "count": 4
-    }
-  },
   "www/src/docs/exampleComponents/AreaChart/TinyAreaChart.tsx": {
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 2
