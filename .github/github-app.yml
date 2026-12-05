@@ -4,7 +4,7 @@ automation:
 
 scripts:
   - name: Setup
-    command: npm install
+    command: npm install && npm run build
     triggers:
       - session.create
   - name: Run website
