@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { createContext, PropsWithoutRef, ReactNode, SVGProps, useContext } from 'react';
+import { createContext, PropsWithoutRef, ReactNode, SVGProps, useContext, useMemo } from 'react';
 import {
   LabelContentType,
   isLabelContentAFunction,
@@ -316,6 +316,20 @@ function usePolarLabelListContext(): ReadonlyArray<PolarLabelListEntry> | undefi
   return useContext(PolarLabelListContext);
 }
 
+/*
+ * The clockWise prop of LabelList overrides the direction of the polar view box,
+ * which sets the direction of the path that radial labels follow.
+ */
+function applyClockWise(
+  viewBox: TrapezoidViewBox | PolarViewBoxRequired,
+  clockWise: boolean | undefined,
+): TrapezoidViewBox | PolarViewBoxRequired {
+  if (isNullish(clockWise) || !isPolarViewBox(viewBox)) {
+    return viewBox;
+  }
+  return { ...viewBox, clockWise };
+}
+
 /**
  * @consumes LabelListContext
  * @public
@@ -334,6 +348,8 @@ export function LabelList({ valueAccessor = defaultAccessor, ...restProps }: Pro
   const data = cartesianData || polarData;
   const labelZIndex = zIndex ?? DefaultZIndexes.label;
   const backgroundZIndex = getLabelBackgroundZIndex(labelZIndex, others.background);
+  // Memoized so that each label keeps the same view box object while its entry and clockWise are unchanged
+  const viewBoxes = useMemo(() => data?.map(entry => applyClockWise(entry.viewBox, clockWise)), [data, clockWise]);
 
   if (!data || !data.length) {
     return null;
@@ -394,7 +410,7 @@ export function LabelList({ valueAccessor = defaultAccessor, ...restProps }: Pro
                     parentViewBox={entry.parentViewBox}
                     value={value}
                     textBreakAll={textBreakAll}
-                    viewBox={entry.viewBox}
+                    viewBox={viewBoxes?.[position] ?? entry.viewBox}
                     index={index}
                     /*
                      * Here we don't want to use the default Label zIndex,
