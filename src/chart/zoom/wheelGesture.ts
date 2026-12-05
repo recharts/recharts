@@ -87,7 +87,8 @@ function wheelPixels(event: WheelEvent): { x: number; y: number; dominant: ZoomD
  * trackpad add up to what a few large ones do. No single event zooms by more than `notchFactor`.
  *
  * A pinch has its own proportion: its deltas are small and encode the finger scale, so following
- * them keeps the zoom under the fingers. A delta of a whole notch is Ctrl + mouse wheel instead.
+ * them keeps the zoom under the fingers. A delta of a whole notch, or one in lines or pages, is
+ * Ctrl + mouse wheel instead.
  */
 function wheelZoomFactor(pixels: number, pinch: boolean, notchFactor: number): number {
   const isPinch = pinch && Math.abs(pixels) < PIXELS_PER_NOTCH;
@@ -149,7 +150,8 @@ export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (ap
 
     let changed = false;
     if ('zoom' in action) {
-      const factor = wheelZoomFactor(delta, event.ctrlKey && !event.shiftKey, zoomFactor);
+      const pinch = event.ctrlKey && !event.shiftKey && event.deltaMode === WheelEvent.DOM_DELTA_PIXEL;
+      const factor = wheelZoomFactor(delta, pinch, zoomFactor);
       // map, not some: every dimension must be zoomed
       changed = dimensions.map(d => api.zoomBy(d, factor, fractions[d])).includes(true);
     } else if (action.pan.length === 1) {

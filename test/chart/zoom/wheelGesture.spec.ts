@@ -284,6 +284,13 @@ describe('installWheelGesture', () => {
       expect(factors()[1]).toBeCloseTo(WHEEL_STEP ** (1 / 3), 10);
     });
 
+    it('does not read a Ctrl + wheel of one line as a pinch', () => {
+      install();
+      scroll({ deltaY: -1, deltaMode: WheelEvent.DOM_DELTA_LINE, ctrlKey: true });
+
+      expect(factors()[0]).toBeCloseTo(WHEEL_STEP ** (1 / 3), 10);
+    });
+
     it('counts a page as one notch', () => {
       install();
       scroll({ deltaY: -1, deltaMode: WheelEvent.DOM_DELTA_PAGE });
