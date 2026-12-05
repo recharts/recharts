@@ -195,6 +195,7 @@ export type EasingFunction = (t: number) => number;
 
 /**
  * @inline
+ * @since 3.9
  * @public
  */
 export type EasingInput = NamedBezier | 'spring' | EasingFunction;

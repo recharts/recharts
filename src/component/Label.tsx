@@ -39,6 +39,7 @@ import { applyLabelTheme, useGlobalLabelTheme } from '../theme/labelTheme';
 
 /**
  * @inline
+ * @since 3.11
  * @public
  */
 export type LabelContentType = ReactElement | ((props: Props) => RenderableText | ReactElement);
@@ -47,6 +48,7 @@ type PolarLabelPosition = 'insideStart' | 'insideEnd' | 'end';
 
 /**
  * @inline
+ * @since 3.11
  * @public
  */
 export type LabelPosition = CartesianLabelPosition | PolarLabelPosition;
@@ -193,6 +195,7 @@ type PropsWithDefaults = Props & {
 };
 
 /**
+ * @since 3.11
  * @public
  */
 export type ImplicitLabelType =

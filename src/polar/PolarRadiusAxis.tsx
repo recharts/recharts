@@ -42,6 +42,7 @@ import { Styles1D } from '../theme/RechartsTheme';
 import { useBackwardsCompatibleTheme } from '../theme/useBackwardsCompatibleTheme';
 
 /**
+ * @since 3.11
  * @public
  */
 export type TickOrientation = 'left' | 'right' | 'middle';

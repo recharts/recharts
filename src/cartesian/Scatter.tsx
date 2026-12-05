@@ -118,6 +118,7 @@ import {
 } from '../theme/labelTheme';
 
 /**
+ * @since 3.7
  * @public
  */
 export interface ScatterPointNode {
@@ -132,6 +133,7 @@ export interface ScatterPointNode {
  *
  * Scatter -> Symbol ignores points with null cx or cy so those won't render if using the default shapes.
  * However: the points are exposed via various props and can be used in custom shapes so we keep them around.
+ * @since 3.8
  * @public
  */
 export interface ScatterPointItem {
@@ -172,6 +174,7 @@ export interface ScatterPointItem {
 }
 
 /**
+ * @since 3.11
  * @public
  */
 export type ScatterCustomizedShape = ActiveShape<ScatterShapeProps & InnerSymbolsProp, SVGPathElement> | SymbolType;

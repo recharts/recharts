@@ -99,6 +99,7 @@ import {
 } from '../theme/labelTheme';
 
 /**
+ * @since 3.9
  * @public
  */
 export interface LinePointItem {

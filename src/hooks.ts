@@ -62,6 +62,7 @@ export const useYAxis = (yAxisId: AxisId): BaseAxisWithScale | undefined => {
  * @param options - Optional configuration for banded scales.
  * @param options.position - Position within a band: 'start', 'middle', or 'end'.
  * @returns The pixel coordinate, or `undefined` if the value is not in the domain.
+ * @since 3.8
  * @public
  */
 export type ScaleFunction = (value: unknown, options?: { position?: BandPosition }) => number | undefined;
@@ -70,6 +71,7 @@ export type ScaleFunction = (value: unknown, options?: { position?: BandPosition
  * A function that converts pixel coordinates back to data values.
  * @param pixelValue - The pixel coordinate to convert.
  * @returns The closest data value in the domain.
+ * @since 3.8
  * @public
  */
 export type InverseScaleFunction = (pixelValue: number) => unknown;
@@ -315,6 +317,7 @@ export const useYAxisTicks = (yAxisId: AxisId = defaultAxisId): ReadonlyArray<Ti
 /**
  * Data point with x and y values that can be converted to pixel coordinates.
  * The x and y values should be in the same format as your chart data.
+ * @since 3.8
  * @public
  */
 export type CartesianDataPoint = {

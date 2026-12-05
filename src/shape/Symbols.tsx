@@ -20,6 +20,7 @@ import { isNumber, upperFirst } from '../util/DataUtils';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
 
 /**
+ * @since 3.11
  * @public
  */
 export type SizeType = 'area' | 'diameter';

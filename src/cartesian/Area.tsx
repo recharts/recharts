@@ -97,6 +97,7 @@ import {
 
 /**
  * @inline
+ * @since 3.11
  * @public
  */
 export type BaseValue = number | 'dataMin' | 'dataMax';

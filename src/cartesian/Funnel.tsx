@@ -77,6 +77,7 @@ import {
 } from '../theme/labelTheme';
 
 /**
+ * @since 3.4
  * @public
  */
 export type FunnelTrapezoidItem = Omit<TrapezoidProps, 'fill'> &

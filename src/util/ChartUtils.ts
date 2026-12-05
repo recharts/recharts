@@ -489,6 +489,7 @@ export const getStackedData = (
 /**
  * Externally, we accept both strings and numbers as stack IDs
  * @inline
+ * @since 3.11
  * @public
  */
 export type StackId = string | number;

@@ -67,6 +67,7 @@ import {
 } from '../theme/labelTheme';
 
 /**
+ * @since 3.8
  * @public
  */
 export interface RadarPoint {
@@ -676,6 +677,7 @@ export const defaultRadarProps = {
 type PropsWithDefaults = RequiresDefaultProps<StringFillProps, typeof defaultRadarProps>;
 
 /**
+ * @since 3.8
  * @public
  */
 export type InternalRadarProps = RadarPropsWithDotFill & RadarComposedData;
