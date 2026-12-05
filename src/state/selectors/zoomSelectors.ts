@@ -43,3 +43,5 @@ export const selectSharedZoomAxis = (state: RechartsRootState) => state.zoomSett
  */
 export const selectKeyboardShortcuts = (state: RechartsRootState): string | null =>
   state.zoomSettings.keyboardShortcuts;
+
+export const selectControlledZoomViewport = (state: RechartsRootState) => state.zoomSettings.controlledViewport;

@@ -199,7 +199,6 @@ describe('Documentation Examples Coverage', () => {
     'AxisViewport',
     'useZoom',
     'UseZoomResult',
-    'ZoomAndPan',
     'ZoomAndPanProps',
     'ZoomAxis',
     'ZoomDimension',

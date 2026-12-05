@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  setControlledZoomViewport,
   setKeyboardShortcuts,
   setZoomAxis,
   setZoomLimits,
@@ -12,6 +13,7 @@ const initialState: ZoomSettingsState = {
   limits: { minZoom: 1, maxZoom: 25 },
   axis: 'xy',
   keyboardShortcuts: null,
+  controlledViewport: null,
 };
 
 describe('zoomSettingsSlice', () => {
@@ -71,6 +73,28 @@ describe('zoomSettingsSlice', () => {
       const state = zoomSettingsReducer(initialState, setKeyboardShortcuts(shortcuts));
 
       expect(zoomSettingsReducer(state, setKeyboardShortcuts(shortcuts))).toBe(state);
+    });
+  });
+
+  describe('setControlledZoomViewport', () => {
+    it('tracks the controlled viewport and ignores equal values', () => {
+      const viewport = {
+        x: { start: 0.2, end: 0.8 },
+        y: { start: 0.1, end: 0.9 },
+      };
+      const state = zoomSettingsReducer(initialState, setControlledZoomViewport(viewport));
+
+      expect(state.controlledViewport).toEqual(viewport);
+      expect(
+        zoomSettingsReducer(
+          state,
+          setControlledZoomViewport({
+            x: { ...viewport.x },
+            y: { ...viewport.y },
+          }),
+        ),
+      ).toBe(state);
+      expect(zoomSettingsReducer(state, setControlledZoomViewport(null)).controlledViewport).toBeNull();
     });
   });
 });

@@ -1,6 +1,7 @@
 import { createSlice, PayloadAction, Reducer } from '@reduxjs/toolkit';
 import { DEFAULT_ZOOM_LIMITS, ResolvedZoomLimits } from '../util/zoom/zoomActions';
-import { ZoomAxis } from './zoomSlice';
+import { viewportsEqual } from '../util/zoom/viewport';
+import { ZoomAxis, ZoomState } from './zoomSlice';
 
 /**
  * Chart-level zoom configuration shared across zoom consumers.
@@ -19,12 +20,14 @@ export type ZoomSettingsState = {
    * The chart surface renders the attribute from this, and omits it while it is `null`.
    */
   keyboardShortcuts: string | null;
+  controlledViewport: ZoomState | null;
 };
 
 const initialState: ZoomSettingsState = {
   limits: DEFAULT_ZOOM_LIMITS,
   axis: 'xy',
   keyboardShortcuts: null,
+  controlledViewport: null,
 };
 
 const zoomSettingsSlice = createSlice({
@@ -48,8 +51,20 @@ const zoomSettingsSlice = createSlice({
       }
       state.keyboardShortcuts = next;
     },
+    setControlledZoomViewport(state: ZoomSettingsState, action: PayloadAction<ZoomState | null>) {
+      const next = action.payload;
+      const current = state.controlledViewport;
+      if (
+        (current == null && next == null) ||
+        (current != null && next != null && viewportsEqual(current.x, next.x) && viewportsEqual(current.y, next.y))
+      ) {
+        return;
+      }
+      state.controlledViewport = next;
+    },
   },
 });
 
-export const { setZoomAxis, setZoomLimits, setKeyboardShortcuts } = zoomSettingsSlice.actions;
+export const { setZoomAxis, setZoomLimits, setKeyboardShortcuts, setControlledZoomViewport } =
+  zoomSettingsSlice.actions;
 export const zoomSettingsReducer: Reducer<ZoomSettingsState> = zoomSettingsSlice.reducer;
