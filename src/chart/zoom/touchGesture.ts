@@ -1,5 +1,5 @@
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
-import { isInteractiveZoomTarget, ZoomGestureInstaller } from './ZoomGestureApi';
+import { isInteractiveZoomTarget, isPenPanTouch, ZoomGestureInstaller } from './ZoomGestureApi';
 import { ZoomViewport } from '../../util/zoom/viewport';
 import {
   commitSelection,
@@ -401,7 +401,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
   const once =
     (handler: (event: TouchEvent) => void) =>
     (event: Event): void => {
-      if (!isTouchEvent(event) || handledEvents.has(event)) {
+      if (!isTouchEvent(event) || isPenPanTouch(event) || handledEvents.has(event)) {
         return;
       }
       handledEvents.add(event);
@@ -432,6 +432,9 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
   };
 
   const handleStart = (event: TouchEvent): void => {
+    if (isPenPanTouch(event)) {
+      return;
+    }
     trackTarget(event.target);
     onTouchStart(event);
   };

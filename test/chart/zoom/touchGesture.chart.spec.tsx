@@ -1,13 +1,14 @@
 import React from 'react';
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
 import { useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
 import { installTouchGesture, TouchGestureConfig } from '../../../src/chart/zoom/touchGesture';
+import { installPointerGesture, PointerGestureConfig } from '../../../src/chart/zoom/pointerGesture';
 import { assertNotNull } from '../../helper/assertNotNull';
-import { touchEvent } from './zoomGestureTestHelpers';
+import { pointerEvent, touchEvent } from './zoomGestureTestHelpers';
 
 const data = [
   { name: 'A', value: 10 },
@@ -24,6 +25,13 @@ const config: TouchGestureConfig = {
   doubleTapDrag: 'zoom',
   pinchThreshold: 0,
 };
+
+const penPanConfig: PointerGestureConfig = { axis: 'x', regions: ['plot'], action: 'pan', modifier: 'none' };
+
+function PointerPan(): null {
+  useZoomGesture(installPointerGesture, penPanConfig);
+  return null;
+}
 
 function TouchGesture({ onState }: { onState: (read: () => RechartsRootState | undefined) => void }): null {
   useZoomGesture(installTouchGesture, config);
@@ -48,7 +56,7 @@ type RenderedChart = {
   tooltipIndex: () => string | null;
 };
 
-function renderChart(throttleDelay: number | 'raf' = 'raf'): RenderedChart {
+function renderChart(throttleDelay: number | 'raf' = 'raf', pointerPan = false): RenderedChart {
   let readState: () => RechartsRootState | undefined = () => undefined;
   const { container } = render(
     <LineChart width={320} height={240} data={data} throttleDelay={throttleDelay}>
@@ -56,6 +64,7 @@ function renderChart(throttleDelay: number | 'raf' = 'raf'): RenderedChart {
       <YAxis />
       <Tooltip />
       <Line dataKey="value" isAnimationActive={false} />
+      {pointerPan && <PointerPan />}
       <TouchGesture
         onState={read => {
           readState = read;
@@ -148,6 +157,60 @@ describe('touch gesture in a chart', () => {
     touch(wrapper, 'touchend', []);
 
     expect(zoom()?.x).toEqual({ start: 0, end: 1 });
+  });
+});
+
+describe('pen pan in a chart', () => {
+  it.each(['pointerdown', 'touchstart'])('claims the pen pan when %s arrives first', firstEvent => {
+    const { wrapper, zoom, tooltipActive } = renderChart('raf', true);
+    pinchOut(wrapper);
+
+    // A browser can send compatibility mouseover before it sends the pen press.
+    act(() => {
+      fireEvent.mouseOver(wrapper, PLOT_CENTER);
+      vi.runOnlyPendingTimers();
+    });
+    expect(tooltipActive()).toBe(true);
+
+    const end = { clientX: PLOT_CENTER.clientX - 25, clientY: PLOT_CENTER.clientY };
+    const penDown = pointerEvent('pointerdown', { ...PLOT_CENTER, pointerType: 'pen' });
+    const penMove = pointerEvent('pointermove', { ...end, pointerType: 'pen' });
+    const stylusStart = touchEvent('touchstart', [{ ...PLOT_CENTER, touchType: 'stylus' }]);
+    const stylusMove = touchEvent('touchmove', [{ ...end, touchType: 'stylus' }]);
+    act(() => {
+      const [first, second] = firstEvent === 'pointerdown' ? [penDown, stylusStart] : [stylusStart, penDown];
+      wrapper.dispatchEvent(first);
+      wrapper.dispatchEvent(second);
+      wrapper.dispatchEvent(penMove);
+      wrapper.dispatchEvent(stylusMove);
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(zoom()?.x?.start).toBeCloseTo(0.3);
+    expect(zoom()?.x?.end).toBeCloseTo(0.8);
+    expect(tooltipActive()).toBe(false);
+    expect(penDown.defaultPrevented).toBe(true);
+    expect(stylusStart.defaultPrevented).toBe(true);
+    expect(stylusMove.defaultPrevented).toBe(true);
+  });
+
+  it('leaves an Apple Pencil touch alone when pointer pan is off', () => {
+    const { wrapper, zoom, tooltipActive } = renderChart();
+    pinchOut(wrapper);
+
+    const stylus = { ...PLOT_CENTER, touchType: 'stylus' } as const;
+    const stylusStart = touchEvent('touchstart', [stylus]);
+    const stylusMove = touchEvent('touchmove', [{ ...stylus, clientX: stylus.clientX - 25 }]);
+    act(() => {
+      wrapper.dispatchEvent(stylusStart);
+      wrapper.dispatchEvent(stylusMove);
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(zoom()?.x).toEqual({ start: 0.25, end: 0.75 });
+    expect(tooltipActive()).toBe(true);
+    expect(stylusStart.defaultPrevented).toBe(false);
+    expect(stylusMove.defaultPrevented).toBe(false);
   });
 });
 

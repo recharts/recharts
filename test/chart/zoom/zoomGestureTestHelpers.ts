@@ -43,6 +43,7 @@ export function createMockZoomApi(): MockZoomApi {
     setAxisViewport: vi.fn(),
     reset: vi.fn(),
     refreshPointer: vi.fn(),
+    clearPointerTooltip: vi.fn(),
     setSelection: vi.fn(),
   };
 }
@@ -73,10 +74,13 @@ export function wheelEvent(init: WheelEventInit = {}): WheelEvent {
  */
 export function touchEvent(
   type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel',
-  touches: ReadonlyArray<{ clientX: number; clientY: number }>,
+  touches: ReadonlyArray<{ clientX: number; clientY: number; touchType?: 'stylus' }>,
 ): TouchEvent {
   const event = new Event(type, { bubbles: true, cancelable: true });
-  Object.defineProperty(event, 'touches', { value: touches });
+  Object.defineProperties(event, {
+    touches: { value: touches },
+    shiftKey: { value: false },
+  });
   // @ts-expect-error the gesture reads only the TouchEvent fields defined above
   return event;
 }

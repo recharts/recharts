@@ -29,6 +29,7 @@ import { useResponsiveContainerContext } from '../component/ResponsiveContainer'
 import { Percent } from '../util/types';
 import { useRechartsTheme } from '../theme/RechartsThemeContext';
 import { useElementSize } from '../util/useElementSize';
+import { isPenPanTouch } from './zoom/ZoomGestureApi';
 
 export type RechartsWrapperProps = ExternalMouseEvents & {
   children: ReactNode;
@@ -382,7 +383,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnTouchStart = useCallback(
       (e: React.TouchEvent<HTMLDivElement>) => {
-        if (dispatchTouchEvents) {
+        if (dispatchTouchEvents && !isPenPanTouch(e.nativeEvent)) {
           dispatch(touchStartAction(e.touches.length));
         }
         dispatch(externalEventAction({ handler: onTouchStart, reactEvent: e }));
@@ -401,7 +402,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
      */
     const myOnTouchMove = useCallback(
       (e: React.TouchEvent<HTMLDivElement>) => {
-        if (dispatchTouchEvents) {
+        if (dispatchTouchEvents && !isPenPanTouch(e.nativeEvent)) {
           dispatch(touchEventAction(e));
         }
         dispatch(externalEventAction({ handler: onTouchMove, reactEvent: e }));
