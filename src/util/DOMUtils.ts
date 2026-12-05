@@ -42,6 +42,28 @@ function createCacheKey(text: string | number, style: CSSProperties): string {
 }
 
 /**
+ * React's `style` prop accepts unitless numbers for lengths and adds `px` when it renders them,
+ * so `fontSize: 12` is how most charts set a font size. The measurement span gets its styles through
+ * the CSSOM instead, which ignores a length without a unit. Without this step `fontSize: 30` would be
+ * silently dropped and the text measured in the page's default font size.
+ */
+const LENGTH_PROPERTIES = ['fontSize', 'letterSpacing', 'wordSpacing'] as const;
+
+function withPxUnits(style: CSSProperties): CSSProperties {
+  let result = style;
+  LENGTH_PROPERTIES.forEach(property => {
+    const value = style[property];
+    if (typeof value === 'number') {
+      if (result === style) {
+        result = { ...style };
+      }
+      result[property] = `${value}px`;
+    }
+  });
+  return result;
+}
+
+/**
  * Measure text using DOM (accurate but slower)
  * @param text - The text to measure
  * @param style - CSS style properties to apply
@@ -68,10 +90,12 @@ const measureTextWithDOM = (text: string | number, style: CSSProperties): Size =
   }
 };
 
-export const getStringSize = (text: string | number, style: CSSProperties = {}): Size => {
+export const getStringSize = (text: string | number, styleWithNumbers: CSSProperties = {}): Size => {
   if (text === undefined || text === null || Global.isSsr) {
     return { width: 0, height: 0 };
   }
+
+  const style = withPxUnits(styleWithNumbers);
 
   // If caching is disabled, measure directly
   if (!currentConfig.enableCache) {

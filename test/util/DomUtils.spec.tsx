@@ -85,6 +85,40 @@ describe('DOMUtils', () => {
     expect(getStringCacheStats().size).toBe(2);
   });
 
+  test('getStringSize() measures a unitless numeric fontSize in px', () => {
+    const appliedFontSizes: string[] = [];
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function mock(this: Element) {
+      const fontSize = this instanceof HTMLElement ? this.style.fontSize : '';
+      appliedFontSizes.push(fontSize);
+      const px = fontSize.endsWith('px') ? parseFloat(fontSize) : 16;
+      return new DOMRect(0, 0, 4 * px, px);
+    });
+
+    expect(getStringSize('abcd', { fontSize: 30, letterSpacing: 2 })).toEqual({ width: 120, height: 30 });
+    expect(appliedFontSizes).toEqual(['30px']);
+    expect(document.getElementById('recharts_measurement_span')?.style.letterSpacing).toBe('2px');
+  });
+
+  test('a numeric fontSize and the same size in px share one cache entry', () => {
+    render(<span id="recharts_measurement_span">test</span>);
+    mockGetBoundingClientRect({ width: 25, height: 17 });
+
+    getStringSize('test', { fontSize: 14 });
+    getStringSize('test', { fontSize: '14px' });
+
+    expect(getStringCacheStats().size).toBe(1);
+  });
+
+  test('getStringSize() does not change the style object it was given', () => {
+    render(<span id="recharts_measurement_span">test</span>);
+    mockGetBoundingClientRect({ width: 25, height: 17 });
+    const style = { fontSize: 14 };
+
+    getStringSize('test', style);
+
+    expect(style).toEqual({ fontSize: 14 });
+  });
+
   test('configureTextMeasurement should update configuration', () => {
     const newConfig = {
       cacheSize: 1000,
