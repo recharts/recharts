@@ -201,7 +201,7 @@ describe('useTooltipEventType', () => {
   it('should return undefined when outside of Redux context', () => {
     expect.assertions(1);
     const Comp = (): null => {
-      const eventType = useTooltipEventType(undefined);
+      const eventType = useTooltipEventType(undefined, undefined);
       expect(eventType).toBe(undefined);
       return null;
     };
@@ -213,7 +213,7 @@ describe('useTooltipEventType', () => {
     ({ shared, defaultTooltipEventType, validateTooltipEventTypes, expected }) => {
       expect.assertions(1);
       const Comp = (): null => {
-        const eventType = useTooltipEventType(shared);
+        const eventType = useTooltipEventType(shared, undefined);
         expect(eventType).toBe(expected);
         return null;
       };
