@@ -29,14 +29,30 @@ export type ZoomAndPanProps = {
    * further. @defaultValue 'xy'
    */
   axis?: ZoomAxis;
-  /** Wheel or trackpad over the plot zooms around the pointer; Shift + wheel pans. @defaultValue true */
+  /**
+   * Wheel and trackpad zoom and pan: Ctrl or Cmd + wheel, or a trackpad pinch, zooms around the
+   * pointer, and Shift + wheel pans. See `plainWheel` for the wheel without those keys.
+   *
+   * Where the viewport cannot change, for example when panning past an edge, the page scrolls. A
+   * continuous scroll that reaches such a limit stays with the chart until it pauses, and Ctrl + wheel
+   * and pinch never reach the browser, which would zoom the page.
+   * @defaultValue true
+   */
   wheel?: boolean;
   /**
-   * The multiplier of one wheel notch and of one keyboard zoom step: `1.15` zooms in by 15%.
-   * It does not change the default of `useZoom().zoomIn()`. @defaultValue 1.15
+   * What the wheel does without Ctrl, Cmd or Shift: leave it to the page (`page`), zoom (`zoom`), or
+   * pan (`pan`). A two-finger drag on a trackpad is such a wheel, so `pan` gives pinch to zoom and
+   * two-finger drag to pan.
+   * @defaultValue 'page'
+   */
+  plainWheel?: 'page' | 'zoom' | 'pan';
+  /**
+   * The multiplier of one wheel notch and of one keyboard zoom step: `1.15` zooms in by 15%. Smaller
+   * wheel deltas, as from a trackpad, zoom proportionally less. It does not change the default of
+   * `useZoom().zoomIn()`. @defaultValue 1.15
    */
   zoomFactor?: number;
-  /** Fraction of the visible window panned per unit of Shift + wheel delta. @defaultValue 0.0015 */
+  /** Fraction of the visible window panned per pixel of wheel delta. @defaultValue 0.0015 */
   wheelPanStep?: number;
   /** Drag the plot to pan. @defaultValue true */
   pan?: boolean;
@@ -94,6 +110,7 @@ export type ZoomAndPanProps = {
 export const zoomAndPanDefaultProps = {
   axis: 'xy',
   wheel: true,
+  plainWheel: 'page',
   zoomFactor: DEFAULT_ZOOM_FACTOR,
   wheelPanStep: 0.0015,
   pan: true,
@@ -163,6 +180,7 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
   const axis = gestureAxis ?? props.axis;
   const {
     axisInteractions,
+    plainWheel,
     zoomFactor,
     wheelPanStep,
     pan,
@@ -178,10 +196,11 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
     (): WheelGestureConfig => ({
       axis,
       regions: axisInteractions ? ['plot', 'xAxis', 'yAxis'] : ['plot'],
+      plainWheel,
       zoomFactor,
       panStep: wheelPanStep,
     }),
-    [axis, axisInteractions, zoomFactor, wheelPanStep],
+    [axis, axisInteractions, plainWheel, zoomFactor, wheelPanStep],
   );
   const dragPan = useMemo(
     (): PointerGestureConfig => ({ axis, regions: dragRegions(axisInteractions), action: 'pan', modifier: 'none' }),

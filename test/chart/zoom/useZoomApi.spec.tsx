@@ -35,7 +35,7 @@ function Probe({ captured }: { captured: Captured }): null {
 }
 
 function WheelGesture({ axis }: { axis: ZoomAxis }): null {
-  const config: WheelGestureConfig = { axis, regions: ['plot'], zoomFactor: 2, panStep: 0.001 };
+  const config: WheelGestureConfig = { axis, regions: ['plot'], plainWheel: 'zoom', zoomFactor: 2, panStep: 0.001 };
   useZoomGesture(installWheelGesture, config);
   return null;
 }
@@ -113,6 +113,43 @@ describe('useZoomApi', () => {
     act(() => api().zoomBy('x', 10, 0));
 
     expect(zoom()?.x).toEqual({ start: 0, end: 0.5 });
+  });
+
+  describe('reports whether the viewport changed', () => {
+    it('is false when zooming out of the full data, and true when zooming in', () => {
+      render(<Chart captured={captured} />);
+      act(() => {
+        expect(api().zoomBy('x', 0.5, 0.3)).toBe(false);
+        expect(api().zoomBy('x', 2, 0.3)).toBe(true);
+      });
+    });
+
+    it('is false at the deepest zoom', () => {
+      render(<Chart captured={captured} />);
+      act(() => {
+        api().zoomBy('x', 1000, 0.3);
+        expect(api().zoomBy('x', 1.15, 0.3)).toBe(false);
+      });
+    });
+
+    it('is false when panning past an edge', () => {
+      render(<Chart captured={captured} />);
+      act(() => {
+        expect(api().panBy('x', 0.1)).toBe(false);
+        api().zoomBy('x', 2, 0);
+        expect(api().panBy('x', -0.1)).toBe(false);
+        expect(api().panBy('x', 0.1)).toBe(true);
+      });
+    });
+
+    it('is false for a change too small for the store to keep', () => {
+      render(<Chart captured={captured} />);
+      act(() => {
+        api().setAxisViewport('x', { start: 0.5, end: 0.5001 });
+        expect(api().panBy('x', 0.001)).toBe(false);
+      });
+      expect(zoom()?.x.start).toBe(0.5);
+    });
   });
 
   describe('panBy works in screen directions', () => {

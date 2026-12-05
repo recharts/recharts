@@ -233,7 +233,7 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
 describe('<ZoomAndPan /> and the chart zoomAxis', () => {
   it('zooms only the dimensions of both its axis and the chart zoomAxis', () => {
     const { wrapper, state } = renderChart({ zoomAxis: 'x', zoomFactor: 2 });
-    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 230, clientY: 135 });
+    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 230, clientY: 135, ctrlKey: true });
 
     expect(state()?.zoom.x).not.toEqual({ start: 0, end: 1 });
     expect(state()?.zoom.y).toEqual({ start: 0, end: 1 });
@@ -242,7 +242,7 @@ describe('<ZoomAndPan /> and the chart zoomAxis', () => {
 
   it('installs no gesture when its axis and the chart zoomAxis have nothing in common', () => {
     const { wrapper, container, state } = renderChart({ zoomAxis: 'x', axis: 'y' });
-    const notPrevented = fireEvent.wheel(wrapper, { deltaY: -100, clientX: 230, clientY: 135 });
+    const notPrevented = fireEvent.wheel(wrapper, { deltaY: -100, clientX: 230, clientY: 135, ctrlKey: true });
 
     expect(notPrevented).toBe(true);
     expect(state()?.zoom.y).toEqual({ start: 0, end: 1 });

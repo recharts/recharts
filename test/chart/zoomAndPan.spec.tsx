@@ -33,7 +33,7 @@ describe('<ZoomAndPan />', () => {
   it('turns on wheel zoom out of the box', async () => {
     const onZoomViewportChange = vi.fn();
     const { wrapper } = renderChart({ onZoomViewportChange });
-    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 150 });
+    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 150, ctrlKey: true });
     await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalled());
     const last = onZoomViewportChange.mock.lastCall?.[0];
     assertNotNull(last);
@@ -43,7 +43,7 @@ describe('<ZoomAndPan />', () => {
   it('honours the axis prop (x only)', async () => {
     const onZoomViewportChange = vi.fn();
     const { wrapper } = renderChart({ axis: 'x', onZoomViewportChange });
-    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 150 });
+    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 150, ctrlKey: true });
     await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalled());
     const last = onZoomViewportChange.mock.lastCall?.[0];
     assertNotNull(last);
@@ -54,9 +54,40 @@ describe('<ZoomAndPan />', () => {
   it('does not zoom on wheel when wheel is disabled', () => {
     const onZoomViewportChange = vi.fn();
     const { wrapper } = renderChart({ wheel: false, onZoomViewportChange });
-    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 150 });
+    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 150, ctrlKey: true });
     flushRaf();
     expect(onZoomViewportChange).not.toHaveBeenCalled();
+  });
+
+  it('leaves a plain wheel to the page by default', () => {
+    const onZoomViewportChange = vi.fn();
+    const { wrapper } = renderChart({ onZoomViewportChange });
+
+    expect(fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 150 })).toBe(true);
+    flushRaf();
+    expect(onZoomViewportChange).not.toHaveBeenCalled();
+  });
+
+  it('can zoom with a plain wheel', () => {
+    const { wrapper } = renderChart({ plainWheel: 'zoom' });
+
+    // false means the event was cancelled, i.e. the chart took it
+    expect(fireEvent.wheel(wrapper, { deltaY: 100, clientX: 200, clientY: 150 })).toBe(true);
+    expect(fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 150 })).toBe(false);
+  });
+
+  it('can pan with a plain wheel', async () => {
+    const onZoomViewportChange = vi.fn();
+    const { wrapper } = renderChart({
+      plainWheel: 'pan',
+      defaultZoomViewport: { x: { start: 0.25, end: 0.75 } },
+      onZoomViewportChange,
+    });
+    await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalled());
+
+    fireEvent.wheel(wrapper, { deltaX: 100, clientX: 200, clientY: 150 });
+
+    await waitFor(() => expect(onZoomViewportChange.mock.lastCall?.[0].x.start).toBeCloseTo(0.325));
   });
 
   it('keeps one-finger touch drag for tooltip/cursor by default', async () => {
@@ -116,7 +147,7 @@ describe('zoom limits', () => {
     expect(mounted.x.end - mounted.x.start).toBeCloseTo(0.5, 5);
 
     // Zoom further in, then reset: it must land back on the floor (width 1/minZoom), not full view.
-    fireEvent.wheel(wrapper, { deltaY: -240, clientX: 200, clientY: 150 });
+    fireEvent.wheel(wrapper, { deltaY: -240, clientX: 200, clientY: 150, ctrlKey: true });
     await waitFor(() => {
       const zoomed = onZoomViewportChange.mock.lastCall?.[0];
       assertNotNull(zoomed);

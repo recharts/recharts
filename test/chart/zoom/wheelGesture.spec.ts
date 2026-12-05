@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installWheelGesture, WheelGestureConfig } from '../../../src/chart/zoom/wheelGesture';
 import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi, wheelEvent } from './zoomGestureTestHelpers';
 
@@ -8,6 +8,7 @@ const WHEEL_PAN_STEP = 0.0015;
 const defaultConfig: WheelGestureConfig = {
   axis: 'xy',
   regions: ['plot', 'xAxis', 'yAxis', 'xScrollbar', 'yScrollbar'],
+  plainWheel: 'zoom',
   zoomFactor: WHEEL_STEP,
   panStep: WHEEL_PAN_STEP,
 };
@@ -242,6 +243,310 @@ describe('installWheelGesture', () => {
 
       expect(api.zoomBy).not.toHaveBeenCalled();
       expect(event.defaultPrevented).toBe(false);
+    });
+  });
+
+  describe('delta size', () => {
+    const factors = () => api.zoomBy.mock.calls.filter(([dimension]) => dimension === 'x').map(([, factor]) => factor);
+    const scroll = (init: WheelEventInit) =>
+      api.element.dispatchEvent(wheelEvent({ clientX: 50, clientY: 50, ...init }));
+
+    it('zooms in proportion to a small delta', () => {
+      install();
+      scroll({ deltaY: -10 });
+
+      expect(factors()[0]).toBeCloseTo(WHEEL_STEP ** 0.1, 10);
+    });
+
+    it('adds many small deltas up to one notch', () => {
+      install();
+      for (let i = 0; i < 25; i++) {
+        scroll({ deltaY: 4 });
+      }
+
+      expect(factors().reduce((total, factor) => total * factor, 1)).toBeCloseTo(1 / WHEEL_STEP, 10);
+    });
+
+    it('zooms by at most one step per event', () => {
+      install();
+      scroll({ deltaY: -1000 });
+      scroll({ deltaY: 120 });
+
+      expect(factors()).toEqual([WHEEL_STEP, 1 / WHEEL_STEP]);
+    });
+
+    it('counts three lines as one notch', () => {
+      install();
+      scroll({ deltaY: -3, deltaMode: WheelEvent.DOM_DELTA_LINE });
+      scroll({ deltaY: -1, deltaMode: WheelEvent.DOM_DELTA_LINE });
+
+      expect(factors()[0]).toBeCloseTo(WHEEL_STEP, 10);
+      expect(factors()[1]).toBeCloseTo(WHEEL_STEP ** (1 / 3), 10);
+    });
+
+    it('counts a page as one notch', () => {
+      install();
+      scroll({ deltaY: -1, deltaMode: WheelEvent.DOM_DELTA_PAGE });
+
+      expect(factors()[0]).toBeCloseTo(WHEEL_STEP, 10);
+    });
+
+    it('pans by the delta in pixels whatever unit it arrives in', () => {
+      install();
+      scroll({ deltaY: 3, deltaMode: WheelEvent.DOM_DELTA_LINE, shiftKey: true });
+
+      expect(api.panBy.mock.lastCall?.[1]).toBeCloseTo(100 * WHEEL_PAN_STEP, 10);
+    });
+
+    it('ignores a delta of zero, and leaves the event to the browser', () => {
+      install();
+      const event = wheelEvent({ deltaX: 0, deltaY: 0, clientX: 50, clientY: 50 });
+      api.element.dispatchEvent(event);
+
+      expect(api.zoomBy).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+    });
+  });
+
+  describe('trackpad pinch', () => {
+    const pinch = (deltaY: number, init: WheelEventInit = {}) => {
+      const event = wheelEvent({ deltaY, ctrlKey: true, clientX: 50, clientY: 50, ...init });
+      api.element.dispatchEvent(event);
+      return event;
+    };
+
+    it('follows the finger scale encoded in a small delta', () => {
+      install();
+      pinch(-5);
+
+      expect(api.zoomBy.mock.calls[0]?.[1]).toBeCloseTo(Math.exp(0.05), 10);
+    });
+
+    it('zooms by at most one step per event', () => {
+      install();
+      pinch(-60);
+      pinch(100);
+
+      expect(api.zoomBy.mock.calls[0]?.[1]).toBeCloseTo(WHEEL_STEP, 10);
+      expect(api.zoomBy.mock.calls[2]?.[1]).toBeCloseTo(1 / WHEEL_STEP, 10);
+    });
+
+    it('keeps one step for Ctrl + mouse wheel notch with a large step', () => {
+      install({ zoomFactor: 4 });
+      pinch(-100);
+
+      expect(api.zoomBy.mock.calls[0]?.[1]).toBe(4);
+    });
+
+    it('is never left to the page, so that the page does not zoom at a limit', () => {
+      api.zoomBy.mockReturnValue(false);
+      install();
+
+      expect(pinch(5).defaultPrevented).toBe(true);
+      expect(api.refreshPointer).not.toHaveBeenCalled();
+    });
+
+    it('keeps a Ctrl + Shift pan at an edge from reaching the page zoom', () => {
+      api.panBy.mockReturnValue(false);
+      install();
+
+      expect(pinch(5, { shiftKey: true }).defaultPrevented).toBe(true);
+    });
+
+    it.each(['page', 'zoom', 'pan'] as const)('zooms with plainWheel=%s', plainWheel => {
+      install({ plainWheel });
+
+      expect(pinch(-5).defaultPrevented).toBe(true);
+      expect(api.zoomBy).toHaveBeenCalledTimes(2);
+      expect(api.panBy).not.toHaveBeenCalled();
+    });
+
+    it('is kept from the page zoom over an axis the chart does not zoom', () => {
+      api.pointerRegion.mockReturnValue('yAxis');
+      install({ axis: 'x' });
+
+      expect(pinch(-5).defaultPrevented).toBe(true);
+      expect(api.zoomBy).not.toHaveBeenCalled();
+    });
+
+    it('zooms a scrollbar dimension instead of panning it', () => {
+      api.pointerRegion.mockReturnValue('xScrollbar');
+      install();
+      pinch(-5);
+
+      expect(api.zoomBy).toHaveBeenCalledWith('x', expect.any(Number), 0.5);
+      expect(api.panBy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('plainWheel', () => {
+    const scroll = (init: WheelEventInit = {}) => {
+      const event = wheelEvent({ deltaY: -100, clientX: 50, clientY: 50, ...init });
+      api.element.dispatchEvent(event);
+      return event;
+    };
+
+    describe('page', () => {
+      it.each(['plot', 'xAxis', 'yAxis'] as const)('leaves a plain wheel over the %s to the page', region => {
+        api.pointerRegion.mockReturnValue(region);
+        install({ plainWheel: 'page' });
+
+        expect(scroll().defaultPrevented).toBe(false);
+        expect(api.zoomBy).not.toHaveBeenCalled();
+        expect(api.panBy).not.toHaveBeenCalled();
+      });
+
+      it.each(['ctrlKey', 'metaKey'] as const)('zooms with %s', key => {
+        install({ plainWheel: 'page' });
+
+        expect(scroll({ [key]: true }).defaultPrevented).toBe(true);
+        expect(api.zoomBy).toHaveBeenCalledWith('x', WHEEL_STEP, 0.5);
+        expect(api.zoomBy).toHaveBeenCalledWith('y', WHEEL_STEP, 0.5);
+      });
+
+      it('zooms only that axis with Ctrl over an axis band', () => {
+        api.pointerRegion.mockReturnValue('xAxis');
+        install({ plainWheel: 'page' });
+        scroll({ ctrlKey: true });
+
+        expect(api.zoomBy).toHaveBeenCalledTimes(1);
+        expect(api.zoomBy).toHaveBeenCalledWith('x', WHEEL_STEP, 0.5);
+      });
+
+      it('pans with Shift, and vertically with Ctrl + Shift', () => {
+        install({ plainWheel: 'page' });
+        scroll({ shiftKey: true });
+        expect(api.panBy).toHaveBeenLastCalledWith('x', -100 * WHEEL_PAN_STEP);
+
+        scroll({ shiftKey: true, ctrlKey: true });
+        expect(api.panBy).toHaveBeenLastCalledWith('y', -100 * WHEEL_PAN_STEP);
+        expect(api.zoomBy).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('pan', () => {
+      it('pans each dimension by its own delta over the plot', () => {
+        install({ plainWheel: 'pan' });
+
+        expect(scroll({ deltaX: 20, deltaY: -40 }).defaultPrevented).toBe(true);
+        expect(api.panBy).toHaveBeenCalledWith('x', 20 * WHEEL_PAN_STEP);
+        expect(api.panBy).toHaveBeenCalledWith('y', -40 * WHEEL_PAN_STEP);
+        expect(api.zoomBy).not.toHaveBeenCalled();
+      });
+
+      it('pans only that axis over an axis band, by the dominant delta', () => {
+        api.pointerRegion.mockReturnValue('xAxis');
+        install({ plainWheel: 'pan' });
+        scroll({ deltaY: 40 });
+
+        expect(api.panBy).toHaveBeenCalledTimes(1);
+        expect(api.panBy).toHaveBeenCalledWith('x', 40 * WHEEL_PAN_STEP);
+      });
+
+      it('leaves a mostly vertical swipe to the page on a chart that only pans x', () => {
+        install({ plainWheel: 'pan', axis: 'x' });
+
+        expect(scroll({ deltaX: 3, deltaY: 40 }).defaultPrevented).toBe(false);
+        expect(api.panBy).not.toHaveBeenCalled();
+        expect(scroll({ deltaX: 40, deltaY: 3 }).defaultPrevented).toBe(true);
+        expect(api.panBy).toHaveBeenCalledWith('x', 40 * WHEEL_PAN_STEP);
+      });
+
+      it('scrolls the page when the larger delta cannot move, without drifting sideways', () => {
+        api.panBy.mockImplementation(dimension => dimension === 'x');
+        install({ plainWheel: 'pan' });
+
+        expect(scroll({ deltaX: 3, deltaY: 40 }).defaultPrevented).toBe(false);
+        expect(api.panBy).not.toHaveBeenCalledWith('x', expect.anything());
+      });
+
+      it('zooms with Ctrl', () => {
+        install({ plainWheel: 'pan' });
+        scroll({ ctrlKey: true });
+
+        expect(api.zoomBy).toHaveBeenCalledWith('x', WHEEL_STEP, 0.5);
+        expect(api.panBy).not.toHaveBeenCalled();
+      });
+    });
+  });
+
+  describe('page scrolling', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const scrollAfter = (ms: number, init: WheelEventInit = {}) => {
+      vi.advanceTimersByTime(ms);
+      const event = wheelEvent({ deltaY: 100, clientX: 50, clientY: 50, ...init });
+      api.element.dispatchEvent(event);
+      return event;
+    };
+
+    it('scrolls when the viewport cannot zoom any further', () => {
+      api.zoomBy.mockReturnValue(false);
+      install();
+
+      expect(scrollAfter(0).defaultPrevented).toBe(false);
+      expect(api.refreshPointer).not.toHaveBeenCalled();
+    });
+
+    it('scrolls when the viewport cannot pan any further', () => {
+      api.panBy.mockReturnValue(false);
+      install();
+
+      expect(scrollAfter(0, { shiftKey: true }).defaultPrevented).toBe(false);
+    });
+
+    it('does not scroll while at least one dimension can still zoom', () => {
+      api.zoomBy.mockImplementation(dimension => dimension === 'y');
+      install();
+
+      expect(scrollAfter(0).defaultPrevented).toBe(true);
+    });
+
+    it('zooms every dimension even after the first one changed', () => {
+      install();
+      scrollAfter(0);
+
+      expect(api.zoomBy).toHaveBeenCalledTimes(2);
+    });
+
+    it('holds the page for the rest of a continuous scroll that reached a limit', () => {
+      install();
+      expect(scrollAfter(0).defaultPrevented).toBe(true);
+      api.zoomBy.mockReturnValue(false);
+
+      expect(scrollAfter(150).defaultPrevented).toBe(true);
+      // each event extends the hold
+      expect(scrollAfter(150).defaultPrevented).toBe(true);
+      expect(scrollAfter(150).defaultPrevented).toBe(true);
+    });
+
+    it('scrolls once the wheel has paused at a limit', () => {
+      install();
+      scrollAfter(0);
+      api.zoomBy.mockReturnValue(false);
+
+      expect(scrollAfter(250).defaultPrevented).toBe(false);
+      expect(scrollAfter(10).defaultPrevented).toBe(false);
+    });
+
+    it('does not hold a plain wheel that belongs to the page', () => {
+      install({ plainWheel: 'page' });
+      scrollAfter(0, { shiftKey: true });
+
+      expect(scrollAfter(10).defaultPrevented).toBe(false);
+    });
+
+    it('does not zoom during a scroll the browser no longer lets it cancel', () => {
+      install();
+      scrollAfter(0, { cancelable: false });
+
+      expect(api.zoomBy).not.toHaveBeenCalled();
     });
   });
 

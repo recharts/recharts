@@ -62,12 +62,30 @@ export function ZoomAndPanGuide() {
         </thead>
         <tbody>
           <tr>
-            <td>Wheel or trackpad over the plot</td>
             <td>
-              Zooms around the pointer. <code>Shift</code> pans horizontally, <code>Ctrl/Cmd + Shift</code> vertically.
+              <code>Ctrl/Cmd</code> + wheel, or trackpad pinch, over the plot
+            </td>
+            <td>Zooms around the pointer.</td>
+            <td>
+              <code>wheel</code>, <code>zoomFactor</code>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <code>Shift</code> + wheel over the plot
             </td>
             <td>
-              <code>wheel</code>, <code>zoomFactor</code>, <code>wheelPanStep</code>
+              Pans horizontally; with <code>Ctrl/Cmd</code> too, vertically.
+            </td>
+            <td>
+              <code>wheel</code>, <code>wheelPanStep</code>
+            </td>
+          </tr>
+          <tr>
+            <td>Wheel or two-finger drag without those keys</td>
+            <td>Scrolls the page. Can zoom or pan instead.</td>
+            <td>
+              <code>plainWheel</code>
             </td>
           </tr>
           <tr>
@@ -88,7 +106,7 @@ export function ZoomAndPanGuide() {
           </tr>
           <tr>
             <td>Wheel or drag over an axis</td>
-            <td>Zooms or pans only that axis.</td>
+            <td>As over the plot, but only for that axis.</td>
             <td>
               <code>axisInteractions</code>
             </td>
@@ -139,6 +157,42 @@ export function ZoomAndPanGuide() {
         </tbody>
       </table>
 
+      <h2>Wheel and trackpad</h2>
+      <p>
+        A plain wheel over a chart scrolls the page. To zoom, hold <code>Ctrl</code> or <code>Cmd</code>, or pinch on a
+        trackpad. Readers cannot see this, and Recharts renders no hint text, so consider adding your own, in your
+        readers’ language.
+      </p>
+      <p>
+        <code>plainWheel</code> changes what the wheel does without those keys:
+      </p>
+      <pre>{`// the default: the page scrolls
+<ZoomAndPan plainWheel="page" />
+
+// the wheel zooms without holding a key
+<ZoomAndPan plainWheel="zoom" />
+
+// trackpad style: pinch zooms, two-finger drag pans
+<ZoomAndPan plainWheel="pan" />`}</pre>
+      <p>
+        Browsers report a two-finger drag on a trackpad the same way as a mouse wheel, so one setting covers both: with{' '}
+        <code>&quot;pan&quot;</code> a mouse wheel pans too, and with <code>&quot;zoom&quot;</code> a two-finger drag
+        zooms. Likewise, browsers generally report a pinch as a wheel with <code>Ctrl</code> held, so a pinch and{' '}
+        <code>Ctrl</code> + wheel always do the same. Some systems use <code>Ctrl</code> + scroll to magnify the screen;{' '}
+        <code>Cmd</code> works too.
+      </p>
+      <p>
+        While zooming or panning, the page scrolls only when the viewport cannot change, for example when panning past
+        an edge. A continuous scroll that reaches such a limit stays with the chart, so the page does not jump; scroll
+        again after a short pause to move the page. <code>Ctrl</code> + wheel and pinch never reach the browser’s page
+        zoom while the pointer is over the plot or, with <code>axisInteractions</code>, an axis.
+      </p>
+      <p>
+        The zoom is proportional to the size of the scroll. <code>zoomFactor</code> is the factor of one notch of a
+        typical mouse wheel, and no single event zooms by more. A trackpad sends many small events which add up. Some
+        systems also report a small delta for a slowly turned mouse wheel, which then zooms less.
+      </p>
+
       <h2>Configuration</h2>
       <p>
         Gestures are configured on <code>&lt;ZoomAndPan /&gt;</code>. What the whole chart can do is configured on the
@@ -171,10 +225,9 @@ export function ZoomAndPanGuide() {
       <p>
         The panel describes each gesture and tuning prop as you change it, and starts from the defaults so they are
         visible there. The few props it does not expose are <code>wheelPanStep</code>, the fraction of the visible
-        window panned per unit of <code>Shift</code> + wheel delta (default <code>0.0015</code>);{' '}
-        <code>onTouchSelect</code>, called with the selected viewport when <code>touchDoubleTapDrag</code> is{' '}
-        <code>{`'select'`}</code>; and <code>selectionClassName</code> and <code>selectionStyle</code>, which style the
-        drag selection rectangle.
+        window panned per pixel of wheel delta (default <code>0.0015</code>); <code>onTouchSelect</code>, called with
+        the selected viewport when <code>touchDoubleTapDrag</code> is <code>{`'select'`}</code>; and{' '}
+        <code>selectionClassName</code> and <code>selectionStyle</code>, which style the drag selection rectangle.
       </p>
 
       <p>

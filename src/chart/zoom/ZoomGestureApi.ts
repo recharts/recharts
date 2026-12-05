@@ -35,14 +35,18 @@ export type ZoomGestureApi = {
   plotPixels: (clientX: number, clientY: number) => { x: number; y: number } | null;
   /** Which region (plot / axis band / scrollbar / outside) the pointer is over. */
   pointerRegion: (clientX: number, clientY: number, target?: EventTarget | null) => PointerRegion;
-  /** Zoom one dimension by `factor` (>1 in) around `plotFocus`, a {@link plotFractions} value. */
-  zoomBy: (dimension: ZoomDimension, factor: number, plotFocus: number) => void;
+  /**
+   * Zoom one dimension by `factor` (>1 in) around `plotFocus`, a {@link plotFractions} value.
+   * Returns whether the viewport changed; it does not at a zoom limit.
+   */
+  zoomBy: (dimension: ZoomDimension, factor: number, plotFocus: number) => boolean;
   /**
    * Pan one dimension by `delta`, a fraction of the visible window. Positive moves the visible window
    * toward the right (x) or the bottom (y) of the screen, whatever the axis orientation, so gestures
-   * never need to know whether an axis is reversed.
+   * never need to know whether an axis is reversed. Returns whether the viewport changed; it does not
+   * when the window is already at that edge.
    */
-  panBy: (dimension: ZoomDimension, delta: number) => void;
+  panBy: (dimension: ZoomDimension, delta: number) => boolean;
   /**
    * The viewport that selecting `[from, to]` ({@link plotFractions} values) would zoom one dimension
    * to, respecting the zoom limits. Apply it with {@link setAxisViewport}, or report it.
