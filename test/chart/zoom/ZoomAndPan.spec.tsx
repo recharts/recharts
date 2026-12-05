@@ -216,6 +216,7 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
     const { state, rerender } = renderChart(chart);
     expect(state()?.zoomSettings).toEqual({
       axis: 'x',
+      controlledViewport: null,
       keyboardShortcuts: expect.any(String),
       limits: { minZoom: 1, maxZoom: 10 },
     });
@@ -224,6 +225,7 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
     rerender(null, chart);
     expect(state()?.zoomSettings).toEqual({
       axis: 'x',
+      controlledViewport: null,
       keyboardShortcuts: null,
       limits: { minZoom: 1, maxZoom: 10 },
     });
