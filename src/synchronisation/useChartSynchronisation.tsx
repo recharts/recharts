@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PayloadAction } from '@reduxjs/toolkit';
-import { useAppDispatch, useAppSelector } from '../state/hooks';
+import { useAppDispatch, useAppSelector, useAppStateReader } from '../state/hooks';
 import { selectEventEmitter, selectSyncId, selectSyncMethod } from '../state/selectors/rootPropsSelectors';
 import { BRUSH_SYNC_EVENT, eventCenter, TOOLTIP_SYNC_EVENT, ZOOM_SYNC_EVENT } from '../util/Events';
 import { createEventEmitter } from '../state/optionsSlice';
@@ -21,6 +21,7 @@ import { clampDimensionToLimits } from '../util/zoom/zoomActions';
 import { viewportsEqual } from '../util/zoom/viewport';
 import {
   selectControlledZoomViewport,
+  selectIsZoomSupported,
   selectSharedZoomAxis,
   selectSharedZoomLimits,
   selectZoom,
@@ -30,6 +31,12 @@ import { useIsPanorama } from '../context/PanoramaContext';
 function zoomStatesEqual(a: ZoomState, b: ZoomState): boolean {
   return viewportsEqual(a.x, b.x) && viewportsEqual(a.y, b.y);
 }
+
+type IncomingZoomUpdate = {
+  kind: 'controlled' | 'uncontrolled';
+  viewport: ZoomState;
+  sequence: number;
+};
 
 /**
  * Listens for tooltip sync events from other charts and dispatches the appropriate
@@ -406,27 +413,38 @@ export function useBrushChartSynchronisation() {
  * Keeps the semantic zoom viewport in step for charts that share a `syncId`.
  *
  * Each receiver applies its own chart-level axis and limit configuration when available. Incoming
- * updates are marked so the passive sender does not echo them back. The sequence counter is
- * intentional: a controlled receiver may propose and roll an incoming viewport back before passive
- * effects run, and that no-net-change transaction still needs to consume the incoming marker.
+ * updates carry their clamped viewport and a sequence so only the matching passive observation is
+ * suppressed. The sequence also lets a controlled receiver propose and roll an incoming viewport
+ * back before passive effects run, even when that transaction produces no net state change.
  */
 function useZoomChartSynchronisation(): void {
   const syncId = useAppSelector(selectSyncId);
   const eventEmitterSymbol = useAppSelector(selectEventEmitter);
   const zoom = useAppSelector(selectZoom);
-  const axis = useAppSelector(selectSharedZoomAxis);
-  const limits = useAppSelector(selectSharedZoomLimits);
   const controlledViewport = useAppSelector(selectControlledZoomViewport);
+  const isZoomSupported = useAppSelector(selectIsZoomSupported);
   const isPanorama = useIsPanorama();
   const dispatch = useAppDispatch();
+  const readState = useAppStateReader();
   const [incomingSequence, setIncomingSequence] = useState(0);
-  const incomingUpdateRef = useRef<'controlled' | 'uncontrolled' | null>(null);
-  const liveRef = useRef({ zoom, axis, limits, controlledViewport });
+  const incomingSequenceRef = useRef(0);
+  const incomingUpdateRef = useRef<IncomingZoomUpdate | null>(null);
   const lastObservedZoomRef = useRef(zoom);
-  liveRef.current = { zoom, axis, limits, controlledViewport };
+  const didInitializeSyncBaselineRef = useRef(false);
+
+  useLayoutEffect(() => {
+    if (didInitializeSyncBaselineRef.current) {
+      return;
+    }
+    didInitializeSyncBaselineRef.current = true;
+    const initializedZoom = readState()?.zoom;
+    if (initializedZoom != null) {
+      lastObservedZoomRef.current = initializedZoom;
+    }
+  }, [readState]);
 
   useEffect(() => {
-    if (syncId == null || isPanorama) {
+    if (syncId == null || isPanorama || !isZoomSupported) {
       return noop;
     }
 
@@ -435,10 +453,14 @@ function useZoomChartSynchronisation(): void {
         return;
       }
 
-      const { zoom: current, axis: liveAxis, limits: liveLimits, controlledViewport: controlled } = liveRef.current;
-      if (current == null) {
+      const state = readState();
+      if (state == null) {
         return;
       }
+      const current = selectZoom(state);
+      const liveAxis = selectSharedZoomAxis(state);
+      const liveLimits = selectSharedZoomLimits(state);
+      const controlled = selectControlledZoomViewport(state);
       const xEnabled = liveAxis == null || liveAxis === 'x' || liveAxis === 'xy';
       const yEnabled = liveAxis == null || liveAxis === 'y' || liveAxis === 'xy';
       let nextX = current.x;
@@ -457,8 +479,14 @@ function useZoomChartSynchronisation(): void {
         return;
       }
 
-      incomingUpdateRef.current = controlled == null ? 'uncontrolled' : 'controlled';
-      setIncomingSequence(sequence => sequence + 1);
+      const sequence = incomingSequenceRef.current + 1;
+      incomingSequenceRef.current = sequence;
+      incomingUpdateRef.current = {
+        kind: controlled == null ? 'uncontrolled' : 'controlled',
+        viewport: next,
+        sequence,
+      };
+      setIncomingSequence(sequence);
       dispatch(setZoom(next));
     };
 
@@ -466,37 +494,47 @@ function useZoomChartSynchronisation(): void {
     return () => {
       eventCenter.off(ZOOM_SYNC_EVENT, listener);
     };
-  }, [dispatch, eventEmitterSymbol, isPanorama, syncId]);
+  }, [dispatch, eventEmitterSymbol, isPanorama, isZoomSupported, readState, syncId]);
 
   useEffect(() => {
+    if (zoom == null) {
+      return;
+    }
+    const currentZoom = readState()?.zoom;
+    if (currentZoom == null || !zoomStatesEqual(currentZoom, zoom)) {
+      return;
+    }
+    const incomingUpdate = incomingUpdateRef.current;
+    if (incomingUpdate != null && incomingUpdate.sequence > incomingSequence) {
+      return;
+    }
+
     const previous = lastObservedZoomRef.current;
     lastObservedZoomRef.current = zoom;
 
-    if (incomingUpdateRef.current === 'uncontrolled') {
-      incomingUpdateRef.current = null;
-      return;
-    }
-    if (incomingUpdateRef.current === 'controlled') {
-      const controlled = liveRef.current.controlledViewport;
-      // A controlled receiver can render the proposal and its rollback in separate commits. Keep
-      // suppressing both until the store has settled on the controlled prop.
-      if (controlled == null || (zoom != null && zoomStatesEqual(controlled, zoom))) {
+    if (incomingUpdate != null) {
+      if (incomingUpdate.kind === 'uncontrolled') {
+        if (zoomStatesEqual(incomingUpdate.viewport, zoom)) {
+          incomingUpdateRef.current = null;
+          return;
+        }
         incomingUpdateRef.current = null;
+      } else {
+        // A controlled receiver can render the proposal and its rollback in separate commits. Keep
+        // suppressing both until the store has settled on the controlled prop.
+        if (controlledViewport == null || zoomStatesEqual(controlledViewport, zoom)) {
+          incomingUpdateRef.current = null;
+        }
+        return;
       }
-      return;
     }
-    if (
-      syncId == null ||
-      eventEmitterSymbol == null ||
-      previous == null ||
-      zoom == null ||
-      zoomStatesEqual(previous, zoom)
-    ) {
+
+    if (syncId == null || eventEmitterSymbol == null || previous == null || zoomStatesEqual(previous, zoom)) {
       return;
     }
 
     eventCenter.emit(ZOOM_SYNC_EVENT, syncId, zoom, eventEmitterSymbol);
-  }, [eventEmitterSymbol, incomingSequence, syncId, zoom]);
+  }, [controlledViewport, eventEmitterSymbol, incomingSequence, readState, syncId, zoom]);
 }
 
 /**
