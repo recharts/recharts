@@ -307,7 +307,11 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnMouseMove = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
-        dispatch(mouseMoveAction(e));
+        // A move whose default is already prevented was handled closer to the target, such as by the
+        // zoom pointer gesture while it pans, so it is not a tooltip move.
+        if (!e.defaultPrevented) {
+          dispatch(mouseMoveAction(e));
+        }
         dispatch(externalEventAction({ handler: onMouseMove, reactEvent: e }));
       },
       [dispatch, onMouseMove],
