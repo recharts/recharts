@@ -19,9 +19,21 @@ const configuredExampleLevers = [
   createCheckboxLever<ZoomConfigControls>({
     key: 'wheel',
     label: 'wheel',
-    description: 'Mouse wheel and trackpad zoom over the plot. Shift + wheel pans.',
+    description: 'Ctrl/Cmd + wheel and trackpad pinch zoom. Shift + wheel pans.',
     getValue: state => state.wheel,
     onChange: (wheel, state) => ({ ...state, wheel }),
+  }),
+  createSelectLever<ZoomConfigControls, ZoomConfigControls['plainWheel']>({
+    key: 'plainWheel',
+    label: 'plainWheel',
+    options: [
+      { value: 'page', label: 'page (scroll the page, default)' },
+      { value: 'zoom', label: 'zoom' },
+      { value: 'pan', label: 'pan (trackpad: two-finger drag pans)' },
+    ],
+    description: 'What the wheel, or a two-finger drag, does without Ctrl, Cmd or Shift.',
+    getValue: state => state.plainWheel,
+    onChange: (plainWheel, state) => ({ ...state, plainWheel }),
   }),
   createCheckboxLever<ZoomConfigControls>({
     key: 'pan',

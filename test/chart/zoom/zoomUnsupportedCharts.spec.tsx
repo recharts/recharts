@@ -155,7 +155,7 @@ describe('zoom on charts without cartesian x/y axes', () => {
       const { wrapper, zoom } = renderChart(chart, <ZoomAndPan />);
       const point = { clientX: 200, clientY: 200 };
 
-      const wheel = dispatch(wrapper, wheelEvent({ ...point, deltaY: -100 }));
+      const wheel = dispatch(wrapper, wheelEvent({ ...point, deltaY: -100, ctrlKey: true }));
       const key = dispatch(wrapper, keyboardEvent({ key: '+' }));
       dispatch(wrapper, pointerEvent('pointerdown', { ...point, shiftKey: true }));
       dispatch(window, pointerEvent('pointermove', { clientX: 300, clientY: 300, shiftKey: true }));
@@ -241,7 +241,7 @@ describe('zoom on charts without cartesian x/y axes', () => {
       <ZoomAndPan />,
     );
 
-    const wheel = dispatch(wrapper, wheelEvent({ clientX: 200, clientY: 200, deltaY: -100 }));
+    const wheel = dispatch(wrapper, wheelEvent({ clientX: 200, clientY: 200, deltaY: -100, ctrlKey: true }));
 
     expect(wheel.defaultPrevented).toBe(true);
     expect(zoom()).not.toEqual(unzoomed);

@@ -37,7 +37,7 @@ describe('axis interactions', () => {
     if (xAxis == null) {
       throw new Error('Expected an x axis');
     }
-    fireEvent.wheel(xAxis, { deltaY: -100, clientX: 200, clientY: 296 });
+    fireEvent.wheel(xAxis, { deltaY: -100, clientX: 200, clientY: 296, ctrlKey: true });
     await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalled());
     const last = onZoomViewportChange.mock.lastCall?.[0];
     assertNotNull(last);
@@ -70,7 +70,7 @@ describe('axis interactions', () => {
     if (xAxis == null) {
       throw new Error('Expected an x axis');
     }
-    fireEvent.wheel(xAxis, { deltaY: -100, clientX: 200, clientY: 296 });
+    fireEvent.wheel(xAxis, { deltaY: -100, clientX: 200, clientY: 296, ctrlKey: true });
     flushRaf();
     expect(onZoomViewportChange).not.toHaveBeenCalled();
   });
@@ -84,7 +84,7 @@ describe('axis interactions', () => {
     const onZoomViewportChange = vi.fn();
     const { wrapper } = renderChart({ axis: 'xy', onZoomViewportChange });
     // The 30px x-axis band sits 265px to 295px below the top of the 300px chart.
-    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 280 });
+    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 280, ctrlKey: true });
     await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalled());
     const last = onZoomViewportChange.mock.lastCall?.[0];
     assertNotNull(last);
@@ -99,7 +99,7 @@ describe('axis interactions', () => {
     if (tickLabels == null) {
       throw new Error('Expected x axis tick labels');
     }
-    fireEvent.wheel(tickLabels, { deltaY: -100, clientX: 200, clientY: 280 });
+    fireEvent.wheel(tickLabels, { deltaY: -100, clientX: 200, clientY: 280, ctrlKey: true });
     await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalled());
     const last = onZoomViewportChange.mock.lastCall?.[0];
     assertNotNull(last);
@@ -111,7 +111,7 @@ describe('axis interactions', () => {
     const onZoomViewportChange = vi.fn();
     const { wrapper } = renderChart({ axis: 'xy', onZoomViewportChange });
     // The 60px y-axis band sits left of the plot, which starts 65px from the left edge.
-    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 30, clientY: 150 });
+    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 30, clientY: 150, ctrlKey: true });
     await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalled());
     const last = onZoomViewportChange.mock.lastCall?.[0];
     assertNotNull(last);
@@ -124,7 +124,7 @@ describe('axis interactions', () => {
     const { wrapper } = renderChart({ axis: 'xy', onZoomViewportChange });
 
     // The x-axis band ends at 295px; 295px to 300px is the default margin.
-    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 299 });
+    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 299, ctrlKey: true });
     flushRaf();
 
     expect(onZoomViewportChange).not.toHaveBeenCalled();

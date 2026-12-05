@@ -17,7 +17,7 @@ import { selectSharedZoomLimits } from '../../state/selectors/zoomSelectors';
 import { mouseMoveAction } from '../../state/mouseEventsMiddleware';
 import { TooltipPortalContext } from '../../context/tooltipPortalContext';
 import { useIsPanorama } from '../../context/PanoramaContext';
-import { clampRatio, isRangeFlipped } from '../../util/zoom/viewport';
+import { AxisViewport, clampRatio, isRangeFlipped, viewportsEqual } from '../../util/zoom/viewport';
 import { panDimension, resetDimensionWithLimits, selectDimension, zoomDimension } from '../../util/zoom/zoomActions';
 import {
   axisIncludes,
@@ -86,6 +86,14 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
     const offset = () => {
       const state = readState();
       return state == null ? undefined : selectChartOffsetInternal(state);
+    };
+    const moveViewport = (state: RechartsRootState, dimension: ZoomDimension, viewport: AxisViewport): boolean => {
+      // The same comparison as the reducer, so that a change it would drop is not reported as one.
+      if (viewportsEqual(state.zoom[dimension], viewport)) {
+        return false;
+      }
+      dispatch(setAxisViewport({ dimension, viewport }));
+      return true;
     };
 
     return {
@@ -169,18 +177,23 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
       },
       zoomBy: (dimension, factor, plotFocus) => {
         const state = readState();
-        if (state != null) {
-          const viewport = zoomDimension(state.zoom[dimension], factor, plotFocus, selectSharedZoomLimits(state));
-          dispatch(setAxisViewport({ dimension, viewport }));
+        if (state == null) {
+          return false;
         }
+        return moveViewport(
+          state,
+          dimension,
+          zoomDimension(state.zoom[dimension], factor, plotFocus, selectSharedZoomLimits(state)),
+        );
       },
       panBy: (dimension, delta) => {
         const state = readState();
-        if (state != null) {
-          // Screen right / down is positive; on a flipped axis that is toward the domain start.
-          const sign = isDimensionFlipped(state, dimension) ? -1 : 1;
-          dispatch(setAxisViewport({ dimension, viewport: panDimension(state.zoom[dimension], sign * delta) }));
+        if (state == null) {
+          return false;
         }
+        // Screen right / down is positive; on a flipped axis that is toward the domain start.
+        const sign = isDimensionFlipped(state, dimension) ? -1 : 1;
+        return moveViewport(state, dimension, panDimension(state.zoom[dimension], sign * delta));
       },
       selectionToViewport: (dimension, from, to) => {
         const state = readState();
