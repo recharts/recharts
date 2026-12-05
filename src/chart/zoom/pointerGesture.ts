@@ -34,8 +34,6 @@ export type PointerGestureConfig = {
 type Drag = {
   pointerId: number;
   action: 'pan' | 'select';
-  /** Whether the drag started on the plot, where the pointer position can refresh the tooltip. */
-  onPlot: boolean;
   dimensions: ReadonlyArray<ZoomDimension>;
   lastX: number;
   lastY: number;
@@ -94,12 +92,8 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
       panWithDrag(api, drag.dimensions, { clientX: drag.lastX, clientY: drag.lastY }, event);
       drag.lastX = event.clientX;
       drag.lastY = event.clientY;
-      if (drag.onPlot) {
-        api.refreshPointer(event.clientX, event.clientY);
-      } else {
-        // Over an axis band the pointer is off the plot: keep the active tooltip on its data point.
-        api.refreshPointer();
-      }
+      // A pan only moves the view: keep the active tooltip on its data point, not under the pointer.
+      api.refreshPointer();
       return;
     }
     const pixels = api.plotPixels(event.clientX, event.clientY);
@@ -138,6 +132,14 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     event.preventDefault();
   };
 
+  /*
+   * The browser follows each pointermove with a mousemove, which the chart turns into a tooltip move.
+   * During a pan, mark it as handled so the chart leaves the tooltip alone.
+   */
+  const onPanMouseMove = (event: MouseEvent) => {
+    event.preventDefault();
+  };
+
   const onPointerDown = (event: PointerEvent) => {
     // The pointer that started a drag stays in charge until it ends.
     if (drag != null || event.button !== 0 || event.pointerType === 'touch') {
@@ -162,7 +164,6 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     drag = {
       pointerId: event.pointerId,
       action,
-      onPlot: region === 'plot',
       dimensions,
       lastX: event.clientX,
       lastY: event.clientY,
@@ -179,6 +180,9 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     window.addEventListener('pointerup', onPointerUp, { signal });
     window.addEventListener('pointercancel', onPointerCancel, { signal });
     window.addEventListener('selectstart', onSelectStart, { signal });
+    if (action === 'pan') {
+      api.element.addEventListener('mousemove', onPanMouseMove, { signal });
+    }
   };
 
   api.element.addEventListener('pointerdown', onPointerDown);
