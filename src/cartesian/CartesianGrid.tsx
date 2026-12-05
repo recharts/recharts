@@ -29,6 +29,7 @@ import { splitFill, useFillPaint, useFillPaints } from '../fill/fillDefinitions'
 
 /**
  * The <CartesianGrid horizontal
+ * @since 3.11
  * @public
  */
 export type GridLineTypeFunctionProps = Omit<LineItemProps, 'key'> & {
@@ -42,6 +43,7 @@ export type AxisPropsForCartesianGridTicksGeneration = AxisPropsNeededForTicksGe
   Omit<GetTicksInput, 'ticks' | 'viewBox'>;
 
 /**
+ * @since 3.11
  * @public
  */
 export type GridLineType =

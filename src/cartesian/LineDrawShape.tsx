@@ -123,6 +123,7 @@ function computeAnimatedStrokeDasharray(
 }
 
 /**
+ * @since 3.9
  * @public
  */
 export type LineDrawShapeProps = Omit<CurveProps, 'pathRef'> &

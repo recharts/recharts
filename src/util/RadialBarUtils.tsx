@@ -15,6 +15,7 @@ export function parseCornerRadius(cornerRadius: string | number | undefined): nu
 }
 
 /**
+ * @since 3.8
  * @public
  */
 export interface RadialBarSectorProps extends RadialBarDataItem, ShapeAnimationProps {

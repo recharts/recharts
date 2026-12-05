@@ -36,6 +36,7 @@ export interface ErrorBarDataItem {
  * Except! In Scatter chart, error bars can go both ways.
  *
  * So this property is only ever used in Scatter chart, and ignored elsewhere.
+ * @since 3.11
  * @public
  */
 export type ErrorBarDirection = 'x' | 'y';

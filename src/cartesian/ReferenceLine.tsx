@@ -38,6 +38,7 @@ import { useBackwardsCompatibleTheme } from '../theme/useBackwardsCompatibleThem
  * and you want the line to end at 50, you would provide `50` here.
  *
  * @inline
+ * @since 3.4
  * @public
  */
 export type ReferenceLineSegment = readonly [

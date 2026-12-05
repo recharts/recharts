@@ -109,6 +109,7 @@ const calculateWordWidths = ({ children, breakAll, style }: CalculateWordWidthsP
 
 /**
  * @inline
+ * @since 3.7
  * @public
  */
 export type TextAnchor = 'start' | 'middle' | 'end' | 'inherit';
@@ -119,12 +120,14 @@ export function isValidTextAnchor(value: string | undefined): value is TextAncho
 
 /**
  * @inline
+ * @since 3.7
  * @public
  */
 export type TextVerticalAnchor = 'start' | 'middle' | 'end';
 
 /**
  * @inline
+ * @since 3.6
  * @public
  */
 export type RenderableText = string | number | boolean | null | undefined;

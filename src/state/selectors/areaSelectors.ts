@@ -23,6 +23,7 @@ import { selectChartBaseValue } from './rootPropsSelectors';
 import { selectXAxisIdFromGraphicalItemId, selectYAxisIdFromGraphicalItemId } from './graphicalItemSelectors';
 
 /**
+ * @since 3.9
  * @public
  */
 export interface AreaPointItem extends NullableCoordinate {

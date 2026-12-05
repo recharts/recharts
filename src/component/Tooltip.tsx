@@ -33,6 +33,7 @@ import { useTooltipEventType } from '../state/selectors/selectTooltipEventType';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
 
 /**
+ * @since 3.11
  * @public
  */
 export type ContentType<TValue extends ValueType = ValueType, TName extends NameType = NameType> =
@@ -43,6 +44,7 @@ function defaultUniqBy(entry: Payload<ValueType, NameType>) {
 }
 
 /**
+ * @since 3.0
  * @public
  */
 export type TooltipContentProps<TValue extends ValueType = ValueType, TName extends NameType = NameType> = TooltipProps<

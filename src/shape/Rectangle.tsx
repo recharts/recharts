@@ -18,6 +18,7 @@ import { round, roundTemplateLiteral } from '../util/round';
 
 /**
  * @inline
+ * @since 3.11
  * @public
  */
 export type RectRadius = number | [number, number, number, number];

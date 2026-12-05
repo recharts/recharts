@@ -1624,6 +1624,7 @@ export const selectXAxisRange: (
 );
 
 /**
+ * @since 3.7
  * @public
  */
 export type AxisRange = readonly [number, number];

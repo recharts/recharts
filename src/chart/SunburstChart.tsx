@@ -54,6 +54,7 @@ import {
 } from '../theme/labelTheme';
 
 /**
+ * @since 3.7
  * @public
  */
 export interface SunburstData {
@@ -77,6 +78,7 @@ interface SunburstNode extends SunburstData {
 }
 
 /**
+ * @since 3.7
  * @public
  */
 export interface SunburstChartProps extends EventThrottlingProps {

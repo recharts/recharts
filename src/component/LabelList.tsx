@@ -32,6 +32,7 @@ import { useRechartsTheme } from '../theme/RechartsThemeContext';
 import { getEffectivePageBackground } from '../theme/pageBackground';
 
 /**
+ * @since 3.7
  * @public
  */
 export interface LabelListEntry<DataPointItem = any> {
@@ -237,6 +238,7 @@ export type Props = Omit<SvgTextProps, 'children'> & LabelListProps;
  *    the props to be passed to a LabelList component
  *
  * @inline
+ * @since 3.11
  * @public
  */
 export type ImplicitLabelListType = boolean | LabelContentType | Props;

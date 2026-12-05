@@ -165,6 +165,7 @@ interface PieDef {
 }
 
 /**
+ * @since 3.11
  * @public
  */
 export type PieLabelLine =
@@ -189,6 +190,7 @@ export type PieLabelRenderProps = Omit<SVGPropsNoEvents<PieSvgAttributes>, 'offs
   Coordinate;
 
 /**
+ * @since 3.7
  * @public
  */
 export type LabelListPropsWithPosition = LabelListProps & { position: LabelListProps['position'] };
@@ -246,6 +248,7 @@ export type PieSectorData = GeometrySector &
  *
  * https://github.com/recharts/recharts/issues/6380
  * https://github.com/recharts/recharts/discussions/6375
+ * @since 3.4
  * @public
  */
 export type PieSectorDataItem = PiePresentationProps &
@@ -255,6 +258,7 @@ export type PieSectorDataItem = PiePresentationProps &
   };
 
 /**
+ * @since 3.6
  * @public
  */
 export type PieSectorShapeProps = PieSectorDataItem &
@@ -265,6 +269,7 @@ export type PieSectorShapeProps = PieSectorDataItem &
     index: number;
   } & SVGProps<SVGPathElement>;
 /**
+ * @since 3.7
  * @public
  */
 export type PieShape = ActiveShape<PieSectorShapeProps, SVGPathElement>;

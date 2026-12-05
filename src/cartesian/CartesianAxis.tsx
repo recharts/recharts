@@ -41,12 +41,14 @@ import { useBackwardsCompatibleTheme } from '../theme/useBackwardsCompatibleThem
 /**
  * The orientation of the axis in correspondence to the chart
  *
+ * @since 3.11
  * @public
  */
 export type Orientation = XAxisOrientation | YAxisOrientation;
 /**
  * A unit to be appended to a value
  *
+ * @since 3.11
  * @public
  */
 export type Unit = string | number;
