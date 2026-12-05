@@ -405,11 +405,10 @@ export function useBrushChartSynchronisation() {
 /**
  * Keeps the semantic zoom viewport in step for charts that share a `syncId`.
  *
- * The receiving chart applies its registered chart-level axis and limit configuration when present;
- * granular or programmatic-only charts accept the full semantic x/y viewport. Incoming updates are
- * marked so the passive sender does not echo them back. The sequence counter is intentional: a
- * controlled receiver may propose and roll an incoming viewport back before passive effects run,
- * and that no-net-change transaction still needs to consume the incoming marker.
+ * Each receiver applies its own chart-level axis and limit configuration when available. Incoming
+ * updates are marked so the passive sender does not echo them back. The sequence counter is
+ * intentional: a controlled receiver may propose and roll an incoming viewport back before passive
+ * effects run, and that no-net-change transaction still needs to consume the incoming marker.
  */
 function useZoomChartSynchronisation(): void {
   const syncId = useAppSelector(selectSyncId);

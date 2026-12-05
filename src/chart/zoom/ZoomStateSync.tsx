@@ -59,16 +59,26 @@ function MainChartZoomStateSync(props: ZoomStateSyncProps): null {
     dispatch(setZoomAxis(axis));
   }, [dispatch, axis, minZoom, maxZoom]);
 
-  const controlledViewport = viewport == null ? null : zoomStateFromViewport(viewport);
+  const viewportIsControlled = viewport != null;
+  const controlledXStart = viewport?.x?.start;
+  const controlledXEnd = viewport?.x?.end;
+  const controlledYStart = viewport?.y?.start;
+  const controlledYEnd = viewport?.y?.end;
   useLayoutEffect(() => {
+    const controlledViewport = viewportIsControlled
+      ? zoomStateFromViewport({
+          x:
+            controlledXStart == null || controlledXEnd == null
+              ? undefined
+              : { start: controlledXStart, end: controlledXEnd },
+          y:
+            controlledYStart == null || controlledYEnd == null
+              ? undefined
+              : { start: controlledYStart, end: controlledYEnd },
+        })
+      : null;
     dispatch(setControlledZoomViewport(controlledViewport));
-  }, [
-    dispatch,
-    controlledViewport?.x.start,
-    controlledViewport?.x.end,
-    controlledViewport?.y.start,
-    controlledViewport?.y.end,
-  ]);
+  }, [dispatch, viewportIsControlled, controlledXStart, controlledXEnd, controlledYStart, controlledYEnd]);
   useLayoutEffect(
     () => () => {
       dispatch(setControlledZoomViewport(null));

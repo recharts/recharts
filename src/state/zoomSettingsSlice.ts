@@ -65,5 +65,6 @@ const zoomSettingsSlice = createSlice({
   },
 });
 
-export const { setZoomAxis, setZoomLimits, setKeyboardShortcuts, setControlledZoomViewport } = zoomSettingsSlice.actions;
+export const { setZoomAxis, setZoomLimits, setKeyboardShortcuts, setControlledZoomViewport } =
+  zoomSettingsSlice.actions;
 export const zoomSettingsReducer: Reducer<ZoomSettingsState> = zoomSettingsSlice.reducer;

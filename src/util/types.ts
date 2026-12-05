@@ -1653,13 +1653,18 @@ interface BaseChartProps<DataPointType> extends DataProvider<DataPointType>, Ext
   /** Controls clipping on the root SVG (for example, `"visible"` to show marks beyond the chart bounds). */
   overflow?: SVGProps<SVGSVGElement>['overflow'];
   /**
-   * Charts with the same syncId will synchronize Tooltip and Brush events.
+   * Charts with the same syncId synchronize Tooltip, Brush, and zoom viewport changes.
+   * Each receiver applies its own `zoomAxis` and `zoomLimits`. Zoom copies normalized viewport
+   * fractions, so charts with different data domains show the same relative portion of their own
+   * data, and a chart mounted after a change keeps its own viewport until the next change.
    *
    * @see {@link https://recharts.github.io/en-US/examples/SynchronizedAreaChart/ Synchronized Charts Example}
    */
   syncId?: number | string;
   /**
-   * Customize how the charts will synchronize tooltips and brushes.
+   * Customize how charts synchronize tooltip events. Zoom synchronization is independent of this
+   * setting: it copies normalized viewport fractions, so charts with different data domains or
+   * lengths show the same relative portion of their own data.
    *
    * - `index`: synchronize using the data index in the data array. Index expects that all data has the same length.
    * - `value`: synchronize using the data value on the categorical axis (XAxis in horizontal layout, YAxis in vertical layout).
