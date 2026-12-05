@@ -64,6 +64,7 @@
   "lib/chart/zoom/ZoomGestureApi.js",
   "lib/chart/zoom/ZoomStateSync.js",
   "lib/chart/zoom/doubleClickGesture.js",
+  "lib/chart/zoom/dragGesture.js",
   "lib/chart/zoom/keyboardGesture.js",
   "lib/chart/zoom/pointerGesture.js",
   "lib/chart/zoom/touchGesture.js",
