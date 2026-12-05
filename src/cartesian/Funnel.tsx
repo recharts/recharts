@@ -743,7 +743,14 @@ function FunnelImpl(
     ),
   );
 
-  if (hide || !trapezoids || !trapezoids.length || !plotArea) {
+  const legend = <SetFunnelPayloadLegend funnelSettings={funnelSettings} fillObjects={trapezoidFillObjects} />;
+
+  if (hide) {
+    // hidden graphical elements are still visible in Legend
+    return legend;
+  }
+
+  if (!trapezoids || !trapezoids.length || !plotArea) {
     return null;
   }
   const { height, width } = plotArea;
@@ -752,7 +759,7 @@ function FunnelImpl(
 
   return (
     <>
-      <SetFunnelPayloadLegend funnelSettings={funnelSettings} fillObjects={trapezoidFillObjects} />
+      {legend}
       <SetFunnelTooltipEntrySettings
         dataKey={props.dataKey}
         nameKey={props.nameKey}
