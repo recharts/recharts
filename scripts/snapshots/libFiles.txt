@@ -325,7 +325,6 @@
   "lib/util/useAnimationId.js",
   "lib/util/useCells.js",
   "lib/util/useEffectiveDataKey.js",
-  "lib/util/useElementOffset.js",
   "lib/util/useElementSize.js",
   "lib/util/useId.js",
   "lib/util/usePrefersReducedMotion.js",
