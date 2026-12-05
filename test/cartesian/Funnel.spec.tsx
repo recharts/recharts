@@ -1,6 +1,6 @@
 import React from 'react';
 import { render } from '@testing-library/react';
-import { Cell, Funnel, FunnelChart, FunnelProps, FunnelTrapezoidItem, LabelList, Tooltip } from '../../src';
+import { Cell, Funnel, FunnelChart, FunnelProps, FunnelTrapezoidItem, LabelList, Legend, Tooltip } from '../../src';
 import { showTooltip } from '../component/Tooltip/tooltipTestHelpers';
 import { funnelChartMouseHoverTooltipSelector } from '../component/Tooltip/tooltipMouseHoverSelectors';
 import { computeFunnelTrapezoids } from '../../src/cartesian/Funnel';
@@ -66,6 +66,18 @@ describe('<Funnel />', () => {
     );
 
     expect(container.getElementsByClassName('recharts-funnel-trapezoid')).toHaveLength(0);
+  });
+
+  it('keeps the Legend entries of a hidden Funnel', () => {
+    const { container } = render(
+      <FunnelChart width={500} height={500}>
+        <Funnel dataKey="value" nameKey="name" data={data} hide isAnimationActive={false} />
+        <Legend />
+      </FunnelChart>,
+    );
+
+    expect(container.getElementsByClassName('recharts-funnel-trapezoid')).toHaveLength(0);
+    expect(container.querySelectorAll('.recharts-legend-item')).toHaveLength(data.length);
   });
 
   it('active shape in simple funnel', () => {
