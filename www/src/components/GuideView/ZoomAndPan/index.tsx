@@ -182,10 +182,11 @@ export function ZoomAndPanGuide() {
         <code>Cmd</code> works too.
       </p>
       <p>
-        While zooming or panning, the page scrolls only when the viewport cannot change, for example when panning past
-        an edge. A continuous scroll that reaches such a limit stays with the chart, so the page does not jump; scroll
-        again after a short pause to move the page. <code>Ctrl</code> + wheel and pinch never reach the browser’s page
-        zoom while the pointer is over the plot or, with <code>axisInteractions</code>, an axis.
+        With <code>Ctrl</code> or <code>Cmd</code> held, and for a pinch, the page neither scrolls nor zooms while the
+        pointer is over the plot or, with <code>axisInteractions</code>, an axis, also when the chart is at a zoom
+        limit. Without those keys, the page scrolls where the viewport cannot change, for example when panning past an
+        edge. A continuous scroll that reaches such a limit stays with the chart, so the page does not jump; scroll
+        again after a short pause to move the page.
       </p>
       <p>
         The zoom is proportional to the size of the scroll. <code>zoomFactor</code> is the factor of one notch of a

@@ -33,9 +33,10 @@ export type ZoomAndPanProps = {
    * Wheel and trackpad zoom and pan: Ctrl or Cmd + wheel, or a trackpad pinch, zooms around the
    * pointer, and Shift + wheel pans. See `plainWheel` for the wheel without those keys.
    *
-   * Where the viewport cannot change, for example when panning past an edge, the page scrolls. A
-   * continuous scroll that reaches such a limit stays with the chart until it pauses, and Ctrl + wheel
-   * and pinch never reach the browser, which would zoom the page.
+   * With Ctrl or Cmd, and for a pinch, the page never scrolls or zooms over the chart, also at a zoom
+   * limit. Without those keys the page scrolls where the viewport cannot change, for example when
+   * panning past an edge; a continuous scroll that reaches such a limit stays with the chart until it
+   * pauses.
    * @defaultValue true
    */
   wheel?: boolean;

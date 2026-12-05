@@ -379,6 +379,44 @@ describe('installWheelGesture', () => {
     });
   });
 
+  describe.each(['ctrlKey', 'metaKey'] as const)('wheel with %s where the viewport cannot change', key => {
+    const scroll = (init: WheelEventInit = {}) => {
+      const event = wheelEvent({ deltaY: 100, clientX: 50, clientY: 50, [key]: true, ...init });
+      api.element.dispatchEvent(event);
+      return event;
+    };
+
+    it('does not scroll the page at a zoom limit', () => {
+      api.zoomBy.mockReturnValue(false);
+      install({ plainWheel: 'page' });
+
+      expect(scroll().defaultPrevented).toBe(true);
+      expect(api.refreshPointer).not.toHaveBeenCalled();
+    });
+
+    it('does not scroll the page when a Shift pan is at an edge', () => {
+      api.panBy.mockReturnValue(false);
+      install({ plainWheel: 'page' });
+
+      expect(scroll({ shiftKey: true }).defaultPrevented).toBe(true);
+    });
+
+    it('does not scroll the page over an axis the chart does not zoom', () => {
+      api.pointerRegion.mockReturnValue('yAxis');
+      install({ axis: 'x', plainWheel: 'page' });
+
+      expect(scroll().defaultPrevented).toBe(true);
+      expect(api.zoomBy).not.toHaveBeenCalled();
+    });
+
+    it('leaves the page alone outside the handled regions', () => {
+      api.pointerRegion.mockReturnValue('outside');
+      install({ plainWheel: 'page' });
+
+      expect(scroll().defaultPrevented).toBe(false);
+    });
+  });
+
   describe('plainWheel', () => {
     const scroll = (init: WheelEventInit = {}) => {
       const event = wheelEvent({ deltaY: -100, clientX: 50, clientY: 50, ...init });

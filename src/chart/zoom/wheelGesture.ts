@@ -99,10 +99,10 @@ function wheelZoomFactor(pixels: number, pinch: boolean, notchFactor: number): n
  * Wheel / trackpad zoom and pan. By default only Ctrl/Cmd + wheel, a trackpad pinch and Shift + wheel
  * are handled; a plain wheel scrolls the page (see {@link PlainWheel}).
  *
- * For a handled event it calls `preventDefault`, so the page does not scroll, only where it changes
- * the viewport. At a limit the page scrolls instead, except for the rest of a continuous scroll that
- * was changing the viewport (so the page does not lurch the moment the limit is reached), and for an
- * event with `ctrlKey` (which would otherwise zoom the whole page).
+ * An event with Ctrl or Cmd is always cancelled over a handled region, so that the page neither
+ * scrolls nor zooms. Without those keys, `preventDefault` is called only where the viewport changes:
+ * at a limit the page scrolls, except for the rest of a continuous scroll that was changing the
+ * viewport (so the page does not lurch the moment the limit is reached).
  *
  * A pinch arrives as `wheel` events with `ctrlKey` set, indistinguishable from Ctrl + wheel. A
  * two-finger drag on a trackpad is indistinguishable from a plain wheel.
@@ -125,15 +125,16 @@ export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (ap
     if (!isScrollbar && isInteractiveZoomTarget(event.target)) {
       return;
     }
-    const action = wheelAction(region, event.shiftKey, event.ctrlKey || event.metaKey, plainWheel);
+    const zoomKey = event.ctrlKey || event.metaKey;
+    const action = wheelAction(region, event.shiftKey, zoomKey, plainWheel);
     const fractions = api.plotFractions(event.clientX, event.clientY);
     if (action == null || fractions == null) {
       return;
     }
     const dimensions = ('zoom' in action ? action.zoom : action.pan).filter(d => axisIncludes(axis, d));
     if (dimensions.length === 0) {
-      // The browser's own action for Ctrl + wheel is zooming the page, which is never what was meant here.
-      if (event.ctrlKey) {
+      // With Ctrl or Cmd the reader addresses the chart; the browser would zoom or scroll the page instead.
+      if (zoomKey) {
         event.preventDefault();
       }
       return;
@@ -163,7 +164,7 @@ export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (ap
     }
 
     const continuesCapturedScroll = event.timeStamp - lastCaptured < SCROLL_IDLE_TIMEOUT;
-    if (!changed && !event.ctrlKey && !continuesCapturedScroll) {
+    if (!changed && !zoomKey && !continuesCapturedScroll) {
       return;
     }
     lastCaptured = event.timeStamp;
