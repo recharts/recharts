@@ -1444,7 +1444,7 @@ export function computeBarRectangles({
         }
       }
 
-      const minPointSize = minPointSizeCallback(minPointSizeProp, defaultMinPointSize)(value[1], index);
+      const minPointSize = minPointSizeCallback(minPointSizeProp)(value[1], index);
 
       if (layout === 'horizontal') {
         const baseValueScale = yAxis.scale.map(value[0]);
