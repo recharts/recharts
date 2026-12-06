@@ -27,7 +27,8 @@ export type ZoomGestureApi = {
   getOffset: () => { left: number; top: number; width: number; height: number } | undefined;
   /**
    * Maps a pointer's client coordinates to wrapper-relative pixels. Like {@link getOffset}, these are
-   * the chart's own pixels: a CSS `transform: scale` on the chart is divided out.
+   * the chart's own pixels: a CSS `transform: scale` on the chart is divided out, as in
+   * `getRelativeCoordinate`, but without rounding.
    */
   chartPixels: (clientX: number, clientY: number) => { x: number; y: number };
   /**

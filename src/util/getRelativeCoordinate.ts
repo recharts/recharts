@@ -8,6 +8,19 @@ function isSvgPointer(pointer: MousePointer | TouchPointer): pointer is SVGMouse
 }
 
 /**
+ * The CSS `transform: scale` of an HTML element: its client rect size over its offsetWidth/offsetHeight.
+ */
+export function getHtmlElementScale(
+  element: Pick<HTMLElement, 'offsetWidth' | 'offsetHeight'>,
+  rect: Pick<DOMRect, 'width' | 'height'>,
+): { scaleX: number; scaleY: number } {
+  return {
+    scaleX: element.offsetWidth > 0 ? rect.width / element.offsetWidth : 1,
+    scaleY: element.offsetHeight > 0 ? rect.height / element.offsetHeight : 1,
+  };
+}
+
+/**
  * Computes relative element coordinates from mouse or touch event.
  *
  * The output coordinates are relative to the top-left corner of the active element (= currentTarget),
@@ -74,10 +87,7 @@ export function getRelativeCoordinate(event: MousePointer | TouchPointer): Relat
     scaleX = bbox.width > 0 ? rect.width / bbox.width : 1;
     scaleY = bbox.height > 0 ? rect.height / bbox.height : 1;
   } else {
-    // For HTML elements, use offsetWidth/offsetHeight
-    const element = event.currentTarget;
-    scaleX = element.offsetWidth > 0 ? rect.width / element.offsetWidth : 1;
-    scaleY = element.offsetHeight > 0 ? rect.height / element.offsetHeight : 1;
+    ({ scaleX, scaleY } = getHtmlElementScale(event.currentTarget, rect));
   }
 
   const getCoordinates = (clientX: number, clientY: number): RelativePointer => ({

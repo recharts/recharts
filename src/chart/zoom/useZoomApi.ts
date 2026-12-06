@@ -15,6 +15,7 @@ import { selectIsTooltipActive, selectActiveTooltipCoordinate } from '../../stat
 import { selectAllXAxes, selectAllYAxes } from '../../state/selectors/selectAllAxes';
 import { selectSharedZoomLimits } from '../../state/selectors/zoomSelectors';
 import { mouseMoveAction } from '../../state/mouseEventsMiddleware';
+import { getHtmlElementScale } from '../../util/getRelativeCoordinate';
 import { TooltipPortalContext } from '../../context/tooltipPortalContext';
 import { useIsPanorama } from '../../context/PanoramaContext';
 import { AxisViewport, clampRatio, isRangeFlipped, viewportsEqual } from '../../util/zoom/viewport';
@@ -67,19 +68,6 @@ function axisDimension(target: EventTarget | null | undefined): ZoomDimension | 
 }
 
 /**
- * The chart's client rect and its CSS scale, measured like getRelativeCoordinate does, so that
- * client coordinates convert to the chart's own pixels and back.
- */
-function measureChart(element: HTMLElement): { rect: DOMRect; scaleX: number; scaleY: number } {
-  const rect = element.getBoundingClientRect();
-  return {
-    rect,
-    scaleX: element.offsetWidth > 0 ? rect.width / element.offsetWidth : 1,
-    scaleY: element.offsetHeight > 0 ? rect.height / element.offsetHeight : 1,
-  };
-}
-
-/**
  * Builds the {@link ZoomGestureApi} that every gesture talks to, or `null` until the chart wrapper
  * element is available.
  *
@@ -109,7 +97,9 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
       return true;
     };
     const chartPixels = (clientX: number, clientY: number) => {
-      const { rect, scaleX, scaleY } = measureChart(element);
+      // Like getRelativeCoordinate, but not rounded: these positions become fractions of the plot.
+      const rect = element.getBoundingClientRect();
+      const { scaleX, scaleY } = getHtmlElementScale(element, rect);
       return { x: (clientX - rect.left) / scaleX, y: (clientY - rect.top) / scaleY };
     };
 
@@ -248,7 +238,8 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
           return;
         }
         // Apply the CSS scale of the chart, as getRelativeCoordinate divides it out of client coordinates.
-        const { rect, scaleX, scaleY } = measureChart(element);
+        const rect = element.getBoundingClientRect();
+        const { scaleX, scaleY } = getHtmlElementScale(element, rect);
         dispatch(
           mouseMoveAction({
             clientX: rect.left + coordinate.x * scaleX,
