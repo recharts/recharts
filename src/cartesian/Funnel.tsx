@@ -389,8 +389,13 @@ const SetFunnelTooltipEntrySettings = React.memo(
 function SetFunnelPayloadLegend({
   funnelSettings,
   fillObjects,
+  hide,
 }: {
   funnelSettings: ResolvedFunnelSettings;
+  /**
+   * A hidden funnel keeps its legend entries, marked as inactive.
+   */
+  hide: boolean;
   /**
    * The fill object of each trapezoid, by index.
    */
@@ -402,7 +407,8 @@ function SetFunnelPayloadLegend({
   }
   const legendPayloadWithFills = legendPayload.map((entry, index) => {
     const fill = fillObjects[index];
-    return fill == null ? entry : { ...entry, fill };
+    const withInactive = { ...entry, inactive: hide };
+    return fill == null ? withInactive : { ...withInactive, fill };
   });
   return <SetLegendPayload legendPayload={legendPayloadWithFills} />;
 }
@@ -744,7 +750,9 @@ function FunnelImpl(
     ),
   );
 
-  const legend = <SetFunnelPayloadLegend funnelSettings={funnelSettings} fillObjects={trapezoidFillObjects} />;
+  const legend = (
+    <SetFunnelPayloadLegend funnelSettings={funnelSettings} fillObjects={trapezoidFillObjects} hide={hide} />
+  );
 
   if (hide) {
     // hidden graphical elements are still visible in Legend
