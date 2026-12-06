@@ -1,32 +1,32 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1074291,
+    "totalSize": 1074500,
     "totalSizeLabel": "1.02 MB",
     "moduleCount": 401,
-    "generatedAt": "2026-12-06T11:22:55.239Z",
+    "generatedAt": "2026-12-06T12:15:52.247Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1813963,
+        "bytes": 1814715,
         "humanReadableSize": "1.73 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1077258,
+        "bytes": 1077467,
         "humanReadableSize": "1.03 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 339246,
-        "humanReadableSize": "331.29 KB",
+        "bytes": 339266,
+        "humanReadableSize": "331.31 KB",
         "reductionFromBaselinePercent": 68.51
       },
       {
         "stage": "minified+gzip",
-        "bytes": 112123,
+        "bytes": 112129,
         "humanReadableSize": "109.50 KB",
         "reductionFromBaselinePercent": 89.59
       }
@@ -34,12 +34,12 @@
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1074291,
+      "value": 1074500,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 666493,
+          "value": 666702,
           "children": [
             {
               "name": "state",
@@ -1017,12 +1017,12 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 26432,
+              "value": 26641,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
                   "fullPath": "src/chart/RechartsWrapper.tsx",
-                  "value": 12270
+                  "value": 12479
                 },
                 {
                   "name": "zoom",
@@ -2732,32 +2732,32 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1074291,
+    "totalSize": 1074500,
     "totalSizeLabel": "1.02 MB",
     "moduleCount": 401,
-    "generatedAt": "2026-12-06T11:22:56.814Z",
+    "generatedAt": "2026-12-06T12:15:50.303Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1813963,
+        "bytes": 1814715,
         "humanReadableSize": "1.73 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1077258,
+        "bytes": 1077467,
         "humanReadableSize": "1.03 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 339246,
-        "humanReadableSize": "331.29 KB",
+        "bytes": 339266,
+        "humanReadableSize": "331.31 KB",
         "reductionFromBaselinePercent": 68.51
       },
       {
         "stage": "minified+gzip",
-        "bytes": 112123,
+        "bytes": 112129,
         "humanReadableSize": "109.50 KB",
         "reductionFromBaselinePercent": 89.59
       }
@@ -2765,12 +2765,12 @@
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1074291,
+      "value": 1074500,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 666493,
+          "value": 666702,
           "children": [
             {
               "name": "state",
@@ -3748,12 +3748,12 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 26432,
+              "value": 26641,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
                   "fullPath": "src/chart/RechartsWrapper.tsx",
-                  "value": 12270
+                  "value": 12479
                 },
                 {
                   "name": "zoom",
