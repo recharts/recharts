@@ -600,6 +600,8 @@ interface State {
   prevWidth?: number;
   prevX?: number;
   prevTravellerWidth?: number;
+  prevStartIndex?: number;
+  prevEndIndex?: number;
 
   /**
    * Used to prevent re-setting of traveller position unless controlled via props.
@@ -701,6 +703,8 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
         prevTravellerWidth: travellerWidth,
         prevX: x,
         prevWidth: width,
+        prevStartIndex: startIndex,
+        prevEndIndex: endIndex,
         prevStartIndexControlledFromProps: startIndexControlledFromProps,
         prevEndIndexControlledFromProps: endIndexControlledFromProps,
         ...(data && data.length
@@ -725,14 +729,40 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
         prevTravellerWidth: travellerWidth,
         prevX: x,
         prevWidth: width,
+        prevStartIndex: startIndex,
+        prevEndIndex: endIndex,
         startX: prevScale(nextProps.startIndex),
         endX: prevScale(nextProps.endIndex),
         scaleValues,
       };
     }
 
+    const indicesChanged = startIndex !== prevState.prevStartIndex || endIndex !== prevState.prevEndIndex;
+    const update: Partial<State> = indicesChanged ? { prevStartIndex: startIndex, prevEndIndex: endIndex } : {};
+
     if (
-      prevState.scale &&
+      indicesChanged &&
+      prevScale &&
+      prevState.scaleValues &&
+      !prevState.isSlideMoving &&
+      !prevState.isTravellerMoving
+    ) {
+      // A synced chart can update the Redux range without controlling this Brush's props.
+      const currentRange = getIndex({
+        startX: prevState.startX,
+        endX: prevState.endX,
+        data,
+        gap: nextProps.gap,
+        scaleValues: prevState.scaleValues,
+      });
+      if (startIndex !== currentRange.startIndex || endIndex !== currentRange.endIndex) {
+        update.startX = prevScale(startIndex);
+        update.endX = prevScale(endIndex);
+      }
+    }
+
+    if (
+      prevScale &&
       !prevState.isSlideMoving &&
       !prevState.isTravellerMoving &&
       !prevState.isTravellerFocused &&
@@ -748,24 +778,20 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
         startIndexControlledFromProps != null &&
         prevState.prevStartIndexControlledFromProps !== startIndexControlledFromProps
       ) {
-        return {
-          startX: prevState.scale(startIndexControlledFromProps),
-          prevStartIndexControlledFromProps: startIndexControlledFromProps,
-        };
+        update.startX = prevScale(startIndexControlledFromProps);
+        update.prevStartIndexControlledFromProps = startIndexControlledFromProps;
       }
 
       if (
         endIndexControlledFromProps != null &&
         prevState.prevEndIndexControlledFromProps !== endIndexControlledFromProps
       ) {
-        return {
-          endX: prevState.scale(endIndexControlledFromProps),
-          prevEndIndexControlledFromProps: endIndexControlledFromProps,
-        };
+        update.endX = prevScale(endIndexControlledFromProps);
+        update.prevEndIndexControlledFromProps = endIndexControlledFromProps;
       }
     }
 
-    return null;
+    return Object.keys(update).length > 0 ? update : null;
   }
 
   componentWillUnmount() {

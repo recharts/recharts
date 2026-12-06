@@ -396,6 +396,51 @@ describe('<Brush />', () => {
     expect(container.querySelectorAll('.recharts-layer.recharts-brush-texts')).toHaveLength(1);
   });
 
+  test('a synchronized brush follows the other brush handle while idle', () => {
+    function SynchronizedCharts() {
+      return (
+        <>
+          <div data-testid="source-chart">
+            <LineChart width={400} height={100} data={data} syncId="brush-handles">
+              <Line dataKey="value" isAnimationActive={false} />
+              <Brush dataKey="name" />
+            </LineChart>
+          </div>
+          <div data-testid="target-chart">
+            <LineChart width={400} height={100} data={data} syncId="brush-handles">
+              <Line dataKey="value" isAnimationActive={false} />
+              <Brush dataKey="name" />
+            </LineChart>
+          </div>
+        </>
+      );
+    }
+
+    render(<SynchronizedCharts />);
+    const source = screen.getByTestId('source-chart').querySelector('.recharts-brush-traveller');
+    const target = screen.getByTestId('target-chart').querySelector('.recharts-brush-traveller');
+    assertNotNull(source);
+    assertNotNull(target);
+
+    const sourceHandle = source.querySelector('rect');
+    const targetHandle = target.querySelector('rect');
+    assertNotNull(sourceHandle);
+    assertNotNull(targetHandle);
+
+    const startX = targetHandle.getAttribute('x');
+    expect(source.getAttribute('aria-valuenow')).toBe('0');
+    fireEvent.mouseDown(source, { clientX: 5 });
+    fireEvent.mouseMove(source, { clientX: 205 });
+
+    expect(sourceHandle.getAttribute('x')).toBe('205');
+    expect(source.getAttribute('aria-valuenow')).not.toBe('0');
+    expect(target.getAttribute('aria-valuenow')).toBe(source.getAttribute('aria-valuenow'));
+    expect(targetHandle.getAttribute('x')).not.toBe(startX);
+
+    fireEvent.mouseUp(window);
+    expect(sourceHandle.getAttribute('x')).toBe('205');
+  });
+
   describe('Brush a11y features', () => {
     test('Brush travellers should be marked up correctly', () => {
       const { container } = render(
