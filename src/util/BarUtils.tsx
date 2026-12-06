@@ -32,6 +32,7 @@ export function BarRectangle({ option, ...shapeProps }: BarRectangleProps) {
 }
 
 /**
+ * @since 3.11
  * @public
  */
 export type MinPointSize = number | ((value: number | undefined | null, index: number) => number);

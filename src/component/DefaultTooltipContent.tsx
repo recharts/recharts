@@ -18,6 +18,7 @@ function defaultFormatter(value: ValueType | undefined): React.ReactNode {
 
 export type TooltipType = 'none';
 /**
+ * @since 3.8
  * @public
  */
 export type ValueType = number | string | ReadonlyArray<number | string>;
@@ -31,6 +32,7 @@ export type Formatter<TValue extends ValueType = ValueType, TName extends NameTy
 ) => [React.ReactNode, TName] | React.ReactNode;
 
 /**
+ * @since 3.7
  * @public
  */
 export interface Payload<TValue extends ValueType = ValueType, TName extends NameType = NameType> extends Omit<
@@ -61,6 +63,7 @@ export interface Payload<TValue extends ValueType = ValueType, TName extends Nam
 
 /**
  * @inline
+ * @since 3.8
  * @public
  */
 export type TooltipItemSorter<TValue extends ValueType = ValueType, TName extends NameType = NameType> =

@@ -40,15 +40,13 @@ type Drag = {
   pointerId: number;
   penPan: boolean;
   action: 'pan' | 'select';
-  /** Whether the drag started on the plot, where the pointer position can refresh the tooltip. */
-  onPlot: boolean;
   dimensions: ReadonlyArray<ZoomDimension>;
   lastX: number;
   lastY: number;
   startX: number;
   startY: number;
   startPixels: { x: number; y: number };
-  /** Removes the `window` listeners that track this drag. */
+  /** Removes the listeners that track this drag. */
   tracking: AbortController;
 };
 
@@ -101,12 +99,8 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
       drag.lastX = event.clientX;
       drag.lastY = event.clientY;
       if (!drag.penPan) {
-        if (drag.onPlot) {
-          api.refreshPointer(event.clientX, event.clientY);
-        } else {
-          // Over an axis band the pointer is off the plot: keep the active tooltip on its data point.
-          api.refreshPointer();
-        }
+        // Keep the active tooltip on its data point while the view moves.
+        api.refreshPointer();
       }
       return;
     }
@@ -146,9 +140,17 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     event.preventDefault();
   };
 
+  /*
+   * The browser follows each pointermove with a mousemove, which the chart turns into a tooltip move.
+   * During a pan, mark it as handled so the chart leaves the tooltip alone.
+   */
+  const onPanMouseMove = (event: MouseEvent) => {
+    event.preventDefault();
+  };
+
   const getDragStart = (
     event: Pick<PointerEvent, 'clientX' | 'clientY' | 'shiftKey' | 'target'>,
-  ): Pick<Drag, 'action' | 'onPlot' | 'dimensions' | 'startPixels'> | undefined => {
+  ): Pick<Drag, 'action' | 'dimensions' | 'startPixels'> | undefined => {
     if (isInteractiveZoomTarget(event.target)) {
       return undefined;
     }
@@ -165,7 +167,7 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     if (startPixels == null) {
       return undefined;
     }
-    return { action, onPlot: region === 'plot', dimensions, startPixels };
+    return { action, dimensions, startPixels };
   };
 
   const onPointerDown = (event: PointerEvent) => {
@@ -201,6 +203,9 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     window.addEventListener('pointerup', onPointerUp, { signal });
     window.addEventListener('pointercancel', onPointerCancel, { signal });
     window.addEventListener('selectstart', onSelectStart, { signal });
+    if (start.action === 'pan') {
+      api.element.addEventListener('mousemove', onPanMouseMove, { signal });
+    }
   };
 
   const onStylusTouch = (event: TouchEvent): void => {

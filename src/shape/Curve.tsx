@@ -62,6 +62,7 @@ const CURVE_FACTORIES: CurveFactories = {
 
 /**
  * @inline
+ * @since 3.11
  * @public
  */
 export type CurveType =
@@ -88,6 +89,7 @@ type NullableAreaPoint = NullableCoordinate & { base?: NullableCoordinate };
 
 /**
  * @inline
+ * @since 3.11
  * @public
  */
 export type BaseLineType = number | ReadonlyArray<NullableCoordinate>;

@@ -112,6 +112,7 @@ const STABLE_EMPTY_ARRAY: readonly RadialBarDataItem[] = [];
 const noLegendPayload: ReadonlyArray<LegendPayload> = [];
 
 /**
+ * @since 3.8
  * @public
  */
 export type RadialBarDataItem = Omit<SectorProps, 'fill'> &

@@ -58,14 +58,17 @@ import type { EasingInput } from '../animation/easing';
  * (note that the `diverging` offset in d3 is named `sign` in recharts)
  *
  * @inline
+ * @since 3.11
  * @public
  */
 export type StackOffsetType = 'sign' | 'expand' | 'none' | 'wiggle' | 'silhouette' | 'positive';
 /**
+ * @since 3.9
  * @public
  */
 export type CartesianLayout = 'horizontal' | 'vertical';
 /**
+ * @since 3.9
  * @public
  */
 export type PolarLayout = 'centric' | 'radial';
@@ -73,6 +76,7 @@ export type PolarLayout = 'centric' | 'radial';
  * @deprecated use either `CartesianLayout` or `PolarLayout` instead.
  * Mixing both charts families leads to ambiguity in the type system.
  * These two layouts share very few properties, so it is best to keep them separate.
+ * @since 3.9
  * @public
  */
 export type LayoutType = CartesianLayout | PolarLayout;
@@ -94,6 +98,7 @@ export type AxisType = 'xAxis' | 'yAxis' | 'zAxis' | 'angleAxis' | 'radiusAxis';
  * before sending it to the store.
  *
  * @inline
+ * @since 3.11
  * @public
  */
 export type AxisDomainTypeInput = 'number' | 'category' | 'auto';
@@ -108,6 +113,7 @@ export type EvaluatedAxisDomainType = 'number' | 'category';
  * Extracts values from data objects.
  *
  * @inline
+ * @since 3.6
  * @public
  */
 export type DataKey<DataPointType, DataValueType = any> = TypedDataKey<DataPointType, DataValueType>;
@@ -125,6 +131,7 @@ export type PresentationAttributesForHTML<P, T> = AriaAttributes & DOMAttributes
 
 /**
  * @inline
+ * @since 3.7
  * @public
  */
 export type SymbolType = 'circle' | 'cross' | 'diamond' | 'square' | 'star' | 'triangle' | 'wye';
@@ -143,6 +150,7 @@ export type AllowInDimension = {
 };
 
 /**
+ * @since 3.7
  * @public
  */
 export interface Coordinate {
@@ -170,6 +178,7 @@ export type RectanglePosition = {
 };
 
 /**
+ * @since 3.7
  * @public
  */
 export type PolarCoordinate = Coordinate & {
@@ -708,6 +717,7 @@ export type ChartOffsetInternal = {
 };
 
 /**
+ * @since 3.7
  * @public
  */
 export interface Padding {
@@ -733,6 +743,7 @@ export type GeometrySectorWithCornerRadius = GeometrySector & {
 };
 
 /**
+ * @since 3.7
  * @public
  */
 export type AxisDomainItem = string | number | ((d: number) => string | number) | 'auto' | 'dataMin' | 'dataMax';
@@ -752,6 +763,7 @@ export type AxisDomainItem = string | number | ((d: number) => string | number) 
  * - or a function
  * - array of functions
  * - or a combination of the above
+ * @since 3.11
  * @public
  */
 export type AxisDomain =
@@ -768,6 +780,7 @@ export type AxisDomain =
  * Know that the min, max values are not guaranteed to be nice numbers - values like -Infinity or NaN are possible.
  *
  * There are also `category` axes that have different things than numbers in their domain.
+ * @since 3.7
  * @public
  */
 export type NumberDomain = readonly [min: number, max: number];
@@ -777,6 +790,7 @@ export type CategoricalDomainItem = number | string | Date;
 export type CategoricalDomain = ReadonlyArray<CategoricalDomainItem>;
 
 /**
+ * @since 3.7
  * @public
  */
 export type BaseTickContentProps = {
@@ -798,6 +812,7 @@ export type BaseTickContentProps = {
 };
 
 /**
+ * @since 3.7
  * @public
  */
 export type XAxisTickContentProps = BaseTickContentProps & {
@@ -806,6 +821,7 @@ export type XAxisTickContentProps = BaseTickContentProps & {
 };
 
 /**
+ * @since 3.7
  * @public
  */
 export type YAxisTickContentProps = BaseTickContentProps & {
@@ -815,6 +831,7 @@ export type YAxisTickContentProps = BaseTickContentProps & {
 
 /**
  * @inline
+ * @since 3.11
  * @public
  */
 export type TickProp<T> = TextProps | ReactElement | ((props: T) => ReactNode) | boolean;
@@ -1044,6 +1061,7 @@ export interface RenderableAxisProps<DataPointType, DataValueType> extends BaseA
  * 'preserveStartEnd' keeps the left tick on collision and ensures that the first and last ticks always show.
  * 'equidistantPreserveStart' selects a number N such that every nTh tick will be shown without collision.
  * 'equidistantPreserveEnd' selects a number N such that every nTh tick will be shown, ensuring the last tick is always visible.
+ * @since 3.6
  * @public
  */
 export type AxisInterval =
@@ -1059,6 +1077,7 @@ export type AxisInterval =
 export type AxisTick = number | string;
 
 /**
+ * @since 3.8
  * @public
  */
 export interface TickItem {
@@ -1076,6 +1095,7 @@ export interface TickItem {
 }
 
 /**
+ * @since 3.7
  * @public
  */
 export interface CartesianTickItem extends TickItem {
@@ -1085,6 +1105,7 @@ export interface CartesianTickItem extends TickItem {
 }
 
 /**
+ * @since 3.7
  * @public
  */
 export interface Margin {
@@ -1096,6 +1117,7 @@ export interface Margin {
 
 /**
  * @inline
+ * @since 3.7
  * @public
  */
 export interface CartesianViewBox {
@@ -1151,6 +1173,7 @@ export type TrapezoidViewBox = {
 
 /**
  * @inline
+ * @since 3.11
  * @public
  */
 export type ViewBox = CartesianViewBoxRequired | PolarViewBoxRequired;
@@ -1237,6 +1260,7 @@ export const adaptEventsOfChild = (
 export type TooltipEventType = 'axis' | 'item';
 
 /**
+ * @since 3.7
  * @public
  */
 export interface SankeyNode {
@@ -1283,6 +1307,7 @@ export interface DotSymbolOption {
 }
 
 /**
+ * @since 3.5
  * @public
  */
 export type ActiveDotProps = DotProps & {
@@ -1305,6 +1330,7 @@ export type ActiveDotProps = DotProps & {
  * - Radar
  *
  * @inline
+ * @since 3.11
  * @public
  */
 export type ActiveDotType =
@@ -1347,6 +1373,7 @@ export type ActiveDotType =
 /**
  * Inside the dot event handlers we provide extra information about the dot point
  * that the Dot component itself does not need but users might find useful.
+ * @since 3.4
  * @public
  */
 export type DotItemDotProps = SVGPropsNoEvents<Omit<DotProps, 'points' | 'ref'>> & {
@@ -1364,6 +1391,7 @@ export type DotItemDotProps = SVGPropsNoEvents<Omit<DotProps, 'points' | 'ref'>>
  * - Radar
  *
  * @inline
+ * @since 3.11
  * @public
  */
 export type DotType =
@@ -1451,6 +1479,7 @@ export type WithFillObject<T> = Omit<T, 'fill'> & {
 };
 
 /**
+ * @since 3.11
  * @public
  */
 export type ActiveShape<PropsType = Record<string, unknown>, ElementType = SVGElement> =
@@ -1472,6 +1501,7 @@ type SVGElementTarget = Pick<SVGGraphicsElement, 'getBoundingClientRect' | 'getB
  *
  * This is meant to represent the React.MouseEvent
  * which is a wrapper on top of https://developer.mozilla.org/en-US/docs/Web/API/MouseEvent
+ * @since 3.8
  * @public
  */
 export interface HTMLMousePointer {
@@ -1481,6 +1511,7 @@ export interface HTMLMousePointer {
 }
 
 /**
+ * @since 3.8
  * @public
  */
 export interface HTMLTouchPointer {
@@ -1493,6 +1524,7 @@ export interface HTMLTouchPointer {
  *
  * Similar to MousePointer but uses SVGGraphicsElement properties instead of HTMLElement properties.
  * SVG elements use getBBox() to get the intrinsic size instead of offsetWidth/offsetHeight.
+ * @since 3.8
  * @public
  */
 export interface SVGMousePointer {
@@ -1502,6 +1534,7 @@ export interface SVGMousePointer {
 }
 
 /**
+ * @since 3.8
  * @public
  */
 export interface SVGTouchPointer {
@@ -1511,10 +1544,12 @@ export interface SVGTouchPointer {
 
 /**
  * Recharts accepts mouse events from both HTML and SVG elements.
+ * @since 3.8
  * @public
  */
 export type MousePointer = HTMLMousePointer | SVGMousePointer;
 /**
+ * @since 3.8
  * @public
  */
 export type TouchPointer = HTMLTouchPointer | SVGTouchPointer;
@@ -1522,6 +1557,7 @@ export type TouchPointer = HTMLTouchPointer | SVGTouchPointer;
 /**
  * Coordinates relative to the top-left corner of the active element.
  * Also include scale which means that element that's scaled will return the same coordinates as element that's not scaled.
+ * @since 3.8
  * @public
  */
 export interface RelativePointer {
@@ -1653,13 +1689,18 @@ interface BaseChartProps<DataPointType> extends DataProvider<DataPointType>, Ext
   /** Controls clipping on the root SVG (for example, `"visible"` to show marks beyond the chart bounds). */
   overflow?: SVGProps<SVGSVGElement>['overflow'];
   /**
-   * Charts with the same syncId will synchronize Tooltip and Brush events.
+   * Charts with the same syncId synchronize Tooltip, Brush, and zoom viewport changes.
+   * Each receiver applies its own `zoomAxis` and `zoomLimits`. Zoom copies normalized viewport
+   * fractions, so charts with different data domains show the same relative portion of their own
+   * data, and a chart mounted after a change keeps its own viewport until the next change.
    *
    * @see {@link https://recharts.github.io/en-US/examples/SynchronizedAreaChart/ Synchronized Charts Example}
    */
   syncId?: number | string;
   /**
-   * Customize how the charts will synchronize tooltips and brushes.
+   * Customize how charts synchronize tooltip events. Zoom synchronization is independent of this
+   * setting: it copies normalized viewport fractions, so charts with different data domains or
+   * lengths show the same relative portion of their own data.
    *
    * - `index`: synchronize using the data index in the data array. Index expects that all data has the same length.
    * - `value`: synchronize using the data value on the categorical axis (XAxis in horizontal layout, YAxis in vertical layout).

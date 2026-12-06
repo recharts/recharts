@@ -78,11 +78,10 @@ describe('synced tooltip while the receiving chart is zoomed', () => {
   });
 
   function renderCharts(content?: TooltipProps['content'], receiverMargin?: Margin) {
-    let zoom: Zoom = () => {};
     const { container } = render(
       <>
         <div id="source">
-          <LineChart width={320} height={240} data={data} syncId="zoomed">
+          <LineChart width={320} height={240} data={data} syncId="zoomed" zoomViewport={{ x: { start: 0, end: 1 } }}>
             <XAxis dataKey="name" />
             <YAxis />
             <Tooltip content={content} />
@@ -90,16 +89,18 @@ describe('synced tooltip while the receiving chart is zoomed', () => {
           </LineChart>
         </div>
         <div id="receiver">
-          <LineChart width={320} height={240} data={data} syncId="zoomed" margin={receiverMargin}>
+          <LineChart
+            width={320}
+            height={240}
+            data={data}
+            syncId="zoomed"
+            margin={receiverMargin}
+            zoomViewport={{ x: { start: 1 / 3, end: 1 } }}
+          >
             <XAxis dataKey="name" />
             <YAxis />
             <Tooltip content={content} />
             <Line dataKey="value" isAnimationActive={false} />
-            <ZoomControl
-              onZoom={z => {
-                zoom = z;
-              }}
-            />
           </LineChart>
         </div>
       </>,
@@ -108,8 +109,7 @@ describe('synced tooltip while the receiving chart is zoomed', () => {
     const receiver = container.querySelector('#receiver');
     assertNotNull(source);
     assertNotNull(receiver);
-    // the receiver shows B to D, from 1/3 to 1 of its x axis
-    zoom({ start: 1 / 3, end: 1 });
+    // Controlled viewports let the receiver stay zoomed while the source remains at its full view.
     return { source, receiver };
   }
 

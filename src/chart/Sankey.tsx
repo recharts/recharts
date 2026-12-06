@@ -276,6 +276,7 @@ const getDepthTree = (tree: SankeyNode[]): SankeyNode[][] => {
 type LinkDataItemDy = LinkDataItem & { dy: number; sy?: number; ty?: number };
 
 /**
+ * @since 3.11
  * @public
  */
 export type SankeyVerticalAlign = 'justify' | 'top';
@@ -828,6 +829,7 @@ interface LinkDataItem
 }
 
 /**
+ * @since 3.7
  * @public
  */
 export interface NodeProps extends Omit<SVGProps<SVGRectElement>, 'height' | 'width'> {
@@ -840,6 +842,7 @@ export interface NodeProps extends Omit<SVGProps<SVGRectElement>, 'height' | 'wi
 }
 
 /**
+ * @since 3.7
  * @public
  */
 export interface LinkProps extends SVGProps<SVGPathElement> {
@@ -858,6 +861,7 @@ export interface LinkProps extends SVGProps<SVGPathElement> {
 }
 
 /**
+ * @since 3.7
  * @public
  */
 export interface SankeyData {
@@ -867,12 +871,14 @@ export interface SankeyData {
 
 // TODO: improve types - NodeOptions uses SankeyNode, LinkOptions uses LinkProps. Standardize.
 /**
+ * @since 3.7
  * @public
  */
 export type SankeyNodeOptions =
   ReactElement<SVGProps<SVGRectElement>> | ((props: NodeProps) => ReactNode) | RectangleProps;
 
 /**
+ * @since 3.11
  * @public
  */
 export type SankeyLinkOptions =
@@ -1037,11 +1043,13 @@ interface SankeyProps extends EventThrottlingProps {
 }
 
 /**
+ * @since 3.7
  * @public
  */
 export type Props = Omit<SVGProps<SVGSVGElement>, keyof SankeyProps> & SankeyProps;
 
 /**
+ * @since 3.8
  * @public
  */
 export type SankeyElementType = 'node' | 'link';

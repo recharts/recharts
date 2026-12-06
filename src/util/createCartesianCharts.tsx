@@ -20,6 +20,7 @@ import { TooltipProps } from '../component/Tooltip';
 import { NameType, ValueType } from '../component/DefaultTooltipContent';
 
 /**
+ * @since 3.8
  * @public
  */
 export type TypedHorizontalChartContext<TData, TCategorical, TNumerical, TComponents> = {
@@ -52,6 +53,7 @@ export type TypedHorizontalChartContext<TData, TCategorical, TNumerical, TCompon
 >;
 
 /**
+ * @since 3.8
  * @public
  */
 export type TypedVerticalChartContext<TData, TCategorical, TNumerical, TComponents> = {
@@ -96,6 +98,7 @@ const createCartesianCharts = <TData,>(layout: 'horizontal' | 'vertical') => ({
 });
 
 /**
+ * @since 3.8
  * @public
  */
 export type NoFunnel<T> = 'Funnel' extends keyof T ? never : 'FunnelChart' extends keyof T ? never : T;

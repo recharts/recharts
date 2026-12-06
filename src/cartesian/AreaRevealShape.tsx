@@ -99,6 +99,7 @@ function RevealClipRect({ alpha, layout, points, baseLine, strokeWidth }: ClipRe
 }
 
 /**
+ * @since 3.9
  * @public
  */
 export type AreaRevealShapeProps = CurveProps & ShapeAnimationProps & { layout?: LayoutType; isRange?: boolean };

@@ -75,6 +75,7 @@ export interface TreemapDataType {
 /**
  * This is what is returned from `squarify`, the final treemap data structure
  * that gets rendered and is stored in
+ * @since 3.6
  * @public
  */
 export interface TreemapNode {
@@ -433,6 +434,7 @@ const squarify = (node: TreemapNode, aspectRatio: number, nodeInset: number, nod
 };
 
 /**
+ * @since 3.7
  * @public
  */
 export type TreemapContentType = ReactNode | ((props: TreemapNode) => React.ReactElement);

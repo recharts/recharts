@@ -148,6 +148,7 @@ type BarRectangleType = {
 };
 
 /**
+ * @since 3.6
  * @public
  */
 export interface BarRectangleItem extends Omit<RectangleProps, 'fill'> {
@@ -178,6 +179,7 @@ export interface BarRectangleItem extends Omit<RectangleProps, 'fill'> {
 }
 
 /**
+ * @since 3.7
  * @public
  */
 export type BarShapeProps = BarRectangleItem &

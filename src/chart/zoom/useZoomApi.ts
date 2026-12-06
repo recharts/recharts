@@ -232,11 +232,14 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
         if (coordinate == null) {
           return;
         }
+        // Apply the CSS scale of the chart, as getRelativeCoordinate divides it out of client coordinates.
         const rect = element.getBoundingClientRect();
+        const scaleX = element.offsetWidth > 0 ? rect.width / element.offsetWidth : 1;
+        const scaleY = element.offsetHeight > 0 ? rect.height / element.offsetHeight : 1;
         dispatch(
           mouseMoveAction({
-            clientX: rect.left + coordinate.x,
-            clientY: rect.top + coordinate.y,
+            clientX: rect.left + coordinate.x * scaleX,
+            clientY: rect.top + coordinate.y * scaleY,
             currentTarget: element,
           }),
         );

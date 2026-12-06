@@ -24,6 +24,12 @@ describe('installPointerGesture', () => {
   const cancel = (init: PointerEventInit = {}): void => {
     window.dispatchEvent(pointerEvent('pointercancel', init));
   };
+  /** The mousemove a browser sends the chart after each pointermove; returns whether it was marked. */
+  const mouseMove = (): boolean => {
+    const event = new MouseEvent('mousemove', { bubbles: true, cancelable: true });
+    api.element.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
 
   beforeEach(() => {
     api = createMockZoomApi();
@@ -43,7 +49,27 @@ describe('installPointerGesture', () => {
 
       expect(api.panBy).toHaveBeenCalledWith('x', -0.1);
       expect(api.panBy).toHaveBeenCalledWith('y', 0.05);
-      expect(api.refreshPointer).toHaveBeenCalledWith(60, 45);
+    });
+
+    it('keeps the tooltip on its data point rather than moving it to the pointer', () => {
+      install(pan);
+      down({ clientX: 50, clientY: 50 });
+      move({ clientX: 60, clientY: 45 });
+
+      expect(api.refreshPointer).toHaveBeenCalledWith();
+      expect(api.refreshPointer).not.toHaveBeenCalledWith(expect.any(Number), expect.any(Number));
+    });
+
+    it('marks the mouse moves of a pan as handled, so the chart does not move the tooltip to them', () => {
+      install(pan);
+      expect(mouseMove()).toBe(false);
+
+      down({ clientX: 50, clientY: 50 });
+      move({ clientX: 60, clientY: 50 });
+      expect(mouseMove()).toBe(true);
+
+      up({ clientX: 60, clientY: 50 });
+      expect(mouseMove()).toBe(false);
     });
 
     it('pans by the delta since the previous move, not since the start', () => {
@@ -308,6 +334,14 @@ describe('installPointerGesture', () => {
 
       expect(api.setSelection).toHaveBeenCalledWith({ x: 20, y: 20, width: 0, height: 0 });
       expect(api.panBy).not.toHaveBeenCalled();
+    });
+
+    it('leaves the mouse moves of a selection to the tooltip', () => {
+      install(shiftSelect);
+      down({ clientX: 20, clientY: 20, shiftKey: true });
+      move({ clientX: 60, clientY: 50, shiftKey: true });
+
+      expect(mouseMove()).toBe(false);
     });
 
     it('normalizes a selection dragged up and to the left', () => {
