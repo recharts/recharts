@@ -1,10 +1,12 @@
-import type { ZoomAxis } from 'recharts';
+import type { CartesianZoomProps, ZoomAndPanProps, ZoomAxis } from 'recharts';
 import type { Lever } from '../../Shared/levers/Levers.tsx';
 import { createCheckboxLever, createRangeLever, createSelectLever } from '../../Shared/levers/Levers.tsx';
-import { type ZoomConfigControls } from './ConfiguredExample.tsx';
+import { configuredExampleDefaultState } from './ConfiguredExample.tsx';
+
+type ConfiguredExampleProps = ZoomAndPanProps & CartesianZoomProps;
 
 const configuredExampleLevers = [
-  createSelectLever<ZoomConfigControls, ZoomAxis>({
+  createSelectLever<ConfiguredExampleProps, ZoomAxis>({
     key: 'zoomAxis',
     label: 'zoomAxis (chart)',
     options: [
@@ -13,17 +15,17 @@ const configuredExampleLevers = [
       { value: 'y', label: 'y only' },
     ],
     description: 'Chart prop: which dimensions of the viewport can change',
-    getValue: state => state.zoomAxis,
+    getValue: state => state.zoomAxis ?? configuredExampleDefaultState.zoomAxis,
     onChange: (zoomAxis, state) => ({ ...state, zoomAxis }),
   }),
-  createCheckboxLever<ZoomConfigControls>({
+  createCheckboxLever<ConfiguredExampleProps>({
     key: 'wheel',
     label: 'wheel',
     description: 'Ctrl/Cmd + wheel and trackpad pinch zoom. Shift + wheel pans.',
-    getValue: state => state.wheel,
+    getValue: state => state.wheel !== false,
     onChange: (wheel, state) => ({ ...state, wheel }),
   }),
-  createSelectLever<ZoomConfigControls, ZoomConfigControls['plainWheel']>({
+  createSelectLever<ConfiguredExampleProps, NonNullable<ZoomAndPanProps['plainWheel']>>({
     key: 'plainWheel',
     label: 'plainWheel',
     options: [
@@ -32,17 +34,17 @@ const configuredExampleLevers = [
       { value: 'pan', label: 'pan (trackpad: two-finger drag pans)' },
     ],
     description: 'What the wheel, or a two-finger drag, does without Ctrl, Cmd or Shift.',
-    getValue: state => state.plainWheel,
+    getValue: state => state.plainWheel ?? configuredExampleDefaultState.plainWheel,
     onChange: (plainWheel, state) => ({ ...state, plainWheel }),
   }),
-  createCheckboxLever<ZoomConfigControls>({
+  createCheckboxLever<ConfiguredExampleProps>({
     key: 'pan',
     label: 'pan',
     description: 'Drag the plot to pan',
-    getValue: state => state.pan,
+    getValue: state => state.pan ?? configuredExampleDefaultState.pan,
     onChange: (pan, state) => ({ ...state, pan }),
   }),
-  createCheckboxLever<ZoomConfigControls>({
+  createCheckboxLever<ConfiguredExampleProps>({
     key: 'dragToZoom',
     label: 'dragToZoom',
     description: (
@@ -51,24 +53,24 @@ const configuredExampleLevers = [
         does it.
       </>
     ),
-    getValue: state => state.dragToZoom,
+    getValue: state => state.dragToZoom ?? configuredExampleDefaultState.dragToZoom,
     onChange: (dragToZoom, state) => ({ ...state, dragToZoom }),
   }),
-  createCheckboxLever<ZoomConfigControls>({
+  createCheckboxLever<ConfiguredExampleProps>({
     key: 'axisInteractions',
     label: 'axisInteractions',
     description: 'Wheel, drag and pinch over the axis bands change only that axis.',
-    getValue: state => state.axisInteractions,
+    getValue: state => state.axisInteractions ?? configuredExampleDefaultState.axisInteractions,
     onChange: (axisInteractions, state) => ({ ...state, axisInteractions }),
   }),
-  createCheckboxLever<ZoomConfigControls>({
+  createCheckboxLever<ConfiguredExampleProps>({
     key: 'doubleClickReset',
     label: 'doubleClickReset',
     description: 'Double-click and double-tap reset the view.',
-    getValue: state => state.doubleClickReset,
+    getValue: state => state.doubleClickReset ?? configuredExampleDefaultState.doubleClickReset,
     onChange: (doubleClickReset, state) => ({ ...state, doubleClickReset }),
   }),
-  createCheckboxLever<ZoomConfigControls>({
+  createCheckboxLever<ConfiguredExampleProps>({
     key: 'keyboard',
     label: 'keyboard',
     description: (
@@ -77,17 +79,17 @@ const configuredExampleLevers = [
         has focus.
       </>
     ),
-    getValue: state => state.keyboard,
+    getValue: state => state.keyboard !== false,
     onChange: (keyboard, state) => ({ ...state, keyboard }),
   }),
-  createCheckboxLever<ZoomConfigControls>({
+  createCheckboxLever<ConfiguredExampleProps>({
     key: 'touch',
     label: 'touch',
     description: 'Pinch, two-finger pan, double-tap and double-tap-drag.',
-    getValue: state => state.touch,
+    getValue: state => state.touch !== false,
     onChange: (touch, state) => ({ ...state, touch }),
   }),
-  createSelectLever<ZoomConfigControls, ZoomConfigControls['touchDrag']>({
+  createSelectLever<ConfiguredExampleProps, NonNullable<ZoomAndPanProps['touchDrag']>>({
     key: 'touchDrag',
     label: 'touchDrag',
     options: [
@@ -100,10 +102,10 @@ const configuredExampleLevers = [
         <code>pan</code> pans.
       </>
     ),
-    getValue: state => state.touchDrag,
+    getValue: state => state.touchDrag ?? configuredExampleDefaultState.touchDrag,
     onChange: (touchDrag, state) => ({ ...state, touchDrag }),
   }),
-  createSelectLever<ZoomConfigControls, ZoomConfigControls['touchDoubleTapDrag']>({
+  createSelectLever<ConfiguredExampleProps, NonNullable<ZoomAndPanProps['touchDoubleTapDrag']>>({
     key: 'touchDoubleTapDrag',
     label: 'touchDoubleTapDrag',
     options: [
@@ -116,10 +118,10 @@ const configuredExampleLevers = [
         region.
       </>
     ),
-    getValue: state => state.touchDoubleTapDrag,
+    getValue: state => state.touchDoubleTapDrag ?? configuredExampleDefaultState.touchDoubleTapDrag,
     onChange: (touchDoubleTapDrag, state) => ({ ...state, touchDoubleTapDrag }),
   }),
-  createRangeLever<ZoomConfigControls>({
+  createRangeLever<ConfiguredExampleProps>({
     key: 'minZoom',
     label: 'zoomLimits.minZoom (chart)',
     min: 1,
@@ -131,11 +133,18 @@ const configuredExampleLevers = [
         this window.
       </>
     ),
-    getValue: state => state.minZoom,
-    onChange: (minZoom, state) => ({ ...state, minZoom, maxZoom: Math.max(state.maxZoom, minZoom) }),
+    getValue: state => state.zoomLimits?.minZoom ?? configuredExampleDefaultState.zoomLimits.minZoom,
+    onChange: (minZoom, state) => ({
+      ...state,
+      zoomLimits: {
+        ...state.zoomLimits,
+        minZoom,
+        maxZoom: Math.max(state.zoomLimits?.maxZoom ?? configuredExampleDefaultState.zoomLimits.maxZoom, minZoom),
+      },
+    }),
     formatValue: value => ` (furthest out: ${value}×)`,
   }),
-  createRangeLever<ZoomConfigControls>({
+  createRangeLever<ConfiguredExampleProps>({
     key: 'maxZoom',
     label: 'zoomLimits.maxZoom (chart)',
     min: 1,
@@ -146,11 +155,18 @@ const configuredExampleLevers = [
         How far in gestures can zoom. <code>25</code> shows a 25th of the data.
       </>
     ),
-    getValue: state => state.maxZoom,
-    onChange: (maxZoom, state) => ({ ...state, maxZoom, minZoom: Math.min(state.minZoom, maxZoom) }),
+    getValue: state => state.zoomLimits?.maxZoom ?? configuredExampleDefaultState.zoomLimits.maxZoom,
+    onChange: (maxZoom, state) => ({
+      ...state,
+      zoomLimits: {
+        ...state.zoomLimits,
+        maxZoom,
+        minZoom: Math.min(state.zoomLimits?.minZoom ?? configuredExampleDefaultState.zoomLimits.minZoom, maxZoom),
+      },
+    }),
     formatValue: value => ` (deepest in: ${value}×)`,
   }),
-  createRangeLever<ZoomConfigControls>({
+  createRangeLever<ConfiguredExampleProps>({
     key: 'zoomFactor',
     label: 'zoomFactor',
     min: 1.05,
@@ -161,32 +177,32 @@ const configuredExampleLevers = [
         Zoom factor per wheel notch and keyboard zoom press. <code>1.15</code> zooms in by 15%.
       </>
     ),
-    getValue: state => state.zoomFactor,
+    getValue: state => state.zoomFactor ?? configuredExampleDefaultState.zoomFactor,
     onChange: (zoomFactor, state) => ({ ...state, zoomFactor }),
     formatValue: value => ` (${Math.round((value - 1) * 100)}% per notch)`,
   }),
-  createRangeLever<ZoomConfigControls>({
+  createRangeLever<ConfiguredExampleProps>({
     key: 'panStep',
     label: 'panStep',
     min: 0.02,
     max: 0.5,
     step: 0.02,
     description: 'Fraction of the visible window panned per Shift + arrow press.',
-    getValue: state => state.panStep,
+    getValue: state => state.panStep ?? configuredExampleDefaultState.panStep,
     onChange: (panStep, state) => ({ ...state, panStep }),
     formatValue: value => ` (${Math.round(value * 100)}% per key press)`,
   }),
-  createRangeLever<ZoomConfigControls>({
+  createRangeLever<ConfiguredExampleProps>({
     key: 'pinchThreshold',
     label: 'pinchThreshold',
     min: 0,
     max: 40,
     step: 2,
     description: 'Finger spread in pixels before a pinch starts zooming.',
-    getValue: state => state.pinchThreshold,
+    getValue: state => state.pinchThreshold ?? configuredExampleDefaultState.pinchThreshold,
     onChange: (pinchThreshold, state) => ({ ...state, pinchThreshold }),
     formatValue: value => ` (${value}px)`,
   }),
-] satisfies ReadonlyArray<Lever<ZoomConfigControls>>;
+] satisfies ReadonlyArray<Lever<ConfiguredExampleProps>>;
 
 export default configuredExampleLevers;

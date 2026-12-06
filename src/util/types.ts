@@ -1763,8 +1763,58 @@ export interface EventThrottlingProps {
   throttledEvents?: ReadonlyArray<keyof GlobalEventHandlersEventMap> | 'all';
 }
 
+/**
+ * Zoom viewport, limits, and axis configuration for Cartesian charts.
+ *
+ * @experimental
+ * @public
+ */
+export interface CartesianZoomProps {
+  /**
+   * The controlled zoom viewport: the visible window of each axis, as fractions in `[0, 1]`. The chart
+   * shows exactly this window, and you update it from `onZoomViewportChange`. A dimension left out is
+   * shown un-zoomed. Leave the prop out to let the chart keep its own viewport.
+   *
+   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
+   */
+  zoomViewport?: ZoomViewport;
+  /**
+   * The initial zoom viewport of an uncontrolled chart, applied once on mount, within `zoomLimits`.
+   * Ignored when `zoomViewport` is set.
+   *
+   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
+   */
+  defaultZoomViewport?: ZoomViewport;
+  /**
+   * Called when the zoom viewport changes, with both dimensions. In a controlled chart it receives
+   * each proposed viewport; applying `zoomViewport` itself does not call it.
+   *
+   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
+   */
+  onZoomViewportChange?: (viewport: Required<ZoomViewport>) => void;
+  /**
+   * How far the chart can zoom. Gestures, `useZoom`, `defaultZoomViewport` and an uncontrolled
+   * viewport obey these limits; a controlled `zoomViewport` is shown as passed. With `minZoom` above
+   * `1`, an un-zoomed chart starts at the most zoomed-out window the limits allow.
+   *
+   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
+   *
+   * @defaultValue {"minZoom":1,"maxZoom":25}
+   */
+  zoomLimits?: ZoomLimits;
+  /**
+   * Which dimensions of the zoom viewport may change. Gestures and `useZoom` leave the other
+   * dimension alone, and `zoomLimits` do not apply to it. Each gesture can be restricted further.
+   *
+   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
+   *
+   * @defaultValue xy
+   */
+  zoomAxis?: ZoomAxis;
+}
+
 export interface CartesianChartProps<DataPointType = unknown>
-  extends BaseChartProps<DataPointType>, EventThrottlingProps {
+  extends BaseChartProps<DataPointType>, EventThrottlingProps, CartesianZoomProps {
   /**
    * The gap between two bar categories, which can be a percent value or a fixed value.
    *
@@ -1847,47 +1897,6 @@ export interface CartesianChartProps<DataPointType = unknown>
    */
   stackOffset?: StackOffsetType;
   title?: string;
-  /**
-   * The controlled zoom viewport: the visible window of each axis, as fractions in `[0, 1]`. The chart
-   * shows exactly this window, and you update it from `onZoomViewportChange`. A dimension left out is
-   * shown un-zoomed. Leave the prop out to let the chart keep its own viewport.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   */
-  zoomViewport?: ZoomViewport;
-  /**
-   * The initial zoom viewport of an uncontrolled chart, applied once on mount, within `zoomLimits`.
-   * Ignored when `zoomViewport` is set.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   */
-  defaultZoomViewport?: ZoomViewport;
-  /**
-   * Called when the zoom viewport changes, with both dimensions. In a controlled chart it receives
-   * each proposed viewport; applying `zoomViewport` itself does not call it.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   */
-  onZoomViewportChange?: (viewport: Required<ZoomViewport>) => void;
-  /**
-   * How far the chart can zoom. Gestures, `useZoom`, `defaultZoomViewport` and an uncontrolled
-   * viewport obey these limits; a controlled `zoomViewport` is shown as passed. With `minZoom` above
-   * `1`, an un-zoomed chart starts at the most zoomed-out window the limits allow.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   *
-   * @defaultValue {"minZoom":1,"maxZoom":25}
-   */
-  zoomLimits?: ZoomLimits;
-  /**
-   * Which dimensions of the zoom viewport may change. Gestures and `useZoom` leave the other
-   * dimension alone, and `zoomLimits` do not apply to it. Each gesture can be restricted further.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   *
-   * @defaultValue xy
-   */
-  zoomAxis?: ZoomAxis;
 }
 
 export interface PolarChartProps<DataPointType = unknown> extends BaseChartProps<DataPointType>, EventThrottlingProps {

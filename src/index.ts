@@ -111,6 +111,7 @@ export type { ZoomGestureModifier, ZoomModifierBinding } from './chart/zoom/Zoom
 export type { AxisViewport, ZoomViewport } from './util/zoom/viewport';
 export type { ZoomLimits } from './util/zoom/zoomActions';
 export type { ZoomAxis, ZoomDimension } from './state/zoomSlice';
+export type { CartesianZoomProps } from './util/types';
 export { ReferenceLine } from './cartesian/ReferenceLine';
 export type { Props as ReferenceLineProps, ReferenceLineSegment } from './cartesian/ReferenceLine';
 export { ReferenceDot } from './cartesian/ReferenceDot';
