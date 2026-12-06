@@ -81,9 +81,10 @@ export const matchAppend = 'append' as const;
 
 /**
  * Every non-null object is a valid `Record<string, unknown>`: reading any string key gives a value of type `unknown`.
+ * `null` passes too, because `getValueByDataKey` already returns `undefined` for it.
  */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
+function isRecordOrNull(value: unknown): value is Record<string, unknown> | null {
+  return typeof value === 'object';
 }
 
 /**
@@ -108,7 +109,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  */
 export function matchByDataKey(dataKey: DataKey<Record<string, unknown>>): AnimationMatchBy<{ payload?: unknown }> {
   return (item: { payload?: unknown }): string | number | null => {
-    if (!isRecord(item.payload)) return null;
+    if (!isRecordOrNull(item.payload)) return null;
     const value = getValueByDataKey(item.payload, dataKey);
     if (value == null) return null;
     if (typeof value === 'string' || typeof value === 'number') return value;
