@@ -19,7 +19,7 @@ import { useZoomGesture } from './useZoomApi';
  * layouts need Shift to type it (`+` on a US keyboard), and must be up for a named key like
  * `ArrowLeft`.
  *
- * An action left out keeps its default, and an empty list turns it off.
+ * An action left out, or set to `undefined`, keeps its default, and an empty list turns it off.
  *
  * @experimental
  * @public
@@ -86,7 +86,13 @@ type ParsedShortcut = { key: string; modifiers: ReadonlySet<string> };
 function parseShortcut(shortcut: string): ParsedShortcut | null {
   const parts = shortcut.split('+');
   const name = parts.pop();
-  if (name == null || name === '' || parts.some(part => !MODIFIERS.has(part))) {
+  if (
+    name == null ||
+    name === '' ||
+    MODIFIERS.has(name) ||
+    /\s/.test(name) ||
+    parts.some(part => !MODIFIERS.has(part))
+  ) {
     return null;
   }
   return { key: KEY_NAMES[name] ?? name, modifiers: new Set(parts) };
@@ -112,7 +118,16 @@ function matchesShortcut(event: KeyboardEvent, shortcut: string): boolean {
 }
 
 function resolveShortcuts(shortcuts: ZoomKeyboardShortcuts | undefined): Required<ZoomKeyboardShortcuts> {
-  return { ...defaultZoomKeyboardShortcuts, ...shortcuts };
+  const defaults = defaultZoomKeyboardShortcuts;
+  return {
+    zoomIn: shortcuts?.zoomIn ?? defaults.zoomIn,
+    zoomOut: shortcuts?.zoomOut ?? defaults.zoomOut,
+    reset: shortcuts?.reset ?? defaults.reset,
+    panLeft: shortcuts?.panLeft ?? defaults.panLeft,
+    panRight: shortcuts?.panRight ?? defaults.panRight,
+    panUp: shortcuts?.panUp ?? defaults.panUp,
+    panDown: shortcuts?.panDown ?? defaults.panDown,
+  };
 }
 
 /**

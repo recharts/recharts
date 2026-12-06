@@ -39,6 +39,20 @@ describe('getKeyboardGestureKeyShortcuts', () => {
     );
   });
 
+  it('lists the configured shortcuts of every action', () => {
+    expect(
+      getKeyboardGestureKeyShortcuts('xy', {
+        zoomIn: ['i'],
+        zoomOut: ['o'],
+        reset: ['r'],
+        panLeft: ['a'],
+        panRight: ['d'],
+        panUp: ['w'],
+        panDown: ['s'],
+      }),
+    ).toBe('i o r a d w s');
+  });
+
   it('leaves out an action configured with no shortcuts', () => {
     expect(getKeyboardGestureKeyShortcuts('y', { reset: [] })).toBe('Plus = - _ Shift+ArrowUp Shift+ArrowDown');
   });
@@ -49,11 +63,20 @@ describe('getKeyboardGestureKeyShortcuts', () => {
     );
   });
 
-  it.each(['', 'Hyper+Plus', 'Alt+', '+'])('leaves out the malformed shortcut %j', shortcut => {
-    expect(getKeyboardGestureKeyShortcuts('x', { zoomIn: [shortcut, 'Alt+Plus'] })).toBe(
-      'Alt+Plus - _ 0 Shift+ArrowLeft Shift+ArrowRight',
+  it('keeps the defaults of an action configured as undefined', () => {
+    expect(getKeyboardGestureKeyShortcuts('x', { zoomIn: undefined })).toBe(
+      'Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight',
     );
   });
+
+  it.each(['', 'Hyper+Plus', 'Alt+', '+', 'Alt', 'Shift+Control', 'a b', 'Alt+ '])(
+    'leaves out the malformed shortcut %j',
+    shortcut => {
+      expect(getKeyboardGestureKeyShortcuts('x', { zoomIn: [shortcut, 'Alt+Plus'] })).toBe(
+        'Alt+Plus - _ 0 Shift+ArrowLeft Shift+ArrowRight',
+      );
+    },
+  );
 });
 
 describe('installKeyboardGesture', () => {
@@ -254,6 +277,13 @@ describe('installKeyboardGesture', () => {
 
       expect(api.reset).not.toHaveBeenCalled();
       expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('keeps the default shortcuts of an action configured as undefined', () => {
+      install({ shortcuts: { zoomIn: undefined } });
+      press('+');
+
+      expect(api.zoomBy).toHaveBeenCalled();
     });
 
     it('never matches a malformed shortcut', () => {
