@@ -277,6 +277,35 @@ describe('installPointerGesture', () => {
 
       expect(api.panBy).toHaveBeenCalledWith('x', -0.1);
     });
+
+    it.each([
+      ['pan', false],
+      ['select', true],
+    ] as const)('starts mouse %s after an unbound pen press loses its release', (_action, shiftKey) => {
+      const bindings = resolvePointerBindings(
+        {
+          pan: [{ kind: 'drag', pointerType: 'mouse' }],
+          select: [{ kind: 'drag', pointerType: 'mouse', modifiers: ['Shift'] }],
+        },
+        true,
+        true,
+        true,
+      );
+      install({ axis: 'xy', regions: ['plot'], bindings, pointerState: { lastPointer: null, dragged: false } });
+
+      down({ pointerId: 2, pointerType: 'pen', clientX: 20, clientY: 20 });
+      down({ pointerId: 1, pointerType: 'mouse', clientX: 20, clientY: 20, shiftKey });
+      move({ pointerId: 1, pointerType: 'mouse', clientX: 60, clientY: 60, shiftKey });
+      up({ pointerId: 1, pointerType: 'mouse', clientX: 60, clientY: 60, shiftKey });
+
+      if (shiftKey) {
+        expect(api.setAxisViewport).toHaveBeenCalledWith('x', { start: 0.25, end: 0.75 });
+        expect(api.panBy).not.toHaveBeenCalled();
+      } else {
+        expect(api.panBy).toHaveBeenCalledWith('x', -0.4);
+        expect(api.setAxisViewport).not.toHaveBeenCalled();
+      }
+    });
   });
 
   describe('pointerdown opt-outs', () => {
