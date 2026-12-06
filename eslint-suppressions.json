@@ -54,11 +54,6 @@
       "count": 1
     }
   },
-  "src/animation/matchBy.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "src/cartesian/Area.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
