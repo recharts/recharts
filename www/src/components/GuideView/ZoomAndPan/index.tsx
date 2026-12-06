@@ -9,7 +9,7 @@ import CustomControlsExample from './CustomControlsExample.tsx';
 import customControlsExampleSource from './CustomControlsExample.tsx?raw';
 import ConfiguredExample, { configuredExampleDefaultState } from './ConfiguredExample.tsx';
 import configuredExampleSource from './ConfiguredExample.tsx?raw';
-import configuredExampleLevers from './ConfiguredExampleLevers.tsx';
+import configuredExampleLevers, { migrateConfiguredExampleState } from './ConfiguredExampleLevers.tsx';
 
 /**
  * Guide for the experimental cartesian zoom and pan.
@@ -302,6 +302,7 @@ export function ZoomAndPanGuide() {
         sourceCode={configuredExampleSource}
         defaultControlsState={configuredExampleDefaultState}
         levers={configuredExampleLevers}
+        migrateControlsState={migrateConfiguredExampleState}
         stackBlitzTitle="Recharts zoom and pan configuration"
         defaultTool="controls"
       />

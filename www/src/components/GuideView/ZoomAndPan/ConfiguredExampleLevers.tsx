@@ -5,6 +5,23 @@ import { configuredExampleDefaultState } from './ConfiguredExample.tsx';
 
 type ConfiguredExampleProps = ZoomAndPanProps & CartesianZoomProps;
 
+export function migrateConfiguredExampleState(
+  state: ConfiguredExampleProps & { minZoom?: number; maxZoom?: number },
+): ConfiguredExampleProps {
+  if (!('minZoom' in state) && !('maxZoom' in state)) {
+    return state;
+  }
+  const { minZoom, maxZoom, ...current } = state;
+  return {
+    ...current,
+    zoomLimits: {
+      ...(typeof minZoom === 'number' ? { minZoom } : {}),
+      ...(typeof maxZoom === 'number' ? { maxZoom } : {}),
+      ...state.zoomLimits,
+    },
+  };
+}
+
 const configuredExampleLevers = [
   createSelectLever<ConfiguredExampleProps, ZoomAxis>({
     key: 'zoomAxis',
