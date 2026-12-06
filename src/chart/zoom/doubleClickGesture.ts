@@ -8,7 +8,12 @@ import {
   ZoomGestureInstaller,
 } from './ZoomGestureApi';
 import { regionDimensions } from './dragGesture';
-import { PointerGestureState, ResolvedPointerBindings, ZoomPointerClickBinding } from './pointerGesture';
+import {
+  CLICK_MOVEMENT_TOLERANCE,
+  PointerGestureState,
+  ResolvedPointerBindings,
+  ZoomPointerClickBinding,
+} from './pointerGesture';
 
 export type DoubleClickGestureConfig = {
   /** Which dimensions clicks may change. */
@@ -20,14 +25,17 @@ export type DoubleClickGestureConfig = {
 
 /**
  * A native dblclick may be a MouseEvent without pointerType. Use the preceding pointerdown only
- * when both events are trusted and their target and coordinates agree.
+ * when both events are trusted and their target and coordinates agree. WebKit can also report a
+ * touch-generated click as a mouse pointer; a matching touch press identifies it correctly.
  */
 export function clickPointerType(
   event: Pick<MouseEvent, 'target' | 'clientX' | 'clientY' | 'timeStamp' | 'isTrusted'> & { pointerType?: unknown },
   state: PointerGestureState | undefined,
 ): string | undefined {
-  if (typeof event.pointerType === 'string' && event.pointerType !== '') {
-    return event.pointerType;
+  const reportedType =
+    typeof event.pointerType === 'string' && event.pointerType !== '' ? event.pointerType : undefined;
+  if (reportedType != null && reportedType !== 'mouse') {
+    return reportedType;
   }
   const pointer = state?.lastPointer;
   if (
@@ -37,9 +45,9 @@ export function clickPointerType(
     pointer.pointerType === '' ||
     event.timeStamp < pointer.timeStamp ||
     event.timeStamp - pointer.timeStamp > 1000 ||
-    Math.hypot(event.clientX - pointer.clientX, event.clientY - pointer.clientY) > 4
+    Math.hypot(event.clientX - pointer.clientX, event.clientY - pointer.clientY) > CLICK_MOVEMENT_TOLERANCE
   ) {
-    return undefined;
+    return reportedType;
   }
   if (
     pointer.target !== event.target &&
@@ -49,9 +57,9 @@ export function clickPointerType(
       (pointer.target.contains(event.target) || event.target.contains(pointer.target))
     )
   ) {
-    return undefined;
+    return reportedType;
   }
-  return pointer.pointerType;
+  return reportedType == null || pointer.pointerType === 'touch' ? pointer.pointerType : reportedType;
 }
 
 /**

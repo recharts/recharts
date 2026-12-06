@@ -164,6 +164,65 @@ describe('installWheelGesture', () => {
       expect(api.zoomBy).toHaveBeenCalledWith('x', WHEEL_STEP, 0.5);
     });
 
+    it.each([
+      ['xScrollbar', 'x'],
+      ['yScrollbar', 'y'],
+    ] as const)('retains the %s defaults with an empty bindings object', (region, dimension) => {
+      api.pointerRegion.mockReturnValue(region);
+      install({ plainWheel: 'page', bindings: {} });
+
+      api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50 }));
+      expect(api.panBy).toHaveBeenCalledWith(dimension, 100 * WHEEL_PAN_STEP);
+      api.element.dispatchEvent(wheelEvent({ deltaY: -100, clientX: 50, clientY: 50, shiftKey: true }));
+      expect(api.zoomBy).toHaveBeenCalledWith(dimension, WHEEL_STEP, 0.5);
+    });
+
+    it('retains scrollbar zoom defaults while replacing pan bindings', () => {
+      api.pointerRegion.mockReturnValue('xScrollbar');
+      install({ plainWheel: 'zoom', bindings: { pan: [{ modifiers: ['Alt'], reverse: true }] } });
+
+      api.element.dispatchEvent(wheelEvent({ deltaY: -100, clientX: 50, clientY: 50, shiftKey: true }));
+      expect(api.zoomBy).toHaveBeenCalledWith('x', WHEEL_STEP, 0.5);
+      api.zoomBy.mockClear();
+      api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50, altKey: true }));
+      expect(api.panBy).toHaveBeenCalledWith('x', -100 * WHEEL_PAN_STEP);
+      api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50 }));
+      expect(api.zoomBy).not.toHaveBeenCalled();
+      expect(api.panBy).toHaveBeenCalledTimes(1);
+    });
+
+    it('retains scrollbar pan defaults while replacing zoom bindings', () => {
+      api.pointerRegion.mockReturnValue('yScrollbar');
+      install({ plainWheel: 'zoom', bindings: { zoom: [{ modifiers: ['Alt'], zoomInOn: 'positive' }] } });
+
+      api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50 }));
+      expect(api.panBy).toHaveBeenCalledWith('y', 100 * WHEEL_PAN_STEP);
+      api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50, altKey: true }));
+      expect(api.zoomBy).toHaveBeenCalledWith('y', WHEEL_STEP, 0.5);
+      api.element.dispatchEvent(wheelEvent({ deltaY: -100, clientX: 50, clientY: 50, shiftKey: true }));
+      expect(api.zoomBy).toHaveBeenCalledTimes(1);
+      expect(api.panBy).toHaveBeenCalledTimes(1);
+    });
+
+    it('prefers an explicit scrollbar pan over the inherited Shift zoom', () => {
+      api.pointerRegion.mockReturnValue('xScrollbar');
+      install({ bindings: { pan: [{ modifiers: ['Shift'] }] } });
+
+      api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50, shiftKey: true }));
+      expect(api.panBy).toHaveBeenCalledWith('x', 100 * WHEEL_PAN_STEP);
+      expect(api.zoomBy).not.toHaveBeenCalled();
+    });
+
+    it('disables scrollbar defaults when both action lists are empty', () => {
+      api.pointerRegion.mockReturnValue('xScrollbar');
+      install({ bindings: { zoom: [], pan: [] } });
+
+      api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50 }));
+      api.element.dispatchEvent(wheelEvent({ deltaY: -100, clientX: 50, clientY: 50, shiftKey: true }));
+      expect(api.zoomBy).not.toHaveBeenCalled();
+      expect(api.panBy).not.toHaveBeenCalled();
+    });
+
     it('does nothing outside the chart', () => {
       api.pointerRegion.mockReturnValue('outside');
       install();

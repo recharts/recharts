@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { RechartsDevtools } from '@recharts/devtools';
 import {
   CartesianGrid,
   Line,
@@ -49,6 +50,7 @@ export function GestureBindings() {
         <Line dataKey="y" isAnimationActive={false} />
         <Tooltip />
         <ZoomAndPan zoomFactor={2} wheel={wheel} keyboard={keyboard} pointer={pointer} touch={touch} />
+        <RechartsDevtools />
       </LineChart>
     </div>
   );

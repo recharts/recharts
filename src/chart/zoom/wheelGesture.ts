@@ -41,7 +41,8 @@ export type ZoomWheelPanBinding = ZoomModifierBinding & {
 
 /**
  * Wheel inputs for zoom and pan. A supplied list replaces that action's defaults; an empty list
- * disables it. Omitted actions retain their defaults, including the effect of `plainWheel`.
+ * disables it. Omitted actions retain their defaults, including the effect of `plainWheel` over the
+ * plot and axis bands.
  *
  * @experimental
  * @public
@@ -83,7 +84,7 @@ export type WheelGestureConfig = {
   zoomFactor: number;
   /** Fraction of the visible window panned per pixel of wheel delta. */
   panStep: number;
-  /** Per-action overrides of the default wheel bindings. */
+  /** Per-action overrides apply to every configured region; omitted actions retain that region's defaults. */
   bindings?: ZoomWheelBindings;
 };
 
@@ -142,21 +143,25 @@ function wheelAction(
   event: WheelEvent,
   dominant: ZoomDimension,
   bindings: ReadonlyArray<CompiledWheelBinding>,
-  customBindings: boolean,
+  customBindings: ZoomWheelBindings | undefined,
 ): WheelAction | 'conflict' | null {
-  if ((region === 'xScrollbar' || region === 'yScrollbar') && !customBindings) {
-    const dimension = region === 'xScrollbar' ? 'x' : 'y';
-    return event.shiftKey || event.ctrlKey || event.metaKey
-      ? { zoom: [dimension], zoomInOn: 'negative' }
-      : { pan: [dimension], reverse: false };
-  }
-
-  const candidates = bindings.filter(binding => matchesZoomModifiers(event, binding.modifiers));
+  const isScrollbar = region === 'xScrollbar' || region === 'yScrollbar';
+  // Scrollbars have their own defaults, but explicit bindings take precedence over them.
+  const candidates = bindings.filter(
+    binding => (!isScrollbar || binding.explicit) && matchesZoomModifiers(event, binding.modifiers),
+  );
   const selected = chooseZoomBinding(
     candidates,
     (first, second) =>
       first.zoomInOn === second.zoomInOn && first.axis === second.axis && first.reverse === second.reverse,
   );
+  if (selected == null && isScrollbar) {
+    const dimension = region === 'xScrollbar' ? 'x' : 'y';
+    if (event.shiftKey || event.ctrlKey || event.metaKey) {
+      return customBindings?.zoom == null ? { zoom: [dimension], zoomInOn: 'negative' } : null;
+    }
+    return customBindings?.pan == null ? { pan: [dimension], reverse: false } : null;
+  }
   if (selected == null || selected === 'conflict') {
     return selected;
   }
@@ -241,7 +246,7 @@ export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (ap
       lastPlainWheel = plainWheel;
       lastBindings = bindings;
     }
-    const action = wheelAction(region, event, pixels.dominant, compiledBindings, bindings != null);
+    const action = wheelAction(region, event, pixels.dominant, compiledBindings, bindings);
     if (action === 'conflict') {
       warnConflict('wheel');
       return;

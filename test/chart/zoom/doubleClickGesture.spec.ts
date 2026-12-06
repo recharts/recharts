@@ -4,6 +4,7 @@ import {
   installPointerGesture,
   PointerGestureState,
   resolvePointerBindings,
+  ResolvedPointerBindings,
 } from '../../../src/chart/zoom/pointerGesture';
 import { ZoomAxis } from '../../../src/state/zoomSlice';
 import { DEFAULT_ZOOM_FACTOR } from '../../../src/util/zoom/zoomActions';
@@ -176,6 +177,33 @@ describe('installDoubleClickGesture', () => {
     expect(clickPointerType({ ...event, target: document.createElement('div') }, pointerState)).toBeUndefined();
   });
 
+  it('recognizes WebKit touch clicks reported as mouse without overriding unrelated pointer types', () => {
+    const pointerState: PointerGestureState = {
+      lastPointer: {
+        pointerType: 'touch',
+        target: api.element,
+        clientX: 50,
+        clientY: 50,
+        timeStamp: 100,
+        trusted: true,
+      },
+      dragged: false,
+    };
+    const event = {
+      target: api.element,
+      clientX: 51,
+      clientY: 50,
+      timeStamp: 200,
+      isTrusted: true,
+      pointerType: 'mouse',
+    };
+
+    expect(clickPointerType(event, pointerState)).toBe('touch');
+    expect(clickPointerType({ ...event, isTrusted: false }, pointerState)).toBe('mouse');
+    expect(clickPointerType({ ...event, clientX: 80 }, pointerState)).toBe('mouse');
+    expect(clickPointerType({ ...event, pointerType: 'pen' }, pointerState)).toBe('pen');
+  });
+
   it('does not also zoom on the click following a drag, but accepts the next click', () => {
     const pointerState: PointerGestureState = { lastPointer: null, dragged: false };
     const bindings = resolvePointerBindings({ zoomIn: [{ kind: 'click' }] }, true, true, true);
@@ -204,6 +232,143 @@ describe('installDoubleClickGesture', () => {
     api.element.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 50, clientY: 50 }));
     expect(api.zoomBy).toHaveBeenCalled();
     uninstallPointer();
+  });
+
+  describe('clicks after a pointer press', () => {
+    let uninstallPointer: () => void;
+    const unboundDragBindings = resolvePointerBindings(
+      { pan: [], select: [], zoomIn: [{ kind: 'click' }] },
+      true,
+      true,
+      true,
+    );
+
+    const installGestures = (bindings: ResolvedPointerBindings): PointerGestureState => {
+      const pointerState: PointerGestureState = { lastPointer: null, dragged: false };
+      uninstallPointer = installPointerGesture(api, () => ({
+        axis: 'xy',
+        regions: ['plot'],
+        bindings,
+        pointerState,
+      }));
+      uninstall = installDoubleClickGesture(api, () => ({
+        axis: 'xy',
+        zoomFactor: DEFAULT_ZOOM_FACTOR,
+        bindings,
+        pointerState,
+      }));
+      return pointerState;
+    };
+
+    afterEach(() => {
+      uninstallPointer?.();
+    });
+
+    it.each([1, 4])('allows a double-click after %i pixels of movement', distance => {
+      installGestures(resolvePointerBindings(undefined, true, true, true));
+
+      api.element.dispatchEvent(pointerEvent('pointerdown', { clientX: 50, clientY: 50 }));
+      window.dispatchEvent(pointerEvent('pointermove', { clientX: 50 + distance, clientY: 50 }));
+      window.dispatchEvent(pointerEvent('pointerup', { clientX: 50 + distance, clientY: 50 }));
+      doubleClick(api.element, 50 + distance, 50);
+
+      expect(api.reset).toHaveBeenCalledWith('xy');
+    });
+
+    it('suppresses a click after an unbound drag that returns to its starting point', () => {
+      installGestures(unboundDragBindings);
+
+      api.element.dispatchEvent(pointerEvent('pointerdown', { clientX: 50, clientY: 50 }));
+      window.dispatchEvent(pointerEvent('pointermove', { clientX: 55, clientY: 50 }));
+      window.dispatchEvent(pointerEvent('pointermove', { clientX: 50, clientY: 50 }));
+      window.dispatchEvent(pointerEvent('pointerup', { clientX: 50, clientY: 50 }));
+      api.element.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 50, clientY: 50 }));
+      expect(api.zoomBy).not.toHaveBeenCalled();
+      expect(api.panBy).not.toHaveBeenCalled();
+
+      api.element.dispatchEvent(pointerEvent('pointerdown', { clientX: 50, clientY: 50 }));
+      window.dispatchEvent(pointerEvent('pointerup', { clientX: 50, clientY: 50 }));
+      api.element.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 50, clientY: 50 }));
+      expect(api.zoomBy).toHaveBeenCalled();
+    });
+
+    it('suppresses a click when only the release reports substantial movement', () => {
+      installGestures(unboundDragBindings);
+
+      api.element.dispatchEvent(pointerEvent('pointerdown', { clientX: 50, clientY: 50 }));
+      window.dispatchEvent(pointerEvent('pointerup', { clientX: 53, clientY: 54 }));
+      api.element.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 53, clientY: 54 }));
+
+      expect(api.zoomBy).not.toHaveBeenCalled();
+    });
+
+    it('ignores other pointers and stops tracking after release', () => {
+      installGestures(unboundDragBindings);
+
+      api.element.dispatchEvent(pointerEvent('pointerdown', { pointerId: 1, clientX: 50, clientY: 50 }));
+      window.dispatchEvent(pointerEvent('pointermove', { pointerId: 2, clientX: 60, clientY: 50 }));
+      window.dispatchEvent(pointerEvent('pointerup', { pointerId: 1, clientX: 50, clientY: 50 }));
+      window.dispatchEvent(pointerEvent('pointermove', { pointerId: 1, clientX: 60, clientY: 50 }));
+      api.element.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 50, clientY: 50 }));
+
+      expect(api.zoomBy).toHaveBeenCalled();
+    });
+
+    it('keeps tracking the original pointer after another pointer releases', () => {
+      installGestures(unboundDragBindings);
+
+      api.element.dispatchEvent(pointerEvent('pointerdown', { pointerId: 1, clientX: 50, clientY: 50 }));
+      window.dispatchEvent(pointerEvent('pointerup', { pointerId: 2, clientX: 50, clientY: 50 }));
+      window.dispatchEvent(pointerEvent('pointermove', { pointerId: 1, clientX: 60, clientY: 50 }));
+      window.dispatchEvent(pointerEvent('pointerup', { pointerId: 1, clientX: 60, clientY: 50 }));
+      api.element.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 60, clientY: 50 }));
+
+      expect(api.zoomBy).not.toHaveBeenCalled();
+    });
+
+    it('does not let another pointer take over an unbound press', () => {
+      installGestures(unboundDragBindings);
+
+      api.element.dispatchEvent(pointerEvent('pointerdown', { pointerId: 1, clientX: 50, clientY: 50 }));
+      api.element.dispatchEvent(pointerEvent('pointerdown', { pointerId: 2, clientX: 50, clientY: 50 }));
+      window.dispatchEvent(pointerEvent('pointermove', { pointerId: 1, clientX: 60, clientY: 50 }));
+      window.dispatchEvent(pointerEvent('pointerup', { pointerId: 1, clientX: 60, clientY: 50 }));
+      api.element.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 60, clientY: 50 }));
+
+      expect(api.zoomBy).not.toHaveBeenCalled();
+    });
+
+    it('stops tracking an unbound press when it is cancelled', () => {
+      installGestures(unboundDragBindings);
+
+      api.element.dispatchEvent(pointerEvent('pointerdown', { clientX: 50, clientY: 50 }));
+      window.dispatchEvent(pointerEvent('pointercancel', { clientX: 50, clientY: 50 }));
+      window.dispatchEvent(pointerEvent('pointermove', { clientX: 60, clientY: 50 }));
+      api.element.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 50, clientY: 50 }));
+
+      expect(api.zoomBy).toHaveBeenCalled();
+    });
+
+    it('stops tracking an unbound press when its release is lost', () => {
+      installGestures(unboundDragBindings);
+
+      api.element.dispatchEvent(pointerEvent('pointerdown', { clientX: 50, clientY: 50 }));
+      window.dispatchEvent(pointerEvent('pointermove', { clientX: 60, clientY: 50, buttons: 0 }));
+      window.dispatchEvent(pointerEvent('pointermove', { clientX: 60, clientY: 50 }));
+      api.element.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 50, clientY: 50 }));
+
+      expect(api.zoomBy).toHaveBeenCalled();
+    });
+
+    it('stops tracking an unbound press when the gesture is uninstalled', () => {
+      const pointerState = installGestures(unboundDragBindings);
+
+      api.element.dispatchEvent(pointerEvent('pointerdown', { clientX: 50, clientY: 50 }));
+      uninstallPointer();
+      window.dispatchEvent(pointerEvent('pointermove', { clientX: 60, clientY: 50 }));
+
+      expect(pointerState.dragged).toBe(false);
+    });
   });
 
   it('does not execute conflicting explicit click actions', () => {

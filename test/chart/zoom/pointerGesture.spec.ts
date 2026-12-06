@@ -552,7 +552,7 @@ describe('installPointerGesture', () => {
     });
 
     it('leaves text selection alone for a press the gesture does not take', () => {
-      install(shiftSelect);
+      install({ ...shiftSelect, pointerState: { lastPointer: null, dragged: false } });
       down({ clientX: 50, clientY: 50 });
 
       expect(selectStart().defaultPrevented).toBe(false);

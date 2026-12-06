@@ -264,9 +264,10 @@ export function ZoomAndPanGuide() {
         Pointer actions <code>pan</code> and <code>select</code> accept primary-button <code>drag</code> bindings;{' '}
         <code>zoomIn</code>, <code>zoomOut</code> and <code>reset</code> accept <code>click</code> and native{' '}
         <code>dblclick</code> bindings. Each can be restricted to <code>mouse</code> or <code>pen</code>. Pointer zoom
-        actions ignore a click after a drag. Browsers send two clicks before a double-click, so matching both runs the
-        click action twice before the double-click action. Some browsers do not report the pointer type on a
-        double-click; a type-specific binding only runs when the preceding pointer event identifies it reliably.
+        actions ignore a click if the pointer moved more than 4 CSS pixels from its press, even when no drag binding
+        matches. Browsers send two clicks before a double-click, so matching both runs the click action twice before the
+        double-click action. Some browsers do not report the pointer type on a double-click; a type-specific binding
+        only runs when the preceding pointer event identifies it reliably.
       </p>
       <p>
         Touch bindings configure <code>oneFingerDrag</code>, <code>twoFingers</code>, <code>doubleTap</code> and{' '}
