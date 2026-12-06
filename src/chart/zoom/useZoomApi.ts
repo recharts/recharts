@@ -67,6 +67,19 @@ function axisDimension(target: EventTarget | null | undefined): ZoomDimension | 
 }
 
 /**
+ * The chart's client rect and its CSS scale, measured like getRelativeCoordinate does, so that
+ * client coordinates convert to the chart's own pixels and back.
+ */
+function measureChart(element: HTMLElement): { rect: DOMRect; scaleX: number; scaleY: number } {
+  const rect = element.getBoundingClientRect();
+  return {
+    rect,
+    scaleX: element.offsetWidth > 0 ? rect.width / element.offsetWidth : 1,
+    scaleY: element.offsetHeight > 0 ? rect.height / element.offsetHeight : 1,
+  };
+}
+
+/**
  * Builds the {@link ZoomGestureApi} that every gesture talks to, or `null` until the chart wrapper
  * element is available.
  *
@@ -95,19 +108,24 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
       dispatch(setAxisViewport({ dimension, viewport }));
       return true;
     };
+    const chartPixels = (clientX: number, clientY: number) => {
+      const { rect, scaleX, scaleY } = measureChart(element);
+      return { x: (clientX - rect.left) / scaleX, y: (clientY - rect.top) / scaleY };
+    };
 
     return {
       element,
       getOffset: offset,
+      chartPixels,
       plotFractions: (clientX, clientY) => {
         const state = readState();
         const o = offset();
         if (state == null || o == null) {
           return null;
         }
-        const rect = element.getBoundingClientRect();
-        const fx = (clientX - rect.left - o.left) / o.width;
-        const fy = (clientY - rect.top - o.top) / o.height;
+        const p = chartPixels(clientX, clientY);
+        const fx = (p.x - o.left) / o.width;
+        const fy = (p.y - o.top) / o.height;
         return {
           x: clampRatio(isDimensionFlipped(state, 'x') ? 1 - fx : fx),
           y: clampRatio(isDimensionFlipped(state, 'y') ? 1 - fy : fy),
@@ -118,10 +136,10 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
         if (o == null) {
           return null;
         }
-        const rect = element.getBoundingClientRect();
+        const p = chartPixels(clientX, clientY);
         return {
-          x: Math.min(Math.max(clientX - rect.left, o.left), o.left + o.width),
-          y: Math.min(Math.max(clientY - rect.top, o.top), o.top + o.height),
+          x: Math.min(Math.max(p.x, o.left), o.left + o.width),
+          y: Math.min(Math.max(p.y, o.top), o.top + o.height),
         };
       },
       pointerRegion: (clientX, clientY, target) => {
@@ -138,9 +156,7 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
         if (o == null) {
           return 'outside';
         }
-        const rect = element.getBoundingClientRect();
-        const px = clientX - rect.left;
-        const py = clientY - rect.top;
+        const { x: px, y: py } = chartPixels(clientX, clientY);
         const plotRight = o.left + o.width;
         const plotBottom = o.top + o.height;
         if (px >= o.left && px <= plotRight && py >= o.top && py <= plotBottom) {
@@ -232,9 +248,7 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
           return;
         }
         // Apply the CSS scale of the chart, as getRelativeCoordinate divides it out of client coordinates.
-        const rect = element.getBoundingClientRect();
-        const scaleX = element.offsetWidth > 0 ? rect.width / element.offsetWidth : 1;
-        const scaleY = element.offsetHeight > 0 ? rect.height / element.offsetHeight : 1;
+        const { rect, scaleX, scaleY } = measureChart(element);
         dispatch(
           mouseMoveAction({
             clientX: rect.left + coordinate.x * scaleX,
