@@ -70,6 +70,14 @@ describe('chartDataSlice', () => {
     expect(state2.dataEndIndex).toBe(3);
   });
 
+  it('should clamp the brush end index when new data is shorter', () => {
+    const state1 = chartDataReducer(undefined, setChartData([{ v: 1 }, { v: 2 }, { v: 3 }, { v: 4 }]));
+    const state2 = chartDataReducer(state1, setDataStartEndIndexes({ startIndex: 1, endIndex: 2 }));
+    const state3 = chartDataReducer(state2, setChartData([{ v: 1 }, { v: 2 }]));
+    expect(state3.dataStartIndex).toBe(1);
+    expect(state3.dataEndIndex).toBe(1);
+  });
+
   it('should keep brush indexes inside the data', () => {
     const state1 = chartDataReducer(undefined, setChartData([{ v: 1 }, { v: 2 }, { v: 3 }]));
     const state2 = chartDataReducer(state1, setDataStartEndIndexes({ startIndex: 10, endIndex: 20 }));

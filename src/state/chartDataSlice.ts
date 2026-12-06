@@ -90,9 +90,11 @@ const chartDataSlice = createSlice({
       if (action.payload.length > 0 && wasEndOfDataSelected) {
         state.dataEndIndex = action.payload.length - 1;
       }
-      // A start index from the previous data can point outside the new data.
+      // Indexes from the previous data can point outside the new data.
       if (action.payload.length > 0) {
-        state.dataStartIndex = Math.min(Math.max(state.dataStartIndex, 0), action.payload.length - 1);
+        const lastIndex = action.payload.length - 1;
+        state.dataStartIndex = Math.min(Math.max(state.dataStartIndex, 0), lastIndex);
+        state.dataEndIndex = Math.min(Math.max(state.dataEndIndex, 0), lastIndex);
       }
     },
     setComputedData(state, action: PayloadAction<unknown | undefined>) {

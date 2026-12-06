@@ -918,6 +918,39 @@ describe('<Brush />', () => {
     });
   });
 
+  describe('uncontrolled startIndex and endIndex across data updates', () => {
+    function UncontrolledBrushWithChangingData() {
+      const [chartData, setChartData] = useState(data.slice(0, 4));
+      return (
+        <>
+          <BarChart width={400} height={100} data={chartData}>
+            <Brush dataKey="value" x={100} y={50} width={400} height={40} />
+          </BarChart>
+          <button type="button" onClick={() => setChartData([...chartData, data[4]])}>
+            change data
+          </button>
+        </>
+      );
+    }
+
+    it('should preserve a manually selected range when new chart data arrives', () => {
+      const { container } = render(<UncontrolledBrushWithChangingData />);
+      const [leftTraveller, rightTraveller] = Array.from(container.querySelectorAll('.recharts-brush-traveller'));
+      assertNotNull(leftTraveller);
+      assertNotNull(rightTraveller);
+
+      fireEvent.keyDown(leftTraveller, { key: 'ArrowRight' });
+      fireEvent.keyDown(rightTraveller, { key: 'ArrowLeft' });
+      expect(leftTraveller.getAttribute('aria-valuenow')).toBe('1');
+      expect(rightTraveller.getAttribute('aria-valuenow')).toBe('2');
+
+      fireEvent.click(screen.getByRole('button', { name: 'change data' }));
+
+      expect(leftTraveller.getAttribute('aria-valuenow')).toBe('1');
+      expect(rightTraveller.getAttribute('aria-valuenow')).toBe('2');
+    });
+  });
+
   describe('startIndex and endIndex that are outside of the data', () => {
     test('should render finite positions instead of NaN', () => {
       const { container } = render(
