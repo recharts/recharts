@@ -619,10 +619,15 @@ function SetRadialBarPayloadLegend({
   stroke,
   unthemedColors,
   fillObject,
+  hide,
   children,
 }: Pick<StringFillProps<unknown, unknown>, 'legendType' | 'fill' | 'stroke' | 'children'> & {
   unthemedColors: UnthemedColors | undefined;
   fillObject: RechartsFill | undefined;
+  /**
+   * A hidden RadialBar keeps its legend entries, marked as inactive.
+   */
+  hide: boolean;
 }) {
   const cells = React.useMemo(() => findAllByType(children, Cell), [children]);
   const legendPayload = useAppSelector(state => selectRadialBarLegendPayload(state, legendType));
@@ -632,11 +637,12 @@ function SetRadialBarPayloadLegend({
         const payload = { ...entry.payload, ...cells[index]?.props };
         return {
           ...entry,
+          inactive: hide,
           color: getEntryColor(payload, fill, stroke, unthemedColors),
           fill: getEntryFillObject(payload, fillObject),
         };
       }) ?? noLegendPayload,
-    [legendPayload, cells, fill, stroke, unthemedColors, fillObject],
+    [legendPayload, cells, fill, stroke, unthemedColors, fillObject, hide],
   );
   return <SetPolarLegendPayload legendPayload={coloredLegendPayload} />;
 }
@@ -1097,6 +1103,7 @@ export function RadialBar<DataPointType = any, DataValueType = any>(
             stroke={themedProps.stroke}
             unthemedColors={unthemedColors}
             fillObject={effectiveFillObject}
+            hide={props.hide ?? defaultRadialBarProps.hide}
           >
             {props.children}
           </SetRadialBarPayloadLegend>
