@@ -737,16 +737,21 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
       };
     }
 
+    if (
+      !prevScale ||
+      prevState.isSlideMoving ||
+      prevState.isTravellerMoving ||
+      prevState.isTravellerFocused ||
+      prevState.isTextActive
+    ) {
+      // Leave index changes pending until the user finishes interacting with the handles.
+      return null;
+    }
+
     const indicesChanged = startIndex !== prevState.prevStartIndex || endIndex !== prevState.prevEndIndex;
     const update: Partial<State> = indicesChanged ? { prevStartIndex: startIndex, prevEndIndex: endIndex } : {};
 
-    if (
-      indicesChanged &&
-      prevScale &&
-      prevState.scaleValues &&
-      !prevState.isSlideMoving &&
-      !prevState.isTravellerMoving
-    ) {
+    if (indicesChanged && prevState.scaleValues) {
       // A synced chart can update the Redux range without controlling this Brush's props.
       const currentRange = getIndex({
         startX: prevState.startX,
@@ -762,33 +767,19 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
     }
 
     if (
-      prevScale &&
-      !prevState.isSlideMoving &&
-      !prevState.isTravellerMoving &&
-      !prevState.isTravellerFocused &&
-      !prevState.isTextActive
+      startIndexControlledFromProps != null &&
+      prevState.prevStartIndexControlledFromProps !== startIndexControlledFromProps
     ) {
-      /*
-       * If the startIndex or endIndex are controlled from the outside,
-       * we need to keep the startX and end up to date.
-       * Also we do not want to do that while user is interacting in the brush,
-       * because this will trigger re-render and interrupt the drag&drop.
-       */
-      if (
-        startIndexControlledFromProps != null &&
-        prevState.prevStartIndexControlledFromProps !== startIndexControlledFromProps
-      ) {
-        update.startX = prevScale(startIndexControlledFromProps);
-        update.prevStartIndexControlledFromProps = startIndexControlledFromProps;
-      }
+      update.startX = prevScale(startIndexControlledFromProps);
+      update.prevStartIndexControlledFromProps = startIndexControlledFromProps;
+    }
 
-      if (
-        endIndexControlledFromProps != null &&
-        prevState.prevEndIndexControlledFromProps !== endIndexControlledFromProps
-      ) {
-        update.endX = prevScale(endIndexControlledFromProps);
-        update.prevEndIndexControlledFromProps = endIndexControlledFromProps;
-      }
+    if (
+      endIndexControlledFromProps != null &&
+      prevState.prevEndIndexControlledFromProps !== endIndexControlledFromProps
+    ) {
+      update.endX = prevScale(endIndexControlledFromProps);
+      update.prevEndIndexControlledFromProps = endIndexControlledFromProps;
     }
 
     return Object.keys(update).length > 0 ? update : null;

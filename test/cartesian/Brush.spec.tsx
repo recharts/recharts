@@ -397,6 +397,7 @@ describe('<Brush />', () => {
   });
 
   test('a synchronized brush follows the other brush handle while idle', () => {
+    const onTargetChange = vi.fn();
     function SynchronizedCharts() {
       return (
         <>
@@ -409,14 +410,14 @@ describe('<Brush />', () => {
           <div data-testid="target-chart">
             <LineChart width={400} height={100} data={data} syncId="brush-handles">
               <Line dataKey="value" isAnimationActive={false} />
-              <Brush dataKey="name" />
+              <Brush dataKey="name" onChange={onTargetChange} />
             </LineChart>
           </div>
         </>
       );
     }
 
-    render(<SynchronizedCharts />);
+    const { rerender } = render(<SynchronizedCharts />);
     const source = screen.getByTestId('source-chart').querySelector('.recharts-brush-traveller');
     const target = screen.getByTestId('target-chart').querySelector('.recharts-brush-traveller');
     assertNotNull(source);
@@ -439,6 +440,52 @@ describe('<Brush />', () => {
 
     fireEvent.mouseUp(window);
     expect(sourceHandle.getAttribute('x')).toBe('205');
+
+    const syncedX = targetHandle.getAttribute('x');
+    rerender(<SynchronizedCharts />);
+    expect(sourceHandle.getAttribute('x')).toBe('205');
+    expect(targetHandle.getAttribute('x')).toBe(syncedX);
+    expect(onTargetChange).not.toHaveBeenCalled();
+  });
+
+  test.each(['focus', 'hover'] as const)('defers controlled handle position updates until %s ends', interaction => {
+    const onChange = vi.fn();
+    const chart = (startIndex: number, endIndex: number) => (
+      <LineChart width={400} height={100} data={data}>
+        <Line dataKey="value" isAnimationActive={false} />
+        <Brush dataKey="name" startIndex={startIndex} endIndex={endIndex} onChange={onChange} />
+      </LineChart>
+    );
+    const { container, rerender } = render(chart(0, 13));
+    const [start, end] = container.querySelectorAll('.recharts-brush-traveller');
+    assertNotNull(start);
+    assertNotNull(end);
+    const startHandle = start.querySelector('rect');
+    const endHandle = end.querySelector('rect');
+    assertNotNull(startHandle);
+    assertNotNull(endHandle);
+    const previousStartX = startHandle.getAttribute('x');
+    const previousEndX = endHandle.getAttribute('x');
+
+    if (interaction === 'focus') {
+      fireEvent.focus(start);
+    } else {
+      fireEvent.mouseEnter(start);
+    }
+
+    rerender(chart(2, 9));
+    expect(startHandle.getAttribute('x')).toBe(previousStartX);
+    expect(endHandle.getAttribute('x')).toBe(previousEndX);
+
+    if (interaction === 'focus') {
+      fireEvent.blur(start);
+    } else {
+      fireEvent.mouseLeave(start);
+    }
+
+    expect(Number(startHandle.getAttribute('x'))).toBeGreaterThan(Number(previousStartX));
+    expect(Number(endHandle.getAttribute('x'))).toBeLessThan(Number(previousEndX));
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   describe('Brush a11y features', () => {
