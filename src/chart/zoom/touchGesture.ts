@@ -1,6 +1,14 @@
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
-import { isInteractiveZoomTarget, ZoomGestureInstaller } from './ZoomGestureApi';
+import {
+  chooseZoomBinding,
+  createZoomConflictWarner,
+  isInteractiveZoomTarget,
+  matchesZoomModifiers,
+  ZoomGestureInstaller,
+  ZoomModifierBinding,
+} from './ZoomGestureApi';
 import { ZoomViewport } from '../../util/zoom/viewport';
+import { DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
 import {
   commitSelection,
   DragRegion,
@@ -19,6 +27,76 @@ const DOUBLE_TAP_MOVE_TOLERANCE = 8;
 const DRAG_ZOOM_SENSITIVITY = 0.01;
 /** Movement (px) before a one-finger plot touch becomes a pan instead of a tap/tooltip update. */
 const SINGLE_TOUCH_PAN_TOLERANCE = 4;
+
+/**
+ * Actions for the scale and translation of a two-finger touch. An omitted part does nothing.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomTouchTwoFingerBinding = ZoomModifierBinding & {
+  scale?: 'zoom' | 'none';
+  translate?: 'pan' | 'none';
+};
+
+/**
+ * A one-finger drag that pans. Omit `region` to allow it on the plot and axis bands.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomTouchOneFingerBinding = ZoomModifierBinding & {
+  action: 'pan';
+  region?: 'plot' | 'axis';
+};
+
+/**
+ * A double-tap action on the plot.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomTouchDoubleTapBinding = ZoomModifierBinding & {
+  action: 'reset' | 'zoomIn' | 'zoomOut';
+};
+
+/**
+ * An action for dragging after a double-tap on the plot.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomTouchDoubleTapDragBinding = ZoomModifierBinding & {
+  action: 'zoom' | 'pan' | 'select';
+};
+
+/**
+ * Touch inputs and their actions. A supplied list replaces that input's defaults; an empty list
+ * disables it. Omitted inputs retain their defaults. Touch events do not reliably expose AltGraph
+ * separately from Control and Alt, so other modifiers are more portable for touch bindings.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomTouchBindings = {
+  twoFingers?: ReadonlyArray<ZoomTouchTwoFingerBinding>;
+  oneFingerDrag?: ReadonlyArray<ZoomTouchOneFingerBinding>;
+  doubleTap?: ReadonlyArray<ZoomTouchDoubleTapBinding>;
+  doubleTapDrag?: ReadonlyArray<ZoomTouchDoubleTapDragBinding>;
+};
+
+/**
+ * Default touch bindings for {@link ZoomAndPan}, with its default boolean and touch props.
+ *
+ * @experimental
+ * @public
+ */
+export const defaultZoomTouchBindings = {
+  twoFingers: [{ scale: 'zoom', translate: 'pan' }],
+  oneFingerDrag: [{ action: 'pan', region: 'axis' }],
+  doubleTap: [{ action: 'reset' }],
+  doubleTapDrag: [{ action: 'zoom' }],
+} as const satisfies ZoomTouchBindings;
 
 export type TouchGestureConfig = {
   /** Which dimensions the touch gestures may change. */
@@ -44,6 +122,10 @@ export type TouchGestureConfig = {
   onSelect?: (selection: ZoomViewport) => void;
   /** Finger spread (px) before a pinch starts zooming, so small two-finger moves stay a pure pan. */
   pinchThreshold: number;
+  /** Per-input overrides of the default touch bindings. */
+  bindings?: ZoomTouchBindings;
+  /** Zoom factor for a double-tap mapped to zoom in or out. */
+  zoomFactor?: number;
 };
 
 type Pt = { clientX: number; clientY: number };
@@ -61,6 +143,49 @@ function isTouchEvent(event: Event): event is TouchEvent {
   return 'touches' in event;
 }
 
+function touchBinding<Binding extends ZoomModifierBinding>(
+  event: TouchEvent,
+  bindings: ReadonlyArray<Binding>,
+  sameAction: (first: Binding, second: Binding) => boolean,
+  input: string,
+  warnConflict: (input: string) => void,
+): Binding | null {
+  const candidates = bindings
+    .filter(binding => matchesZoomModifiers(event, binding.modifiers))
+    .map(binding => ({ action: input, binding, explicit: true }));
+  const selected = chooseZoomBinding(candidates, sameAction);
+  if (selected === 'conflict') {
+    warnConflict(input);
+    return null;
+  }
+  return selected?.binding ?? null;
+}
+
+function twoFingerBinding(
+  event: TouchEvent,
+  bindings: ReadonlyArray<ZoomTouchTwoFingerBinding>,
+  warnConflict: (input: string) => void,
+): ZoomTouchTwoFingerBinding | null {
+  let matched = false;
+  let scale: ZoomTouchTwoFingerBinding['scale'], translate: ZoomTouchTwoFingerBinding['translate'];
+  for (const binding of bindings) {
+    if (!matchesZoomModifiers(event, binding.modifiers)) {
+      continue;
+    }
+    matched = true;
+    if (
+      (scale != null && binding.scale != null && scale !== binding.scale) ||
+      (translate != null && binding.translate != null && translate !== binding.translate)
+    ) {
+      warnConflict('two-finger touch');
+      return null;
+    }
+    scale = binding.scale ?? scale;
+    translate = binding.translate ?? translate;
+  }
+  return matched ? { scale, translate } : null;
+}
+
 /**
  * Touch zoom and pan, using `event.touches` as the single source of truth (so a missed touchend can
  * never leave a phantom finger stuck):
@@ -74,6 +199,7 @@ function isTouchEvent(event: Event): event is TouchEvent {
  */
 export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (api, getConfig) => {
   let mode: 'none' | 'axisPan' | 'plotTap' | 'plotPan' | 'pinch' | 'doubleTapPending' | 'doubleTapDrag' = 'none';
+  const warnConflict = createZoomConflictWarner();
   // one-finger axis / plot pan
   let panDimensions: ReadonlyArray<ZoomDimension> = [];
   let lastPan: Pt | null = null;
@@ -86,12 +212,16 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
   let anchorPixels: { x: number; y: number } | null = null;
   let lastDragClient: Pt | null = null;
   let lastDragY = 0;
+  let doubleTapAction: ZoomTouchDoubleTapBinding['action'] | null = null;
+  let doubleTapDragAction: ZoomTouchDoubleTapDragBinding['action'] | null = null;
   // pinch
   let pinchDimensions: ReadonlyArray<ZoomDimension> = [];
   let initialDistance = 0;
   let zoomDistance = 0;
   let zooming = false;
   let lastMid: Pt | null = null;
+  let pinchScale: 'zoom' | 'none' = 'none';
+  let pinchTranslate: 'pan' | 'none' = 'none';
   // Elements a touch started on, also listened to directly: see `trackTarget`.
   let targetListeners: AbortController | null = null;
   const trackedTargets = new Set<EventTarget>();
@@ -114,11 +244,15 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     anchor = null;
     anchorPixels = null;
     lastDragClient = null;
+    doubleTapAction = null;
+    doubleTapDragAction = null;
     pinchDimensions = [];
     lastMid = null;
     zooming = false;
     initialDistance = 0;
     zoomDistance = 0;
+    pinchScale = 'none';
+    pinchTranslate = 'none';
     api.setSelection(null);
   };
 
@@ -144,9 +278,18 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
   };
 
   const startPinch = (event: TouchEvent, a: Pt, b: Pt): void => {
+    const config = getConfig();
+    const binding = twoFingerBinding(
+      event,
+      config.bindings?.twoFingers ?? defaultZoomTouchBindings.twoFingers,
+      warnConflict,
+    );
+    if (binding == null || ((binding.scale ?? 'none') === 'none' && (binding.translate ?? 'none') === 'none')) {
+      return;
+    }
     const m = midpoint(a, b);
     const region = regionAt(m.clientX, m.clientY, event.target);
-    const dimensions = region == null ? [] : regionDimensions(region, getConfig().axis);
+    const dimensions = region == null ? [] : regionDimensions(region, config.axis);
     if (dimensions.length === 0) {
       return;
     }
@@ -160,6 +303,8 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     zoomDistance = initialDistance;
     zooming = false;
     lastMid = m;
+    pinchScale = binding.scale ?? 'none';
+    pinchTranslate = binding.translate ?? 'none';
   };
 
   /** Restarts the pinch from the current pair, so a change of fingers neither zooms nor pans by itself. */
@@ -201,7 +346,23 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     if (region == null) {
       return;
     }
+    const defaultOneFinger: ReadonlyArray<ZoomTouchOneFingerBinding> =
+      config.singleFingerDrag === 'pan'
+        ? [...defaultZoomTouchBindings.oneFingerDrag, { action: 'pan', region: 'plot' }]
+        : defaultZoomTouchBindings.oneFingerDrag;
+    const oneFinger = touchBinding(
+      event,
+      (config.bindings?.oneFingerDrag ?? defaultOneFinger).filter(
+        binding => binding.region == null || (binding.region === 'plot' ? region === 'plot' : region !== 'plot'),
+      ),
+      () => true,
+      'one-finger drag',
+      warnConflict,
+    );
     if (region !== 'plot') {
+      if (oneFinger == null) {
+        return;
+      }
       panDimensions = regionDimensions(region, config.axis);
       if (panDimensions.length > 0) {
         mode = 'axisPan';
@@ -216,8 +377,25 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     // On the plot a single finger stays with the tooltip/cursor, or pans when requested. In both
     // modes a plain tap is left alone so it can update the tooltip/cursor at that position.
     tapStart = position;
+    const defaultDoubleTap = config.doubleTap === 'reset' ? defaultZoomTouchBindings.doubleTap : [];
+    const defaultDoubleTapDrag: ReadonlyArray<ZoomTouchDoubleTapDragBinding> =
+      config.doubleTapDrag === 'none' ? [] : [{ action: config.doubleTapDrag }];
+    const tap = touchBinding(
+      event,
+      config.bindings?.doubleTap ?? defaultDoubleTap,
+      (first, second) => first.action === second.action,
+      'double-tap',
+      warnConflict,
+    );
+    const tapDrag = touchBinding(
+      event,
+      config.bindings?.doubleTapDrag ?? defaultDoubleTapDrag,
+      (first, second) => first.action === second.action,
+      'double-tap drag',
+      warnConflict,
+    );
     const isDoubleTap =
-      (config.doubleTap !== 'none' || config.doubleTapDrag !== 'none') &&
+      (tap != null || tapDrag != null) &&
       candidate != null &&
       Date.now() - candidate.endedAt <= DOUBLE_TAP_MS &&
       distance(candidate.position, position) <= DOUBLE_TAP_MAX_DISTANCE;
@@ -228,12 +406,14 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
       doubleTapStart = position;
       lastDragClient = position;
       lastDragY = a.clientY;
+      doubleTapAction = tap?.action ?? null;
+      doubleTapDragAction = tapDrag?.action ?? null;
       if (event.cancelable) {
         event.preventDefault();
       }
       return;
     }
-    if (config.singleFingerDrag === 'pan') {
+    if (oneFinger != null) {
       panDimensions = regionDimensions('plot', config.axis);
       mode = 'plotPan';
       lastPan = position;
@@ -250,7 +430,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     const d = distance(a, b);
     const m = midpoint(a, b);
     const { pinchThreshold } = getConfig();
-    if (!zooming && Math.abs(d - initialDistance) > pinchThreshold) {
+    if (pinchScale === 'zoom' && !zooming && Math.abs(d - initialDistance) > pinchThreshold) {
       zooming = true;
       // Start zooming from the edge of the dead zone so there is no jump when it engages.
       zoomDistance = initialDistance + Math.sign(d - initialDistance) * pinchThreshold;
@@ -263,12 +443,11 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
       }
       zoomDistance = d;
     }
-    if (lastMid != null) {
+    if (pinchTranslate === 'pan' && lastMid != null) {
       panWithDrag(api, pinchDimensions, lastMid, m);
-      /*
-       * A pinch points at no data, so it shows no tooltip: keep a tooltip that was already active on
-       * its data point as the view moves, rather than refreshing it where the fingers are.
-       */
+    }
+    if (zooming || (pinchTranslate === 'pan' && lastMid != null)) {
+      // Keep an active tooltip on its data point rather than moving it to the fingers.
       api.refreshPointer();
     }
     lastMid = m;
@@ -282,8 +461,8 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     ) {
       return;
     }
-    const { doubleTapDrag } = getConfig();
-    if (doubleTapDrag === 'none') {
+    const action = doubleTapDragAction;
+    if (action == null) {
       // Abandon the gesture, so the move neither zooms nor counts as a double-tap when the finger lifts.
       mode = 'none';
       return;
@@ -292,12 +471,20 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     if (event.cancelable) {
       event.preventDefault();
     }
+    const previous = lastDragClient;
     lastDragClient = { clientX: t.clientX, clientY: t.clientY };
-    if (doubleTapDrag === 'select') {
+    if (action === 'select') {
       const pixels = api.plotPixels(t.clientX, t.clientY);
       api.setSelection(
         pixels == null || anchorPixels == null ? null : getSelectionRect(api, plotDimensions(), anchorPixels, pixels),
       );
+      return;
+    }
+    if (action === 'pan') {
+      if (previous != null) {
+        panWithDrag(api, plotDimensions(), previous, t);
+        api.refreshPointer();
+      }
       return;
     }
     const dy = t.clientY - lastDragY;
@@ -361,12 +548,19 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
       fingersLeft === 0 && tapStart != null && (mode === 'plotTap' || (mode === 'plotPan' && !plotPanEngaged))
         ? tapStart
         : null;
-    if (mode === 'doubleTapDrag' && lastDragClient != null && getConfig().doubleTapDrag === 'select') {
+    if (mode === 'doubleTapDrag' && lastDragClient != null && doubleTapDragAction === 'select') {
       commitDoubleTapSelection(lastDragClient);
     }
-    if (mode === 'doubleTapPending' && getConfig().doubleTap === 'reset') {
+    if (mode === 'doubleTapPending' && doubleTapAction != null) {
       // Released without dragging: a plain double-tap.
-      api.reset(getConfig().axis);
+      if (doubleTapAction === 'reset') {
+        api.reset(getConfig().axis);
+      } else if (anchor != null) {
+        const zoomFactor = getConfig().zoomFactor ?? DEFAULT_ZOOM_FACTOR;
+        const factor = doubleTapAction === 'zoomIn' ? zoomFactor : 1 / zoomFactor;
+        const focus = anchor;
+        plotDimensions().forEach(dimension => api.zoomBy(dimension, factor, focus[dimension]));
+      }
       if (doubleTapStart != null) {
         api.refreshPointer(doubleTapStart.clientX, doubleTapStart.clientY);
       }

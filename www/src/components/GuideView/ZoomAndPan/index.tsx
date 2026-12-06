@@ -92,7 +92,7 @@ export function ZoomAndPanGuide() {
             <td>Drag the plot</td>
             <td>Pans.</td>
             <td>
-              <code>pan</code>
+              <code>pan</code>, <code>pointer</code>
             </td>
           </tr>
           <tr>
@@ -101,7 +101,8 @@ export function ZoomAndPanGuide() {
               Draws a rectangle and zooms into it. With <code>pan</code> off, a plain drag does this.
             </td>
             <td>
-              <code>dragToZoom</code>, <code>selectionClassName</code>, <code>selectionStyle</code>
+              <code>dragToZoom</code>, <code>pointer</code>, <code>selectionClassName</code>,{' '}
+              <code>selectionStyle</code>
             </td>
           </tr>
           <tr>
@@ -115,7 +116,7 @@ export function ZoomAndPanGuide() {
             <td>Double-click, double-tap</td>
             <td>Resets the view.</td>
             <td>
-              <code>doubleClickReset</code>
+              <code>doubleClickReset</code>, <code>pointer</code>, <code>touch</code>
             </td>
           </tr>
           <tr>
@@ -182,16 +183,99 @@ export function ZoomAndPanGuide() {
         <code>Cmd</code> works too.
       </p>
       <p>
-        With <code>Ctrl</code> or <code>Cmd</code> held, and for a pinch, the page neither scrolls nor zooms while the
-        pointer is over the plot or, with <code>axisInteractions</code>, an axis, also when the chart is at a zoom
-        limit. Without those keys, the page scrolls where the viewport cannot change, for example when panning past an
-        edge. A continuous scroll that reaches such a limit stays with the chart, so the page does not jump; scroll
-        again after a short pause to move the page.
+        With a matching <code>Ctrl</code> or <code>Cmd</code> binding, including the default trackpad pinch binding, the
+        page neither scrolls nor zooms while the pointer is over the plot or, with <code>axisInteractions</code>, an
+        axis, also when the chart is at a zoom limit. Without those keys, the page scrolls where the viewport cannot
+        change, for example when panning past an edge. A continuous scroll that reaches such a limit stays with the
+        chart, so the page does not jump; scroll again after a short pause to move the page.
       </p>
       <p>
         The zoom is proportional to the size of the scroll. <code>zoomFactor</code> is the factor of one notch of a
         typical mouse wheel, and no single event zooms by more. A trackpad sends many small events which add up. Some
         systems also report a small delta for a slowly turned mouse wheel, which then zooms less.
+      </p>
+
+      <h2>Remapping inputs</h2>
+      <p>
+        The <code>wheel</code>, <code>keyboard</code>, <code>pointer</code> and <code>touch</code> props accept binding
+        objects as well as booleans. Each supplied list replaces the defaults for that action or touch input; an empty
+        list disables it, and an omitted list keeps its defaults. The default lists are exported so you can add to them:
+      </p>
+      <pre>{`import {
+  ZoomAndPan,
+  defaultZoomWheelBindings,
+  defaultZoomKeyboardBindings,
+  defaultZoomPointerBindings,
+} from 'recharts';
+
+<ZoomAndPan
+  wheel={{
+    zoom: [
+      ...defaultZoomWheelBindings.zoom,
+      { zoomInOn: 'positive' }, // opt in to plain-wheel zoom in this direction
+    ],
+  }}
+  keyboard={{
+    zoomIn: [
+      ...defaultZoomKeyboardBindings.zoomIn,
+      { key: 'z', modifiers: ['Alt'], ariaKey: 'z' },
+    ],
+  }}
+  pointer={{
+    pan: [
+      ...defaultZoomPointerBindings.pan,
+      { kind: 'drag', pointerType: 'pen', modifiers: ['Alt'] },
+    ],
+  }}
+  touch={{
+    twoFingers: [{ scale: 'zoom' }], // pinch without panning
+    doubleTap: [{ action: 'zoomIn' }],
+    doubleTapDrag: [{ action: 'select' }],
+  }}
+/>`}</pre>
+      <p>
+        Modifiers are <code>Shift</code>, <code>Control</code>, <code>Alt</code>, <code>Meta</code> and{' '}
+        <code>AltGraph</code>. They match exactly, in any order: leaving them out means no modifiers. When an event
+        reports AltGraph, the Control and Alt flags some browsers generate for it are treated as part of AltGraph. Touch
+        events do not reliably expose AltGraph separately, so other modifiers are more portable for touch bindings. A
+        binding you supply takes precedence over an inherited default for the same input. Conflicting explicit bindings
+        within one <code>ZoomAndPan</code> do nothing and warn in development; avoid mounting multiple instances with
+        overlapping gestures, since conflicts between instances are not arbitrated.
+      </p>
+      <p>
+        Wheel bindings have <code>zoom</code> and <code>pan</code> lists. Zoom bindings use{' '}
+        <code>zoomInOn: &apos;negative&apos; | &apos;positive&apos;</code>, the sign of the normalized browser delta.
+        Pan bindings can choose <code>axis: &apos;x&apos; | &apos;y&apos; | &apos;xy&apos; | &apos;auto&apos;</code> and{' '}
+        <code>reverse</code>; on an axis band the gesture acts only on that axis. Reversing Ctrl + wheel also reverses
+        trackpad pinch, because browsers report them as the same input.
+      </p>
+      <p>
+        Keyboard actions are <code>zoomIn</code>, <code>zoomOut</code>, <code>reset</code>, <code>panLeft</code>,{' '}
+        <code>panRight</code>, <code>panUp</code> and <code>panDown</code>. Bindings match <code>event.key</code>,
+        including case. The chart advertises effective bindings with <code>aria-keyshortcuts</code>. For printable keys
+        with Shift, Alt or AltGraph, provide the physical non-modifier key as <code>ariaKey</code> when you know it; for
+        example, on a US layout <code>{`{ key: '+', modifiers: ['Shift'], ariaKey: '=' }`}</code> advertises{' '}
+        <code>Shift+=</code>. If it is unknown, omit <code>ariaKey</code> or set it to <code>null</code> and the
+        shortcut will not be advertised rather than guessed. An explicit plain-arrow binding takes precedence over
+        tooltip keyboard navigation. Avoid browser or assistive-technology shortcuts, and provide accessible controls
+        for zoom and pan.
+      </p>
+      <p>
+        Pointer actions <code>pan</code> and <code>select</code> accept primary-button <code>drag</code> bindings;{' '}
+        <code>zoomIn</code>, <code>zoomOut</code> and <code>reset</code> accept <code>click</code> and native{' '}
+        <code>dblclick</code> bindings. Each can be restricted to <code>mouse</code> or <code>pen</code>. Pointer zoom
+        actions ignore a click after a drag. Browsers send two clicks before a double-click, so matching both runs the
+        click action twice before the double-click action. Some browsers do not report the pointer type on a
+        double-click; a type-specific binding only runs when the preceding pointer event identifies it reliably.
+      </p>
+      <p>
+        Touch bindings configure <code>oneFingerDrag</code>, <code>twoFingers</code>, <code>doubleTap</code> and{' '}
+        <code>doubleTapDrag</code>. Scale and translation can be enabled separately for two fingers, but handling either
+        claims the whole touch gesture from page scrolling. A one-finger pan can be limited to the plot or axis bands.
+        Double-tap can <code>reset</code>, <code>zoomIn</code> or <code>zoomOut</code>; double-tap-drag can{' '}
+        <code>zoom</code>, <code>pan</code> or <code>select</code>. These bindings replace the corresponding defaults
+        from <code>touchDrag</code>, <code>doubleClickReset</code> or <code>touchDoubleTapDrag</code>; tooltip input is
+        configured separately.
       </p>
 
       <h2>Configuration</h2>

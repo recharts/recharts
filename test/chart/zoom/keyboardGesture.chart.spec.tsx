@@ -98,6 +98,20 @@ describe('keyboard gesture in a chart', () => {
     expectTooltipPayload(container, 'C', ['value : 30']);
   });
 
+  it('lets an explicitly bound plain arrow pan instead of advancing the tooltip', () => {
+    const { container, surface, zoom } = renderChart({
+      gestureConfig: { ...config, bindings: { panRight: [{ key: 'ArrowRight' }] } },
+    });
+    act(() => surface.focus());
+    fireEvent.keyDown(surface, { key: '+' });
+    fireEvent.keyDown(surface, { key: 'ArrowRight' });
+
+    expect(zoom()?.x).toEqual({ start: 0.5, end: 1 });
+    expectTooltipPayload(container, 'C', ['value : 30']);
+    expect(surface).toHaveAttribute('aria-keyshortcuts', expect.stringContaining('ArrowRight'));
+    expect(surface.getAttribute('aria-keyshortcuts')).not.toContain('Shift+ArrowRight');
+  });
+
   describe('aria-keyshortcuts', () => {
     it('lists exactly the installed gesture shortcuts for axis x', () => {
       const { surface } = renderChart({ gestureConfig: { ...config, axis: 'x' } });

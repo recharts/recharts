@@ -5,13 +5,21 @@ import { Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
 import { useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
-import { installPointerGesture, PointerGestureConfig } from '../../../src/chart/zoom/pointerGesture';
+import {
+  installPointerGesture,
+  PointerGestureConfig,
+  resolvePointerBindings,
+} from '../../../src/chart/zoom/pointerGesture';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { pointerEvent } from './zoomGestureTestHelpers';
 
 const data = Array.from({ length: 10 }, (_, i) => ({ name: `#${i}`, value: i * 10 }));
 
-const pan: PointerGestureConfig = { axis: 'x', regions: ['plot'], action: 'pan', modifier: 'none' };
+const pan: PointerGestureConfig = {
+  axis: 'x',
+  regions: ['plot'],
+  bindings: resolvePointerBindings({ select: [] }, true, true, false),
+};
 
 function PointerGesture({ onState }: { onState: (read: () => RechartsRootState | undefined) => void }): null {
   useZoomGesture(installPointerGesture, pan);

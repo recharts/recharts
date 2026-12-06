@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { installWheelGesture, WheelGestureConfig } from '../../../src/chart/zoom/wheelGesture';
+import {
+  defaultZoomWheelBindings,
+  installWheelGesture,
+  WheelGestureConfig,
+} from '../../../src/chart/zoom/wheelGesture';
 import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi, wheelEvent } from './zoomGestureTestHelpers';
 
 const WHEEL_STEP = 1.15;
@@ -439,6 +443,84 @@ describe('installWheelGesture', () => {
         expect(scroll().defaultPrevented).toBe(false);
         expect(api.zoomBy).not.toHaveBeenCalled();
         expect(api.panBy).not.toHaveBeenCalled();
+      });
+
+      describe('custom bindings', () => {
+        it('reverses plain wheel zoom without reversing Ctrl + wheel or pinch', () => {
+          install({
+            plainWheel: 'page',
+            bindings: { zoom: [{ zoomInOn: 'positive' }, ...defaultZoomWheelBindings.zoom] },
+          });
+          api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50 }));
+          expect(api.zoomBy).toHaveBeenLastCalledWith('y', WHEEL_STEP, 0.5);
+
+          api.zoomBy.mockClear();
+          api.element.dispatchEvent(wheelEvent({ deltaY: -100, clientX: 50, clientY: 50, ctrlKey: true }));
+          expect(api.zoomBy).toHaveBeenLastCalledWith('y', WHEEL_STEP, 0.5);
+        });
+
+        it('matches modifiers exactly and pans with a configurable axis and direction', () => {
+          install({
+            plainWheel: 'page',
+            bindings: { pan: [{ modifiers: ['Alt'], axis: 'auto', reverse: true }] },
+          });
+          const plain = wheelEvent({ deltaX: 100, clientX: 50, clientY: 50 });
+          const extraModifier = wheelEvent({ deltaX: 100, clientX: 50, clientY: 50, altKey: true, shiftKey: true });
+          const matched = wheelEvent({ deltaX: 100, clientX: 50, clientY: 50, altKey: true });
+          api.element.dispatchEvent(plain);
+          api.element.dispatchEvent(extraModifier);
+          api.element.dispatchEvent(matched);
+
+          expect(plain.defaultPrevented).toBe(false);
+          expect(extraModifier.defaultPrevented).toBe(false);
+          expect(matched.defaultPrevented).toBe(true);
+          expect(api.panBy).toHaveBeenCalledTimes(1);
+          expect(api.panBy).toHaveBeenCalledWith('x', -100 * WHEEL_PAN_STEP);
+        });
+
+        it('lets an explicit binding override a conflicting default', () => {
+          install({ plainWheel: 'page', bindings: { zoom: [{ modifiers: ['Shift'] }] } });
+          api.element.dispatchEvent(wheelEvent({ deltaY: -100, clientX: 50, clientY: 50, shiftKey: true }));
+
+          expect(api.zoomBy).toHaveBeenCalledWith('x', WHEEL_STEP, 0.5);
+          expect(api.panBy).not.toHaveBeenCalled();
+        });
+
+        it('updates cached bindings when the configuration changes', () => {
+          let config: WheelGestureConfig = {
+            ...defaultConfig,
+            plainWheel: 'page',
+            bindings: { zoom: [{ modifiers: ['Alt'] }] },
+          };
+          uninstall = installWheelGesture(api, () => config);
+          scroll({ altKey: true });
+          expect(api.zoomBy).toHaveBeenCalled();
+
+          api.zoomBy.mockClear();
+          config = { ...config, bindings: { zoom: [{ modifiers: ['Control'] }] } };
+          scroll({ altKey: true });
+          expect(api.zoomBy).not.toHaveBeenCalled();
+          scroll({ ctrlKey: true });
+          expect(api.zoomBy).toHaveBeenCalled();
+
+          config = { ...config, plainWheel: 'pan', bindings: undefined };
+          scroll();
+          expect(api.panBy).toHaveBeenCalled();
+        });
+
+        it('leaves conflicting explicit bindings to the browser and warns once', () => {
+          const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+          install({ plainWheel: 'page', bindings: { zoom: [{}], pan: [{}] } });
+          const event = wheelEvent({ deltaY: -100, clientX: 50, clientY: 50 });
+          api.element.dispatchEvent(event);
+          api.element.dispatchEvent(wheelEvent({ deltaY: -100, clientX: 50, clientY: 50 }));
+
+          expect(event.defaultPrevented).toBe(false);
+          expect(api.zoomBy).not.toHaveBeenCalled();
+          expect(api.panBy).not.toHaveBeenCalled();
+          expect(warn).toHaveBeenCalledTimes(1);
+          warn.mockRestore();
+        });
       });
 
       it.each(['ctrlKey', 'metaKey'] as const)('zooms with %s', key => {

@@ -1,5 +1,13 @@
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
-import { isInteractiveZoomTarget, ZoomGestureInstaller } from './ZoomGestureApi';
+import {
+  chooseZoomBinding,
+  createZoomConflictWarner,
+  isInteractiveZoomTarget,
+  matchesZoomModifiers,
+  ZoomBindingMatch,
+  ZoomGestureInstaller,
+  ZoomModifierBinding,
+} from './ZoomGestureApi';
 import { ZoomViewport } from '../../util/zoom/viewport';
 import {
   commitSelection,
@@ -12,6 +20,107 @@ import {
 
 export type { DragRegion };
 
+/**
+ * A primary-button drag from a mouse or pen. Omit `pointerType` to accept either.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomPointerDragBinding = ZoomModifierBinding & {
+  kind: 'drag';
+  pointerType?: 'mouse' | 'pen';
+};
+
+/**
+ * A primary-button click or native double-click from a mouse or pen. Omit `pointerType` to accept
+ * either, including events for which the browser does not report the pointer type.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomPointerClickBinding = ZoomModifierBinding & {
+  kind: 'click' | 'dblclick';
+  pointerType?: 'mouse' | 'pen';
+};
+
+/**
+ * Mouse and pen inputs for zoom actions. A supplied list replaces that action's defaults; an empty
+ * list disables it. Omitted actions retain their defaults.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomPointerBindings = {
+  pan?: ReadonlyArray<ZoomPointerDragBinding>;
+  select?: ReadonlyArray<ZoomPointerDragBinding>;
+  zoomIn?: ReadonlyArray<ZoomPointerClickBinding>;
+  zoomOut?: ReadonlyArray<ZoomPointerClickBinding>;
+  reset?: ReadonlyArray<ZoomPointerClickBinding>;
+};
+
+/**
+ * Default mouse and pen bindings for {@link ZoomAndPan}, with its default boolean props.
+ *
+ * @experimental
+ * @public
+ */
+export const defaultZoomPointerBindings = {
+  pan: [{ kind: 'drag' }],
+  select: [{ kind: 'drag', modifiers: ['Shift'] }],
+  zoomIn: [],
+  zoomOut: [],
+  reset: [{ kind: 'dblclick' }],
+} as const satisfies ZoomPointerBindings;
+
+type PointerAction = keyof ZoomPointerBindings;
+
+export type ResolvedPointerBindings = {
+  pan: ReadonlyArray<ZoomPointerDragBinding>;
+  select: ReadonlyArray<ZoomPointerDragBinding>;
+  zoomIn: ReadonlyArray<ZoomPointerClickBinding>;
+  zoomOut: ReadonlyArray<ZoomPointerClickBinding>;
+  reset: ReadonlyArray<ZoomPointerClickBinding>;
+  explicit: Partial<Record<PointerAction, boolean>>;
+};
+
+export function resolvePointerBindings(
+  bindings: ZoomPointerBindings | undefined,
+  pan: boolean,
+  dragToZoom: boolean,
+  doubleClickReset: boolean,
+): ResolvedPointerBindings {
+  let defaultSelect: ReadonlyArray<ZoomPointerDragBinding> = [];
+  if (dragToZoom) {
+    defaultSelect = pan ? defaultZoomPointerBindings.select : [{ kind: 'drag' }];
+  }
+  return {
+    pan: bindings?.pan ?? (pan ? defaultZoomPointerBindings.pan : []),
+    select: bindings?.select ?? defaultSelect,
+    zoomIn: bindings?.zoomIn ?? defaultZoomPointerBindings.zoomIn,
+    zoomOut: bindings?.zoomOut ?? defaultZoomPointerBindings.zoomOut,
+    reset: bindings?.reset ?? (doubleClickReset ? defaultZoomPointerBindings.reset : []),
+    explicit: {
+      pan: bindings?.pan != null,
+      select: bindings?.select != null,
+      zoomIn: bindings?.zoomIn != null,
+      zoomOut: bindings?.zoomOut != null,
+      reset: bindings?.reset != null,
+    },
+  };
+}
+
+export type PointerGestureState = {
+  lastPointer: {
+    pointerType: string;
+    target: EventTarget | null;
+    clientX: number;
+    clientY: number;
+    timeStamp: number;
+    trusted: boolean;
+  } | null;
+  dragged: boolean;
+};
+
 export type PointerGestureConfig = {
   /** Which dimensions the drag may change. */
   axis: ZoomAxis;
@@ -20,16 +129,38 @@ export type PointerGestureConfig = {
    * band changes only that axis.
    */
   regions: ReadonlyArray<DragRegion>;
-  /** `pan` moves the view with the pointer; `select` draws a rectangle and zooms into it. */
-  action: 'pan' | 'select';
-  /**
-   * Which drag starts the gesture: a plain drag (`none`) or a Shift + drag (`shift`). A plain-drag
-   * gesture ignores Shift + drags, so a pan and a select gesture can be installed side by side.
-   */
-  modifier: 'none' | 'shift';
+  /** Where selection may start; defaults to `regions`. */
+  selectRegions?: ReadonlyArray<DragRegion>;
   /** For `select`: report the selected window here instead of zooming into it. */
   onSelect?: (selection: ZoomViewport) => void;
+  /** Shared with the click gesture so a drag does not also trigger a click action. */
+  pointerState?: PointerGestureState;
+  bindings: ResolvedPointerBindings;
 };
+
+function dragAction(
+  event: PointerEvent,
+  region: DragRegion,
+  config: PointerGestureConfig,
+): 'pan' | 'select' | 'conflict' | null {
+  const { bindings } = config;
+  const candidates: Array<ZoomBindingMatch<'pan' | 'select', ZoomPointerDragBinding>> = [];
+  (['pan', 'select'] as const).forEach(action => {
+    if (action === 'select' && !(config.selectRegions ?? config.regions).includes(region)) {
+      return;
+    }
+    bindings[action].forEach(binding => {
+      if (
+        (binding.pointerType == null || binding.pointerType === event.pointerType) &&
+        matchesZoomModifiers(event, binding.modifiers)
+      ) {
+        candidates.push({ action, binding, explicit: bindings.explicit[action] ?? false });
+      }
+    });
+  });
+  const selected = chooseZoomBinding(candidates, () => true);
+  return selected == null || selected === 'conflict' ? selected : selected.action;
+}
 
 type Drag = {
   pointerId: number;
@@ -51,6 +182,7 @@ type Drag = {
  */
 export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> = (api, getConfig) => {
   let drag: Drag | null = null;
+  const warnConflict = createZoomConflictWarner();
 
   const commitDragSelection = (endX: number, endY: number) => {
     if (drag == null) {
@@ -88,6 +220,10 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
       endDrag();
       return;
     }
+    const { pointerState } = getConfig();
+    if (pointerState != null && (event.clientX !== drag.startX || event.clientY !== drag.startY)) {
+      pointerState.dragged = true;
+    }
     if (drag.action === 'pan') {
       panWithDrag(api, drag.dimensions, { clientX: drag.lastX, clientY: drag.lastY }, event);
       drag.lastX = event.clientX;
@@ -105,6 +241,10 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
   const onPointerUp = (event: PointerEvent) => {
     if (drag == null || event.pointerId !== drag.pointerId) {
       return;
+    }
+    const { pointerState } = getConfig();
+    if (pointerState != null && (event.clientX !== drag.startX || event.clientY !== drag.startY)) {
+      pointerState.dragged = true;
     }
     const isSelect = drag.action === 'select';
     if (isSelect) {
@@ -142,15 +282,39 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
 
   const onPointerDown = (event: PointerEvent) => {
     // The pointer that started a drag stays in charge until it ends.
-    if (drag != null || event.button !== 0 || event.pointerType === 'touch') {
+    if (drag != null || event.button !== 0) {
+      return;
+    }
+    const config = getConfig();
+    const { pointerState } = config;
+    if (pointerState != null) {
+      pointerState.lastPointer = {
+        pointerType: event.pointerType,
+        target: event.target,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        timeStamp: event.timeStamp,
+        trusted: event.isTrusted,
+      };
+      pointerState.dragged = false;
+    }
+    if (event.pointerType === 'touch') {
       return;
     }
     if (isInteractiveZoomTarget(event.target)) {
       return;
     }
-    const { action, modifier, axis, regions } = getConfig();
+    const { axis, regions } = config;
     const region = api.pointerRegion(event.clientX, event.clientY, event.target);
-    if (!isDragRegion(region) || !regions.includes(region) || event.shiftKey !== (modifier === 'shift')) {
+    if (!isDragRegion(region) || !regions.includes(region)) {
+      return;
+    }
+    const action = dragAction(event, region, config);
+    if (action === 'conflict') {
+      warnConflict('pointer drag');
+      return;
+    }
+    if (action == null) {
       return;
     }
     const dimensions = regionDimensions(region, axis);
@@ -189,5 +353,10 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
   return () => {
     api.element.removeEventListener('pointerdown', onPointerDown);
     endDrag();
+    const { pointerState } = getConfig();
+    if (pointerState != null) {
+      pointerState.lastPointer = null;
+      pointerState.dragged = false;
+    }
   };
 };
