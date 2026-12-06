@@ -189,7 +189,10 @@ export const computeNode = <DataPointType extends TreemapDataType, DataValueType
   // The tooltip reads a node's value with `dataKey`, so a parent without its own
   // value gets the sum of its children under that key as well
   const parentValue =
-    computedChildren && computedChildren.length && typeof dataKey === 'string' && typeof node[dataKey] !== 'number'
+    computedChildren &&
+    computedChildren.length &&
+    typeof dataKey === 'string' &&
+    typeof getValueByDataKey<TreemapNode, unknown>(node, dataKey) !== 'number'
       ? { [dataKey]: nodeValue }
       : null;
 

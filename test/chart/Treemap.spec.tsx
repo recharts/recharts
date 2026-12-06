@@ -1,6 +1,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, test, expect, it, vi } from 'vitest';
 import { render, fireEvent, within } from '@testing-library/react';
+import { getValueByDataKey } from '../../src/util/ChartUtils';
 import { LabelList, RechartsThemeProvider, Tooltip, Treemap, XAxis, YAxis } from '../../src';
 import { exampleTreemapData } from '../_data';
 import {
@@ -849,6 +850,28 @@ describe('addToTreemapNodeIndex + treemapPayloadSearcher tandem', () => {
     expect(level2).toBeDefined();
     expect(treemapPayloadSearcher(computedRootNode, activeIndex1)).toBe(level1);
     expect(treemapPayloadSearcher(computedRootNode, activeIndex2)).toBe(level2);
+  });
+});
+
+describe('computeNode parent value under dataKey', () => {
+  it('keeps the nested value of a parent node with a dotted dataKey', () => {
+    const children = [
+      { name: 'a1', size: 10 },
+      { name: 'a2', size: 20 },
+    ];
+    const parent = { name: 'A', stats: { size: 99 }, children, value: 0, depth: 0, index: 0 };
+    const computed = computeNode({
+      depth: 0,
+      index: 0,
+      // @ts-expect-error Treemap types are a mess
+      node: parent,
+      dataKey: 'stats.size',
+      nameKey: 'name',
+      nestedActiveTooltipIndex: undefined,
+    });
+
+    expect(getValueByDataKey(computed, 'stats.size')).toBe(99);
+    expect(computed).not.toHaveProperty(['stats.size']);
   });
 });
 
