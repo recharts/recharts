@@ -11,6 +11,7 @@ import { useZoomApi, useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
 import { installWheelGesture, WheelGestureConfig } from '../../../src/chart/zoom/wheelGesture';
 import { SelectionRect, ZOOM_SCROLLBAR_ATTR, ZoomGestureApi } from '../../../src/chart/zoom/ZoomGestureApi';
 import { assertNotNull } from '../../helper/assertNotNull';
+import { getMockDomRect } from '../../helper/mockGetBoundingClientRect';
 
 const data = [
   { name: 'A', value: 10 },
@@ -291,6 +292,28 @@ describe('useZoomApi', () => {
 
       refresh();
       expect(tooltipActive()).toBe(false);
+    });
+
+    it('keeps the tooltip on its data point in a chart scaled with CSS', () => {
+      const { container } = render(
+        <Chart captured={captured}>
+          <Tooltip />
+        </Chart>,
+      );
+      const wrapper = container.querySelector<HTMLElement>('.recharts-wrapper');
+      assertNotNull(wrapper);
+      // `transform: scale(2)`: the wrapper keeps its 320x240 layout size but covers twice that on screen.
+      vi.spyOn(wrapper, 'getBoundingClientRect').mockReturnValue(getMockDomRect({ width: 640, height: 480 }));
+      Object.defineProperty(wrapper, 'offsetWidth', { configurable: true, value: 320 });
+      Object.defineProperty(wrapper, 'offsetHeight', { configurable: true, value: 240 });
+      const tooltipIndex = () => captured.readState()?.tooltip.axisInteraction.hover.index;
+
+      // The last point, at x = 315 in the chart, is at x = 630 on screen.
+      refresh(630, 200);
+      expect(tooltipIndex()).toBe('3');
+
+      refresh();
+      expect(tooltipIndex()).toBe('3');
     });
   });
 
