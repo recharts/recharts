@@ -41,8 +41,7 @@ export type ZoomWheelPanBinding = ZoomModifierBinding & {
 
 /**
  * Wheel inputs for zoom and pan. A supplied list replaces that action's defaults; an empty list
- * disables it. Omitted actions retain their defaults, including the effect of `plainWheel` over the
- * plot and axis bands.
+ * disables it. Omitted actions retain their defaults.
  *
  * @experimental
  * @public
@@ -53,7 +52,7 @@ export type ZoomWheelBindings = {
 };
 
 /**
- * Default wheel bindings for {@link ZoomAndPan}, before any `plainWheel` override.
+ * Default wheel bindings for {@link ZoomAndPan}.
  *
  * @experimental
  * @public
@@ -67,19 +66,11 @@ export const defaultZoomWheelBindings = {
   ],
 } as const satisfies ZoomWheelBindings;
 
-/**
- * What a wheel without Ctrl, Cmd or Shift does over the plot and the axis bands: nothing, so that the
- * page scrolls (`page`), zoom (`zoom`), or pan (`pan`).
- */
-export type PlainWheel = 'page' | 'zoom' | 'pan';
-
 export type WheelGestureConfig = {
   /** Which dimensions the wheel may change. */
   axis: ZoomAxis;
   /** Where the wheel is handled. Elsewhere the page scrolls as usual. */
   regions: ReadonlyArray<WheelRegion>;
-  /** See {@link PlainWheel}. A scrollbar region ignores it. */
-  plainWheel: PlainWheel;
   /** Zoom factor per wheel notch; `1.15` zooms in by 15%. Must be greater than 1. */
   zoomFactor: number;
   /** Fraction of the visible window panned per pixel of wheel delta. */
@@ -112,24 +103,19 @@ type WheelBindingOptions = {
 
 type CompiledWheelBinding = ZoomModifierBinding & ZoomBindingMatch<'zoom' | 'pan', WheelBindingOptions>;
 
-function compileWheelBindings(
-  plainWheel: PlainWheel,
-  bindings: ZoomWheelBindings | undefined,
-): ReadonlyArray<CompiledWheelBinding> {
-  const defaultZoom: ReadonlyArray<ZoomWheelZoomBinding> =
-    plainWheel === 'zoom' ? [...defaultZoomWheelBindings.zoom, {}] : defaultZoomWheelBindings.zoom;
-  const defaultPan: ReadonlyArray<ZoomWheelPanBinding> =
-    plainWheel === 'pan' ? [...defaultZoomWheelBindings.pan, { axis: 'xy' }] : defaultZoomWheelBindings.pan;
+function compileWheelBindings(bindings: ZoomWheelBindings | undefined): ReadonlyArray<CompiledWheelBinding> {
   const zoom = bindings?.zoom;
   const pan = bindings?.pan;
+  const zoomBindings: ReadonlyArray<ZoomWheelZoomBinding> = zoom ?? defaultZoomWheelBindings.zoom;
+  const panBindings: ReadonlyArray<ZoomWheelPanBinding> = pan ?? defaultZoomWheelBindings.pan;
   return [
-    ...(zoom ?? defaultZoom).map(binding => ({
+    ...zoomBindings.map(binding => ({
       action: 'zoom' as const,
       binding: { zoomInOn: binding.zoomInOn ?? 'negative', axis: 'xy' as const, reverse: false },
       modifiers: binding.modifiers,
       explicit: zoom != null,
     })),
-    ...(pan ?? defaultPan).map(binding => ({
+    ...panBindings.map(binding => ({
       action: 'pan' as const,
       binding: { zoomInOn: 'negative' as const, axis: binding.axis ?? 'xy', reverse: binding.reverse ?? false },
       modifiers: binding.modifiers,
@@ -208,7 +194,7 @@ function wheelZoomFactor(pixels: number, pinch: boolean, notchFactor: number): n
 
 /**
  * Wheel / trackpad zoom and pan. By default only Ctrl/Cmd + wheel, a trackpad pinch and Shift + wheel
- * are handled; a plain wheel scrolls the page (see {@link PlainWheel}).
+ * are handled; a plain wheel scrolls the page.
  *
  * An event with Ctrl or Cmd is always cancelled over a handled region, so that the page neither
  * scrolls nor zooms. Without those keys, `preventDefault` is called only where the viewport changes:
@@ -220,8 +206,8 @@ function wheelZoomFactor(pixels: number, pinch: boolean, notchFactor: number): n
  */
 export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (api, getConfig) => {
   let lastCaptured = -Infinity;
-  let lastPlainWheel: PlainWheel | undefined, lastBindings: ZoomWheelBindings | undefined;
-  let compiledBindings: ReadonlyArray<CompiledWheelBinding> = [];
+  let lastBindings: ZoomWheelBindings | undefined;
+  let compiledBindings = compileWheelBindings(undefined);
   const warnConflict = createZoomConflictWarner();
 
   const onWheel = (event: WheelEvent) => {
@@ -229,7 +215,7 @@ export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (ap
     if (!event.cancelable) {
       return;
     }
-    const { axis, regions, plainWheel, zoomFactor, panStep, bindings } = getConfig();
+    const { axis, regions, zoomFactor, panStep, bindings } = getConfig();
     const region = api.pointerRegion(event.clientX, event.clientY, event.target);
     if (region === 'outside' || !regions.includes(region)) {
       return;
@@ -241,9 +227,8 @@ export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (ap
     }
     const zoomKey = event.ctrlKey || event.metaKey;
     const pixels = wheelPixels(event);
-    if (plainWheel !== lastPlainWheel || bindings !== lastBindings) {
-      compiledBindings = compileWheelBindings(plainWheel, bindings);
-      lastPlainWheel = plainWheel;
+    if (bindings !== lastBindings) {
+      compiledBindings = compileWheelBindings(bindings);
       lastBindings = bindings;
     }
     const action = wheelAction(region, event, pixels.dominant, compiledBindings, bindings);

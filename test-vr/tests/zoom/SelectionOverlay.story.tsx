@@ -45,7 +45,7 @@ export const SelectionOverData = () => (
 const selectX: PointerGestureConfig = {
   axis: 'x',
   regions: ['plot'],
-  bindings: resolvePointerBindings(undefined, false, true, false),
+  bindings: resolvePointerBindings({ pan: [], select: [{ kind: 'drag' }], reset: [] }),
 };
 
 function DragSelection() {

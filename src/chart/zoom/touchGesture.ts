@@ -86,7 +86,7 @@ export type ZoomTouchBindings = {
 };
 
 /**
- * Default touch bindings for {@link ZoomAndPan}, with its default boolean and touch props.
+ * Default touch bindings for {@link ZoomAndPan}.
  *
  * @experimental
  * @public
@@ -106,19 +106,7 @@ export type TouchGestureConfig = {
    * axis band, a one-finger drag pans that axis and a pinch zooms only that axis.
    */
   regions: ReadonlyArray<DragRegion>;
-  /**
-   * What a one-finger drag on the plot does: leave it to the tooltip and the page (`tooltip`), or pan
-   * (`pan`). A tap updates the tooltip either way.
-   */
-  singleFingerDrag: 'tooltip' | 'pan';
-  /** What a double-tap on the plot does. */
-  doubleTap: 'reset' | 'none';
-  /**
-   * What a double-tap, then drag, on the plot does: zoom in and out by dragging up and down (`zoom`,
-   * like a maps app), draw a rectangle and zoom into it (`select`), or nothing (`none`).
-   */
-  doubleTapDrag: 'zoom' | 'select' | 'none';
-  /** For `doubleTapDrag: 'select'`: report the selected window here instead of zooming into it. */
+  /** For a `doubleTapDrag` selection: report the selected window here instead of zooming into it. */
   onSelect?: (selection: ZoomViewport) => void;
   /** Finger spread (px) before a pinch starts zooming, so small two-finger moves stay a pure pan. */
   pinchThreshold: number;
@@ -191,7 +179,7 @@ function twoFingerBinding(
  * never leave a phantom finger stuck):
  * - two fingers: pinch to zoom and drag to pan; over an axis band only that axis changes,
  * - one finger on an axis band: pan that axis,
- * - one finger on the plot: left to the tooltip and the page unless `singleFingerDrag` is `pan`,
+ * - one finger on the plot: left to the tooltip and the page unless a pan binding is supplied,
  * - double-tap on the plot: reset, and double-tap then drag: zoom or select.
  *
  * A touch is only claimed (its default prevented) once it starts a gesture this config enables, so
@@ -346,13 +334,11 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     if (region == null) {
       return;
     }
-    const defaultOneFinger: ReadonlyArray<ZoomTouchOneFingerBinding> =
-      config.singleFingerDrag === 'pan'
-        ? [...defaultZoomTouchBindings.oneFingerDrag, { action: 'pan', region: 'plot' }]
-        : defaultZoomTouchBindings.oneFingerDrag;
+    const oneFingerBindings: ReadonlyArray<ZoomTouchOneFingerBinding> =
+      config.bindings?.oneFingerDrag ?? defaultZoomTouchBindings.oneFingerDrag;
     const oneFinger = touchBinding(
       event,
-      (config.bindings?.oneFingerDrag ?? defaultOneFinger).filter(
+      oneFingerBindings.filter(
         binding => binding.region == null || (binding.region === 'plot' ? region === 'plot' : region !== 'plot'),
       ),
       () => true,
@@ -377,19 +363,16 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     // On the plot a single finger stays with the tooltip/cursor, or pans when requested. In both
     // modes a plain tap is left alone so it can update the tooltip/cursor at that position.
     tapStart = position;
-    const defaultDoubleTap = config.doubleTap === 'reset' ? defaultZoomTouchBindings.doubleTap : [];
-    const defaultDoubleTapDrag: ReadonlyArray<ZoomTouchDoubleTapDragBinding> =
-      config.doubleTapDrag === 'none' ? [] : [{ action: config.doubleTapDrag }];
     const tap = touchBinding(
       event,
-      config.bindings?.doubleTap ?? defaultDoubleTap,
+      config.bindings?.doubleTap ?? defaultZoomTouchBindings.doubleTap,
       (first, second) => first.action === second.action,
       'double-tap',
       warnConflict,
     );
     const tapDrag = touchBinding(
       event,
-      config.bindings?.doubleTapDrag ?? defaultDoubleTapDrag,
+      config.bindings?.doubleTapDrag ?? defaultZoomTouchBindings.doubleTapDrag,
       (first, second) => first.action === second.action,
       'double-tap drag',
       warnConflict,

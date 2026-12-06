@@ -18,7 +18,7 @@ const data = Array.from({ length: 10 }, (_, i) => ({ name: `#${i}`, value: i * 1
 const pan: PointerGestureConfig = {
   axis: 'x',
   regions: ['plot'],
-  bindings: resolvePointerBindings({ select: [] }, true, true, false),
+  bindings: resolvePointerBindings({ select: [], reset: [] }),
 };
 
 function PointerGesture({ onState }: { onState: (read: () => RechartsRootState | undefined) => void }): null {

@@ -8,9 +8,6 @@ type Finger = { clientX: number; clientY: number };
 const config: TouchGestureConfig = {
   axis: 'xy',
   regions: ['plot', 'xAxis', 'yAxis'],
-  singleFingerDrag: 'tooltip',
-  doubleTap: 'reset',
-  doubleTapDrag: 'zoom',
   pinchThreshold: 0,
 };
 
@@ -284,7 +281,7 @@ describe('installTouchGesture', () => {
     });
 
     it('ends when a finger lifts, and the remaining finger does not pan', () => {
-      install({ singleFingerDrag: 'pan' });
+      install({ bindings: { oneFingerDrag: [{ action: 'pan' }] } });
       start(at(40, 50), at(60, 50));
       end(at(40, 50));
       api.panBy.mockClear();
@@ -303,8 +300,8 @@ describe('installTouchGesture', () => {
       expect(api.panBy).not.toHaveBeenCalled();
     });
 
-    it('pans once it moves past the tap tolerance when singleFingerDrag is pan', () => {
-      install({ singleFingerDrag: 'pan' });
+    it('pans once it moves past the tap tolerance when a one-finger pan is bound', () => {
+      install({ bindings: { oneFingerDrag: [{ action: 'pan' }] } });
       start(at(50, 50));
       expect(move(at(52, 50))).toBe(false);
       expect(api.panBy).not.toHaveBeenCalled();
@@ -315,7 +312,7 @@ describe('installTouchGesture', () => {
     });
 
     it('is ignored when the plot is not one of its regions', () => {
-      install({ regions: ['xAxis'], singleFingerDrag: 'pan' });
+      install({ regions: ['xAxis'], bindings: { oneFingerDrag: [{ action: 'pan' }] } });
       start(at(50, 50));
 
       expect(move(at(80, 50))).toBe(false);
@@ -383,8 +380,8 @@ describe('installTouchGesture', () => {
       expect(api.reset).not.toHaveBeenCalled();
     });
 
-    it('does nothing when doubleTap is none', () => {
-      install({ doubleTap: 'none' });
+    it('does nothing when double-tap is disabled', () => {
+      install({ bindings: { doubleTap: [] } });
       tap(at(50, 50));
       tap(at(50, 50));
 
@@ -392,7 +389,7 @@ describe('installTouchGesture', () => {
     });
 
     it('leaves the second tap to the tooltip when neither double-tap gesture is enabled', () => {
-      install({ doubleTap: 'none', doubleTapDrag: 'none' });
+      install({ bindings: { doubleTap: [], doubleTapDrag: [] } });
       tap(at(50, 50));
 
       expect(start(at(50, 50))).toBe(false);
@@ -425,7 +422,7 @@ describe('installTouchGesture', () => {
     });
 
     it('draws a selection and zooms into it on select', () => {
-      install({ doubleTapDrag: 'select' });
+      install({ bindings: { doubleTapDrag: [{ action: 'select' }] } });
       tap(at(20, 20));
       start(at(20, 20));
       move(at(60, 80));
@@ -441,7 +438,7 @@ describe('installTouchGesture', () => {
     });
 
     it('spans the whole plot in a dimension it may not change', () => {
-      install({ axis: 'x', doubleTapDrag: 'select' });
+      install({ axis: 'x', bindings: { doubleTapDrag: [{ action: 'select' }] } });
       tap(at(20, 20));
       start(at(20, 20));
       move(at(60, 80));
@@ -454,7 +451,7 @@ describe('installTouchGesture', () => {
 
     it('reports the selection to onSelect instead of zooming', () => {
       const onSelect = vi.fn();
-      install({ doubleTapDrag: 'select', onSelect });
+      install({ bindings: { doubleTapDrag: [{ action: 'select' }] }, onSelect });
       tap(at(20, 20));
       start(at(20, 20));
       move(at(60, 20));
@@ -464,8 +461,8 @@ describe('installTouchGesture', () => {
       expect(api.setAxisViewport).not.toHaveBeenCalled();
     });
 
-    it('is abandoned when doubleTapDrag is none, so it neither zooms nor resets', () => {
-      install({ doubleTapDrag: 'none' });
+    it('is abandoned when double-tap-drag is disabled, so it neither zooms nor resets', () => {
+      install({ bindings: { doubleTapDrag: [] } });
       tap(at(50, 50));
       start(at(50, 50));
       move(at(50, 20));
@@ -490,7 +487,7 @@ describe('installTouchGesture', () => {
     });
 
     it('drops a selection in progress on touchcancel, without committing it', () => {
-      install({ doubleTapDrag: 'select' });
+      install({ bindings: { doubleTapDrag: [{ action: 'select' }] } });
       tap(at(20, 20));
       start(at(20, 20));
       move(at(60, 80));

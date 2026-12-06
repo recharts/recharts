@@ -26,7 +26,7 @@ describe('cartesian chart with <ZoomAndPan/>', () => {
         <XAxis dataKey="name" />
         <YAxis />
         <Line type="monotone" dataKey="uv" />
-        <ZoomAndPan axis="x" wheel pan={false} />
+        <ZoomAndPan axis="x" wheel pointer={{ pan: [] }} />
       </LineChart>,
     );
     expect(container.querySelectorAll('.recharts-line')).toHaveLength(1);

@@ -19,9 +19,6 @@ const data = [
 const config: TouchGestureConfig = {
   axis: 'x',
   regions: ['plot', 'xAxis', 'yAxis'],
-  singleFingerDrag: 'tooltip',
-  doubleTap: 'reset',
-  doubleTapDrag: 'zoom',
   pinchThreshold: 0,
 };
 

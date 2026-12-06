@@ -85,24 +85,21 @@ export function ZoomAndPanGuide() {
             <td>Wheel or two-finger drag without those keys</td>
             <td>Scrolls the page. Can zoom or pan instead.</td>
             <td>
-              <code>plainWheel</code>
+              <code>wheel</code>
             </td>
           </tr>
           <tr>
             <td>Drag the plot</td>
             <td>Pans.</td>
             <td>
-              <code>pan</code>, <code>pointer</code>
+              <code>pointer</code>
             </td>
           </tr>
           <tr>
             <td>Shift + drag the plot</td>
+            <td>Draws a rectangle and zooms into it.</td>
             <td>
-              Draws a rectangle and zooms into it. With <code>pan</code> off, a plain drag does this.
-            </td>
-            <td>
-              <code>dragToZoom</code>, <code>pointer</code>, <code>selectionClassName</code>,{' '}
-              <code>selectionStyle</code>
+              <code>pointer</code>, <code>selectionClassName</code>, <code>selectionStyle</code>
             </td>
           </tr>
           <tr>
@@ -116,7 +113,7 @@ export function ZoomAndPanGuide() {
             <td>Double-click, double-tap</td>
             <td>Resets the view.</td>
             <td>
-              <code>doubleClickReset</code>, <code>pointer</code>, <code>touch</code>
+              <code>pointer</code>, <code>touch</code>
             </td>
           </tr>
           <tr>
@@ -139,20 +136,16 @@ export function ZoomAndPanGuide() {
           </tr>
           <tr>
             <td>One finger on the plot</td>
+            <td>Stays with the tooltip and page scrolling; a touch binding can make it pan.</td>
             <td>
-              Stays with the tooltip and page scrolling, or pans with <code>touchDrag=&quot;pan&quot;</code>.
-            </td>
-            <td>
-              <code>touchDrag</code>
+              <code>touch</code>
             </td>
           </tr>
           <tr>
             <td>Double-tap, then drag</td>
+            <td>Drag up and down to zoom; a touch binding can select a region instead.</td>
             <td>
-              Drag up and down to zoom, or select a region with <code>touchDoubleTapDrag=&quot;select&quot;</code>.
-            </td>
-            <td>
-              <code>touchDoubleTapDrag</code>, <code>onTouchSelect</code>
+              <code>touch</code>, <code>onTouchSelect</code>
             </td>
           </tr>
         </tbody>
@@ -164,23 +157,22 @@ export function ZoomAndPanGuide() {
         trackpad. Readers cannot see this, and Recharts renders no hint text, so consider adding your own, in your
         readers’ language.
       </p>
-      <p>
-        <code>plainWheel</code> changes what the wheel does without those keys:
-      </p>
-      <pre>{`// the default: the page scrolls
-<ZoomAndPan plainWheel="page" />
+      <p>Add an unmodified binding to change what the wheel does without those keys:</p>
+      <pre>{`import { ZoomAndPan, defaultZoomWheelBindings } from 'recharts';
 
-// the wheel zooms without holding a key
-<ZoomAndPan plainWheel="zoom" />
+// the default: an unmodified wheel scrolls the page
+<ZoomAndPan />
+
+// add unmodified wheel zoom without losing Ctrl/Cmd zoom
+<ZoomAndPan wheel={{ zoom: [...defaultZoomWheelBindings.zoom, {}] }} />
 
 // trackpad style: pinch zooms, two-finger drag pans
-<ZoomAndPan plainWheel="pan" />`}</pre>
+<ZoomAndPan wheel={{ pan: [...defaultZoomWheelBindings.pan, {}] }} />`}</pre>
       <p>
-        Browsers report a two-finger drag on a trackpad the same way as a mouse wheel, so one setting covers both: with{' '}
-        <code>&quot;pan&quot;</code> a mouse wheel pans too, and with <code>&quot;zoom&quot;</code> a two-finger drag
-        zooms. Likewise, browsers generally report a pinch as a wheel with <code>Ctrl</code> held, so a pinch and{' '}
-        <code>Ctrl</code> + wheel always do the same. Some systems use <code>Ctrl</code> + scroll to magnify the screen;{' '}
-        <code>Cmd</code> works too.
+        Browsers report a two-finger drag on a trackpad the same way as a mouse wheel, so one binding covers both: if it
+        pans, a mouse wheel pans too; if it zooms, a two-finger drag zooms. Likewise, browsers generally report a pinch
+        as a wheel with <code>Ctrl</code> held, so a pinch and <code>Ctrl</code> + wheel always do the same. Some
+        systems use <code>Ctrl</code> + scroll to magnify the screen; <code>Cmd</code> works too.
       </p>
       <p>
         With a matching <code>Ctrl</code> or <code>Cmd</code> binding, including the default trackpad pinch binding, the
@@ -269,15 +261,20 @@ export function ZoomAndPanGuide() {
         double-click action. Some browsers do not report the pointer type on a double-click; a type-specific binding
         only runs when the preceding pointer event identifies it reliably.
       </p>
+      <pre>{`// Select with a plain drag instead of panning.
+<ZoomAndPan pointer={{ pan: [], select: [{ kind: 'drag' }] }} />`}</pre>
       <p>
         Touch bindings configure <code>oneFingerDrag</code>, <code>twoFingers</code>, <code>doubleTap</code> and{' '}
         <code>doubleTapDrag</code>. Scale and translation can be enabled separately for two fingers, but handling either
         claims the whole touch gesture from page scrolling. A one-finger pan can be limited to the plot or axis bands.
         Double-tap can <code>reset</code>, <code>zoomIn</code> or <code>zoomOut</code>; double-tap-drag can{' '}
-        <code>zoom</code>, <code>pan</code> or <code>select</code>. These bindings replace the corresponding defaults
-        from <code>touchDrag</code>, <code>doubleClickReset</code> or <code>touchDoubleTapDrag</code>; tooltip input is
-        configured separately.
+        <code>zoom</code>, <code>pan</code> or <code>select</code>. Tooltip input is configured separately.
       </p>
+      <pre>{`// Pan with one finger and select with double-tap-drag.
+<ZoomAndPan touch={{
+  oneFingerDrag: [{ action: 'pan' }],
+  doubleTapDrag: [{ action: 'select' }],
+}} />`}</pre>
 
       <h2>Configuration</h2>
       <p>
@@ -309,11 +306,12 @@ export function ZoomAndPanGuide() {
         defaultTool="controls"
       />
       <p>
-        The panel describes each gesture and tuning prop as you change it, and starts from the defaults so they are
-        visible there. The few props it does not expose are <code>wheelPanStep</code>, the fraction of the visible
-        window panned per pixel of wheel delta (default <code>0.0015</code>); <code>onTouchSelect</code>, called with
-        the selected viewport when <code>touchDoubleTapDrag</code> is <code>{`'select'`}</code>; and{' '}
-        <code>selectionClassName</code> and <code>selectionStyle</code>, which style the drag selection rectangle.
+        The panel starts from the defaults. Use the binding objects shown above to configure individual inputs. The
+        panel does not expose <code>axis</code>, which restricts the gesture dimensions separately from the chart&apos;s{' '}
+        <code>zoomAxis</code>; <code>wheelPanStep</code>, the fraction of the visible window panned per pixel of wheel
+        delta (default <code>0.0015</code>); <code>onTouchSelect</code>, called with the selected viewport when a
+        double-tap-drag binding selects; or <code>selectionClassName</code> and <code>selectionStyle</code>, which style
+        the drag selection rectangle.
       </p>
 
       <p>

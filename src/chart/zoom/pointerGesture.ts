@@ -64,7 +64,7 @@ export type ZoomPointerBindings = {
 };
 
 /**
- * Default mouse and pen bindings for {@link ZoomAndPan}, with its default boolean props.
+ * Default mouse and pen bindings for {@link ZoomAndPan}.
  *
  * @experimental
  * @public
@@ -88,22 +88,13 @@ export type ResolvedPointerBindings = {
   explicit: Partial<Record<PointerAction, boolean>>;
 };
 
-export function resolvePointerBindings(
-  bindings: ZoomPointerBindings | undefined,
-  pan: boolean,
-  dragToZoom: boolean,
-  doubleClickReset: boolean,
-): ResolvedPointerBindings {
-  let defaultSelect: ReadonlyArray<ZoomPointerDragBinding> = [];
-  if (dragToZoom) {
-    defaultSelect = pan ? defaultZoomPointerBindings.select : [{ kind: 'drag' }];
-  }
+export function resolvePointerBindings(bindings: ZoomPointerBindings | undefined): ResolvedPointerBindings {
   return {
-    pan: bindings?.pan ?? (pan ? defaultZoomPointerBindings.pan : []),
-    select: bindings?.select ?? defaultSelect,
+    pan: bindings?.pan ?? defaultZoomPointerBindings.pan,
+    select: bindings?.select ?? defaultZoomPointerBindings.select,
     zoomIn: bindings?.zoomIn ?? defaultZoomPointerBindings.zoomIn,
     zoomOut: bindings?.zoomOut ?? defaultZoomPointerBindings.zoomOut,
-    reset: bindings?.reset ?? (doubleClickReset ? defaultZoomPointerBindings.reset : []),
+    reset: bindings?.reset ?? defaultZoomPointerBindings.reset,
     explicit: {
       pan: bindings?.pan != null,
       select: bindings?.select != null,

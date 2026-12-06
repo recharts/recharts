@@ -125,7 +125,11 @@ describe('touch zoom gestures', () => {
 
   it('double-tap then drag selects a region and zooms into it', async () => {
     const onZoomViewportChange = vi.fn();
-    const { wrapper } = renderChart({ axis: 'xy', touchDoubleTapDrag: 'select', onZoomViewportChange });
+    const { wrapper } = renderChart({
+      axis: 'xy',
+      touch: { doubleTapDrag: [{ action: 'select' }] },
+      onZoomViewportChange,
+    });
     fireEvent.touchStart(wrapper, { touches: [{ clientX: 150, clientY: 150 }] });
     fireEvent.touchEnd(wrapper, { touches: [] });
     fireEvent.touchStart(wrapper, { touches: [{ clientX: 150, clientY: 150 }] });
@@ -142,7 +146,12 @@ describe('touch zoom gestures', () => {
   it('double-tap then drag reports the selected region to onTouchSelect instead of zooming', async () => {
     const onZoomViewportChange = vi.fn();
     const onTouchSelect = vi.fn();
-    const { wrapper } = renderChart({ axis: 'xy', touchDoubleTapDrag: 'select', onTouchSelect, onZoomViewportChange });
+    const { wrapper } = renderChart({
+      axis: 'xy',
+      touch: { doubleTapDrag: [{ action: 'select' }] },
+      onTouchSelect,
+      onZoomViewportChange,
+    });
     fireEvent.touchStart(wrapper, { touches: [{ clientX: 150, clientY: 150 }] });
     fireEvent.touchEnd(wrapper, { touches: [] });
     fireEvent.touchStart(wrapper, { touches: [{ clientX: 150, clientY: 150 }] });
@@ -199,7 +208,7 @@ describe('touch zoom gestures', () => {
     const onZoomViewportChange = vi.fn();
     const { wrapper } = renderChart({
       axis: 'x',
-      touchDrag: 'pan',
+      touch: { oneFingerDrag: [{ action: 'pan' }] },
       defaultZoomViewport: { x: { start: 0.2, end: 0.6 } },
       onZoomViewportChange,
     });
@@ -342,7 +351,12 @@ describe('touch zoom gestures', () => {
   it('does not commit a double-tap-drag selection when cancelled', async () => {
     const onZoomViewportChange = vi.fn();
     const onTouchSelect = vi.fn();
-    const { wrapper } = renderChart({ axis: 'xy', touchDoubleTapDrag: 'select', onTouchSelect, onZoomViewportChange });
+    const { wrapper } = renderChart({
+      axis: 'xy',
+      touch: { doubleTapDrag: [{ action: 'select' }] },
+      onTouchSelect,
+      onZoomViewportChange,
+    });
 
     fireEvent.touchStart(wrapper, { touches: [{ clientX: 150, clientY: 150 }] });
     fireEvent.touchEnd(wrapper, { touches: [] });

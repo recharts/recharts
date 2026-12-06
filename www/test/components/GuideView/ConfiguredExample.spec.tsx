@@ -16,6 +16,7 @@ const wheelBindings = { zoom: [] };
 const controlState = {
   zoomLimits: { minZoom: 2, maxZoom: 4 },
   wheel: wheelBindings,
+  pointer: { select: [] },
   keyboard: { reset: [] },
   touch: { doubleTap: [] },
 };
@@ -92,12 +93,17 @@ test('updates nested zoom limits and keeps their bounds ordered', () => {
   render(<LeversWithState initialState={controlState} />);
 
   expect(screen.getByLabelText('wheel')).toBeChecked();
+  expect(screen.getByLabelText('pointer')).toBeChecked();
   expect(screen.getByLabelText('keyboard')).toBeChecked();
   expect(screen.getByLabelText('touch')).toBeChecked();
   fireEvent.click(screen.getByLabelText('wheel'));
   expect(screen.getByLabelText('wheel')).not.toBeChecked();
   fireEvent.click(screen.getByLabelText('wheel'));
   expect(screen.getByLabelText('wheel')).toBeChecked();
+  fireEvent.click(screen.getByLabelText('pointer'));
+  expect(screen.getByLabelText('pointer')).not.toBeChecked();
+  fireEvent.click(screen.getByLabelText('pointer'));
+  expect(screen.getByLabelText('pointer')).toBeChecked();
   fireEvent.change(screen.getByLabelText('zoomLimits.minZoom (chart)'), { target: { value: '8' } });
   expect(screen.getByTestId('zoom-limits')).toHaveTextContent('{"minZoom":8,"maxZoom":8}');
   fireEvent.change(screen.getByLabelText('zoomLimits.maxZoom (chart)'), { target: { value: '3' } });
@@ -109,6 +115,7 @@ test('uses the example defaults for omitted props and partial zoom limits', () =
 
   expect(screen.getByLabelText('zoomAxis (chart)')).toHaveValue('xy');
   expect(screen.getByLabelText('wheel')).toBeChecked();
+  expect(screen.getByLabelText('pointer')).toBeChecked();
   expect(screen.getByLabelText('zoomLimits.maxZoom (chart)')).toHaveValue('25');
   fireEvent.change(screen.getByLabelText('zoomLimits.maxZoom (chart)'), { target: { value: '2' } });
   expect(screen.getByTestId('zoom-limits')).toHaveTextContent('{"minZoom":2,"maxZoom":2}');

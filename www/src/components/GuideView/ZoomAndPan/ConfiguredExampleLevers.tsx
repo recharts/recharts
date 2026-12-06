@@ -25,36 +25,12 @@ const configuredExampleLevers = [
     getValue: state => state.wheel !== false,
     onChange: (wheel, state) => ({ ...state, wheel }),
   }),
-  createSelectLever<ConfiguredExampleProps, NonNullable<ZoomAndPanProps['plainWheel']>>({
-    key: 'plainWheel',
-    label: 'plainWheel',
-    options: [
-      { value: 'page', label: 'page (scroll the page, default)' },
-      { value: 'zoom', label: 'zoom' },
-      { value: 'pan', label: 'pan (trackpad: two-finger drag pans)' },
-    ],
-    description: 'What the wheel, or a two-finger drag, does without Ctrl, Cmd or Shift.',
-    getValue: state => state.plainWheel ?? configuredExampleDefaultState.plainWheel,
-    onChange: (plainWheel, state) => ({ ...state, plainWheel }),
-  }),
   createCheckboxLever<ConfiguredExampleProps>({
-    key: 'pan',
-    label: 'pan',
-    description: 'Drag the plot to pan',
-    getValue: state => state.pan ?? configuredExampleDefaultState.pan,
-    onChange: (pan, state) => ({ ...state, pan }),
-  }),
-  createCheckboxLever<ConfiguredExampleProps>({
-    key: 'dragToZoom',
-    label: 'dragToZoom',
-    description: (
-      <>
-        Draw a region to zoom into it. With <code>pan</code> on, hold Shift; with <code>pan</code> off, a plain drag
-        does it.
-      </>
-    ),
-    getValue: state => state.dragToZoom ?? configuredExampleDefaultState.dragToZoom,
-    onChange: (dragToZoom, state) => ({ ...state, dragToZoom }),
+    key: 'pointer',
+    label: 'pointer',
+    description: 'Mouse and pen dragging, selection, and double-click reset.',
+    getValue: state => state.pointer !== false,
+    onChange: (pointer, state) => ({ ...state, pointer }),
   }),
   createCheckboxLever<ConfiguredExampleProps>({
     key: 'axisInteractions',
@@ -62,13 +38,6 @@ const configuredExampleLevers = [
     description: 'Wheel, drag and pinch over the axis bands change only that axis.',
     getValue: state => state.axisInteractions ?? configuredExampleDefaultState.axisInteractions,
     onChange: (axisInteractions, state) => ({ ...state, axisInteractions }),
-  }),
-  createCheckboxLever<ConfiguredExampleProps>({
-    key: 'doubleClickReset',
-    label: 'doubleClickReset',
-    description: 'Double-click and double-tap reset the view.',
-    getValue: state => state.doubleClickReset ?? configuredExampleDefaultState.doubleClickReset,
-    onChange: (doubleClickReset, state) => ({ ...state, doubleClickReset }),
   }),
   createCheckboxLever<ConfiguredExampleProps>({
     key: 'keyboard',
@@ -88,38 +57,6 @@ const configuredExampleLevers = [
     description: 'Pinch, two-finger pan, double-tap and double-tap-drag.',
     getValue: state => state.touch !== false,
     onChange: (touch, state) => ({ ...state, touch }),
-  }),
-  createSelectLever<ConfiguredExampleProps, NonNullable<ZoomAndPanProps['touchDrag']>>({
-    key: 'touchDrag',
-    label: 'touchDrag',
-    options: [
-      { value: 'tooltip', label: 'tooltip (leave one-finger drag to the page)' },
-      { value: 'pan', label: 'pan (one-finger drag pans)' },
-    ],
-    description: (
-      <>
-        What a one-finger drag on the plot does: <code>tooltip</code> leaves it to the tooltip and page scrolling;{' '}
-        <code>pan</code> pans.
-      </>
-    ),
-    getValue: state => state.touchDrag ?? configuredExampleDefaultState.touchDrag,
-    onChange: (touchDrag, state) => ({ ...state, touchDrag }),
-  }),
-  createSelectLever<ConfiguredExampleProps, NonNullable<ZoomAndPanProps['touchDoubleTapDrag']>>({
-    key: 'touchDoubleTapDrag',
-    label: 'touchDoubleTapDrag',
-    options: [
-      { value: 'zoom', label: 'zoom (drag up and down)' },
-      { value: 'select', label: 'select (draw a region)' },
-    ],
-    description: (
-      <>
-        What double-tap then drag does: <code>zoom</code> zooms by dragging up and down; <code>select</code> draws a
-        region.
-      </>
-    ),
-    getValue: state => state.touchDoubleTapDrag ?? configuredExampleDefaultState.touchDoubleTapDrag,
-    onChange: (touchDoubleTapDrag, state) => ({ ...state, touchDoubleTapDrag }),
   }),
   createRangeLever<ConfiguredExampleProps>({
     key: 'minZoom',

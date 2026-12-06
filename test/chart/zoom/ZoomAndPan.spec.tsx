@@ -100,16 +100,28 @@ describe('<ZoomAndPan /> drag gestures', () => {
     expect(state()?.zoom.x).toEqual({ start: 0, end: 0.5 });
   });
 
-  it('selects on a plain drag when pan is off', () => {
-    const { wrapper, state } = renderChart({ axis: 'x', pan: false });
+  it('selects on a plain drag when configured', () => {
+    const { wrapper, state } = renderChart({ axis: 'x', pointer: { pan: [], select: [{ kind: 'drag' }] } });
     drag(wrapper, 65, 230);
     release(230);
 
     expect(state()?.zoom.x).toEqual({ start: 0, end: 0.5 });
   });
 
-  it('does not select when dragToZoom is off', () => {
-    const { wrapper, container, state } = renderChart({ axis: 'x', dragToZoom: false });
+  it('keeps Shift selection when only pointer pan is disabled', () => {
+    const { wrapper, container, state } = renderChart({ axis: 'x', pointer: { pan: [] } });
+    drag(wrapper, 65, 230);
+    release(230);
+    expect(container.querySelector('.recharts-zoom-selection')).toBeNull();
+    expect(state()?.zoom.x).toEqual({ start: 0, end: 1 });
+
+    drag(wrapper, 65, 230, { shiftKey: true });
+    release(230, { shiftKey: true });
+    expect(state()?.zoom.x).toEqual({ start: 0, end: 0.5 });
+  });
+
+  it('does not select when selection bindings are empty', () => {
+    const { wrapper, container, state } = renderChart({ axis: 'x', pointer: { select: [] } });
     drag(wrapper, 65, 230, { shiftKey: true });
     expect(container.querySelector('.recharts-zoom-selection')).toBeNull();
     release(230, { shiftKey: true });
@@ -117,12 +129,11 @@ describe('<ZoomAndPan /> drag gestures', () => {
     expect(state()?.zoom.x).toEqual({ start: 0, end: 1 });
   });
 
-  it('does not pan when pan is off and dragToZoom is off', () => {
+  it('does not pan when pointer pan and selection bindings are empty', () => {
     const onZoomViewportChange = vi.fn();
     const { wrapper } = renderChart({
       axis: 'x',
-      pan: false,
-      dragToZoom: false,
+      pointer: { pan: [], select: [] },
       defaultZoomViewport: { x: { start: 0.5, end: 1 } },
       onZoomViewportChange,
     });
@@ -251,6 +262,22 @@ describe('<ZoomAndPan /> keyboard focus', () => {
         fireEvent.touchEnd(wrapper, { touches: [] });
       }
       expect(state()?.zoom.x).toEqual({ start: 0.25, end: 0.75 });
+    });
+
+    it('can disable pointer reset without disabling touch reset', () => {
+      const { wrapper, state } = renderChart({
+        axis: 'x',
+        pointer: { reset: [] },
+        defaultZoomViewport: { x: { start: 0.5, end: 1 } },
+      });
+      fireEvent.doubleClick(wrapper, { clientX: 230, clientY: 135 });
+      expect(state()?.zoom.x).toEqual({ start: 0.5, end: 1 });
+
+      for (let i = 0; i < 2; i++) {
+        fireEvent.touchStart(wrapper, { touches: [{ clientX: 230, clientY: 135 }] });
+        fireEvent.touchEnd(wrapper, { touches: [] });
+      }
+      expect(state()?.zoom.x).toEqual({ start: 0, end: 1 });
     });
 
     it('disables mouse and pen gestures without disabling touch or keyboard', () => {
