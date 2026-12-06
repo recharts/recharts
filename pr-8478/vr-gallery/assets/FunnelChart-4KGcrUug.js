@@ -1,1 +1,0 @@
-import{r as t}from"./entry-D1Y-j_J_.js";import{U as e}from"./RechartsWrapper-Bq1pE9nI.js";import{C as o}from"./CartesianChart-B39siK1N.js";const l=["item"],s=t.forwardRef((r,a)=>t.createElement(o,{chartName:"FunnelChart",defaultTooltipEventType:"item",validateTooltipEventTypes:l,tooltipPayloadSearcher:e,categoricalChartProps:r,ref:a}));export{s as F};
