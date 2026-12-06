@@ -29,6 +29,7 @@ import { getLabelBackgroundZIndex, useLabelZIndex } from '../zIndex/labelBackgro
 import { ZIndexLayer } from '../zIndex/ZIndexLayer';
 
 const BREAKING_SPACES = /[ \f\n\r\t\v\u2028\u2029]+/;
+const TRAILING_BREAKING_SPACES = /[ \f\n\r\t\v\u2028\u2029]+$/;
 
 interface Words {
   words: Array<string>;
@@ -384,7 +385,8 @@ const checkOverflow = (
   spaceWidth: number,
   scaleToFit: boolean,
 ): [boolean, ReadonlyArray<Words>] => {
-  const tempText = text.slice(0, index).join('');
+  // A prefix that ends between two words would otherwise put the ellipsis after a space: "ab …" instead of "ab…".
+  const tempText = text.slice(0, index).join('').replace(TRAILING_BREAKING_SPACES, '');
 
   const words = calculateWordWidths({
     breakAll,
