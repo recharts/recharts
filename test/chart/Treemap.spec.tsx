@@ -566,6 +566,33 @@ describe('<Treemap />', () => {
   });
 
   describe('with Tooltip trigger=hover', () => {
+    it('should show the summed value of a parent node in nest mode with a custom dataKey', () => {
+      const { container } = render(
+        <Treemap
+          width={500}
+          height={250}
+          type="nest"
+          dataKey="size"
+          isAnimationActive={false}
+          data={[
+            {
+              name: 'A',
+              children: [
+                { name: 'a1', size: 10 },
+                { name: 'a2', size: 20 },
+              ],
+            },
+          ]}
+        >
+          <Tooltip trigger="hover" />
+        </Treemap>,
+      );
+
+      showTooltip(container, '.recharts-treemap-depth-1 .recharts-rectangle');
+
+      expect(getTooltip(container)).toHaveTextContent('A : 30');
+    });
+
     it('should display Tooltip on mouse enter on a Node and hide it on mouse leave', () => {
       const { container } = render(
         <Treemap width={1000} height={500} data={exampleTreemapData}>
@@ -961,6 +988,7 @@ describe('<Treemap /> mouse events', () => {
         width: 500,
         height: 250,
         name: '',
+        size: 33886,
         value: 33886,
         depth: 0,
         index: 0,
@@ -1106,6 +1134,7 @@ describe('<Treemap /> mouse events', () => {
         width: 500,
         height: 250,
         name: '',
+        size: 33886,
         value: 33886,
         depth: 0,
         index: 0,
@@ -1227,6 +1256,7 @@ describe('<Treemap /> mouse events', () => {
         height: 250,
         index: 0,
         name: '',
+        size: 33886,
         tooltipIndex: '',
         value: 33886,
         width: 500,
