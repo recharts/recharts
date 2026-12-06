@@ -77,13 +77,17 @@ const chartDataSlice = createSlice({
   initialState: initialChartDataState,
   reducers: {
     setChartData(state, action: PayloadAction<ChartData | undefined>) {
+      // Only follow the end of the data when the brush end was already on the last data point.
+      // Otherwise a brush range the user chose would snap to the end on every data update (streaming data).
+      const wasEndOfDataSelected =
+        state.chartData == null || state.chartData.length === 0 || state.dataEndIndex === state.chartData.length - 1;
       state.chartData = castDraft(action.payload);
       if (action.payload == null) {
         state.dataStartIndex = 0;
         state.dataEndIndex = 0;
         return;
       }
-      if (action.payload.length > 0 && state.dataEndIndex !== action.payload.length - 1) {
+      if (action.payload.length > 0 && wasEndOfDataSelected) {
         state.dataEndIndex = action.payload.length - 1;
       }
       // A start index from the previous data can point outside the new data.
