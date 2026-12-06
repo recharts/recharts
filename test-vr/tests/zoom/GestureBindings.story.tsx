@@ -23,7 +23,7 @@ const data = [
 ];
 
 const initialViewport: ZoomViewport = { x: { start: 0.25, end: 0.75 } };
-const wheel: ZoomWheelBindings = { zoom: [{ zoomInOn: 'positive' }] };
+const wheel: ZoomWheelBindings = { zoom: [{ reverse: true }] };
 const keyboard: ZoomKeyboardBindings = { panRight: [{ key: 'ArrowRight' }] };
 const pointer: ZoomPointerBindings = {
   zoomIn: [{ kind: 'click', modifiers: ['Alt'] }],

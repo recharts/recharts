@@ -193,7 +193,7 @@ describe('installWheelGesture', () => {
 
     it('retains scrollbar pan defaults while replacing zoom bindings', () => {
       api.pointerRegion.mockReturnValue('yScrollbar');
-      install({ bindings: { zoom: [{ modifiers: ['Alt'], zoomInOn: 'positive' }] } });
+      install({ bindings: { zoom: [{ modifiers: ['Alt'], reverse: true }] } });
 
       api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50 }));
       expect(api.panBy).toHaveBeenCalledWith('y', 100 * WHEEL_PAN_STEP);
@@ -392,6 +392,18 @@ describe('installWheelGesture', () => {
       expect(api.zoomBy.mock.calls[0]?.[1]).toBeCloseTo(Math.exp(0.05), 10);
     });
 
+    it('reverses Ctrl + wheel and trackpad pinch when their zoom binding is reversed', () => {
+      install({ bindings: { zoom: [{ modifiers: ['Control'], reverse: true }] } });
+      pinch(-100);
+      expect(api.zoomBy.mock.calls[0]?.[1]).toBeCloseTo(1 / WHEEL_STEP, 10);
+
+      api.zoomBy.mockClear();
+      pinch(-5);
+      expect(api.zoomBy.mock.calls[0]?.[1]).toBeCloseTo(Math.exp(-0.05), 10);
+      pinch(5);
+      expect(api.zoomBy.mock.calls[2]?.[1]).toBeCloseTo(Math.exp(0.05), 10);
+    });
+
     it('zooms by at most one step per event', () => {
       install();
       pinch(-60);
@@ -511,7 +523,7 @@ describe('installWheelGesture', () => {
       describe('custom bindings', () => {
         it('reverses plain wheel zoom without reversing Ctrl + wheel or pinch', () => {
           install({
-            bindings: { zoom: [{ zoomInOn: 'positive' }, ...defaultZoomWheelBindings.zoom] },
+            bindings: { zoom: [{ reverse: true }, ...defaultZoomWheelBindings.zoom] },
           });
           api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50 }));
           expect(api.zoomBy).toHaveBeenLastCalledWith('y', WHEEL_STEP, 0.5);
@@ -582,6 +594,15 @@ describe('installWheelGesture', () => {
           expect(event.defaultPrevented).toBe(false);
           expect(api.zoomBy).not.toHaveBeenCalled();
           expect(api.panBy).not.toHaveBeenCalled();
+          expect(warn).toHaveBeenCalledTimes(1);
+          warn.mockRestore();
+        });
+
+        it('treats opposing zoom directions for the same input as a conflict', () => {
+          const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+          install({ bindings: { zoom: [{}, { reverse: true }] } });
+          expect(scroll().defaultPrevented).toBe(false);
+          expect(api.zoomBy).not.toHaveBeenCalled();
           expect(warn).toHaveBeenCalledTimes(1);
           warn.mockRestore();
         });

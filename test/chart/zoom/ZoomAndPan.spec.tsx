@@ -172,7 +172,7 @@ describe('<ZoomAndPan /> keyboard focus', () => {
       const { wrapper, state } = renderChart({
         axis: 'x',
         zoomFactor: 2,
-        wheel: { zoom: [{ zoomInOn: 'positive' }, ...defaultZoomWheelBindings.zoom] },
+        wheel: { zoom: [{ reverse: true }, ...defaultZoomWheelBindings.zoom] },
       });
       fireEvent.wheel(wrapper, { deltaY: 100, clientX: 230, clientY: 135 });
       expect(state()?.zoom.x).toEqual({ start: 0.25, end: 0.75 });

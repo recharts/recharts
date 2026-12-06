@@ -204,7 +204,7 @@ export function ZoomAndPanGuide() {
   wheel={{
     zoom: [
       ...defaultZoomWheelBindings.zoom,
-      { zoomInOn: 'positive' }, // opt in to plain-wheel zoom in this direction
+      { reverse: true }, // opt in to plain-wheel zoom in the opposite direction
     ],
   }}
   keyboard={{
@@ -235,11 +235,11 @@ export function ZoomAndPanGuide() {
         overlapping gestures, since conflicts between instances are not arbitrated.
       </p>
       <p>
-        Wheel bindings have <code>zoom</code> and <code>pan</code> lists. Zoom bindings use{' '}
-        <code>zoomInOn: &apos;negative&apos; | &apos;positive&apos;</code>, the sign of the normalized browser delta.
-        Pan bindings can choose <code>axis: &apos;x&apos; | &apos;y&apos; | &apos;xy&apos; | &apos;auto&apos;</code> and{' '}
-        <code>reverse</code>; on an axis band the gesture acts only on that axis. Reversing Ctrl + wheel also reverses
-        trackpad pinch, because browsers report them as the same input.
+        Wheel bindings have <code>zoom</code> and <code>pan</code> lists. Both accept <code>reverse</code> to reverse
+        the direction. By default, a negative browser wheel delta zooms in; reversing a Ctrl + wheel binding also
+        reverses trackpad pinch, because browsers report them as the same input. Pan bindings can choose{' '}
+        <code>axis: &apos;x&apos; | &apos;y&apos; | &apos;xy&apos; | &apos;auto&apos;</code>; on an axis band the
+        gesture acts only on that axis.
       </p>
       <p>
         Keyboard actions are <code>zoomIn</code>, <code>zoomOut</code>, <code>reset</code>, <code>panLeft</code>,{' '}

@@ -14,15 +14,17 @@ import {
 export type WheelRegion = Exclude<PointerRegion, 'outside'>;
 
 /**
- * Wheel input that zooms. The direction refers to the sign of the browser's normalized delta, not
- * the physical mouse wheel direction.
+ * Wheel input that zooms.
  *
  * @experimental
  * @public
  */
 export type ZoomWheelZoomBinding = ZoomModifierBinding & {
-  /** Delta sign that zooms in. @defaultValue 'negative' */
-  zoomInOn?: 'negative' | 'positive';
+  /**
+   * Reverse the zoom direction: positive wheel deltas zoom in instead of out. When bound to Ctrl +
+   * wheel, this also reverses trackpad pinch zoom. @defaultValue false
+   */
+  reverse?: boolean;
 };
 
 /**
@@ -92,11 +94,9 @@ const PIXELS_PER_PINCH_E_FOLD = 100;
 const SCROLL_IDLE_TIMEOUT = 200;
 
 type WheelAction =
-  | { zoom: ReadonlyArray<ZoomDimension>; zoomInOn: 'negative' | 'positive' }
-  | { pan: ReadonlyArray<ZoomDimension>; reverse: boolean };
+  { zoom: ReadonlyArray<ZoomDimension>; reverse: boolean } | { pan: ReadonlyArray<ZoomDimension>; reverse: boolean };
 
 type WheelBindingOptions = {
-  zoomInOn: 'negative' | 'positive';
   axis: ZoomAxis | 'auto';
   reverse: boolean;
 };
@@ -111,13 +111,13 @@ function compileWheelBindings(bindings: ZoomWheelBindings | undefined): Readonly
   return [
     ...zoomBindings.map(binding => ({
       action: 'zoom' as const,
-      binding: { zoomInOn: binding.zoomInOn ?? 'negative', axis: 'xy' as const, reverse: false },
+      binding: { axis: 'xy' as const, reverse: binding.reverse ?? false },
       modifiers: binding.modifiers,
       explicit: zoom != null,
     })),
     ...panBindings.map(binding => ({
       action: 'pan' as const,
-      binding: { zoomInOn: 'negative' as const, axis: binding.axis ?? 'xy', reverse: binding.reverse ?? false },
+      binding: { axis: binding.axis ?? 'xy', reverse: binding.reverse ?? false },
       modifiers: binding.modifiers,
       explicit: pan != null,
     })),
@@ -138,13 +138,12 @@ function wheelAction(
   );
   const selected = chooseZoomBinding(
     candidates,
-    (first, second) =>
-      first.zoomInOn === second.zoomInOn && first.axis === second.axis && first.reverse === second.reverse,
+    (first, second) => first.axis === second.axis && first.reverse === second.reverse,
   );
   if (selected == null && isScrollbar) {
     const dimension = region === 'xScrollbar' ? 'x' : 'y';
     if (event.shiftKey || event.ctrlKey || event.metaKey) {
-      return customBindings?.zoom == null ? { zoom: [dimension], zoomInOn: 'negative' } : null;
+      return customBindings?.zoom == null ? { zoom: [dimension], reverse: false } : null;
     }
     return customBindings?.pan == null ? { pan: [dimension], reverse: false } : null;
   }
@@ -155,7 +154,7 @@ function wheelAction(
   const dimensions: ReadonlyArray<ZoomDimension> =
     region === 'plot' ? ['x', 'y'] : [region === 'xAxis' || region === 'xScrollbar' ? 'x' : 'y'];
   if (selected.action === 'zoom') {
-    return { zoom: dimensions, zoomInOn: selected.binding.zoomInOn };
+    return { zoom: dimensions, reverse: selected.binding.reverse };
   }
   const panAxis = selected.binding.axis;
   const panDimensions = region !== 'plot' || panAxis === 'xy' ? dimensions : [panAxis === 'auto' ? dominant : panAxis];
@@ -258,7 +257,7 @@ export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (ap
     let changed = false;
     if ('zoom' in action) {
       const pinch = event.ctrlKey && !event.shiftKey && event.deltaMode === WheelEvent.DOM_DELTA_PIXEL;
-      const zoomDelta = action.zoomInOn === 'positive' ? -delta : delta;
+      const zoomDelta = action.reverse ? -delta : delta;
       const factor = wheelZoomFactor(zoomDelta, pinch, zoomFactor);
       // map, not some: every dimension must be zoomed
       changed = dimensions.map(d => api.zoomBy(d, factor, fractions[d])).includes(true);
