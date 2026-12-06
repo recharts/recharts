@@ -38,6 +38,48 @@ export type AxisViewport = {
 export type ZoomViewport = { x?: AxisViewport; y?: AxisViewport };
 
 /**
+ * An inclusive range in the chart-level `data` array.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomDataIndexRange = {
+  startIndex: number;
+  endIndex: number;
+};
+
+/**
+ * The visible values and optional contiguous data indexes for one axis.
+ *
+ * Continuous scales report the two visible domain boundaries. Categorical scales report every
+ * category whose band intersects the plot; a partially visible category is included. `domain` is
+ * undefined when the scale cannot map the visible plot boundaries back to data values.
+ *
+ * `indexRange` addresses the original chart-level `data` array, including when a Brush narrows the
+ * displayed data. It is undefined when the chart-level data cannot be mapped to this axis or the
+ * visible data entries are not one contiguous range.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomAxisDetails = {
+  axisId: string | number;
+  domain: ReadonlyArray<unknown> | undefined;
+  indexRange: ZoomDataIndexRange | undefined;
+};
+
+/**
+ * Data-space details for the current zoom viewport, with one entry per configured Cartesian axis.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomViewportDetails = {
+  xAxes: ReadonlyArray<ZoomAxisDetails>;
+  yAxes: ReadonlyArray<ZoomAxisDetails>;
+};
+
+/**
  * The default viewport: the whole axis is visible, i.e. no zoom and no pan.
  */
 export const FULL_VIEWPORT: AxisViewport = { start: 0, end: 1 };

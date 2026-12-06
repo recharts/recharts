@@ -2,7 +2,7 @@ import * as React from 'react';
 import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LineChart, Pie, PieChart, useZoom, ZoomAndPan } from '../../src';
-import type { UseZoomResult, ZoomViewport } from '../../src';
+import type { UseZoomResult, ZoomViewport, ZoomViewportDetails } from '../../src';
 import { useAppDispatch } from '../../src/state/hooks';
 import { setZoom } from '../../src/state/zoomSlice';
 import type { ZoomChartProps } from '../helper/splitZoomProps';
@@ -338,7 +338,7 @@ describe('zoom synchronisation', () => {
   });
 
   it('treats an incoming viewport as a controlled proposal without overriding the prop', async () => {
-    const onZoomViewportChange = vi.fn<(viewport: Required<ZoomViewport>) => void>();
+    const onZoomViewportChange = vi.fn<(viewport: Required<ZoomViewport>, details: ZoomViewportDetails) => void>();
     render(
       <>
         <SyncedChart name="source" syncId="controlled-viewport" />
@@ -352,7 +352,12 @@ describe('zoom synchronisation', () => {
 
     act(() => getZoomApi('source').setViewport(proposal));
 
-    await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalledWith(proposal));
+    await waitFor(() =>
+      expect(onZoomViewportChange).toHaveBeenCalledWith(
+        proposal,
+        expect.objectContaining({ xAxes: expect.any(Array), yAxes: expect.any(Array) }),
+      ),
+    );
     await waitFor(() =>
       expect(getZoomApi('target').viewport).toEqual({
         x: { start: 0, end: 1 },

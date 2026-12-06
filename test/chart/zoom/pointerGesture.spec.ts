@@ -423,7 +423,7 @@ describe('installPointerGesture', () => {
       down({ clientX: 20, clientY: 50, shiftKey: true });
       up({ clientX: 60, clientY: 50, shiftKey: true });
 
-      expect(onSelect).toHaveBeenCalledWith({ x: { start: 0.25, end: 0.75 } });
+      expect(onSelect).toHaveBeenCalledWith({ x: { start: 0.25, end: 0.75 } }, { xAxes: [], yAxes: [] });
       expect(api.setAxisViewport).not.toHaveBeenCalled();
     });
 

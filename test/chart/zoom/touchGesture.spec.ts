@@ -355,7 +355,7 @@ describe('installTouchGesture', () => {
       move(at(60, 20));
       end();
 
-      expect(onSelect).toHaveBeenCalledWith({ x: { start: 0.25, end: 0.75 } });
+      expect(onSelect).toHaveBeenCalledWith({ x: { start: 0.25, end: 0.75 } }, { xAxes: [], yAxes: [] });
       expect(api.setAxisViewport).not.toHaveBeenCalled();
     });
 

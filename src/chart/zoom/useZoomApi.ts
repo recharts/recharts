@@ -26,6 +26,7 @@ import {
   ZoomGestureApi,
   ZoomGestureInstaller,
 } from './ZoomGestureApi';
+import { EMPTY_ZOOM_VIEWPORT_DETAILS, getZoomViewportDetails } from './zoomViewportDetails';
 
 function primaryAxisId(axes: ReadonlyArray<{ id: AxisId }>): AxisId | undefined {
   return axes.some(axis => axis.id === defaultAxisId) ? defaultAxisId : axes[0]?.id;
@@ -198,6 +199,10 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
       selectionToViewport: (dimension, from, to) => {
         const state = readState();
         return state == null ? null : selectDimension(state.zoom[dimension], from, to, selectSharedZoomLimits(state));
+      },
+      getViewportDetails: viewport => {
+        const state = readState();
+        return state == null ? EMPTY_ZOOM_VIEWPORT_DETAILS : getZoomViewportDetails(state, viewport);
       },
       setAxisViewport: (dimension, viewport) => {
         dispatch(setAxisViewport({ dimension, viewport }));

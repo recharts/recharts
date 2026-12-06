@@ -2,7 +2,7 @@
  * What the drag gestures (pointer and touch) share. Internal to the zoom gesture modules.
  */
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
-import { ZoomViewport } from '../../util/zoom/viewport';
+import { ZoomViewport, ZoomViewportDetails } from '../../util/zoom/viewport';
 import { axisIncludes, PointerRegion, SelectionRect, ZoomGestureApi } from './ZoomGestureApi';
 
 /** Minimum drag length (as a fraction of the visible window) before a selection counts. */
@@ -81,7 +81,7 @@ export function commitSelection(
   dimensions: ReadonlyArray<ZoomDimension>,
   from: { x: number; y: number },
   to: { x: number; y: number },
-  onSelect: ((selection: ZoomViewport) => void) | undefined,
+  onSelect: ((selection: ZoomViewport, details: ZoomViewportDetails) => void) | undefined,
 ): void {
   const selection: ZoomViewport = {};
   dimensions.forEach(dimension => {
@@ -94,7 +94,7 @@ export function commitSelection(
   });
   if (onSelect != null) {
     if (selection.x != null || selection.y != null) {
-      onSelect(selection);
+      onSelect(selection, api.getViewportDetails(selection));
     }
     return;
   }

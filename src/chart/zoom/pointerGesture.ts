@@ -1,6 +1,6 @@
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
 import { isInteractiveZoomTarget, ZoomGestureInstaller } from './ZoomGestureApi';
-import { ZoomViewport } from '../../util/zoom/viewport';
+import { ZoomViewport, ZoomViewportDetails } from '../../util/zoom/viewport';
 import {
   commitSelection,
   DragRegion,
@@ -28,7 +28,7 @@ export type PointerGestureConfig = {
    */
   modifier: 'none' | 'shift';
   /** For `select`: report the selected window here instead of zooming into it. */
-  onSelect?: (selection: ZoomViewport) => void;
+  onSelect?: (selection: ZoomViewport, details: ZoomViewportDetails) => void;
 };
 
 type Drag = {
