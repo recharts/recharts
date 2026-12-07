@@ -632,9 +632,24 @@ function LineDotsWrapper({
 
   const lineProps = svgPropertiesNoEvents(propsWithoutId);
 
+  const { animationInterpolateFn, animationMatchBy, points: sourcePoints } = props;
+  const getDotObservation = useCallback(
+    (index: number): unknown => {
+      const point = points[index];
+      if (animationInterpolateFn === defaultLineAnimateItems) {
+        return point?.payload;
+      }
+      // Custom frames may copy payloads. For index matching, use the original observation at this slot.
+      const key = point != null && typeof animationMatchBy === 'function' ? animationMatchBy(point, index) : null;
+      return key ?? sourcePoints[index]?.payload;
+    },
+    [points, sourcePoints, animationInterpolateFn, animationMatchBy],
+  );
+
   return (
     <Dots
       points={points}
+      getObservation={getDotObservation}
       dot={dot}
       className="recharts-line-dots"
       dotClassName="recharts-line-dot"

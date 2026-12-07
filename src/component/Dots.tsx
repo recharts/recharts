@@ -56,14 +56,16 @@ function shouldRenderDots(points: ReadonlyArray<DotPoint> | undefined, dot: DotT
   return points.length === 1;
 }
 
-function CustomDotForPayload(props: DotItemProps) {
-  const key = useAnimationId(props.dotProps.payload, 'dot-');
+function CustomDotForObservation({ observation, ...props }: DotItemProps & { observation: unknown }) {
+  const key = useAnimationId(observation, 'dot-');
   return <DotItem key={key} {...props} />;
 }
 
 export type DotsDotProps = Omit<DotProps, 'cx' | 'cy' | 'key' | 'index' | 'dataKey' | 'value' | 'payload'>;
 
 interface DotsProps extends ZIndexable {
+  /** Source observation identity for stateful custom dots. */
+  getObservation?: (index: number) => unknown;
   /**
    * Points to render dots for
    */
@@ -102,6 +104,7 @@ interface DotsProps extends ZIndexable {
 
 export function Dots({
   points,
+  getObservation,
   dot,
   className,
   dotClassName,
@@ -118,7 +121,8 @@ export function Dots({
 
   const clipDot = isClipDot(dot);
   const customDotProps = svgPropertiesAndEventsFromUnknown(dot);
-  const Item = isValidElement(dot) || typeof dot === 'function' ? CustomDotForPayload : DotItem;
+  const getCustomDotObservation = isValidElement(dot) || typeof dot === 'function' ? getObservation : undefined;
+  const Item = getCustomDotObservation ? CustomDotForObservation : DotItem;
 
   const dots = points.map((entry, i) => {
     const entrySvgProps = getEntrySvgProps(entry.payload);
@@ -142,7 +146,15 @@ export function Dots({
 
     const entryClassName = typeof entrySvgProps.className === 'string' ? entrySvgProps.className : undefined;
 
-    return <Item key={`dot-${i}`} option={dot} dotProps={dotProps} className={clsx(dotClassName, entryClassName)} />;
+    return (
+      <Item
+        key={`dot-${i}`}
+        observation={getCustomDotObservation?.(i)}
+        option={dot}
+        dotProps={dotProps}
+        className={clsx(dotClassName, entryClassName)}
+      />
+    );
   });
 
   const layerProps: { clipPath?: string } = {};
