@@ -1,55 +1,55 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1074989,
+    "totalSize": 1075733,
     "totalSizeLabel": "1.03 MB",
     "moduleCount": 401,
-    "generatedAt": "2026-12-07T20:56:20.760Z",
+    "generatedAt": "2026-12-07T22:36:14.356Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1859004,
-        "humanReadableSize": "1.77 MB",
+        "bytes": 1861492,
+        "humanReadableSize": "1.78 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1077956,
+        "bytes": 1078700,
         "humanReadableSize": "1.03 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 339418,
-        "humanReadableSize": "331.46 KB",
-        "reductionFromBaselinePercent": 68.51
+        "bytes": 339578,
+        "humanReadableSize": "331.62 KB",
+        "reductionFromBaselinePercent": 68.52
       },
       {
         "stage": "minified+gzip",
-        "bytes": 112186,
-        "humanReadableSize": "109.56 KB",
-        "reductionFromBaselinePercent": 89.59
+        "bytes": 112237,
+        "humanReadableSize": "109.61 KB",
+        "reductionFromBaselinePercent": 89.6
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1074989,
+      "value": 1075733,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 667191,
+          "value": 667935,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 207526,
+              "value": 208270,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 128069,
+                  "value": 128747,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -164,14 +164,14 @@
                       "value": 2681
                     },
                     {
+                      "name": "zoomSelectors.ts",
+                      "fullPath": "src/state/selectors/zoomSelectors.ts",
+                      "value": 1959
+                    },
+                    {
                       "name": "zoomProjectionSelectors.ts",
                       "fullPath": "src/state/selectors/zoomProjectionSelectors.ts",
                       "value": 1311
-                    },
-                    {
-                      "name": "zoomSelectors.ts",
-                      "fullPath": "src/state/selectors/zoomSelectors.ts",
-                      "value": 1281
                     },
                     {
                       "name": "touchSelectors.ts",
@@ -338,7 +338,7 @@
                 {
                   "name": "zoomSettingsSlice.ts",
                   "fullPath": "src/state/zoomSettingsSlice.ts",
-                  "value": 2155
+                  "value": 2221
                 },
                 {
                   "name": "legendSlice.ts",
@@ -2732,55 +2732,55 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1074989,
+    "totalSize": 1075733,
     "totalSizeLabel": "1.03 MB",
     "moduleCount": 401,
-    "generatedAt": "2026-12-07T20:56:22.773Z",
+    "generatedAt": "2026-12-07T22:36:12.166Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1859004,
-        "humanReadableSize": "1.77 MB",
+        "bytes": 1861492,
+        "humanReadableSize": "1.78 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1077956,
+        "bytes": 1078700,
         "humanReadableSize": "1.03 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 339418,
-        "humanReadableSize": "331.46 KB",
-        "reductionFromBaselinePercent": 68.51
+        "bytes": 339578,
+        "humanReadableSize": "331.62 KB",
+        "reductionFromBaselinePercent": 68.52
       },
       {
         "stage": "minified+gzip",
-        "bytes": 112186,
-        "humanReadableSize": "109.56 KB",
-        "reductionFromBaselinePercent": 89.59
+        "bytes": 112237,
+        "humanReadableSize": "109.61 KB",
+        "reductionFromBaselinePercent": 89.6
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1074989,
+      "value": 1075733,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 667191,
+          "value": 667935,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 207526,
+              "value": 208270,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 128069,
+                  "value": 128747,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -2895,14 +2895,14 @@
                       "value": 2681
                     },
                     {
+                      "name": "zoomSelectors.ts",
+                      "fullPath": "src/state/selectors/zoomSelectors.ts",
+                      "value": 1959
+                    },
+                    {
                       "name": "zoomProjectionSelectors.ts",
                       "fullPath": "src/state/selectors/zoomProjectionSelectors.ts",
                       "value": 1311
-                    },
-                    {
-                      "name": "zoomSelectors.ts",
-                      "fullPath": "src/state/selectors/zoomSelectors.ts",
-                      "value": 1281
                     },
                     {
                       "name": "touchSelectors.ts",
@@ -3069,7 +3069,7 @@
                 {
                   "name": "zoomSettingsSlice.ts",
                   "fullPath": "src/state/zoomSettingsSlice.ts",
-                  "value": 2155
+                  "value": 2221
                 },
                 {
                   "name": "legendSlice.ts",
