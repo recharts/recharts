@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
+  removeZoomGestureSettings,
   setControlledZoomViewport,
   setKeyboardShortcuts,
+  setZoomGestureSettings,
   setZoomAxis,
   setZoomLimits,
   ZoomSettingsState,
@@ -13,6 +15,7 @@ const initialState: ZoomSettingsState = {
   limits: { minZoom: 1, maxZoom: 25 },
   axis: 'xy',
   keyboardShortcuts: null,
+  gestures: {},
   controlledViewport: null,
 };
 
@@ -73,6 +76,54 @@ describe('zoomSettingsSlice', () => {
       const state = zoomSettingsReducer(initialState, setKeyboardShortcuts(shortcuts));
 
       expect(zoomSettingsReducer(state, setKeyboardShortcuts(shortcuts))).toBe(state);
+    });
+  });
+
+  describe('setZoomGestureSettings', () => {
+    const keyboard = { axis: 'xy', zoomFactor: 1.15, panStep: 0.1 } as const;
+    const otherKeyboard = { axis: 'x', zoomFactor: 2, panStep: 0.2 } as const;
+
+    it('registers the settings of an installed gesture under its id', () => {
+      const registration = { id: 'a', kind: 'keyboard', settings: keyboard } as const;
+      const state = zoomSettingsReducer(initialState, setZoomGestureSettings(registration));
+
+      expect(state.gestures).toEqual({ a: registration });
+    });
+
+    it('replaces the registration with the same id', () => {
+      let state = zoomSettingsReducer(
+        initialState,
+        setZoomGestureSettings({ id: 'a', kind: 'keyboard', settings: keyboard }),
+      );
+      state = zoomSettingsReducer(
+        state,
+        setZoomGestureSettings({ id: 'a', kind: 'keyboard', settings: otherKeyboard }),
+      );
+
+      expect(state.gestures).toEqual({ a: { id: 'a', kind: 'keyboard', settings: otherKeyboard } });
+    });
+
+    it('keeps the registration of another id when one of the same kind is removed', () => {
+      let state = zoomSettingsReducer(
+        initialState,
+        setZoomGestureSettings({ id: 'a', kind: 'keyboard', settings: keyboard }),
+      );
+      state = zoomSettingsReducer(
+        state,
+        setZoomGestureSettings({ id: 'b', kind: 'keyboard', settings: otherKeyboard }),
+      );
+      state = zoomSettingsReducer(state, removeZoomGestureSettings('b'));
+
+      expect(state.gestures).toEqual({ a: { id: 'a', kind: 'keyboard', settings: keyboard } });
+    });
+
+    it('returns to the initial state when the gesture is removed', () => {
+      const state = zoomSettingsReducer(
+        initialState,
+        setZoomGestureSettings({ id: 'a', kind: 'keyboard', settings: keyboard }),
+      );
+
+      expect(zoomSettingsReducer(state, removeZoomGestureSettings('a'))).toEqual(initialState);
     });
   });
 

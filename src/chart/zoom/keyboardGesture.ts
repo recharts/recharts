@@ -1,6 +1,5 @@
 import { useEffect, useMemo } from 'react';
 import { useAppDispatch } from '../../state/hooks';
-import { useTooltipPortal } from '../../context/tooltipPortalContext';
 import { useIsPanorama } from '../../context/PanoramaContext';
 import { setKeyboardShortcuts } from '../../state/zoomSettingsSlice';
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
@@ -17,7 +16,7 @@ import {
   ZoomGestureModifier,
   ZoomModifierBinding,
 } from './ZoomGestureApi';
-import { useZoomGesture } from './useZoomApi';
+import { useZoomGesture, useZoomGestureRegistration } from './useZoomApi';
 
 /**
  * A keyboard input matched against `KeyboardEvent.key`.
@@ -240,18 +239,18 @@ export const installKeyboardGesture: ZoomGestureInstaller<KeyboardGestureConfig>
 
 /**
  * Installs the keyboard gesture for as long as the calling component is mounted, and registers
- * its shortcuts (see {@link getKeyboardGestureKeyShortcuts}) so the chart surface can advertise
- * them with `aria-keyshortcuts`. The registration is removed again when the gesture unmounts, so
- * the attribute disappears with it. Inert on the Brush panorama, like the gesture itself.
+ * its settings and its shortcuts (see {@link getKeyboardGestureKeyShortcuts}) so the chart surface
+ * can advertise them with `aria-keyshortcuts`. The registration is removed again when the gesture
+ * unmounts, so the attribute disappears with it. Inert on the Brush panorama, like the gesture itself.
  *
  * This is the install site consumers should use instead of calling
  * `useZoomGesture(installKeyboardGesture, config)` directly: the bare installer attaches the
- * listeners but leaves the shortcuts undiscoverable.
+ * listeners but leaves the shortcuts undiscoverable. `config` should be memoized.
  */
 export function useKeyboardGesture(config: KeyboardGestureConfig): SelectionRect | null {
   const selection = useZoomGesture(installKeyboardGesture, config);
+  useZoomGestureRegistration('keyboard', config);
   const dispatch = useAppDispatch();
-  const element = useTooltipPortal();
   const isPanorama = useIsPanorama();
   const keyShortcuts = useMemo(
     () => getKeyboardGestureKeyShortcuts(config.axis, config.bindings),
@@ -259,14 +258,14 @@ export function useKeyboardGesture(config: KeyboardGestureConfig): SelectionRect
   );
 
   useEffect(() => {
-    if (element == null || isPanorama) {
+    if (isPanorama) {
       return undefined;
     }
     dispatch(setKeyboardShortcuts(keyShortcuts));
     return () => {
       dispatch(setKeyboardShortcuts(null));
     };
-  }, [dispatch, element, isPanorama, keyShortcuts]);
+  }, [dispatch, isPanorama, keyShortcuts]);
 
   return selection;
 }

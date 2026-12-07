@@ -70,6 +70,7 @@
   "types/chart/zoom/touchGesture.d.ts",
   "types/chart/zoom/useZoomApi.d.ts",
   "types/chart/zoom/wheelGesture.d.ts",
+  "types/chart/zoom/zoomGestureSettings.d.ts",
   "types/component",
   "types/component/ActivePoints.d.ts",
   "types/component/Cell.d.ts",

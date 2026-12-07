@@ -1,11 +1,18 @@
 import { describe, it, expect } from 'vitest';
 import { createRechartsStore } from '../../../src/state/store';
 import { setAxisViewport } from '../../../src/state/zoomSlice';
-import { setKeyboardShortcuts, setZoomAxis, setZoomLimits } from '../../../src/state/zoomSettingsSlice';
+import {
+  setKeyboardShortcuts,
+  setZoomAxis,
+  removeZoomGestureSettings,
+  setZoomGestureSettings,
+  setZoomLimits,
+} from '../../../src/state/zoomSettingsSlice';
 import {
   selectAxisViewport,
   selectIsZoomed,
   selectKeyboardShortcuts,
+  selectZoomGestureSettings,
   selectSharedZoomAxis,
   selectSharedZoomLimits,
   selectZoom,
@@ -55,6 +62,41 @@ describe('zoom selectors', () => {
     store.dispatch(setKeyboardShortcuts(shortcuts));
 
     expect(selectKeyboardShortcuts(store.getState())).toBe(shortcuts);
+  });
+
+  it('selectZoomGestureSettings returns the registered gesture settings', () => {
+    const store = createRechartsStore();
+    const wheel = { axis: 'xy', regions: ['plot'], zoomFactor: 2, panStep: 0.01 } as const;
+
+    expect(selectZoomGestureSettings(store.getState())).toEqual({
+      wheel: null,
+      pointer: null,
+      keyboard: null,
+      touch: null,
+    });
+
+    store.dispatch(setZoomGestureSettings({ id: 'a', kind: 'wheel', settings: wheel }));
+
+    expect(selectZoomGestureSettings(store.getState()).wheel).toEqual(wheel);
+  });
+
+  it('selectZoomGestureSettings merges the registrations of every component, the latest winning', () => {
+    const store = createRechartsStore();
+    const wheel = { axis: 'xy', regions: ['plot'], zoomFactor: 2, panStep: 0.01 } as const;
+    const otherWheel = { axis: 'x', regions: ['plot'], zoomFactor: 3, panStep: 0.02 } as const;
+    const keyboard = { axis: 'xy', zoomFactor: 1.15, panStep: 0.1 } as const;
+
+    store.dispatch(setZoomGestureSettings({ id: 'a', kind: 'wheel', settings: wheel }));
+    store.dispatch(setZoomGestureSettings({ id: 'b', kind: 'wheel', settings: otherWheel }));
+    store.dispatch(setZoomGestureSettings({ id: 'c', kind: 'keyboard', settings: keyboard }));
+    const merged = selectZoomGestureSettings(store.getState());
+
+    expect(merged).toEqual({ wheel: otherWheel, pointer: null, keyboard, touch: null });
+    expect(selectZoomGestureSettings(store.getState())).toBe(merged);
+
+    store.dispatch(removeZoomGestureSettings('b'));
+
+    expect(selectZoomGestureSettings(store.getState()).wheel).toEqual(wheel);
   });
 
   describe('selectIsZoomed', () => {
