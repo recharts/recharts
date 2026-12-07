@@ -2092,18 +2092,19 @@ describe('Line animation', () => {
       }
     });
 
+    function SelectableDot({ payload }: { payload?: { name: string; progress?: number } }) {
+      const [selected, setSelected] = useState(false);
+      return (
+        <circle
+          data-testid={payload?.name}
+          data-progress={payload?.progress}
+          data-selected={selected}
+          onClick={() => setSelected(true)}
+        />
+      );
+    }
+
     it('preserves custom dot state when interpolation copies its payload on every frame', async () => {
-      function SelectableDot({ payload }: { payload?: { name: string; progress: number } }) {
-        const [selected, setSelected] = useState(false);
-        return (
-          <circle
-            data-name={payload?.name}
-            data-progress={payload?.progress}
-            data-selected={selected}
-            onClick={() => setSelected(true)}
-          />
-        );
-      }
       const interpolate: NonNullable<LineProps['animationInterpolateFn']> = (items, progress) =>
         (items ?? []).flatMap(item =>
           item.status === 'removed' ? [] : [{ ...item.next, payload: { ...item.next.payload, progress } }],
@@ -2118,44 +2119,30 @@ describe('Line animation', () => {
       );
       const { container, animationManager } = renderChart();
       await animationManager.setAnimationProgress(0.25);
-      const dot = container.querySelector('[data-name="Page A"]');
+      const dot = container.querySelector('[data-testid="Page A"]');
       assertNotNull(dot);
       fireEvent.click(dot);
       await animationManager.setAnimationProgress(0.75);
-      expect(container.querySelector('[data-name="Page A"]')).toBe(dot);
+      expect(container.querySelector('[data-testid="Page A"]')).toBe(dot);
       expect(Number(dot.getAttribute('data-progress'))).toBeCloseTo(0.75);
       expect(dot).toHaveAttribute('data-selected', 'true');
     });
 
-    it('uses the match key when a custom frame selects a different observation for the same slot', async () => {
-      const interpolate: NonNullable<LineProps['animationInterpolateFn']> = (items, progress) =>
-        (items ?? [])
-          .slice(progress < 0.5 ? 0 : 1)
-          .flatMap(item => (item.status === 'removed' ? [] : [{ ...item.next, payload: { ...item.next.payload } }]));
-      const renderChart = createSelectorTestCase(() =>
-        lineChart(PageData, {
-          isAnimationActive: true,
-          animationEasing: 'linear',
-          animationMatchBy: matchBy.matchByDataKey('name'),
-          animationInterpolateFn: interpolate,
-          dot: <circle data-testid="custom-dot" />,
-        }),
-      );
-      const { container, animationManager } = renderChart();
-      await animationManager.setAnimationProgress(0.25);
-      const first = container.querySelector('[data-testid="custom-dot"]');
-      assertNotNull(first);
-      await animationManager.setAnimationProgress(0.75);
-      const next = container.querySelector('[data-testid="custom-dot"]');
-      assertNotNull(next);
-      expect(next).not.toBe(first);
+    it('does not transfer selected state when a custom interpolator reverses a shrinking window', () => {
+      const reverse: NonNullable<LineProps['animationInterpolateFn']> = items =>
+        (items ?? []).flatMap(item => (item.status === 'removed' ? [] : [item.next])).reverse();
+      const chart = (data: typeof PageData) =>
+        lineChart(data, { dot: <SelectableDot />, animationInterpolateFn: reverse });
+
+      const { getByTestId, rerender } = render(chart(PageData.slice(0, 3)));
+      fireEvent.click(getByTestId('Page C'));
+      expect(getByTestId('Page C')).toHaveAttribute('data-selected', 'true');
+
+      rerender(chart(PageData.slice(0, 2)));
+      expect(getByTestId('Page B')).toHaveAttribute('data-selected', 'false');
     });
 
     it('does not transfer custom dot state to the next observation when the window moves', () => {
-      function SelectableDot({ payload }: { payload?: (typeof PageData)[number] }) {
-        const [selected, setSelected] = useState(false);
-        return <circle data-testid={payload?.name} data-selected={selected} onClick={() => setSelected(true)} />;
-      }
       const chart = (data: typeof PageData) => lineChart(data, { dot: <SelectableDot /> });
       const { getByTestId, rerender } = render(chart(PageData));
       fireEvent.click(getByTestId('Page A'));

@@ -23,6 +23,7 @@ import {
 } from '../animation/useZoomAwareAnimation';
 import { IDENTITY_PROJECTION, projectNullablePosition, ZoomProjection } from '../util/zoom/projection';
 import { zoomedLineLengths } from './zoomedLineLength';
+import { useAnimationId } from '../util/useAnimationId';
 import { useAnimatedLineLength } from './useAnimatedLineLength';
 import {
   CartesianLabelListContextProvider,
@@ -632,24 +633,9 @@ function LineDotsWrapper({
 
   const lineProps = svgPropertiesNoEvents(propsWithoutId);
 
-  const { animationInterpolateFn, animationMatchBy, points: sourcePoints } = props;
-  const getDotObservation = useCallback(
-    (index: number): unknown => {
-      const point = points[index];
-      if (animationInterpolateFn === defaultLineAnimateItems) {
-        return point?.payload;
-      }
-      // Custom frames may copy payloads. For index matching, use the original observation at this slot.
-      const key = point != null && typeof animationMatchBy === 'function' ? animationMatchBy(point, index) : null;
-      return key ?? sourcePoints[index]?.payload;
-    },
-    [points, sourcePoints, animationInterpolateFn, animationMatchBy],
-  );
-
   return (
     <Dots
       points={points}
-      getObservation={getDotObservation}
       dot={dot}
       className="recharts-line-dots"
       dotClassName="recharts-line-dot"
@@ -710,6 +696,7 @@ function LineLabelListProvider({
 }
 
 function StaticCurve({
+  dotListKey,
   clipPathId,
   pathRef,
   points,
@@ -719,6 +706,7 @@ function StaticCurve({
   isEntrance,
   visibleLength,
 }: {
+  dotListKey: string;
   clipPathId: string;
   pathRef: RefObject<SVGPathElement>;
   points: ReadonlyArray<LinePointItem>;
@@ -755,7 +743,7 @@ function StaticCurve({
           shapeProps={curveProps}
         />
       )}
-      <LineDotsWrapper points={points} clipPathId={clipPathId} props={props} />
+      <LineDotsWrapper key={dotListKey} points={points} clipPathId={clipPathId} props={props} />
     </>
   );
 }
@@ -795,6 +783,8 @@ function CurveWithAnimation({
   const totalLength = animationDisabled ? 0 : getTotalLength(pathRef.current);
   const zoomProjection = useZoomProjection(xAxisId, yAxisId);
   const zoomAware = useZoomAwareAnimation(points, points, zoomProjection, projectLinePoints);
+  const hasCustomDots = React.isValidElement(props.dot) || typeof props.dot === 'function';
+  const dotListKey = useAnimationId(hasCustomDots ? zoomAware.animationInput : null, 'line-dots-');
   const zoomAwareInterpolate = useZoomAwareInterpolator(
     animationInterpolateFn,
     defaultLineAnimateItems,
@@ -875,6 +865,7 @@ function CurveWithAnimation({
           const visibleLength = animationActive ? lineLength : null;
           return (
             <StaticCurve
+              dotListKey={dotListKey}
               props={props}
               points={zoomAware.toZoomed(stepData, animationElapsedTime)}
               clipPathId={clipPathId}
