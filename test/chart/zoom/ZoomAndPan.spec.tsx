@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { Line, LineChart, XAxis, YAxis, ZoomAndPan, ZoomAndPanProps } from '../../../src';
+import { defaultZoomWheelBindings, Line, LineChart, XAxis, YAxis, ZoomAndPan, ZoomAndPanProps } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
 import { assertNotNull } from '../../helper/assertNotNull';
@@ -100,16 +100,28 @@ describe('<ZoomAndPan /> drag gestures', () => {
     expect(state()?.zoom.x).toEqual({ start: 0, end: 0.5 });
   });
 
-  it('selects on a plain drag when pan is off', () => {
-    const { wrapper, state } = renderChart({ axis: 'x', pan: false });
+  it('selects on a plain drag when configured', () => {
+    const { wrapper, state } = renderChart({ axis: 'x', pointer: { pan: [], select: [{ kind: 'drag' }] } });
     drag(wrapper, 65, 230);
     release(230);
 
     expect(state()?.zoom.x).toEqual({ start: 0, end: 0.5 });
   });
 
-  it('does not select when dragToZoom is off', () => {
-    const { wrapper, container, state } = renderChart({ axis: 'x', dragToZoom: false });
+  it('keeps Shift selection when only pointer pan is disabled', () => {
+    const { wrapper, container, state } = renderChart({ axis: 'x', pointer: { pan: [] } });
+    drag(wrapper, 65, 230);
+    release(230);
+    expect(container.querySelector('.recharts-zoom-selection')).toBeNull();
+    expect(state()?.zoom.x).toEqual({ start: 0, end: 1 });
+
+    drag(wrapper, 65, 230, { shiftKey: true });
+    release(230, { shiftKey: true });
+    expect(state()?.zoom.x).toEqual({ start: 0, end: 0.5 });
+  });
+
+  it('does not select when selection bindings are empty', () => {
+    const { wrapper, container, state } = renderChart({ axis: 'x', pointer: { select: [] } });
     drag(wrapper, 65, 230, { shiftKey: true });
     expect(container.querySelector('.recharts-zoom-selection')).toBeNull();
     release(230, { shiftKey: true });
@@ -117,12 +129,11 @@ describe('<ZoomAndPan /> drag gestures', () => {
     expect(state()?.zoom.x).toEqual({ start: 0, end: 1 });
   });
 
-  it('does not pan when pan is off and dragToZoom is off', () => {
+  it('does not pan when pointer pan and selection bindings are empty', () => {
     const onZoomViewportChange = vi.fn();
     const { wrapper } = renderChart({
       axis: 'x',
-      pan: false,
-      dragToZoom: false,
+      pointer: { pan: [], select: [] },
       defaultZoomViewport: { x: { start: 0.5, end: 1 } },
       onZoomViewportChange,
     });
@@ -154,6 +165,138 @@ describe('<ZoomAndPan /> keyboard focus', () => {
     expect(surface).toHaveAttribute('tabindex', '0');
     rerender(null);
     expect(surface).not.toHaveAttribute('tabindex');
+  });
+
+  describe('<ZoomAndPan /> custom bindings', () => {
+    it('uses the wheel bindings passed to the public component', () => {
+      const { wrapper, state } = renderChart({
+        axis: 'x',
+        zoomFactor: 2,
+        wheel: { zoom: [{ reverse: true }, ...defaultZoomWheelBindings.zoom] },
+      });
+      fireEvent.wheel(wrapper, { deltaY: 100, clientX: 230, clientY: 135 });
+      expect(state()?.zoom.x).toEqual({ start: 0.25, end: 0.75 });
+    });
+
+    it('updates keyboard behavior and aria-keyshortcuts when the bindings change', () => {
+      const { container, state, rerender } = renderChart({
+        axis: 'x',
+        zoomFactor: 2,
+        keyboard: { zoomIn: [{ key: 'z', modifiers: ['Alt'], ariaKey: 'z' }] },
+      });
+      const surface = container.querySelector('svg.recharts-surface');
+      assertNotNull(surface);
+      expect(surface).toHaveAttribute('aria-keyshortcuts', expect.stringContaining('Alt+z'));
+      expect(surface.getAttribute('aria-keyshortcuts')).not.toContain('Plus');
+      fireEvent.keyDown(surface, { key: 'z', altKey: true });
+      expect(state()?.zoom.x).toEqual({ start: 0.25, end: 0.75 });
+
+      rerender({ axis: 'x', zoomFactor: 2, keyboard: { zoomIn: [{ key: 'i' }] } });
+      expect(surface).toHaveAttribute('aria-keyshortcuts', expect.stringContaining('i'));
+      expect(surface.getAttribute('aria-keyshortcuts')).not.toContain('Alt+z');
+      fireEvent.keyDown(surface, { key: 'i' });
+      expect(state()?.zoom.x).toEqual({ start: 0.375, end: 0.625 });
+    });
+
+    it('keeps an unadvertised keyboard binding focusable without an empty aria-keyshortcuts attribute', () => {
+      const { container, state } = renderChart(
+        {
+          axis: 'x',
+          zoomFactor: 2,
+          keyboard: {
+            zoomIn: [{ key: 'z', ariaKey: null }],
+            zoomOut: [],
+            reset: [],
+            panLeft: [],
+            panRight: [],
+            panUp: [],
+            panDown: [],
+          },
+        },
+        { accessibilityLayer: false },
+      );
+      const surface = container.querySelector('svg.recharts-surface');
+      assertNotNull(surface);
+      expect(surface).toHaveAttribute('tabindex', '0');
+      expect(surface).not.toHaveAttribute('aria-keyshortcuts');
+      fireEvent.keyDown(surface, { key: 'z' });
+      expect(state()?.zoom.x).toEqual({ start: 0.25, end: 0.75 });
+    });
+
+    it('uses a pen-only drag binding and does not pan on mouse input', () => {
+      const { wrapper, state } = renderChart({
+        axis: 'x',
+        defaultZoomViewport: { x: { start: 0.5, end: 1 } },
+        pointer: { pan: [{ kind: 'drag', pointerType: 'pen', modifiers: ['Alt'] }] },
+      });
+      drag(wrapper, 200, 233, { pointerType: 'mouse', altKey: true });
+      release(233, { pointerType: 'mouse', altKey: true });
+      expect(state()?.zoom.x).toEqual({ start: 0.5, end: 1 });
+
+      drag(wrapper, 200, 233, { pointerType: 'pen', altKey: true });
+      release(233, { pointerType: 'pen', altKey: true });
+      expect(state()?.zoom.x.start).toBeCloseTo(0.45);
+    });
+
+    it('uses a custom click binding without losing double-click reset', () => {
+      const { wrapper, state } = renderChart({
+        axis: 'x',
+        zoomFactor: 2,
+        pointer: { zoomIn: [{ kind: 'click', modifiers: ['Alt'] }] },
+      });
+      fireEvent.click(wrapper, { clientX: 230, clientY: 135, altKey: true });
+      expect(state()?.zoom.x).toEqual({ start: 0.25, end: 0.75 });
+
+      fireEvent.doubleClick(wrapper, { clientX: 230, clientY: 135 });
+      expect(state()?.zoom.x).toEqual({ start: 0, end: 1 });
+    });
+
+    it('uses a custom double-tap action', () => {
+      const { wrapper, state } = renderChart({
+        axis: 'x',
+        zoomFactor: 2,
+        touch: { doubleTap: [{ action: 'zoomIn' }] },
+      });
+      for (let i = 0; i < 2; i++) {
+        fireEvent.touchStart(wrapper, { touches: [{ clientX: 230, clientY: 135 }] });
+        fireEvent.touchEnd(wrapper, { touches: [] });
+      }
+      expect(state()?.zoom.x).toEqual({ start: 0.25, end: 0.75 });
+    });
+
+    it('can disable pointer reset without disabling touch reset', () => {
+      const { wrapper, state } = renderChart({
+        axis: 'x',
+        pointer: { reset: [] },
+        defaultZoomViewport: { x: { start: 0.5, end: 1 } },
+      });
+      fireEvent.doubleClick(wrapper, { clientX: 230, clientY: 135 });
+      expect(state()?.zoom.x).toEqual({ start: 0.5, end: 1 });
+
+      for (let i = 0; i < 2; i++) {
+        fireEvent.touchStart(wrapper, { touches: [{ clientX: 230, clientY: 135 }] });
+        fireEvent.touchEnd(wrapper, { touches: [] });
+      }
+      expect(state()?.zoom.x).toEqual({ start: 0, end: 1 });
+    });
+
+    it('disables mouse and pen gestures without disabling touch or keyboard', () => {
+      const { wrapper, container, state } = renderChart({
+        axis: 'x',
+        zoomFactor: 2,
+        pointer: false,
+        defaultZoomViewport: { x: { start: 0.5, end: 1 } },
+      });
+      drag(wrapper, 200, 233);
+      release(233);
+      fireEvent.doubleClick(wrapper, { clientX: 230, clientY: 135 });
+      expect(state()?.zoom.x).toEqual({ start: 0.5, end: 1 });
+
+      const surface = container.querySelector('svg.recharts-surface');
+      assertNotNull(surface);
+      fireEvent.keyDown(surface, { key: '+' });
+      expect(state()?.zoom.x).toEqual({ start: 0.625, end: 0.875 });
+    });
   });
 
   it('preserves an explicit tabIndex and role when keyboard zoom is enabled', () => {

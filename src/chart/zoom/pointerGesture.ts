@@ -1,5 +1,13 @@
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
-import { isInteractiveZoomTarget, ZoomGestureInstaller } from './ZoomGestureApi';
+import {
+  chooseZoomBinding,
+  createZoomConflictWarner,
+  isInteractiveZoomTarget,
+  matchesZoomModifiers,
+  ZoomBindingMatch,
+  ZoomGestureInstaller,
+  ZoomModifierBinding,
+} from './ZoomGestureApi';
 import { ZoomViewport } from '../../util/zoom/viewport';
 import {
   commitSelection,
@@ -12,6 +20,103 @@ import {
 
 export type { DragRegion };
 
+/** Maximum pointer movement in CSS pixels that can still count as a click. */
+export const CLICK_MOVEMENT_TOLERANCE = 4;
+
+/**
+ * A primary-button drag from a mouse or pen. Omit `pointerType` to accept either.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomPointerDragBinding = ZoomModifierBinding & {
+  kind: 'drag';
+  pointerType?: 'mouse' | 'pen';
+};
+
+/**
+ * A primary-button click or native double-click from a mouse or pen. Omit `pointerType` to accept
+ * either, including events for which the browser does not report the pointer type.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomPointerClickBinding = ZoomModifierBinding & {
+  kind: 'click' | 'dblclick';
+  pointerType?: 'mouse' | 'pen';
+};
+
+/**
+ * Mouse and pen inputs for zoom actions. A supplied list replaces that action's defaults; an empty
+ * list disables it. Omitted actions retain their defaults. Click actions are ignored if the pointer
+ * moves more than 4 CSS pixels from its press position. An unbound press does not prevent another
+ * pointer from starting a drag, which remains owned by that pointer until it ends.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomPointerBindings = {
+  pan?: ReadonlyArray<ZoomPointerDragBinding>;
+  select?: ReadonlyArray<ZoomPointerDragBinding>;
+  zoomIn?: ReadonlyArray<ZoomPointerClickBinding>;
+  zoomOut?: ReadonlyArray<ZoomPointerClickBinding>;
+  reset?: ReadonlyArray<ZoomPointerClickBinding>;
+};
+
+/**
+ * Default mouse and pen bindings for {@link ZoomAndPan}.
+ *
+ * @experimental
+ * @public
+ */
+export const defaultZoomPointerBindings = {
+  pan: [{ kind: 'drag' }],
+  select: [{ kind: 'drag', modifiers: ['Shift'] }],
+  zoomIn: [],
+  zoomOut: [],
+  reset: [{ kind: 'dblclick' }],
+} as const satisfies ZoomPointerBindings;
+
+type PointerAction = keyof ZoomPointerBindings;
+
+export type ResolvedPointerBindings = {
+  pan: ReadonlyArray<ZoomPointerDragBinding>;
+  select: ReadonlyArray<ZoomPointerDragBinding>;
+  zoomIn: ReadonlyArray<ZoomPointerClickBinding>;
+  zoomOut: ReadonlyArray<ZoomPointerClickBinding>;
+  reset: ReadonlyArray<ZoomPointerClickBinding>;
+  explicit: Partial<Record<PointerAction, boolean>>;
+};
+
+export function resolvePointerBindings(bindings: ZoomPointerBindings | undefined): ResolvedPointerBindings {
+  return {
+    pan: bindings?.pan ?? defaultZoomPointerBindings.pan,
+    select: bindings?.select ?? defaultZoomPointerBindings.select,
+    zoomIn: bindings?.zoomIn ?? defaultZoomPointerBindings.zoomIn,
+    zoomOut: bindings?.zoomOut ?? defaultZoomPointerBindings.zoomOut,
+    reset: bindings?.reset ?? defaultZoomPointerBindings.reset,
+    explicit: {
+      pan: bindings?.pan != null,
+      select: bindings?.select != null,
+      zoomIn: bindings?.zoomIn != null,
+      zoomOut: bindings?.zoomOut != null,
+      reset: bindings?.reset != null,
+    },
+  };
+}
+
+export type PointerGestureState = {
+  lastPointer: {
+    pointerType: string;
+    target: EventTarget | null;
+    clientX: number;
+    clientY: number;
+    timeStamp: number;
+    trusted: boolean;
+  } | null;
+  dragged: boolean;
+};
+
 export type PointerGestureConfig = {
   /** Which dimensions the drag may change. */
   axis: ZoomAxis;
@@ -20,16 +125,38 @@ export type PointerGestureConfig = {
    * band changes only that axis.
    */
   regions: ReadonlyArray<DragRegion>;
-  /** `pan` moves the view with the pointer; `select` draws a rectangle and zooms into it. */
-  action: 'pan' | 'select';
-  /**
-   * Which drag starts the gesture: a plain drag (`none`) or a Shift + drag (`shift`). A plain-drag
-   * gesture ignores Shift + drags, so a pan and a select gesture can be installed side by side.
-   */
-  modifier: 'none' | 'shift';
+  /** Where selection may start; defaults to `regions`. */
+  selectRegions?: ReadonlyArray<DragRegion>;
   /** For `select`: report the selected window here instead of zooming into it. */
   onSelect?: (selection: ZoomViewport) => void;
+  /** Shared with the click gesture so a drag does not also trigger a click action. */
+  pointerState?: PointerGestureState;
+  bindings: ResolvedPointerBindings;
 };
+
+function dragAction(
+  event: PointerEvent,
+  region: DragRegion,
+  config: PointerGestureConfig,
+): 'pan' | 'select' | 'conflict' | null {
+  const { bindings } = config;
+  const candidates: Array<ZoomBindingMatch<'pan' | 'select', ZoomPointerDragBinding>> = [];
+  (['pan', 'select'] as const).forEach(action => {
+    if (action === 'select' && !(config.selectRegions ?? config.regions).includes(region)) {
+      return;
+    }
+    bindings[action].forEach(binding => {
+      if (
+        (binding.pointerType == null || binding.pointerType === event.pointerType) &&
+        matchesZoomModifiers(event, binding.modifiers)
+      ) {
+        candidates.push({ action, binding, explicit: bindings.explicit[action] ?? false });
+      }
+    });
+  });
+  const selected = chooseZoomBinding(candidates, () => true);
+  return selected == null || selected === 'conflict' ? selected : selected.action;
+}
 
 type Drag = {
   pointerId: number;
@@ -37,26 +164,37 @@ type Drag = {
   dimensions: ReadonlyArray<ZoomDimension>;
   lastX: number;
   lastY: number;
-  startX: number;
-  startY: number;
   startPixels: { x: number; y: number };
-  /** Removes the `window` listeners that track this drag. */
   tracking: AbortController;
+};
+
+type PointerPress = {
+  pointerId: number;
+  pointer: NonNullable<PointerGestureState['lastPointer']>;
+  dragged: boolean;
 };
 
 /**
  * Mouse and pen drag on the plot or an axis band: pan the view, or select a region to zoom into. Touch is left to the touch
- * gesture. Move and up are tracked on `window` while a drag is active, so it keeps working when the
- * pointer leaves the chart.
+ * gesture. Move and up are tracked on `window` while a press or drag is active, so they keep working
+ * when the pointer leaves the chart. Unbound presses are tracked independently; an active drag is exclusive.
  */
 export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> = (api, getConfig) => {
   let drag: Drag | null = null;
+  const presses = new Map<number, PointerPress>();
+  let tracking: AbortController | null = null;
+  let lastPointerId: number | null = null;
+  const warnConflict = createZoomConflictWarner();
 
   const commitDragSelection = (endX: number, endY: number) => {
     if (drag == null) {
       return;
     }
-    const from = api.plotFractions(drag.startX, drag.startY);
+    const press = presses.get(drag.pointerId);
+    if (press == null) {
+      return;
+    }
+    const from = api.plotFractions(press.pointer.clientX, press.pointer.clientY);
     const to = api.plotFractions(endX, endY);
     if (from == null || to == null) {
       return;
@@ -64,19 +202,52 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     commitSelection(api, drag.dimensions, from, to, getConfig().onSelect);
   };
 
-  const endDrag = () => {
-    if (drag == null) {
+  const endPress = (pointerId: number) => {
+    if (!presses.has(pointerId)) {
       return;
     }
-    if (drag.action === 'select') {
-      api.setSelection(null);
+    if (drag?.pointerId === pointerId) {
+      if (drag.action === 'select') {
+        api.setSelection(null);
+      }
+      drag.tracking.abort();
+      drag = null;
     }
-    drag.tracking.abort();
-    drag = null;
+    presses.delete(pointerId);
+    if (presses.size === 0) {
+      tracking?.abort();
+      tracking = null;
+    }
+  };
+
+  const updatePointerState = (press: PointerPress) => {
+    const { pointerState } = getConfig();
+    if (pointerState != null) {
+      pointerState.lastPointer = press.pointer;
+      pointerState.dragged = press.dragged;
+      lastPointerId = press.pointerId;
+    }
+  };
+
+  const recordMovement = (event: PointerEvent) => {
+    const press = presses.get(event.pointerId);
+    if (
+      press != null &&
+      !press.dragged &&
+      Math.hypot(event.clientX - press.pointer.clientX, event.clientY - press.pointer.clientY) >
+        CLICK_MOVEMENT_TOLERANCE
+    ) {
+      press.dragged = true;
+      const { pointerState } = getConfig();
+      if (pointerState != null && lastPointerId === press.pointerId) {
+        pointerState.dragged = true;
+      }
+    }
   };
 
   const onPointerMove = (event: PointerEvent) => {
-    if (drag == null || event.pointerId !== drag.pointerId) {
+    const press = presses.get(event.pointerId);
+    if (press == null) {
       return;
     }
     /*
@@ -85,7 +256,11 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
      * where it ended is unknown; otherwise it would keep panning and keep text unselectable.
      */
     if (event.buttons === 0) {
-      endDrag();
+      endPress(event.pointerId);
+      return;
+    }
+    recordMovement(event);
+    if (drag == null || drag.pointerId !== event.pointerId) {
       return;
     }
     if (drag.action === 'pan') {
@@ -103,14 +278,17 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
   };
 
   const onPointerUp = (event: PointerEvent) => {
-    if (drag == null || event.pointerId !== drag.pointerId) {
+    const press = presses.get(event.pointerId);
+    if (press == null) {
       return;
     }
-    const isSelect = drag.action === 'select';
+    recordMovement(event);
+    updatePointerState(press);
+    const isSelect = drag?.pointerId === event.pointerId && drag.action === 'select';
     if (isSelect) {
       commitDragSelection(event.clientX, event.clientY);
     }
-    endDrag();
+    endPress(event.pointerId);
     if (isSelect) {
       api.refreshPointer(event.clientX, event.clientY);
     }
@@ -118,8 +296,14 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
 
   // A canceled drag (the browser took over the gesture, the window lost focus, ...) commits nothing.
   const onPointerCancel = (event: PointerEvent) => {
-    if (drag != null && event.pointerId === drag.pointerId) {
-      endDrag();
+    endPress(event.pointerId);
+  };
+
+  const onWindowBlur = () => {
+    for (const pointerId of presses.keys()) {
+      if (drag?.pointerId !== pointerId) {
+        endPress(pointerId);
+      }
     }
   };
 
@@ -140,17 +324,60 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     event.preventDefault();
   };
 
+  const trackPress = (press: PointerPress) => {
+    presses.set(press.pointerId, press);
+    if (tracking != null) {
+      return;
+    }
+    tracking = new AbortController();
+    const { signal } = tracking;
+    window.addEventListener('pointermove', onPointerMove, { signal });
+    window.addEventListener('pointerup', onPointerUp, { signal });
+    window.addEventListener('pointercancel', onPointerCancel, { signal });
+    window.addEventListener('blur', onWindowBlur, { signal });
+  };
+
   const onPointerDown = (event: PointerEvent) => {
     // The pointer that started a drag stays in charge until it ends.
-    if (drag != null || event.button !== 0 || event.pointerType === 'touch') {
+    if (drag != null || event.button !== 0) {
+      return;
+    }
+    endPress(event.pointerId);
+    const config = getConfig();
+    const { pointerState } = config;
+    const press: PointerPress = {
+      pointerId: event.pointerId,
+      pointer: {
+        pointerType: event.pointerType,
+        target: event.target,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        timeStamp: event.timeStamp,
+        trusted: event.isTrusted,
+      },
+      dragged: false,
+    };
+    if (pointerState != null) {
+      updatePointerState(press);
+      trackPress(press);
+    }
+    if (event.pointerType === 'touch') {
       return;
     }
     if (isInteractiveZoomTarget(event.target)) {
       return;
     }
-    const { action, modifier, axis, regions } = getConfig();
+    const { axis, regions } = config;
     const region = api.pointerRegion(event.clientX, event.clientY, event.target);
-    if (!isDragRegion(region) || !regions.includes(region) || event.shiftKey !== (modifier === 'shift')) {
+    if (!isDragRegion(region) || !regions.includes(region)) {
+      return;
+    }
+    const action = dragAction(event, region, config);
+    if (action === 'conflict') {
+      warnConflict('pointer drag');
+      return;
+    }
+    if (action == null) {
       return;
     }
     const dimensions = regionDimensions(region, axis);
@@ -161,24 +388,23 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     if (startPixels == null) {
       return;
     }
+    if (pointerState == null) {
+      trackPress(press);
+    }
+    const dragTracking = new AbortController();
     drag = {
       pointerId: event.pointerId,
       action,
       dimensions,
       lastX: event.clientX,
       lastY: event.clientY,
-      startX: event.clientX,
-      startY: event.clientY,
       startPixels,
-      tracking: new AbortController(),
+      tracking: dragTracking,
     };
     if (action === 'select') {
       api.setSelection(getSelectionRect(api, dimensions, startPixels, startPixels));
     }
-    const { signal } = drag.tracking;
-    window.addEventListener('pointermove', onPointerMove, { signal });
-    window.addEventListener('pointerup', onPointerUp, { signal });
-    window.addEventListener('pointercancel', onPointerCancel, { signal });
+    const { signal } = dragTracking;
     window.addEventListener('selectstart', onSelectStart, { signal });
     if (action === 'pan') {
       api.element.addEventListener('mousemove', onPanMouseMove, { signal });
@@ -188,6 +414,13 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
   api.element.addEventListener('pointerdown', onPointerDown);
   return () => {
     api.element.removeEventListener('pointerdown', onPointerDown);
-    endDrag();
+    for (const pointerId of presses.keys()) {
+      endPress(pointerId);
+    }
+    const { pointerState } = getConfig();
+    if (pointerState != null) {
+      pointerState.lastPointer = null;
+      pointerState.dragged = false;
+    }
   };
 };

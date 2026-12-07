@@ -1,9 +1,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { installPointerGesture, PointerGestureConfig } from '../../../src/chart/zoom/pointerGesture';
+import {
+  installPointerGesture,
+  PointerGestureConfig,
+  resolvePointerBindings,
+} from '../../../src/chart/zoom/pointerGesture';
 import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi, pointerEvent } from './zoomGestureTestHelpers';
 
-const pan: PointerGestureConfig = { axis: 'xy', regions: ['plot'], action: 'pan', modifier: 'none' };
-const shiftSelect: PointerGestureConfig = { axis: 'xy', regions: ['plot'], action: 'select', modifier: 'shift' };
+const pan: PointerGestureConfig = {
+  axis: 'xy',
+  regions: ['plot'],
+  bindings: resolvePointerBindings({ select: [], reset: [] }),
+};
+const shiftSelect: PointerGestureConfig = {
+  axis: 'xy',
+  regions: ['plot'],
+  bindings: resolvePointerBindings({ pan: [], reset: [] }),
+};
+const plainSelect: PointerGestureConfig = {
+  ...shiftSelect,
+  bindings: resolvePointerBindings({ pan: [], select: [{ kind: 'drag' }], reset: [] }),
+};
 
 describe('installPointerGesture', () => {
   let api: MockZoomApi, cleanups: Array<() => void>;
@@ -39,6 +55,57 @@ describe('installPointerGesture', () => {
   afterEach(() => {
     cleanups.forEach(cleanup => cleanup());
     cleanupMockZoomApi(api);
+  });
+
+  describe('custom bindings', () => {
+    it('matches a pen drag and its modifiers exactly', () => {
+      const bindings = resolvePointerBindings({ pan: [{ kind: 'drag', pointerType: 'pen', modifiers: ['Alt'] }] });
+      install({ axis: 'xy', regions: ['plot'], bindings });
+
+      down({ pointerType: 'mouse', altKey: true, clientX: 50, clientY: 50 });
+      move({ clientX: 60, clientY: 50 });
+      down({ pointerType: 'pen', altKey: true, shiftKey: true, clientX: 50, clientY: 50 });
+      move({ clientX: 60, clientY: 50 });
+      expect(api.panBy).not.toHaveBeenCalled();
+
+      down({ pointerType: 'pen', altKey: true, clientX: 50, clientY: 50 });
+      move({ pointerType: 'pen', clientX: 60, clientY: 50 });
+      expect(api.panBy).toHaveBeenCalledWith('x', -0.1);
+    });
+
+    it('prefers an explicit pan binding over the inherited Shift + drag selection', () => {
+      const bindings = resolvePointerBindings({ pan: [{ kind: 'drag', modifiers: ['Shift'] }] });
+      install({ axis: 'xy', regions: ['plot'], bindings });
+      down({ shiftKey: true, clientX: 50, clientY: 50 });
+      move({ shiftKey: true, clientX: 60, clientY: 50 });
+
+      expect(api.panBy).toHaveBeenCalledWith('x', -0.1);
+      expect(api.setSelection).not.toHaveBeenCalled();
+    });
+
+    it('uses the pan binding on an axis when selection is limited to the plot', () => {
+      const bindings = resolvePointerBindings({ select: [{ kind: 'drag' }], reset: [] });
+      install({ axis: 'xy', regions: ['plot', 'xAxis'], selectRegions: ['plot'], bindings });
+      api.pointerRegion.mockReturnValue('xAxis');
+      down({ clientX: 20, clientY: 110 });
+      move({ clientX: 60, clientY: 110 });
+
+      expect(api.panBy).toHaveBeenCalledWith('x', -0.4);
+      expect(api.setSelection).not.toHaveBeenCalled();
+    });
+
+    it('does not perform conflicting explicit drag actions', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const bindings = resolvePointerBindings({ pan: [{ kind: 'drag' }], select: [{ kind: 'drag' }] });
+      install({ axis: 'xy', regions: ['plot'], bindings });
+      down({ clientX: 50, clientY: 50 });
+      move({ clientX: 60, clientY: 50 });
+
+      expect(api.panBy).not.toHaveBeenCalled();
+      expect(api.setSelection).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledTimes(1);
+      warn.mockRestore();
+    });
   });
 
   describe('pan', () => {
@@ -150,7 +217,7 @@ describe('installPointerGesture', () => {
     });
 
     it('ignores pointercancel from a foreign pointer', () => {
-      install({ ...shiftSelect, modifier: 'none' });
+      install(plainSelect);
       down({ pointerId: 1, clientX: 20, clientY: 20 });
       api.setSelection.mockClear();
       cancel({ pointerId: 2 });
@@ -199,6 +266,30 @@ describe('installPointerGesture', () => {
       move({ pointerId: 2, clientX: 30, clientY: 20 });
 
       expect(api.panBy).toHaveBeenCalledWith('x', -0.1);
+    });
+
+    it.each([
+      ['pan', false],
+      ['select', true],
+    ] as const)('starts mouse %s after an unbound pen press loses its release', (_action, shiftKey) => {
+      const bindings = resolvePointerBindings({
+        pan: [{ kind: 'drag', pointerType: 'mouse' }],
+        select: [{ kind: 'drag', pointerType: 'mouse', modifiers: ['Shift'] }],
+      });
+      install({ axis: 'xy', regions: ['plot'], bindings, pointerState: { lastPointer: null, dragged: false } });
+
+      down({ pointerId: 2, pointerType: 'pen', clientX: 20, clientY: 20 });
+      down({ pointerId: 1, pointerType: 'mouse', clientX: 20, clientY: 20, shiftKey });
+      move({ pointerId: 1, pointerType: 'mouse', clientX: 60, clientY: 60, shiftKey });
+      up({ pointerId: 1, pointerType: 'mouse', clientX: 60, clientY: 60, shiftKey });
+
+      if (shiftKey) {
+        expect(api.setAxisViewport).toHaveBeenCalledWith('x', { start: 0.25, end: 0.75 });
+        expect(api.panBy).not.toHaveBeenCalled();
+      } else {
+        expect(api.panBy).toHaveBeenCalledWith('x', -0.4);
+        expect(api.setAxisViewport).not.toHaveBeenCalled();
+      }
     });
   });
 
@@ -329,7 +420,7 @@ describe('installPointerGesture', () => {
     });
 
     it('selects on a plain drag without a modifier', () => {
-      install({ ...shiftSelect, modifier: 'none' });
+      install(plainSelect);
       down({ clientX: 20, clientY: 20 });
 
       expect(api.setSelection).toHaveBeenCalledWith({ x: 20, y: 20, width: 0, height: 0 });
@@ -475,7 +566,7 @@ describe('installPointerGesture', () => {
     });
 
     it('leaves text selection alone for a press the gesture does not take', () => {
-      install(shiftSelect);
+      install({ ...shiftSelect, pointerState: { lastPointer: null, dragged: false } });
       down({ clientX: 50, clientY: 50 });
 
       expect(selectStart().defaultPrevented).toBe(false);

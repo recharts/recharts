@@ -1,5 +1,96 @@
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
 import { AxisViewport } from '../../util/zoom/viewport';
+import { warn } from '../../util/LogUtils';
+
+/**
+ * A modifier used in a zoom gesture binding. Modifiers match exactly, regardless of their order.
+ * When an event reports AltGraph, the browser's accompanying Control and Alt flags are treated as
+ * part of AltGraph rather than separate modifiers.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomGestureModifier = 'Shift' | 'Control' | 'Alt' | 'Meta' | 'AltGraph';
+
+/**
+ * Modifiers required by a zoom gesture. Omission or an empty array means no modifiers.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomModifierBinding = {
+  modifiers?: ReadonlyArray<ZoomGestureModifier>;
+};
+
+type ModifierEvent = {
+  shiftKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  metaKey: boolean;
+  getModifierState?: (key: string) => boolean;
+};
+
+const MODIFIERS: ReadonlyArray<ZoomGestureModifier> = ['Control', 'Alt', 'AltGraph', 'Shift', 'Meta'];
+
+/** AltGraph can also set Ctrl and Alt in browser events; those flags are not separate modifiers. */
+export function matchesZoomModifiers(
+  event: ModifierEvent,
+  modifiers: ReadonlyArray<ZoomGestureModifier> = [],
+): boolean {
+  const altGraph = event.getModifierState?.('AltGraph') ?? false;
+  return (
+    modifiers.includes('Shift') === Boolean(event.shiftKey) &&
+    modifiers.includes('Control') === (Boolean(event.ctrlKey) && !altGraph) &&
+    modifiers.includes('Alt') === (Boolean(event.altKey) && !altGraph) &&
+    modifiers.includes('Meta') === Boolean(event.metaKey) &&
+    modifiers.includes('AltGraph') === altGraph
+  );
+}
+
+export function sameZoomModifiers(
+  first: ReadonlyArray<ZoomGestureModifier> = [],
+  second: ReadonlyArray<ZoomGestureModifier> = [],
+): boolean {
+  return MODIFIERS.every(modifier => first.includes(modifier) === second.includes(modifier));
+}
+
+export type ZoomBindingMatch<Action extends string, Binding> = {
+  action: Action;
+  binding: Binding;
+  explicit: boolean;
+};
+
+/**
+ * Explicit bindings take precedence over defaults. Ambiguous bindings at the same priority are not
+ * handled, rather than running two actions or making the result depend on listener order.
+ */
+export function chooseZoomBinding<Action extends string, Binding>(
+  candidates: ReadonlyArray<ZoomBindingMatch<Action, Binding>>,
+  sameAction: (first: Binding, second: Binding) => boolean,
+): ZoomBindingMatch<Action, Binding> | 'conflict' | null {
+  const preferred = candidates.some(candidate => candidate.explicit)
+    ? candidates.filter(candidate => candidate.explicit)
+    : candidates;
+  const first = preferred[0];
+  if (first == null) {
+    return null;
+  }
+  if (preferred.some(candidate => candidate.action !== first.action || !sameAction(first.binding, candidate.binding))) {
+    return 'conflict';
+  }
+  return first;
+}
+
+/** Warn once per input for the lifetime of an installed gesture. */
+export function createZoomConflictWarner(): (input: string) => void {
+  const warned = new Set<string>();
+  return input => {
+    if (!warned.has(input)) {
+      warned.add(input);
+      warn(false, 'Conflicting zoom gesture bindings for %s; no action was performed.', input);
+    }
+  };
+}
 
 /**
  * A drag-to-zoom selection rectangle, in chart-wrapper pixel coordinates.

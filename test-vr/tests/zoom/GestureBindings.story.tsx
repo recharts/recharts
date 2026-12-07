@@ -1,0 +1,57 @@
+import * as React from 'react';
+import { RechartsDevtools } from '@recharts/devtools';
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  Tooltip,
+  XAxis,
+  YAxis,
+  ZoomAndPan,
+  ZoomKeyboardBindings,
+  ZoomPointerBindings,
+  ZoomTouchBindings,
+  ZoomViewport,
+  ZoomWheelBindings,
+} from '../../../src';
+
+const data = [
+  { x: 0, y: 1 },
+  { x: 1, y: 3 },
+  { x: 2, y: 2 },
+  { x: 3, y: 4 },
+];
+
+const initialViewport: ZoomViewport = { x: { start: 0.25, end: 0.75 } };
+const wheel: ZoomWheelBindings = { zoom: [{ reverse: true }] };
+const keyboard: ZoomKeyboardBindings = { panRight: [{ key: 'ArrowRight' }] };
+const pointer: ZoomPointerBindings = {
+  zoomIn: [{ kind: 'click', modifiers: ['Alt'] }],
+  reset: [{ kind: 'dblclick', pointerType: 'mouse' }],
+};
+const touch: ZoomTouchBindings = { doubleTap: [{ action: 'zoomIn' }], doubleTapDrag: [] };
+
+export function GestureBindings() {
+  const [viewport, setViewport] = React.useState(initialViewport);
+  return (
+    <div>
+      <output data-testid="viewport-start">{viewport.x?.start}</output>
+      <LineChart
+        width={400}
+        height={300}
+        data={data}
+        zoomAxis="x"
+        zoomViewport={viewport}
+        onZoomViewportChange={setViewport}
+      >
+        <CartesianGrid />
+        <XAxis dataKey="x" />
+        <YAxis />
+        <Line dataKey="y" isAnimationActive={false} />
+        <Tooltip />
+        <ZoomAndPan zoomFactor={2} wheel={wheel} keyboard={keyboard} pointer={pointer} touch={touch} />
+        <RechartsDevtools />
+      </LineChart>
+    </div>
+  );
+}

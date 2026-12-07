@@ -46,12 +46,11 @@ const MainChartSurface = forwardRef<SVGSVGElement, RootSurfaceProps>((props: Roo
 
   let tabIndex: number | undefined, role: string | undefined;
   /*
-   * The shortcuts of the installed keyboard zoom gesture, if any. `undefined` means the gesture
-   * is not installed, and React then omits the attribute entirely. The attribute is owned by
-   * the gesture: it always lists exactly the installed shortcuts, so a consumer who wants to
-   * describe their own shortcuts should use `aria-describedby` instead.
+   * The representable shortcuts of the installed keyboard zoom gesture. Null means no gesture is
+   * installed; an empty string means none of its bindings can be advertised. Neither becomes an
+   * aria-keyshortcuts attribute, but the latter still makes the chart focusable.
    */
-  const ariaKeyshortcuts: string | undefined = keyboardShortcuts ?? undefined;
+  const ariaKeyshortcuts: string | undefined = keyboardShortcuts || undefined;
 
   if (otherAttributes != null) {
     if (typeof otherAttributes.tabIndex === 'number') {
