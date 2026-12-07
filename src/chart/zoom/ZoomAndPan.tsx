@@ -14,12 +14,12 @@ import { installWheelGesture, ZoomWheelBindings } from './wheelGesture';
 import {
   DragRegion,
   installPointerGesture,
-  PointerGestureConfig,
   PointerGestureState,
   resolvePointerBindings,
   ZoomPointerBindings,
 } from './pointerGesture';
 import { DoubleClickGestureConfig, installDoubleClickGesture } from './doubleClickGesture';
+import { doubleClickGestureConfig, pointerGestureConfig } from './zoomGestureConfigs';
 import {
   ZoomGestureSettings,
   ZoomPointerGestureSettings,
@@ -226,18 +226,12 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
     [axis, axisInteractions, zoomFactor, pointerOptions],
   );
   const pointerConfig = useMemo(
-    (): PointerGestureConfig => ({
-      axis,
-      regions: pointerSettings.regions,
-      selectRegions: pointerSettings.selectRegions,
-      bindings: pointerBindings,
-      pointerState,
-    }),
-    [axis, pointerSettings, pointerBindings, pointerState],
+    () => pointerGestureConfig(pointerSettings, pointerBindings, pointerState),
+    [pointerSettings, pointerBindings, pointerState],
   );
   const doubleClickConfig = useMemo(
-    (): DoubleClickGestureConfig => ({ axis, zoomFactor, bindings: pointerBindings, pointerState }),
-    [axis, zoomFactor, pointerBindings, pointerState],
+    () => doubleClickGestureConfig(pointerSettings, pointerBindings, pointerState),
+    [pointerSettings, pointerBindings, pointerState],
   );
   const keyboard = useMemo(
     (): KeyboardGestureConfig => ({ axis, zoomFactor, panStep, bindings: keyboardBindings }),
