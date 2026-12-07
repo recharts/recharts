@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Line, LineChart, XAxis, YAxis, ZoomAndPan, ZoomAndPanProps } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
@@ -7,7 +7,7 @@ import { RechartsRootState } from '../../../src/state/store';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { splitZoomProps, ZoomChartProps } from '../../helper/splitZoomProps';
 import { userEventSetup } from '../../helper/userEventSetup';
-import { pointerEvent } from './zoomGestureTestHelpers';
+import { pointerEvent, touchEvent } from './zoomGestureTestHelpers';
 
 const data = Array.from({ length: 10 }, (_, i) => ({ name: `#${i}`, value: i * 10 }));
 
@@ -106,6 +106,74 @@ describe('<ZoomAndPan /> drag gestures', () => {
     release(230);
 
     expect(state()?.zoom.x).toEqual({ start: 0, end: 0.5 });
+  });
+
+  it.each(['mouse', 'pen'] as const)(
+    'reports a %s selection instead of zooming when a callback is set',
+    pointerType => {
+      const onSelect = vi.fn();
+      const { wrapper, state } = renderChart({ axis: 'x', pan: false, onSelect });
+      drag(wrapper, 65, 230, { pointerType });
+      release(230, { pointerType });
+
+      expect(onSelect).toHaveBeenCalledWith(
+        { x: { start: 0, end: 0.5 } },
+        expect.objectContaining({ xAxes: expect.any(Array), yAxes: expect.any(Array) }),
+      );
+      expect(state()?.zoom.x).toEqual({ start: 0, end: 1 });
+    },
+  );
+
+  it('reports details for the changed viewport in the same callback', () => {
+    const onZoomViewportChange = vi.fn();
+    const { wrapper } = renderChart({ axis: 'x', zoomFactor: 2, onZoomViewportChange });
+    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 230, clientY: 100, ctrlKey: true });
+
+    expect(onZoomViewportChange).toHaveBeenLastCalledWith(
+      { x: { start: 0.25, end: 0.75 }, y: { start: 0, end: 1 } },
+      expect.objectContaining({
+        xAxes: [
+          expect.objectContaining({ domain: ['#3', '#4', '#5', '#6'], indexRange: { startIndex: 3, endIndex: 6 } }),
+        ],
+      }),
+    );
+  });
+
+  it('reports axis details when applying an initial default viewport', async () => {
+    const onZoomViewportChange = vi.fn();
+    renderChart({ axis: 'x', defaultZoomViewport: { x: { start: 0.25, end: 0.75 } }, onZoomViewportChange });
+
+    await waitFor(() =>
+      expect(onZoomViewportChange).toHaveBeenLastCalledWith(
+        { x: { start: 0.25, end: 0.75 }, y: { start: 0, end: 1 } },
+        expect.objectContaining({
+          xAxes: [
+            expect.objectContaining({
+              domain: ['#3', '#4', '#5', '#6'],
+              indexRange: { startIndex: 3, endIndex: 6 },
+            }),
+          ],
+        }),
+      ),
+    );
+  });
+
+  it('reports touch selections through the unified callback without zooming', () => {
+    const onSelect = vi.fn();
+    const { wrapper, state } = renderChart({ axis: 'x', touchDoubleTapDrag: 'select', onSelect });
+    act(() => {
+      wrapper.dispatchEvent(touchEvent('touchstart', [{ clientX: 100, clientY: 100 }]));
+      wrapper.dispatchEvent(touchEvent('touchend', []));
+      wrapper.dispatchEvent(touchEvent('touchstart', [{ clientX: 100, clientY: 100 }]));
+      wrapper.dispatchEvent(touchEvent('touchmove', [{ clientX: 230, clientY: 100 }]));
+      wrapper.dispatchEvent(touchEvent('touchend', []));
+    });
+
+    expect(onSelect).toHaveBeenCalledWith(
+      { x: expect.objectContaining({ start: expect.any(Number), end: expect.any(Number) }) },
+      expect.objectContaining({ xAxes: expect.any(Array), yAxes: expect.any(Array) }),
+    );
+    expect(state()?.zoom.x).toEqual({ start: 0, end: 1 });
   });
 
   it('does not select when dragToZoom is off', () => {

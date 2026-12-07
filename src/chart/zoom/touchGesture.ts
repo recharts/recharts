@@ -1,6 +1,6 @@
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
 import { isInteractiveZoomTarget, ZoomGestureInstaller } from './ZoomGestureApi';
-import { ZoomViewport } from '../../util/zoom/viewport';
+import { ZoomViewport, ZoomViewportDetails } from '../../util/zoom/viewport';
 import {
   commitSelection,
   DragRegion,
@@ -41,7 +41,7 @@ export type TouchGestureConfig = {
    */
   doubleTapDrag: 'zoom' | 'select' | 'none';
   /** For `doubleTapDrag: 'select'`: report the selected window here instead of zooming into it. */
-  onSelect?: (selection: ZoomViewport) => void;
+  onSelect?: (selection: ZoomViewport, details: ZoomViewportDetails) => void;
   /** Finger spread (px) before a pinch starts zooming, so small two-finger moves stay a pure pan. */
   pinchThreshold: number;
 };

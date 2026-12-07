@@ -41,6 +41,7 @@ export function createMockZoomApi(): MockZoomApi {
     panBy: vi.fn(() => true),
     selectionToViewport: vi.fn(() => ({ start: 0.25, end: 0.75 })),
     setAxisViewport: vi.fn(),
+    getViewportDetails: vi.fn(() => ({ xAxes: [], yAxes: [] })),
     reset: vi.fn(),
     refreshPointer: vi.fn(),
     setSelection: vi.fn(),

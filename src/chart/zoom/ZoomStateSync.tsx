@@ -1,11 +1,11 @@
 import * as React from 'react';
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useAppDispatch, useAppSelector, useAppStateReader } from '../../state/hooks';
 import { selectIsZoomSupported, selectZoom } from '../../state/selectors/zoomSelectors';
 import { setZoom, ZoomAxis, ZoomState } from '../../state/zoomSlice';
 import { setControlledZoomViewport, setZoomAxis, setZoomLimits } from '../../state/zoomSettingsSlice';
 import { useIsPanorama } from '../../context/PanoramaContext';
-import { FULL_VIEWPORT, viewportsEqual, ZoomViewport } from '../../util/zoom/viewport';
+import { FULL_VIEWPORT, viewportsEqual, ZoomViewport, ZoomViewportDetails } from '../../util/zoom/viewport';
 import {
   clampDimensionToLimits,
   DEFAULT_ZOOM_LIMITS,
@@ -14,11 +14,12 @@ import {
 } from '../../util/zoom/zoomActions';
 import { zoomStateFromViewport, zoomStateToViewport } from '../../util/zoom/ZoomOptions';
 import { axisIncludes } from './ZoomGestureApi';
+import { EMPTY_ZOOM_VIEWPORT_DETAILS, getZoomViewportDetails } from './zoomViewportDetails';
 
 export type ZoomStateSyncProps = {
   zoomViewport: ZoomViewport | undefined;
   defaultZoomViewport: ZoomViewport | undefined;
-  onZoomViewportChange: ((viewport: Required<ZoomViewport>) => void) | undefined;
+  onZoomViewportChange: ((viewport: Required<ZoomViewport>, details: ZoomViewportDetails) => void) | undefined;
   zoomLimits: ZoomLimits;
   zoomAxis: ZoomAxis;
 };
@@ -88,6 +89,7 @@ function MainChartZoomStateSync(props: ZoomStateSyncProps): null {
 
   // 1. Initial (uncontrolled) viewport, applied once.
   const didApplyInitial = useRef(false);
+  const initialViewportNotificationPendingRef = useRef(false);
   useLayoutEffect(() => {
     if (didApplyInitial.current) {
       return;
@@ -96,22 +98,22 @@ function MainChartZoomStateSync(props: ZoomStateSyncProps): null {
     if (defaultZoomViewport != null && viewport == null) {
       // Initial values obey the same limits as gestures, per zoom-enabled dimension.
       const initial = zoomStateFromViewport(defaultZoomViewport);
-      dispatch(
-        setZoom({
-          x: axisIncludes(axis, 'x') ? clampDimensionToLimits(initial.x, limits) : initial.x,
-          y: axisIncludes(axis, 'y') ? clampDimensionToLimits(initial.y, limits) : initial.y,
-        }),
-      );
+      const appliedInitial = {
+        x: axisIncludes(axis, 'x') ? clampDimensionToLimits(initial.x, limits) : initial.x,
+        y: axisIncludes(axis, 'y') ? clampDimensionToLimits(initial.y, limits) : initial.y,
+      };
+      initialViewportNotificationPendingRef.current = true;
+      dispatch(setZoom(appliedInitial));
     } else if (viewport == null && minZoom > 1) {
       // minZoom > 1 means the full view is not allowed: an un-zoomed mount starts at the most
       // zoomed-out viewport the limits permit.
       const floor = resetDimensionWithLimits(limits);
-      dispatch(
-        setZoom({
-          x: axisIncludes(axis, 'x') ? floor : FULL_VIEWPORT,
-          y: axisIncludes(axis, 'y') ? floor : FULL_VIEWPORT,
-        }),
-      );
+      const appliedInitial = {
+        x: axisIncludes(axis, 'x') ? floor : FULL_VIEWPORT,
+        y: axisIncludes(axis, 'y') ? floor : FULL_VIEWPORT,
+      };
+      initialViewportNotificationPendingRef.current = true;
+      dispatch(setZoom(appliedInitial));
     }
     // Only ever runs once - intentionally not reacting to later prop changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -168,10 +170,18 @@ function MainChartZoomStateSync(props: ZoomStateSyncProps): null {
       lastProposalRef.current = undefined;
       // The effects above may have replaced the rendered viewport in this commit: report what the store holds now.
       const latest = readState()?.zoom ?? zoom;
+      if (initialViewportNotificationPendingRef.current) {
+        return;
+      }
       const lastNotification = lastUncontrolledNotificationRef.current;
       if (onZoomViewportChange != null && (lastNotification == null || !zoomStatesEqual(lastNotification, latest))) {
         lastUncontrolledNotificationRef.current = latest;
-        onZoomViewportChange(zoomStateToViewport(latest));
+        const nextViewport = zoomStateToViewport(latest);
+        const state = readState();
+        onZoomViewportChange(
+          nextViewport,
+          state == null ? EMPTY_ZOOM_VIEWPORT_DETAILS : getZoomViewportDetails(state, nextViewport),
+        );
       }
       return;
     }
@@ -199,10 +209,45 @@ function MainChartZoomStateSync(props: ZoomStateSyncProps): null {
     const lastProposal = lastProposalRef.current;
     if (onZoomViewportChange != null && (lastProposal == null || !zoomStatesEqual(lastProposal, zoom))) {
       lastProposalRef.current = zoom;
-      onZoomViewportChange(zoomStateToViewport(zoom));
+      const proposedViewport = zoomStateToViewport(zoom);
+      const state = readState();
+      onZoomViewportChange(
+        proposedViewport,
+        state == null ? EMPTY_ZOOM_VIEWPORT_DETAILS : getZoomViewportDetails(state, proposedViewport),
+      );
     }
     dispatch(setZoom(target));
   }, [viewport, zoom, onZoomViewportChange, dispatch, readState]);
+
+  useEffect(() => {
+    if (!initialViewportNotificationPendingRef.current) {
+      return undefined;
+    }
+    // Let chart and axis reporters finish their layout updates before exposing the first details.
+    const timeout = window.setTimeout(() => {
+      if (!initialViewportNotificationPendingRef.current) {
+        return;
+      }
+      if (viewport != null) {
+        initialViewportNotificationPendingRef.current = false;
+        return;
+      }
+      const state = readState();
+      if (state == null) {
+        initialViewportNotificationPendingRef.current = false;
+        return;
+      }
+      initialViewportNotificationPendingRef.current = false;
+      const latest = selectZoom(state);
+      const lastNotification = lastUncontrolledNotificationRef.current;
+      if (onZoomViewportChange != null && (lastNotification == null || !zoomStatesEqual(lastNotification, latest))) {
+        lastUncontrolledNotificationRef.current = latest;
+        const nextViewport = zoomStateToViewport(latest);
+        onZoomViewportChange(nextViewport, getZoomViewportDetails(state, nextViewport));
+      }
+    }, 0);
+    return () => window.clearTimeout(timeout);
+  }, [viewport, zoom, onZoomViewportChange, readState]);
 
   return null;
 }

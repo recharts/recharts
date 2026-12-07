@@ -1,5 +1,5 @@
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
-import { AxisViewport } from '../../util/zoom/viewport';
+import { AxisViewport, ZoomViewport, ZoomViewportDetails } from '../../util/zoom/viewport';
 
 /**
  * A drag-to-zoom selection rectangle, in chart-wrapper pixel coordinates.
@@ -54,6 +54,8 @@ export type ZoomGestureApi = {
   selectionToViewport: (dimension: ZoomDimension, from: number, to: number) => AxisViewport | null;
   /** Replace the viewport of one dimension. */
   setAxisViewport: (dimension: ZoomDimension, viewport: AxisViewport) => void;
+  /** Calculate data details for a proposed viewport without applying it. */
+  getViewportDetails: (viewport: ZoomViewport) => ZoomViewportDetails;
   /** Reset the given dimensions to the most zoomed-out viewport the limits allow. */
   reset: (axis: ZoomAxis) => void;
   /**

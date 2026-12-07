@@ -151,7 +151,7 @@ export function ZoomAndPanGuide() {
               Drag up and down to zoom, or select a region with <code>touchDoubleTapDrag=&quot;select&quot;</code>.
             </td>
             <td>
-              <code>touchDoubleTapDrag</code>, <code>onTouchSelect</code>
+              <code>touchDoubleTapDrag</code>, <code>onSelect</code>
             </td>
           </tr>
         </tbody>
@@ -226,9 +226,10 @@ export function ZoomAndPanGuide() {
       <p>
         The panel describes each gesture and tuning prop as you change it, and starts from the defaults so they are
         visible there. The few props it does not expose are <code>wheelPanStep</code>, the fraction of the visible
-        window panned per pixel of wheel delta (default <code>0.0015</code>); <code>onTouchSelect</code>, called with
-        the selected viewport when <code>touchDoubleTapDrag</code> is <code>{`'select'`}</code>; and{' '}
-        <code>selectionClassName</code> and <code>selectionStyle</code>, which style the drag selection rectangle.
+        window panned per pixel of wheel delta (default <code>0.0015</code>); <code>onSelect</code>, called with the
+        selected viewport and its data-space details for pointer selections and when <code>touchDoubleTapDrag</code> is{' '}
+        <code>{`'select'`}</code>; and <code>selectionClassName</code> and <code>selectionStyle</code>, which style the
+        drag selection rectangle.
       </p>
 
       <p>
@@ -251,6 +252,17 @@ export function ZoomAndPanGuide() {
 <LineChart zoomViewport={viewport} onZoomViewportChange={setViewport}>
   <ZoomAndPan />
 </LineChart>`}</pre>
+      <p>
+        <code>onZoomViewportChange</code> receives a second argument with data-space details for the reported viewport.{' '}
+        <code>onSelect</code> receives the same kind of details for its proposed selection. The details have
+        <code> xAxes</code> and <code> yAxes</code> arrays, with one entry per configured axis: each entry has its{' '}
+        <code>axisId</code>, visible <code>domain</code>, and an optional inclusive <code>indexRange</code> into the
+        chart-level <code>data</code>. Continuous axes report their two visible boundaries; categorical axes include
+        every category band intersecting the plot, including partially visible bands. An index range is omitted when
+        there is no matching chart-level data key, the axis uses data supplied on a graphical item, or the visible rows
+        do not form one contiguous range. These callbacks can run frequently during panning and zooming, so debounce
+        expensive work derived from them.
+      </p>
       <p>Two charts that share one controlled viewport stay in sync. Zoom or pan either chart:</p>
       <CodeEditorWithPreview
         Component={ControlledSyncExample}

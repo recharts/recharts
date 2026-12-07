@@ -113,7 +113,10 @@ describe('controlled / uncontrolled zoom state', () => {
     act(() => zoomApi.setViewport(proposal));
 
     await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalledTimes(1));
-    expect(onZoomViewportChange).toHaveBeenLastCalledWith(proposal);
+    expect(onZoomViewportChange).toHaveBeenLastCalledWith(
+      proposal,
+      expect.objectContaining({ xAxes: expect.any(Array), yAxes: expect.any(Array) }),
+    );
     await waitFor(() => expect(zoomApi.viewport.x).toEqual(fixedViewport.x));
     expect(zoomApi.viewport.y).toEqual({ start: 0, end: 1 });
     expect(onZoomViewportChange).toHaveBeenCalledTimes(1);
@@ -150,7 +153,10 @@ describe('zoom chart props without <ZoomAndPan />', () => {
 
     await waitFor(() => expect(zoomApi.viewport.x).toEqual(zoomViewport.x));
     expect(onZoomViewportChange).toHaveBeenCalledTimes(1);
-    expect(onZoomViewportChange).toHaveBeenLastCalledWith({ x: { start: 0.3, end: 0.7 }, y: { start: 0, end: 1 } });
+    expect(onZoomViewportChange).toHaveBeenLastCalledWith(
+      { x: { start: 0.3, end: 0.7 }, y: { start: 0, end: 1 } },
+      expect.objectContaining({ xAxes: expect.any(Array), yAxes: expect.any(Array) }),
+    );
   });
 
   it('combines partial changes from one handler into a single proposal', async () => {
@@ -166,7 +172,10 @@ describe('zoom chart props without <ZoomAndPan />', () => {
 
     await waitFor(() => expect(zoomApi.viewport.x).toEqual(zoomViewport.x));
     expect(onZoomViewportChange).toHaveBeenCalledTimes(1);
-    expect(onZoomViewportChange).toHaveBeenLastCalledWith({ x: { start: 0.3, end: 0.7 }, y: { start: 0.1, end: 0.9 } });
+    expect(onZoomViewportChange).toHaveBeenLastCalledWith(
+      { x: { start: 0.3, end: 0.7 }, y: { start: 0.1, end: 0.9 } },
+      expect.objectContaining({ xAxes: expect.any(Array), yAxes: expect.any(Array) }),
+    );
   });
 
   it('applies defaultZoomViewport once, inside zoomLimits', async () => {

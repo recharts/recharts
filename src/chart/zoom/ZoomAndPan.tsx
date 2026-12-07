@@ -5,7 +5,7 @@ import { useAppSelector } from '../../state/hooks';
 import { selectIsZoomSupported, selectSharedZoomAxis } from '../../state/selectors/zoomSelectors';
 import { ZoomAxis } from '../../state/zoomSlice';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
-import { ZoomViewport } from '../../util/zoom/viewport';
+import { ZoomViewport, ZoomViewportDetails } from '../../util/zoom/viewport';
 import { DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
 import { intersectZoomAxes, ZoomGestureInstaller } from './ZoomGestureApi';
 import { useZoomGesture } from './useZoomApi';
@@ -93,10 +93,10 @@ export type ZoomAndPanProps = {
    */
   touchDoubleTapDrag?: 'zoom' | 'select';
   /**
-   * With `touchDoubleTapDrag="select"`: receives the selected window instead of the chart zooming
-   * into it.
+   * Receives a drag selection on mouse, pen or touch instead of zooming into it. The first argument
+   * is the selected viewport; the second contains its data domain and index range.
    */
-  onTouchSelect?: (selection: ZoomViewport) => void;
+  onSelect?: (selection: ZoomViewport, details: ZoomViewportDetails) => void;
   /** Finger spread (px) before a pinch starts zooming, so small two-finger moves stay a pure pan. @defaultValue 12 */
   pinchThreshold?: number;
   /** Class added to the drag selection rectangle, next to the stable `recharts-zoom-selection` class. */
@@ -190,7 +190,7 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
     touchDrag,
     touchDoubleTapDrag,
     pinchThreshold,
-    onTouchSelect,
+    onSelect,
   } = props;
 
   const wheel = useMemo(
@@ -208,8 +208,14 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
     [axis, axisInteractions],
   );
   const dragToZoom = useMemo(
-    (): PointerGestureConfig => ({ axis, regions: ['plot'], action: 'select', modifier: pan ? 'shift' : 'none' }),
-    [axis, pan],
+    (): PointerGestureConfig => ({
+      axis,
+      regions: ['plot'],
+      action: 'select',
+      modifier: pan ? 'shift' : 'none',
+      onSelect,
+    }),
+    [axis, pan, onSelect],
   );
   const doubleClick = useMemo((): DoubleClickGestureConfig => ({ axis }), [axis]);
   const keyboard = useMemo((): KeyboardGestureConfig => ({ axis, zoomFactor, panStep }), [axis, zoomFactor, panStep]);
@@ -220,10 +226,10 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
       singleFingerDrag: pan ? touchDrag : 'tooltip',
       doubleTap: doubleClickReset ? 'reset' : 'none',
       doubleTapDrag: touchDoubleTapDrag,
-      onSelect: onTouchSelect,
+      onSelect,
       pinchThreshold,
     }),
-    [axis, axisInteractions, pan, touchDrag, doubleClickReset, touchDoubleTapDrag, onTouchSelect, pinchThreshold],
+    [axis, axisInteractions, pan, touchDrag, doubleClickReset, touchDoubleTapDrag, onSelect, pinchThreshold],
   );
 
   if (isPanorama || !isZoomSupported || gestureAxis == null) {

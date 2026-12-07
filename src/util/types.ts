@@ -23,7 +23,7 @@ import {
   WheelEvent,
 } from 'react';
 import type * as d3Scales from 'victory-vendor/d3-scale';
-import type { ZoomViewport } from './zoom/viewport';
+import type { ZoomViewport, ZoomViewportDetails } from './zoom/viewport';
 import type { ZoomLimits } from './zoom/zoomActions';
 import type { ZoomAxis } from '../state/zoomSlice';
 import type { RechartsFill } from '../fill/RechartsFill';
@@ -1864,11 +1864,13 @@ export interface CartesianChartProps<DataPointType = unknown>
   defaultZoomViewport?: ZoomViewport;
   /**
    * Called when the zoom viewport changes, with both dimensions. In a controlled chart it receives
-   * each proposed viewport; applying `zoomViewport` itself does not call it.
+   * each proposed viewport; applying `zoomViewport` itself does not call it. The second argument
+   * contains each configured axis's visible domain and, when possible, its contiguous range of
+   * indexes in the chart-level `data`.
    *
    * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
    */
-  onZoomViewportChange?: (viewport: Required<ZoomViewport>) => void;
+  onZoomViewportChange?: (viewport: Required<ZoomViewport>, details: ZoomViewportDetails) => void;
   /**
    * How far the chart can zoom. Gestures, `useZoom`, `defaultZoomViewport` and an uncontrolled
    * viewport obey these limits; a controlled `zoomViewport` is shown as passed. With `minZoom` above
