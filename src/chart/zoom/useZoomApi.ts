@@ -2,6 +2,8 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppStateReader } from '../../state/hooks';
 import { RechartsRootState } from '../../state/store';
 import { setAxisViewport, setZoom, ZoomDimension } from '../../state/zoomSlice';
+import { removeZoomGestureSettings, setZoomGestureSettings, ZoomGestureKind } from '../../state/zoomSettingsSlice';
+import type { ZoomGestureSettings } from './zoomGestureSettings';
 import { AxisId, defaultAxisId } from '../../state/cartesianAxisSlice';
 import {
   selectBottomAxesOffset,
@@ -16,6 +18,7 @@ import { selectAllXAxes, selectAllYAxes } from '../../state/selectors/selectAllA
 import { selectSharedZoomLimits } from '../../state/selectors/zoomSelectors';
 import { mouseMoveAction } from '../../state/mouseEventsMiddleware';
 import { TooltipPortalContext } from '../../context/tooltipPortalContext';
+import { useId } from '../../util/useId';
 import { useIsPanorama } from '../../context/PanoramaContext';
 import { AxisViewport, clampRatio, isRangeFlipped, viewportsEqual } from '../../util/zoom/viewport';
 import { panDimension, resetDimensionWithLimits, selectDimension, zoomDimension } from '../../util/zoom/zoomActions';
@@ -270,4 +273,32 @@ export function useZoomGesture<Config>(installer: ZoomGestureInstaller<Config>, 
   }, [api, installer, isPanorama]);
 
   return selection;
+}
+
+/**
+ * Registers the settings of an installed gesture in the store for as long as the calling component
+ * is mounted, so the chart and the zoom hooks can read which gestures are installed and how they
+ * are bound. Like the gestures themselves, it is inert on the Brush panorama. `settings` should be
+ * memoized: a new object registers again.
+ *
+ * Each call registers under an id of its own, so when two components install the same gesture,
+ * removing one leaves the other's settings registered.
+ */
+export function useZoomGestureRegistration<Kind extends ZoomGestureKind>(
+  kind: Kind,
+  settings: NonNullable<ZoomGestureSettings[Kind]>,
+): void {
+  const id = useId();
+  const dispatch = useAppDispatch();
+  const isPanorama = useIsPanorama();
+
+  useEffect(() => {
+    if (isPanorama) {
+      return undefined;
+    }
+    dispatch(setZoomGestureSettings({ id, kind, settings }));
+    return () => {
+      dispatch(removeZoomGestureSettings(id));
+    };
+  }, [dispatch, id, isPanorama, kind, settings]);
 }

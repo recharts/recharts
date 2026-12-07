@@ -1,6 +1,9 @@
+import { createSelector } from 'reselect';
 import { RechartsRootState } from '../store';
+import type { ZoomGestureSettings } from '../../chart/zoom/zoomGestureSettings';
 import { AxisViewport, isFullViewport } from '../../util/zoom/viewport';
 import { ZoomDimension, ZoomState } from '../zoomSlice';
+import type { ZoomGestureKind, ZoomGestureRegistration } from '../zoomSettingsSlice';
 import { isZoomSupported } from '../../util/zoom/zoomSupport';
 
 /**
@@ -43,5 +46,32 @@ export const selectSharedZoomAxis = (state: RechartsRootState) => state.zoomSett
  */
 export const selectKeyboardShortcuts = (state: RechartsRootState): string | null =>
   state.zoomSettings.keyboardShortcuts;
+
+const noGestures: ZoomGestureSettings = {
+  wheel: null,
+  pointer: null,
+  keyboard: null,
+  touch: null,
+};
+
+function withGestureSettings<Kind extends ZoomGestureKind>(
+  gestures: ZoomGestureSettings,
+  { kind, settings }: ZoomGestureRegistration<Kind>,
+): ZoomGestureSettings {
+  return { ...gestures, [kind]: settings };
+}
+
+const selectZoomGestureRegistrations = (state: RechartsRootState) => state.zoomSettings.gestures;
+
+/**
+ * The settings of the zoom gestures installed on the chart; a gesture that is not installed is `null`.
+ *
+ * When more than one component installs the same gesture, which settings show here is not
+ * defined: today the latest registration wins.
+ */
+export const selectZoomGestureSettings: (state: RechartsRootState) => ZoomGestureSettings = createSelector(
+  [selectZoomGestureRegistrations],
+  (registrations): ZoomGestureSettings => Object.values(registrations).reduce(withGestureSettings, noGestures),
+);
 
 export const selectControlledZoomViewport = (state: RechartsRootState) => state.zoomSettings.controlledViewport;

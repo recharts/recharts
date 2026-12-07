@@ -7,9 +7,10 @@ import { ZoomAxis } from '../../state/zoomSlice';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
 import { ZoomViewport } from '../../util/zoom/viewport';
 import { DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
+import type { ZoomGestureKind } from '../../state/zoomSettingsSlice';
 import { intersectZoomAxes, ZoomGestureInstaller } from './ZoomGestureApi';
-import { useZoomGesture } from './useZoomApi';
-import { installWheelGesture, WheelGestureConfig, ZoomWheelBindings } from './wheelGesture';
+import { useZoomGesture, useZoomGestureRegistration } from './useZoomApi';
+import { installWheelGesture, ZoomWheelBindings } from './wheelGesture';
 import {
   DragRegion,
   installPointerGesture,
@@ -19,6 +20,12 @@ import {
   ZoomPointerBindings,
 } from './pointerGesture';
 import { DoubleClickGestureConfig, installDoubleClickGesture } from './doubleClickGesture';
+import {
+  ZoomGestureSettings,
+  ZoomPointerGestureSettings,
+  ZoomTouchGestureSettings,
+  ZoomWheelGestureSettings,
+} from './zoomGestureSettings';
 import { KeyboardGestureConfig, useKeyboardGesture, ZoomKeyboardBindings } from './keyboardGesture';
 import { installTouchGesture, TouchGestureConfig, ZoomTouchBindings } from './touchGesture';
 import { SelectionOverlay } from './SelectionOverlay';
@@ -111,8 +118,25 @@ export const zoomAndPanDefaultProps = {
   pinchThreshold: 12,
 } as const satisfies Partial<ZoomAndPanProps>;
 
-function Gesture<Config>({ installer, config }: { installer: ZoomGestureInstaller<Config>; config: Config }): null {
+function Gesture<Config, Kind extends ZoomGestureKind>({
+  installer,
+  config,
+  kind,
+  settings,
+}: {
+  installer: ZoomGestureInstaller<Config>;
+  config: Config;
+  kind: Kind;
+  settings: NonNullable<ZoomGestureSettings[Kind]>;
+}): null {
   useZoomGesture(installer, config);
+  useZoomGestureRegistration(kind, settings);
+  return null;
+}
+
+/** Part of the pointer gesture, whose settings the pointer drag registers. */
+function DoubleClickGesture({ config }: { config: DoubleClickGestureConfig }): null {
+  useZoomGesture(installDoubleClickGesture, config);
   return null;
 }
 
@@ -121,18 +145,23 @@ function KeyboardGesture({ config }: { config: KeyboardGestureConfig }): null {
   return null;
 }
 
-function GestureWithSelection<Config>({
+function GestureWithSelection<Config, Kind extends ZoomGestureKind>({
   installer,
   config,
+  kind,
+  settings,
   className,
   style,
 }: {
   installer: ZoomGestureInstaller<Config>;
   config: Config;
+  kind: Kind;
+  settings: NonNullable<ZoomGestureSettings[Kind]>;
   className: string | undefined;
   style: CSSProperties | undefined;
 }) {
   const selection = useZoomGesture(installer, config);
+  useZoomGestureRegistration(kind, settings);
   return <SelectionOverlay selection={selection} className={className} style={style} />;
 }
 
@@ -153,6 +182,10 @@ function dragRegions(axisInteractions: boolean): ReadonlyArray<DragRegion> {
  * Polar charts, `FunnelChart`, `Sankey`, `SunburstChart` and `Treemap` cannot be zoomed yet: there
  * this component does nothing, and input such as the mouse wheel is left to the page.
  *
+ * A chart can have more than one `ZoomAndPan`, for example one for touch and another for the
+ * keyboard, as long as each installs different gestures: switch the others off with props. When two
+ * instances install the same gesture, how they behave is not defined.
+ *
  * @experimental
  * @public
  */
@@ -172,27 +205,37 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
   const pointerBindings = useMemo(() => resolvePointerBindings(pointerOptions), [pointerOptions]);
   const pointerState = useRef<PointerGestureState>({ lastPointer: null, dragged: false }).current;
 
-  const wheel = useMemo(
-    (): WheelGestureConfig => ({
+  const wheelSettings = useMemo(
+    (): ZoomWheelGestureSettings => ({
       axis,
-      regions: axisInteractions ? ['plot', 'xAxis', 'yAxis'] : ['plot'],
+      regions: dragRegions(axisInteractions),
       zoomFactor,
       panStep: wheelPanStep,
       bindings: wheelBindings,
     }),
     [axis, axisInteractions, zoomFactor, wheelPanStep, wheelBindings],
   );
-  const pointer = useMemo(
-    (): PointerGestureConfig => ({
+  const pointerSettings = useMemo(
+    (): ZoomPointerGestureSettings => ({
       axis,
       regions: dragRegions(axisInteractions),
       selectRegions: ['plot'],
+      zoomFactor,
+      bindings: pointerOptions,
+    }),
+    [axis, axisInteractions, zoomFactor, pointerOptions],
+  );
+  const pointerConfig = useMemo(
+    (): PointerGestureConfig => ({
+      axis,
+      regions: pointerSettings.regions,
+      selectRegions: pointerSettings.selectRegions,
       bindings: pointerBindings,
       pointerState,
     }),
-    [axis, axisInteractions, pointerBindings, pointerState],
+    [axis, pointerSettings, pointerBindings, pointerState],
   );
-  const doubleClick = useMemo(
+  const doubleClickConfig = useMemo(
     (): DoubleClickGestureConfig => ({ axis, zoomFactor, bindings: pointerBindings, pointerState }),
     [axis, zoomFactor, pointerBindings, pointerState],
   );
@@ -200,16 +243,19 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
     (): KeyboardGestureConfig => ({ axis, zoomFactor, panStep, bindings: keyboardBindings }),
     [axis, zoomFactor, panStep, keyboardBindings],
   );
-  const touch = useMemo(
-    (): TouchGestureConfig => ({
+  const touchSettings = useMemo(
+    (): ZoomTouchGestureSettings => ({
       axis,
       regions: dragRegions(axisInteractions),
-      onSelect: onTouchSelect,
       pinchThreshold,
-      bindings: touchBindings,
       zoomFactor,
+      bindings: touchBindings,
     }),
-    [axis, axisInteractions, onTouchSelect, pinchThreshold, touchBindings, zoomFactor],
+    [axis, axisInteractions, pinchThreshold, touchBindings, zoomFactor],
+  );
+  const touchConfig = useMemo(
+    (): TouchGestureConfig => ({ ...touchSettings, onSelect: onTouchSelect }),
+    [touchSettings, onTouchSelect],
   );
 
   if (isPanorama || !isZoomSupported || gestureAxis == null) {
@@ -218,23 +264,29 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
 
   return (
     <>
-      {props.wheel && <Gesture installer={installWheelGesture} config={wheel} />}
+      {props.wheel && (
+        <Gesture installer={installWheelGesture} config={wheelSettings} kind="wheel" settings={wheelSettings} />
+      )}
       {props.pointer && (
         <>
           <GestureWithSelection
             installer={installPointerGesture}
-            config={pointer}
+            config={pointerConfig}
+            kind="pointer"
+            settings={pointerSettings}
             className={props.selectionClassName}
             style={props.selectionStyle}
           />
-          <Gesture installer={installDoubleClickGesture} config={doubleClick} />
+          <DoubleClickGesture config={doubleClickConfig} />
         </>
       )}
       {props.keyboard && <KeyboardGesture config={keyboard} />}
       {props.touch && (
         <GestureWithSelection
           installer={installTouchGesture}
-          config={touch}
+          config={touchConfig}
+          kind="touch"
+          settings={touchSettings}
           className={props.selectionClassName}
           style={props.selectionStyle}
         />
