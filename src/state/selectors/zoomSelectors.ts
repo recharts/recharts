@@ -1,3 +1,4 @@
+import { createSelector } from 'reselect';
 import { RechartsRootState } from '../store';
 import { AxisViewport, isFullViewport } from '../../util/zoom/viewport';
 import { ZoomDimension, ZoomState } from '../zoomSlice';
@@ -38,10 +39,19 @@ export const selectSharedZoomLimits = (state: RechartsRootState) => state.zoomSe
 export const selectSharedZoomAxis = (state: RechartsRootState) => state.zoomSettings.axis;
 
 /**
- * The `aria-keyshortcuts` value for the installed keyboard zoom gesture, or `null` when that
- * gesture is not installed. A `null` here means the chart surface must not carry the attribute.
+ * Returns null when no keyboard gesture is installed and an empty string when the installed
+ * gestures have no advertised shortcuts. The chart stays focusable in the latter case.
  */
-export const selectKeyboardShortcuts = (state: RechartsRootState): string | null =>
-  state.zoomSettings.keyboardShortcuts;
+export const selectKeyboardShortcuts = createSelector(
+  [(state: RechartsRootState) => state.zoomSettings.keyboardShortcutsByGesture],
+  (shortcutsByGesture): string | null => {
+    const shortcuts = Object.values(shortcutsByGesture);
+    if (shortcuts.length === 0) {
+      return null;
+    }
+    const keys = new Set(shortcuts.flatMap(value => value.split(' ')).filter(Boolean));
+    return Array.from(keys).join(' ');
+  },
+);
 
 export const selectControlledZoomViewport = (state: RechartsRootState) => state.zoomSettings.controlledViewport;

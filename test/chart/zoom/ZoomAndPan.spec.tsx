@@ -390,16 +390,18 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
     expect(state()?.zoomSettings).toEqual({
       axis: 'x',
       controlledViewport: null,
-      keyboardShortcuts: expect.any(String),
+      keyboardShortcutsByGesture: expect.any(Object),
       limits: { minZoom: 1, maxZoom: 10 },
     });
+
+    expect(Object.values(state()?.zoomSettings.keyboardShortcutsByGesture ?? {})).toEqual([expect.any(String)]);
 
     // removing the gestures keeps the chart settings
     rerender(null, chart);
     expect(state()?.zoomSettings).toEqual({
       axis: 'x',
       controlledViewport: null,
-      keyboardShortcuts: null,
+      keyboardShortcutsByGesture: {},
       limits: { minZoom: 1, maxZoom: 10 },
     });
   });
@@ -407,12 +409,14 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
 
 describe('<ZoomAndPan /> and the chart zoomAxis', () => {
   it('zooms only the dimensions of both its axis and the chart zoomAxis', () => {
-    const { wrapper, state } = renderChart({ zoomAxis: 'x', zoomFactor: 2 });
+    const { wrapper, container, state } = renderChart({ zoomAxis: 'x', zoomFactor: 2 });
     fireEvent.wheel(wrapper, { deltaY: -100, clientX: 230, clientY: 135, ctrlKey: true });
 
     expect(state()?.zoom.x).not.toEqual({ start: 0, end: 1 });
     expect(state()?.zoom.y).toEqual({ start: 0, end: 1 });
-    expect(state()?.zoomSettings.keyboardShortcuts).not.toContain('ArrowUp');
+    const surface = container.querySelector('svg.recharts-surface');
+    assertNotNull(surface);
+    expect(surface.getAttribute('aria-keyshortcuts')).not.toContain('ArrowUp');
   });
 
   it('installs no gesture when its axis and the chart zoomAxis have nothing in common', () => {

@@ -1,8 +1,9 @@
 import { useEffect, useMemo } from 'react';
+import { useId } from '../../util/useId';
 import { useAppDispatch } from '../../state/hooks';
 import { useTooltipPortal } from '../../context/tooltipPortalContext';
 import { useIsPanorama } from '../../context/PanoramaContext';
-import { setKeyboardShortcuts } from '../../state/zoomSettingsSlice';
+import { setKeyboardShortcutsForGesture } from '../../state/zoomSettingsSlice';
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
 import {
   axisIncludes,
@@ -241,8 +242,8 @@ export const installKeyboardGesture: ZoomGestureInstaller<KeyboardGestureConfig>
 /**
  * Installs the keyboard gesture for as long as the calling component is mounted, and registers
  * its shortcuts (see {@link getKeyboardGestureKeyShortcuts}) so the chart surface can advertise
- * them with `aria-keyshortcuts`. The registration is removed again when the gesture unmounts, so
- * the attribute disappears with it. Inert on the Brush panorama, like the gesture itself.
+ * them with `aria-keyshortcuts`. Unmounting removes this gesture's registration. The gesture
+ * and registration are inert on the Brush panorama.
  *
  * This is the install site consumers should use instead of calling
  * `useZoomGesture(installKeyboardGesture, config)` directly: the bare installer attaches the
@@ -251,6 +252,7 @@ export const installKeyboardGesture: ZoomGestureInstaller<KeyboardGestureConfig>
 export function useKeyboardGesture(config: KeyboardGestureConfig): SelectionRect | null {
   const selection = useZoomGesture(installKeyboardGesture, config);
   const dispatch = useAppDispatch();
+  const id = useId();
   const element = useTooltipPortal();
   const isPanorama = useIsPanorama();
   const keyShortcuts = useMemo(
@@ -262,11 +264,11 @@ export function useKeyboardGesture(config: KeyboardGestureConfig): SelectionRect
     if (element == null || isPanorama) {
       return undefined;
     }
-    dispatch(setKeyboardShortcuts(keyShortcuts));
+    dispatch(setKeyboardShortcutsForGesture({ id, shortcuts: keyShortcuts }));
     return () => {
-      dispatch(setKeyboardShortcuts(null));
+      dispatch(setKeyboardShortcutsForGesture({ id, shortcuts: null }));
     };
-  }, [dispatch, element, isPanorama, keyShortcuts]);
+  }, [dispatch, element, id, isPanorama, keyShortcuts]);
 
   return selection;
 }

@@ -14,19 +14,15 @@ export type ZoomSettingsState = {
   limits: ResolvedZoomLimits;
   /** Which dimensions of the viewport may change. */
   axis: ZoomAxis;
-  /**
-   * The `aria-keyshortcuts` value describing the shortcuts of the installed keyboard zoom
-   * gesture (see `getKeyboardGestureKeyShortcuts`), or `null` when that gesture is not installed.
-   * The chart surface renders the attribute from this, and omits it while it is `null`.
-   */
-  keyboardShortcuts: string | null;
+  /** Precomputed ARIA shortcuts for each installed keyboard gesture, keyed by its ID. */
+  keyboardShortcutsByGesture: Record<string, string>;
   controlledViewport: ZoomState | null;
 };
 
 const initialState: ZoomSettingsState = {
   limits: DEFAULT_ZOOM_LIMITS,
   axis: 'xy',
-  keyboardShortcuts: null,
+  keyboardShortcutsByGesture: {},
   controlledViewport: null,
 };
 
@@ -44,12 +40,16 @@ const zoomSettingsSlice = createSlice({
     setZoomAxis(state: ZoomSettingsState, action: PayloadAction<ZoomAxis>) {
       state.axis = action.payload;
     },
-    setKeyboardShortcuts(state: ZoomSettingsState, action: PayloadAction<string | null>) {
-      const next = action.payload;
-      if (state.keyboardShortcuts === next) {
-        return;
+    setKeyboardShortcutsForGesture(
+      state: ZoomSettingsState,
+      action: PayloadAction<{ id: string; shortcuts: string | null }>,
+    ) {
+      const { id, shortcuts } = action.payload;
+      if (shortcuts == null) {
+        delete state.keyboardShortcutsByGesture[id];
+      } else {
+        state.keyboardShortcutsByGesture[id] = shortcuts;
       }
-      state.keyboardShortcuts = next;
     },
     setControlledZoomViewport(state: ZoomSettingsState, action: PayloadAction<ZoomState | null>) {
       const next = action.payload;
@@ -65,6 +65,6 @@ const zoomSettingsSlice = createSlice({
   },
 });
 
-export const { setZoomAxis, setZoomLimits, setKeyboardShortcuts, setControlledZoomViewport } =
+export const { setZoomAxis, setZoomLimits, setKeyboardShortcutsForGesture, setControlledZoomViewport } =
   zoomSettingsSlice.actions;
 export const zoomSettingsReducer: Reducer<ZoomSettingsState> = zoomSettingsSlice.reducer;

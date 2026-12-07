@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   setControlledZoomViewport,
-  setKeyboardShortcuts,
+  setKeyboardShortcutsForGesture,
   setZoomAxis,
   setZoomLimits,
   ZoomSettingsState,
@@ -12,7 +12,7 @@ import { ZoomAxis } from '../../src/state/zoomSlice';
 const initialState: ZoomSettingsState = {
   limits: { minZoom: 1, maxZoom: 25 },
   axis: 'xy',
-  keyboardShortcuts: null,
+  keyboardShortcutsByGesture: {},
   controlledViewport: null,
 };
 
@@ -55,24 +55,32 @@ describe('zoomSettingsSlice', () => {
     });
   });
 
-  describe('setKeyboardShortcuts', () => {
+  describe('setKeyboardShortcutsForGesture', () => {
     it('registers the installed keyboard gesture shortcuts', () => {
       const shortcuts = 'Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight';
 
-      expect(zoomSettingsReducer(initialState, setKeyboardShortcuts(shortcuts)).keyboardShortcuts).toBe(shortcuts);
+      expect(
+        zoomSettingsReducer(initialState, setKeyboardShortcutsForGesture({ id: 'a', shortcuts }))
+          .keyboardShortcutsByGesture,
+      ).toEqual({ a: shortcuts });
     });
 
     it('clears the shortcuts when the gesture is removed', () => {
-      const state = zoomSettingsReducer(initialState, setKeyboardShortcuts('Plus = - _ 0'));
+      const state = zoomSettingsReducer(
+        initialState,
+        setKeyboardShortcutsForGesture({ id: 'a', shortcuts: 'Plus = - _ 0' }),
+      );
 
-      expect(zoomSettingsReducer(state, setKeyboardShortcuts(null))).toEqual(initialState);
+      expect(zoomSettingsReducer(state, setKeyboardShortcutsForGesture({ id: 'a', shortcuts: null }))).toEqual(
+        initialState,
+      );
     });
 
     it('does not change state for redundant shortcuts', () => {
       const shortcuts = 'Plus = - _ 0';
-      const state = zoomSettingsReducer(initialState, setKeyboardShortcuts(shortcuts));
+      const state = zoomSettingsReducer(initialState, setKeyboardShortcutsForGesture({ id: 'a', shortcuts }));
 
-      expect(zoomSettingsReducer(state, setKeyboardShortcuts(shortcuts))).toBe(state);
+      expect(zoomSettingsReducer(state, setKeyboardShortcutsForGesture({ id: 'a', shortcuts }))).toBe(state);
     });
   });
 
