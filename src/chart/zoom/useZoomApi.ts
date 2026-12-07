@@ -22,13 +22,7 @@ import { useId } from '../../util/useId';
 import { useIsPanorama } from '../../context/PanoramaContext';
 import { AxisViewport, clampRatio, isRangeFlipped, viewportsEqual } from '../../util/zoom/viewport';
 import { panDimension, resetDimensionWithLimits, selectDimension, zoomDimension } from '../../util/zoom/zoomActions';
-import {
-  axisIncludes,
-  SelectionRect,
-  ZOOM_SCROLLBAR_ATTR,
-  ZoomGestureApi,
-  ZoomGestureInstaller,
-} from './ZoomGestureApi';
+import { axisIncludes, SelectionRect, ZoomGestureApi, ZoomGestureInstaller } from './ZoomGestureApi';
 
 function primaryAxisId(axes: ReadonlyArray<{ id: AxisId }>): AxisId | undefined {
   return axes.some(axis => axis.id === defaultAxisId) ? defaultAxisId : axes[0]?.id;
@@ -46,14 +40,6 @@ function isDimensionFlipped(state: RechartsRootState, dimension: ZoomDimension):
 
 function hasAxis(state: RechartsRootState, dimension: ZoomDimension): boolean {
   return (dimension === 'x' ? selectAllXAxes(state) : selectAllYAxes(state)).length > 0;
-}
-
-function scrollbarDimension(target: EventTarget | null | undefined): ZoomDimension | null {
-  if (!(target instanceof Element)) {
-    return null;
-  }
-  const value = target.closest(`[${ZOOM_SCROLLBAR_ATTR}]`)?.getAttribute(ZOOM_SCROLLBAR_ATTR);
-  return value === 'x' || value === 'y' ? value : null;
 }
 
 function axisDimension(target: EventTarget | null | undefined): ZoomDimension | null {
@@ -128,10 +114,6 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
         };
       },
       pointerRegion: (clientX, clientY, target) => {
-        const scrollbar = scrollbarDimension(target);
-        if (scrollbar != null) {
-          return scrollbar === 'x' ? 'xScrollbar' : 'yScrollbar';
-        }
         const state = readState();
         const axis = axisDimension(target);
         if (state != null && axis != null && hasAxis(state, axis)) {
@@ -278,8 +260,10 @@ export function useZoomGesture<Config>(installer: ZoomGestureInstaller<Config>, 
 /**
  * Registers the settings of an installed gesture in the store for as long as the calling component
  * is mounted, so the chart and the zoom hooks can read which gestures are installed and how they
- * are bound. Like the gestures themselves, it is inert on the Brush panorama. `settings` should be
- * memoized: a new object registers again.
+ * are bound. Like the gestures themselves, it is inert on the Brush panorama.
+ *
+ * Changed settings replace the registration in place, and settings equal to the registered ones
+ * change nothing, so `settings` may be a new object on every render.
  *
  * Each call registers under an id of its own, so when two components install the same gesture,
  * removing one leaves the other's settings registered.
@@ -293,12 +277,18 @@ export function useZoomGestureRegistration<Kind extends ZoomGestureKind>(
   const isPanorama = useIsPanorama();
 
   useEffect(() => {
+    if (!isPanorama) {
+      dispatch(setZoomGestureSettings({ id, kind, settings }));
+    }
+  }, [dispatch, id, isPanorama, kind, settings]);
+
+  // Removes the registration on unmount only, not on every change of `settings`.
+  useEffect(() => {
     if (isPanorama) {
       return undefined;
     }
-    dispatch(setZoomGestureSettings({ id, kind, settings }));
     return () => {
       dispatch(removeZoomGestureSettings(id));
     };
-  }, [dispatch, id, isPanorama, kind, settings]);
+  }, [dispatch, id, isPanorama]);
 }

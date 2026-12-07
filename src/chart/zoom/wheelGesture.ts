@@ -22,22 +22,36 @@ export type WheelRegion = Exclude<PointerRegion, 'outside'>;
 export type ZoomWheelZoomBinding = ZoomModifierBinding & {
   /**
    * Reverse the zoom direction: positive wheel deltas zoom in instead of out. When bound to Ctrl +
-   * wheel, this also reverses trackpad pinch zoom. @defaultValue false
+   * wheel, this also reverses trackpad pinch zoom.
+   *
+   * The direction follows the wheel deltas the browser reports, which already include the
+   * operating system's scroll direction setting, such as natural scrolling on macOS. This setting
+   * reverses the direction once more, independently of that one. @defaultValue false
    */
   reverse?: boolean;
 };
 
 /**
- * Wheel input that pans. On the plot, `auto` pans the dominant delta, `xy` follows both deltas,
- * and `x` or `y` maps the dominant delta to that dimension. Axis bands act on their own dimension.
+ * Wheel input that pans. See `axis` for which dimensions it pans.
  *
  * @experimental
  * @public
  */
 export type ZoomWheelPanBinding = ZoomModifierBinding & {
-  /** Panned dimensions on the plot. @defaultValue 'xy' */
+  /**
+   * Panned dimensions on the plot:
+   * - `xy` pans x by the horizontal delta and y by the vertical delta.
+   * - `auto` pans only the dimension of the larger delta: a mostly vertical scroll pans y, a mostly
+   *   horizontal one pans x.
+   * - `x` or `y` pans only that dimension, by the larger delta, whichever its direction.
+   *
+   * Axis bands pan their own dimension, whatever this is. @defaultValue 'xy'
+   */
   axis?: ZoomAxis | 'auto';
-  /** Reverse the pan direction. @defaultValue false */
+  /**
+   * Reverse the pan direction. Like {@link ZoomWheelZoomBinding.reverse}, this applies on top of the
+   * operating system's scroll direction setting. @defaultValue false
+   */
   reverse?: boolean;
 };
 
@@ -96,10 +110,8 @@ const SCROLL_IDLE_TIMEOUT = 200;
 type WheelAction =
   { zoom: ReadonlyArray<ZoomDimension>; reverse: boolean } | { pan: ReadonlyArray<ZoomDimension>; reverse: boolean };
 
-type WheelBindingOptions = {
-  axis: ZoomAxis | 'auto';
-  reverse: boolean;
-};
+/** A wheel binding with its defaults applied. Zoom bindings carry `axis: 'xy'`, which they ignore. */
+type WheelBindingOptions = Required<Omit<ZoomWheelPanBinding, keyof ZoomModifierBinding>>;
 
 type CompiledWheelBinding = ZoomModifierBinding & ZoomBindingMatch<'zoom' | 'pan', WheelBindingOptions>;
 
@@ -129,30 +141,17 @@ function wheelAction(
   event: WheelEvent,
   dominant: ZoomDimension,
   bindings: ReadonlyArray<CompiledWheelBinding>,
-  customBindings: ZoomWheelBindings | undefined,
 ): WheelAction | 'conflict' | null {
-  const isScrollbar = region === 'xScrollbar' || region === 'yScrollbar';
-  // Scrollbars have their own defaults, but explicit bindings take precedence over them.
-  const candidates = bindings.filter(
-    binding => (!isScrollbar || binding.explicit) && matchesZoomModifiers(event, binding.modifiers),
-  );
+  const candidates = bindings.filter(binding => matchesZoomModifiers(event, binding.modifiers));
   const selected = chooseZoomBinding(
     candidates,
     (first, second) => first.axis === second.axis && first.reverse === second.reverse,
   );
-  if (selected == null && isScrollbar) {
-    const dimension = region === 'xScrollbar' ? 'x' : 'y';
-    if (event.shiftKey || event.ctrlKey || event.metaKey) {
-      return customBindings?.zoom == null ? { zoom: [dimension], reverse: false } : null;
-    }
-    return customBindings?.pan == null ? { pan: [dimension], reverse: false } : null;
-  }
   if (selected == null || selected === 'conflict') {
     return selected;
   }
 
-  const dimensions: ReadonlyArray<ZoomDimension> =
-    region === 'plot' ? ['x', 'y'] : [region === 'xAxis' || region === 'xScrollbar' ? 'x' : 'y'];
+  const dimensions: ReadonlyArray<ZoomDimension> = region === 'plot' ? ['x', 'y'] : [region === 'xAxis' ? 'x' : 'y'];
   if (selected.action === 'zoom') {
     return { zoom: dimensions, reverse: selected.binding.reverse };
   }
@@ -219,9 +218,7 @@ export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (ap
     if (region === 'outside' || !regions.includes(region)) {
       return;
     }
-    // Scrollbars are interactive targets too, but a configured scrollbar region belongs to the wheel.
-    const isScrollbar = region === 'xScrollbar' || region === 'yScrollbar';
-    if (!isScrollbar && isInteractiveZoomTarget(event.target)) {
+    if (isInteractiveZoomTarget(event.target)) {
       return;
     }
     const zoomKey = event.ctrlKey || event.metaKey;
@@ -230,7 +227,7 @@ export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (ap
       compiledBindings = compileWheelBindings(bindings);
       lastBindings = bindings;
     }
-    const action = wheelAction(region, event, pixels.dominant, compiledBindings, bindings);
+    const action = wheelAction(region, event, pixels.dominant, compiledBindings);
     if (action === 'conflict') {
       warnConflict('wheel');
       return;

@@ -9,7 +9,7 @@ import { setZoomLimits } from '../../../src/state/zoomSettingsSlice';
 import { mouseLeaveChart } from '../../../src/state/tooltipSlice';
 import { useZoomApi, useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
 import { installWheelGesture, WheelGestureConfig } from '../../../src/chart/zoom/wheelGesture';
-import { SelectionRect, ZOOM_SCROLLBAR_ATTR, ZoomGestureApi } from '../../../src/chart/zoom/ZoomGestureApi';
+import { SelectionRect, ZoomGestureApi } from '../../../src/chart/zoom/ZoomGestureApi';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { getMockDomRect } from '../../helper/mockGetBoundingClientRect';
 
@@ -251,14 +251,6 @@ describe('useZoomApi', () => {
       expect(api().pointerRegion(left + width / 2, top + height + 40, surface)).toBe('outside');
       // 60px y axis plus the default 5px margin.
       expect(api().pointerRegion(left - 70, top + height / 2, surface)).toBe('outside');
-    });
-
-    it('recognizes a zoom scrollbar from the event target', () => {
-      render(<Chart captured={captured} />);
-      const scrollbar = document.createElement('div');
-      scrollbar.setAttribute(ZOOM_SCROLLBAR_ATTR, 'y');
-
-      expect(api().pointerRegion(0, 0, scrollbar)).toBe('yScrollbar');
     });
   });
 
