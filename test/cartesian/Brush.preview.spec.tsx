@@ -14,17 +14,20 @@ describe.each(['Line', 'Area'] as const)('Brush %s preview calculations', series
     const compute = series === 'Line' ? vi.spyOn(lineModule, 'computeLinePoints') : vi.spyOn(areaModule, 'computeArea');
     const Series = series === 'Line' ? Line : Area;
     const data = Array.from({ length: 30 }, (_, index) => ({ value: (index % 7) + 1 }));
-    const renderTestCase = createSelectorTestCase(({ children }) => (
-      <ComposedChart width={600} height={300} data={data}>
-        <Series dataKey="value" dot={false} isAnimationActive={false} />
-        <Brush x={100} y={250} width={400} height={40}>
-          <ComposedChart>
-            <Series dataKey="value" dot={false} isAnimationActive={false} />
-          </ComposedChart>
-        </Brush>
-        {children}
-      </ComposedChart>
-    ));
+    const renderTestCase = createSelectorTestCase(function ControlledChart({ children }) {
+      const [range, setRange] = React.useState({ startIndex: 0, endIndex: data.length - 1 });
+      return (
+        <ComposedChart width={600} height={300} data={data}>
+          <Series dataKey="value" dot={false} isAnimationActive={false} />
+          <Brush {...range} onChange={setRange} x={100} y={250} width={400} height={40}>
+            <ComposedChart>
+              <Series dataKey="value" dot={false} isAnimationActive={false} />
+            </ComposedChart>
+          </Brush>
+          {children}
+        </ComposedChart>
+      );
+    });
     const { container, spy } = renderTestCase(selectChartDataWithIndexes);
     const preview = container.querySelector('.recharts-brush .recharts-curve');
     const slider = container.querySelector('.recharts-brush-traveller');
