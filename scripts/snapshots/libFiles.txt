@@ -71,6 +71,7 @@
   "lib/chart/zoom/useZoomApi.js",
   "lib/chart/zoom/wheelGesture.js",
   "lib/chart/zoom/zoomGestureSettings.js",
+  "lib/chart/zoom/zoomGestureStep.js",
   "lib/component",
   "lib/component/ActivePoints.js",
   "lib/component/Cell.js",

@@ -17,6 +17,7 @@ import {
   ZoomModifierBinding,
 } from './ZoomGestureApi';
 import { useZoomGesture, useZoomGestureRegistration } from './useZoomApi';
+import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
 
 /**
  * A keyboard input matched against `KeyboardEvent.key`.
@@ -186,51 +187,71 @@ export function getKeyboardGestureKeyShortcuts(axis: ZoomAxis, bindings?: ZoomKe
 }
 
 /**
- * Keyboard zoom and pan while the chart has focus. A handled key has its default prevented, which
- * also tells the accessibility layer to leave it alone. Browser shortcuts are left alone by default.
+ * Decides what a keydown does: the binding it matches and the zoom or pan that follows. A handled
+ * key has its default prevented, which also tells the accessibility layer to leave it alone. Keys
+ * aimed at interactive elements, or at anything but the chart, are left alone.
+ */
+export function keyboardGestureStep(
+  event: KeyboardEvent,
+  config: KeyboardGestureConfig,
+  geometry: Pick<ZoomGestureGeometry, 'element'>,
+): ZoomGestureStep {
+  const step = emptyZoomGestureStep();
+  if (event.type !== 'keydown' || event.defaultPrevented || event.isComposing) {
+    return step;
+  }
+  const { target } = event;
+  if (
+    isInteractiveZoomTarget(target) ||
+    (target !== geometry.element &&
+      !(
+        target instanceof Element &&
+        target.matches('svg.recharts-surface') &&
+        target.parentElement === geometry.element
+      ))
+  ) {
+    return step;
+  }
+  const { axis, zoomFactor, panStep, bindings } = config;
+  const matching = keyboardCandidates(axis, bindings).filter(
+    candidate => candidate.binding.key === event.key && matchesZoomModifiers(event, candidate.binding.modifiers),
+  );
+  const selected = chooseZoomBinding(matching, () => true);
+  if (selected === 'conflict') {
+    step.effects.push({ type: 'conflict', input: `keyboard ${event.key}` });
+    return step;
+  }
+  if (selected == null) {
+    return step;
+  }
+  step.matches.push(`keyboard.${selected.action}`);
+  const pan = PAN_ACTIONS[selected.action];
+  const zoom = (factor: number) =>
+    (['x', 'y'] as const)
+      .filter(dimension => axisIncludes(axis, dimension))
+      .forEach(dimension => step.effects.push({ type: 'zoom', dimension, factor, at: 0.5 }));
+  if (pan != null) {
+    step.effects.push({ type: 'pan', dimension: pan.dimension, delta: pan.sign * panStep });
+  } else if (selected.action === 'zoomIn') {
+    zoom(zoomFactor);
+  } else if (selected.action === 'zoomOut') {
+    zoom(1 / zoomFactor);
+  } else if (selected.action === 'reset') {
+    step.effects.push({ type: 'reset', axis });
+  }
+  step.effects.push({ type: 'preventDefault' });
+  return step;
+}
+
+/**
+ * Keyboard zoom and pan while the chart has focus. See {@link keyboardGestureStep}. Browser
+ * shortcuts are left alone by default.
  */
 export const installKeyboardGesture: ZoomGestureInstaller<KeyboardGestureConfig> = (api, getConfig) => {
   const warnConflict = createZoomConflictWarner();
-  const zoomEnabled = (factor: number) => {
-    const { axis } = getConfig();
-    (['x', 'y'] as const).filter(d => axisIncludes(axis, d)).forEach(d => api.zoomBy(d, factor, 0.5));
-  };
-
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing) {
-      return;
-    }
-    const { target } = event;
-    if (
-      isInteractiveZoomTarget(target) ||
-      (target !== api.element &&
-        !(target instanceof Element && target.matches('svg.recharts-surface') && target.parentElement === api.element))
-    ) {
-      return;
-    }
-    const { axis, zoomFactor, panStep, bindings } = getConfig();
-    const matching = keyboardCandidates(axis, bindings).filter(
-      candidate => candidate.binding.key === event.key && matchesZoomModifiers(event, candidate.binding.modifiers),
-    );
-    const selected = chooseZoomBinding(matching, () => true);
-    if (selected === 'conflict') {
-      warnConflict(`keyboard ${event.key}`);
-      return;
-    }
-    if (selected == null) {
-      return;
-    }
-    const pan = PAN_ACTIONS[selected.action];
-    if (pan != null) {
-      api.panBy(pan.dimension, pan.sign * panStep);
-    } else if (selected.action === 'zoomIn') {
-      zoomEnabled(zoomFactor);
-    } else if (selected.action === 'zoomOut') {
-      zoomEnabled(1 / zoomFactor);
-    } else if (selected.action === 'reset') {
-      api.reset(axis);
-    }
-    event.preventDefault();
+    const { effects } = keyboardGestureStep(event, getConfig(), api);
+    applyZoomGestureEffects(api, event, effects, { warnConflict });
   };
 
   api.element.addEventListener('keydown', onKeyDown);

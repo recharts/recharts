@@ -71,6 +71,7 @@
   "es6/chart/zoom/useZoomApi.js",
   "es6/chart/zoom/wheelGesture.js",
   "es6/chart/zoom/zoomGestureSettings.js",
+  "es6/chart/zoom/zoomGestureStep.js",
   "es6/component",
   "es6/component/ActivePoints.js",
   "es6/component/Cell.js",

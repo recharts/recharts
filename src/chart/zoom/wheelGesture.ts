@@ -10,6 +10,7 @@ import {
   ZoomGestureInstaller,
   ZoomModifierBinding,
 } from './ZoomGestureApi';
+import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
 
 export type WheelRegion = Exclude<PointerRegion, 'outside'>;
 
@@ -190,87 +191,121 @@ function wheelZoomFactor(pixels: number, pinch: boolean, notchFactor: number): n
   return notchFactor ** Math.min(Math.max(exponent, -1), 1);
 }
 
+const defaultCompiledWheelBindings = compileWheelBindings(undefined);
+const compiledWheelBindings = new WeakMap<ZoomWheelBindings, ReadonlyArray<CompiledWheelBinding>>();
+
+function getCompiledWheelBindings(bindings: ZoomWheelBindings | undefined): ReadonlyArray<CompiledWheelBinding> {
+  if (bindings == null) {
+    return defaultCompiledWheelBindings;
+  }
+  let compiled = compiledWheelBindings.get(bindings);
+  if (compiled == null) {
+    compiled = compileWheelBindings(bindings);
+    compiledWheelBindings.set(bindings, compiled);
+  }
+  return compiled;
+}
+
+/**
+ * What a wheel event does. `capture` says whether the installer decides to claim the event by
+ * whether its zooms and pans changed the viewport (see {@link installWheelGesture}).
+ */
+export type WheelGestureStep = ZoomGestureStep & { capture: boolean };
+
+/**
+ * Decides what a wheel event does: the binding it matches, and the zooms or pans that follow.
+ */
+export function wheelGestureStep(
+  event: WheelEvent,
+  config: WheelGestureConfig,
+  geometry: Pick<ZoomGestureGeometry, 'pointerRegion' | 'plotFractions'>,
+): WheelGestureStep {
+  const step: WheelGestureStep = { ...emptyZoomGestureStep(), capture: false };
+  // The browser is already scrolling the page with this gesture and ignores preventDefault.
+  if (event.type !== 'wheel' || !event.cancelable) {
+    return step;
+  }
+  const { axis, regions, zoomFactor, panStep, bindings } = config;
+  const region = geometry.pointerRegion(event.clientX, event.clientY, event.target);
+  if (region === 'outside' || !regions.includes(region)) {
+    return step;
+  }
+  if (isInteractiveZoomTarget(event.target)) {
+    return step;
+  }
+  const zoomKey = event.ctrlKey || event.metaKey;
+  const pixels = wheelPixels(event);
+  const action = wheelAction(region, event, pixels.dominant, getCompiledWheelBindings(bindings));
+  if (action === 'conflict') {
+    step.effects.push({ type: 'conflict', input: 'wheel' });
+    return step;
+  }
+  const fractions = geometry.plotFractions(event.clientX, event.clientY);
+  if (action == null || fractions == null) {
+    return step;
+  }
+  const dimensions = ('zoom' in action ? action.zoom : action.pan).filter(d => axisIncludes(axis, d));
+  if (dimensions.length === 0) {
+    // With Ctrl or Cmd the reader addresses the chart; the browser would zoom or scroll the page instead.
+    if (zoomKey) {
+      step.effects.push({ type: 'preventDefault' });
+    }
+    return step;
+  }
+  step.matches.push('zoom' in action ? 'wheel.zoom' : 'wheel.pan');
+  // Trackpads can report a horizontal-only swipe (deltaY === 0), and some platforms turn Shift + wheel
+  // into deltaX, so the dominant delta decides the zoom direction and a one-dimensional pan.
+  const delta = pixels[pixels.dominant];
+  if (delta === 0) {
+    return step;
+  }
+  step.capture = true;
+  if ('zoom' in action) {
+    const pinch = event.ctrlKey && !event.shiftKey && event.deltaMode === WheelEvent.DOM_DELTA_PIXEL;
+    const zoomDelta = action.reverse ? -delta : delta;
+    const factor = wheelZoomFactor(zoomDelta, pinch, zoomFactor);
+    dimensions.forEach(dimension => step.effects.push({ type: 'zoom', dimension, factor, at: fractions[dimension] }));
+  } else if (action.pan.length === 1) {
+    const direction = action.reverse ? -1 : 1;
+    dimensions.forEach(dimension => step.effects.push({ type: 'pan', dimension, delta: direction * delta * panStep }));
+  } else if (dimensions.includes(pixels.dominant)) {
+    // A two-dimensional pan follows both deltas, but only where the larger one can move: the small
+    // sideways drift of a vertical swipe must not keep the page from scrolling.
+    const direction = action.reverse ? -1 : 1;
+    step.effects.push({ type: 'pan', dimension: pixels.dominant, delta: direction * delta * panStep });
+    dimensions
+      .filter(d => d !== pixels.dominant)
+      .forEach(dimension =>
+        step.effects.push({ type: 'pan', dimension, delta: direction * pixels[dimension] * panStep, ifChanged: true }),
+      );
+  }
+  return step;
+}
+
 /**
  * Wheel / trackpad zoom and pan. By default only Ctrl/Cmd + wheel, a trackpad pinch and Shift + wheel
- * are handled; a plain wheel scrolls the page.
+ * are handled; a plain wheel scrolls the page. {@link wheelGestureStep} decides what each event does.
  *
  * An event with Ctrl or Cmd is always cancelled over a handled region, so that the page neither
  * scrolls nor zooms. Without those keys, `preventDefault` is called only where the viewport changes:
  * at a limit the page scrolls, except for the rest of a continuous scroll that was changing the
- * viewport (so the page does not lurch the moment the limit is reached).
+ * viewport (so the page does not lurch the moment the limit is reached). That depends on the
+ * viewport, so it is decided here, when the step's zooms and pans are applied.
  *
  * A pinch arrives as `wheel` events with `ctrlKey` set, indistinguishable from Ctrl + wheel. A
  * two-finger drag on a trackpad is indistinguishable from a plain wheel.
  */
 export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (api, getConfig) => {
   let lastCaptured = -Infinity;
-  let lastBindings: ZoomWheelBindings | undefined;
-  let compiledBindings = compileWheelBindings(undefined);
   const warnConflict = createZoomConflictWarner();
 
   const onWheel = (event: WheelEvent) => {
-    // The browser is already scrolling the page with this gesture and ignores preventDefault.
-    if (!event.cancelable) {
-      return;
-    }
-    const { axis, regions, zoomFactor, panStep, bindings } = getConfig();
-    const region = api.pointerRegion(event.clientX, event.clientY, event.target);
-    if (region === 'outside' || !regions.includes(region)) {
-      return;
-    }
-    if (isInteractiveZoomTarget(event.target)) {
+    const step = wheelGestureStep(event, getConfig(), api);
+    const changed = applyZoomGestureEffects(api, event, step.effects, { warnConflict });
+    if (!step.capture) {
       return;
     }
     const zoomKey = event.ctrlKey || event.metaKey;
-    const pixels = wheelPixels(event);
-    if (bindings !== lastBindings) {
-      compiledBindings = compileWheelBindings(bindings);
-      lastBindings = bindings;
-    }
-    const action = wheelAction(region, event, pixels.dominant, compiledBindings);
-    if (action === 'conflict') {
-      warnConflict('wheel');
-      return;
-    }
-    const fractions = api.plotFractions(event.clientX, event.clientY);
-    if (action == null || fractions == null) {
-      return;
-    }
-    const dimensions = ('zoom' in action ? action.zoom : action.pan).filter(d => axisIncludes(axis, d));
-    if (dimensions.length === 0) {
-      // With Ctrl or Cmd the reader addresses the chart; the browser would zoom or scroll the page instead.
-      if (zoomKey) {
-        event.preventDefault();
-      }
-      return;
-    }
-    // Trackpads can report a horizontal-only swipe (deltaY === 0), and some platforms turn Shift + wheel
-    // into deltaX, so the dominant delta decides the zoom direction and a one-dimensional pan.
-    const delta = pixels[pixels.dominant];
-    if (delta === 0) {
-      return;
-    }
-
-    let changed = false;
-    if ('zoom' in action) {
-      const pinch = event.ctrlKey && !event.shiftKey && event.deltaMode === WheelEvent.DOM_DELTA_PIXEL;
-      const zoomDelta = action.reverse ? -delta : delta;
-      const factor = wheelZoomFactor(zoomDelta, pinch, zoomFactor);
-      // map, not some: every dimension must be zoomed
-      changed = dimensions.map(d => api.zoomBy(d, factor, fractions[d])).includes(true);
-    } else if (action.pan.length === 1) {
-      const direction = action.reverse ? -1 : 1;
-      changed = dimensions.map(d => api.panBy(d, direction * delta * panStep)).includes(true);
-    } else if (dimensions.includes(pixels.dominant)) {
-      // A two-dimensional pan follows both deltas, but only where the larger one can move: the small
-      // sideways drift of a vertical swipe must not keep the page from scrolling.
-      const direction = action.reverse ? -1 : 1;
-      changed = api.panBy(pixels.dominant, direction * delta * panStep);
-      if (changed) {
-        dimensions.filter(d => d !== pixels.dominant).forEach(d => api.panBy(d, direction * pixels[d] * panStep));
-      }
-    }
-
     const continuesCapturedScroll = event.timeStamp - lastCaptured < SCROLL_IDLE_TIMEOUT;
     if (!changed && !zoomKey && !continuesCapturedScroll) {
       return;

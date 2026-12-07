@@ -20,9 +20,18 @@ describe('dragGesture', () => {
       ['zero high', { left: 0, top: 0, width: 100, height: 0 }],
     ])('does not pan while the plot is %s', (_, offset) => {
       api.getOffset.mockReturnValue(offset);
-      panWithDrag(api, ['x', 'y'], { clientX: 10, clientY: 10 }, { clientX: 20, clientY: 20 });
 
-      expect(api.panBy).not.toHaveBeenCalled();
+      expect(panWithDrag(api, ['x', 'y'], { clientX: 10, clientY: 10 }, { clientX: 20, clientY: 20 })).toEqual([]);
+    });
+
+    it('pans each dimension against the drag, by the fraction of the plot it moved', () => {
+      expect(panWithDrag(api, ['x', 'y'], { clientX: 10, clientY: 10 }, { clientX: 20, clientY: 30 })).toEqual([
+        { type: 'pan', dimension: 'x', delta: -0.1 },
+        { type: 'pan', dimension: 'y', delta: -0.2 },
+      ]);
+      expect(panWithDrag(api, ['y'], { clientX: 10, clientY: 10 }, { clientX: 20, clientY: 30 })).toEqual([
+        { type: 'pan', dimension: 'y', delta: -0.2 },
+      ]);
     });
   });
 
