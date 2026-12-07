@@ -1,11 +1,17 @@
 import React from 'react';
 import { Args } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { Funnel, FunnelChart, LabelList, Legend, ResponsiveContainer, Tooltip } from '../../../../src';
+import {
+  Funnel,
+  FunnelChart,
+  LabelList,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  useRechartsTheme,
+} from '../../../../src';
 import { getStoryArgsFromArgsTypesObject } from '../props/utils';
 import { FunnelArgs } from '../arg-types/FunnelArgs';
-
-const textStyle = { color: '#242424' };
 
 export default {
   argTypes: FunnelArgs,
@@ -13,7 +19,9 @@ export default {
 };
 
 export const API = {
-  render: (args: Args) => {
+  render: function FunnelStory(args: Args) {
+    const textStyle = { color: useRechartsTheme()?.typography?.color ?? '#242424' };
+
     return (
       <ResponsiveContainer width="100%" height={200}>
         <FunnelChart>
