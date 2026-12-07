@@ -54,19 +54,6 @@
       "count": 1
     }
   },
-  "src/animation/easing.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    }
-  },
-  "src/animation/matchBy.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "src/cartesian/Area.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
@@ -339,9 +326,6 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 3
     },
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-function-as-prop": {
       "count": 4
     },
@@ -519,9 +503,6 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 12
     },
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 1
     }
@@ -571,11 +552,6 @@
   },
   "src/state/selectors/combiners/combineConfiguredScale.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
-  "src/state/selectors/combiners/combineDisplayedStackedData.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
@@ -733,11 +709,6 @@
       "count": 3
     }
   },
-  "src/util/scale/createCategoricalInverse.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    }
-  },
   "src/util/svgPropertiesAndEvents.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
@@ -764,7 +735,7 @@
       "count": 3
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 29
+      "count": 25
     }
   },
   "src/util/useEffectiveDataKey.ts": {
@@ -919,11 +890,6 @@
       "count": 68
     }
   },
-  "test/cartesian/GraphicalItemClipPath.spec.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "test/cartesian/Line.animation.spec.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
@@ -1062,11 +1028,6 @@
   },
   "test/helper/parameterizedTestCases.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "test/hooks/useAxisScale.spec.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
@@ -1211,11 +1172,6 @@
       "count": 1
     }
   },
-  "test/util/zoom/ZoomOptions.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "types.d.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
@@ -1225,9 +1181,6 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 4
     },
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-function-as-prop": {
       "count": 2
     },
@@ -1236,9 +1189,6 @@
     }
   },
   "www/src/components/GuideView/ActiveIndex/BarChartClickable.tsx": {
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-function-as-prop": {
       "count": 1
     },
@@ -1247,9 +1197,6 @@
     }
   },
   "www/src/components/GuideView/ActiveIndex/PieChartDefaultIndex.tsx": {
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 1
     }
@@ -1282,15 +1229,7 @@
       "count": 1
     }
   },
-  "www/src/components/GuideView/ChartSizing/ChartWithoutSize.tsx": {
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    }
-  },
   "www/src/components/GuideView/ChartSizing/ResponsiveChart.tsx": {
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 1
     }
@@ -1553,27 +1492,14 @@
       "count": 2
     }
   },
-  "www/src/docs/exampleComponents/AreaChart/SynchronizedAreaChart.tsx": {
-    "react-perf/jsx-no-new-object-as-prop": {
-      "count": 4
-    }
-  },
   "www/src/docs/exampleComponents/AreaChart/TinyAreaChart.tsx": {
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 2
     }
   },
   "www/src/docs/exampleComponents/BarChart/AnimatedBarTimeSeriesExample.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 2
-    }
-  },
-  "www/src/docs/exampleComponents/BarChart/AnimatedBarWidthExample.tsx": {
-    "react-perf/jsx-no-new-object-as-prop": {
-      "count": 7
     }
   },
   "www/src/docs/exampleComponents/BarChart/BarChartHasBackground.tsx": {
@@ -1859,9 +1785,6 @@
     }
   },
   "www/src/docs/exampleComponents/LineChart/AnimatedTimeSeriesExample.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 2
     }
@@ -1956,11 +1879,6 @@
   "www/src/docs/exampleComponents/LineChart/SimpleLineChart.tsx": {
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 2
-    }
-  },
-  "www/src/docs/exampleComponents/LineChart/SynchronizedLineChart.tsx": {
-    "react-perf/jsx-no-new-object-as-prop": {
-      "count": 6
     }
   },
   "www/src/docs/exampleComponents/LineChart/TinyLineChart.tsx": {

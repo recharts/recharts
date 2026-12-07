@@ -1,9 +1,13 @@
 import { isNan } from './DataUtils';
 
-const MULTIPLY_OR_DIVIDE_REGEX = /(-?\d+(?:\.\d+)?[a-zA-Z%]*)([*/])(-?\d+(?:\.\d+)?[a-zA-Z%]*)/;
-const ADD_OR_SUBTRACT_REGEX = /(-?\d+(?:\.\d+)?[a-zA-Z%]*)([+-])(-?\d+(?:\.\d+)?[a-zA-Z%]*)/;
+/*
+ * The number part of each regex accepts `5`, `0.5` and `.5`. CSS allows a number without the integer part,
+ * see https://www.w3.org/TR/css-syntax-3/#number-token-diagram
+ */
+const MULTIPLY_OR_DIVIDE_REGEX = /(-?(?:\d+(?:\.\d+)?|\.\d+)[a-zA-Z%]*)([*/])(-?(?:\d+(?:\.\d+)?|\.\d+)[a-zA-Z%]*)/;
+const ADD_OR_SUBTRACT_REGEX = /(-?(?:\d+(?:\.\d+)?|\.\d+)[a-zA-Z%]*)([+-])(-?(?:\d+(?:\.\d+)?|\.\d+)[a-zA-Z%]*)/;
 const CSS_LENGTH_UNIT_REGEX = /^(px|cm|vh|vw|em|rem|%|mm|in|pt|pc|ex|ch|vmin|vmax|Q)$/;
-const NUM_SPLIT_REGEX = /(-?\d+(?:\.\d+)?)([a-zA-Z%]+)?/;
+const NUM_SPLIT_REGEX = /(-?(?:\d+(?:\.\d+)?|\.\d+))([a-zA-Z%]+)?/;
 
 type SupportedUnits = 'cm' | 'mm' | 'pt' | 'pc' | 'in' | 'Q' | 'px';
 
@@ -65,6 +69,14 @@ class DecimalCSS {
   }
 
   add(other: DecimalCSS) {
+    if (other.num === 0) {
+      return this;
+    }
+
+    if (this.num === 0) {
+      return other;
+    }
+
     if (this.unit !== other.unit) {
       return new DecimalCSS(NaN, '');
     }
@@ -73,6 +85,14 @@ class DecimalCSS {
   }
 
   subtract(other: DecimalCSS) {
+    if (other.num === 0) {
+      return this;
+    }
+
+    if (this.num === 0) {
+      return new DecimalCSS(-other.num, other.unit);
+    }
+
     if (this.unit !== other.unit) {
       return new DecimalCSS(NaN, '');
     }
@@ -122,7 +142,7 @@ function calculateArithmetic(expr: string | undefined): string {
     newExpr = newExpr.replace(MULTIPLY_OR_DIVIDE_REGEX, result.toString());
   }
 
-  while (newExpr.includes('+') || /.-\d+(?:\.\d+)?/.test(newExpr)) {
+  while (newExpr.includes('+') || /.-\.?\d/.test(newExpr)) {
     const [, leftOperand, operator, rightOperand] = ADD_OR_SUBTRACT_REGEX.exec(newExpr) ?? [];
     const lTs = DecimalCSS.parse(leftOperand ?? '');
     const rTs = DecimalCSS.parse(rightOperand ?? '');

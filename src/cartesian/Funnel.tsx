@@ -2,7 +2,6 @@ import * as React from 'react';
 import { MutableRefObject, ReactElement, ReactNode, useMemo, useRef } from 'react';
 import omit from 'es-toolkit/compat/omit';
 
-import { clsx } from 'clsx';
 import { selectActiveTooltipIndex } from '../state/selectors/tooltipSelectors';
 import { useAppSelector } from '../state/hooks';
 import { Layer } from '../container/Layer';
@@ -44,6 +43,7 @@ import { SetTooltipEntrySettings } from '../state/SetTooltipEntrySettings';
 import { SetLegendPayload } from '../state/SetLegendPayload';
 import { Formatter } from '../component/DefaultTooltipContent';
 import { ResolvedFunnelSettings, selectFunnelLegend, selectFunnelTrapezoids } from '../state/selectors/funnelSelectors';
+import { clsx } from '../util/clsx';
 import { findAllByType } from '../util/ReactUtils';
 import { Cell } from '../component/Cell';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
@@ -77,6 +77,7 @@ import {
 } from '../theme/labelTheme';
 
 /**
+ * @since 3.4
  * @public
  */
 export type FunnelTrapezoidItem = Omit<TrapezoidProps, 'fill'> &
@@ -395,8 +396,13 @@ const SetFunnelTooltipEntrySettings = React.memo(
 function SetFunnelPayloadLegend({
   funnelSettings,
   fillObjects,
+  hide,
 }: {
   funnelSettings: ResolvedFunnelSettings;
+  /**
+   * A hidden funnel keeps its legend entries, marked as inactive.
+   */
+  hide: boolean;
   /**
    * The fill object of each trapezoid, by index.
    */
@@ -408,7 +414,8 @@ function SetFunnelPayloadLegend({
   }
   const legendPayloadWithFills = legendPayload.map((entry, index) => {
     const fill = fillObjects[index];
-    return fill == null ? entry : { ...entry, fill };
+    const withInactive = { ...entry, inactive: hide };
+    return fill == null ? withInactive : { ...withInactive, fill };
   });
   return <SetLegendPayload legendPayload={legendPayloadWithFills} />;
 }
@@ -758,7 +765,16 @@ function FunnelImpl(
     ),
   );
 
-  if (hide || !trapezoids || !trapezoids.length || !plotArea) {
+  const legend = (
+    <SetFunnelPayloadLegend funnelSettings={funnelSettings} fillObjects={trapezoidFillObjects} hide={hide} />
+  );
+
+  if (hide) {
+    // hidden graphical elements are still visible in Legend
+    return legend;
+  }
+
+  if (!trapezoids || !trapezoids.length || !plotArea) {
     return null;
   }
   const { height, width } = plotArea;
@@ -767,7 +783,7 @@ function FunnelImpl(
 
   return (
     <>
-      <SetFunnelPayloadLegend funnelSettings={funnelSettings} fillObjects={trapezoidFillObjects} />
+      {legend}
       <SetFunnelTooltipEntrySettings
         dataKey={props.dataKey}
         nameKey={props.nameKey}

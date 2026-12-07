@@ -8,13 +8,14 @@ export const defaultRadialBarShape = Sector;
 
 export function parseCornerRadius(cornerRadius: string | number | undefined): number | undefined {
   if (typeof cornerRadius === 'string') {
-    return parseInt(cornerRadius, 10);
+    return parseFloat(cornerRadius);
   }
 
   return cornerRadius;
 }
 
 /**
+ * @since 3.8
  * @public
  */
 export interface RadialBarSectorProps extends RadialBarDataItem, ShapeAnimationProps {

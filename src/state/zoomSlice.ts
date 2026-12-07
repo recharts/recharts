@@ -1,11 +1,22 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { AxisViewport, clampViewport, FULL_VIEWPORT, viewportsEqual } from '../util/zoom/viewport';
+import { createSlice, PayloadAction, Reducer } from '@reduxjs/toolkit';
+import { AxisViewport, clampViewport, FULL_VIEWPORT, viewportsEqual, ZoomViewport } from '../util/zoom/viewport';
 
 /**
  * The two spatial dimensions a cartesian chart can be zoomed along.
  * `x` is shared by every horizontal axis, `y` by every vertical axis.
+ *
+ * @experimental
+ * @public
  */
 export type ZoomDimension = 'x' | 'y';
+
+/**
+ * Which dimensions a zoom interaction acts on.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomAxis = ZoomDimension | 'xy';
 
 /**
  * Live zoom/pan state for a cartesian chart, expressed as a normalized {@link AxisViewport}
@@ -19,10 +30,7 @@ export type ZoomDimension = 'x' | 'y';
  * props (whether zoom is enabled, min/max scale, drag-to-zoom, ...) lives elsewhere so the
  * runtime state and the user configuration stay decoupled.
  */
-export type ZoomState = {
-  x: AxisViewport;
-  y: AxisViewport;
-};
+export type ZoomState = Required<ZoomViewport>;
 
 const initialState: ZoomState = {
   x: FULL_VIEWPORT,
@@ -73,4 +81,4 @@ const zoomSlice = createSlice({
 
 export const { setAxisViewport, setZoom, resetZoom } = zoomSlice.actions;
 
-export const zoomReducer = zoomSlice.reducer;
+export const zoomReducer: Reducer<ZoomState> = zoomSlice.reducer;

@@ -6,6 +6,7 @@ import { useIsPanorama } from '../context/PanoramaContext';
 import { Surface } from './Surface';
 import { useAppSelector } from '../state/hooks';
 import { selectBrushDimensions } from '../state/selectors/brushSelectors';
+import { selectKeyboardShortcuts } from '../state/selectors/zoomSelectors';
 import { isPositiveNumber } from '../util/isWellBehavedNumber';
 import { AllZIndexPortals } from '../zIndex/ZIndexPortal';
 
@@ -35,6 +36,7 @@ const MainChartSurface = forwardRef<SVGSVGElement, RootSurfaceProps>((props: Roo
   const width = useChartWidth();
   const height = useChartHeight();
   const hasAccessibilityLayer = useAccessibilityLayer();
+  const keyboardShortcuts = useAppSelector(selectKeyboardShortcuts);
 
   if (!isPositiveNumber(width) || !isPositiveNumber(height)) {
     return null;
@@ -43,12 +45,19 @@ const MainChartSurface = forwardRef<SVGSVGElement, RootSurfaceProps>((props: Roo
   const { children, otherAttributes, title, desc } = props;
 
   let tabIndex: number | undefined, role: string | undefined;
+  /*
+   * The shortcuts of the installed keyboard zoom gesture, if any. `undefined` means the gesture
+   * is not installed, and React then omits the attribute entirely. The attribute is owned by
+   * the gesture: it always lists exactly the installed shortcuts, so a consumer who wants to
+   * describe their own shortcuts should use `aria-describedby` instead.
+   */
+  const ariaKeyshortcuts: string | undefined = keyboardShortcuts ?? undefined;
 
   if (otherAttributes != null) {
     if (typeof otherAttributes.tabIndex === 'number') {
       tabIndex = otherAttributes.tabIndex;
     } else {
-      tabIndex = hasAccessibilityLayer ? 0 : undefined;
+      tabIndex = hasAccessibilityLayer || keyboardShortcuts != null ? 0 : undefined;
     }
 
     if (typeof otherAttributes.role === 'string') {
@@ -65,6 +74,7 @@ const MainChartSurface = forwardRef<SVGSVGElement, RootSurfaceProps>((props: Roo
       desc={desc}
       role={role}
       tabIndex={tabIndex}
+      aria-keyshortcuts={ariaKeyshortcuts}
       width={width}
       height={height}
       style={FULL_WIDTH_AND_HEIGHT}

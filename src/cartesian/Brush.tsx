@@ -11,13 +11,13 @@ import {
   useContext,
   useEffect,
 } from 'react';
-import { clsx } from 'clsx';
 import { scalePoint, ScalePoint } from 'victory-vendor/d3-scale';
 import range from 'es-toolkit/compat/range';
 import { Layer } from '../container/Layer';
 import { Text } from '../component/Text';
 import { getValueByDataKey } from '../util/ChartUtils';
 import { isNumber, isNotNil } from '../util/DataUtils';
+import { clsx } from '../util/clsx';
 import { generatePrefixStyle } from '../util/CssPrefixUtils';
 import { DataConsumer, DataKey, Padding } from '../util/types';
 import { useChartData, useDataIndex } from '../context/chartDataContext';
@@ -37,6 +37,7 @@ import { RechartsFill } from '../fill/RechartsFill';
 import { splitFill, useFillPaint } from '../fill/fillDefinitions';
 
 /**
+ * @since 3.11
  * @public
  */
 export type BrushTravellerType = ReactElement<SVGElement> | ((props: TravellerProps) => ReactElement<SVGElement>);
@@ -274,6 +275,7 @@ function getAriaLabel(
 function TravellerLayer({
   otherProps,
   travellerX,
+  valueIndex,
   id,
   onMouseEnter,
   onMouseLeave,
@@ -285,6 +287,10 @@ function TravellerLayer({
 }: {
   id: BrushTravellerId;
   travellerX: number;
+  /**
+   * Index of the data point this traveller sits on.
+   */
+  valueIndex: number;
   otherProps: BrushWithStateProps;
   onMouseEnter: (e: MouseOrTouchEvent) => void;
   onMouseLeave: (e: MouseOrTouchEvent) => void;
@@ -334,7 +340,10 @@ function TravellerLayer({
       tabIndex={0}
       role="slider"
       aria-label={ariaLabelBrush}
-      aria-valuenow={travellerX}
+      aria-valuemin={0}
+      aria-valuemax={data.length - 1}
+      aria-valuenow={valueIndex}
+      aria-valuetext={getAriaLabelText(data, valueIndex, dataKey)}
       className="recharts-brush-traveller"
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
@@ -957,20 +966,23 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
     }
 
     // unless we search for the closest scaleValue to the current coordinate
-    // we need to move travelers via index when using the keyboard
-    let currentIndex: number = -1;
-    if (id === 'startX') {
-      currentIndex = startIndex;
-    } else if (id === 'endX') {
-      currentIndex = endIndex;
-    }
+    // we need to move travelers via index when using the keyboard.
+    // The travellers can be dragged past each other, so the left one holds startIndex whatever its id.
+    const otherX = id === 'startX' ? endX : startX;
+    const isLeftTraveller = id === 'startX' ? startX <= endX : endX < startX;
+    const currentIndex = isLeftTraveller ? startIndex : endIndex;
 
     if (currentIndex < 0 || currentIndex >= data.length) {
       return;
     }
 
-    const newIndex = currentIndex + direction;
-    if (newIndex === -1 || newIndex >= scaleValues.length) {
+    // Step to the next index on the `gap` grid, as dragging does. The last index stays reachable.
+    const steppedIndex = currentIndex + direction;
+    const newIndex = Math.min(
+      (direction > 0 ? Math.ceil(steppedIndex / gap) : Math.floor(steppedIndex / gap)) * gap,
+      data.length - 1,
+    );
+    if (newIndex < 0 || newIndex === currentIndex || newIndex >= scaleValues.length) {
       return;
     }
 
@@ -980,7 +992,7 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
     }
 
     // Prevent travellers from being on top of each other or overlapping
-    if ((id === 'startX' && newScaleValue >= endX) || (id === 'endX' && newScaleValue <= startX)) {
+    if (isLeftTraveller ? newScaleValue >= otherX : newScaleValue <= otherX) {
       return;
     }
 
@@ -1042,6 +1054,8 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
     const layerClass = clsx('recharts-brush', className);
     const style = generatePrefixStyle('userSelect', 'none');
     const calculatedY = y + (dy ?? 0);
+    // The travellers can be dragged past each other, so the left one holds startIndex whatever its id.
+    const isStartTravellerLeft = startX <= endX;
 
     return (
       <Layer
@@ -1071,6 +1085,7 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
         />
         <TravellerLayer
           travellerX={startX}
+          valueIndex={isStartTravellerLeft ? startIndex : endIndex}
           id="startX"
           otherProps={{ ...this.props, y: calculatedY }}
           onMouseEnter={this.handleEnterSlideOrTraveller}
@@ -1087,6 +1102,7 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
         />
         <TravellerLayer
           travellerX={endX}
+          valueIndex={isStartTravellerLeft ? endIndex : startIndex}
           id="endX"
           otherProps={{ ...this.props, y: calculatedY }}
           onMouseEnter={this.handleEnterSlideOrTraveller}

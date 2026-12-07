@@ -1615,8 +1615,7 @@ describe('<Legend />', () => {
         {
           wrapperStyle: { left: '31px', right: '33px', bottom: '37px', top: '41px' },
           name: 'all provided',
-          expectedStyle:
-            'position: absolute; width: 470px; height: auto; left: 31px; right: 33px; bottom: 37px; top: 41px;',
+          expectedStyle: 'position: absolute; width: 470px; height: auto; inset: 41px 33px 37px 31px;',
         },
         {
           wrapperStyle: { left: '31px', right: '33px', bottom: '37px' },
@@ -2553,6 +2552,21 @@ describe('<Legend />', () => {
   });
 
   describe('as a child of PieChart', () => {
+    it('should mark every legend item of a hidden Pie as inactive', () => {
+      const { container } = rechartsTestRender(
+        <PieChart width={500} height={500}>
+          <Legend inactiveColor="yellow" />
+          <Pie data={numericalData} dataKey="percent" nameKey="value" hide />
+        </PieChart>,
+      );
+      const legendItems = assertHasLegend(container);
+      expect(legendItems).toHaveLength(numericalData.length);
+      legendItems.forEach((legendItem, i) => {
+        expect.soft(legendItem.getAttribute('class')).toBe(`recharts-legend-item legend-item-${i} inactive`);
+        expect.soft(legendItem.querySelector('.recharts-legend-icon')?.getAttribute('fill')).toBe('yellow');
+      });
+    });
+
     it('should render one legend item for each segment, and it should use nameKey as its label', () => {
       const { container } = rechartsTestRender(
         <PieChart width={500} height={500}>
@@ -3079,6 +3093,21 @@ describe('<Legend />', () => {
   });
 
   describe('as a child of RadialBarChart', () => {
+    it('should mark every legend item of a hidden RadialBar as inactive', () => {
+      const { container } = rechartsTestRender(
+        <RadialBarChart width={500} height={500} data={numericalData}>
+          <Legend inactiveColor="yellow" />
+          <RadialBar dataKey="percent" hide />
+        </RadialBarChart>,
+      );
+      const legendItems = assertHasLegend(container);
+      expect(legendItems).toHaveLength(numericalData.length);
+      legendItems.forEach((legendItem, i) => {
+        expect.soft(legendItem.getAttribute('class')).toBe(`recharts-legend-item legend-item-${i} inactive`);
+        expect.soft(legendItem.querySelector('.recharts-legend-icon')?.getAttribute('fill')).toBe('yellow');
+      });
+    });
+
     it('should render one legend item for each segment, with no label text, and rect icon with no color, by default', () => {
       const { container } = rechartsTestRender(
         <RadialBarChart width={500} height={500} data={numericalData}>

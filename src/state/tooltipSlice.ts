@@ -1,4 +1,4 @@
-import { createSlice, current, PayloadAction, prepareAutoBatched } from '@reduxjs/toolkit';
+import { createSlice, current, PayloadAction, prepareAutoBatched, Reducer } from '@reduxjs/toolkit';
 import { castDraft } from 'immer';
 import { TooltipTrigger } from '../chart/types';
 import type { NameType, Payload, ValueType } from '../component/DefaultTooltipContent';
@@ -31,6 +31,7 @@ export type TooltipEntrySettings = Omit<TooltipPayloadEntry, 'payload' | 'value'
 
 /**
  * This is what Tooltip renders.
+ * @since 3.8
  * @public
  */
 export type TooltipPayload = ReadonlyArray<TooltipPayloadEntry>;
@@ -41,6 +42,7 @@ export type TooltipPayload = ReadonlyArray<TooltipPayloadEntry>;
  * Different charts have different requirements on data shapes,
  * and are also responsible for providing a function that will accept this index
  * and return data.
+ * @since 3.6
  * @public
  */
 export type TooltipIndex = string | null;
@@ -488,4 +490,4 @@ export const {
   setKeyboardInteraction,
 } = tooltipSlice.actions;
 
-export const tooltipReducer = tooltipSlice.reducer;
+export const tooltipReducer: Reducer<TooltipState> = tooltipSlice.reducer;

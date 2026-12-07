@@ -129,7 +129,10 @@ describe('<Brush />', () => {
       'tabindex',
       'role',
       'aria-label',
+      'aria-valuemin',
+      'aria-valuemax',
       'aria-valuenow',
+      'aria-valuetext',
       'style',
     ]);
     expect(traveller1.getAttribute('class')).toBe('recharts-layer recharts-brush-traveller');
@@ -137,8 +140,10 @@ describe('<Brush />', () => {
     expect(traveller1.getAttribute('role')).toBe('slider');
     // sic! the label says "value" but it actually renders `name` property, not the dataKey, why?
     expect(traveller1.getAttribute('aria-label')).toBe('Min value: A, Max value: N');
-    // this is using X in pixels, not value, why? Doesn't sound very accessible
-    expect(traveller1.getAttribute('aria-valuenow')).toBe('100');
+    expect(traveller1.getAttribute('aria-valuemin')).toBe('0');
+    expect(traveller1.getAttribute('aria-valuemax')).toBe('13');
+    expect(traveller1.getAttribute('aria-valuenow')).toBe('0');
+    expect(traveller1.getAttribute('aria-valuetext')).toBe('A');
     expect(traveller1.getAttribute('style')).toBe('cursor: col-resize;');
     await expect(traveller1.innerHTML).toMatchFileSnapshot('snapshots/brush-traveller1.svg');
 
@@ -148,7 +153,10 @@ describe('<Brush />', () => {
       'tabindex',
       'role',
       'aria-label',
+      'aria-valuemin',
+      'aria-valuemax',
       'aria-valuenow',
+      'aria-valuetext',
       'style',
     ]);
     expect(traveller2.getAttribute('class')).toBe('recharts-layer recharts-brush-traveller');
@@ -156,8 +164,10 @@ describe('<Brush />', () => {
     expect(traveller2.getAttribute('role')).toBe('slider');
     // sic! the label says "value" but it actually renders `name` property, not the dataKey, why?
     expect(traveller2.getAttribute('aria-label')).toBe('Min value: A, Max value: N');
-    // this is using X in pixels, not value, why? Doesn't sound very accessible
-    expect(traveller2.getAttribute('aria-valuenow')).toBe('495');
+    expect(traveller2.getAttribute('aria-valuemin')).toBe('0');
+    expect(traveller2.getAttribute('aria-valuemax')).toBe('13');
+    expect(traveller2.getAttribute('aria-valuenow')).toBe('13');
+    expect(traveller2.getAttribute('aria-valuetext')).toBe('N');
     expect(traveller2.getAttribute('style')).toBe('cursor: col-resize;');
     await expect(traveller2.innerHTML).toMatchFileSnapshot('snapshots/brush-traveller2.svg');
   });
@@ -461,6 +471,35 @@ describe('<Brush />', () => {
       });
     });
 
+    test('Travellers should move by `gap` data points with the keyboard', () => {
+      const onChange = vi.fn();
+      const { container } = render(
+        <BarChart width={400} height={100} data={data}>
+          <Brush dataKey="value" x={100} y={50} width={400} height={40} gap={2} onChange={onChange} />
+        </BarChart>,
+      );
+
+      const [leftTraveller, rightTraveller] = Array.from(container.querySelectorAll('.recharts-brush-traveller'));
+      assertNotNull(leftTraveller);
+      assertNotNull(rightTraveller);
+
+      fireEvent.keyDown(leftTraveller, { key: 'ArrowRight' });
+      expectLastCalledWith(onChange, { startIndex: 2, endIndex: 13 });
+      fireEvent.keyDown(leftTraveller, { key: 'ArrowRight' });
+      expectLastCalledWith(onChange, { startIndex: 4, endIndex: 13 });
+      fireEvent.keyDown(leftTraveller, { key: 'ArrowLeft' });
+      expectLastCalledWith(onChange, { startIndex: 2, endIndex: 13 });
+
+      // the last index is not on the gap grid, but it stays reachable, as when dragging
+      fireEvent.keyDown(rightTraveller, { key: 'ArrowLeft' });
+      expectLastCalledWith(onChange, { startIndex: 2, endIndex: 12 });
+      fireEvent.keyDown(rightTraveller, { key: 'ArrowLeft' });
+      expectLastCalledWith(onChange, { startIndex: 2, endIndex: 10 });
+      fireEvent.keyDown(rightTraveller, { key: 'ArrowRight' });
+      fireEvent.keyDown(rightTraveller, { key: 'ArrowRight' });
+      expectLastCalledWith(onChange, { startIndex: 2, endIndex: 13 });
+    });
+
     test('Travellers should move when valid keyboard events are fired AFTER mouse interaction', async () => {
       const { container } = render(
         <BarChart width={400} height={100} data={data}>
@@ -496,6 +535,73 @@ describe('<Brush />', () => {
       await waitFor(() => {
         expect(text.textContent).toBe('10');
       });
+    });
+
+    test('Travellers should move by one step with the keyboard after being dragged past each other', () => {
+      const onChange = vi.fn();
+      const { container } = render(
+        <BarChart width={400} height={100} data={data}>
+          <Brush
+            dataKey="value"
+            x={100}
+            y={50}
+            width={400}
+            height={40}
+            startIndex={2}
+            endIndex={6}
+            onChange={onChange}
+          />
+        </BarChart>,
+      );
+
+      const [leftTraveller, rightTraveller] = Array.from(container.querySelectorAll('.recharts-brush-traveller'));
+      assertNotNull(leftTraveller);
+      assertNotNull(rightTraveller);
+
+      // drag the left traveller past the right one, so the dragged traveller now holds the end index
+      fireEvent.mouseDown(leftTraveller);
+      fireEvent.mouseMove(leftTraveller, { clientX: 250 });
+      fireEvent.mouseUp(leftTraveller);
+      expectLastCalledWith(onChange, { startIndex: 6, endIndex: 10 });
+
+      fireEvent.keyDown(leftTraveller, { key: 'ArrowLeft' });
+      expectLastCalledWith(onChange, { startIndex: 6, endIndex: 9 });
+
+      fireEvent.keyDown(leftTraveller, { key: 'ArrowRight' });
+      fireEvent.keyDown(leftTraveller, { key: 'ArrowRight' });
+      expectLastCalledWith(onChange, { startIndex: 6, endIndex: 11 });
+
+      // the other traveller now holds the start index
+      fireEvent.keyDown(rightTraveller, { key: 'ArrowLeft' });
+      expectLastCalledWith(onChange, { startIndex: 5, endIndex: 11 });
+    });
+
+    test('Travellers should report the data index they sit on as their slider value', () => {
+      const { container } = render(
+        <BarChart width={400} height={100} data={data}>
+          <Brush dataKey="value" x={100} y={50} width={400} height={40} startIndex={2} endIndex={6} />
+        </BarChart>,
+      );
+
+      const [leftTraveller, rightTraveller] = Array.from(container.querySelectorAll('.recharts-brush-traveller'));
+      assertNotNull(leftTraveller);
+      assertNotNull(rightTraveller);
+      const valuesOf = (traveller: Element) => [
+        traveller.getAttribute('aria-valuenow'),
+        traveller.getAttribute('aria-valuetext'),
+      ];
+      expect(valuesOf(leftTraveller)).toEqual(['2', 'C']);
+      expect(valuesOf(rightTraveller)).toEqual(['6', 'G']);
+
+      fireEvent.keyDown(leftTraveller, { key: 'ArrowRight' });
+      expect(valuesOf(leftTraveller)).toEqual(['3', 'D']);
+
+      // drag the left traveller past the right one, so the dragged traveller now holds the end index
+      fireEvent.mouseDown(leftTraveller);
+      fireEvent.mouseMove(leftTraveller, { clientX: 250 });
+      fireEvent.mouseUp(leftTraveller);
+      expect(valuesOf(leftTraveller)).toEqual(['11', 'L']);
+      expect(valuesOf(rightTraveller)).toEqual(['6', 'G']);
     });
 
     const ControlledPanoramicBrush = () => {
@@ -606,7 +712,7 @@ describe('<Brush />', () => {
       const slide = container.querySelector('.recharts-brush-slide') as SVGRectElement;
       const travellers = () => container.querySelectorAll('.recharts-brush-traveller');
       const positionsOf = (elements: NodeListOf<Element>) =>
-        Array.from(elements).map(el => el.getAttribute('aria-valuenow'));
+        Array.from(elements).map(el => el.querySelector('rect')?.getAttribute('x'));
 
       fireEvent.mouseDown(slide, { clientX: 200 });
       fireEvent.mouseMove(slide, { clientX: 220 });

@@ -15,7 +15,7 @@ import { getUniqPayload, UniqueOption } from '../util/payload/getUniqPayload';
 import { AllowInDimension, AnimationDuration, EasingInput, Coordinate } from '../util/types';
 import { useViewBox } from '../context/chartLayoutContext';
 import { useAccessibilityLayer } from '../context/accessibilityContext';
-import { useElementOffset } from '../util/useElementOffset';
+import { useElementSize } from '../util/useElementSize';
 import { Cursor, CursorDefinition } from './Cursor';
 import {
   selectActiveCoordinate,
@@ -33,6 +33,7 @@ import { useTooltipEventType } from '../state/selectors/selectTooltipEventType';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
 
 /**
+ * @since 3.11
  * @public
  */
 export type ContentType<TValue extends ValueType = ValueType, TName extends NameType = NameType> =
@@ -43,6 +44,7 @@ function defaultUniqBy(entry: Payload<ValueType, NameType>) {
 }
 
 /**
+ * @since 3.0
  * @public
  */
 export type TooltipContentProps<TValue extends ValueType = ValueType, TName extends NameType = NameType> = TooltipProps<
@@ -370,7 +372,14 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
    * If the `active` prop is not defined then it will show and hide based on mouse or keyboard activity.
    */
   const finalIsActive: boolean = activeFromProps ?? isActive ?? false;
-  const [lastBoundingBox, updateBoundingBox] = useElementOffset([payload, finalIsActive]);
+  const [lastBoundingBox, updateBoundingBox] = useElementSize({
+    box: 'border-box',
+    initialSize: { width: 0, height: 0 },
+    observe: true,
+    // Ignore 1px changes, which could otherwise loop: the size of the element changes the layout around it
+    threshold: 1,
+    extraDependencies: [payload, finalIsActive],
+  });
   const finalLabel = tooltipEventType === 'axis' ? labelFromRedux : undefined;
 
   useTooltipChartSynchronisation(tooltipEventType, trigger, coordinate, finalLabel, activeIndex, finalIsActive);
@@ -385,9 +394,13 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
     finalPayload = emptyPayload;
   }
 
+  if (!props.includeHidden) {
+    finalPayload = finalPayload.filter(entry => entry.hide !== true);
+  }
+
   if (filterNull && finalPayload.length) {
     finalPayload = getUniqPayload(
-      finalPayload.filter(entry => entry.value != null && (entry.hide !== true || props.includeHidden)),
+      finalPayload.filter(entry => entry.value != null),
       payloadUniqBy,
       defaultUniqBy,
     );

@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { CSSProperties, SVGProps, useCallback, useMemo, useState } from 'react';
 import { scaleLinear } from 'victory-vendor/d3-scale';
-import { clsx } from 'clsx';
 import get from 'es-toolkit/compat/get';
+import { clsx } from '../util/clsx';
 import { Surface } from '../container/Surface';
 import { Layer } from '../container/Layer';
 import { Sector } from '../shape/Sector';
@@ -30,7 +30,7 @@ import {
 import { SetTooltipEntrySettings } from '../state/SetTooltipEntrySettings';
 import { RechartsStoreProvider } from '../state/RechartsStoreProvider';
 import { ReportEventSettings } from '../state/ReportEventSettings';
-import { ChartCoordinate, DataKey, EventThrottlingProps, Margin, Percent } from '../util/types';
+import { Coordinate, DataKey, EventThrottlingProps, Margin, Percent } from '../util/types';
 import { useAppDispatch } from '../state/hooks';
 import { RechartsRootState } from '../state/store';
 import { RegisterGraphicalItemId } from '../context/RegisterGraphicalItemId';
@@ -54,11 +54,17 @@ import {
 } from '../theme/labelTheme';
 
 /**
+ * @since 3.7
  * @public
  */
 export interface SunburstData {
   [key: string]: any;
   name: string;
+  /**
+   * The value decides the angle of the sector, as a share of the value of the root node.
+   * A node without a value, or with a value that is not a finite number, takes the sum of the values of its children,
+   * or 0 if it has no children.
+   */
   value?: number;
   /**
    * A color, or a {@link RechartsFill} object with an SVG definition, such as a pattern or a gradient.
@@ -77,6 +83,7 @@ interface SunburstNode extends SunburstData {
 }
 
 /**
+ * @since 3.7
  * @public
  */
 export interface SunburstChartProps extends EventThrottlingProps {
@@ -239,6 +246,30 @@ function getMaxDepthOf(node: SunburstData): number {
   return 1 + Math.max(...childDepths);
 }
 
+/**
+ * Gives every node a value the chart can draw, without changing the input data.
+ * A node keeps its value if it is not `null` and converts to a finite number,
+ * even if it differs from the sum of its children.
+ * Any other node takes the sum of the values of its children, or 0 if it has none.
+ * Returns the same object for a subtree in which every node keeps its value.
+ */
+function withComputedValues(node: SunburstData, dataKey: string): SunburstData {
+  const ownValue: unknown = node[dataKey];
+  const hasOwnValue = ownValue != null && Number.isFinite(Number(ownValue));
+  const { children } = node;
+  if (children == null) {
+    return hasOwnValue ? node : { ...node, [dataKey]: 0 };
+  }
+  const computedChildren = children.map((child: SunburstData): SunburstData => withComputedValues(child, dataKey));
+  if (hasOwnValue && computedChildren.every((child: SunburstData, i: number): boolean => child === children[i])) {
+    return node;
+  }
+  const value = hasOwnValue
+    ? ownValue
+    : computedChildren.reduce((sum: number, child: SunburstData): number => sum + Number(child[dataKey]), 0);
+  return { ...node, [dataKey]: value, children: computedChildren };
+}
+
 const SetSunburstTooltipEntrySettings = React.memo(
   ({
     dataKey,
@@ -314,7 +345,7 @@ const preloadedState: Partial<RechartsRootState> = {
  * Sector coordinates keyed by their tooltip index (`[0]`, `[0]children[1]`, ...) which is the identity
  * that the tooltip store and the keyboard navigation use when asking for a position.
  */
-type SunburstPositionMap = Map<TooltipIndex, ChartCoordinate>;
+type SunburstPositionMap = Map<TooltipIndex, Coordinate>;
 
 /**
  * Styles that the chart takes from the theme.
@@ -589,7 +620,8 @@ const SunburstChartContent = ({
     const cx = cxFromProps ?? width / 2;
     const cy = cyFromProps ?? height / 2;
 
-    const rScale = scaleLinear([0, data[dataKey]], [0, endAngle - startAngle]);
+    const rootValue = Number(data[dataKey]);
+    const rScale = scaleLinear([0, rootValue], [0, endAngle - startAngle]);
     const treeDepth = getMaxDepthOf(data);
     const thickness = (outerRadius - innerRadius) / treeDepth;
 
@@ -597,7 +629,7 @@ const SunburstChartContent = ({
     const labelListEntries: PolarLabelListEntry[] = [];
     const labelThemes: Array<LabelTheme | undefined> = [];
     const resolveLabelTheme = (index: number): LabelTheme | undefined => labelThemes[index];
-    const positions: SunburstPositionMap = new Map<TooltipIndex, ChartCoordinate>([]);
+    const positions: SunburstPositionMap = new Map<TooltipIndex, Coordinate>([]);
 
     // event handlers
     function handleMouseEnter(node: SunburstNode, e: React.MouseEvent) {
@@ -648,7 +680,8 @@ const SunburstChartContent = ({
         const currentTooltipIndex = depth === 1 ? `[${i}]` : addToSunburstNodeIndex(i, nestedActiveTooltipIndex);
         const nodeWithIndex: SunburstNode = { ...d, tooltipIndex: currentTooltipIndex };
 
-        const arcLength = rScale(d[dataKey]);
+        // With a root value of 0 the scale domain is empty, and d3 maps every value to the middle of the range.
+        const arcLength = rootValue === 0 ? 0 : rScale(d[dataKey]);
         const start = currentAngle;
         const branchStyle =
           options.branchStyle ??
@@ -820,6 +853,8 @@ export const SunburstChart = (outsideProps: SunburstChartProps) => {
     [theme],
   );
   const { className, width, height, responsive, style, id: externalId, throttleDelay, throttledEvents } = props;
+  const { data, dataKey } = props;
+  const dataWithValues = useMemo(() => withComputedValues(data, dataKey), [data, dataKey]);
   const [tooltipPortal, setTooltipPortal] = useState<HTMLElement | null>(null);
   return (
     <RechartsStoreProvider preloadedState={preloadedState} reduxStoreName={className ?? 'SunburstChart'}>
@@ -854,6 +889,7 @@ export const SunburstChart = (outsideProps: SunburstChartProps) => {
             {id => (
               <SunburstChartImpl
                 {...props}
+                data={dataWithValues}
                 // the sectors paint the fill object, everything else uses its color
                 fill={splitFill(props.fill).color}
                 chartFillObject={splitFill(props.fill).fillObject}

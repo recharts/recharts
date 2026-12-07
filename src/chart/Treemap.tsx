@@ -75,6 +75,7 @@ export interface TreemapDataType {
 /**
  * This is what is returned from `squarify`, the final treemap data structure
  * that gets rendered and is stored in
+ * @since 3.6
  * @public
  */
 export interface TreemapNode {
@@ -433,6 +434,7 @@ const squarify = (node: TreemapNode, aspectRatio: number, nodeInset: number, nod
 };
 
 /**
+ * @since 3.7
  * @public
  */
 export type TreemapContentType = ReactNode | ((props: TreemapNode) => React.ReactElement);
@@ -859,6 +861,21 @@ function TreemapDefaultLabel({
   );
 }
 
+/**
+ * The small arrow at the left edge of a parent tile in nest mode.
+ */
+function TreemapNestArrow({ x, y, height }: { x: number; y: number; height: number }) {
+  const points: ReadonlyArray<Coordinate> = useMemo(
+    () => [
+      { x: x + 2, y: y + height / 2 },
+      { x: x + 6, y: y + height / 2 + 3 },
+      { x: x + 2, y: y + height / 2 + 6 },
+    ],
+    [x, y, height],
+  );
+  return <Polygon points={points} />;
+}
+
 function ContentItem({
   content,
   nodeProps,
@@ -899,15 +916,7 @@ function ContentItem({
 
   let arrow = null;
   if (width > 10 && height > 10 && nodeProps.children && type === 'nest' && nodeProps.depth > 0) {
-    arrow = (
-      <Polygon
-        points={[
-          { x: x + 2, y: y + height / 2 },
-          { x: x + 6, y: y + height / 2 + 3 },
-          { x: x + 2, y: y + height / 2 + 6 },
-        ]}
-      />
-    );
+    arrow = <TreemapNestArrow x={x} y={y} height={height} />;
   }
 
   /*
@@ -1539,8 +1548,8 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
       <div className="recharts-treemap-nest-index-wrapper" style={{ marginTop: '8px', textAlign: 'center' }}>
         {nestIndex.map((item: TreemapNode, i: number) => {
           // TODO need to verify nameKey type
-          const rawName = get(item, nameKey as string, 'root');
-          const name: string = typeof rawName === 'string' ? rawName : 'root';
+          const rawName = typeof nameKey === 'function' ? item.name : get(item, nameKey as string, 'root');
+          const name: string = typeof rawName === 'string' || typeof rawName === 'number' ? String(rawName) : 'root';
           let content: ReactNode;
           if (React.isValidElement(nestIndexContent)) {
             // the cloned content is ignored at all times - let's remove it?
@@ -1580,7 +1589,7 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
     if (touchEvent == null) {
       return;
     }
-    const target = document.elementFromPoint(touchEvent.clientX, touchEvent.clientY);
+    const target = e.currentTarget.ownerDocument.elementFromPoint?.(touchEvent.clientX, touchEvent.clientY);
     if (!target || !target.getAttribute || this.state.formatRoot == null) {
       return;
     }

@@ -7,6 +7,7 @@ import {
   FunnelProps,
   FunnelTrapezoidItem,
   LabelList,
+  Legend,
   Tooltip,
   TooltipContentProps,
 } from '../../src';
@@ -79,6 +80,34 @@ describe('<Funnel />', () => {
     );
 
     expect(container.getElementsByClassName('recharts-funnel-trapezoid')).toHaveLength(0);
+  });
+
+  it('keeps the Legend entries of a hidden Funnel', () => {
+    const { container } = render(
+      <FunnelChart width={500} height={500}>
+        <Funnel dataKey="value" nameKey="name" data={data} hide isAnimationActive={false} />
+        <Legend />
+      </FunnelChart>,
+    );
+
+    expect(container.getElementsByClassName('recharts-funnel-trapezoid')).toHaveLength(0);
+    expect(container.querySelectorAll('.recharts-legend-item')).toHaveLength(data.length);
+  });
+
+  it('marks the Legend entries of a hidden Funnel as inactive', () => {
+    const { container } = render(
+      <FunnelChart width={500} height={500}>
+        <Funnel dataKey="value" nameKey="name" data={data} hide isAnimationActive={false} />
+        <Legend inactiveColor="yellow" />
+      </FunnelChart>,
+    );
+
+    const legendItems = container.querySelectorAll('.recharts-legend-item');
+    expect(legendItems).toHaveLength(data.length);
+    legendItems.forEach((legendItem, i) => {
+      expect.soft(legendItem.getAttribute('class')).toBe(`recharts-legend-item legend-item-${i} inactive`);
+      expect.soft(legendItem.querySelector('.recharts-legend-icon')?.getAttribute('fill')).toBe('yellow');
+    });
   });
 
   it('active shape in simple funnel', () => {

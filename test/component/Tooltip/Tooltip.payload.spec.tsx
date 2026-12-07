@@ -1426,6 +1426,47 @@ describe('Tooltip payload', () => {
     });
   });
 
+  describe('hidden series', () => {
+    const data = [
+      { name: 'a', uv: 1, pv: 2 },
+      { name: 'b', uv: 3, pv: 4 },
+      { name: 'c', uv: 5, pv: 6 },
+    ];
+
+    it.each([undefined, true, false])('should not show a hidden series when filterNull = %s', filterNull => {
+      const { container } = render(
+        <LineChart width={400} height={400} data={data}>
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" />
+          <Line dataKey="pv" hide />
+          <Tooltip filterNull={filterNull} />
+        </LineChart>,
+      );
+
+      showTooltip(container, lineChartMouseHoverTooltipSelector);
+
+      expectTooltipPayload(container, 'b', ['uv : 3']);
+    });
+
+    it.each([undefined, true, false])(
+      'should show a hidden series with includeHidden when filterNull = %s',
+      filterNull => {
+        const { container } = render(
+          <LineChart width={400} height={400} data={data}>
+            <XAxis dataKey="name" />
+            <Line dataKey="uv" />
+            <Line dataKey="pv" hide />
+            <Tooltip filterNull={filterNull} includeHidden />
+          </LineChart>,
+        );
+
+        showTooltip(container, lineChartMouseHoverTooltipSelector);
+
+        expectTooltipPayload(container, 'b', ['pv : 4', 'uv : 3']);
+      },
+    );
+  });
+
   /*
    * I cannot find any meaningful difference that the payloadUniqBy prop makes.
    * If you can think of a test case please add.
@@ -1467,6 +1508,44 @@ describe('Tooltip payload', () => {
     showTooltip(container, ComposedChartTestCase.mouseHoverSelector, debug);
 
     expectTooltipPayload(container, 'E', ['value : 0.7', 'value : 0.4']);
+  });
+
+  it('should contain the row at the active index when its category repeats', () => {
+    const data = [
+      { day: '5/9/2023', value: 5 },
+      { day: '5/10/2023', value: 0 },
+      { day: '5/10/2023', value: 13 },
+    ];
+
+    const { container } = render(
+      <LineChart width={400} height={400} data={data}>
+        <XAxis dataKey="day" />
+        <Tooltip defaultIndex={2} />
+        <Line dataKey="value" />
+      </LineChart>,
+    );
+
+    expectTooltipPayload(container, '5/10/2023', ['value : 13']);
+  });
+
+  it('should find the row by label when an item has no row at the active index', () => {
+    const { container } = render(
+      <ComposedChart width={400} height={400}>
+        <XAxis dataKey="day" type="category" />
+        <Tooltip defaultIndex={2} />
+        <Line
+          dataKey="value"
+          name="first"
+          data={[
+            { day: 'A', value: 1 },
+            { day: 'A', value: 2 },
+          ]}
+        />
+        <Line dataKey="value" name="second" data={[{ value: 13 }]} />
+      </ComposedChart>,
+    );
+
+    expectTooltipPayload(container, '', ['second : 13']);
   });
 
   describe('shared prop', () => {

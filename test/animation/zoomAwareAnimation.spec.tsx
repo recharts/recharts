@@ -1,0 +1,414 @@
+import React, { ComponentType, ReactNode, useState } from 'react';
+import { act } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Area, AreaChart, Bar, BarChart, Line, LineChart, Scatter, ScatterChart, XAxis, YAxis } from '../../src';
+import { useAppDispatch } from '../../src/state/hooks';
+import { setZoom, ZoomState } from '../../src/state/zoomSlice';
+import { FULL_VIEWPORT } from '../../src/util/zoom/viewport';
+import { AnimationInterpolateFn } from '../../src/animation/AnimatedItems';
+import { BarRectangleItem } from '../../src/cartesian/Bar';
+import { CartesianLayout } from '../../src/util/types';
+import { PageData } from '../_data';
+import { createSelectorTestCase } from '../helper/createSelectorTestCase';
+import { assertNotNull } from '../helper/assertNotNull';
+import { mockGetTotalLength, restoreMockGetTotalLength } from '../helper/mockGetTotalLength';
+
+/*
+ * Every chart below is 100x100 without visible axes, so its plot spans 5 to 95 on both dimensions.
+ * Zooming a dimension into [0.25, 0.75] stretches that range to [-40, 140], which moves every
+ * position p along it to 2p - 50.
+ */
+const HALF: ZoomState['x'] = { start: 0.25, end: 0.75 };
+const ZOOM_X: ZoomState = { x: HALF, y: FULL_VIEWPORT };
+const ZOOM_Y: ZoomState = { x: FULL_VIEWPORT, y: HALF };
+const zoomed = (position: number): number => 2 * position - 50;
+
+type Point = { x: number; y: number };
+
+/**
+ * What a test reads from a series: a position along the zoomed dimension (on the category axis, so
+ * data changes leave it alone), and a value that the data change animates and the zoom leaves alone.
+ */
+type Reading = { position: number; value: number };
+
+let dispatchZoom: (zoom: ZoomState) => void = () => {};
+
+function ZoomDispatcher(): null {
+  const dispatch = useAppDispatch();
+  dispatchZoom = next => dispatch(setZoom(next));
+  return null;
+}
+
+function applyZoom(state: ZoomState): void {
+  act(() => {
+    dispatchZoom(state);
+    vi.runOnlyPendingTimers();
+  });
+}
+
+function clickButton(container: Element): void {
+  const button = container.querySelector('button');
+  assertNotNull(button);
+  act(() => {
+    button.click();
+  });
+}
+
+/** The first point of the first path matching `selector`. */
+function firstPathPoint(container: Element, selector: string): Point {
+  const path = container.querySelector(selector);
+  assertNotNull(path);
+  const match = /M\s*(-?[\d.]+)[\s,]+(-?[\d.]+)/.exec(path.getAttribute('d') ?? '');
+  assertNotNull(match);
+  return { x: Number(match[1]), y: Number(match[2]) };
+}
+
+function firstBarElement(container: Element): Element {
+  const bar = container.querySelector('.recharts-bar-rectangle path.recharts-rectangle');
+  assertNotNull(bar);
+  return bar;
+}
+
+function firstBar(container: Element): Point {
+  const bar = firstBarElement(container);
+  return { x: Number(bar.getAttribute('x')), y: Number(bar.getAttribute('y')) };
+}
+
+function firstSymbol(container: Element): Point {
+  const symbol = container.querySelector('.recharts-scatter-symbol .recharts-symbols');
+  assertNotNull(symbol);
+  const match = /translate\((-?[\d.]+),\s*(-?[\d.]+)\)/.exec(symbol.getAttribute('transform') ?? '');
+  assertNotNull(match);
+  return { x: Number(match[1]), y: Number(match[2]) };
+}
+
+const onAnimationStart = vi.fn();
+
+type SeriesProps = { variant: 'a' | 'b' };
+
+/** A chart whose button switches the series between two datasets of the same length, so its y values animate. */
+function withToggle(Series: ComponentType<SeriesProps>): ComponentType<{ children: ReactNode }> {
+  return function TestCase({ children }: { children: ReactNode }) {
+    const [variant, setVariant] = useState<'a' | 'b'>('a');
+    return (
+      <div>
+        <button type="button" onClick={() => setVariant(prev => (prev === 'a' ? 'b' : 'a'))}>
+          Change data
+        </button>
+        <Series variant={variant} />
+        {children}
+      </div>
+    );
+  };
+}
+
+const scatterA = PageData.map((entry, index) => ({ x: index, y: entry.uv }));
+const scatterB = PageData.map((entry, index) => ({ x: index, y: entry.uv / 2 }));
+
+const xZoomedReading = (point: Point): Reading => ({ position: point.x, value: point.y });
+
+const series: ReadonlyArray<{
+  name: string;
+  TestCase: ComponentType<{ children: ReactNode }>;
+  zoom: ZoomState;
+  read: (container: Element) => Reading;
+  /** Whether the series reports its animations to `onAnimationStart`. Scatter does not. */
+  reportsAnimationStart: boolean;
+}> = [
+  {
+    name: 'Line',
+    TestCase: withToggle(({ variant }) => (
+      <LineChart data={PageData} width={100} height={100}>
+        <YAxis hide domain={[0, 10000]} />
+        <Line dataKey={variant === 'a' ? 'uv' : 'pv'} animationEasing="linear" onAnimationStart={onAnimationStart} />
+        <ZoomDispatcher />
+      </LineChart>
+    )),
+    zoom: ZOOM_X,
+    read: container => xZoomedReading(firstPathPoint(container, '.recharts-line-curve')),
+    reportsAnimationStart: true,
+  },
+  {
+    name: 'Area',
+    TestCase: withToggle(({ variant }) => (
+      <AreaChart data={PageData} width={100} height={100}>
+        <YAxis hide domain={[0, 10000]} />
+        <Area dataKey={variant === 'a' ? 'uv' : 'pv'} animationEasing="linear" onAnimationStart={onAnimationStart} />
+        <ZoomDispatcher />
+      </AreaChart>
+    )),
+    zoom: ZOOM_X,
+    read: container => xZoomedReading(firstPathPoint(container, '.recharts-area-curve')),
+    reportsAnimationStart: true,
+  },
+  {
+    name: 'Bar',
+    TestCase: withToggle(({ variant }) => (
+      <BarChart data={PageData} width={100} height={100}>
+        <YAxis hide domain={[0, 10000]} />
+        <Bar dataKey={variant === 'a' ? 'uv' : 'pv'} animationEasing="linear" onAnimationStart={onAnimationStart} />
+        <ZoomDispatcher />
+      </BarChart>
+    )),
+    zoom: ZOOM_X,
+    read: container => xZoomedReading(firstBar(container)),
+    reportsAnimationStart: true,
+  },
+  {
+    name: 'Bar in a vertical layout',
+    TestCase: withToggle(({ variant }) => (
+      <BarChart data={PageData} width={100} height={100} layout="vertical">
+        <XAxis hide type="number" domain={[0, 10000]} />
+        <YAxis hide type="category" dataKey="name" />
+        <Bar dataKey={variant === 'a' ? 'uv' : 'pv'} animationEasing="linear" onAnimationStart={onAnimationStart} />
+        <ZoomDispatcher />
+      </BarChart>
+    )),
+    // the bars lie down: the categories run along y, and the value is the width of a bar
+    zoom: ZOOM_Y,
+    read: container => {
+      const bar = firstBarElement(container);
+      return { position: Number(bar.getAttribute('y')), value: Number(bar.getAttribute('width')) };
+    },
+    reportsAnimationStart: true,
+  },
+  {
+    name: 'Scatter',
+    TestCase: withToggle(({ variant }) => (
+      <ScatterChart width={100} height={100}>
+        <XAxis dataKey="x" type="number" hide domain={[0, 5]} />
+        <YAxis dataKey="y" type="number" hide domain={[0, 500]} />
+        <Scatter data={variant === 'a' ? scatterA : scatterB} animationEasing="linear" />
+        <ZoomDispatcher />
+      </ScatterChart>
+    )),
+    zoom: ZOOM_X,
+    read: container => xZoomedReading(firstSymbol(container)),
+    reportsAnimationStart: false,
+  },
+];
+
+describe.each(series)('zoom-aware animation of $name', ({ TestCase, zoom, read, reportsAnimationStart }) => {
+  const renderTestCase = createSelectorTestCase(TestCase);
+
+  /** Asserts how many animations the series has started, where the series reports them. */
+  const expectAnimationsStarted = (count: number): void => {
+    if (reportsAnimationStart) {
+      expect(onAnimationStart).toHaveBeenCalledTimes(count);
+    }
+  };
+
+  beforeEach(() => {
+    onAnimationStart.mockClear();
+    // jsdom measures no path length, and a Line only remembers its previous points once it has one.
+    mockGetTotalLength(100);
+  });
+
+  afterEach(() => {
+    restoreMockGetTotalLength();
+  });
+
+  it('does not start an animation when zooming a chart at rest', async () => {
+    const { container, animationManager } = renderTestCase();
+    await animationManager.completeAnimation();
+    expectAnimationsStarted(1);
+    const before = read(container);
+
+    applyZoom(zoom);
+
+    expect(animationManager.isAnimating()).toBe(false);
+    expectAnimationsStarted(1);
+    const after = read(container);
+    expect(after.position).toBeCloseTo(zoomed(before.position));
+    expect(after.value).toBeCloseTo(before.value);
+  });
+
+  it('keeps a running animation going through a zoom, and projects its frames', async () => {
+    const { container, animationManager } = renderTestCase();
+    await animationManager.completeAnimation();
+    const start = read(container);
+    clickButton(container);
+    await animationManager.setAnimationProgress(0.5);
+    expectAnimationsStarted(2);
+    const halfway = read(container);
+    expect(halfway.value).not.toBeCloseTo(start.value);
+
+    applyZoom(zoom);
+
+    // the same animation, at the same point in time, seen through the zoom
+    expectAnimationsStarted(2);
+    const zoomedHalfway = read(container);
+    expect(zoomedHalfway.position).toBeCloseTo(zoomed(halfway.position));
+    expect(zoomedHalfway.value).toBeCloseTo(halfway.value);
+
+    /*
+     * And it carries on from there instead of starting over: three quarters of the way from the start.
+     * A restarted animation would be three quarters of the way from the halfway frame instead.
+     */
+    await animationManager.setAnimationProgress(0.75);
+    const later = read(container);
+    expect(later.value).toBeCloseTo(halfway.value + (halfway.value - start.value) / 2);
+    await animationManager.completeAnimation();
+    expectAnimationsStarted(2);
+  });
+
+  it('still animates a data change while zoomed', async () => {
+    const { container, animationManager } = renderTestCase();
+    await animationManager.completeAnimation();
+    applyZoom(zoom);
+    const before = read(container);
+
+    clickButton(container);
+    expectAnimationsStarted(2);
+    await animationManager.setAnimationProgress(0.5);
+    const halfway = read(container);
+    await animationManager.completeAnimation();
+    const after = read(container);
+
+    expect(halfway.position).toBeCloseTo(before.position);
+    expect(halfway.value).toBeCloseTo((before.value + after.value) / 2);
+    expect(after.value).not.toBeCloseTo(before.value);
+  });
+});
+
+describe('zoom-aware animation of bars sized in pixels', () => {
+  /*
+   * A fixed `barSize` and the `barGap` between grouped bars stay the same number of pixels while the
+   * zoom stretches the band around them, so no projection maps these bars before and after a zoom.
+   */
+  const TestCase = withToggle(({ variant }) => (
+    <BarChart data={PageData} width={100} height={100} barSize={4} barGap={2}>
+      <YAxis hide domain={[0, 10000]} />
+      <Bar dataKey={variant === 'a' ? 'uv' : 'pv'} animationEasing="linear" onAnimationStart={onAnimationStart} />
+      <Bar dataKey="amt" isAnimationActive={false} />
+      <ZoomDispatcher />
+    </BarChart>
+  ));
+  const renderTestCase = createSelectorTestCase(TestCase);
+
+  const readBar = (container: Element) => {
+    const bar = firstBarElement(container);
+    return {
+      center: Number(bar.getAttribute('x')) + Number(bar.getAttribute('width')) / 2,
+      width: Number(bar.getAttribute('width')),
+      value: Number(bar.getAttribute('y')),
+    };
+  };
+
+  beforeEach(() => {
+    onAnimationStart.mockClear();
+  });
+
+  it('does not start an animation when zooming a chart at rest, and keeps the bar size', async () => {
+    const { container, animationManager } = renderTestCase();
+    await animationManager.completeAnimation();
+    const before = readBar(container);
+
+    applyZoom(ZOOM_X);
+
+    expect(animationManager.isAnimating()).toBe(false);
+    expect(onAnimationStart).toHaveBeenCalledTimes(1);
+    const after = readBar(container);
+    expect(after.width).toBeCloseTo(4);
+    expect(after.center).not.toBeCloseTo(before.center);
+    expect(after.value).toBeCloseTo(before.value);
+  });
+
+  it('keeps a running animation going through a zoom', async () => {
+    const { container, animationManager } = renderTestCase();
+    await animationManager.completeAnimation();
+    const start = readBar(container);
+    clickButton(container);
+    await animationManager.setAnimationProgress(0.5);
+    const halfway = readBar(container);
+
+    applyZoom(ZOOM_X);
+    expect(onAnimationStart).toHaveBeenCalledTimes(2);
+    expect(readBar(container).value).toBeCloseTo(halfway.value);
+
+    await animationManager.setAnimationProgress(0.75);
+    expect(readBar(container).value).toBeCloseTo(halfway.value + (halfway.value - start.value) / 2);
+    await animationManager.completeAnimation();
+    expect(onAnimationStart).toHaveBeenCalledTimes(2);
+    expect(readBar(container).width).toBeCloseTo(4);
+  });
+});
+
+describe('zoom-aware animation with a custom interpolator', () => {
+  it('renders what the interpolator returns for the final frame, also while zoomed', async () => {
+    const TestCase = ({ children }: { children: ReactNode }) => (
+      <BarChart data={PageData} width={100} height={100}>
+        <Bar dataKey="uv" animationInterpolateFn={() => []} />
+        <ZoomDispatcher />
+        {children}
+      </BarChart>
+    );
+    const { container, animationManager } = createSelectorTestCase(TestCase)();
+    await animationManager.completeAnimation();
+    applyZoom(ZOOM_X);
+
+    expect(container.querySelectorAll('.recharts-bar-rectangle')).toHaveLength(0);
+  });
+
+  it('works in pixels while zoomed, as when not zoomed', async () => {
+    const received: Array<{ x: number; width: number }> = [];
+    // every bar 3 pixels wide, wherever it is
+    const narrowBars: AnimationInterpolateFn<BarRectangleItem, CartesianLayout> = items =>
+      (items ?? []).flatMap(item => {
+        if (item.status === 'removed') {
+          return [];
+        }
+        received.push({ x: item.next.x, width: item.next.width });
+        return [{ ...item.next, width: 3 }];
+      });
+    const TestCase = ({ children }: { children: ReactNode }) => (
+      <BarChart data={PageData} width={100} height={100} barSize={4}>
+        <Bar dataKey="uv" animationInterpolateFn={narrowBars} />
+        <ZoomDispatcher />
+        {children}
+      </BarChart>
+    );
+    const { container, animationManager } = createSelectorTestCase(TestCase)();
+    await animationManager.completeAnimation();
+    received.length = 0;
+    applyZoom(ZOOM_X);
+
+    const bar = firstBarElement(container);
+    expect(Number(bar.getAttribute('width'))).toBeCloseTo(3);
+    expect(received[0]?.width).toBeCloseTo(4);
+    expect(received[0]?.x).toBeCloseTo(Number(bar.getAttribute('x')));
+  });
+});
+
+describe('zoom-aware animation of scatter symbols', () => {
+  it('animates the default interpolation in pixels, as when not zoomed', async () => {
+    const shapeY: Array<number> = [];
+    // The default interpolator moves cy, and keeps y (the corner of the symbol) at the target.
+    const RecordY = (props: { y?: number }) => {
+      if (props.y != null) {
+        shapeY.push(props.y);
+      }
+      return null;
+    };
+    const TestCase = withToggle(({ variant }) => (
+      <ScatterChart width={100} height={100}>
+        <XAxis dataKey="x" type="number" hide domain={[0, 5]} />
+        <YAxis dataKey="y" type="number" hide domain={[0, 500]} />
+        <Scatter data={variant === 'a' ? scatterA : scatterB} animationEasing="linear" shape={RecordY} />
+        <ZoomDispatcher />
+      </ScatterChart>
+    ));
+    const { container, animationManager } = createSelectorTestCase(TestCase)();
+    await animationManager.completeAnimation();
+    clickButton(container);
+    await animationManager.setAnimationProgress(0.5);
+    applyZoom(ZOOM_Y);
+    shapeY.length = 0;
+    await animationManager.setAnimationProgress(0.75);
+    const midway = shapeY[0];
+    shapeY.length = 0;
+    await animationManager.completeAnimation();
+
+    expect(midway).toBeCloseTo(shapeY[0] ?? NaN);
+  });
+});

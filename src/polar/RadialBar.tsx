@@ -1,7 +1,6 @@
 import * as React from 'react';
 import omit from 'es-toolkit/compat/omit';
 import { MutableRefObject, PureComponent, ReactElement, ReactNode, useRef } from 'react';
-import { clsx } from 'clsx';
 
 import { Series } from 'victory-vendor/d3-shape';
 import {
@@ -12,6 +11,7 @@ import {
 } from '../util/RadialBarUtils';
 import { Props as SectorProps } from '../shape/Sector';
 import { Layer } from '../container/Layer';
+import { clsx } from '../util/clsx';
 import { findAllByType } from '../util/ReactUtils';
 import {
   ImplicitLabelListType,
@@ -60,6 +60,7 @@ import { selectRadialBarLegendPayload, selectRadialBarSectors } from '../state/s
 import { useAppSelector } from '../state/hooks';
 import { selectActiveTooltipIndex } from '../state/selectors/tooltipSelectors';
 import { SetPolarLegendPayload } from '../state/SetLegendPayload';
+import type { LegendPayload } from '../component/DefaultLegendContent';
 import { AnimatedItems, AnimationInterpolateFn, useAnimationCallbacks } from '../animation/AnimatedItems';
 import { AnimationMatchByProp, matchAppend } from '../animation/matchBy';
 import { AxisId } from '../state/cartesianAxisSlice';
@@ -108,7 +109,10 @@ import {
 
 const STABLE_EMPTY_ARRAY: readonly RadialBarDataItem[] = [];
 
+const noLegendPayload: ReadonlyArray<LegendPayload> = [];
+
 /**
+ * @since 3.8
  * @public
  */
 export type RadialBarDataItem = Omit<SectorProps, 'fill'> &
@@ -615,22 +619,32 @@ function SetRadialBarPayloadLegend({
   stroke,
   unthemedColors,
   fillObject,
+  hide,
   children,
 }: Pick<StringFillProps<unknown, unknown>, 'legendType' | 'fill' | 'stroke' | 'children'> & {
   unthemedColors: UnthemedColors | undefined;
   fillObject: RechartsFill | undefined;
+  /**
+   * A hidden RadialBar keeps its legend entries, marked as inactive.
+   */
+  hide: boolean;
 }) {
   const cells = React.useMemo(() => findAllByType(children, Cell), [children]);
   const legendPayload = useAppSelector(state => selectRadialBarLegendPayload(state, legendType));
-  const coloredLegendPayload = legendPayload?.map((entry, index) => {
-    const payload = { ...entry.payload, ...cells[index]?.props };
-    return {
-      ...entry,
-      color: getEntryColor(payload, fill, stroke, unthemedColors),
-      fill: getEntryFillObject(payload, fillObject),
-    };
-  });
-  return <SetPolarLegendPayload legendPayload={coloredLegendPayload ?? []} />;
+  const coloredLegendPayload: ReadonlyArray<LegendPayload> = React.useMemo(
+    () =>
+      legendPayload?.map((entry, index) => {
+        const payload = { ...entry.payload, ...cells[index]?.props };
+        return {
+          ...entry,
+          inactive: hide,
+          color: getEntryColor(payload, fill, stroke, unthemedColors),
+          fill: getEntryFillObject(payload, fillObject),
+        };
+      }) ?? noLegendPayload,
+    [legendPayload, cells, fill, stroke, unthemedColors, fillObject, hide],
+  );
+  return <SetPolarLegendPayload legendPayload={coloredLegendPayload} />;
 }
 
 const SetRadialBarTooltipEntrySettings = React.memo(
@@ -1089,6 +1103,7 @@ export function RadialBar<DataPointType = any, DataValueType = any>(
             stroke={themedProps.stroke}
             unthemedColors={unthemedColors}
             fillObject={effectiveFillObject}
+            hide={props.hide ?? defaultRadialBarProps.hide}
           >
             {props.children}
           </SetRadialBarPayloadLegend>

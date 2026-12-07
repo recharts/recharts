@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { createRechartsStore } from '../../../src/state/store';
 import { setAxisViewport } from '../../../src/state/zoomSlice';
-import { setZoomAxis, setZoomLimits } from '../../../src/state/zoomSettingsSlice';
+import { setKeyboardShortcuts, setZoomAxis, setZoomLimits } from '../../../src/state/zoomSettingsSlice';
 import {
   selectAxisViewport,
   selectIsZoomed,
+  selectKeyboardShortcuts,
   selectSharedZoomAxis,
   selectSharedZoomLimits,
   selectZoom,
@@ -19,8 +20,8 @@ describe('zoom selectors', () => {
 
   it('selectAxisViewport returns the viewport for a single dimension', () => {
     const store = createRechartsStore();
-    store.dispatch(setAxisViewport({ dimension: 'x', viewport: { startRatio: 0.2, endRatio: 0.6 } }));
-    expect(selectAxisViewport(store.getState(), 'x')).toEqual({ startRatio: 0.2, endRatio: 0.6 });
+    store.dispatch(setAxisViewport({ dimension: 'x', viewport: { start: 0.2, end: 0.6 } }));
+    expect(selectAxisViewport(store.getState(), 'x')).toEqual({ start: 0.2, end: 0.6 });
     expect(selectAxisViewport(store.getState(), 'y')).toEqual(FULL_VIEWPORT);
   });
 
@@ -28,7 +29,7 @@ describe('zoom selectors', () => {
     const store = createRechartsStore();
     const limits = { minZoom: 2, maxZoom: 10 };
 
-    expect(selectSharedZoomLimits(store.getState())).toBeNull();
+    expect(selectSharedZoomLimits(store.getState())).toEqual({ minZoom: 1, maxZoom: 25 });
 
     store.dispatch(setZoomLimits(limits));
 
@@ -38,11 +39,22 @@ describe('zoom selectors', () => {
   it('selectSharedZoomAxis returns the chart-level zoom axis', () => {
     const store = createRechartsStore();
 
-    expect(selectSharedZoomAxis(store.getState())).toBeNull();
+    expect(selectSharedZoomAxis(store.getState())).toBe('xy');
 
     store.dispatch(setZoomAxis('x'));
 
     expect(selectSharedZoomAxis(store.getState())).toBe('x');
+  });
+
+  it('selectKeyboardShortcuts returns the installed keyboard gesture shortcuts', () => {
+    const store = createRechartsStore();
+    const shortcuts = 'Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight';
+
+    expect(selectKeyboardShortcuts(store.getState())).toBeNull();
+
+    store.dispatch(setKeyboardShortcuts(shortcuts));
+
+    expect(selectKeyboardShortcuts(store.getState())).toBe(shortcuts);
   });
 
   describe('selectIsZoomed', () => {
@@ -53,13 +65,13 @@ describe('zoom selectors', () => {
 
     it('is true when the x dimension is zoomed', () => {
       const store = createRechartsStore();
-      store.dispatch(setAxisViewport({ dimension: 'x', viewport: { startRatio: 0.2, endRatio: 0.6 } }));
+      store.dispatch(setAxisViewport({ dimension: 'x', viewport: { start: 0.2, end: 0.6 } }));
       expect(selectIsZoomed(store.getState())).toBe(true);
     });
 
     it('is true when the y dimension is zoomed', () => {
       const store = createRechartsStore();
-      store.dispatch(setAxisViewport({ dimension: 'y', viewport: { startRatio: 0, endRatio: 0.5 } }));
+      store.dispatch(setAxisViewport({ dimension: 'y', viewport: { start: 0, end: 0.5 } }));
       expect(selectIsZoomed(store.getState())).toBe(true);
     });
   });

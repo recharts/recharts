@@ -1,4 +1,4 @@
-import { createSlice, PayloadAction, prepareAutoBatched } from '@reduxjs/toolkit';
+import { createSlice, PayloadAction, prepareAutoBatched, Reducer } from '@reduxjs/toolkit';
 import { castDraft } from 'immer';
 import {
   AxisDomain,
@@ -15,24 +15,29 @@ import { CustomScaleDefinition } from '../util/scale/CustomScaleDefinition';
 
 /**
  * @inline
+ * @since 3.7
  * @public
  */
 export type AxisId = string | number;
 export const defaultAxisId: AxisId = 0;
 /**
+ * @since 3.7
  * @public
  */
 export type XAxisPadding = { left?: number; right?: number } | 'gap' | 'no-gap';
 /**
+ * @since 3.7
  * @public
  */
 export type YAxisPadding = { top?: number; bottom?: number } | 'gap' | 'no-gap';
 
 /**
+ * @since 3.7
  * @public
  */
 export type XAxisOrientation = 'top' | 'bottom';
 /**
+ * @since 3.7
  * @public
  */
 export type YAxisOrientation = 'left' | 'right';
@@ -96,6 +101,7 @@ export type BaseCartesianAxis = {
  *
  * @see {@link https://recharts.github.io/guide/axisTicks/}
  * @inline
+ * @since 3.8
  * @public
  */
 export type NiceTicksAlgorithm = 'none' | 'auto' | 'adaptive' | 'snap125';
@@ -152,6 +158,7 @@ export type XAxisSettings = CartesianAxisSettings & {
 };
 
 /**
+ * @since 3.11
  * @public
  */
 export type YAxisWidth = number | 'auto';
@@ -328,4 +335,4 @@ export const {
   updateXAxisHeight,
 } = cartesianAxisSlice.actions;
 
-export const cartesianAxisReducer = cartesianAxisSlice.reducer;
+export const cartesianAxisReducer: Reducer<AxisMapState> = cartesianAxisSlice.reducer;

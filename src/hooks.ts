@@ -1,3 +1,4 @@
+import { useCallback, useMemo } from 'react';
 import { AxisId, defaultAxisId } from './state/cartesianAxisSlice';
 import {
   BaseAxisWithScale,
@@ -9,8 +10,29 @@ import {
   selectAxisWithScale,
   selectRenderedTicksOfAxis,
 } from './state/selectors/axisSelectors';
-import { useAppSelector } from './state/hooks';
+import { useAppDispatch, useAppSelector, useAppStateReader } from './state/hooks';
 import { useIsPanorama } from './context/PanoramaContext';
+import {
+  selectZoom,
+  selectIsZoomed,
+  selectIsZoomSupported,
+  selectSharedZoomAxis,
+  selectSharedZoomLimits,
+} from './state/selectors/zoomSelectors';
+import { setZoom, ZoomAxis, ZoomState } from './state/zoomSlice';
+import type { RechartsRootState } from './state/store';
+import { zoomStateToViewport } from './util/zoom/ZoomOptions';
+import { clampViewport, FULL_VIEWPORT, ZoomViewport } from './util/zoom/viewport';
+import {
+  clampDimensionToLimits,
+  DEFAULT_ZOOM_FACTOR,
+  DEFAULT_ZOOM_LIMITS,
+  panDimension,
+  resetDimensionWithLimits,
+  zoomDimension,
+  ResolvedZoomLimits,
+} from './util/zoom/zoomActions';
+import { axisIncludes } from './chart/zoom/ZoomGestureApi';
 import {
   selectActiveLabel,
   selectActiveTooltipCoordinate,
@@ -40,6 +62,7 @@ export const useYAxis = (yAxisId: AxisId): BaseAxisWithScale | undefined => {
  * @param options - Optional configuration for banded scales.
  * @param options.position - Position within a band: 'start', 'middle', or 'end'.
  * @returns The pixel coordinate, or `undefined` if the value is not in the domain.
+ * @since 3.8
  * @public
  */
 export type ScaleFunction = (value: unknown, options?: { position?: BandPosition }) => number | undefined;
@@ -48,6 +71,7 @@ export type ScaleFunction = (value: unknown, options?: { position?: BandPosition
  * A function that converts pixel coordinates back to data values.
  * @param pixelValue - The pixel coordinate to convert.
  * @returns The closest data value in the domain.
+ * @since 3.8
  * @public
  */
 export type InverseScaleFunction = (pixelValue: number) => unknown;
@@ -293,6 +317,7 @@ export const useYAxisTicks = (yAxisId: AxisId = defaultAxisId): ReadonlyArray<Ti
 /**
  * Data point with x and y values that can be converted to pixel coordinates.
  * The x and y values should be in the same format as your chart data.
+ * @since 3.8
  * @public
  */
 export type CartesianDataPoint = {
@@ -417,6 +442,148 @@ export const useOffset = (): ChartOffset | undefined => {
  */
 export const usePlotArea = (): PlotArea | undefined => {
   return useAppSelector(selectPlotArea);
+};
+
+type LatestZoom = { zoom: ZoomState; limits: ResolvedZoomLimits; axis: ZoomAxis };
+
+/** The viewport and the chart-wide zoom settings as they are in the store right now. */
+function readLatestZoom(state: RechartsRootState | undefined, renderedZoom: ZoomState): LatestZoom {
+  if (state == null) {
+    return { zoom: renderedZoom, limits: DEFAULT_ZOOM_LIMITS, axis: 'xy' };
+  }
+  return {
+    zoom: selectZoom(state),
+    limits: selectSharedZoomLimits(state),
+    axis: selectSharedZoomAxis(state),
+  };
+}
+
+/** Whether a zoom change may be written: it is dropped on charts that cannot draw it. */
+function acceptsZoom(state: RechartsRootState | undefined): boolean {
+  return state == null || selectIsZoomSupported(state);
+}
+
+/**
+ * What {@link useZoom} returns.
+ *
+ * @experimental
+ * @public
+ */
+export type UseZoomResult = {
+  /** The visible window of each axis, as `{ start, end }` fractions in `[0, 1]`. */
+  viewport: Required<ZoomViewport>;
+  /** Whether either axis is currently zoomed in. */
+  isZoomed: boolean;
+  /**
+   * Change the viewport. Only the axes you pass are written; an omitted axis keeps its current window, so
+   * separate controls can drive `x` and `y` without overwriting each other. This differs from the
+   * `zoomViewport` chart prop, where an omitted axis is not zoomed. Use `reset()` to zoom all the way out.
+   */
+  setViewport: (viewport: ZoomViewport) => void;
+  /**
+   * Zoom both axes in around their centre. `zoomFactor` is a multiplier greater than `1`; it defaults
+   * to `1.15`, the same step as the `zoomFactor` default of `ZoomAndPan`.
+   */
+  zoomIn: (zoomFactor?: number) => void;
+  /** Zoom both axes out around their centre. `zoomFactor` is the same multiplier as in `zoomIn`. */
+  zoomOut: (zoomFactor?: number) => void;
+  /**
+   * Pan by a fraction of the visible window on each axis. Positive moves towards the end of the axis
+   * domain. With the default horizontal layout that is right and up; a `reversed` axis flips it, and
+   * the y axis of a `layout="vertical"` chart runs downwards.
+   */
+  pan: (deltaX: number, deltaY: number) => void;
+  /** Reset to the full, un-zoomed view. */
+  reset: () => void;
+};
+
+/**
+ * Read and control the chart's zoom viewport from your own UI: buttons, a slider, or a different
+ * gesture library entirely. Must be used inside a chart.
+ *
+ * The chart zooms whenever the viewport is not full, so this works on its own, without
+ * `ZoomAndPan` (the "bring your own controls" case). Changes obey the chart's `zoomLimits` and
+ * `zoomAxis` props, and in a chart with a controlled `zoomViewport` they are proposals, reported to
+ * `onZoomViewportChange`.
+ *
+ * On polar charts, `FunnelChart`, `Sankey`, `SunburstChart` and `Treemap`, which cannot be zoomed
+ * yet, the viewport stays full and changes are ignored.
+ *
+ * @experimental
+ * @public
+ */
+export const useZoom = (): UseZoomResult => {
+  const dispatch = useAppDispatch();
+  const readState = useAppStateReader();
+  const rawZoom = useAppSelector(selectZoom);
+  const zoom = useMemo(() => rawZoom ?? { x: FULL_VIEWPORT, y: FULL_VIEWPORT }, [rawZoom]);
+  const isZoomed = useAppSelector(selectIsZoomed) ?? false;
+
+  /*
+   * Changes read the viewport, limits and axis from the store at call time, not from the render:
+   * two calls in one handler, or a callback kept from an older render, must build on the latest
+   * viewport and obey the latest settings.
+   */
+  const update = useCallback(
+    (next: (latest: LatestZoom) => ZoomState) => {
+      const state = readState();
+      if (acceptsZoom(state)) {
+        dispatch(setZoom(next(readLatestZoom(state, zoom))));
+      }
+    },
+    [dispatch, readState, zoom],
+  );
+
+  const setViewport = useCallback(
+    (viewport: ZoomViewport) => {
+      update(({ zoom: latest, limits, axis }) => ({
+        x:
+          viewport.x != null && axisIncludes(axis, 'x')
+            ? clampDimensionToLimits(clampViewport(viewport.x), limits)
+            : latest.x,
+        y:
+          viewport.y != null && axisIncludes(axis, 'y')
+            ? clampDimensionToLimits(clampViewport(viewport.y), limits)
+            : latest.y,
+      }));
+    },
+    [update],
+  );
+
+  const zoomByFactor = useCallback(
+    (factor: number) =>
+      update(({ zoom: latest, limits, axis }) => ({
+        x: axisIncludes(axis, 'x') ? zoomDimension(latest.x, factor, 0.5, limits) : latest.x,
+        y: axisIncludes(axis, 'y') ? zoomDimension(latest.y, factor, 0.5, limits) : latest.y,
+      })),
+    [update],
+  );
+
+  const zoomIn = useCallback((factor = DEFAULT_ZOOM_FACTOR) => zoomByFactor(factor), [zoomByFactor]);
+  const zoomOut = useCallback((factor = DEFAULT_ZOOM_FACTOR) => zoomByFactor(1 / factor), [zoomByFactor]);
+
+  const pan = useCallback(
+    (deltaX: number, deltaY: number) =>
+      update(({ zoom: latest, axis }) => ({
+        x: axisIncludes(axis, 'x') ? panDimension(latest.x, deltaX) : latest.x,
+        y: axisIncludes(axis, 'y') ? panDimension(latest.y, deltaY) : latest.y,
+      })),
+    [update],
+  );
+
+  const reset = useCallback(
+    () =>
+      update(({ zoom: latest, limits, axis }) => {
+        const floor = resetDimensionWithLimits(limits);
+        return {
+          x: axisIncludes(axis, 'x') ? floor : latest.x,
+          y: axisIncludes(axis, 'y') ? floor : latest.y,
+        };
+      }),
+    [update],
+  );
+
+  return { viewport: zoomStateToViewport(zoom), isZoomed, setViewport, zoomIn, zoomOut, pan, reset };
 };
 
 /**

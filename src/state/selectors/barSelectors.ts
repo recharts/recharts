@@ -306,7 +306,7 @@ export const selectStackedMinPointSizeShift: (
           return;
         }
         const naturalSize = layout === 'horizontal' ? start - end : end - start;
-        const minPointSize = minPointSizeCallback(minPointSizeProp, 0)(point[1], dataIndex);
+        const minPointSize = minPointSizeCallback(minPointSizeProp)(point[1], dataIndex);
         if (Math.abs(minPointSize) > 0 && Math.abs(naturalSize) < Math.abs(minPointSize)) {
           const delta = mathSign(naturalSize || minPointSize) * (Math.abs(minPointSize) - Math.abs(naturalSize));
           shifts[dataIndex] = (shifts[dataIndex] ?? 0) + delta;

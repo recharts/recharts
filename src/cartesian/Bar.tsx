@@ -11,8 +11,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { clsx } from 'clsx';
 import { Series } from 'victory-vendor/d3-shape';
+import { clsx } from '../util/clsx';
 import { Props as RectangleProps, RectRadius } from '../shape/Rectangle';
 import { Layer } from '../container/Layer';
 import { ErrorBarDataItem, ErrorBarDataPointFormatter } from './ErrorBar';
@@ -105,6 +105,22 @@ import {
   useUnthemedColors,
 } from '../theme/dataEntryStyles';
 import { getActiveStyleOverrides, useThemedActiveStyles } from '../theme/activeStyles';
+import {
+  GeometryProjector,
+  ItemsProjector,
+  SameItems,
+  useZoomAwareAnimation,
+  useZoomAwareInterpolator,
+  useZoomProjection,
+} from '../animation/useZoomAwareAnimation';
+import {
+  geometriesEqual,
+  projectLength,
+  projectNullablePosition,
+  projectPosition,
+  ZoomProjection,
+} from '../util/zoom/projection';
+import { ZoomDimension } from '../state/zoomSlice';
 import { RechartsFill } from '../fill/RechartsFill';
 import {
   EntryFillDefinitions,
@@ -132,6 +148,7 @@ type BarRectangleType = {
 };
 
 /**
+ * @since 3.6
  * @public
  */
 export interface BarRectangleItem extends Omit<RectangleProps, 'fill'> {
@@ -162,6 +179,7 @@ export interface BarRectangleItem extends Omit<RectangleProps, 'fill'> {
 }
 
 /**
+ * @since 3.7
  * @public
  */
 export type BarShapeProps = BarRectangleItem &
@@ -1051,6 +1069,65 @@ const defaultBarAnimateItems: AnimationInterpolateFn<BarRectangleItem, Cartesian
   });
 };
 
+function projectBarRectangles(
+  rectangles: ReadonlyArray<BarRectangleItem> | undefined,
+  projection: ZoomProjection,
+  valueDimension: ZoomDimension,
+): ReadonlyArray<BarRectangleItem> | undefined {
+  return rectangles?.map(rect => ({
+    ...rect,
+    x: projectPosition(projection, 'x', rect.x),
+    y: projectPosition(projection, 'y', rect.y),
+    width: projectLength(projection, 'x', rect.width),
+    height: projectLength(projection, 'y', rect.height),
+    stackedBarStart: projectPosition(projection, valueDimension, rect.stackedBarStart),
+    tooltipPosition: {
+      x: projectPosition(projection, 'x', rect.tooltipPosition.x),
+      y: projectPosition(projection, 'y', rect.tooltipPosition.y),
+    },
+    background:
+      rect.background == null
+        ? rect.background
+        : {
+            ...rect.background,
+            x: projectNullablePosition(projection, 'x', rect.background.x),
+            y: projectNullablePosition(projection, 'y', rect.background.y),
+            width: projectLength(projection, 'x', rect.background.width),
+            height: projectLength(projection, 'y', rect.background.height),
+          },
+  }));
+}
+
+/*
+ * Moves bar rectangles with the zoom, see {@link useZoomAwareAnimation}. `stackedBarStart` lies on
+ * the value axis: y when the bars stand up (horizontal layout), x when they lie down.
+ */
+const projectVerticalBars: GeometryProjector<ReadonlyArray<BarRectangleItem> | undefined> = (rectangles, projection) =>
+  projectBarRectangles(rectangles, projection, 'y');
+const projectHorizontalBars: GeometryProjector<ReadonlyArray<BarRectangleItem> | undefined> = (
+  rectangles,
+  projection,
+) => projectBarRectangles(rectangles, projection, 'x');
+const projectVerticalBarItems: ItemsProjector<BarRectangleItem> = (rectangles, projection) =>
+  projectBarRectangles(rectangles, projection, 'y') ?? rectangles;
+const projectHorizontalBarItems: ItemsProjector<BarRectangleItem> = (rectangles, projection) =>
+  projectBarRectangles(rectangles, projection, 'x') ?? rectangles;
+
+/*
+ * Bars do not follow the zoom on their category axis: a fixed `barSize`, a `maxBarSize` and a `barGap`
+ * in pixels stay put while the band around them grows, and `minPointSize` clamps in pixels on the value
+ * axis. So a zoom can change bars in ways no projection undoes, and bars count as the same when their
+ * data is: the same values of the same data entries.
+ */
+const sameBars: SameItems<ReadonlyArray<BarRectangleItem> | undefined> = (previous, next) =>
+  previous === next ||
+  (previous != null &&
+    next != null &&
+    previous.length === next.length &&
+    previous.every(
+      (rect, index) => rect.payload === next[index]?.payload && geometriesEqual(rect.value, next[index]?.value),
+    ));
+
 function RectanglesWithAnimation({
   props,
   previousRectanglesRef,
@@ -1066,11 +1143,27 @@ function RectanglesWithAnimation({
     animationEasing,
     animationInterpolateFn,
     layout,
+    xAxisId,
+    yAxisId,
   } = props;
 
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks(
     props.onAnimationStart,
     props.onAnimationEnd,
+  );
+  const zoomProjection = useZoomProjection(xAxisId, yAxisId);
+  const zoomAware = useZoomAwareAnimation(
+    data,
+    data,
+    zoomProjection,
+    layout === 'vertical' ? projectHorizontalBars : projectVerticalBars,
+    sameBars,
+  );
+  const zoomAwareInterpolate = useZoomAwareInterpolator(
+    animationInterpolateFn,
+    defaultBarAnimateItems,
+    zoomProjection,
+    layout === 'vertical' ? projectHorizontalBarItems : projectVerticalBarItems,
   );
 
   return (
@@ -1082,9 +1175,9 @@ function RectanglesWithAnimation({
       unthemedColors={props.unthemedColors}
     >
       <AnimatedItems
-        animationInput={data}
+        animationInput={zoomAware.animationInput}
         animationIdPrefix="recharts-bar-"
-        items={data}
+        items={zoomAware.geometry}
         previousItemsRef={previousRectanglesRef}
         isAnimationActive={isAnimationActive}
         animationBegin={animationBegin}
@@ -1092,7 +1185,7 @@ function RectanglesWithAnimation({
         animationEasing={animationEasing}
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
-        animationInterpolateFn={animationInterpolateFn}
+        animationInterpolateFn={zoomAwareInterpolate}
         animationMatchBy={props.animationMatchBy}
         layout={layout}
       >
@@ -1100,7 +1193,7 @@ function RectanglesWithAnimation({
           <Layer>
             <BarRectangles
               props={props}
-              data={stepData}
+              data={zoomAware.toZoomed(stepData, animationElapsedTime) ?? stepData}
               animationElapsedTime={animationElapsedTime}
               isAnimating={isAnimating || animationElapsedTime < 1}
               isEntrance={isEntrance}
@@ -1351,7 +1444,7 @@ export function computeBarRectangles({
         }
       }
 
-      const minPointSize = minPointSizeCallback(minPointSizeProp, defaultMinPointSize)(value[1], index);
+      const minPointSize = minPointSizeCallback(minPointSizeProp)(value[1], index);
 
       if (layout === 'horizontal') {
         const baseValueScale = yAxis.scale.map(value[0]);

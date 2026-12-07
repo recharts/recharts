@@ -1,4 +1,5 @@
 /**
+ * @since 3.4
  * @public
  */
 export type IfOverflow = 'hidden' | 'visible' | 'discard' | 'extendDomain';

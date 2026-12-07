@@ -1,6 +1,7 @@
 import { RechartsRootState } from '../store';
 import { AxisViewport, isFullViewport } from '../../util/zoom/viewport';
 import { ZoomDimension, ZoomState } from '../zoomSlice';
+import { isZoomSupported } from '../../util/zoom/zoomSupport';
 
 /**
  * Selects the whole zoom state. Defaults to the full viewport on both dimensions.
@@ -21,10 +22,26 @@ export const selectIsZoomed = (state: RechartsRootState): boolean =>
   !isFullViewport(state.zoom.x) || !isFullViewport(state.zoom.y);
 
 /**
- * The chart-level zoom limits registered by the chart's zoom setup (`<ZoomAndPan />` / the `zoom`
- * prop), or `null` when none registered. Window editors (Brush zoom mode, Minimap) fall back to
- * these when they get no explicit `minZoom`/`maxZoom` props.
+ * Returns `false` on charts whose drawing cannot follow the viewport. Zoom must stay inert there.
+ */
+export const selectIsZoomSupported = (state: RechartsRootState): boolean => isZoomSupported(state.options.chartName);
+
+/**
+ * The chart-level zoom limits, from the chart's `zoomLimits` prop. Every zoom interaction obeys
+ * them.
  */
 export const selectSharedZoomLimits = (state: RechartsRootState) => state.zoomSettings.limits;
 
+/**
+ * Which dimensions of the viewport may change, from the chart's `zoomAxis` prop.
+ */
 export const selectSharedZoomAxis = (state: RechartsRootState) => state.zoomSettings.axis;
+
+/**
+ * The `aria-keyshortcuts` value for the installed keyboard zoom gesture, or `null` when that
+ * gesture is not installed. A `null` here means the chart surface must not carry the attribute.
+ */
+export const selectKeyboardShortcuts = (state: RechartsRootState): string | null =>
+  state.zoomSettings.keyboardShortcuts;
+
+export const selectControlledZoomViewport = (state: RechartsRootState) => state.zoomSettings.controlledViewport;

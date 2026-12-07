@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { ReactNode, MouseEvent, ReactElement, CSSProperties } from 'react';
 
-import { clsx } from 'clsx';
+import { clsx } from '../util/clsx';
 import { Surface } from '../container/Surface';
 import { getSymbolHalfWidth, Symbols } from '../shape/Symbols';
 import {
@@ -26,21 +26,25 @@ const SIZE = 32;
 const ICON_BOUNDS = { width: SIZE, height: SIZE };
 
 /**
+ * @since 3.11
  * @public
  */
 export type ContentType = ReactElement | ((props: Props) => ReactNode);
 
 /**
+ * @since 3.11
  * @public
  */
 export type HorizontalAlignmentType = 'center' | 'left' | 'right';
 /**
+ * @since 3.11
  * @public
  */
 export type VerticalAlignmentType = 'top' | 'bottom' | 'middle';
 export type Formatter = (value: any, entry: LegendPayload, index: number) => ReactNode;
 
 /**
+ * @since 3.0
  * @public
  */
 export interface LegendPayload {

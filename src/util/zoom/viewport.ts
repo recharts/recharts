@@ -11,28 +11,36 @@
  */
 
 /**
- * A normalized, resize-stable description of how much of a single axis is currently visible.
+ * The viewport of a single axis: its visible window, expressed as fractions in `[0, 1]` measured along
+ * the axis domain. `{ start: 0, end: 1 }` is the whole axis (not zoomed). `start` and `end` are
+ * positions, not zoom factors: a window of width `0.25` is a zoom factor of `4`.
  *
- * Both numbers are fractions in the `[0, 1]` range measured along the axis domain:
- * - `startRatio` of `0` means "the very start of the axis", `1` means "the very end".
- * - `endRatio` likewise, and is always greater than `startRatio`.
+ * Fractions, rather than pixels, stay correct when the chart resizes, and work the same for linear,
+ * band and point scales.
  *
- * The default (un-zoomed) viewport is the full axis: `{ startRatio: 0, endRatio: 1 }`.
+ * The type does not guarantee a valid window. Input from outside goes through {@link clampViewport},
+ * so the viewports the chart stores and returns are within `[0, 1]`, ordered, and not empty.
  *
- * Storing the viewport as ratios - rather than the absolute pixel `scale`/`offset` the
- * original zoom prototype used - keeps the zoom state stable across container resizes and
- * decouples it from any particular scale type: it applies equally to linear, band and point
- * scales because it is expressed relative to the axis itself.
+ * @experimental
+ * @public
  */
 export type AxisViewport = {
-  startRatio: number;
-  endRatio: number;
+  start: number;
+  end: number;
 };
+
+/**
+ * The zoom viewport: the visible window of each axis. Omitting a dimension means it is not zoomed.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomViewport = { x?: AxisViewport; y?: AxisViewport };
 
 /**
  * The default viewport: the whole axis is visible, i.e. no zoom and no pan.
  */
-export const FULL_VIEWPORT: AxisViewport = { startRatio: 0, endRatio: 1 };
+export const FULL_VIEWPORT: AxisViewport = { start: 0, end: 1 };
 
 /**
  * The smallest width a viewport is allowed to shrink to.
@@ -43,8 +51,15 @@ export const MIN_VIEWPORT_WIDTH = 1e-4;
 
 /**
  * Whether a pixel range runs from a high to a low coordinate - i.e. the axis' domain minimum sits at
- * the far (bottom / right) edge. True for a value y axis (values grow upward), false for a normal x
- * axis or a vertical-layout category y. Used to orient zoom/pan gestures and scrollbars per layout.
+ * the far (bottom / right) edge, and increasing the domain value moves *toward* pixel `0`.
+ *
+ * True for a normal value y axis: SVG y grows downward, but the domain grows upward, so the range
+ * comes out as e.g. `[400, 5]`. False for a normal x axis or a vertical-layout category y axis. Also
+ * picks up an explicit `reversed` axis, since callers pass a range already adjusted for it (see
+ * `selectAxisRangeWithReverse`).
+ *
+ * This is a screen-space-vs-domain-space orientation flag, not a data transform: it does not change
+ * any values. The zoom api uses it so that gestures can work in screen directions only.
  */
 export function isRangeFlipped(range: readonly [number, number] | undefined): boolean {
   if (range == null) {
@@ -73,11 +88,11 @@ export function clampRatio(ratio: number): number {
 }
 
 /**
- * The visible fraction of the axis, i.e. `endRatio - startRatio`.
+ * The visible fraction of the axis, i.e. `end - start`.
  * A width of `1` means the whole axis is visible; smaller values mean a deeper zoom.
  */
 export function getViewportWidth(viewport: AxisViewport): number {
-  return viewport.endRatio - viewport.startRatio;
+  return viewport.end - viewport.start;
 }
 
 /**
@@ -85,7 +100,7 @@ export function getViewportWidth(viewport: AxisViewport): number {
  * i.e. when the axis is not zoomed at all.
  */
 export function isFullViewport(viewport: AxisViewport): boolean {
-  return viewport.startRatio <= EPSILON && viewport.endRatio >= 1 - EPSILON;
+  return viewport.start <= EPSILON && viewport.end >= 1 - EPSILON;
 }
 
 /**
@@ -93,7 +108,7 @@ export function isFullViewport(viewport: AxisViewport): boolean {
  * vs internal-state update loops where floating-point drift would otherwise make them differ.
  */
 export function viewportsEqual(a: AxisViewport, b: AxisViewport): boolean {
-  return Math.abs(a.startRatio - b.startRatio) < 1e-6 && Math.abs(a.endRatio - b.endRatio) < 1e-6;
+  return Math.abs(a.start - b.start) < 1e-6 && Math.abs(a.end - b.end) < 1e-6;
 }
 
 /**
@@ -106,8 +121,8 @@ export function viewportsEqual(a: AxisViewport, b: AxisViewport): boolean {
  * of the codebase can assume a viewport is always well-formed.
  */
 export function clampViewport(viewport: AxisViewport): AxisViewport {
-  let start = clampRatio(viewport.startRatio);
-  let end = clampRatio(viewport.endRatio);
+  let start = clampRatio(viewport.start);
+  let end = clampRatio(viewport.end);
 
   if (end < start) {
     [start, end] = [end, start];
@@ -121,7 +136,7 @@ export function clampViewport(viewport: AxisViewport): AxisViewport {
     start = Math.max(0, end - MIN_VIEWPORT_WIDTH);
   }
 
-  return { startRatio: start, endRatio: end };
+  return { start, end };
 }
 
 /**
@@ -136,8 +151,8 @@ export function clampViewport(viewport: AxisViewport): AxisViewport {
 export function panViewport(viewport: AxisViewport, deltaRatio: number): AxisViewport {
   const width = getViewportWidth(viewport);
   const maxStart = Math.max(0, 1 - width);
-  const start = Math.max(0, Math.min(maxStart, viewport.startRatio + deltaRatio));
-  return clampViewport({ startRatio: start, endRatio: start + width });
+  const start = Math.max(0, Math.min(maxStart, viewport.start + deltaRatio));
+  return clampViewport({ start, end: start + width });
 }
 
 /**
@@ -160,11 +175,11 @@ export function zoomViewportAround(viewport: AxisViewport, factor: number, focus
   const focus = clampRatio(focusRatio);
 
   // Keep the focus point at the same relative position inside the window.
-  const relative = width <= 0 ? 0.5 : (focus - viewport.startRatio) / width;
+  const relative = width <= 0 ? 0.5 : (focus - viewport.start) / width;
   const maxStart = Math.max(0, 1 - newWidth);
   const start = Math.max(0, Math.min(maxStart, focus - relative * newWidth));
 
-  return clampViewport({ startRatio: start, endRatio: start + newWidth });
+  return clampViewport({ start, end: start + newWidth });
 }
 
 /**
@@ -172,7 +187,7 @@ export function zoomViewportAround(viewport: AxisViewport, factor: number, focus
  * fills the plotting area.
  *
  * Instead of changing the scale's *domain*, we **stretch its output _range_**: the full domain is
- * still mapped, but across a wider, shifted pixel interval so that only the `[startRatio, endRatio]`
+ * still mapped, but across a wider, shifted pixel interval so that only the `[start, end]`
  * slice lands inside the original range. Everything outside is hidden by the chart's clip path. This
  * is what makes zoom work the same way for linear, time and band scales, and keeps every renderer
  * untouched (they all just ask the scale for positions).
@@ -192,6 +207,6 @@ export function applyViewportToRange(range: readonly [number, number], viewport:
   const [a, b] = range;
   const span = b - a;
   const stretchedSpan = span / width;
-  const start = a - viewport.startRatio * stretchedSpan;
+  const start = a - viewport.start * stretchedSpan;
   return [start, start + stretchedSpan];
 }

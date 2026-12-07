@@ -228,6 +228,7 @@ export const calculateStep = (
  * @param allowDecimals Allow the ticks to be decimals or not
  * @param niceTicksMode The algorithm to use for calculating nice ticks.
  * @return array of ticks
+ * @since 3.0
  * @public
  */
 export const getNiceTickValues = (
@@ -301,15 +302,18 @@ export const getTickValuesFixedDomain = (
      * The step is guaranteed to be an integer in the code above which is great start
      * but when the first step is not an integer, it will start stepping from a decimal value anyway.
      * So we need to round all the values to integers after the fact.
-     * The domain boundary (cormax) is appended after the rangeStep values. When
-     * cormax rounds down to the same integer as the last rangeStep value, we end up
-     * with a duplicate trailing tick. Remove it.
      */
     values = values.map(value => Math.round(value));
-    const last = values.length - 1;
-    if (last > 0 && values[last] === values[last - 1]) {
-      values = values.slice(0, last);
-    }
+  }
+
+  /*
+   * The domain boundary (cormax) is appended after the rangeStep values. When the last rangeStep value
+   * is the same number (after rounding to integers, or because a domain bound carries floating point noise),
+   * we end up with a duplicate trailing tick. Remove it.
+   */
+  const last = values.length - 1;
+  if (last > 0 && values[last] === values[last - 1]) {
+    values = values.slice(0, last);
   }
 
   return min > max ? values.reverse() : values;
