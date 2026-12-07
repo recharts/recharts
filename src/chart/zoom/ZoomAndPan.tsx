@@ -12,7 +12,7 @@ import { useZoomGesture } from './useZoomApi';
 import { installWheelGesture, WheelGestureConfig } from './wheelGesture';
 import { DragRegion, installPointerGesture, PointerGestureConfig } from './pointerGesture';
 import { DoubleClickGestureConfig, installDoubleClickGesture } from './doubleClickGesture';
-import { KeyboardGestureConfig, useKeyboardGesture } from './keyboardGesture';
+import { KeyboardGestureConfig, useKeyboardGesture, ZoomKeyboardShortcuts } from './keyboardGesture';
 import { installTouchGesture, TouchGestureConfig } from './touchGesture';
 import { SelectionOverlay } from './SelectionOverlay';
 
@@ -70,13 +70,20 @@ export type ZoomAndPanProps = {
   /** Double-click (and double-tap) resets the view. @defaultValue true */
   doubleClickReset?: boolean;
   /**
-   * When the chart has focus: `+` / `-` zoom, Shift + arrow keys pan, `0` resets. Plain arrow keys
-   * stay with the accessibility layer. Enabling keyboard zoom also puts the chart in the tab order
+   * When the chart has focus: `+` / `-` zoom, Shift + arrow keys pan, `0` resets. Change the keys with
+   * `keyboardShortcuts`. Plain arrow keys stay with the accessibility layer. Enabling keyboard zoom also puts the chart in the tab order
    * unless it has an explicit tabIndex. @defaultValue true
    */
   keyboard?: boolean;
   /** Fraction of the visible window panned per Shift + arrow key press. @defaultValue 0.1 */
   panStep?: number;
+  /**
+   * The keys of each keyboard action, written the way `aria-keyshortcuts` writes them, for example
+   * `{ zoomIn: ['Alt+Plus'] }` for a layout that needs Alt to type `+`. Actions left out keep their
+   * default keys, and an empty list turns an action off. The chart's `aria-keyshortcuts` attribute
+   * lists the configured keys.
+   */
+  keyboardShortcuts?: ZoomKeyboardShortcuts;
   /**
    * Touch gestures: pinch to zoom, two-finger drag to pan, double-tap to reset, and double-tap then
    * drag to zoom. @defaultValue true
@@ -186,6 +193,7 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
     wheelPanStep,
     pan,
     panStep,
+    keyboardShortcuts,
     doubleClickReset,
     touchDrag,
     touchDoubleTapDrag,
@@ -212,7 +220,10 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
     [axis, pan],
   );
   const doubleClick = useMemo((): DoubleClickGestureConfig => ({ axis }), [axis]);
-  const keyboard = useMemo((): KeyboardGestureConfig => ({ axis, zoomFactor, panStep }), [axis, zoomFactor, panStep]);
+  const keyboard = useMemo(
+    (): KeyboardGestureConfig => ({ axis, zoomFactor, panStep, shortcuts: keyboardShortcuts }),
+    [axis, zoomFactor, panStep, keyboardShortcuts],
+  );
   const touch = useMemo(
     (): TouchGestureConfig => ({
       axis,
