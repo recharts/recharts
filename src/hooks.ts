@@ -18,7 +18,9 @@ import {
   selectIsZoomSupported,
   selectSharedZoomAxis,
   selectSharedZoomLimits,
+  selectZoomGestureSettings,
 } from './state/selectors/zoomSelectors';
+import type { ZoomGestureSettings } from './chart/zoom/zoomGestureSettings';
 import { setZoom, ZoomAxis, ZoomState } from './state/zoomSlice';
 import type { RechartsRootState } from './state/store';
 import { zoomStateToViewport } from './util/zoom/ZoomOptions';
@@ -584,6 +586,28 @@ export const useZoom = (): UseZoomResult => {
   );
 
   return { viewport: zoomStateToViewport(zoom), isZoomed, setViewport, zoomIn, zoomOut, pan, reset };
+};
+
+/**
+ * Read which zoom gestures `ZoomAndPan` installed on the chart and how they are bound: their axis,
+ * regions, factors and the bindings exactly as passed to `ZoomAndPan` (omitted bindings mean the
+ * defaults, such as `defaultZoomWheelBindings`). A gesture that is switched off is `null`, and so is
+ * every gesture of a chart without `ZoomAndPan`, or one that cannot be zoomed.
+ *
+ * With more than one `ZoomAndPan`, this merges the gestures of all of them. When two instances
+ * install the same gesture, which of their settings this returns is not defined.
+ *
+ * Use it to document the active gestures next to a chart, or in developer tools.
+ *
+ * This hook must be used within a chart context (inside a `<LineChart>`, `<BarChart>`, etc.).
+ * This hook returns `undefined` if used outside a chart context.
+ *
+ * @returns The installed zoom gestures, or undefined if used outside a chart context.
+ * @experimental
+ * @public
+ */
+export const useZoomGestures = (): ZoomGestureSettings | undefined => {
+  return useAppSelector(selectZoomGestureSettings);
 };
 
 /**

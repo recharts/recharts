@@ -87,16 +87,6 @@ describe('installDoubleClickGesture', () => {
     expect(api.reset).not.toHaveBeenCalled();
   });
 
-  it('leaves a scrollbar double-click to the scrollbar itself', () => {
-    const scrollbar = document.createElement('div');
-    scrollbar.setAttribute('data-recharts-zoom-scrollbar', 'x');
-    api.element.appendChild(scrollbar);
-    install();
-    doubleClick(scrollbar);
-
-    expect(api.reset).not.toHaveBeenCalled();
-  });
-
   it('stops resetting after cleanup', () => {
     install();
     uninstall();

@@ -329,8 +329,8 @@ describe('installPointerGesture', () => {
       expect(api.panBy).not.toHaveBeenCalled();
     });
 
-    it.each(['xScrollbar', 'yScrollbar', 'outside'] as const)('never starts a drag over %s', region => {
-      api.pointerRegion.mockReturnValue(region);
+    it('never starts a drag outside the chart', () => {
+      api.pointerRegion.mockReturnValue('outside');
       install({ ...pan, regions: ['plot', 'xAxis', 'yAxis'] });
       down({ clientX: 50, clientY: 50 });
       move({ clientX: 60, clientY: 60 });

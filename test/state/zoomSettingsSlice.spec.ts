@@ -103,6 +103,17 @@ describe('zoomSettingsSlice', () => {
       expect(state.gestures).toEqual({ a: { id: 'a', kind: 'keyboard', settings: otherKeyboard } });
     });
 
+    it('keeps the state when the settings equal the registered ones', () => {
+      const state = zoomSettingsReducer(
+        initialState,
+        setZoomGestureSettings({ id: 'a', kind: 'keyboard', settings: keyboard }),
+      );
+
+      expect(
+        zoomSettingsReducer(state, setZoomGestureSettings({ id: 'a', kind: 'keyboard', settings: { ...keyboard } })),
+      ).toBe(state);
+    });
+
     it('keeps the registration of another id when one of the same kind is removed', () => {
       let state = zoomSettingsReducer(
         initialState,

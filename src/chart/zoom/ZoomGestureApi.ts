@@ -4,8 +4,17 @@ import { warn } from '../../util/LogUtils';
 
 /**
  * A modifier used in a zoom gesture binding. Modifiers match exactly, regardless of their order.
- * When an event reports AltGraph, the browser's accompanying Control and Alt flags are treated as
- * part of AltGraph rather than separate modifiers.
+ *
+ * The names are the modifier key values of the UI Events specification, as browsers report them
+ * through `getModifierState`: https://www.w3.org/TR/uievents-key/#keys-modifier
+ *
+ * - `Control`: the Ctrl key, on every operating system.
+ * - `Alt`: the Alt key; on macOS, the Option (⌥) key.
+ * - `Meta`: on macOS, the Command (⌘) key; on Windows, the Windows (⊞) key.
+ * - `Shift`: the Shift key.
+ * - `AltGraph`: the AltGr key of many keyboard layouts outside the US, usually the right Alt key.
+ *   When an event reports AltGraph, the browser's accompanying Control and Alt flags are treated as
+ *   part of AltGraph rather than separate modifiers.
  *
  * @experimental
  * @public
@@ -98,11 +107,10 @@ export function createZoomConflictWarner(): (input: string) => void {
 export type SelectionRect = { x: number; y: number; width: number; height: number };
 
 /**
- * Which region of the chart a pointer is over: the plot area, one of the axis bands around it, a
- * zoom scrollbar, or outside the chart entirely. Lets gestures scope themselves (e.g. wheel over the
- * x-axis zooms x).
+ * Which region of the chart a pointer is over: the plot area, one of the axis bands around it, or
+ * outside the chart entirely. Lets gestures scope themselves (e.g. wheel over the x-axis zooms x).
  */
-export type PointerRegion = 'plot' | 'xAxis' | 'yAxis' | 'xScrollbar' | 'yScrollbar' | 'outside';
+export type PointerRegion = 'plot' | 'xAxis' | 'yAxis' | 'outside';
 
 /**
  * The single surface every zoom gesture module talks to. {@link useZoomApi} builds it; the gesture
@@ -124,7 +132,7 @@ export type ZoomGestureApi = {
   plotFractions: (clientX: number, clientY: number) => { x: number; y: number } | null;
   /** Maps a pointer's client coordinates to wrapper-relative pixels, clamped to the plot area. */
   plotPixels: (clientX: number, clientY: number) => { x: number; y: number } | null;
-  /** Which region (plot / axis band / scrollbar / outside) the pointer is over. */
+  /** Which region (plot / axis band / outside) the pointer is over. */
   pointerRegion: (clientX: number, clientY: number, target?: EventTarget | null) => PointerRegion;
   /**
    * Zoom one dimension by `factor` (>1 in) around `plotFocus`, a {@link plotFractions} value.
@@ -179,11 +187,6 @@ export function intersectZoomAxes(a: ZoomAxis, b: ZoomAxis): ZoomAxis | null {
   return b === 'xy' || a === b ? a : null;
 }
 
-/**
- * Attribute that marks a zoom scrollbar element; its value is the dimension it scrolls (`x` / `y`).
- */
-export const ZOOM_SCROLLBAR_ATTR = 'data-recharts-zoom-scrollbar';
-
 const INTERACTIVE_ZOOM_TARGET_SELECTOR = [
   'a[href]',
   'button',
@@ -202,13 +205,12 @@ const INTERACTIVE_ZOOM_TARGET_SELECTOR = [
   '[role="menuitem"]',
   '[role="slider"]',
   '[role="scrollbar"]',
-  `[${ZOOM_SCROLLBAR_ATTR}]`,
   '[data-recharts-zoom-interaction-island]',
 ].join(', ');
 
 /**
  * Whether an event target is (inside) an interactive element that keeps its native pointer and wheel
- * behavior, such as a button rendered in the chart or a zoom scrollbar.
+ * behavior, such as a button rendered in the chart.
  */
 export function isInteractiveZoomTarget(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(INTERACTIVE_ZOOM_TARGET_SELECTOR) != null;

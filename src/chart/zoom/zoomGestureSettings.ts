@@ -8,6 +8,7 @@ import type { ZoomTouchBindings } from './touchGesture';
  * Where a zoom gesture may start: on the plot area, or on the band of the x or y axis around it.
  *
  * @experimental
+ * @public
  */
 export type ZoomGestureRegion = 'plot' | 'xAxis' | 'yAxis';
 
@@ -15,6 +16,7 @@ export type ZoomGestureRegion = 'plot' | 'xAxis' | 'yAxis';
  * The settings of the installed wheel and trackpad gesture.
  *
  * @experimental
+ * @public
  */
 export type ZoomWheelGestureSettings = {
   /** Which dimensions the wheel may change. */
@@ -33,6 +35,7 @@ export type ZoomWheelGestureSettings = {
  * The settings of the installed mouse and pen gestures: drag, click and double-click.
  *
  * @experimental
+ * @public
  */
 export type ZoomPointerGestureSettings = {
   /** Which dimensions drags and clicks may change. */
@@ -51,6 +54,7 @@ export type ZoomPointerGestureSettings = {
  * The settings of the installed keyboard gesture.
  *
  * @experimental
+ * @public
  */
 export type ZoomKeyboardGestureSettings = {
   /** Which dimensions the keys may change. */
@@ -67,6 +71,7 @@ export type ZoomKeyboardGestureSettings = {
  * The settings of the installed touch gestures.
  *
  * @experimental
+ * @public
  */
 export type ZoomTouchGestureSettings = {
   /** Which dimensions the touch gestures may change. */
@@ -86,6 +91,7 @@ export type ZoomTouchGestureSettings = {
  * switched off, or a chart without `ZoomAndPan`, has `null`.
  *
  * @experimental
+ * @public
  */
 export type ZoomGestureSettings = {
   wheel: ZoomWheelGestureSettings | null;

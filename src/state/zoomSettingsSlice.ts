@@ -1,4 +1,5 @@
 import { createSlice, PayloadAction, Reducer } from '@reduxjs/toolkit';
+import isEqual from 'es-toolkit/compat/isEqual';
 import { DEFAULT_ZOOM_LIMITS, ResolvedZoomLimits } from '../util/zoom/zoomActions';
 import { viewportsEqual } from '../util/zoom/viewport';
 import { ZoomAxis, ZoomState } from './zoomSlice';
@@ -82,7 +83,13 @@ const zoomSettingsSlice = createSlice({
       state.keyboardShortcuts = next;
     },
     setZoomGestureSettings(state: ZoomSettingsState, action: PayloadAction<ZoomGestureRegistration>) {
-      state.gestures[action.payload.id] = action.payload;
+      const next = action.payload;
+      // Settings are often rebuilt from inline props on every render. Ignoring equal ones keeps the
+      // state, so components that read the gestures do not render again, and cannot loop.
+      if (isEqual(state.gestures[next.id], next)) {
+        return;
+      }
+      state.gestures[next.id] = next;
     },
     /** Removes the registration with this id. */
     removeZoomGestureSettings(state: ZoomSettingsState, action: PayloadAction<string>) {

@@ -38,7 +38,7 @@ function zoomStatesEqual(a: ZoomState, b: ZoomState): boolean {
  * - `onZoomViewportChange`: reports uncontrolled changes or controlled proposals, with both
  *   dimensions in `[0, 1]` form; controlled prop applications and rollbacks stay silent.
  *
- * Uses layout effects (like the axis reporters) so cross-chart sync, scrollbars, minimap, etc. that
+ * Uses layout effects (like the axis reporters) so cross-chart sync and anything else that
  * follow a controlled viewport resolve in the same commit - before paint - with no one-frame lag.
  *
  * The effects depend on the numbers inside `zoomLimits`, and compare viewports by value, so object
