@@ -12,16 +12,21 @@ import { CartesianLayout, PolarLayout } from '../util/types';
  *
  * @param onAnimationStart optional callback to call when animation starts
  * @param onAnimationEnd optional callback to call when animation ends
+ * @param enabled Whether animation can run. Disabling it also clears an interrupted animation's state.
  */
 export function useAnimationCallbacks(
   onAnimationStart?: () => void,
   onAnimationEnd?: () => void,
+  enabled = true,
 ): {
   isAnimating: boolean;
   handleAnimationStart: () => void;
   handleAnimationEnd: () => void;
 } {
   const [isAnimating, setIsAnimating] = useState(false);
+  if (!enabled && isAnimating) {
+    setIsAnimating(false);
+  }
 
   const handleAnimationStart = useCallback(() => {
     if (typeof onAnimationStart === 'function') {

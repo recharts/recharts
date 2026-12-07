@@ -1,15 +1,5 @@
 import * as React from 'react';
-import {
-  Component,
-  MutableRefObject,
-  ReactElement,
-  ReactNode,
-  RefObject,
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-} from 'react';
+import { Component, ReactElement, ReactNode, RefObject, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 
 import { once } from 'es-toolkit';
 import { CurveType, Props as CurveProps } from '../shape/Curve';
@@ -67,8 +57,11 @@ import { selectLinePoints } from '../state/selectors/lineSelectors';
 import { useAppSelector } from '../state/hooks';
 import { AxisId } from '../state/cartesianAxisSlice';
 import { SetLegendPayload } from '../state/SetLegendPayload';
-import { AnimatedItems, AnimationInterpolateFn, useAnimationCallbacks } from '../animation/AnimatedItems';
-import { AnimationItem, AnimationMatchByProp, matchByIndex } from '../animation/matchBy';
+import { AnimationInterpolateFn, useAnimationCallbacks } from '../animation/AnimatedItems';
+import { JavascriptAnimate } from '../animation/JavascriptAnimate';
+import { useAnimationStartSnapshot } from '../animation/useAnimationStartSnapshot';
+import { useAnimationId } from '../util/useAnimationId';
+import { AnimationItem, AnimationMatchByProp, matchAnimationItems, matchByIndex } from '../animation/matchBy';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
 import { usePlotArea } from '../hooks';
 import { WithIdRequired } from '../util/useUniqueId';
@@ -753,31 +746,13 @@ const projectLinePoints: GeometryProjector<ReadonlyArray<LinePointItem>> = (poin
     y: projectNullablePosition(projection, 'y', point.y),
   }));
 
-function CurveWithAnimation({
-  clipPathId,
-  props,
-  pathRef,
-  previousPointsRef,
-}: {
-  clipPathId: string;
-  props: InternalProps;
-  pathRef: RefObject<SVGPathElement>;
-  previousPointsRef: MutableRefObject<ReadonlyArray<LinePointItem> | null>;
-}) {
-  const {
-    points,
-    isAnimationActive,
-    animationBegin,
-    animationDuration,
-    animationEasing,
-    animationMatchBy,
-    animationInterpolateFn,
-    layout,
-    xAxisId,
-    yAxisId,
-  } = props;
-  const totalLength = getTotalLength(pathRef.current);
-  const zoomProjection = useZoomProjection(xAxisId, yAxisId);
+function RenderCurve({ clipPathId, props }: { clipPathId: string; props: InternalProps }) {
+  const previousPointsRef = useRef<ReadonlyArray<LinePointItem> | null>(null);
+  const pathRef = useRef<SVGPathElement>(null);
+  const wasStatic = useRef(false);
+  const { points, isAnimationActive, animationMatchBy, animationInterpolateFn, layout } = props;
+  const animationDisabled = isAnimationActive === false;
+  const zoomProjection = useZoomProjection(props.xAxisId, props.yAxisId);
   const zoomAware = useZoomAwareAnimation(points, points, zoomProjection, projectLinePoints);
   const zoomAwareInterpolate = useZoomAwareInterpolator(
     animationInterpolateFn,
@@ -785,13 +760,34 @@ function CurveWithAnimation({
     zoomProjection,
     projectLinePoints,
   );
+  const animationId = useAnimationId(animationDisabled ? null : zoomAware.animationInput, 'recharts-line-');
+  const snapshot = useAnimationStartSnapshot(animationId, previousPointsRef);
+  const startPoints = animationDisabled ? previousPointsRef.current : snapshot.startValue;
+  const matches =
+    animationDisabled && animationInterpolateFn === defaultLineAnimateItems
+      ? null
+      : matchAnimationItems(startPoints, zoomAware.geometry, animationMatchBy);
+  const pointsAt = (t: number) => (matches == null ? zoomAware.geometry : zoomAwareInterpolate(matches, t, layout));
+  const staticPoints = animationDisabled ? pointsAt(1) : undefined;
 
+  useEffect(() => {
+    wasStatic.current = staticPoints != null;
+    if (staticPoints != null && (staticPoints.length > 0 || previousPointsRef.current != null)) {
+      previousPointsRef.current = staticPoints;
+    }
+  }, [staticPoints]);
+
+  const totalLength = animationDisabled ? 0 : getTotalLength(pathRef.current);
+  const getVisibleLength = useAnimatedLineLength(zoomAware.animationInput);
+  if (!animationDisabled && wasStatic.current) {
+    // The static path was already fully drawn when animation resumed.
+    getVisibleLength(1, totalLength);
+  }
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks(
     props.onAnimationStart,
     props.onAnimationEnd,
+    !animationDisabled,
   );
-  const showLabels = !isAnimating;
-  const getVisibleLength = useAnimatedLineLength(zoomAware.animationInput);
   /*
    * `totalLength` measures the path that the DOM holds while this renders, which the previous commit
    * rendered with the zoom remembered here. Animation frames re-render only the children, so both stay
@@ -803,78 +799,47 @@ function CurveWithAnimation({
     renderedProjectionRef.current = zoomProjection;
   });
 
-  // Guard for totalLength: don't update previousPointsRef before SVG path is measured
-  const shouldUpdatePreviousRef = useCallback(
-    (animationElapsedTime: number) => animationElapsedTime > 0 && totalLength > 0,
-    [totalLength],
-  );
+  function frameAt(t: number) {
+    if (staticPoints != null) {
+      return { points: zoomAware.toZoomed(staticPoints, 1), isAnimating: false, visibleLength: null };
+    }
+
+    const framePoints = pointsAt(t);
+    snapshot.syncStepValue(framePoints, t, totalLength > 0);
+    const running = isAnimating || t < 1;
+    // Record the final length even when the draw animation has just finished.
+    const length = getVisibleLength(
+      t,
+      zoomedLineLengths(totalLength, framePoints, measuredProjection, zoomProjection, props.type, props.connectNulls),
+    );
+    return { points: zoomAware.toZoomed(framePoints, t), isAnimating: running, visibleLength: running ? length : null };
+  }
 
   return (
-    <LineLabelListProvider points={points} showLabels={showLabels}>
+    <LineLabelListProvider points={points} showLabels={!isAnimating}>
       {props.children}
-      <AnimatedItems
-        animationInput={zoomAware.animationInput}
-        animationIdPrefix="recharts-line-"
-        items={zoomAware.geometry}
-        previousItemsRef={previousPointsRef}
-        isAnimationActive={isAnimationActive}
-        animationBegin={animationBegin}
-        animationDuration={animationDuration}
-        animationEasing={animationEasing}
+      <JavascriptAnimate
+        animationId={animationId}
+        isActive={isAnimationActive}
+        begin={props.animationBegin}
+        duration={props.animationDuration}
+        easing={props.animationEasing}
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
-        animationInterpolateFn={zoomAwareInterpolate}
-        animationMatchBy={animationMatchBy}
-        shouldUpdatePreviousRef={shouldUpdatePreviousRef}
-        layout={layout}
       >
-        {(stepData, animationElapsedTime, isEntrance) => {
-          const animationActive = isAnimating || animationElapsedTime < 1;
-          /*
-           * The final frame (animationElapsedTime=1) renders in the same batch as onAnimationEnd,
-           * so isAnimating is already false. It must still reach getVisibleLength, or the hook never
-           * learns that the line is fully drawn and the next data update draws it in again.
-           */
-          const lineLength =
-            animationActive || animationElapsedTime >= 1
-              ? getVisibleLength(
-                  animationElapsedTime,
-                  zoomedLineLengths(
-                    totalLength,
-                    stepData,
-                    measuredProjection,
-                    zoomProjection,
-                    props.type,
-                    props.connectNulls,
-                  ),
-                )
-              : null;
-          const visibleLength = animationActive ? lineLength : null;
-          return (
-            <StaticCurve
-              props={props}
-              points={zoomAware.toZoomed(stepData, animationElapsedTime)}
-              clipPathId={clipPathId}
-              pathRef={pathRef}
-              animationElapsedTime={animationElapsedTime}
-              isAnimating={animationActive}
-              isEntrance={isEntrance}
-              visibleLength={visibleLength}
-            />
-          );
-        }}
-      </AnimatedItems>
+        {t => (
+          <StaticCurve
+            {...frameAt(t)}
+            props={props}
+            clipPathId={clipPathId}
+            pathRef={pathRef}
+            animationElapsedTime={t}
+            isEntrance={startPoints == null}
+          />
+        )}
+      </JavascriptAnimate>
       <LabelListFromLabelProp label={props.label} />
     </LineLabelListProvider>
-  );
-}
-
-function RenderCurve({ clipPathId, props }: { clipPathId: string; props: InternalProps }) {
-  const previousPointsRef = useRef<ReadonlyArray<LinePointItem> | null>(null);
-  const pathRef = useRef<SVGPathElement>(null);
-
-  return (
-    <CurveWithAnimation props={props} clipPathId={clipPathId} previousPointsRef={previousPointsRef} pathRef={pathRef} />
   );
 }
 

@@ -5,6 +5,7 @@ import { DotSymbol, getDotSymbol } from '../shape/DotSymbol';
 import { Layer } from '../container/Layer';
 import { DataKey, DotItemDotProps, DotType } from '../util/types';
 import { clsx } from '../util/clsx';
+import { useAnimationId } from '../util/useAnimationId';
 import { isClipDot } from '../util/ReactUtils';
 import { svgPropertiesAndEventsFromUnknown } from '../util/svgPropertiesAndEvents';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
@@ -53,6 +54,11 @@ function shouldRenderDots(points: ReadonlyArray<DotPoint> | undefined, dot: DotT
     return true;
   }
   return points.length === 1;
+}
+
+function CustomDotForPayload(props: DotItemProps) {
+  const key = useAnimationId(props.dotProps.payload, 'dot-');
+  return <DotItem key={key} {...props} />;
 }
 
 export type DotsDotProps = Omit<DotProps, 'cx' | 'cy' | 'key' | 'index' | 'dataKey' | 'value' | 'payload'>;
@@ -112,6 +118,7 @@ export function Dots({
 
   const clipDot = isClipDot(dot);
   const customDotProps = svgPropertiesAndEventsFromUnknown(dot);
+  const Item = isValidElement(dot) || typeof dot === 'function' ? CustomDotForPayload : DotItem;
 
   const dots = points.map((entry, i) => {
     const entrySvgProps = getEntrySvgProps(entry.payload);
@@ -135,7 +142,7 @@ export function Dots({
 
     const entryClassName = typeof entrySvgProps.className === 'string' ? entrySvgProps.className : undefined;
 
-    return <DotItem key={`dot-${i}`} option={dot} dotProps={dotProps} className={clsx(dotClassName, entryClassName)} />;
+    return <Item key={`dot-${i}`} option={dot} dotProps={dotProps} className={clsx(dotClassName, entryClassName)} />;
   });
 
   const layerProps: { clipPath?: string } = {};
