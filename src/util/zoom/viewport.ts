@@ -149,6 +149,9 @@ export function clampViewport(viewport: AxisViewport): AxisViewport {
  * @param deltaRatio how far to slide, in axis fractions. Positive moves towards the end.
  */
 export function panViewport(viewport: AxisViewport, deltaRatio: number): AxisViewport {
+  if (!Number.isFinite(deltaRatio)) {
+    return viewport;
+  }
   const width = getViewportWidth(viewport);
   const maxStart = Math.max(0, 1 - width);
   const start = Math.max(0, Math.min(maxStart, viewport.start + deltaRatio));

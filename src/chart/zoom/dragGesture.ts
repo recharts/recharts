@@ -34,12 +34,15 @@ export function panWithDrag(
   if (offset == null || offset.width <= 0 || offset.height <= 0) {
     return;
   }
+  // In chart pixels, like the plot size, so the content keeps up with the pointer on a scaled chart.
+  const a = api.chartPixels(from.clientX, from.clientY);
+  const b = api.chartPixels(to.clientX, to.clientY);
   // The content follows the drag, so the view moves the opposite way.
   if (dimensions.includes('x')) {
-    api.panBy('x', -(to.clientX - from.clientX) / offset.width);
+    api.panBy('x', -(b.x - a.x) / offset.width);
   }
   if (dimensions.includes('y')) {
-    api.panBy('y', -(to.clientY - from.clientY) / offset.height);
+    api.panBy('y', -(b.y - a.y) / offset.height);
   }
 }
 

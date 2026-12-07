@@ -26,6 +26,12 @@ export type ZoomGestureApi = {
   /** Plot area position and size, or undefined before it is measured. */
   getOffset: () => { left: number; top: number; width: number; height: number } | undefined;
   /**
+   * Maps a pointer's client coordinates to wrapper-relative pixels. Like {@link getOffset}, these are
+   * the chart's own pixels: a CSS `transform: scale` on the chart is divided out, as in
+   * `getRelativeCoordinate`, but without rounding.
+   */
+  chartPixels: (clientX: number, clientY: number) => { x: number; y: number };
+  /**
    * Maps a pointer's client coordinates to fractions `0..1` of the visible window, per dimension, in
    * the direction of the axis domain (so on a normal value y axis, the bottom of the plot is `0`).
    * Returns null when the plot is not measured yet.

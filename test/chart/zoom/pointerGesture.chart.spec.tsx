@@ -7,6 +7,7 @@ import { RechartsRootState } from '../../../src/state/store';
 import { useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
 import { installPointerGesture, PointerGestureConfig } from '../../../src/chart/zoom/pointerGesture';
 import { assertNotNull } from '../../helper/assertNotNull';
+import { getMockDomRect } from '../../helper/mockGetBoundingClientRect';
 import { pointerEvent } from './zoomGestureTestHelpers';
 
 const data = Array.from({ length: 10 }, (_, i) => ({ name: `#${i}`, value: i * 10 }));
@@ -99,5 +100,24 @@ describe('the tooltip while panning with the mouse', () => {
 
     expect(tooltipIndex()).not.toBeNull();
     expect(tooltipIndex()).not.toBe(panned);
+  });
+});
+
+describe('panning with the mouse in a chart scaled with CSS', () => {
+  it('moves the view by the distance the pointer moved', () => {
+    const { wrapper, zoom } = renderChart();
+    // `transform: scale(2)`: the wrapper keeps its 320x240 layout size but covers twice that on screen.
+    vi.spyOn(wrapper, 'getBoundingClientRect').mockReturnValue(getMockDomRect({ width: 640, height: 480 }));
+    Object.defineProperty(wrapper, 'offsetWidth', { configurable: true, value: 320 });
+    Object.defineProperty(wrapper, 'offsetHeight', { configurable: true, value: 240 });
+
+    act(() => {
+      wrapper.dispatchEvent(pointerEvent('pointerdown', { clientX: 200, clientY: 200 }));
+    });
+    // 50px on screen is 25px of the 250px plot: a tenth of the visible half of the data.
+    moveMouse(wrapper, 250, 200);
+
+    expect(zoom()?.x.start).toBeCloseTo(0.2);
+    expect(zoom()?.x.end).toBeCloseTo(0.7);
   });
 });

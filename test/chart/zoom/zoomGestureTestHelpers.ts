@@ -28,6 +28,7 @@ export function createMockZoomApi(): MockZoomApi {
   return {
     element,
     getOffset: vi.fn(() => ({ left: 0, top: 0, width: PLOT_SIZE, height: PLOT_SIZE })),
+    chartPixels: vi.fn((clientX: number, clientY: number) => ({ x: clientX, y: clientY })),
     plotFractions: vi.fn((clientX: number, clientY: number) => ({
       x: clampToPlot(clientX) / PLOT_SIZE,
       y: 1 - clampToPlot(clientY) / PLOT_SIZE,

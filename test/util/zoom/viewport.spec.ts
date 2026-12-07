@@ -110,6 +110,13 @@ describe('viewport math', () => {
       expectViewportCloseTo(result, { start: 0, end: 0.2 });
     });
 
+    it('ignores a non-finite delta', () => {
+      const viewport = { start: 0.4, end: 0.6 };
+      expect(panViewport(viewport, NaN)).toBe(viewport);
+      expect(panViewport(viewport, Infinity)).toBe(viewport);
+      expect(panViewport(viewport, -Infinity)).toBe(viewport);
+    });
+
     it('cannot pan a full viewport', () => {
       expect(panViewport(FULL_VIEWPORT, 0.3)).toEqual(FULL_VIEWPORT);
     });
