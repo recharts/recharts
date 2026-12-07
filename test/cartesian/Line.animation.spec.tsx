@@ -2044,37 +2044,32 @@ describe('Line animation', () => {
       </LineChart>
     ));
 
-    it('keeps the disabled shape mounted and bypasses point matching across data updates', () => {
-      const match = vi.spyOn(matchBy, 'matchAnimationItems');
-      const chart = (
-        data: typeof PageData,
-        animationInterpolateFn?: LineProps['animationInterpolateFn'],
-        isAnimationActive: LineProps['isAnimationActive'] = false,
-      ) => (
+    function lineChart(data: typeof PageData, props: Partial<LineProps> = {}) {
+      return (
         <LineChart width={400} height={200} data={data}>
-          <Line
-            dataKey="uv"
-            isAnimationActive={isAnimationActive}
-            shape={<CustomLineShape />}
-            animationInterpolateFn={animationInterpolateFn}
-          />
+          <Line dataKey="uv" isAnimationActive={false} {...props} />
         </LineChart>
       );
-      const { container, rerender } = render(chart(PageData));
+    }
+
+    it('keeps the disabled shape mounted and bypasses point matching across data updates', () => {
+      const match = vi.spyOn(matchBy, 'matchAnimationItems');
+      const shapeProps = { shape: <CustomLineShape /> };
+      const { container, rerender } = render(lineChart(PageData, shapeProps));
       const shape = container.querySelector('.custom-line-shape');
       expect(shape).toHaveAttribute('data-t', '1');
       expect(shape).toHaveAttribute('data-is-animating', 'false');
-      rerender(chart(PageData.slice(1)));
+      rerender(lineChart(PageData.slice(1), shapeProps));
       expect(container.querySelector('.custom-line-shape')).toBe(shape);
       expect(match).not.toHaveBeenCalled();
 
       const interpolate = vi.fn<NonNullable<LineProps['animationInterpolateFn']>>(() => []);
-      rerender(chart(PageData, interpolate));
+      rerender(lineChart(PageData, { ...shapeProps, animationInterpolateFn: interpolate }));
       expect(interpolate).toHaveBeenLastCalledWith(expect.any(Array), 1, 'horizontal');
       expect(container.querySelector('.custom-line-shape')).toBeNull();
-      rerender(chart(PageData, undefined, true));
+      rerender(lineChart(PageData, { ...shapeProps, isAnimationActive: true }));
       expect(container.querySelector('.custom-line-shape')).toHaveAttribute('data-t', '0');
-      rerender(chart(PageData));
+      rerender(lineChart(PageData, shapeProps));
       expect(container.querySelector('.custom-line-shape')).toHaveAttribute('data-t', '1');
     });
 
@@ -2083,16 +2078,8 @@ describe('Line animation', () => {
         const [count, setCount] = useState(0);
         return <g data-testid={testId} data-count={count} onClick={() => setCount(count + 1)} />;
       }
-      const chart = (isAnimationActive: LineProps['isAnimationActive']) => (
-        <LineChart width={400} height={200} data={PageData}>
-          <Line
-            dataKey="uv"
-            isAnimationActive={isAnimationActive}
-            shape={<Counter testId="shape" />}
-            dot={<Counter testId="dot" />}
-          />
-        </LineChart>
-      );
+      const chart = (isAnimationActive: LineProps['isAnimationActive']) =>
+        lineChart(PageData, { isAnimationActive, shape: <Counter testId="shape" />, dot: <Counter testId="dot" /> });
       vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
       const { getByTestId, getAllByTestId, rerender } = render(chart(false));
       fireEvent.click(getByTestId('shape'));
@@ -2110,11 +2097,7 @@ describe('Line animation', () => {
         const [selected, setSelected] = useState(false);
         return <circle data-testid={payload?.name} data-selected={selected} onClick={() => setSelected(true)} />;
       }
-      const chart = (data: typeof PageData) => (
-        <LineChart width={400} height={200} data={data}>
-          <Line dataKey="uv" isAnimationActive={false} dot={<SelectableDot />} />
-        </LineChart>
-      );
+      const chart = (data: typeof PageData) => lineChart(data, { dot: <SelectableDot /> });
       const { getByTestId, rerender } = render(chart(PageData));
       fireEvent.click(getByTestId('Page A'));
       expect(getByTestId('Page A')).toHaveAttribute('data-selected', 'true');
@@ -2125,16 +2108,8 @@ describe('Line animation', () => {
     it('treats the first visible shape as an entrance after an empty static frame', () => {
       const interpolate: NonNullable<LineProps['animationInterpolateFn']> = items =>
         (items ?? []).flatMap(item => (item.status !== 'removed' && item.next.value >= 300 ? [item.next] : []));
-      const chart = (data: typeof PageData, isAnimationActive: boolean) => (
-        <LineChart width={400} height={200} data={data}>
-          <Line
-            dataKey="uv"
-            isAnimationActive={isAnimationActive}
-            animationInterpolateFn={interpolate}
-            shape={<CustomLineShape />}
-          />
-        </LineChart>
-      );
+      const chart = (data: typeof PageData, isAnimationActive: boolean) =>
+        lineChart(data, { isAnimationActive, animationInterpolateFn: interpolate, shape: <CustomLineShape /> });
       const { container, rerender } = render(chart(PageData.slice(3), false));
       expect(container.querySelector('.custom-line-shape')).toBeNull();
       rerender(chart(PageData, true));
@@ -2153,13 +2128,8 @@ describe('Line animation', () => {
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
       }));
-      const chart = (isAnimationActive: LineProps['isAnimationActive']) => (
-        <LineChart width={400} height={200} data={PageData}>
-          <Line dataKey="uv" isAnimationActive={isAnimationActive} label>
-            <g data-testid="line-child" />
-          </Line>
-        </LineChart>
-      );
+      const chart = (isAnimationActive: LineProps['isAnimationActive']) =>
+        lineChart(PageData, { isAnimationActive, label: true, children: <g data-testid="line-child" /> });
       const { container, getByTestId, rerender } = render(chart(false));
       const child = getByTestId('line-child');
       expect(container.querySelectorAll('.recharts-label')).toHaveLength(PageData.length);
@@ -2178,11 +2148,8 @@ describe('Line animation', () => {
     });
 
     it('starts animation from the last path drawn while disabled', () => {
-      const chart = (data: typeof PageData, isAnimationActive: boolean) => (
-        <LineChart width={400} height={200} data={data}>
-          <Line dataKey="uv" isAnimationActive={isAnimationActive} animationBegin={600} />
-        </LineChart>
-      );
+      const chart = (data: typeof PageData, isAnimationActive: boolean) =>
+        lineChart(data, { isAnimationActive, animationBegin: 600 });
       const { container, rerender } = render(chart(PageData, false));
       const initialPath = getLine(container).getAttribute('d');
       rerender(chart(PageData.slice(1), false));
@@ -2200,11 +2167,8 @@ describe('Line animation', () => {
       const interpolate = vi.fn<NonNullable<LineProps['animationInterpolateFn']>>((items, t) =>
         (items ?? []).flatMap(item => (item.status === 'removed' ? [] : [{ ...item.next, y: t * 10 }])),
       );
-      const chart = (data: typeof PageData, isAnimationActive: boolean) => (
-        <LineChart width={400} height={200} data={data}>
-          <Line dataKey="uv" isAnimationActive={isAnimationActive} animationInterpolateFn={interpolate} />
-        </LineChart>
-      );
+      const chart = (data: typeof PageData, isAnimationActive: boolean) =>
+        lineChart(data, { isAnimationActive, animationInterpolateFn: interpolate });
       const { rerender } = render(chart(PageData, false));
       rerender(chart(PageData.slice(1), false));
       const latest = PageData.slice(2);
@@ -2224,17 +2188,12 @@ describe('Line animation', () => {
     });
 
     it('skips path length measurements while animation is disabled', () => {
-      const chart = (data: typeof PageData) => (
-        <LineChart width={400} height={200} data={data}>
-          <Line dataKey="uv" isAnimationActive={false} />
-        </LineChart>
-      );
-      const { container, rerender } = render(chart(PageData));
+      const { container, rerender } = render(lineChart(PageData));
       const path = container.querySelector<SVGPathElement>('.recharts-line-curve');
       assertNotNull(path);
       const measure = vi.spyOn(path, 'getTotalLength');
-      rerender(chart(PageData.slice(1)));
-      rerender(chart(PageData.slice(2)));
+      rerender(lineChart(PageData.slice(1)));
+      rerender(lineChart(PageData.slice(2)));
       expect(measure).not.toHaveBeenCalled();
     });
 
