@@ -14,6 +14,7 @@ import {
   YAxis,
 } from '../../src';
 import { assertNotNull } from '../helper/assertNotNull';
+import * as brushSlice from '../../src/state/brushSlice';
 import { useAppSelector } from '../../src/state/hooks';
 import { selectAxisRangeWithReverse, selectDisplayedData } from '../../src/state/selectors/axisSelectors';
 import { pageData } from '../../storybook/stories/data';
@@ -44,6 +45,47 @@ describe('<Brush />', () => {
     { date: '2023-01-14', value: 10, name: 'N' },
   ];
 
+  it('only publishes changes to brush geometry and clears settings on unmount', () => {
+    const publish = vi.spyOn(brushSlice, 'setBrushSettings');
+    const chart = (chartWidth: number, startIndex: number, props?: BrushProps) => (
+      <LineChart width={chartWidth} height={200} data={data}>
+        <Brush startIndex={startIndex} padding={{ top: 1, right: 2, bottom: 3, left: 4 }} {...props} />
+      </LineChart>
+    );
+    const { container, rerender, unmount } = render(chart(400, 0));
+    const background = () => container.querySelector('.recharts-brush > rect');
+    expect(background()).toHaveAttribute('width', '390');
+    publish.mockClear();
+    rerender(chart(600, 2));
+    expect(background()).toHaveAttribute('width', '590');
+    expect(publish).not.toHaveBeenCalled();
+
+    const geometry = { x: 25, y: 30, width: 250, height: 45, padding: { top: 4, right: 3, bottom: 2, left: 1 } };
+    rerender(chart(600, 2, geometry));
+    expect(publish).toHaveBeenCalledExactlyOnceWith({ id: expect.any(String), settings: geometry });
+    expect(background()).toHaveAttribute('width', '250');
+    expect(background()).toHaveAttribute('x', '25');
+    unmount();
+    expect(publish).toHaveBeenCalledTimes(2);
+    expect(publish).toHaveBeenLastCalledWith({ id: publish.mock.calls[0][0].id, settings: null });
+  });
+
+  it('restores the remaining Brush geometry when a second Brush unmounts', () => {
+    const chart = (showSecond: boolean) => (
+      <LineChart width={400} height={200} data={data}>
+        <Brush x={10} width={280} />
+        {showSecond && <Brush x={20} width={300} dy={-70} />}
+      </LineChart>
+    );
+    const { container, rerender } = render(chart(true));
+    const backgrounds = () => container.querySelectorAll('.recharts-brush > rect:first-child');
+    expect(backgrounds()).toHaveLength(2);
+    rerender(chart(false));
+    expect(backgrounds()).toHaveLength(1);
+    expect(backgrounds()[0]).toHaveAttribute('x', '10');
+    expect(backgrounds()[0]).toHaveAttribute('width', '280');
+  });
+
   describe('with panorama', () => {
     const renderTestCase = createSelectorTestCase(({ children }) => (
       <LineChart width={400} height={100} data={data}>
@@ -64,6 +106,24 @@ describe('<Brush />', () => {
     function selectAllDotsInPanorama(container: Element) {
       return container.querySelectorAll('.recharts-brush .recharts-line-dot');
     }
+
+    it('moves the first panorama point when only left padding changes', () => {
+      const chart = (left: number) => (
+        <LineChart width={400} height={200} data={data}>
+          <Brush width={300} padding={{ top: 0, right: 7, bottom: 0, left }}>
+            <LineChart>
+              <Line dataKey="value" dot isAnimationActive={false} />
+            </LineChart>
+          </Brush>
+        </LineChart>
+      );
+      const { container, rerender } = render(chart(5));
+      expect(selectAllDotsInPanorama(container)[0]).toHaveAttribute('cx', '5');
+      rerender(chart(25));
+      const dots = selectAllDotsInPanorama(container);
+      expect(dots[0]).toHaveAttribute('cx', '25');
+      expect(dots[dots.length - 1]).toHaveAttribute('cx', '293');
+    });
 
     it('should render two lines, one for the big chart another in the panorama', () => {
       const { container } = renderTestCase();

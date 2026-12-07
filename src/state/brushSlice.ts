@@ -13,7 +13,7 @@ export type BrushSettings = {
   padding: Padding;
 };
 
-const initialState: BrushSettings = {
+const emptyBrushSettings: BrushSettings = {
   x: 0,
   y: 0,
   width: 0,
@@ -21,19 +21,25 @@ const initialState: BrushSettings = {
   padding: { top: 0, right: 0, bottom: 0, left: 0 },
 };
 
+type BrushRegistration = { id: string; settings: BrushSettings };
+const initialState: BrushRegistration[] = [];
+
 export const brushSlice = createSlice({
   name: 'brush',
   initialState,
   reducers: {
-    setBrushSettings(_state: BrushSettings, action: PayloadAction<BrushSettings | null>) {
-      if (action.payload == null) {
-        return initialState;
-      }
-      return action.payload;
+    setBrushSettings(
+      state: BrushRegistration[],
+      { payload: { id, settings } }: PayloadAction<{ id: string; settings: BrushSettings | null }>,
+    ): BrushRegistration[] {
+      const remaining = state.filter(brush => brush.id !== id);
+      return settings == null ? remaining : [...remaining, { id, settings }];
     },
   },
 });
 
 export const { setBrushSettings } = brushSlice.actions;
+export const selectBrushSettings = ({ brush }: { brush: ReadonlyArray<BrushRegistration> }): BrushSettings =>
+  brush[brush.length - 1]?.settings ?? emptyBrushSettings;
 
-export const brushReducer: Reducer<BrushSettings> = brushSlice.reducer;
+export const brushReducer: Reducer<BrushRegistration[]> = brushSlice.reducer;
