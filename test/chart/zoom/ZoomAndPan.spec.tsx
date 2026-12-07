@@ -167,6 +167,36 @@ describe('<ZoomAndPan /> keyboard focus', () => {
     expect(surface).not.toHaveAttribute('tabindex');
   });
 
+  it('keeps the shortcuts for the remaining keyboard gesture when another is disabled', () => {
+    const chart = (firstKeyboard: boolean, secondKeyboard: boolean) => (
+      <LineChart width={400} height={300} data={data} accessibilityLayer={false}>
+        <XAxis dataKey="name" />
+        <YAxis />
+        <Line dataKey="value" isAnimationActive={false} />
+        <ZoomAndPan axis="x" keyboard={firstKeyboard} wheel={false} pointer={false} touch={false} />
+        <ZoomAndPan
+          axis="x"
+          keyboard={secondKeyboard ? { zoomIn: [{ key: 'i' }] } : false}
+          wheel={false}
+          pointer={false}
+          touch={false}
+        />
+      </LineChart>
+    );
+    const { container, rerender } = render(chart(true, true));
+    const surface = container.querySelector('svg.recharts-surface');
+    assertNotNull(surface);
+    expect(surface).toHaveAttribute('aria-keyshortcuts', expect.stringContaining('i'));
+
+    rerender(chart(true, false));
+    expect(surface).toHaveAttribute('aria-keyshortcuts', expect.stringContaining('Plus'));
+    expect(surface).toHaveAttribute('tabindex', '0');
+
+    rerender(chart(false, false));
+    expect(surface).not.toHaveAttribute('aria-keyshortcuts');
+    expect(surface).not.toHaveAttribute('tabindex');
+  });
+
   describe('<ZoomAndPan /> custom bindings', () => {
     it('uses the wheel bindings passed to the public component', () => {
       const { wrapper, state } = renderChart({
