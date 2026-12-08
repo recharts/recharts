@@ -36,9 +36,10 @@ function createCacheKey(text: string | number, style: CSSProperties): string {
   const fontWeight = style.fontWeight || '';
   const fontStyle = style.fontStyle || '';
   const letterSpacing = style.letterSpacing || '';
+  const wordSpacing = style.wordSpacing || '';
   const textTransform = style.textTransform || '';
 
-  return `${text}|${fontSize}|${fontFamily}|${fontWeight}|${fontStyle}|${letterSpacing}|${textTransform}`;
+  return `${text}|${fontSize}|${fontFamily}|${fontWeight}|${fontStyle}|${letterSpacing}|${wordSpacing}|${textTransform}`;
 }
 
 /**

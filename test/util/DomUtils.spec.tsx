@@ -109,6 +109,20 @@ describe('DOMUtils', () => {
     expect(getStringCacheStats().size).toBe(1);
   });
 
+  test('measures different word spacing values and shares equivalent cache entries', () => {
+    const measure = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function mock(
+      this: Element,
+    ) {
+      const spacing = this instanceof HTMLElement ? parseFloat(this.style.wordSpacing) : 0;
+      return new DOMRect(0, 0, 20 + spacing, 17);
+    });
+
+    expect(getStringSize('a b', { wordSpacing: 2 }).width).toBe(22);
+    expect(getStringSize('a b', { wordSpacing: 10 }).width).toBe(30);
+    expect(getStringSize('a b', { wordSpacing: '10px' }).width).toBe(30);
+    expect(measure).toHaveBeenCalledTimes(2);
+  });
+
   test('getStringSize() does not change the style object it was given', () => {
     render(<span id="recharts_measurement_span">test</span>);
     mockGetBoundingClientRect({ width: 25, height: 17 });
