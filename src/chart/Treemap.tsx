@@ -275,10 +275,14 @@ const getWorstScore = (row: AreaArray<TreemapNodeWithArea>, parentSize: number, 
   const parentArea = parentSize * parentSize;
   const rowArea = row.area * row.area;
   const { min, max } = row.reduce(
-    (result: { min: number; max: number }, child: TreemapNodeWithArea) => ({
-      min: Math.min(result.min, child.area),
-      max: Math.max(result.max, child.area),
-    }),
+    // zero-area children take no space in the row, so they don't count for its worst aspect ratio
+    (result: { min: number; max: number }, child: TreemapNodeWithArea) =>
+      child.area > 0
+        ? {
+            min: Math.min(result.min, child.area),
+            max: Math.max(result.max, child.area),
+          }
+        : result,
     { min: Infinity, max: 0 },
   );
 
