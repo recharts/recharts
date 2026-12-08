@@ -8,6 +8,7 @@ import {
   ZoomGestureInstaller,
 } from './ZoomGestureApi';
 import { regionDimensions } from './dragGesture';
+import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
 import {
   CLICK_MOVEMENT_TOLERANCE,
   PointerGestureState,
@@ -63,62 +64,80 @@ export function clickPointerType(
 }
 
 /**
- * Configurable mouse and pen clicks, including the default double-click reset. Interactive targets
- * retain their own behavior.
+ * Decides what a click or native double-click does under the configured click bindings: a zoom in
+ * or out around the pointer, or a reset. Clicks that end a drag, touch clicks and clicks on
+ * interactive targets are left alone.
+ */
+export function doubleClickGestureStep(
+  event: MouseEvent,
+  config: DoubleClickGestureConfig,
+  geometry: Pick<ZoomGestureGeometry, 'pointerRegion' | 'plotFractions'>,
+): ZoomGestureStep {
+  const step = emptyZoomGestureStep();
+  const { axis, zoomFactor, pointerState, bindings } = config;
+  if ((event.type !== 'click' && event.type !== 'dblclick') || event.button !== 0 || pointerState?.dragged) {
+    return step;
+  }
+  if (isInteractiveZoomTarget(event.target)) {
+    return step;
+  }
+  const region = geometry.pointerRegion(event.clientX, event.clientY, event.target);
+  if (region !== 'plot' && region !== 'xAxis' && region !== 'yAxis') {
+    return step;
+  }
+  const pointerType = clickPointerType(event, pointerState);
+  if (pointerType === 'touch') {
+    return step;
+  }
+  const candidates: Array<ZoomBindingMatch<'zoomIn' | 'zoomOut' | 'reset', ZoomPointerClickBinding>> = [];
+  (['zoomIn', 'zoomOut', 'reset'] as const).forEach(action => {
+    bindings[action].forEach(binding => {
+      if (
+        binding.kind === event.type &&
+        (binding.pointerType == null || binding.pointerType === pointerType) &&
+        matchesZoomModifiers(event, binding.modifiers)
+      ) {
+        candidates.push({ action, binding, explicit: bindings.explicit[action] ?? false });
+      }
+    });
+  });
+  const selected = chooseZoomBinding(candidates, () => true);
+  if (selected === 'conflict') {
+    step.effects.push({ type: 'conflict', input: `pointer ${event.type}` });
+    return step;
+  }
+  if (selected == null) {
+    return step;
+  }
+  if (selected.action === 'reset') {
+    step.matches.push('pointer.reset');
+    step.effects.push({ type: 'reset', axis });
+  } else {
+    const fractions = geometry.plotFractions(event.clientX, event.clientY);
+    if (fractions == null) {
+      return step;
+    }
+    const dimensions = regionDimensions(region, axis);
+    if (dimensions.length === 0) {
+      return step;
+    }
+    step.matches.push(`pointer.${selected.action}`);
+    const factor = selected.action === 'zoomIn' ? zoomFactor : 1 / zoomFactor;
+    dimensions.forEach(dimension => step.effects.push({ type: 'zoom', dimension, factor, at: fractions[dimension] }));
+  }
+  step.effects.push({ type: 'refreshPointer', clientX: event.clientX, clientY: event.clientY });
+  return step;
+}
+
+/**
+ * Configurable mouse and pen clicks, including the default double-click reset. See
+ * {@link doubleClickGestureStep}.
  */
 export const installDoubleClickGesture: ZoomGestureInstaller<DoubleClickGestureConfig> = (api, getConfig) => {
   const warnConflict = createZoomConflictWarner();
   const onClick = (event: MouseEvent) => {
-    const { axis, zoomFactor, pointerState, bindings } = getConfig();
-    if (event.button !== 0 || pointerState?.dragged) {
-      return;
-    }
-    if (isInteractiveZoomTarget(event.target)) {
-      return;
-    }
-    const region = api.pointerRegion(event.clientX, event.clientY, event.target);
-    if (region !== 'plot' && region !== 'xAxis' && region !== 'yAxis') {
-      return;
-    }
-    const pointerType = clickPointerType(event, pointerState);
-    if (pointerType === 'touch') {
-      return;
-    }
-    const candidates: Array<ZoomBindingMatch<'zoomIn' | 'zoomOut' | 'reset', ZoomPointerClickBinding>> = [];
-    (['zoomIn', 'zoomOut', 'reset'] as const).forEach(action => {
-      bindings[action].forEach(binding => {
-        if (
-          binding.kind === event.type &&
-          (binding.pointerType == null || binding.pointerType === pointerType) &&
-          matchesZoomModifiers(event, binding.modifiers)
-        ) {
-          candidates.push({ action, binding, explicit: bindings.explicit[action] ?? false });
-        }
-      });
-    });
-    const selected = chooseZoomBinding(candidates, () => true);
-    if (selected === 'conflict') {
-      warnConflict(`pointer ${event.type}`);
-      return;
-    }
-    if (selected == null) {
-      return;
-    }
-    if (selected.action === 'reset') {
-      api.reset(axis);
-    } else {
-      const fractions = api.plotFractions(event.clientX, event.clientY);
-      if (fractions == null) {
-        return;
-      }
-      const dimensions = regionDimensions(region, axis);
-      if (dimensions.length === 0) {
-        return;
-      }
-      const factor = selected.action === 'zoomIn' ? zoomFactor : 1 / zoomFactor;
-      dimensions.forEach(dimension => api.zoomBy(dimension, factor, fractions[dimension]));
-    }
-    api.refreshPointer(event.clientX, event.clientY);
+    const { effects } = doubleClickGestureStep(event, getConfig(), api);
+    applyZoomGestureEffects(api, event, effects, { warnConflict });
   };
 
   api.element.addEventListener('click', onClick);
