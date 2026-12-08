@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useLayoutEffect, useRef } from 'react';
 import { useZoom } from '../../src';
-import type { CartesianZoomProps, ZoomAndPanProps, ZoomViewport } from '../../src';
+import type { ZoomAndPanProps, ZoomViewport } from '../../src';
 
 type AxisWindow = { start: number; end: number };
 
@@ -20,14 +20,21 @@ export type ZoomViewportProbeProps = {
   onViewportChange?: (viewport: Required<ZoomViewport>) => void;
   /** Called with the viewport of every render, including the first one. */
   onRender?: (viewport: Required<ZoomViewport>) => void;
+  /** The `maxZoom` option of `useZoom`, which limits `initialViewport`. */
+  maxZoom?: number;
 };
 
 /**
  * Starts the chart at a viewport and reports viewport changes, using only `useZoom`. Must be rendered
  * inside a chart. This is the pattern the docs recommend in place of viewport chart props.
  */
-export function ZoomViewportProbe({ initialViewport, onViewportChange, onRender }: ZoomViewportProbeProps): null {
-  const { viewport, setViewport } = useZoom();
+export function ZoomViewportProbe({
+  initialViewport,
+  onViewportChange,
+  onRender,
+  maxZoom,
+}: ZoomViewportProbeProps): null {
+  const { viewport, setViewport } = useZoom({ maxZoom });
   onRender?.(viewport);
 
   useLayoutEffect(() => {
@@ -49,27 +56,27 @@ export function ZoomViewportProbe({ initialViewport, onViewportChange, onRender 
   return null;
 }
 
-/** The zoom setup of a test in one object: chart settings, the probe, and the gesture props of `<ZoomAndPan />`. */
-export type ZoomTestProps = CartesianZoomProps & ZoomAndPanProps & ZoomViewportProbeProps;
+/** The zoom setup of a test in one object: the probe, and the gesture props of `<ZoomAndPan />`. */
+export type ZoomTestProps = ZoomAndPanProps & ZoomViewportProbeProps;
 
-/** Lets a test describe its zoom setup in one object, and hand each part to the element that owns it. */
-export function splitZoomProps({
-  zoomLimits,
-  zoomAxis,
-  initialViewport,
-  onViewportChange,
-  onRender,
-  ...gestureProps
-}: ZoomTestProps): {
-  chartProps: CartesianZoomProps;
+/**
+ * Lets a test describe its zoom setup in one object, and hand each part to the element that owns it.
+ * `maxZoom` goes to both `<ZoomAndPan />` and the probe's `useZoom`, so gestures and `initialViewport`
+ * obey the same limit.
+ */
+export function splitZoomProps({ initialViewport, onViewportChange, onRender, ...gestureProps }: ZoomTestProps): {
   gestureProps: ZoomAndPanProps;
   viewportProbe: React.ReactElement;
 } {
   return {
-    chartProps: { zoomLimits, zoomAxis },
     gestureProps,
     viewportProbe: (
-      <ZoomViewportProbe initialViewport={initialViewport} onViewportChange={onViewportChange} onRender={onRender} />
+      <ZoomViewportProbe
+        initialViewport={initialViewport}
+        onViewportChange={onViewportChange}
+        onRender={onRender}
+        maxZoom={gestureProps.maxZoom}
+      />
     ),
   };
 }

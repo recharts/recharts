@@ -12,6 +12,7 @@ type Finger = { clientX: number; clientY: number };
 const config: TouchGestureConfig = {
   bindings: defaultZoomTouchBindings,
   axis: 'xy',
+  maxZoom: 25,
   regions: ['plot', 'xAxis', 'yAxis'],
   pinchThreshold: 0,
 };
@@ -443,7 +444,11 @@ describe('installTouchGesture', () => {
     });
 
     it('spans the whole plot in a dimension it may not change', () => {
-      install({ axis: 'x', bindings: { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'select' }] } });
+      install({
+        axis: 'x',
+        maxZoom: 25,
+        bindings: { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'select' }] },
+      });
       tap(at(20, 20));
       start(at(20, 20));
       move(at(60, 80));

@@ -14,6 +14,7 @@ const data = Array.from({ length: 10 }, (_, i) => ({ name: `#${i}`, value: i * 1
 
 const pan: PointerGestureConfig = {
   axis: 'x',
+  maxZoom: 25,
   regions: ['plot'],
   bindings: pointerBindings({ select: [], reset: [] }),
 };

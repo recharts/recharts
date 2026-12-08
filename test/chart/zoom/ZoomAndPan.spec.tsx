@@ -5,7 +5,6 @@ import { defaultZoomPointerBindings } from '../../../src/chart/zoom/pointerGestu
 import { defaultZoomKeyboardBindings } from '../../../src/chart/zoom/keyboardGesture';
 import { defaultZoomTouchBindings } from '../../../src/chart/zoom/touchGesture';
 import { defaultZoomWheelBindings, Line, LineChart, XAxis, YAxis, ZoomAndPan, ZoomAndPanProps } from '../../../src';
-import type { CartesianZoomProps } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
 import { selectZoomGestureSettings } from '../../../src/state/selectors/zoomSelectors';
@@ -31,7 +30,7 @@ type RenderedChart = {
   wrapper: HTMLElement;
   container: HTMLElement;
   state: () => RechartsRootState | undefined;
-  rerender: (props: ZoomProps | null, nextChartProps?: CartesianZoomProps) => void;
+  rerender: (props: ZoomProps | null) => void;
 };
 
 /*
@@ -43,10 +42,10 @@ function renderChart(
   chartProps: Pick<React.ComponentProps<typeof LineChart>, 'accessibilityLayer' | 'tabIndex' | 'role'> = {},
 ): RenderedChart {
   let readState: () => RechartsRootState | undefined = () => undefined;
-  const chart = (zoom: ZoomProps | null, nextChartProps?: CartesianZoomProps) => {
-    const { chartProps: zoomChartProps, gestureProps, viewportProbe } = splitZoomProps(zoom ?? {});
+  const chart = (zoom: ZoomProps | null) => {
+    const { gestureProps, viewportProbe } = splitZoomProps(zoom ?? {});
     return (
-      <LineChart width={400} height={300} data={data} {...chartProps} {...zoomChartProps} {...nextChartProps}>
+      <LineChart width={400} height={300} data={data} {...chartProps}>
         <XAxis dataKey="name" />
         <YAxis />
         <Line dataKey="value" isAnimationActive={false} />
@@ -67,7 +66,7 @@ function renderChart(
     wrapper,
     container,
     state: () => readState(),
-    rerender: (next, nextChartProps) => rerender(chart(next, nextChartProps)),
+    rerender: next => rerender(chart(next)),
   };
 }
 
@@ -363,23 +362,40 @@ describe('<ZoomAndPan /> keyboard focus', () => {
   });
 });
 
-describe('<ZoomAndPan /> chart-wide settings', () => {
+describe('<ZoomAndPan /> settings', () => {
   it('keeps the defaults for props passed as undefined', () => {
-    const { wrapper, state } = renderChart({ axis: undefined, initialViewport: { x: { start: 0.5, end: 1 } } });
-    expect(state()?.zoomSettings.axis).toBe('xy');
+    const { wrapper, state } = renderChart({
+      axis: undefined,
+      maxZoom: undefined,
+      initialViewport: { x: { start: 0.5, end: 1 } },
+    });
+    expect(gestureSettings(state())?.wheel).toEqual(expect.objectContaining({ axis: 'xy', maxZoom: 25 }));
     drag(wrapper, 200, 233);
     release(233);
 
     expect(state()?.zoom.x.start).toBeCloseTo(0.45);
   });
 
-  it('pulls an uncontrolled viewport inside new limits', () => {
-    const { state, rerender } = renderChart({ axis: 'x', initialViewport: { x: { start: 0.5, end: 0.54 } } });
+  it('zooms in no further than its maxZoom', () => {
+    const { wrapper, state } = renderChart({ axis: 'x', maxZoom: 4, zoomFactor: 2 });
+    for (let i = 0; i < 5; i++) {
+      fireEvent.wheel(wrapper, { deltaY: -100, clientX: 230, clientY: 135, ctrlKey: true });
+    }
+
+    expect((state()?.zoom.x.end ?? 0) - (state()?.zoom.x.start ?? 0)).toBeCloseTo(0.25);
+  });
+
+  it('does not pull back a viewport zoomed in deeper than its maxZoom', () => {
+    const initialViewport = { x: { start: 0.5, end: 0.54 } };
+    const { wrapper, state, rerender } = renderChart({ axis: 'x', zoomFactor: 2, initialViewport });
     expect(state()?.zoom.x.end).toBeCloseTo(0.54);
 
-    rerender({ axis: 'x', zoomLimits: { maxZoom: 5 }, initialViewport: { x: { start: 0.5, end: 0.54 } } });
-    expect(state()?.zoom.x.start).toBeCloseTo(0.42);
-    expect(state()?.zoom.x.end).toBeCloseTo(0.62);
+    rerender({ axis: 'x', maxZoom: 4, zoomFactor: 2, initialViewport });
+    expect(state()?.zoom.x.end).toBeCloseTo(0.54);
+
+    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 230, clientY: 135, ctrlKey: true });
+    expect(state()?.zoom.x.start).toBeCloseTo(0.5);
+    expect(state()?.zoom.x.end).toBeCloseTo(0.54);
   });
 
   it('registers the settings of each installed gesture, without callbacks', () => {
@@ -389,6 +405,7 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
 
     expect(gestures?.wheel).toEqual({
       axis: 'xy',
+      maxZoom: 25,
       regions: ['plot', 'xAxis', 'yAxis'],
       zoomFactor: 2,
       panStep: 0.0015,
@@ -396,6 +413,7 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
     });
     expect(gestures?.pointer).toEqual({
       axis: 'xy',
+      maxZoom: 25,
       regions: ['plot', 'xAxis', 'yAxis'],
       zoomFactor: 2,
       bindings: defaultZoomPointerBindings,
@@ -434,48 +452,21 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
 
     expect(gestureSettings(readState())?.wheel?.zoomFactor).toBe(2);
   });
+});
 
-  it('takes its limits and axis from the chart, whether or not it is mounted', () => {
-    const chart = { zoomAxis: 'x', zoomLimits: { minZoom: 1, maxZoom: 10 } } as const;
-    const { state, rerender } = renderChart(chart);
-    expect(state()?.zoomSettings).toEqual({
-      axis: 'x',
-      gestures: expect.any(Object),
-      limits: { minZoom: 1, maxZoom: 10 },
-    });
+describe('<ZoomAndPan /> axis', () => {
+  it('zooms only the dimensions of its axis', () => {
+    const { wrapper, container, state } = renderChart({ axis: 'x', zoomFactor: 2 });
+    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 230, clientY: 135, ctrlKey: true });
+
+    expect(state()?.zoom.x).not.toEqual({ start: 0, end: 1 });
+    expect(state()?.zoom.y).toEqual({ start: 0, end: 1 });
     expect(gestureSettings(state())).toEqual({
       wheel: expect.objectContaining({ axis: 'x' }),
       pointer: expect.objectContaining({ axis: 'x' }),
       keyboard: expect.objectContaining({ axis: 'x' }),
       touch: expect.objectContaining({ axis: 'x' }),
     });
-
-    // removing the gestures keeps the chart settings
-    rerender(null, chart);
-    expect(state()?.zoomSettings).toEqual({
-      axis: 'x',
-      gestures: {},
-      limits: { minZoom: 1, maxZoom: 10 },
-    });
-  });
-});
-
-describe('<ZoomAndPan /> and the chart zoomAxis', () => {
-  it('zooms only the dimensions of both its axis and the chart zoomAxis', () => {
-    const { wrapper, container, state } = renderChart({ zoomAxis: 'x', zoomFactor: 2 });
-    fireEvent.wheel(wrapper, { deltaY: -100, clientX: 230, clientY: 135, ctrlKey: true });
-
-    expect(state()?.zoom.x).not.toEqual({ start: 0, end: 1 });
-    expect(state()?.zoom.y).toEqual({ start: 0, end: 1 });
     expect(container.querySelector('svg.recharts-surface')?.getAttribute('aria-keyshortcuts')).not.toContain('ArrowUp');
-  });
-
-  it('installs no gesture when its axis and the chart zoomAxis have nothing in common', () => {
-    const { wrapper, container, state } = renderChart({ zoomAxis: 'x', axis: 'y' });
-    const notPrevented = fireEvent.wheel(wrapper, { deltaY: -100, clientX: 230, clientY: 135, ctrlKey: true });
-
-    expect(notPrevented).toBe(true);
-    expect(state()?.zoom.y).toEqual({ start: 0, end: 1 });
-    expect(container.querySelector('svg.recharts-surface')).not.toHaveAttribute('aria-keyshortcuts');
   });
 });

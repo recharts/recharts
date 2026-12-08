@@ -83,6 +83,8 @@ export type KeyboardGestureConfig = {
    * advertises with `aria-keyshortcuts` (see {@link getKeyboardGestureAriaKeyShortcuts}).
    */
   axis: ZoomAxis;
+  /** Deepest zoom-in, as a zoom factor: `25` shows a 25th of the axis. */
+  maxZoom: number;
   /** Zoom factor per key press; `1.15` zooms in by 15%. Must be greater than 1. */
   zoomFactor: number;
   /** Fraction of the visible window panned per arrow key press. */

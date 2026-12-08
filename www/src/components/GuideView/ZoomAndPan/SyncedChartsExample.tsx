@@ -6,27 +6,27 @@ const chartStyle = { width: '100%', maxWidth: 700, maxHeight: '35vh', aspectRati
 
 /*
  * Charts with the same syncId share their zoom viewport: zoom or pan either chart and the other one follows.
- * Each chart applies its own zoomAxis and zoomLimits to what it receives.
+ * The viewport is shared as sent; each ZoomAndPan only decides which dimensions its own gestures change.
  */
 export default function SyncedChartsExample() {
   return (
     <div style={{ width: '100%' }}>
-      <LineChart style={chartStyle} responsive data={data} syncId="zoom-guide" zoomAxis="x">
+      <LineChart style={chartStyle} responsive data={data} syncId="zoom-guide">
         <CartesianGrid strokeDasharray="3 3" />
         <XAxis dataKey="label" />
         <YAxis />
         <Tooltip />
         <Line type="monotone" dataKey="x" dot={false} isAnimationActive={false} />
-        <ZoomAndPan />
+        <ZoomAndPan axis="x" />
         <RechartsDevtools />
       </LineChart>
-      <LineChart style={chartStyle} responsive data={data} syncId="zoom-guide" zoomAxis="x">
+      <LineChart style={chartStyle} responsive data={data} syncId="zoom-guide">
         <CartesianGrid strokeDasharray="3 3" />
         <XAxis dataKey="label" />
         <YAxis />
         <Tooltip />
         <Line type="monotone" dataKey="y" dot={false} isAnimationActive={false} />
-        <ZoomAndPan />
+        <ZoomAndPan axis="x" />
       </LineChart>
     </div>
   );

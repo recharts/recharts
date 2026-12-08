@@ -10,6 +10,7 @@ import {
 } from './ZoomGestureApi';
 import { ZoomViewport } from '../../util/zoom/viewport';
 import { DragRegion, getSelectionRect, isDragRegion, panWithDrag, regionDimensions } from './dragGesture';
+import { DEFAULT_MAX_ZOOM } from '../../util/zoom/zoomActions';
 import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
 
 export type { DragRegion };
@@ -86,6 +87,8 @@ export type PointerGestureState = {
 export type PointerGestureConfig = {
   /** Which dimensions the drag may change. */
   axis: ZoomAxis;
+  /** Deepest zoom-in, as a zoom factor: `25` shows a 25th of the axis. */
+  maxZoom: number;
   /**
    * Where a drag may start. A drag on the plot changes every dimension of `axis`; a drag on an axis
    * band changes only that axis.
@@ -169,7 +172,12 @@ export function createPointerGestureMachine(): PointerGestureMachine {
   const presses = new Map<number, PointerPress>();
   let lastPointerId: number | null = null;
   let step = emptyZoomGestureStep();
-  let config: PointerGestureConfig = { axis: 'xy', regions: [], bindings: defaultZoomPointerBindings };
+  let config: PointerGestureConfig = {
+    axis: 'xy',
+    maxZoom: DEFAULT_MAX_ZOOM,
+    regions: [],
+    bindings: defaultZoomPointerBindings,
+  };
 
   const endPress = (pointerId: number): void => {
     if (!presses.has(pointerId)) {

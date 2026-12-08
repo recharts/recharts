@@ -23,6 +23,7 @@ const data = [
 const config: TouchGestureConfig = {
   bindings: defaultZoomTouchBindings,
   axis: 'x',
+  maxZoom: 25,
   regions: ['plot', 'xAxis', 'yAxis'],
   pinchThreshold: 0,
 };

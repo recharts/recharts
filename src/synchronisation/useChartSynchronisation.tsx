@@ -17,14 +17,8 @@ import { ActiveLabel, MouseHandlerDataParam } from './types';
 import { noop } from '../util/DataUtils';
 import { setZoom } from '../state/zoomSlice';
 import type { ZoomState } from '../state/zoomSlice';
-import { clampDimensionToLimits } from '../util/zoom/zoomActions';
 import { viewportsEqual } from '../util/zoom/viewport';
-import {
-  selectIsZoomSupported,
-  selectSharedZoomAxis,
-  selectSharedZoomLimits,
-  selectZoom,
-} from '../state/selectors/zoomSelectors';
+import { selectIsZoomSupported, selectZoom } from '../state/selectors/zoomSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
 
 function zoomStatesEqual(a: ZoomState, b: ZoomState): boolean {
@@ -454,22 +448,8 @@ function useZoomChartSynchronisation(): void {
         return;
       }
       const current = selectZoom(state);
-      const liveAxis = selectSharedZoomAxis(state);
-      const liveLimits = selectSharedZoomLimits(state);
-      const xEnabled = liveAxis == null || liveAxis === 'x' || liveAxis === 'xy';
-      const yEnabled = liveAxis == null || liveAxis === 'y' || liveAxis === 'xy';
-      let nextX = current.x;
-      let nextY = current.y;
-      if (xEnabled) {
-        nextX = liveLimits == null ? incomingZoom.x : clampDimensionToLimits(incomingZoom.x, liveLimits);
-      }
-      if (yEnabled) {
-        nextY = liveLimits == null ? incomingZoom.y : clampDimensionToLimits(incomingZoom.y, liveLimits);
-      }
-      const next: ZoomState = {
-        x: nextX,
-        y: nextY,
-      };
+      // The sending chart's controls already applied their axis and maxZoom: follow both dimensions as sent.
+      const next: ZoomState = incomingZoom;
       if (zoomStatesEqual(current, next)) {
         return;
       }

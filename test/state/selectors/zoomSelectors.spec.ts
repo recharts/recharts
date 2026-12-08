@@ -3,19 +3,12 @@ import { defaultZoomWheelBindings } from '../../../src/chart/zoom/wheelGesture';
 import { defaultZoomKeyboardBindings } from '../../../src/chart/zoom/keyboardGesture';
 import { createRechartsStore } from '../../../src/state/store';
 import { setAxisViewport } from '../../../src/state/zoomSlice';
-import {
-  setZoomAxis,
-  removeZoomGestureSettings,
-  setZoomGestureSettings,
-  setZoomLimits,
-} from '../../../src/state/zoomSettingsSlice';
+import { removeZoomGestureSettings, setZoomGestureSettings } from '../../../src/state/zoomSettingsSlice';
 import {
   selectAxisViewport,
   selectIsZoomed,
   selectAriaKeyShortcuts,
   selectZoomGestureSettings,
-  selectSharedZoomAxis,
-  selectSharedZoomLimits,
   selectZoom,
 } from '../../../src/state/selectors/zoomSelectors';
 import { FULL_VIEWPORT } from '../../../src/util/zoom/viewport';
@@ -33,31 +26,11 @@ describe('zoom selectors', () => {
     expect(selectAxisViewport(store.getState(), 'y')).toEqual(FULL_VIEWPORT);
   });
 
-  it('selectSharedZoomLimits returns the chart-level zoom limits', () => {
-    const store = createRechartsStore();
-    const limits = { minZoom: 2, maxZoom: 10 };
-
-    expect(selectSharedZoomLimits(store.getState())).toEqual({ minZoom: 1, maxZoom: 25 });
-
-    store.dispatch(setZoomLimits(limits));
-
-    expect(selectSharedZoomLimits(store.getState())).toEqual(limits);
-  });
-
-  it('selectSharedZoomAxis returns the chart-level zoom axis', () => {
-    const store = createRechartsStore();
-
-    expect(selectSharedZoomAxis(store.getState())).toBe('xy');
-
-    store.dispatch(setZoomAxis('x'));
-
-    expect(selectSharedZoomAxis(store.getState())).toBe('x');
-  });
-
   it('selectAriaKeyShortcuts returns the shortcuts of the installed keyboard gesture', () => {
     const store = createRechartsStore();
     const keyboard = {
       axis: 'x',
+      maxZoom: 25,
       zoomFactor: 1.15,
       panStep: 0.1,
       ariaKeyShortcuts: 'Plus = - _ 0',
@@ -75,6 +48,7 @@ describe('zoom selectors', () => {
     const store = createRechartsStore();
     const keyboard = {
       axis: 'x',
+      maxZoom: 25,
       zoomFactor: 1.15,
       panStep: 0.1,
       ariaKeyShortcuts: 'Plus = - _ 0',
@@ -97,6 +71,7 @@ describe('zoom selectors', () => {
     const store = createRechartsStore();
     const wheel = {
       axis: 'xy',
+      maxZoom: 25,
       regions: ['plot'],
       zoomFactor: 2,
       panStep: 0.01,
@@ -119,6 +94,7 @@ describe('zoom selectors', () => {
     const store = createRechartsStore();
     const wheel = {
       axis: 'xy',
+      maxZoom: 25,
       regions: ['plot'],
       zoomFactor: 2,
       panStep: 0.01,
@@ -126,6 +102,7 @@ describe('zoom selectors', () => {
     } as const;
     const otherWheel = {
       axis: 'x',
+      maxZoom: 25,
       regions: ['plot'],
       zoomFactor: 3,
       panStep: 0.02,
@@ -133,6 +110,7 @@ describe('zoom selectors', () => {
     } as const;
     const keyboard = {
       axis: 'xy',
+      maxZoom: 25,
       zoomFactor: 1.15,
       panStep: 0.1,
       ariaKeyShortcuts: '',

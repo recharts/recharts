@@ -3,16 +3,11 @@ import { defaultZoomKeyboardBindings } from '../../src/chart/zoom/keyboardGestur
 import {
   removeZoomGestureSettings,
   setZoomGestureSettings,
-  setZoomAxis,
-  setZoomLimits,
   ZoomSettingsState,
   zoomSettingsReducer,
 } from '../../src/state/zoomSettingsSlice';
-import { ZoomAxis } from '../../src/state/zoomSlice';
 
 const initialState: ZoomSettingsState = {
-  limits: { minZoom: 1, maxZoom: 25 },
-  axis: 'xy',
   gestures: {},
 };
 
@@ -21,43 +16,10 @@ describe('zoomSettingsSlice', () => {
     expect(zoomSettingsReducer(undefined, { type: '@@INIT' })).toEqual(initialState);
   });
 
-  describe('setZoomLimits', () => {
-    it('updates the shared zoom limits', () => {
-      const firstLimits = { minZoom: 1, maxZoom: 40 };
-      const nextLimits = { minZoom: 2, maxZoom: 10 };
-
-      const state = zoomSettingsReducer(initialState, setZoomLimits(firstLimits));
-      expect(state.limits).toEqual(firstLimits);
-
-      const updated = zoomSettingsReducer(state, setZoomLimits(nextLimits));
-      expect(updated.limits).toEqual(nextLimits);
-    });
-
-    it('does not change state for redundant limits', () => {
-      const limits = { minZoom: 1, maxZoom: 25 };
-      const state = zoomSettingsReducer(initialState, setZoomLimits(limits));
-
-      const repeated = zoomSettingsReducer(state, setZoomLimits({ ...limits }));
-
-      expect(repeated).toBe(state);
-    });
-  });
-
-  describe('setZoomAxis', () => {
-    it('updates the shared zoom axis', () => {
-      let state = initialState;
-      const axes: ZoomAxis[] = ['x', 'y', 'xy'];
-
-      axes.forEach(axis => {
-        state = zoomSettingsReducer(state, setZoomAxis(axis));
-        expect(state.axis).toBe(axis);
-      });
-    });
-  });
-
   describe('setZoomGestureSettings', () => {
     const keyboard = {
       axis: 'xy',
+      maxZoom: 25,
       zoomFactor: 1.15,
       panStep: 0.1,
       ariaKeyShortcuts: '',
@@ -65,6 +27,7 @@ describe('zoomSettingsSlice', () => {
     } as const;
     const otherKeyboard = {
       axis: 'x',
+      maxZoom: 25,
       zoomFactor: 2,
       panStep: 0.2,
       ariaKeyShortcuts: '',

@@ -8,7 +8,7 @@ import {
   ZoomModifierBinding,
 } from './ZoomGestureApi';
 import { ZoomViewport } from '../../util/zoom/viewport';
-import { DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
+import { DEFAULT_MAX_ZOOM, DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
 import { DragRegion, getSelectionRect, isDragRegion, panWithDrag, regionDimensions } from './dragGesture';
 import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
 
@@ -95,6 +95,8 @@ export const defaultZoomTouchBindings = {
 export type TouchGestureConfig = {
   /** Which dimensions the touch gestures may change. */
   axis: ZoomAxis;
+  /** Deepest zoom-in, as a zoom factor: `25` shows a 25th of the axis. */
+  maxZoom: number;
   /**
    * Where a touch gesture may start. On the plot, gestures change every dimension of `axis`; on an
    * axis band, a one-finger drag pans that axis and a pinch zooms only that axis.
@@ -218,6 +220,7 @@ export function createTouchGestureMachine(): TouchGestureMachine {
   let step = emptyZoomGestureStep();
   let config: TouchGestureConfig = {
     axis: 'xy',
+    maxZoom: DEFAULT_MAX_ZOOM,
     regions: [],
     pinchThreshold: 0,
     bindings: defaultZoomTouchBindings,

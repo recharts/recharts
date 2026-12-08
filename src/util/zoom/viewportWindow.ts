@@ -1,6 +1,5 @@
 import { ZoomState } from '../../state/zoomSlice';
 import { AxisViewport, clampRatio, clampViewport, getViewportWidth, panViewport } from './viewport';
-import { ResolvedZoomLimits } from './zoomActions';
 
 export type ViewportWindowArea = {
   x: number;
@@ -137,7 +136,7 @@ export function resizeZoomStateRect(
   handle: ViewportWindowHandle,
   pointerX: number,
   pointerY: number,
-  limits?: ResolvedZoomLimits,
+  maxZoom?: number,
 ): ZoomState {
   const rect = zoomStateToRect(zoom, area, flipped);
   let left = rect.x;
@@ -148,12 +147,12 @@ export function resizeZoomStateRect(
   const clampedX = clampPixel(pointerX, area.x, area.width);
   const clampedY = clampPixel(pointerY, area.y, area.height);
 
-  // The zoom limits in pixel terms: a window narrower than minSize would exceed maxZoom, wider
-  // than maxSize would fall below minZoom. Only the dragged edge is clamped, so the anchor holds.
-  const minSizeX = limits ? Math.max((1 / limits.maxZoom) * area.width, MIN_PIXEL_SIZE) : MIN_PIXEL_SIZE;
-  const maxSizeX = limits ? Math.min(1, 1 / limits.minZoom) * area.width : area.width;
-  const minSizeY = limits ? Math.max((1 / limits.maxZoom) * area.height, MIN_PIXEL_SIZE) : MIN_PIXEL_SIZE;
-  const maxSizeY = limits ? Math.min(1, 1 / limits.minZoom) * area.height : area.height;
+  // maxZoom in pixel terms: a window narrower than minSize would exceed it. Only the dragged edge is
+  // clamped, so the anchor holds.
+  const minSizeX = maxZoom ? Math.max((1 / maxZoom) * area.width, MIN_PIXEL_SIZE) : MIN_PIXEL_SIZE;
+  const maxSizeX = area.width;
+  const minSizeY = maxZoom ? Math.max((1 / maxZoom) * area.height, MIN_PIXEL_SIZE) : MIN_PIXEL_SIZE;
+  const maxSizeY = area.height;
 
   if (handle.includes('left')) {
     left = Math.min(Math.max(clampedX, right - maxSizeX), right - minSizeX);

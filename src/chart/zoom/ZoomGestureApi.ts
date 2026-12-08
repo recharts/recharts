@@ -174,17 +174,6 @@ export function axisIncludes(axis: ZoomAxis, dimension: ZoomDimension): boolean 
   return axis === 'xy' || axis === dimension;
 }
 
-/**
- * The dimensions that are in both `a` and `b`, or `null` when they have none in common. A gesture
- * uses it to stay within the chart's `zoomAxis`.
- */
-export function intersectZoomAxes(a: ZoomAxis, b: ZoomAxis): ZoomAxis | null {
-  if (a === 'xy') {
-    return b;
-  }
-  return b === 'xy' || a === b ? a : null;
-}
-
 const INTERACTIVE_ZOOM_TARGET_SELECTOR = [
   'a[href]',
   'button',

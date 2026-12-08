@@ -23,8 +23,6 @@ import {
   WheelEvent,
 } from 'react';
 import type * as d3Scales from 'victory-vendor/d3-scale';
-import type { ZoomLimits } from './zoom/zoomActions';
-import type { ZoomAxis } from '../state/zoomSlice';
 import type { RechartsFill } from '../fill/RechartsFill';
 import type { Props as DotProps } from '../shape/Dot';
 import { AxisRange } from '../state/selectors/axisSelectors';
@@ -1689,8 +1687,7 @@ interface BaseChartProps<DataPointType> extends DataProvider<DataPointType>, Ext
   overflow?: SVGProps<SVGSVGElement>['overflow'];
   /**
    * Charts with the same syncId synchronize Tooltip, Brush, and zoom viewport changes.
-   * Each receiver applies its own `zoomAxis` and `zoomLimits`. Zoom copies normalized viewport
-   * fractions, so charts with different data domains show the same relative portion of their own
+   * Zoom copies both dimensions of the viewport as normalized fractions, so charts with different data domains show the same relative portion of their own
    * data, and a chart mounted after a change keeps its own viewport until the next change.
    *
    * @see {@link https://recharts.github.io/en-US/examples/SynchronizedAreaChart/ Synchronized Charts Example}
@@ -1762,35 +1759,8 @@ export interface EventThrottlingProps {
   throttledEvents?: ReadonlyArray<keyof GlobalEventHandlersEventMap> | 'all';
 }
 
-/**
- * Zoom limits and axis configuration for Cartesian charts. Read and change the viewport itself with `useZoom`.
- *
- * @experimental
- * @public
- */
-export interface CartesianZoomProps {
-  /**
-   * How far the chart can zoom. Gestures, `useZoom` and synchronised charts obey these limits. With
-   * `minZoom` above `1`, an un-zoomed chart starts at the most zoomed-out window the limits allow.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   *
-   * @defaultValue {"minZoom":1,"maxZoom":25}
-   */
-  zoomLimits?: ZoomLimits;
-  /**
-   * Which dimensions of the zoom viewport may change. Gestures and `useZoom` leave the other
-   * dimension alone, and `zoomLimits` do not apply to it. Each gesture can be restricted further.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   *
-   * @defaultValue xy
-   */
-  zoomAxis?: ZoomAxis;
-}
-
 export interface CartesianChartProps<DataPointType = unknown>
-  extends BaseChartProps<DataPointType>, EventThrottlingProps, CartesianZoomProps {
+  extends BaseChartProps<DataPointType>, EventThrottlingProps {
   /**
    * The gap between two bar categories, which can be a percent value or a fixed value.
    *

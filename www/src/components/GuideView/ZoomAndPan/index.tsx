@@ -30,8 +30,7 @@ export function ZoomAndPanGuide() {
         Recharts can zoom and pan cartesian charts (<LinkToApi>LineChart</LinkToApi>, <LinkToApi>AreaChart</LinkToApi>,{' '}
         <LinkToApi>BarChart</LinkToApi>, <LinkToApi>ScatterChart</LinkToApi>, <LinkToApi>ComposedChart</LinkToApi>). It
         is off by default: add <LinkToApi>ZoomAndPan</LinkToApi> to a chart to turn on the gestures. Every gesture is
-        configurable. The zoom limits and axis are chart props, and the <code>useZoom()</code> hook reads and changes
-        the viewport.
+        configurable, and the <code>useZoom()</code> hook reads and changes the viewport.
       </p>
       <p>
         Polar charts, <LinkToApi>FunnelChart</LinkToApi>, <LinkToApi>Sankey</LinkToApi>,{' '}
@@ -78,7 +77,7 @@ export function ZoomAndPanGuide() {
               <code>Shift</code> + wheel over the plot
             </td>
             <td>
-              Pans horizontally; with <code>Ctrl/Cmd</code> too, vertically.
+              Pans. A horizontal scroll pans x and a vertical one pans y; with one axis, either direction pans it.
             </td>
             <td>
               <code>wheel</code>, <code>wheelPanStep</code>
@@ -246,8 +245,10 @@ export function ZoomAndPanGuide() {
       <p>
         Wheel bindings have <code>zoom</code> and <code>pan</code> lists. Both accept <code>reverse</code> to reverse
         the direction. By default, a negative browser wheel delta zooms in; reversing a Ctrl + wheel binding also
-        reverses trackpad pinch, because browsers report them as the same input. Pan bindings can choose{' '}
-        <code>axis: &apos;x&apos; | &apos;y&apos; | &apos;xy&apos; | &apos;auto&apos;</code>; on an axis band the
+        reverses trackpad pinch, because browsers report them as the same input. Pan bindings follow the{' '}
+        <code>axis</code> prop of <code>&lt;ZoomAndPan /&gt;</code>: a horizontal delta pans x and a vertical one pans
+        y. When only one axis can pan, a binding with modifiers pans it by the larger delta, while a binding without
+        modifiers pans only by the matching delta, so the other direction still scrolls the page. On an axis band the
         gesture acts only on that axis.
       </p>
       <p>
@@ -288,24 +289,21 @@ export function ZoomAndPanGuide() {
 
       <h2>Configuration</h2>
       <p>
-        Gestures are configured on <code>&lt;ZoomAndPan /&gt;</code>. What the whole chart can do is configured on the
-        chart:
+        Gestures are configured on <code>&lt;ZoomAndPan /&gt;</code>. Besides the gesture bindings:
       </p>
       <ul>
         <li>
-          <code>zoomLimits</code>: how far the chart can zoom, as zoom factors. The default is{' '}
-          <code>{`{ minZoom: 1, maxZoom: 25 }`}</code>; <code>25</code> shows a 25th of the data. A value you leave out
-          keeps its default.
+          <code>axis</code>: which dimensions of the viewport the gestures change, <code>{`'x'`}</code>,{' '}
+          <code>{`'y'`}</code> or <code>{`'xy'`}</code> (default).
         </li>
         <li>
-          <code>zoomAxis</code>: which dimensions of the viewport can change, <code>{`'x'`}</code>, <code>{`'y'`}</code>{' '}
-          or <code>{`'xy'`}</code> (default). The limits apply only to these. The <code>axis</code> prop of{' '}
-          <code>&lt;ZoomAndPan /&gt;</code> restricts its gestures further.
+          <code>maxZoom</code>: how far the gestures can zoom in, as a zoom factor. The default is <code>25</code>,
+          which shows a 25th of the data. A viewport already zoomed in further is not pulled back.
         </li>
       </ul>
       <p>
         Use the Controls panel in the example to change these props without editing the code. Switch gestures on and
-        off, change the axis, and tune the zoom limits and speeds:
+        off, change the axis, and tune the zoom limit and speeds:
       </p>
       <CodeEditorWithPreview
         Component={ConfiguredExample}
@@ -318,8 +316,7 @@ export function ZoomAndPanGuide() {
       />
       <p>
         The panel starts from the defaults. Use the binding objects shown above to configure individual inputs. The
-        panel does not expose <code>axis</code>, which restricts the gesture dimensions separately from the chart&apos;s{' '}
-        <code>zoomAxis</code>; <code>wheelPanStep</code>, the fraction of the visible window panned per pixel of wheel
+        panel does not expose <code>wheelPanStep</code>, the fraction of the visible window panned per pixel of wheel
         delta (default <code>0.0015</code>); <code>onSelect</code>, called with the selected viewport instead of zooming
         into it when a pointer drag or touch double-tap-drag binding selects; or <code>selectionClassName</code> and{' '}
         <code>selectionStyle</code>, which style the drag selection rectangle.
@@ -332,8 +329,8 @@ export function ZoomAndPanGuide() {
 
       <h2>Synced charts</h2>
       <p>
-        Charts with the same <code>syncId</code> share their viewport. Each chart applies its own <code>zoomAxis</code>{' '}
-        and <code>zoomLimits</code> to it. Zoom or pan either chart:
+        Charts with the same <code>syncId</code> share their viewport: each chart shows the viewport it receives as
+        sent. Zoom or pan either chart:
       </p>
       <CodeEditorWithPreview
         Component={SyncedChartsExample}
@@ -346,8 +343,10 @@ export function ZoomAndPanGuide() {
         Inside a chart, <code>useZoom()</code> returns the viewport and functions to change it:{' '}
         <code>{`{ viewport, isZoomed, setViewport, zoomIn, zoomOut, pan, reset }`}</code>. <code>setViewport</code>{' '}
         changes only the axes you pass. <code>zoomIn</code> and <code>zoomOut</code> multiply the zoom by{' '}
-        <code>1.15</code> unless you pass another factor. The hook works without <code>&lt;ZoomAndPan /&gt;</code>, and
-        obeys the chart&apos;s zoom props. Here the buttons are the only way to zoom:
+        <code>1.15</code> unless you pass another factor; they, and <code>reset</code>, take an optional axis such as{' '}
+        <code>{`'x'`}</code> to change only that dimension. The hook works without <code>&lt;ZoomAndPan /&gt;</code>.
+        Its <code>maxZoom</code> option (default <code>25</code>) caps how far it zooms in, as in{' '}
+        <code>{`useZoom({ maxZoom: 100 })`}</code>. Here the buttons are the only way to zoom:
       </p>
       <CodeEditorWithPreview
         Component={CustomControlsExample}
@@ -356,8 +355,8 @@ export function ZoomAndPanGuide() {
       />
       <p>
         To start zoomed in, call <code>setViewport</code> once in a <code>useLayoutEffect</code> when the component
-        mounts; the chart&apos;s limits apply, and the first paint is already zoomed. To react to changes, read{' '}
-        <code>viewport</code> in an effect: the object changes only when the viewport does.
+        mounts; the first paint is already zoomed. To react to changes, read <code>viewport</code> in an effect: the
+        object changes only when the viewport does.
       </p>
       <pre>{`function StartZoomedIn() {
   const { setViewport } = useZoom();
@@ -393,8 +392,8 @@ type ZoomViewport = { x?: AxisViewport; y?: AxisViewport };
 // the last third of the x axis; y is not zoomed
 { x: { start: 0.66, end: 1 } }`}</pre>
       <p>
-        <code>zoomLimits</code> are not fractions but zoom factors: with <code>maxZoom: 4</code> the narrowest window is{' '}
-        <code>1 / 4</code> of an axis, so <code>end - start</code> is at least <code>0.25</code>.
+        <code>maxZoom</code> is not a fraction but a zoom factor: with <code>maxZoom={'{4}'}</code> the narrowest window
+        is <code>1 / 4</code> of an axis, so <code>end - start</code> is at least <code>0.25</code>.
       </p>
       <p>
         Fractions, rather than pixels or data values, stay correct when the chart resizes, and work the same for

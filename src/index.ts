@@ -119,9 +119,7 @@ export type {
 export { useZoomGestureMatcher } from './chart/zoom/zoomGestureMatcher';
 export type { ZoomGestureMatch } from './chart/zoom/zoomGestureMatcher';
 export type { AxisViewport, ZoomViewport } from './util/zoom/viewport';
-export type { ZoomLimits } from './util/zoom/zoomActions';
 export type { ZoomAxis, ZoomDimension } from './state/zoomSlice';
-export type { CartesianZoomProps } from './util/types';
 export { ReferenceLine } from './cartesian/ReferenceLine';
 export type { Props as ReferenceLineProps, ReferenceLineSegment } from './cartesian/ReferenceLine';
 export { ReferenceDot } from './cartesian/ReferenceDot';
@@ -269,7 +267,7 @@ export {
   useZoom,
   useZoomGestures,
 } from './hooks';
-export type { UseZoomResult } from './hooks';
+export type { UseZoomOptions, UseZoomResult } from './hooks';
 
 export type { CartesianDataPoint, ScaleFunction, InverseScaleFunction } from './hooks';
 

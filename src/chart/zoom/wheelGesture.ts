@@ -33,22 +33,16 @@ export type ZoomWheelZoomBinding = ZoomModifierBinding & {
 };
 
 /**
- * Wheel input that pans. See `axis` for which dimensions it pans.
+ * Wheel input that pans the dimensions of the `axis` of `ZoomAndPan`. With both dimensions it pans x
+ * by the horizontal delta and y by the vertical one, as a trackpad reports them. With one dimension,
+ * a binding with modifiers pans it by the larger delta, so Shift + mouse wheel pans an x-only chart; a
+ * binding without modifiers pans it only by its own delta, and leaves a scroll in the other direction
+ * to the page. Over an axis band it pans only that axis, by the larger delta.
  *
  * @experimental
  * @public
  */
 export type ZoomWheelPanBinding = ZoomModifierBinding & {
-  /**
-   * Panned dimensions on the plot:
-   * - `xy` pans x by the horizontal delta and y by the vertical delta.
-   * - `auto` pans only the dimension of the larger delta: a mostly vertical scroll pans y, a mostly
-   *   horizontal one pans x.
-   * - `x` or `y` pans only that dimension, by the larger delta, whichever its direction.
-   *
-   * Axis bands pan their own dimension, whatever this is. @defaultValue 'xy'
-   */
-  axis?: ZoomAxis | 'auto';
   /**
    * Reverse the pan direction. Like {@link ZoomWheelZoomBinding.reverse}, this applies on top of the
    * operating system's scroll direction setting. @defaultValue false
@@ -76,16 +70,14 @@ export type ZoomWheelBindings = {
  */
 export const defaultZoomWheelBindings = {
   zoom: [{ modifiers: ['Control'] }, { modifiers: ['Meta'] }],
-  pan: [
-    { modifiers: ['Shift'], axis: 'x' },
-    { modifiers: ['Control', 'Shift'], axis: 'y' },
-    { modifiers: ['Meta', 'Shift'], axis: 'y' },
-  ],
+  pan: [{ modifiers: ['Shift'] }],
 } as const satisfies ZoomWheelBindings;
 
 export type WheelGestureConfig = {
   /** Which dimensions the wheel may change. */
   axis: ZoomAxis;
+  /** Deepest zoom-in, as a zoom factor: `25` shows a 25th of the axis. */
+  maxZoom: number;
   /** Where the wheel is handled. Elsewhere the page scrolls as usual. */
   regions: ReadonlyArray<WheelRegion>;
   /** Zoom factor per wheel notch; `1.15` zooms in by 15%. Must be greater than 1. */
@@ -109,10 +101,16 @@ const PIXELS_PER_PINCH_E_FOLD = 100;
 const SCROLL_IDLE_TIMEOUT = 200;
 
 type WheelAction =
-  { zoom: ReadonlyArray<ZoomDimension>; reverse: boolean } | { pan: ReadonlyArray<ZoomDimension>; reverse: boolean };
+  | { zoom: ReadonlyArray<ZoomDimension>; reverse: boolean }
+  | {
+      pan: ReadonlyArray<ZoomDimension>;
+      reverse: boolean;
+      /** Whether a pan of one dimension follows the larger delta, whichever its direction. */
+      anyDelta: boolean;
+    };
 
-/** A wheel binding with its defaults applied. Zoom bindings carry `axis: 'xy'`, which they ignore. */
-type WheelBindingOptions = Required<Omit<ZoomWheelPanBinding, keyof ZoomModifierBinding>>;
+/** A wheel binding with its defaults applied, and whether it needs any modifier. */
+type WheelBindingOptions = Required<Omit<ZoomWheelPanBinding, keyof ZoomModifierBinding>> & { hasModifiers: boolean };
 
 type CompiledWheelBinding = ZoomModifierBinding & ZoomBindingMatch<'zoom' | 'pan', WheelBindingOptions>;
 
@@ -120,12 +118,12 @@ function compileWheelBindings(bindings: ZoomWheelBindings): ReadonlyArray<Compil
   return [
     ...bindings.zoom.map(binding => ({
       action: 'zoom' as const,
-      binding: { axis: 'xy' as const, reverse: binding.reverse ?? false },
+      binding: { reverse: binding.reverse ?? false, hasModifiers: (binding.modifiers?.length ?? 0) > 0 },
       modifiers: binding.modifiers,
     })),
     ...bindings.pan.map(binding => ({
       action: 'pan' as const,
-      binding: { axis: binding.axis ?? 'xy', reverse: binding.reverse ?? false },
+      binding: { reverse: binding.reverse ?? false, hasModifiers: (binding.modifiers?.length ?? 0) > 0 },
       modifiers: binding.modifiers,
     })),
   ];
@@ -134,14 +132,10 @@ function compileWheelBindings(bindings: ZoomWheelBindings): ReadonlyArray<Compil
 function wheelAction(
   region: WheelRegion,
   event: WheelEvent,
-  dominant: ZoomDimension,
   bindings: ReadonlyArray<CompiledWheelBinding>,
 ): WheelAction | 'conflict' | null {
   const candidates = bindings.filter(binding => matchesZoomModifiers(event, binding.modifiers));
-  const selected = chooseZoomBinding(
-    candidates,
-    (first, second) => first.axis === second.axis && first.reverse === second.reverse,
-  );
+  const selected = chooseZoomBinding(candidates, (first, second) => first.reverse === second.reverse);
   if (selected == null || selected === 'conflict') {
     return selected;
   }
@@ -150,9 +144,11 @@ function wheelAction(
   if (selected.action === 'zoom') {
     return { zoom: dimensions, reverse: selected.binding.reverse };
   }
-  const panAxis = selected.binding.axis;
-  const panDimensions = region !== 'plot' || panAxis === 'xy' ? dimensions : [panAxis === 'auto' ? dominant : panAxis];
-  return { pan: panDimensions, reverse: selected.binding.reverse };
+  return {
+    pan: dimensions,
+    reverse: selected.binding.reverse,
+    anyDelta: region !== 'plot' || selected.binding.hasModifiers,
+  };
 }
 
 /** The deltas of an event in pixels, and the dimension of the larger one. */
@@ -225,7 +221,7 @@ export function wheelGestureStep(
   }
   const zoomKey = event.ctrlKey || event.metaKey;
   const pixels = wheelPixels(event);
-  const action = wheelAction(region, event, pixels.dominant, getCompiledWheelBindings(bindings));
+  const action = wheelAction(region, event, getCompiledWheelBindings(bindings));
   if (action === 'conflict') {
     step.effects.push({ type: 'conflict', input: 'wheel' });
     return step;
@@ -255,7 +251,7 @@ export function wheelGestureStep(
     const zoomDelta = action.reverse ? -delta : delta;
     const factor = wheelZoomFactor(zoomDelta, pinch, zoomFactor);
     dimensions.forEach(dimension => step.effects.push({ type: 'zoom', dimension, factor, at: fractions[dimension] }));
-  } else if (action.pan.length === 1) {
+  } else if (dimensions.length === 1 && action.anyDelta) {
     const direction = action.reverse ? -1 : 1;
     dimensions.forEach(dimension => step.effects.push({ type: 'pan', dimension, delta: direction * delta * panStep }));
   } else if (dimensions.includes(pixels.dominant)) {

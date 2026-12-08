@@ -18,7 +18,7 @@ function ZoomButtons() {
   const buttons = [
     { label: '+', name: 'Zoom in', onClick: () => zoomIn() },
     { label: '−', name: 'Zoom out', onClick: () => zoomOut() },
-    { label: 'Reset', name: 'Reset zoom', onClick: reset },
+    { label: 'Reset', name: 'Reset zoom', onClick: () => reset() },
   ];
   return (
     <g transform="translate(70, 330)">

@@ -71,13 +71,13 @@ export default function ViewportStateExample() {
           x: {viewport.x.start.toFixed(2)} to {viewport.x.end.toFixed(2)}
         </output>
       </p>
-      <LineChart style={chartStyle} responsive data={data} zoomAxis="x">
+      <LineChart style={chartStyle} responsive data={data}>
         <CartesianGrid strokeDasharray="3 3" />
         <XAxis dataKey="label" />
         <YAxis />
         <Tooltip />
         <Line type="monotone" dataKey="x" dot={false} isAnimationActive={false} />
-        <ZoomAndPan />
+        <ZoomAndPan axis="x" />
         <ZoomStateBridge viewport={viewport} onViewportChange={setViewport} />
         <RechartsDevtools />
       </LineChart>

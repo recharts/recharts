@@ -19,6 +19,8 @@ import {
 export type DoubleClickGestureConfig = {
   /** Which dimensions clicks may change. */
   axis: ZoomAxis;
+  /** Deepest zoom-in, as a zoom factor: `25` shows a 25th of the axis. */
+  maxZoom: number;
   zoomFactor: number;
   bindings: ZoomPointerBindings;
   pointerState?: PointerGestureState;

@@ -19,7 +19,13 @@ const data = [
   { name: 'D', value: 40 },
 ];
 
-const config: KeyboardGestureConfig = { bindings: defaultZoomKeyboardBindings, axis: 'x', zoomFactor: 2, panStep: 0.5 };
+const config: KeyboardGestureConfig = {
+  bindings: defaultZoomKeyboardBindings,
+  axis: 'x',
+  maxZoom: 25,
+  zoomFactor: 2,
+  panStep: 0.5,
+};
 
 function KeyboardGesture({
   gestureConfig,

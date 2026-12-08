@@ -10,9 +10,9 @@ import { splitZoomProps, ZoomTestProps } from '../helper/splitZoomProps';
 const data = Array.from({ length: 20 }, (_, i) => ({ name: `#${i}`, uv: 1000 + i * 50 }));
 
 function renderChart(zoom: ZoomTestProps & ZoomAndPanProps) {
-  const { chartProps, gestureProps, viewportProbe } = splitZoomProps(zoom);
+  const { gestureProps, viewportProbe } = splitZoomProps(zoom);
   const utils = render(
-    <LineChart width={400} height={300} data={data} {...chartProps}>
+    <LineChart width={400} height={300} data={data}>
       <XAxis dataKey="name" />
       <YAxis />
       <Line type="monotone" dataKey="uv" isAnimationActive={false} />

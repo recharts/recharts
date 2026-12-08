@@ -10,11 +10,13 @@ import {
 
 const pan: PointerGestureConfig = {
   axis: 'xy',
+  maxZoom: 25,
   regions: ['plot'],
   bindings: pointerBindings({ select: [], reset: [] }),
 };
 const shiftSelect: PointerGestureConfig = {
   axis: 'xy',
+  maxZoom: 25,
   regions: ['plot'],
   bindings: pointerBindings({ pan: [], reset: [] }),
 };
@@ -62,7 +64,7 @@ describe('installPointerGesture', () => {
   describe('custom bindings', () => {
     it('matches a pen drag and its modifiers exactly', () => {
       const bindings = pointerBindings({ pan: [{ kind: 'drag', pointerType: 'pen', modifiers: ['Alt'] }] });
-      install({ axis: 'xy', regions: ['plot'], bindings });
+      install({ axis: 'xy', maxZoom: 25, regions: ['plot'], bindings });
 
       down({ pointerType: 'mouse', altKey: true, clientX: 50, clientY: 50 });
       move({ clientX: 60, clientY: 50 });
@@ -77,7 +79,7 @@ describe('installPointerGesture', () => {
 
     it('pans with Shift + drag once the select bindings no longer use it', () => {
       const bindings = pointerBindings({ pan: [{ kind: 'drag', modifiers: ['Shift'] }], select: [] });
-      install({ axis: 'xy', regions: ['plot'], bindings });
+      install({ axis: 'xy', maxZoom: 25, regions: ['plot'], bindings });
       down({ shiftKey: true, clientX: 50, clientY: 50 });
       move({ shiftKey: true, clientX: 60, clientY: 50 });
 
@@ -87,7 +89,7 @@ describe('installPointerGesture', () => {
 
     it('uses the pan binding on an axis when selection is limited to the plot', () => {
       const bindings = pointerBindings({ select: [{ kind: 'drag' }], reset: [] });
-      install({ axis: 'xy', regions: ['plot', 'xAxis'], selectRegions: ['plot'], bindings });
+      install({ axis: 'xy', maxZoom: 25, regions: ['plot', 'xAxis'], selectRegions: ['plot'], bindings });
       api.pointerRegion.mockReturnValue('xAxis');
       down({ clientX: 20, clientY: 110 });
       move({ clientX: 60, clientY: 110 });
@@ -99,7 +101,7 @@ describe('installPointerGesture', () => {
     it('does not perform conflicting explicit drag actions', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const bindings = pointerBindings({ pan: [{ kind: 'drag' }], select: [{ kind: 'drag' }] });
-      install({ axis: 'xy', regions: ['plot'], bindings });
+      install({ axis: 'xy', maxZoom: 25, regions: ['plot'], bindings });
       down({ clientX: 50, clientY: 50 });
       move({ clientX: 60, clientY: 50 });
 
@@ -278,7 +280,13 @@ describe('installPointerGesture', () => {
         pan: [{ kind: 'drag', pointerType: 'mouse' }],
         select: [{ kind: 'drag', pointerType: 'mouse', modifiers: ['Shift'] }],
       });
-      install({ axis: 'xy', regions: ['plot'], bindings, pointerState: { lastPointer: null, dragged: false } });
+      install({
+        axis: 'xy',
+        maxZoom: 25,
+        regions: ['plot'],
+        bindings,
+        pointerState: { lastPointer: null, dragged: false },
+      });
 
       down({ pointerId: 2, pointerType: 'pen', clientX: 20, clientY: 20 });
       down({ pointerId: 1, pointerType: 'mouse', clientX: 20, clientY: 20, shiftKey });

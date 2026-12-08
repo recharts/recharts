@@ -17,9 +17,9 @@ function Capture() {
   return null;
 }
 
-function chart(zoom: ZoomAndPanProps | null, zoomAxis?: 'x' | 'y' | 'xy') {
+function chart(zoom: ZoomAndPanProps | null) {
   return (
-    <LineChart width={400} height={300} data={data} zoomAxis={zoomAxis}>
+    <LineChart width={400} height={300} data={data}>
       <XAxis dataKey="name" />
       <YAxis />
       <Line dataKey="uv" isAnimationActive={false} />
@@ -44,13 +44,14 @@ describe('useZoomGestures', () => {
 
   it('reports every installed gesture with its settings and the bindings in effect', () => {
     const wheel = { ...defaultZoomWheelBindings, zoom: [{ modifiers: ['Alt'] }] } as const;
-    render(chart({ wheel, zoomFactor: 2, axisInteractions: false }));
+    render(chart({ wheel, zoomFactor: 2, axisInteractions: false, maxZoom: 10 }));
 
     expect(gestures).toEqual({
-      wheel: { axis: 'xy', regions: ['plot'], zoomFactor: 2, panStep: 0.0015, bindings: wheel },
-      pointer: { axis: 'xy', regions: ['plot'], zoomFactor: 2, bindings: defaultZoomPointerBindings },
+      wheel: { axis: 'xy', maxZoom: 10, regions: ['plot'], zoomFactor: 2, panStep: 0.0015, bindings: wheel },
+      pointer: { axis: 'xy', maxZoom: 10, regions: ['plot'], zoomFactor: 2, bindings: defaultZoomPointerBindings },
       keyboard: {
         axis: 'xy',
+        maxZoom: 10,
         zoomFactor: 2,
         panStep: 0.1,
         bindings: defaultZoomKeyboardBindings,
@@ -58,6 +59,7 @@ describe('useZoomGestures', () => {
       },
       touch: {
         axis: 'xy',
+        maxZoom: 10,
         regions: ['plot'],
         pinchThreshold: 12,
         zoomFactor: 2,
@@ -79,9 +81,17 @@ describe('useZoomGestures', () => {
     expect(gestures).toEqual(noGestures);
   });
 
-  it('reports the axis the gestures may actually change, within the chart zoomAxis', () => {
-    render(chart({ axis: 'xy' }, 'x'));
+  it('reports the axis of each gesture, which differs between gestures of different ZoomAndPan', () => {
+    render(
+      <LineChart width={400} height={300} data={data}>
+        <Line dataKey="uv" isAnimationActive={false} />
+        <ZoomAndPan axis="x" keyboard={false} />
+        <ZoomAndPan axis="y" wheel={false} pointer={false} touch={false} />
+        <Capture />
+      </LineChart>,
+    );
     expect(gestures?.wheel?.axis).toBe('x');
+    expect(gestures?.keyboard?.axis).toBe('y');
   });
 
   it('settles when the component that reads it also renders ZoomAndPan with new binding objects', () => {

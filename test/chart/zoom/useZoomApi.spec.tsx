@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { act, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -10,7 +10,6 @@ import { Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppDispatch, useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
 import { setAxisViewport, ZoomAxis } from '../../../src/state/zoomSlice';
-import { setZoomLimits } from '../../../src/state/zoomSettingsSlice';
 import { mouseLeaveChart } from '../../../src/state/tooltipSlice';
 import { useZoomApi, useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
 import { SelectionRect, ZoomGestureApi } from '../../../src/chart/zoom/ZoomGestureApi';
@@ -30,10 +29,13 @@ type Captured = {
   apis: Array<ZoomGestureApi | null>;
   readState: () => RechartsRootState | undefined;
   dispatch: ReturnType<typeof useAppDispatch>;
+  /** The `maxZoom` the api zooms to, read at call time like a gesture's config. */
+  maxZoom: number;
 };
 
 function Probe({ captured }: { captured: Captured }): null {
-  captured.apis.push(useZoomApi(noopSelection));
+  const getMaxZoom = useCallback(() => captured.maxZoom, [captured]);
+  captured.apis.push(useZoomApi(noopSelection, getMaxZoom));
   captured.readState = useAppStateReader();
   captured.dispatch = useAppDispatch();
   return null;
@@ -42,6 +44,7 @@ function Probe({ captured }: { captured: Captured }): null {
 function WheelGesture({ axis }: { axis: ZoomAxis }): null {
   const config: WheelGestureConfig = {
     axis,
+    maxZoom: 25,
     regions: ['plot'],
     bindings: { ...defaultZoomWheelBindings, zoom: [{}] },
     zoomFactor: 2,
@@ -87,7 +90,7 @@ describe('useZoomApi', () => {
   };
 
   beforeEach(() => {
-    captured = { apis: [], readState: () => undefined, dispatch: a => a };
+    captured = { apis: [], readState: () => undefined, dispatch: a => a, maxZoom: 25 };
   });
 
   it('keeps the same api object while the chart zooms', () => {
@@ -116,11 +119,9 @@ describe('useZoomApi', () => {
     expect(zoom()?.x.end).toBeCloseTo(1 / 25);
   });
 
-  it('clamps zooming to the limits registered on the chart', () => {
+  it('clamps zooming to the maxZoom it reads when the gesture zooms', () => {
     render(<Chart captured={captured} />);
-    act(() => {
-      captured.dispatch(setZoomLimits({ minZoom: 1, maxZoom: 2 }));
-    });
+    captured.maxZoom = 2;
     act(() => api().zoomBy('x', 10, 0));
 
     expect(zoom()?.x).toEqual({ start: 0, end: 0.5 });
@@ -343,7 +344,7 @@ describe('useZoomGesture', () => {
   let captured: Captured;
 
   beforeEach(() => {
-    captured = { apis: [], readState: () => undefined, dispatch: a => a };
+    captured = { apis: [], readState: () => undefined, dispatch: a => a, maxZoom: 25 };
   });
 
   const wheelOverPlot = (container: HTMLElement) => {

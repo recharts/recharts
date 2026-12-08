@@ -62,14 +62,14 @@ export function GestureBindings() {
   return (
     <div>
       <output data-testid="viewport-start">{viewport.x?.start}</output>
-      <LineChart width={400} height={300} data={data} zoomAxis="x">
+      <LineChart width={400} height={300} data={data}>
         <ViewportConnector onChange={setViewport} />
         <CartesianGrid />
         <XAxis dataKey="x" />
         <YAxis />
         <Line dataKey="y" isAnimationActive={false} />
         <Tooltip />
-        <ZoomAndPan zoomFactor={2} wheel={wheel} keyboard={keyboard} pointer={pointer} touch={touch} />
+        <ZoomAndPan axis="x" zoomFactor={2} wheel={wheel} keyboard={keyboard} pointer={pointer} touch={touch} />
         <RechartsDevtools />
       </LineChart>
     </div>

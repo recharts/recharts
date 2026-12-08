@@ -209,12 +209,11 @@ describe('zoom on charts without cartesian x/y axes', () => {
     });
   });
 
-  // FunnelChart shares its props with the cartesian charts, so it accepts the zoom props too.
-  it('keeps FunnelChart un-zoomed with minZoom above 1 and a viewport set on mount', () => {
+  it('keeps FunnelChart un-zoomed with a viewport set on mount', () => {
     const onViewportChange = vi.fn();
     const { zoom } = renderChart(
       children => (
-        <FunnelChart {...size} zoomLimits={{ minZoom: 2 }}>
+        <FunnelChart {...size}>
           <Funnel data={data} dataKey="value" isAnimationActive={false} />
           <ZoomViewportProbe initialViewport={{ x: { start: 0.2, end: 0.6 } }} onViewportChange={onViewportChange} />
           {children}

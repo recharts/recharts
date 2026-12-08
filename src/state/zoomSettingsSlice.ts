@@ -1,7 +1,5 @@
 import { createSlice, PayloadAction, Reducer } from '@reduxjs/toolkit';
 import isEqual from 'es-toolkit/compat/isEqual';
-import { DEFAULT_ZOOM_LIMITS, ResolvedZoomLimits } from '../util/zoom/zoomActions';
-import { ZoomAxis } from './zoomSlice';
 import type { ZoomGestureSettings } from '../chart/zoom/zoomGestureSettings';
 
 export type ZoomGestureKind = keyof ZoomGestureSettings;
@@ -25,16 +23,12 @@ type SetZoomGestureSettings = <Kind extends ZoomGestureKind>(
 ) => PayloadAction<ZoomGestureRegistration>;
 
 /**
- * Chart-level zoom configuration shared across zoom consumers.
+ * The zoom gestures installed on the chart.
  *
- * The geometric state (the viewport itself) lives in the `zoom` slice; this one holds the
- * configuration that gestures and the zoom hooks read. `limits` and `axis` come from the chart
- * props `zoomLimits` and `zoomAxis`; charts without those props keep the defaults.
+ * The viewport itself lives in the `zoom` slice. How far and in which dimensions a control may zoom
+ * are settings of that control (`ZoomAndPan` props, `useZoom` options), not of the chart.
  */
 export type ZoomSettingsState = {
-  limits: ResolvedZoomLimits;
-  /** Which dimensions of the viewport may change. */
-  axis: ZoomAxis;
   /**
    * The settings of the installed zoom gestures, registered by the gestures themselves and keyed by
    * the id of the registering component, in the order they were registered. Read them merged, with
@@ -44,8 +38,6 @@ export type ZoomSettingsState = {
 };
 
 const initialState: ZoomSettingsState = {
-  limits: DEFAULT_ZOOM_LIMITS,
-  axis: 'xy',
   gestures: {},
 };
 
@@ -53,16 +45,6 @@ const zoomSettingsSlice = createSlice({
   name: 'zoomSettings',
   initialState,
   reducers: {
-    setZoomLimits(state: ZoomSettingsState, action: PayloadAction<ResolvedZoomLimits>) {
-      const next = action.payload;
-      if (state.limits.minZoom === next.minZoom && state.limits.maxZoom === next.maxZoom) {
-        return;
-      }
-      state.limits = next;
-    },
-    setZoomAxis(state: ZoomSettingsState, action: PayloadAction<ZoomAxis>) {
-      state.axis = action.payload;
-    },
     setZoomGestureSettings(state: ZoomSettingsState, action: PayloadAction<ZoomGestureRegistration>) {
       const next = action.payload;
       // Settings are often rebuilt from inline props on every render. Ignoring equal ones keeps the
@@ -79,11 +61,7 @@ const zoomSettingsSlice = createSlice({
   },
 });
 
-export const {
-  setZoomAxis,
-  setZoomLimits,
-  removeZoomGestureSettings,
-  setZoomGestureSettings: setAnyZoomGestureSettings,
-} = zoomSettingsSlice.actions;
+export const { removeZoomGestureSettings, setZoomGestureSettings: setAnyZoomGestureSettings } =
+  zoomSettingsSlice.actions;
 export const setZoomGestureSettings: SetZoomGestureSettings = setAnyZoomGestureSettings;
 export const zoomSettingsReducer: Reducer<ZoomSettingsState> = zoomSettingsSlice.reducer;

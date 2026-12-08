@@ -4,7 +4,7 @@ import { userEvent } from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { EditorView } from '@codemirror/view';
 import { MemoryRouter } from 'react-router';
-import type { CartesianZoomProps, ZoomAndPanProps } from 'recharts';
+import type { ZoomAndPanProps } from 'recharts';
 
 import { CodeEditorWithPreview } from '../../src/components/CodeEditorWithPreview';
 import { ColorModeProvider } from '../../src/components/color-mode';
@@ -106,7 +106,7 @@ test('shows the hook inspector copy button, which does not copy the source code'
   expect(await navigator.clipboard.readText()).toBe('');
 });
 
-function ZoomStatePreview(props: CartesianZoomProps & ZoomAndPanProps) {
+function ZoomStatePreview(props: ZoomAndPanProps) {
   return <output data-testid="zoom-preview">{JSON.stringify(props)}</output>;
 }
 
@@ -130,29 +130,33 @@ function renderZoomControls() {
 
 const zoomControlsStorageKey = encodeURIComponent('Recharts zoom and pan configuration:levers-v1');
 
-test('restores legacy zoom limits in both controls and preview and saves subsequent changes', () => {
-  sessionStorage.setItem(zoomControlsStorageKey, JSON.stringify({ minZoom: 3, maxZoom: 8, wheel: false }));
+test('restores legacy chart zoom props as ZoomAndPan props and saves subsequent changes', () => {
+  sessionStorage.setItem(
+    zoomControlsStorageKey,
+    JSON.stringify({ zoomLimits: { minZoom: 3, maxZoom: 8 }, zoomAxis: 'x', wheel: false }),
+  );
   const { unmount } = renderZoomControls();
 
-  expect(screen.getByLabelText('zoomLimits.minZoom (chart)')).toHaveValue('3');
-  expect(screen.getByLabelText('zoomLimits.maxZoom (chart)')).toHaveValue('8');
+  expect(screen.getByLabelText('maxZoom')).toHaveValue('8');
+  expect(screen.getByLabelText('axis')).toHaveValue('x');
   expect(screen.getByLabelText('wheel')).not.toBeChecked();
   expect(JSON.parse(screen.getByTestId('zoom-preview').textContent ?? 'null')).toEqual({
     wheel: false,
-    zoomLimits: { minZoom: 3, maxZoom: 8 },
+    axis: 'x',
+    maxZoom: 8,
   });
 
-  fireEvent.change(screen.getByLabelText('zoomLimits.minZoom (chart)'), { target: { value: '4' } });
-  expect(screen.getByTestId('zoom-preview')).toHaveTextContent('"zoomLimits":{"minZoom":4,"maxZoom":8}');
+  fireEvent.change(screen.getByLabelText('maxZoom'), { target: { value: '4' } });
   expect(JSON.parse(sessionStorage.getItem(zoomControlsStorageKey) ?? 'null')).toEqual({
     wheel: false,
-    zoomLimits: { minZoom: 4, maxZoom: 8 },
+    axis: 'x',
+    maxZoom: 4,
   });
 
   unmount();
   renderZoomControls();
-  expect(screen.getByLabelText('zoomLimits.minZoom (chart)')).toHaveValue('4');
-  expect(screen.getByLabelText('zoomLimits.maxZoom (chart)')).toHaveValue('8');
+  expect(screen.getByLabelText('maxZoom')).toHaveValue('4');
+  expect(screen.getByLabelText('axis')).toHaveValue('x');
 });
 
 test('restores the legacy panStep control as keyboardPanStep', () => {
@@ -166,29 +170,15 @@ test('restores the legacy panStep control as keyboardPanStep', () => {
   });
 });
 
-test('preserves nested zoom limits and fills a missing bound from legacy state', () => {
-  sessionStorage.setItem(
-    zoomControlsStorageKey,
-    JSON.stringify({ minZoom: 3, maxZoom: 8, zoomLimits: { minZoom: 5 }, zoomAxis: 'x' }),
-  );
-  renderZoomControls();
-
-  expect(screen.getByLabelText('zoomLimits.minZoom (chart)')).toHaveValue('5');
-  expect(screen.getByLabelText('zoomLimits.maxZoom (chart)')).toHaveValue('8');
-  expect(screen.getByTestId('zoom-preview')).toHaveTextContent('"zoomLimits":{"minZoom":5,"maxZoom":8}');
-  expect(screen.getByLabelText('zoomAxis (chart)')).toHaveValue('x');
-});
-
 test.each([
-  [{ minZoom: 3 }, { minZoom: 3 }, '3', '25'],
-  [{ maxZoom: 8 }, { maxZoom: 8 }, '1', '8'],
-  [{ minZoom: 3, maxZoom: 8, zoomLimits: { minZoom: 4, maxZoom: 9 } }, { minZoom: 4, maxZoom: 9 }, '4', '9'],
-  [{ zoomLimits: { minZoom: 4, maxZoom: 9 } }, { minZoom: 4, maxZoom: 9 }, '4', '9'],
-])('restores partial or already nested limits from %j', (saved, limits, min, max) => {
+  [{ minZoom: 3 }, {}],
+  [{ minZoom: 3, maxZoom: 8 }, { maxZoom: 8 }],
+  [{ maxZoom: 8, zoomLimits: { minZoom: 4, maxZoom: 9 } }, { maxZoom: 9 }],
+  [{ zoomLimits: { minZoom: 4 } }, {}],
+  [{ zoomAxis: 'x', axis: 'y' }, { axis: 'y' }],
+])('restores legacy state %j as %j', (saved, expected) => {
   sessionStorage.setItem(zoomControlsStorageKey, JSON.stringify(saved));
   renderZoomControls();
 
-  expect(screen.getByLabelText('zoomLimits.minZoom (chart)')).toHaveValue(min);
-  expect(screen.getByLabelText('zoomLimits.maxZoom (chart)')).toHaveValue(max);
-  expect(JSON.parse(screen.getByTestId('zoom-preview').textContent ?? 'null')).toEqual({ zoomLimits: limits });
+  expect(JSON.parse(screen.getByTestId('zoom-preview').textContent ?? 'null')).toEqual(expected);
 });

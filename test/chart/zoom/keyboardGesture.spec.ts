@@ -13,6 +13,7 @@ const PAN_STEP = 0.25;
 const defaultConfig: KeyboardGestureConfig = {
   bindings: defaultZoomKeyboardBindings,
   axis: 'xy',
+  maxZoom: 25,
   zoomFactor: STEP,
   panStep: PAN_STEP,
 };
