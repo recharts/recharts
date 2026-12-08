@@ -2,15 +2,18 @@ import { describe, it, expect } from 'vitest';
 import {
   applyViewportToRange,
   AxisViewport,
-  clampRatio,
-  clampViewport,
+  changedZoomViewport,
   FULL_VIEWPORT,
   getViewportWidth,
   isFullViewport,
+} from '../../../src/util/zoom/viewport';
+import {
+  clampRatio,
+  clampViewport,
   MIN_VIEWPORT_WIDTH,
   panViewport,
   zoomViewportAround,
-} from '../../../src/util/zoom/viewport';
+} from '../../../src/util/zoom/viewportMath';
 
 function expectViewportCloseTo(actual: AxisViewport, expected: AxisViewport) {
   expect(actual.start).toBeCloseTo(expected.start, 10);
@@ -159,6 +162,24 @@ describe('viewport math', () => {
       expect(result.end).toBeLessThanOrEqual(1);
       expect(result.start).toBeGreaterThanOrEqual(0);
       expect(getViewportWidth(result)).toBeCloseTo(0.5);
+    });
+  });
+
+  describe('changedZoomViewport', () => {
+    const current = { x: { start: 0.2, end: 0.6 }, y: FULL_VIEWPORT };
+
+    it('returns null when both dimensions are equal', () => {
+      expect(changedZoomViewport(current, { x: { start: 0.2, end: 0.6 }, y: { start: 0, end: 1 } })).toBeNull();
+    });
+
+    it('treats floating-point drift as equal', () => {
+      expect(changedZoomViewport(current, { x: { start: 0.2 + 1e-9, end: 0.6 }, y: FULL_VIEWPORT })).toBeNull();
+    });
+
+    it('keeps the current object of a dimension that did not change', () => {
+      const next = changedZoomViewport(current, { x: { start: 0.3, end: 0.7 }, y: { start: 0, end: 1 } });
+      expect(next?.x).toEqual({ start: 0.3, end: 0.7 });
+      expect(next?.y).toBe(current.y);
     });
   });
 

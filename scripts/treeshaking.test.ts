@@ -147,7 +147,6 @@ const zoomModulesInChartsWithoutZoom: Record<string, ReadonlyArray<string>> = {
     'cartesian/zoomedLineLength.ts',
     'state/selectors/zoomProjectionSelectors.ts',
     'state/selectors/zoomSelectors.ts',
-    'state/zoomSettingsSlice.ts',
     'state/zoomSlice.ts',
     'util/zoom/projection.ts',
     'util/zoom/viewport.ts',
@@ -157,7 +156,6 @@ const zoomModulesInChartsWithoutZoom: Record<string, ReadonlyArray<string>> = {
     'animation/useZoomAwareAnimation.ts',
     'state/selectors/zoomProjectionSelectors.ts',
     'state/selectors/zoomSelectors.ts',
-    'state/zoomSettingsSlice.ts',
     'state/zoomSlice.ts',
     'util/zoom/projection.ts',
     'util/zoom/viewport.ts',
@@ -165,7 +163,6 @@ const zoomModulesInChartsWithoutZoom: Record<string, ReadonlyArray<string>> = {
   ],
   'PieChart, Pie': [
     'state/selectors/zoomSelectors.ts',
-    'state/zoomSettingsSlice.ts',
     'state/zoomSlice.ts',
     'util/zoom/viewport.ts',
     'util/zoom/zoomSupport.ts',
@@ -187,7 +184,12 @@ describe('tree-shaking: zoom is opt-in', () => {
   it('bundles the zoom code when ZoomAndPan is imported', async () => {
     const bundledZoomModules = await getBundledZoomModules(['LineChart', 'Line', 'XAxis', 'YAxis', 'ZoomAndPan']);
     expect(bundledZoomModules).toEqual(
-      expect.arrayContaining(['chart/zoom/ZoomAndPan.tsx', 'chart/zoom/wheelGesture.ts', 'util/zoom/zoomActions.ts']),
+      expect.arrayContaining([
+        'chart/zoom/ZoomAndPan.tsx',
+        'chart/zoom/wheelGesture.ts',
+        'util/zoom/viewportMath.ts',
+        'util/zoom/zoomActions.ts',
+      ]),
     );
   }, 60_000);
 });

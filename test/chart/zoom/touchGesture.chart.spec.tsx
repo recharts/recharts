@@ -40,7 +40,7 @@ type RenderedChart = {
   wrapper: HTMLElement;
   /** The x-axis line, queried on demand because zooming re-renders the axis. */
   xAxisLine: () => Element;
-  zoom: () => RechartsRootState['zoom'] | undefined;
+  zoom: () => RechartsRootState['zoom']['viewport'] | undefined;
   /** Whether the tooltip shows, for the default `axis` tooltip of a Line. */
   tooltipActive: () => boolean;
   /** The data index that the tooltip shows. */
@@ -73,7 +73,7 @@ function renderChart(throttleDelay: number | 'raf' = 'raf'): RenderedChart {
   return {
     wrapper,
     xAxisLine,
-    zoom: () => readState()?.zoom,
+    zoom: () => readState()?.zoom.viewport,
     tooltipActive: () => readState()?.tooltip.axisInteraction.hover.active ?? false,
     tooltipIndex: () => readState()?.tooltip.axisInteraction.hover.index ?? null,
   };

@@ -17,7 +17,7 @@ import { ActiveLabel, MouseHandlerDataParam } from './types';
 import { noop } from '../util/DataUtils';
 import { setZoom } from '../state/zoomSlice';
 import type { ZoomState } from '../state/zoomSlice';
-import { viewportsEqual } from '../util/zoom/viewport';
+import { changedZoomViewport, viewportsEqual } from '../util/zoom/viewport';
 import { selectIsZoomSupported, selectZoom } from '../state/selectors/zoomSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
 
@@ -404,9 +404,8 @@ export function useBrushChartSynchronisation() {
 /**
  * Keeps the semantic zoom viewport in step for charts that share a `syncId`.
  *
- * Each receiver applies its own chart-level axis and limit configuration when available. Incoming
- * updates carry their clamped viewport and a sequence so only the matching passive observation is
- * suppressed.
+ * A receiver shows the viewport as sent: the sending chart's controls already clamped it. Incoming
+ * updates carry a sequence so only the matching passive observation is suppressed.
  */
 function useZoomChartSynchronisation(): void {
   const syncId = useAppSelector(selectSyncId);
@@ -427,7 +426,7 @@ function useZoomChartSynchronisation(): void {
       return;
     }
     didInitializeSyncBaselineRef.current = true;
-    const initializedZoom = readState()?.zoom;
+    const initializedZoom = readState()?.zoom.viewport;
     if (initializedZoom != null) {
       lastObservedZoomRef.current = initializedZoom;
     }
@@ -447,10 +446,9 @@ function useZoomChartSynchronisation(): void {
       if (state == null) {
         return;
       }
-      const current = selectZoom(state);
-      // The sending chart's controls already applied their axis and maxZoom: follow both dimensions as sent.
-      const next: ZoomState = incomingZoom;
-      if (zoomStatesEqual(current, next)) {
+      // The sending chart's controls already clamped the viewport: follow both dimensions as sent.
+      const next = changedZoomViewport(selectZoom(state), incomingZoom);
+      if (next == null) {
         return;
       }
 
@@ -474,7 +472,7 @@ function useZoomChartSynchronisation(): void {
     if (zoom == null) {
       return;
     }
-    const currentZoom = readState()?.zoom;
+    const currentZoom = readState()?.zoom.viewport;
     if (currentZoom == null || !zoomStatesEqual(currentZoom, zoom)) {
       return;
     }

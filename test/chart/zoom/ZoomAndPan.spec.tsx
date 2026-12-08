@@ -98,8 +98,8 @@ describe('<ZoomAndPan /> drag gestures', () => {
     drag(wrapper, 200, 233);
     release(233);
 
-    expect(state()?.zoom.x.start).toBeCloseTo(0.45);
-    expect(state()?.zoom.x.end).toBeCloseTo(0.95);
+    expect(state()?.zoom.viewport.x.start).toBeCloseTo(0.45);
+    expect(state()?.zoom.viewport.x.end).toBeCloseTo(0.95);
   });
 
   it('draws a selection on Shift + drag, with the selection class, and zooms into it on release', () => {
@@ -114,7 +114,7 @@ describe('<ZoomAndPan /> drag gestures', () => {
 
     release(230, { shiftKey: true });
     expect(container.querySelector('.recharts-zoom-selection')).toBeNull();
-    expect(state()?.zoom.x).toEqual({ start: 0, end: 0.5 });
+    expect(state()?.zoom.viewport.x).toEqual({ start: 0, end: 0.5 });
   });
 
   it('selects on a plain drag when configured', () => {
@@ -125,7 +125,7 @@ describe('<ZoomAndPan /> drag gestures', () => {
     drag(wrapper, 65, 230);
     release(230);
 
-    expect(state()?.zoom.x).toEqual({ start: 0, end: 0.5 });
+    expect(state()?.zoom.viewport.x).toEqual({ start: 0, end: 0.5 });
   });
 
   it('reports a pointer selection to onSelect instead of zooming', () => {
@@ -139,7 +139,7 @@ describe('<ZoomAndPan /> drag gestures', () => {
     release(230);
 
     expect(onSelect).toHaveBeenCalledExactlyOnceWith({ x: { start: 0, end: 0.5 } });
-    expect(state()?.zoom.x).toEqual({ start: 0, end: 1 });
+    expect(state()?.zoom.viewport.x).toEqual({ start: 0, end: 1 });
   });
 
   it('keeps Shift selection when only pointer pan is disabled', () => {
@@ -150,11 +150,11 @@ describe('<ZoomAndPan /> drag gestures', () => {
     drag(wrapper, 65, 230);
     release(230);
     expect(container.querySelector('.recharts-zoom-selection')).toBeNull();
-    expect(state()?.zoom.x).toEqual({ start: 0, end: 1 });
+    expect(state()?.zoom.viewport.x).toEqual({ start: 0, end: 1 });
 
     drag(wrapper, 65, 230, { shiftKey: true });
     release(230, { shiftKey: true });
-    expect(state()?.zoom.x).toEqual({ start: 0, end: 0.5 });
+    expect(state()?.zoom.viewport.x).toEqual({ start: 0, end: 0.5 });
   });
 
   it('does not select when selection bindings are empty', () => {
@@ -166,7 +166,7 @@ describe('<ZoomAndPan /> drag gestures', () => {
     expect(container.querySelector('.recharts-zoom-selection')).toBeNull();
     release(230, { shiftKey: true });
 
-    expect(state()?.zoom.x).toEqual({ start: 0, end: 1 });
+    expect(state()?.zoom.viewport.x).toEqual({ start: 0, end: 1 });
   });
 
   it('does not pan when pointer pan and selection bindings are empty', () => {
@@ -198,7 +198,7 @@ describe('<ZoomAndPan /> keyboard focus', () => {
     await user.tab();
     expect(document.activeElement).toBe(surface);
     await user.keyboard('+');
-    expect(state()?.zoom.x).toEqual({ start: 0.25, end: 0.75 });
+    expect(state()?.zoom.viewport.x).toEqual({ start: 0.25, end: 0.75 });
     expect(surface).not.toHaveAttribute('role');
     expect(surface).toHaveAttribute('aria-keyshortcuts', expect.stringContaining('Plus'));
 
@@ -241,7 +241,7 @@ describe('<ZoomAndPan /> keyboard focus', () => {
         wheel: { ...zoomBindingsX.wheel, zoom: [{ reverse: true }, ...zoomBindingsX.wheel.zoom] },
       });
       fireEvent.wheel(wrapper, { deltaY: 100, clientX: 230, clientY: 135 });
-      expect(state()?.zoom.x).toEqual({ start: 0.25, end: 0.75 });
+      expect(state()?.zoom.viewport.x).toEqual({ start: 0.25, end: 0.75 });
     });
 
     it('updates keyboard behavior and aria-keyshortcuts when the bindings change', () => {
@@ -255,7 +255,7 @@ describe('<ZoomAndPan /> keyboard focus', () => {
       expect(surface).toHaveAttribute('aria-keyshortcuts', expect.stringContaining('Alt+z'));
       expect(surface.getAttribute('aria-keyshortcuts')).not.toContain('Plus');
       fireEvent.keyDown(surface, { key: 'z', altKey: true });
-      expect(state()?.zoom.x).toEqual({ start: 0.25, end: 0.75 });
+      expect(state()?.zoom.viewport.x).toEqual({ start: 0.25, end: 0.75 });
 
       rerender({
         ...zoomBindingsX,
@@ -265,7 +265,7 @@ describe('<ZoomAndPan /> keyboard focus', () => {
       expect(surface).toHaveAttribute('aria-keyshortcuts', expect.stringContaining('i'));
       expect(surface.getAttribute('aria-keyshortcuts')).not.toContain('Alt+z');
       fireEvent.keyDown(surface, { key: 'i' });
-      expect(state()?.zoom.x).toEqual({ start: 0.375, end: 0.625 });
+      expect(state()?.zoom.viewport.x).toEqual({ start: 0.375, end: 0.625 });
     });
 
     it('keeps an unadvertised keyboard binding focusable without an empty aria-keyshortcuts attribute', () => {
@@ -290,7 +290,7 @@ describe('<ZoomAndPan /> keyboard focus', () => {
       expect(surface).toHaveAttribute('tabindex', '0');
       expect(surface).not.toHaveAttribute('aria-keyshortcuts');
       fireEvent.keyDown(surface, { key: 'z' });
-      expect(state()?.zoom.x).toEqual({ start: 0.25, end: 0.75 });
+      expect(state()?.zoom.viewport.x).toEqual({ start: 0.25, end: 0.75 });
     });
 
     it('uses a pen-only drag binding and does not pan on mouse input', () => {
@@ -301,11 +301,11 @@ describe('<ZoomAndPan /> keyboard focus', () => {
       });
       drag(wrapper, 200, 233, { pointerType: 'mouse', altKey: true });
       release(233, { pointerType: 'mouse', altKey: true });
-      expect(state()?.zoom.x).toEqual({ start: 0.5, end: 1 });
+      expect(state()?.zoom.viewport.x).toEqual({ start: 0.5, end: 1 });
 
       drag(wrapper, 200, 233, { pointerType: 'pen', altKey: true });
       release(233, { pointerType: 'pen', altKey: true });
-      expect(state()?.zoom.x.start).toBeCloseTo(0.45);
+      expect(state()?.zoom.viewport.x.start).toBeCloseTo(0.45);
     });
 
     it('uses a custom click binding without losing double-click reset', () => {
@@ -315,10 +315,10 @@ describe('<ZoomAndPan /> keyboard focus', () => {
         pointer: { ...zoomBindingsX.pointer, zoomIn: [{ kind: 'click', modifiers: ['Alt'] }] },
       });
       fireEvent.click(wrapper, { clientX: 230, clientY: 135, altKey: true });
-      expect(state()?.zoom.x).toEqual({ start: 0.25, end: 0.75 });
+      expect(state()?.zoom.viewport.x).toEqual({ start: 0.25, end: 0.75 });
 
       fireEvent.doubleClick(wrapper, { clientX: 230, clientY: 135 });
-      expect(state()?.zoom.x).toEqual({ start: 0, end: 1 });
+      expect(state()?.zoom.viewport.x).toEqual({ start: 0, end: 1 });
     });
 
     it('uses a custom double-tap action', () => {
@@ -331,7 +331,7 @@ describe('<ZoomAndPan /> keyboard focus', () => {
         fireEvent.touchStart(wrapper, { touches: [{ clientX: 230, clientY: 135 }] });
         fireEvent.touchEnd(wrapper, { touches: [] });
       }
-      expect(state()?.zoom.x).toEqual({ start: 0.25, end: 0.75 });
+      expect(state()?.zoom.viewport.x).toEqual({ start: 0.25, end: 0.75 });
     });
 
     it('can disable pointer reset without disabling touch reset', () => {
@@ -341,13 +341,13 @@ describe('<ZoomAndPan /> keyboard focus', () => {
         initialViewport: { x: { start: 0.5, end: 1 } },
       });
       fireEvent.doubleClick(wrapper, { clientX: 230, clientY: 135 });
-      expect(state()?.zoom.x).toEqual({ start: 0.5, end: 1 });
+      expect(state()?.zoom.viewport.x).toEqual({ start: 0.5, end: 1 });
 
       for (let i = 0; i < 2; i++) {
         fireEvent.touchStart(wrapper, { touches: [{ clientX: 230, clientY: 135 }] });
         fireEvent.touchEnd(wrapper, { touches: [] });
       }
-      expect(state()?.zoom.x).toEqual({ start: 0, end: 1 });
+      expect(state()?.zoom.viewport.x).toEqual({ start: 0, end: 1 });
     });
 
     it('disables mouse and pen gestures without disabling touch or keyboard', () => {
@@ -360,12 +360,12 @@ describe('<ZoomAndPan /> keyboard focus', () => {
       drag(wrapper, 200, 233);
       release(233);
       fireEvent.doubleClick(wrapper, { clientX: 230, clientY: 135 });
-      expect(state()?.zoom.x).toEqual({ start: 0.5, end: 1 });
+      expect(state()?.zoom.viewport.x).toEqual({ start: 0.5, end: 1 });
 
       const surface = container.querySelector('svg.recharts-surface');
       assertNotNull(surface);
       fireEvent.keyDown(surface, { key: '+' });
-      expect(state()?.zoom.x).toEqual({ start: 0.625, end: 0.875 });
+      expect(state()?.zoom.viewport.x).toEqual({ start: 0.625, end: 0.875 });
     });
   });
 
@@ -388,7 +388,7 @@ describe('<ZoomAndPan /> settings', () => {
     drag(wrapper, 200, 233);
     release(233);
 
-    expect(state()?.zoom.x.start).toBeCloseTo(0.45);
+    expect(state()?.zoom.viewport.x.start).toBeCloseTo(0.45);
   });
 
   it('zooms in no further than its maxZoom', () => {
@@ -397,20 +397,20 @@ describe('<ZoomAndPan /> settings', () => {
       fireEvent.wheel(wrapper, { deltaY: -100, clientX: 230, clientY: 135, ctrlKey: true });
     }
 
-    expect((state()?.zoom.x.end ?? 0) - (state()?.zoom.x.start ?? 0)).toBeCloseTo(0.25);
+    expect((state()?.zoom.viewport.x.end ?? 0) - (state()?.zoom.viewport.x.start ?? 0)).toBeCloseTo(0.25);
   });
 
   it('does not pull back a viewport zoomed in deeper than its maxZoom', () => {
     const initialViewport = { x: { start: 0.5, end: 0.54 } };
     const { wrapper, state, rerender } = renderChart({ ...zoomBindingsX, zoomFactor: 2, initialViewport });
-    expect(state()?.zoom.x.end).toBeCloseTo(0.54);
+    expect(state()?.zoom.viewport.x.end).toBeCloseTo(0.54);
 
     rerender({ ...zoomBindingsX, maxZoom: 4, zoomFactor: 2, initialViewport });
-    expect(state()?.zoom.x.end).toBeCloseTo(0.54);
+    expect(state()?.zoom.viewport.x.end).toBeCloseTo(0.54);
 
     fireEvent.wheel(wrapper, { deltaY: -100, clientX: 230, clientY: 135, ctrlKey: true });
-    expect(state()?.zoom.x.start).toBeCloseTo(0.5);
-    expect(state()?.zoom.x.end).toBeCloseTo(0.54);
+    expect(state()?.zoom.viewport.x.start).toBeCloseTo(0.5);
+    expect(state()?.zoom.viewport.x.end).toBeCloseTo(0.54);
   });
 
   it('registers the settings of each installed gesture, without callbacks', () => {
@@ -472,8 +472,8 @@ describe('<ZoomAndPan /> axis', () => {
     const { wrapper, container, state } = renderChart({ ...zoomBindingsX, zoomFactor: 2 });
     fireEvent.wheel(wrapper, { deltaY: -100, clientX: 230, clientY: 135, ctrlKey: true });
 
-    expect(state()?.zoom.x).not.toEqual({ start: 0, end: 1 });
-    expect(state()?.zoom.y).toEqual({ start: 0, end: 1 });
+    expect(state()?.zoom.viewport.x).not.toEqual({ start: 0, end: 1 });
+    expect(state()?.zoom.viewport.y).toEqual({ start: 0, end: 1 });
     expect(gestureSettings(state())).toEqual({
       wheel: expect.objectContaining({ bindings: zoomBindingsX.wheel }),
       pointer: expect.objectContaining({ bindings: zoomBindingsX.pointer }),

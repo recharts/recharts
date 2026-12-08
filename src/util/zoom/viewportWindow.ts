@@ -1,5 +1,6 @@
 import { ZoomState } from '../../state/zoomSlice';
-import { AxisViewport, clampRatio, clampViewport, getViewportWidth, panViewport } from './viewport';
+import { AxisViewport, getViewportWidth } from './viewport';
+import { clampRatio, clampViewport, panViewport } from './viewportMath';
 
 export type ViewportWindowArea = {
   x: number;

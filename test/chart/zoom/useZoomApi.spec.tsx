@@ -81,7 +81,7 @@ describe('useZoomApi', () => {
     assertNotNull(latest);
     return latest;
   };
-  const zoom = () => captured.readState()?.zoom;
+  const zoom = () => captured.readState()?.zoom.viewport;
   const plot = () => {
     const offset = api().getOffset();
     assertNotNull(offset);
@@ -372,8 +372,8 @@ describe('useZoomGesture', () => {
     );
     wheelOverPlot(container);
 
-    expect(captured.readState()?.zoom.x).toEqual({ start: 0.25, end: 0.75 });
-    expect(captured.readState()?.zoom.y).toEqual({ start: 0, end: 1 });
+    expect(captured.readState()?.zoom.viewport.x).toEqual({ start: 0.25, end: 0.75 });
+    expect(captured.readState()?.zoom.viewport.y).toEqual({ start: 0, end: 1 });
   });
 
   it('uses the latest config without re-installing', () => {
@@ -389,8 +389,8 @@ describe('useZoomGesture', () => {
     );
     wheelOverPlot(container);
 
-    expect(captured.readState()?.zoom.x).toEqual({ start: 0, end: 1 });
-    expect(captured.readState()?.zoom.y).toEqual({ start: 0.25, end: 0.75 });
+    expect(captured.readState()?.zoom.viewport.x).toEqual({ start: 0, end: 1 });
+    expect(captured.readState()?.zoom.viewport.y).toEqual({ start: 0.25, end: 0.75 });
   });
 
   it('removes the gesture on unmount', () => {
@@ -402,6 +402,6 @@ describe('useZoomGesture', () => {
     rerender(<Chart captured={captured} />);
     wheelOverPlot(container);
 
-    expect(captured.readState()?.zoom.x).toEqual({ start: 0, end: 1 });
+    expect(captured.readState()?.zoom.viewport.x).toEqual({ start: 0, end: 1 });
   });
 });
