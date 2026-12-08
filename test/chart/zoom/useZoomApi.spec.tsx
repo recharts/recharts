@@ -6,12 +6,14 @@ import {
   installWheelGesture,
   WheelGestureConfig,
 } from '../../../src/chart/zoom/wheelGesture';
-import { Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
+import { Brush, Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppDispatch, useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
 import { setAxisViewport, ZoomAxis } from '../../../src/state/zoomSlice';
 import { mouseLeaveChart } from '../../../src/state/tooltipSlice';
-import { useZoomApi, useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
+import { useZoomApi, useZoomGesture, useZoomGestureRegistration } from '../../../src/chart/zoom/useZoomApi';
+import { defaultZoomKeyboardBindings } from '../../../src/chart/zoom/keyboardGesture';
+import type { ZoomKeyboardGestureSettings } from '../../../src/chart/zoom/zoomGestureSettings';
 import { SelectionRect, ZoomGestureApi } from '../../../src/chart/zoom/ZoomGestureApi';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { getMockDomRect } from '../../helper/mockGetBoundingClientRect';
@@ -81,7 +83,7 @@ describe('useZoomApi', () => {
     assertNotNull(latest);
     return latest;
   };
-  const zoom = () => captured.readState()?.zoom;
+  const zoom = () => captured.readState()?.zoom.viewport;
   const plot = () => {
     const offset = api().getOffset();
     assertNotNull(offset);
@@ -372,8 +374,8 @@ describe('useZoomGesture', () => {
     );
     wheelOverPlot(container);
 
-    expect(captured.readState()?.zoom.x).toEqual({ start: 0.25, end: 0.75 });
-    expect(captured.readState()?.zoom.y).toEqual({ start: 0, end: 1 });
+    expect(captured.readState()?.zoom.viewport.x).toEqual({ start: 0.25, end: 0.75 });
+    expect(captured.readState()?.zoom.viewport.y).toEqual({ start: 0, end: 1 });
   });
 
   it('uses the latest config without re-installing', () => {
@@ -389,8 +391,8 @@ describe('useZoomGesture', () => {
     );
     wheelOverPlot(container);
 
-    expect(captured.readState()?.zoom.x).toEqual({ start: 0, end: 1 });
-    expect(captured.readState()?.zoom.y).toEqual({ start: 0.25, end: 0.75 });
+    expect(captured.readState()?.zoom.viewport.x).toEqual({ start: 0, end: 1 });
+    expect(captured.readState()?.zoom.viewport.y).toEqual({ start: 0.25, end: 0.75 });
   });
 
   it('removes the gesture on unmount', () => {
@@ -402,6 +404,58 @@ describe('useZoomGesture', () => {
     rerender(<Chart captured={captured} />);
     wheelOverPlot(container);
 
-    expect(captured.readState()?.zoom.x).toEqual({ start: 0, end: 1 });
+    expect(captured.readState()?.zoom.viewport.x).toEqual({ start: 0, end: 1 });
+  });
+});
+
+describe('useZoomGestureRegistration', () => {
+  let captured: Captured;
+
+  beforeEach(() => {
+    captured = { apis: [], readState: () => undefined, dispatch: a => a, maxZoom: 25 };
+  });
+
+  const keyboard: ZoomKeyboardGestureSettings = {
+    maxZoom: 25,
+    zoomFactor: 1.15,
+    panStep: 0.1,
+    ariaKeyShortcuts: '',
+    bindings: defaultZoomKeyboardBindings,
+  };
+
+  function KeyboardRegistration() {
+    useZoomGestureRegistration('keyboard', keyboard);
+    return null;
+  }
+
+  it('registers the gesture while mounted', () => {
+    const { rerender } = render(
+      <Chart captured={captured}>
+        <KeyboardRegistration />
+      </Chart>,
+    );
+
+    expect(Object.values(captured.readState()?.zoom.gestures ?? {})).toEqual([
+      expect.objectContaining({ kind: 'keyboard', settings: keyboard }),
+    ]);
+
+    rerender(<Chart captured={captured} />);
+
+    expect(captured.readState()?.zoom.gestures).toEqual({});
+  });
+
+  it('registers nothing from the Brush panorama', () => {
+    render(
+      <Chart captured={captured}>
+        <Brush>
+          <LineChart>
+            <Line dataKey="value" isAnimationActive={false} />
+            <KeyboardRegistration />
+          </LineChart>
+        </Brush>
+      </Chart>,
+    );
+
+    expect(captured.readState()?.zoom.gestures).toEqual({});
   });
 });

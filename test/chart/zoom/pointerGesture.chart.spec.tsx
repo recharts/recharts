@@ -26,7 +26,7 @@ function PointerGesture({ onState }: { onState: (read: () => RechartsRootState |
 
 type RenderedChart = {
   wrapper: HTMLElement;
-  zoom: () => RechartsRootState['zoom'] | undefined;
+  zoom: () => RechartsRootState['zoom']['viewport'] | undefined;
   /** The data index that the tooltip shows. */
   tooltipIndex: () => string | null;
 };
@@ -55,7 +55,7 @@ function renderChart(): RenderedChart {
   assertNotNull(wrapper);
   return {
     wrapper,
-    zoom: () => readState()?.zoom,
+    zoom: () => readState()?.zoom.viewport,
     tooltipIndex: () => readState()?.tooltip.axisInteraction.hover.index ?? null,
   };
 }

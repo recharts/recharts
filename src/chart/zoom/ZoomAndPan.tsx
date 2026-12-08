@@ -6,7 +6,7 @@ import { selectIsZoomSupported } from '../../state/selectors/zoomSelectors';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
 import { ZoomViewport } from '../../util/zoom/viewport';
 import { DEFAULT_MAX_ZOOM, DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
-import type { ZoomGestureKind } from '../../state/zoomSettingsSlice';
+import type { ZoomGestureKind } from '../../state/zoomSlice';
 import { ZoomGestureInstaller } from './ZoomGestureApi';
 import { useZoomGesture, useZoomGestureRegistration } from './useZoomApi';
 import { defaultZoomWheelBindings, installWheelGesture, ZoomWheelBindings } from './wheelGesture';

@@ -21,8 +21,8 @@ import {
 import type { ZoomGestureSettings } from './chart/zoom/zoomGestureSettings';
 import { setZoom, ZoomAxis, ZoomState } from './state/zoomSlice';
 import type { RechartsRootState } from './state/store';
-import { zoomStateToViewport } from './util/zoom/ZoomOptions';
-import { clampViewport, FULL_VIEWPORT, ZoomViewport } from './util/zoom/viewport';
+import { changedZoomViewport, FULL_VIEWPORT, ZoomViewport } from './util/zoom/viewport';
+import { clampViewport } from './util/zoom/viewportMath';
 import {
   clampDimensionToMaxZoom,
   DEFAULT_MAX_ZOOM,
@@ -538,8 +538,14 @@ export const useZoom = (options?: UseZoomOptions): UseZoomResult => {
   const update = useCallback(
     (next: (latest: ZoomState) => ZoomState) => {
       const state = readState();
-      if (acceptsZoom(state)) {
-        dispatch(setZoom(next(state == null ? zoom : selectZoom(state))));
+      if (!acceptsZoom(state)) {
+        return;
+      }
+      const latest = state == null ? zoom : selectZoom(state);
+      // The zoom state stores what it is given: skip a change that would only replace equal viewports.
+      const changed = changedZoomViewport(latest, next(latest));
+      if (changed != null) {
+        dispatch(setZoom(changed));
       }
     },
     [dispatch, readState, zoom],
@@ -595,7 +601,8 @@ export const useZoom = (options?: UseZoomOptions): UseZoomResult => {
   );
 
   // Stable while the viewport is unchanged, so effects that depend on it run only when it changes.
-  const viewport = useMemo(() => zoomStateToViewport(zoom), [zoom]);
+  // A copy, so callers are free to change it: the store itself is frozen.
+  const viewport = useMemo(() => ({ x: { ...zoom.x }, y: { ...zoom.y } }), [zoom]);
 
   return { viewport, isZoomed, setViewport, zoomIn, zoomOut, pan, reset };
 };

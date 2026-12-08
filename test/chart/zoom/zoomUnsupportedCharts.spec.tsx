@@ -137,7 +137,7 @@ function renderChart(chart: (children: ReactNode) => ReactNode, children: ReactN
   assertNotNull(wrapper);
   const surface = wrapper.querySelector('svg');
   assertNotNull(surface);
-  return { wrapper, surface, zoom: () => readState()?.zoom };
+  return { wrapper, surface, zoom: () => readState()?.zoom.viewport };
 }
 
 function dispatch<E extends Event>(target: EventTarget, event: E): E {

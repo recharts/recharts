@@ -1,4 +1,5 @@
-import { AxisViewport, clampViewport, getViewportWidth, panViewport, zoomViewportAround } from './viewport';
+import { AxisViewport, getViewportWidth } from './viewport';
+import { clampViewport, panViewport, zoomViewportAround } from './viewportMath';
 
 /**
  * Pure zoom "actions": given the current viewport of one axis and a gesture, compute the next

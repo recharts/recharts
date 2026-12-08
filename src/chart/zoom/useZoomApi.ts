@@ -1,8 +1,15 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import isEqual from 'es-toolkit/compat/isEqual';
 import { useAppDispatch, useAppStateReader } from '../../state/hooks';
 import { RechartsRootState } from '../../state/store';
-import { setAxisViewport, setZoom, ZoomDimension } from '../../state/zoomSlice';
-import { removeZoomGestureSettings, setZoomGestureSettings, ZoomGestureKind } from '../../state/zoomSettingsSlice';
+import {
+  removeZoomGestureRegistration,
+  setAxisViewport,
+  setZoom,
+  setZoomGestureRegistration,
+  ZoomDimension,
+  ZoomGestureKind,
+} from '../../state/zoomSlice';
 import type { ZoomGestureSettings } from './zoomGestureSettings';
 import { AxisId, defaultAxisId } from '../../state/cartesianAxisSlice';
 import {
@@ -19,7 +26,8 @@ import { mouseMoveAction } from '../../state/mouseEventsMiddleware';
 import { TooltipPortalContext } from '../../context/tooltipPortalContext';
 import { useId } from '../../util/useId';
 import { useIsPanorama } from '../../context/PanoramaContext';
-import { AxisViewport, clampRatio, FULL_VIEWPORT, isRangeFlipped, viewportsEqual } from '../../util/zoom/viewport';
+import { AxisViewport, changedZoomViewport, FULL_VIEWPORT, viewportsEqual } from '../../util/zoom/viewport';
+import { clampRatio, clampViewport, isRangeFlipped } from '../../util/zoom/viewportMath';
 import { panDimension, selectDimension, zoomDimension } from '../../util/zoom/zoomActions';
 import { axisIncludes, SelectionRect, ZoomGestureApi, ZoomGestureInstaller } from './ZoomGestureApi';
 
@@ -80,12 +88,16 @@ export function useZoomApi(
       const state = readState();
       return state == null ? undefined : selectChartOffsetInternal(state);
     };
+    /*
+     * The zoom state stores what it is given: clamp here, and skip a change that would only replace
+     * the viewport with an equal one, so it neither renders the chart again nor reports a change.
+     */
     const moveViewport = (state: RechartsRootState, dimension: ZoomDimension, viewport: AxisViewport): boolean => {
-      // The same comparison as the reducer, so that a change it would drop is not reported as one.
-      if (viewportsEqual(state.zoom[dimension], viewport)) {
+      const next = clampViewport(viewport);
+      if (viewportsEqual(state.zoom.viewport[dimension], next)) {
         return false;
       }
-      dispatch(setAxisViewport({ dimension, viewport }));
+      dispatch(setAxisViewport({ dimension, viewport: next }));
       return true;
     };
 
@@ -169,7 +181,11 @@ export function useZoomApi(
         if (state == null) {
           return false;
         }
-        return moveViewport(state, dimension, zoomDimension(state.zoom[dimension], factor, plotFocus, getMaxZoom()));
+        return moveViewport(
+          state,
+          dimension,
+          zoomDimension(state.zoom.viewport[dimension], factor, plotFocus, getMaxZoom()),
+        );
       },
       panBy: (dimension, delta) => {
         const state = readState();
@@ -178,26 +194,31 @@ export function useZoomApi(
         }
         // Screen right / down is positive; on a flipped axis that is toward the domain start.
         const sign = isDimensionFlipped(state, dimension) ? -1 : 1;
-        return moveViewport(state, dimension, panDimension(state.zoom[dimension], sign * delta));
+        return moveViewport(state, dimension, panDimension(state.zoom.viewport[dimension], sign * delta));
       },
       selectionToViewport: (dimension, from, to) => {
         const state = readState();
-        return state == null ? null : selectDimension(state.zoom[dimension], from, to, getMaxZoom());
+        return state == null ? null : selectDimension(state.zoom.viewport[dimension], from, to, getMaxZoom());
       },
       setAxisViewport: (dimension, viewport) => {
-        dispatch(setAxisViewport({ dimension, viewport }));
+        const state = readState();
+        if (state != null) {
+          moveViewport(state, dimension, viewport);
+        }
       },
       reset: axis => {
         const state = readState();
         if (state == null) {
           return;
         }
-        dispatch(
-          setZoom({
-            x: axisIncludes(axis, 'x') ? FULL_VIEWPORT : state.zoom.x,
-            y: axisIncludes(axis, 'y') ? FULL_VIEWPORT : state.zoom.y,
-          }),
-        );
+        const current = state.zoom.viewport;
+        const changed = changedZoomViewport(current, {
+          x: axisIncludes(axis, 'x') ? FULL_VIEWPORT : current.x,
+          y: axisIncludes(axis, 'y') ? FULL_VIEWPORT : current.y,
+        });
+        if (changed != null) {
+          dispatch(setZoom(changed));
+        }
       },
       refreshPointer: (clientX, clientY) => {
         if (clientX != null && clientY != null) {
@@ -277,13 +298,22 @@ export function useZoomGestureRegistration<Kind extends ZoomGestureKind>(
 ): void {
   const id = useId();
   const dispatch = useAppDispatch();
+  const readState = useAppStateReader();
   const isPanorama = useIsPanorama();
 
   useEffect(() => {
-    if (!isPanorama) {
-      dispatch(setZoomGestureSettings({ id, kind, settings }));
+    if (isPanorama) {
+      return;
     }
-  }, [dispatch, id, isPanorama, kind, settings]);
+    const registration = { id, kind, settings };
+    /*
+     * Settings are often rebuilt from inline props on every render. Skipping equal ones keeps the
+     * state, so components that read the gestures do not render again, and cannot loop.
+     */
+    if (!isEqual(readState()?.zoom.gestures[id], registration)) {
+      dispatch(setZoomGestureRegistration(registration));
+    }
+  }, [dispatch, id, isPanorama, kind, readState, settings]);
 
   // Removes the registration on unmount only, not on every change of `settings`.
   useEffect(() => {
@@ -291,7 +321,7 @@ export function useZoomGestureRegistration<Kind extends ZoomGestureKind>(
       return undefined;
     }
     return () => {
-      dispatch(removeZoomGestureSettings(id));
+      dispatch(removeZoomGestureRegistration(id));
     };
   }, [dispatch, id, isPanorama]);
 }

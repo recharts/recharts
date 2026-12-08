@@ -75,13 +75,11 @@ describe('the zoom viewport through useZoom', () => {
     const chart = () => <HeadlessChart maxZoom={10} />;
     const { rerender } = render(chart());
     const zoom = readState()?.zoom;
-    const zoomSettings = readState()?.zoomSettings;
 
     rerender(chart());
     rerender(chart());
 
     expect(readState()?.zoom).toBe(zoom);
-    expect(readState()?.zoomSettings).toBe(zoomSettings);
   });
 });
 
@@ -240,6 +238,21 @@ describe('zoom limits', () => {
       </HeadlessChart>,
     );
 
-    expect(readState()?.zoom.x).toEqual({ start: 0.2, end: 0.6 });
+    expect(readState()?.zoom.viewport.x).toEqual({ start: 0.2, end: 0.6 });
+  });
+
+  it('registers no gestures from a ZoomAndPan inside the Brush panorama', () => {
+    render(
+      <HeadlessChart>
+        <Brush>
+          <LineChart>
+            <Line dataKey="uv" isAnimationActive={false} />
+            <ZoomAndPan />
+          </LineChart>
+        </Brush>
+      </HeadlessChart>,
+    );
+
+    expect(readState()?.zoom.gestures).toEqual({});
   });
 });

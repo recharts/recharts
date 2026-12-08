@@ -68,7 +68,7 @@ function renderChart({
   return {
     ...renderResult,
     surface,
-    zoom: () => readState()?.zoom,
+    zoom: () => readState()?.zoom.viewport,
     rerenderChart: (next: { gestureConfig?: KeyboardGestureConfig; withGesture?: boolean }) =>
       renderResult.rerender(chart(next.withGesture ?? true, next.gestureConfig ?? gestureConfig)),
   };
