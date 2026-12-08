@@ -6,6 +6,7 @@ import { useAppDispatch } from '../../../src/state/hooks';
 import { setAxisViewport } from '../../../src/state/zoomSlice';
 import { AxisViewport } from '../../../src/util/zoom/viewport';
 import { assertNotNull } from '../../helper/assertNotNull';
+import { ZoomViewportProbe } from '../../helper/splitZoomProps';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
 import { expectTooltipPayload, showTooltipOnCoordinate } from '../../component/Tooltip/tooltipTestHelpers';
 
@@ -81,7 +82,8 @@ describe('synced tooltip while the receiving chart is zoomed', () => {
     const { container } = render(
       <>
         <div id="source">
-          <LineChart width={320} height={240} data={data} syncId="zoomed" zoomViewport={{ x: { start: 0, end: 1 } }}>
+          {/* zoomAxis="y" keeps the source at its full x view when the receiver zooms in on mount. */}
+          <LineChart width={320} height={240} data={data} syncId="zoomed" zoomAxis="y">
             <XAxis dataKey="name" />
             <YAxis />
             <Tooltip content={content} />
@@ -89,18 +91,12 @@ describe('synced tooltip while the receiving chart is zoomed', () => {
           </LineChart>
         </div>
         <div id="receiver">
-          <LineChart
-            width={320}
-            height={240}
-            data={data}
-            syncId="zoomed"
-            margin={receiverMargin}
-            zoomViewport={{ x: { start: 1 / 3, end: 1 } }}
-          >
+          <LineChart width={320} height={240} data={data} syncId="zoomed" margin={receiverMargin}>
             <XAxis dataKey="name" />
             <YAxis />
             <Tooltip content={content} />
             <Line dataKey="value" isAnimationActive={false} />
+            <ZoomViewportProbe initialViewport={{ x: { start: 1 / 3, end: 1 } }} />
           </LineChart>
         </div>
       </>,
@@ -109,7 +105,6 @@ describe('synced tooltip while the receiving chart is zoomed', () => {
     const receiver = container.querySelector('#receiver');
     assertNotNull(source);
     assertNotNull(receiver);
-    // Controlled viewports let the receiver stay zoomed while the source remains at its full view.
     return { source, receiver };
   }
 

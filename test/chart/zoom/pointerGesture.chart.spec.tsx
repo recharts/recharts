@@ -7,6 +7,7 @@ import { RechartsRootState } from '../../../src/state/store';
 import { useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
 import { installPointerGesture, PointerGestureConfig } from '../../../src/chart/zoom/pointerGesture';
 import { assertNotNull } from '../../helper/assertNotNull';
+import { ZoomViewportProbe } from '../../helper/splitZoomProps';
 import { pointerEvent, pointerBindings } from './zoomGestureTestHelpers';
 
 const data = Array.from({ length: 10 }, (_, i) => ({ name: `#${i}`, value: i * 10 }));
@@ -37,11 +38,12 @@ type RenderedChart = {
 function renderChart(): RenderedChart {
   let readState: () => RechartsRootState | undefined = () => undefined;
   const { container } = render(
-    <LineChart width={320} height={240} data={data} defaultZoomViewport={{ x: { start: 0.25, end: 0.75 } }}>
+    <LineChart width={320} height={240} data={data}>
       <XAxis dataKey="name" />
       <YAxis />
       <Tooltip />
       <Line dataKey="value" isAnimationActive={false} />
+      <ZoomViewportProbe initialViewport={{ x: { start: 0.25, end: 0.75 } }} />
       <PointerGesture
         onState={read => {
           readState = read;

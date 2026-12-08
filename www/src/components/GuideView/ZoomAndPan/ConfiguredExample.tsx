@@ -23,26 +23,17 @@ export const configuredExampleDefaultState = {
 } satisfies ZoomAndPanProps & CartesianZoomProps;
 
 /**
- * The same chart as the quick start, with its zoom props wired to the controls panel: the viewport,
- * axis, and limits belong to the chart, while the gesture options belong to ZoomAndPan.
+ * The same chart as the quick start, with its zoom props wired to the controls panel: the axis and
+ * limits belong to the chart, while the gesture options belong to ZoomAndPan.
  */
 export default function ConfiguredExample(props: ZoomAndPanProps & CartesianZoomProps) {
-  const { zoomAxis, zoomLimits, zoomViewport, defaultZoomViewport, onZoomViewportChange, ...gestures } = {
+  const { zoomAxis, zoomLimits, ...gestures } = {
     ...configuredExampleDefaultState,
     ...props,
   };
 
   return (
-    <LineChart
-      style={chartStyle}
-      responsive
-      data={data}
-      zoomAxis={zoomAxis}
-      zoomLimits={zoomLimits}
-      zoomViewport={zoomViewport}
-      defaultZoomViewport={defaultZoomViewport}
-      onZoomViewportChange={onZoomViewportChange}
-    >
+    <LineChart style={chartStyle} responsive data={data} zoomAxis={zoomAxis} zoomLimits={zoomLimits}>
       <CartesianGrid strokeDasharray="3 3" />
       <XAxis dataKey="label" />
       <YAxis />

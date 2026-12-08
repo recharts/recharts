@@ -9,8 +9,6 @@ import { Levers } from '../../../src/components/Shared/levers/Levers';
 
 const chartRendered = vi.hoisted(() => vi.fn<(props: CartesianZoomProps) => void>());
 const gestureRendered = vi.hoisted(() => vi.fn<(props: ZoomAndPanProps) => void>());
-const viewport = { x: { start: 0.25, end: 0.75 } };
-const initialViewport = { y: { start: 0.1, end: 0.9 } };
 const zoomLimits = { minZoom: 2, maxZoom: 8 };
 const wheelBindings = { zoom: [] };
 const controlState = {
@@ -63,29 +61,14 @@ afterEach(() => {
 });
 
 test('passes chart zoom props to the chart and gesture props to ZoomAndPan', () => {
-  const onZoomViewportChange = vi.fn();
-
-  render(
-    <ConfiguredExample
-      zoomAxis="x"
-      zoomViewport={viewport}
-      defaultZoomViewport={initialViewport}
-      onZoomViewportChange={onZoomViewportChange}
-      zoomLimits={zoomLimits}
-      axis="y"
-      wheel={wheelBindings}
-    />,
-  );
+  render(<ConfiguredExample zoomAxis="x" zoomLimits={zoomLimits} axis="y" wheel={wheelBindings} />);
 
   expect(chartRendered.mock.lastCall?.[0]).toMatchObject({
     zoomAxis: 'x',
-    zoomViewport: viewport,
-    defaultZoomViewport: initialViewport,
-    onZoomViewportChange,
     zoomLimits,
   });
   expect(gestureRendered.mock.lastCall?.[0]).toMatchObject({ axis: 'y', wheel: { zoom: [] } });
-  expect(gestureRendered.mock.lastCall?.[0]).not.toHaveProperty('zoomViewport');
+  expect(gestureRendered.mock.lastCall?.[0]).not.toHaveProperty('zoomAxis');
   expect(gestureRendered.mock.lastCall?.[0]).not.toHaveProperty('zoomLimits');
 });
 

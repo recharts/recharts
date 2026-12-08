@@ -73,5 +73,3 @@ export const selectZoomGestureSettings: (state: RechartsRootState) => ZoomGestur
  */
 export const selectAriaKeyShortcuts = (state: RechartsRootState): string | null =>
   selectZoomGestureSettings(state).keyboard?.ariaKeyShortcuts ?? null;
-
-export const selectControlledZoomViewport = (state: RechartsRootState) => state.zoomSettings.controlledViewport;
