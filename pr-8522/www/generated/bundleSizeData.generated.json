@@ -1,50 +1,50 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1034704,
-    "totalSizeLabel": "1010.45 KB",
+    "totalSize": 1034664,
+    "totalSizeLabel": "1010.41 KB",
     "moduleCount": 377,
-    "generatedAt": "2026-12-08T18:15:42.186Z",
+    "generatedAt": "2026-12-08T19:45:07.296Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1855321,
-        "humanReadableSize": "1.77 MB",
+        "bytes": 1861777,
+        "humanReadableSize": "1.78 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1037623,
-        "humanReadableSize": "1013.30 KB",
+        "bytes": 1037583,
+        "humanReadableSize": "1013.26 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 331631,
-        "humanReadableSize": "323.86 KB",
+        "bytes": 331593,
+        "humanReadableSize": "323.82 KB",
         "reductionFromBaselinePercent": 68.04
       },
       {
         "stage": "minified+gzip",
-        "bytes": 109755,
-        "humanReadableSize": "107.18 KB",
+        "bytes": 109733,
+        "humanReadableSize": "107.16 KB",
         "reductionFromBaselinePercent": 89.42
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1034704,
+      "value": 1034664,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 654949,
+          "value": 654909,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 207258,
+              "value": 207218,
               "children": [
                 {
                   "name": "selectors",
@@ -313,7 +313,7 @@
                 {
                   "name": "store.ts",
                   "fullPath": "src/state/store.ts",
-                  "value": 3366
+                  "value": 3326
                 },
                 {
                   "name": "zIndexSlice.ts",
@@ -2605,50 +2605,50 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1034704,
-    "totalSizeLabel": "1010.45 KB",
+    "totalSize": 1034664,
+    "totalSizeLabel": "1010.41 KB",
     "moduleCount": 377,
-    "generatedAt": "2026-12-08T18:15:44.476Z",
+    "generatedAt": "2026-12-08T19:45:09.318Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1855321,
-        "humanReadableSize": "1.77 MB",
+        "bytes": 1861777,
+        "humanReadableSize": "1.78 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1037623,
-        "humanReadableSize": "1013.30 KB",
+        "bytes": 1037583,
+        "humanReadableSize": "1013.26 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 331631,
-        "humanReadableSize": "323.86 KB",
+        "bytes": 331593,
+        "humanReadableSize": "323.82 KB",
         "reductionFromBaselinePercent": 68.04
       },
       {
         "stage": "minified+gzip",
-        "bytes": 109755,
-        "humanReadableSize": "107.18 KB",
+        "bytes": 109733,
+        "humanReadableSize": "107.16 KB",
         "reductionFromBaselinePercent": 89.42
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1034704,
+      "value": 1034664,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 654949,
+          "value": 654909,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 207258,
+              "value": 207218,
               "children": [
                 {
                   "name": "selectors",
@@ -2917,7 +2917,7 @@
                 {
                   "name": "store.ts",
                   "fullPath": "src/state/store.ts",
-                  "value": 3366
+                  "value": 3326
                 },
                 {
                   "name": "zIndexSlice.ts",
