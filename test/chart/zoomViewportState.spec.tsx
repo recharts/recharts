@@ -240,4 +240,19 @@ describe('zoom limits', () => {
 
     expect(readState()?.zoom.viewport.x).toEqual({ start: 0.2, end: 0.6 });
   });
+
+  it('registers no gestures from a ZoomAndPan inside the Brush panorama', () => {
+    render(
+      <HeadlessChart>
+        <Brush>
+          <LineChart>
+            <Line dataKey="uv" isAnimationActive={false} />
+            <ZoomAndPan />
+          </LineChart>
+        </Brush>
+      </HeadlessChart>,
+    );
+
+    expect(readState()?.zoom.gestures).toEqual({});
+  });
 });

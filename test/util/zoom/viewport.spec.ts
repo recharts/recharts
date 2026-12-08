@@ -10,6 +10,7 @@ import {
 import {
   clampRatio,
   clampViewport,
+  isRangeFlipped,
   MIN_VIEWPORT_WIDTH,
   panViewport,
   zoomViewportAround,
@@ -162,6 +163,20 @@ describe('viewport math', () => {
       expect(result.end).toBeLessThanOrEqual(1);
       expect(result.start).toBeGreaterThanOrEqual(0);
       expect(getViewportWidth(result)).toBeCloseTo(0.5);
+    });
+  });
+
+  describe('isRangeFlipped', () => {
+    it('is true when the range runs from a high to a low coordinate', () => {
+      expect(isRangeFlipped([400, 5])).toBe(true);
+    });
+
+    it('is false for an ascending range', () => {
+      expect(isRangeFlipped([5, 400])).toBe(false);
+    });
+
+    it('is false without a range', () => {
+      expect(isRangeFlipped(undefined)).toBe(false);
     });
   });
 
