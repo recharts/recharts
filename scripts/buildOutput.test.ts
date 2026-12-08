@@ -88,6 +88,16 @@ describe('expected folder structure', () => {
 
       expect(offendingFiles).toEqual([]);
     });
+
+    it('should preserve process.env.NODE_ENV instead of hardcoding the build target', () => {
+      const logUtils = readFileSync('es6/util/LogUtils.js', 'utf8');
+      const globalUtil = readFileSync('es6/util/Global.js', 'utf8');
+      const store = readFileSync('es6/state/store.js', 'utf8');
+
+      expect(logUtils).toContain('process.env.NODE_ENV');
+      expect(globalUtil).toContain('process.env.NODE_ENV');
+      expect(store).toContain('process.env.NODE_ENV');
+    });
   });
 
   describe('markdown files output', () => {
@@ -99,6 +109,11 @@ describe('expected folder structure', () => {
   describe('umd folder output', () => {
     it('should have expected files and no more', async () => {
       await checkFolderOutput('umd/**/*', 'umdFiles');
+    });
+
+    it('should inline process.env.NODE_ENV in the UMD bundle', () => {
+      const umdBundle = readFileSync('umd/Recharts.js', 'utf8');
+      expect(umdBundle).not.toContain('process.env.NODE_ENV');
     });
   });
 
@@ -117,6 +132,16 @@ describe('expected folder structure', () => {
       });
 
       expect(offendingFiles).toEqual([]);
+    });
+
+    it('should preserve process.env.NODE_ENV instead of hardcoding the build target', () => {
+      const logUtils = readFileSync('lib/util/LogUtils.js', 'utf8');
+      const globalUtil = readFileSync('lib/util/Global.js', 'utf8');
+      const store = readFileSync('lib/state/store.js', 'utf8');
+
+      expect(logUtils).toContain('process.env.NODE_ENV');
+      expect(globalUtil).toContain('process.env.NODE_ENV');
+      expect(store).toContain('process.env.NODE_ENV');
     });
   });
 });

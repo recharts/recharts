@@ -3,8 +3,10 @@ import { LinkToApi } from '../../Shared/LinkToApi.tsx';
 import { CodeEditorWithPreview } from '../../CodeEditorWithPreview.tsx';
 import QuickStartExample from './QuickStartExample.tsx';
 import quickStartExampleSource from './QuickStartExample.tsx?raw';
-import ControlledSyncExample from './ControlledSyncExample.tsx';
-import controlledSyncExampleSource from './ControlledSyncExample.tsx?raw';
+import SyncedChartsExample from './SyncedChartsExample.tsx';
+import syncedChartsExampleSource from './SyncedChartsExample.tsx?raw';
+import ViewportStateExample from './ViewportStateExample.tsx';
+import viewportStateExampleSource from './ViewportStateExample.tsx?raw';
 import CustomControlsExample from './CustomControlsExample.tsx';
 import customControlsExampleSource from './CustomControlsExample.tsx?raw';
 import ConfiguredExample, { configuredExampleDefaultState } from './ConfiguredExample.tsx';
@@ -28,7 +30,8 @@ export function ZoomAndPanGuide() {
         Recharts can zoom and pan cartesian charts (<LinkToApi>LineChart</LinkToApi>, <LinkToApi>AreaChart</LinkToApi>,{' '}
         <LinkToApi>BarChart</LinkToApi>, <LinkToApi>ScatterChart</LinkToApi>, <LinkToApi>ComposedChart</LinkToApi>). It
         is off by default: add <LinkToApi>ZoomAndPan</LinkToApi> to a chart to turn on the gestures. Every gesture is
-        configurable, and the zoom limits and the viewport are chart props.
+        configurable. The zoom limits and axis are chart props, and the <code>useZoom()</code> hook reads and changes
+        the viewport.
       </p>
       <p>
         Polar charts, <LinkToApi>FunnelChart</LinkToApi>, <LinkToApi>Sankey</LinkToApi>,{' '}
@@ -323,29 +326,18 @@ export function ZoomAndPanGuide() {
       </p>
 
       <p>
-        The <code>zoomViewport</code>, <code>defaultZoomViewport</code> and <code>onZoomViewportChange</code> chart
-        props control the viewport itself; they are covered in Controlled and uncontrolled below.
+        The chart keeps its own viewport. To start zoomed in, react to changes, or keep the viewport in your own state,
+        use the <code>useZoom()</code> hook described below.
       </p>
 
-      <h2>Controlled and uncontrolled</h2>
+      <h2>Synced charts</h2>
       <p>
-        By default, the chart keeps its own viewport (uncontrolled). <code>defaultZoomViewport</code> sets where it
-        starts, and <code>onZoomViewportChange</code> reports every change. To control it, pass{' '}
-        <code>zoomViewport</code> and update it from <code>onZoomViewportChange</code>:
+        Charts with the same <code>syncId</code> share their viewport. Each chart applies its own <code>zoomAxis</code>{' '}
+        and <code>zoomLimits</code> to it. Zoom or pan either chart:
       </p>
-      <pre>{`// uncontrolled, starting zoomed in
-<LineChart defaultZoomViewport={{ x: { start: 0.2, end: 0.6 } }}>
-  <ZoomAndPan />
-</LineChart>
-
-// controlled
-<LineChart zoomViewport={viewport} onZoomViewportChange={setViewport}>
-  <ZoomAndPan />
-</LineChart>`}</pre>
-      <p>Two charts that share one controlled viewport stay in sync. Zoom or pan either chart:</p>
       <CodeEditorWithPreview
-        Component={ControlledSyncExample}
-        sourceCode={controlledSyncExampleSource}
+        Component={SyncedChartsExample}
+        sourceCode={syncedChartsExampleSource}
         stackBlitzTitle="Recharts synced zoom across two charts"
       />
 
@@ -363,9 +355,29 @@ export function ZoomAndPanGuide() {
         stackBlitzTitle="Recharts custom zoom controls"
       />
       <p>
-        For controls outside the chart, keep the viewport in your own state and pass it to the chart as{' '}
-        <code>zoomViewport</code>, as in the synced charts above.
+        To start zoomed in, call <code>setViewport</code> once in a <code>useLayoutEffect</code> when the component
+        mounts; the chart&apos;s limits apply, and the first paint is already zoomed. To react to changes, read{' '}
+        <code>viewport</code> in an effect: the object changes only when the viewport does.
       </p>
+      <pre>{`function StartZoomedIn() {
+  const { setViewport } = useZoom();
+  useLayoutEffect(() => {
+    setViewport({ x: { start: 0.2, end: 0.6 } });
+  }, []);
+  return null;
+}`}</pre>
+
+      <h2>The viewport in your own state</h2>
+      <p>
+        For controls outside the chart, or to keep the zoom in the URL or across remounts, connect the viewport with
+        your own state. A small component inside the chart applies your state when it changes and reports changes made
+        in the chart:
+      </p>
+      <CodeEditorWithPreview
+        Component={ViewportStateExample}
+        sourceCode={viewportStateExampleSource}
+        stackBlitzTitle="Recharts zoom viewport in React state"
+      />
 
       <h2>The viewport</h2>
       <p>

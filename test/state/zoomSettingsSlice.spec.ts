@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { defaultZoomKeyboardBindings } from '../../src/chart/zoom/keyboardGesture';
 import {
   removeZoomGestureSettings,
-  setControlledZoomViewport,
   setZoomGestureSettings,
   setZoomAxis,
   setZoomLimits,
@@ -15,7 +14,6 @@ const initialState: ZoomSettingsState = {
   limits: { minZoom: 1, maxZoom: 25 },
   axis: 'xy',
   gestures: {},
-  controlledViewport: null,
 };
 
 describe('zoomSettingsSlice', () => {
@@ -125,28 +123,6 @@ describe('zoomSettingsSlice', () => {
       );
 
       expect(zoomSettingsReducer(state, removeZoomGestureSettings('a'))).toEqual(initialState);
-    });
-  });
-
-  describe('setControlledZoomViewport', () => {
-    it('tracks the controlled viewport and ignores equal values', () => {
-      const viewport = {
-        x: { start: 0.2, end: 0.8 },
-        y: { start: 0.1, end: 0.9 },
-      };
-      const state = zoomSettingsReducer(initialState, setControlledZoomViewport(viewport));
-
-      expect(state.controlledViewport).toEqual(viewport);
-      expect(
-        zoomSettingsReducer(
-          state,
-          setControlledZoomViewport({
-            x: { ...viewport.x },
-            y: { ...viewport.y },
-          }),
-        ),
-      ).toBe(state);
-      expect(zoomSettingsReducer(state, setControlledZoomViewport(null)).controlledViewport).toBeNull();
     });
   });
 });

@@ -1467,11 +1467,56 @@ describe('Tooltip payload', () => {
     );
   });
 
-  /*
-   * I cannot find any meaningful difference that the payloadUniqBy prop makes.
-   * If you can think of a test case please add.
-   */
-  describe.todo('payloadUniqBy prop');
+  describe('payloadUniqBy prop', () => {
+    const data = [
+      { name: 'a', uv: 1 },
+      { name: 'b', uv: 3 },
+      { name: 'c', uv: 5 },
+    ];
+
+    function renderAreaAndLineWithSameDataKey(tooltip: ReactNode) {
+      return render(
+        <ComposedChart width={400} height={400} data={data}>
+          <XAxis dataKey="name" />
+          <Area dataKey="uv" />
+          <Line dataKey="uv" />
+          {tooltip}
+        </ComposedChart>,
+      );
+    }
+
+    it.each([undefined, true, false])(
+      'should show both items without payloadUniqBy when filterNull = %s',
+      filterNull => {
+        const { container } = renderAreaAndLineWithSameDataKey(<Tooltip filterNull={filterNull} />);
+
+        showTooltip(container, composedChartMouseHoverTooltipSelector);
+
+        expectTooltipPayload(container, 'b', ['uv : 3', 'uv : 3']);
+      },
+    );
+
+    it.each([undefined, true, false])(
+      'should show one item per dataKey with payloadUniqBy when filterNull = %s',
+      filterNull => {
+        const { container } = renderAreaAndLineWithSameDataKey(<Tooltip filterNull={filterNull} payloadUniqBy />);
+
+        showTooltip(container, composedChartMouseHoverTooltipSelector);
+
+        expectTooltipPayload(container, 'b', ['uv : 3']);
+      },
+    );
+
+    it.each([undefined, true, false])('should use a custom payloadUniqBy function when filterNull = %s', filterNull => {
+      const { container } = renderAreaAndLineWithSameDataKey(
+        <Tooltip filterNull={filterNull} payloadUniqBy={entry => entry.value} />,
+      );
+
+      showTooltip(container, composedChartMouseHoverTooltipSelector);
+
+      expectTooltipPayload(container, 'b', ['uv : 3']);
+    });
+  });
 
   it('should contain payload data from multiple datasets', () => {
     const lineData1 = [

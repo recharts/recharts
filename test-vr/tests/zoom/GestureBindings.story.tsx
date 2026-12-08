@@ -17,6 +17,7 @@ import {
   ZoomTouchBindings,
   ZoomViewport,
   ZoomWheelBindings,
+  useZoom,
 } from '../../../src';
 
 const data = [
@@ -36,19 +37,33 @@ const pointer: ZoomPointerBindings = {
 };
 const touch: ZoomTouchBindings = { ...defaultZoomTouchBindings, doubleTap: [{ action: 'zoomIn' }], doubleTapDrag: [] };
 
+/** Starts the chart at `initialViewport` and reports every viewport change, through `useZoom`. */
+function ViewportConnector({ onChange }: { onChange: (viewport: ZoomViewport) => void }): null {
+  const { viewport, setViewport } = useZoom();
+  React.useLayoutEffect(() => {
+    setViewport(initialViewport);
+    // Only on mount, like an initial value.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // The viewport the chart mounts with is not a change: report only later ones.
+  const reportedRef = React.useRef(viewport);
+  React.useEffect(() => {
+    if (reportedRef.current === viewport) {
+      return;
+    }
+    reportedRef.current = viewport;
+    onChange(viewport);
+  }, [viewport, onChange]);
+  return null;
+}
+
 export function GestureBindings() {
   const [viewport, setViewport] = React.useState(initialViewport);
   return (
     <div>
       <output data-testid="viewport-start">{viewport.x?.start}</output>
-      <LineChart
-        width={400}
-        height={300}
-        data={data}
-        zoomAxis="x"
-        zoomViewport={viewport}
-        onZoomViewportChange={setViewport}
-      >
+      <LineChart width={400} height={300} data={data} zoomAxis="x">
+        <ViewportConnector onChange={setViewport} />
         <CartesianGrid />
         <XAxis dataKey="x" />
         <YAxis />

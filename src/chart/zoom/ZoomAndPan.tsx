@@ -187,9 +187,9 @@ function dragRegions(axisInteractions: boolean): ReadonlyArray<DragRegion> {
  * wheel zoom, drag to pan, Shift + drag to zoom into a region, double-click reset, keyboard and
  * touch gestures. Switch gestures off or tune them with props.
  *
- * This component only adds the gestures. The viewport and the limits belong to the chart: set them
- * with the chart props `zoomViewport`, `defaultZoomViewport`, `onZoomViewportChange`, `zoomLimits`
- * and `zoomAxis`. `useZoom` reads and changes the same viewport from your own controls.
+ * This component only adds the gestures. The limits belong to the chart: set them with the chart
+ * props `zoomLimits` and `zoomAxis`. `useZoom` reads and changes the viewport from your own code, for
+ * example to start zoomed in, to react to changes, or to keep the viewport in your app's state.
  *
  * Polar charts, `FunnelChart`, `Sankey`, `SunburstChart` and `Treemap` cannot be zoomed yet: there
  * this component does nothing, and input such as the mouse wheel is left to the page.

@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { Line, LineChart, XAxis, YAxis, useYAxisScale, useZoom } from '../../src';
 import type { UseZoomResult } from '../../src';
 import { assertNotNull } from '../helper/assertNotNull';
+import { ZoomViewportProbe } from '../helper/splitZoomProps';
 import { RechartsReduxContext } from '../../src/state/RechartsReduxContext';
 
 const data = Array.from({ length: 20 }, (_, i) => ({ name: `#${i}`, uv: 1000 + i * 50 }));
@@ -85,17 +86,12 @@ describe('useZoom', () => {
 
   it('respects the chart zoomAxis and minZoom without any gestures', async () => {
     render(
-      <LineChart
-        width={400}
-        height={300}
-        data={data}
-        zoomAxis="x"
-        zoomLimits={{ minZoom: 2 }}
-        defaultZoomViewport={{ x: { start: 0.1, end: 0.3 }, y: { start: 0.25, end: 0.55 } }}
-      >
+      <LineChart width={400} height={300} data={data} zoomAxis="x" zoomLimits={{ minZoom: 2 }}>
         <XAxis dataKey="name" />
         <YAxis />
         <Line dataKey="uv" isAnimationActive={false} />
+        {/* zoomAxis="x": the y window is ignored and y stays at its full view. */}
+        <ZoomViewportProbe initialViewport={{ x: { start: 0.1, end: 0.3 }, y: { start: 0.25, end: 0.55 } }} />
         <Capture />
       </LineChart>,
     );
@@ -104,15 +100,26 @@ describe('useZoom', () => {
     act(() => api.reset());
 
     await waitFor(() => expect(api.viewport.x.end - api.viewport.x.start).toBeCloseTo(0.5, 5));
-    expect(api.viewport.y).toEqual({ start: 0.25, end: 0.55 });
+    expect(api.viewport.y).toEqual({ start: 0, end: 1 });
 
     act(() => api.zoomOut(100));
     await waitFor(() => expect(api.viewport.x.end - api.viewport.x.start).toBeCloseTo(0.5, 5));
-    expect(api.viewport.y).toEqual({ start: 0.25, end: 0.55 });
+    expect(api.viewport.y).toEqual({ start: 0, end: 1 });
   });
 });
 
 describe('zoom steps and pan direction', () => {
+  it('keeps the same viewport object until the viewport changes', () => {
+    renderChart();
+    const first = api.viewport;
+
+    act(() => api.pan(0, 0));
+    expect(api.viewport).toBe(first);
+
+    act(() => api.zoomIn());
+    expect(api.viewport).not.toBe(first);
+  });
+
   it('zoomIn and zoomOut default to a factor of 1.15', () => {
     renderChart();
     act(() => api.zoomIn());
@@ -221,17 +228,12 @@ describe('setViewport', () => {
 
   it('merges same-tick partial updates and applies chart-level axis and zoom limits', async () => {
     render(
-      <LineChart
-        width={400}
-        height={300}
-        data={data}
-        zoomAxis="x"
-        zoomLimits={{ maxZoom: 4 }}
-        defaultZoomViewport={{ x: { start: 0.1, end: 0.3 }, y: { start: 0.25, end: 0.55 } }}
-      >
+      <LineChart width={400} height={300} data={data} zoomAxis="x" zoomLimits={{ maxZoom: 4 }}>
         <XAxis dataKey="name" />
         <YAxis />
         <Line dataKey="uv" isAnimationActive={false} />
+        {/* zoomAxis="x": the y window is ignored and y stays at its full view. */}
+        <ZoomViewportProbe initialViewport={{ x: { start: 0.1, end: 0.3 }, y: { start: 0.25, end: 0.55 } }} />
         <Capture />
       </LineChart>,
     );
@@ -244,6 +246,6 @@ describe('setViewport', () => {
 
     await waitFor(() => expect(api.viewport.x.end - api.viewport.x.start).toBeCloseTo(0.25, 5));
     expect(api.viewport.x.start).toBeCloseTo(0.025, 5);
-    expect(api.viewport.y).toEqual({ start: 0.25, end: 0.55 });
+    expect(api.viewport.y).toEqual({ start: 0, end: 1 });
   });
 });

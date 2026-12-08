@@ -472,14 +472,17 @@ function acceptsZoom(state: RechartsRootState | undefined): boolean {
  * @public
  */
 export type UseZoomResult = {
-  /** The visible window of each axis, as `{ start, end }` fractions in `[0, 1]`. */
+  /**
+   * The visible window of each axis, as `{ start, end }` fractions in `[0, 1]`. The object stays the same
+   * while the viewport does not change, so it can be a dependency of an effect.
+   */
   viewport: Required<ZoomViewport>;
   /** Whether either axis is currently zoomed in. */
   isZoomed: boolean;
   /**
    * Change the viewport. Only the axes you pass are written; an omitted axis keeps its current window, so
-   * separate controls can drive `x` and `y` without overwriting each other. This differs from the
-   * `zoomViewport` chart prop, where an omitted axis is not zoomed. Use `reset()` to zoom all the way out.
+   * separate controls can drive `x` and `y` without overwriting each other. Use `reset()` to zoom all the
+   * way out.
    */
   setViewport: (viewport: ZoomViewport) => void;
   /**
@@ -500,13 +503,18 @@ export type UseZoomResult = {
 };
 
 /**
- * Read and control the chart's zoom viewport from your own UI: buttons, a slider, or a different
- * gesture library entirely. Must be used inside a chart.
+ * Read and control the chart's zoom viewport: from your own UI (buttons, a slider, a different gesture
+ * library), or from your app's state. Must be used inside a chart.
  *
- * The chart zooms whenever the viewport is not full, so this works on its own, without
- * `ZoomAndPan` (the "bring your own controls" case). Changes obey the chart's `zoomLimits` and
- * `zoomAxis` props, and in a chart with a controlled `zoomViewport` they are proposals, reported to
- * `onZoomViewportChange`.
+ * The chart zooms whenever the viewport is not full, so this works on its own, without `ZoomAndPan`
+ * (the "bring your own controls" case). Changes obey the chart's `zoomLimits` and `zoomAxis` props.
+ *
+ * The viewport is not a chart prop; this hook covers what such a prop would do:
+ * - To start zoomed in, call `setViewport` once in a `useLayoutEffect` on mount. The chart's limits are
+ *   already set by then, and the first paint shows the zoomed view.
+ * - To react to changes, read `viewport` in an effect. It changes with gestures, with this hook and with
+ *   charts synchronised through `syncId`.
+ * - To keep the viewport in your app's state, do both: restore it on mount and write it back on change.
  *
  * On polar charts, `FunnelChart`, `Sankey`, `SunburstChart` and `Treemap`, which cannot be zoomed
  * yet, the viewport stays full and changes are ignored.
@@ -585,7 +593,10 @@ export const useZoom = (): UseZoomResult => {
     [update],
   );
 
-  return { viewport: zoomStateToViewport(zoom), isZoomed, setViewport, zoomIn, zoomOut, pan, reset };
+  // Stable while the viewport is unchanged, so effects that depend on it run only when it changes.
+  const viewport = useMemo(() => zoomStateToViewport(zoom), [zoom]);
+
+  return { viewport, isZoomed, setViewport, zoomIn, zoomOut, pan, reset };
 };
 
 /**

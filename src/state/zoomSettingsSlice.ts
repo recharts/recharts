@@ -1,8 +1,7 @@
 import { createSlice, PayloadAction, Reducer } from '@reduxjs/toolkit';
 import isEqual from 'es-toolkit/compat/isEqual';
 import { DEFAULT_ZOOM_LIMITS, ResolvedZoomLimits } from '../util/zoom/zoomActions';
-import { viewportsEqual } from '../util/zoom/viewport';
-import { ZoomAxis, ZoomState } from './zoomSlice';
+import { ZoomAxis } from './zoomSlice';
 import type { ZoomGestureSettings } from '../chart/zoom/zoomGestureSettings';
 
 export type ZoomGestureKind = keyof ZoomGestureSettings;
@@ -42,14 +41,12 @@ export type ZoomSettingsState = {
    * `selectZoomGestureSettings`.
    */
   gestures: Record<string, ZoomGestureRegistration>;
-  controlledViewport: ZoomState | null;
 };
 
 const initialState: ZoomSettingsState = {
   limits: DEFAULT_ZOOM_LIMITS,
   axis: 'xy',
   gestures: {},
-  controlledViewport: null,
 };
 
 const zoomSettingsSlice = createSlice({
@@ -79,24 +76,12 @@ const zoomSettingsSlice = createSlice({
     removeZoomGestureSettings(state: ZoomSettingsState, action: PayloadAction<string>) {
       delete state.gestures[action.payload];
     },
-    setControlledZoomViewport(state: ZoomSettingsState, action: PayloadAction<ZoomState | null>) {
-      const next = action.payload;
-      const current = state.controlledViewport;
-      if (
-        (current == null && next == null) ||
-        (current != null && next != null && viewportsEqual(current.x, next.x) && viewportsEqual(current.y, next.y))
-      ) {
-        return;
-      }
-      state.controlledViewport = next;
-    },
   },
 });
 
 export const {
   setZoomAxis,
   setZoomLimits,
-  setControlledZoomViewport,
   removeZoomGestureSettings,
   setZoomGestureSettings: setAnyZoomGestureSettings,
 } = zoomSettingsSlice.actions;

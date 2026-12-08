@@ -23,7 +23,6 @@ import {
   WheelEvent,
 } from 'react';
 import type * as d3Scales from 'victory-vendor/d3-scale';
-import type { ZoomViewport } from './zoom/viewport';
 import type { ZoomLimits } from './zoom/zoomActions';
 import type { ZoomAxis } from '../state/zoomSlice';
 import type { RechartsFill } from '../fill/RechartsFill';
@@ -1764,38 +1763,15 @@ export interface EventThrottlingProps {
 }
 
 /**
- * Zoom viewport, limits, and axis configuration for Cartesian charts.
+ * Zoom limits and axis configuration for Cartesian charts. Read and change the viewport itself with `useZoom`.
  *
  * @experimental
  * @public
  */
 export interface CartesianZoomProps {
   /**
-   * The controlled zoom viewport: the visible window of each axis, as fractions in `[0, 1]`. The chart
-   * shows exactly this window, and you update it from `onZoomViewportChange`. A dimension left out is
-   * shown un-zoomed. Leave the prop out to let the chart keep its own viewport.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   */
-  zoomViewport?: ZoomViewport;
-  /**
-   * The initial zoom viewport of an uncontrolled chart, applied once on mount, within `zoomLimits`.
-   * Ignored when `zoomViewport` is set.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   */
-  defaultZoomViewport?: ZoomViewport;
-  /**
-   * Called when the zoom viewport changes, with both dimensions. In a controlled chart it receives
-   * each proposed viewport; applying `zoomViewport` itself does not call it.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   */
-  onZoomViewportChange?: (viewport: Required<ZoomViewport>) => void;
-  /**
-   * How far the chart can zoom. Gestures, `useZoom`, `defaultZoomViewport` and an uncontrolled
-   * viewport obey these limits; a controlled `zoomViewport` is shown as passed. With `minZoom` above
-   * `1`, an un-zoomed chart starts at the most zoomed-out window the limits allow.
+   * How far the chart can zoom. Gestures, `useZoom` and synchronised charts obey these limits. With
+   * `minZoom` above `1`, an un-zoomed chart starts at the most zoomed-out window the limits allow.
    *
    * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
    *
