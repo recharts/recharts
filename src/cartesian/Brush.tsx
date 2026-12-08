@@ -10,9 +10,10 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
 } from 'react';
 import { scalePoint, ScalePoint } from 'victory-vendor/d3-scale';
-import range from 'es-toolkit/compat/range';
+import { range } from 'es-toolkit';
 import { Layer } from '../container/Layer';
 import { Text } from '../component/Text';
 import { getValueByDataKey } from '../util/ChartUtils';
@@ -25,6 +26,7 @@ import { BrushStartEndIndex, BrushUpdateDispatchContext, OnBrushUpdate } from '.
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { ChartData, setDataStartEndIndexes } from '../state/chartDataSlice';
 import { BrushSettings, setBrushSettings } from '../state/brushSlice';
+import { useUniqueId } from '../util/useUniqueId';
 import { PanoramaContextProvider } from '../context/PanoramaContext';
 import { selectBrushDimensions } from '../state/selectors/brushSelectors';
 import { useBrushChartSynchronisation } from '../synchronisation/useChartSynchronisation';
@@ -1199,14 +1201,19 @@ function BrushInternal(props: BrushInternalProps) {
   );
 }
 
-function BrushSettingsDispatcher(props: BrushSettings): null {
+function BrushSettingsDispatcher({ geometry }: { geometry: BrushSettings }): null {
   const dispatch = useAppDispatch();
+  const id = useUniqueId();
   useEffect(() => {
-    dispatch(setBrushSettings(props));
-    return () => {
-      dispatch(setBrushSettings(null));
-    };
-  }, [dispatch, props]);
+    dispatch(setBrushSettings({ id, settings: geometry }));
+  }, [dispatch, id, geometry]);
+
+  useEffect(
+    () => () => {
+      dispatch(setBrushSettings({ id, settings: null }));
+    },
+    [dispatch, id],
+  );
   return null;
 }
 
@@ -1258,6 +1265,12 @@ export function Brush(propsWithFillObject: Props) {
   const background = useFillPaint(propsWithFillObject.fill ?? themeFillObject, themeProps.fill, 'recharts-brush-fill');
   // the background paints with the definition
   const props = resolveDefaultProps({ ...outsideProps, ...themeProps, fill: background.paint }, defaultBrushProps);
+  const { x, y, width, height, padding } = props;
+  const { top, right, bottom, left } = padding;
+  const geometry = useMemo<BrushSettings>(
+    () => ({ x, y, width, height, padding: { top, right, bottom, left } }),
+    [x, y, width, height, top, right, bottom, left],
+  );
   const travellerStyleProps: BrushStyleProps =
     activeTheme == null
       ? themeProps
@@ -1267,13 +1280,7 @@ export function Brush(propsWithFillObject: Props) {
         };
   return (
     <>
-      <BrushSettingsDispatcher
-        height={props.height}
-        x={props.x}
-        y={props.y}
-        width={props.width}
-        padding={props.padding}
-      />
+      <BrushSettingsDispatcher geometry={geometry} />
       <BrushInternal {...props} travellerStyleProps={travellerStyleProps} fillDefinition={background.definition} />
     </>
   );

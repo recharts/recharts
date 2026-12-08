@@ -1,4 +1,5 @@
-import { AxisViewport, clampViewport, getViewportWidth, panViewport, zoomViewportAround } from './viewport';
+import { AxisViewport, getViewportWidth } from './viewport';
+import { clampViewport, panViewport, zoomViewportAround } from './viewportMath';
 
 /**
  * Pure zoom "actions": given the current viewport of one axis and a gesture, compute the next
@@ -10,30 +11,10 @@ import { AxisViewport, clampViewport, getViewportWidth, panViewport, zoomViewpor
  */
 
 /**
- * How far a chart can zoom, as zoom factors: `1` shows the whole axis, `25` a 25th of it.
- *
- * These are factors, while a `ZoomViewport` is in fractions of the axis. The width of each
- * viewport, `end - start`, stays between `1 / maxZoom` and `1 / minZoom`.
- *
- * @experimental
- * @public
+ * The deepest zoom-in of a zoom control that does not set its own `maxZoom`: `25` shows a 25th of
+ * the axis.
  */
-export type ZoomLimits = {
-  /** Furthest zoom-out: `1` cannot zoom out past the full data. @defaultValue 1 */
-  minZoom?: number;
-  /** Deepest zoom-in: `25` shows a 25th of the data. @defaultValue 25 */
-  maxZoom?: number;
-};
-
-/**
- * {@link ZoomLimits} with every value filled in.
- */
-export type ResolvedZoomLimits = Required<ZoomLimits>;
-
-/**
- * The limits of a chart that does not set its own.
- */
-export const DEFAULT_ZOOM_LIMITS: ResolvedZoomLimits = { minZoom: 1, maxZoom: 25 };
+export const DEFAULT_MAX_ZOOM = 25;
 
 /**
  * The zoom factor of one zoom step: a wheel notch, a key press, or `useZoom().zoomIn()`.
@@ -42,20 +23,19 @@ export const DEFAULT_ZOOM_FACTOR = 1.15;
 
 /**
  * Zooms one axis by `factor` (>1 in, <1 out) keeping the point at `plotFocus` visually fixed.
- * The factor is clamped so the resulting width stays within the `[1/maxZoom, 1/minZoom]` bounds.
+ * The factor is clamped so the result neither zooms in past `maxZoom` nor out past the full axis.
+ *
+ * A viewport that is already zoomed in deeper than `maxZoom`, for example by another control with
+ * a higher limit, is left as it is by a zoom in: the limit stops this control, it does not pull the
+ * viewport back out.
  */
-export function zoomDimension(
-  current: AxisViewport,
-  factor: number,
-  plotFocus: number,
-  limits: ResolvedZoomLimits,
-): AxisViewport {
+export function zoomDimension(current: AxisViewport, factor: number, plotFocus: number, maxZoom: number): AxisViewport {
   const width = getViewportWidth(current);
   // plotFocus is a fraction of the visible window; map it to an absolute axis fraction.
   const absoluteFocus = current.start + plotFocus * width;
-  const minWidth = 1 / limits.maxZoom;
-  const maxWidth = Math.min(1, 1 / limits.minZoom);
-  const clampedFactor = Math.min(Math.max(factor, width / maxWidth), width / minWidth);
+  const minWidth = 1 / maxZoom;
+  const deepestFactor = Math.max(1, width / minWidth);
+  const clampedFactor = Math.min(Math.max(factor, width), deepestFactor);
   return zoomViewportAround(current, clampedFactor, absoluteFocus);
 }
 
@@ -68,16 +48,14 @@ export function panDimension(current: AxisViewport, deltaPlotFraction: number): 
 }
 
 /**
- * Clamps one axis viewport into the width bounds the limits allow, keeping its centre (shifted
- * only as needed to stay inside `[0, 1]`). Use it on viewports that arrive from outside the
- * gesture maths - initial / controlled values, direct window edits - so they obey the same
- * `minZoom`/`maxZoom` as every gesture.
+ * Widens one axis viewport to at least `1 / maxZoom`, keeping its centre (shifted only as needed
+ * to stay inside `[0, 1]`). Use it on viewports that arrive from outside the gesture maths, such as
+ * `useZoom().setViewport`, so they obey the same `maxZoom` as the gestures.
  */
-export function clampDimensionToLimits(current: AxisViewport, limits: ResolvedZoomLimits): AxisViewport {
+export function clampDimensionToMaxZoom(current: AxisViewport, maxZoom: number): AxisViewport {
   const width = getViewportWidth(current);
-  const minWidth = 1 / limits.maxZoom;
-  const maxWidth = Math.min(1, 1 / limits.minZoom);
-  const targetWidth = Math.min(Math.max(width, minWidth), maxWidth);
+  const minWidth = 1 / maxZoom;
+  const targetWidth = Math.min(Math.max(width, minWidth), 1);
   if (targetWidth === width) {
     return current;
   }
@@ -92,15 +70,14 @@ export function clampDimensionToLimits(current: AxisViewport, limits: ResolvedZo
  * the other edge gives. This is what window editors (brush travellers, minimap resize handles)
  * want - the handle being dragged hits the limit while the opposite edge does not jump around.
  */
-export function clampDimensionToLimitsAnchored(
+export function clampDimensionToMaxZoomAnchored(
   next: AxisViewport,
   previous: AxisViewport,
-  limits: ResolvedZoomLimits,
+  maxZoom: number,
 ): AxisViewport {
   const width = getViewportWidth(next);
-  const minWidth = 1 / limits.maxZoom;
-  const maxWidth = Math.min(1, 1 / limits.minZoom);
-  const targetWidth = Math.min(Math.max(width, minWidth), maxWidth);
+  const minWidth = 1 / maxZoom;
+  const targetWidth = Math.min(Math.max(width, minWidth), 1);
   if (targetWidth === width) {
     return next;
   }
@@ -113,22 +90,15 @@ export function clampDimensionToLimitsAnchored(
 }
 
 /**
- * The most zoomed-out viewport the limits allow: the full axis, or a centered `1/minZoom` window
- * when `minZoom > 1`. This is what "reset" and an un-zoomed mount must land on.
- */
-export function resetDimensionWithLimits(limits: ResolvedZoomLimits): AxisViewport {
-  return clampDimensionToLimits({ start: 0, end: 1 }, limits);
-}
-
-/**
  * Zooms one axis into the sub-window between two fractions of the current visible window
- * (drag-to-zoom selection). Order-independent; respects `maxZoom`.
+ * (drag-to-zoom selection). Order-independent; respects `maxZoom`, but never selects a window
+ * wider than the current one, so a selection never zooms out.
  */
 export function selectDimension(
   current: AxisViewport,
   fromPlotFraction: number,
   toPlotFraction: number,
-  limits: ResolvedZoomLimits,
+  maxZoom: number,
 ): AxisViewport {
   const width = getViewportWidth(current);
   const lo = Math.min(fromPlotFraction, toPlotFraction);
@@ -136,7 +106,7 @@ export function selectDimension(
   let start = current.start + lo * width;
   let end = current.start + hi * width;
 
-  const minWidth = 1 / limits.maxZoom;
+  const minWidth = Math.min(1 / maxZoom, width);
   if (end - start < minWidth) {
     const mid = (start + end) / 2;
     start = mid - minWidth / 2;

@@ -1,5 +1,11 @@
 import { Mock, vi } from 'vitest';
 import { PointerRegion, ZoomGestureApi } from '../../../src/chart/zoom/ZoomGestureApi';
+import { defaultZoomPointerBindings, ZoomPointerBindings } from '../../../src/chart/zoom/pointerGesture';
+
+/** The default pointer bindings with some actions replaced. */
+export function pointerBindings(overrides: Partial<ZoomPointerBindings> = {}): ZoomPointerBindings {
+  return { ...defaultZoomPointerBindings, ...overrides };
+}
 
 /**
  * The mocked plot area spans this many client pixels from the client origin, so a client coordinate
@@ -77,10 +83,7 @@ export function touchEvent(
   touches: ReadonlyArray<{ clientX: number; clientY: number; touchType?: 'stylus' }>,
 ): TouchEvent {
   const event = new Event(type, { bubbles: true, cancelable: true });
-  Object.defineProperties(event, {
-    touches: { value: touches },
-    shiftKey: { value: false },
-  });
+  Object.defineProperty(event, 'touches', { value: touches });
   // @ts-expect-error the gesture reads only the TouchEvent fields defined above
   return event;
 }

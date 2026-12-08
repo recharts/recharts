@@ -54,11 +54,6 @@
       "count": 1
     }
   },
-  "src/animation/matchBy.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "src/cartesian/Area.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
@@ -1235,9 +1230,6 @@
     }
   },
   "www/src/components/GuideView/ChartSizing/ResponsiveChart.tsx": {
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 1
     }

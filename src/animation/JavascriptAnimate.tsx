@@ -57,6 +57,7 @@ export function JavascriptAnimate(outsideProps: JavascriptAnimateProps) {
   const animationController = useAnimationController(props.animationController);
   const [style, setStyle] = useState<number | string>(isActive ? from : to);
   const [prevIsActive, setPrevIsActive] = useState(isActive);
+  const [previousId, setPreviousId] = useState(animationId);
 
   /*
    * Jump to the final state when the animation is switched off. This runs during render
@@ -94,5 +95,11 @@ export function JavascriptAnimate(outsideProps: JavascriptAnimateProps) {
     return animationController(timeoutController, animation, setStyle);
   }, [animationController, animationId, isActive, canBegin, duration, easing, begin, onAnimationStart, onAnimationEnd]);
 
+  // Restart the timeline without replacing the rendered children.
+  if (previousId !== animationId) {
+    setPreviousId(animationId);
+    setStyle(isActive ? from : to);
+    return null;
+  }
   return children(Number(isActive ? style : to));
 }

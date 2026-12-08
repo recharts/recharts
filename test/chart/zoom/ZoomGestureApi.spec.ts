@@ -28,7 +28,6 @@ describe('isInteractiveZoomTarget', () => {
     ['<div contenteditable="true"></div>', 'div'],
     ['<div role="button"></div>', 'div'],
     ['<div role="slider"></div>', 'div'],
-    ['<div data-recharts-zoom-scrollbar="x"></div>', 'div'],
     ['<div data-recharts-zoom-interaction-island="true"></div>', 'div'],
   ])('treats %s as interactive', (html, selector) => {
     const host = createWrapper();

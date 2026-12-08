@@ -1,5 +1,5 @@
 import { createSelector } from 'reselect';
-import range from 'es-toolkit/compat/range';
+import { range } from 'es-toolkit';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import {
   getDomainOfStackGroups,
@@ -1701,10 +1701,10 @@ export const selectCheckedAxisDomain: (
 
 const selectViewportForAxisType = (state: RechartsRootState, axisType: RenderableAxisType): AxisViewport => {
   if (axisType === 'xAxis') {
-    return state.zoom.x;
+    return state.zoom.viewport.x;
   }
   if (axisType === 'yAxis') {
-    return state.zoom.y;
+    return state.zoom.viewport.y;
   }
   // Only the cartesian x and y axes can be zoomed; everything else stays at the full viewport.
   return FULL_VIEWPORT;

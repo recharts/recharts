@@ -127,7 +127,7 @@ jobs:
       # Use the Playwright container to run tests, as recommended in https://storybook.js.org/docs/writing-tests/in-ci
       # Make sure to grab the latest version of the Playwright image
       # https://playwright.dev/docs/docker#pull-the-image
-      image: mcr.microsoft.com/playwright:v1.65.1-jammy
+      image: mcr.microsoft.com/playwright:v1.65.2-jammy
     env:
       ENCRYPTED_CHROMATIC_TOKEN: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
       # /root home is required to allow Firefox to run in the container
@@ -470,7 +470,7 @@ jobs:
     needs: [build]
     container:
       # Run directly in the Playwright image — no Docker-in-Docker needed.
-      image: mcr.microsoft.com/playwright:v1.65.1-jammy
+      image: mcr.microsoft.com/playwright:v1.65.2-jammy
     env:
       HOME: /root
     strategy:
@@ -573,7 +573,7 @@ jobs:
     # even if the if condition doesn't explicitly check that job's result.
     # Since the merge_vr_reports job will fail when tests fail,
     # the deploy_staging job will be skipped. To achieve your intended behavior, you need to explicitly allow deploy_staging to run when merge_vr_reports fails.
-    if: always() && needs.website.result == 'success' && (needs.merge_vr_reports.result == 'success' || needs.merge_vr_reports.result == 'failure')
+    if: always() && needs.website.result == 'success' && (needs.merge_vr_reports.result == 'success' || needs.merge_vr_reports.result == 'failure') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     permissions:
       contents: write

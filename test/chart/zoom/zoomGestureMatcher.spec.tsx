@@ -1,0 +1,218 @@
+import React from 'react';
+import { act, render } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultZoomWheelBindings } from '../../../src/chart/zoom/wheelGesture';
+import { defaultZoomPointerBindings } from '../../../src/chart/zoom/pointerGesture';
+import {
+  Line,
+  LineChart,
+  XAxis,
+  YAxis,
+  ZoomAndPan,
+  ZoomAndPanProps,
+  useZoom,
+  useZoomGestureMatcher,
+} from '../../../src';
+import type { ZoomGestureMatch } from '../../../src';
+import { assertNotNull } from '../../helper/assertNotNull';
+import { pointerEvent, touchEvent, wheelEvent } from './zoomGestureTestHelpers';
+
+const data = Array.from({ length: 10 }, (_, i) => ({ name: `#${i}`, value: i * 10 }));
+
+type Match = (event: Event) => ReadonlyArray<ZoomGestureMatch>;
+
+let match: Match, isZoomed: boolean;
+
+function Capture() {
+  match = useZoomGestureMatcher();
+  isZoomed = useZoom().isZoomed;
+  return null;
+}
+
+/*
+ * jsdom lays nothing out, so client coordinates are chart-wrapper pixels. With a 60px YAxis, a 30px
+ * XAxis and the default 5px margin, the 400x300 chart has a 330x260 plot area from (65, 5).
+ */
+function renderChart(zoom: ZoomAndPanProps | null = {}) {
+  const chart = (props: ZoomAndPanProps | null) => (
+    <LineChart width={400} height={300} data={data}>
+      <XAxis dataKey="name" />
+      <YAxis />
+      <Line dataKey="value" isAnimationActive={false} />
+      {props != null && <ZoomAndPan {...props} />}
+      <Capture />
+    </LineChart>
+  );
+  const { container, rerender } = render(chart(zoom));
+  const wrapper = container.querySelector<HTMLElement>('.recharts-wrapper');
+  assertNotNull(wrapper);
+  /*
+   * Matches each event in the capture phase on the document, before the chart handles it, the way
+   * developer tools would.
+   */
+  const matched: ZoomGestureMatch[][] = [];
+  const types = [
+    'wheel',
+    'keydown',
+    'click',
+    'dblclick',
+    'pointerdown',
+    'pointermove',
+    'pointerup',
+    'touchstart',
+    'touchmove',
+    'touchend',
+  ];
+  const listener = (event: Event) => matched.push([...match(event)]);
+  types.forEach(type => window.addEventListener(type, listener, { capture: true }));
+  const cleanup = () => types.forEach(type => window.removeEventListener(type, listener, { capture: true }));
+  return {
+    wrapper,
+    matched,
+    cleanup,
+    rerender: (props: ZoomAndPanProps | null) => rerender(chart(props)),
+  };
+}
+
+function dispatchOn(target: EventTarget, event: Event, timeStamp?: number): Event {
+  if (timeStamp != null) {
+    Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+  }
+  act(() => {
+    target.dispatchEvent(event);
+  });
+  return event;
+}
+
+describe('useZoomGestureMatcher', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it('matches Ctrl + wheel as a zoom, and a plain wheel as nothing', () => {
+    const { wrapper, matched, cleanup } = renderChart();
+    dispatchOn(wrapper, wheelEvent({ deltaY: -100, clientX: 230, clientY: 135, ctrlKey: true }));
+    dispatchOn(wrapper, wheelEvent({ deltaY: -100, clientX: 230, clientY: 135 }));
+    cleanup();
+
+    expect(matched).toEqual([['wheel.zoom'], []]);
+  });
+
+  it('matches custom bindings', () => {
+    const { wrapper, matched, cleanup } = renderChart({
+      wheel: { ...defaultZoomWheelBindings, zoom: [{ modifiers: ['Alt'] }] },
+    });
+    dispatchOn(wrapper, wheelEvent({ deltaY: -100, clientX: 230, clientY: 135, altKey: true }));
+    dispatchOn(wrapper, wheelEvent({ deltaY: -100, clientX: 230, clientY: 135, ctrlKey: true }));
+    cleanup();
+
+    expect(matched).toEqual([['wheel.zoom'], []]);
+  });
+
+  it('matches a key aimed at the chart', () => {
+    const { wrapper, matched, cleanup } = renderChart();
+    dispatchOn(wrapper, new KeyboardEvent('keydown', { key: '+', bubbles: true, cancelable: true }));
+    cleanup();
+
+    expect(matched).toEqual([['keyboard.zoomIn']]);
+  });
+
+  it('follows a drag from the press on the chart to the release off it', () => {
+    const { wrapper, matched, cleanup } = renderChart();
+    dispatchOn(wrapper, pointerEvent('pointerdown', { clientX: 200, clientY: 100 }));
+    dispatchOn(window, pointerEvent('pointermove', { clientX: 150, clientY: 100 }));
+    dispatchOn(window, pointerEvent('pointerup', { clientX: 150, clientY: 100, buttons: 0 }));
+    dispatchOn(window, pointerEvent('pointermove', { clientX: 100, clientY: 100, buttons: 0 }));
+    cleanup();
+
+    expect(matched).toEqual([['pointer.pan'], ['pointer.pan'], ['pointer.pan'], []]);
+  });
+
+  it('matches the default double-click reset, but not the click that ends a drag', () => {
+    const { wrapper, matched, cleanup } = renderChart({
+      pointer: { ...defaultZoomPointerBindings, zoomIn: [{ kind: 'click' }] },
+    });
+    dispatchOn(wrapper, new MouseEvent('dblclick', { clientX: 200, clientY: 100, bubbles: true }));
+    dispatchOn(wrapper, pointerEvent('pointerdown', { clientX: 200, clientY: 100 }));
+    dispatchOn(window, pointerEvent('pointermove', { clientX: 150, clientY: 100 }));
+    dispatchOn(window, pointerEvent('pointerup', { clientX: 150, clientY: 100, buttons: 0 }));
+    dispatchOn(wrapper, new MouseEvent('click', { clientX: 150, clientY: 100, bubbles: true }));
+    cleanup();
+
+    expect(matched[0]).toEqual(['pointer.reset']);
+    expect(matched[4]).toEqual([]);
+  });
+
+  it('matches a double-tap only when the second tap comes in time', () => {
+    const { wrapper, matched, cleanup } = renderChart();
+    const finger = [{ clientX: 200, clientY: 100 }];
+    dispatchOn(wrapper, touchEvent('touchstart', finger), 1000);
+    dispatchOn(wrapper, touchEvent('touchend', []), 1050);
+    dispatchOn(wrapper, touchEvent('touchstart', finger), 1200);
+    dispatchOn(wrapper, touchEvent('touchend', []), 1250);
+    dispatchOn(wrapper, touchEvent('touchstart', finger), 2000);
+    dispatchOn(wrapper, touchEvent('touchend', []), 2050);
+    dispatchOn(wrapper, touchEvent('touchstart', finger), 2500);
+    dispatchOn(wrapper, touchEvent('touchend', []), 2550);
+    cleanup();
+
+    expect(matched[3]).toEqual(['touch.doubleTap.reset']);
+    expect(matched[7]).toEqual([]);
+  });
+
+  it('matches nothing for a gesture that is switched off, or without ZoomAndPan', () => {
+    const { wrapper, matched, cleanup, rerender } = renderChart({ wheel: false });
+    dispatchOn(wrapper, wheelEvent({ deltaY: -100, clientX: 230, clientY: 135, ctrlKey: true }));
+    rerender(null);
+    dispatchOn(wrapper, new KeyboardEvent('keydown', { key: '+', bubbles: true, cancelable: true }));
+    cleanup();
+
+    expect(matched).toEqual([[], []]);
+  });
+
+  it('forgets a drag in progress when its gesture is switched off and on again', () => {
+    const { wrapper, matched, cleanup, rerender } = renderChart();
+    dispatchOn(wrapper, pointerEvent('pointerdown', { clientX: 200, clientY: 100 }));
+    rerender({ pointer: false });
+    rerender({});
+    // The reinstalled gesture has no drag in progress, so this move pans nothing.
+    dispatchOn(window, pointerEvent('pointermove', { clientX: 150, clientY: 100 }));
+    cleanup();
+
+    expect(matched).toEqual([['pointer.pan'], []]);
+  });
+
+  it('forgets a pinch in progress when its gesture is switched off and on again', () => {
+    const { wrapper, matched, cleanup, rerender } = renderChart();
+    const fingers = [
+      { clientX: 180, clientY: 100 },
+      { clientX: 220, clientY: 100 },
+    ];
+    dispatchOn(wrapper, touchEvent('touchstart', fingers));
+    rerender({ touch: false });
+    rerender({});
+    dispatchOn(
+      wrapper,
+      touchEvent('touchmove', [
+        { clientX: 170, clientY: 100 },
+        { clientX: 230, clientY: 100 },
+      ]),
+    );
+    cleanup();
+
+    expect(matched).toEqual([['touch.twoFingers.zoom', 'touch.twoFingers.pan'], []]);
+  });
+
+  it('changes nothing on the chart', () => {
+    const { cleanup } = renderChart();
+    cleanup();
+    // Not dispatched, so only the matcher sees it.
+    let result: ReadonlyArray<ZoomGestureMatch> = [];
+    act(() => {
+      result = match(wheelEvent({ deltaY: -100, clientX: 230, clientY: 135, ctrlKey: true }));
+    });
+
+    expect(result).toEqual(['wheel.zoom']);
+    expect(isZoomed).toBe(false);
+  });
+});

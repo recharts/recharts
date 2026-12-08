@@ -1,13 +1,17 @@
 import { describe, it, expect } from 'vitest';
+import { defaultZoomWheelBindings } from '../../../src/chart/zoom/wheelGesture';
+import { defaultZoomKeyboardBindings } from '../../../src/chart/zoom/keyboardGesture';
 import { createRechartsStore } from '../../../src/state/store';
-import { setAxisViewport } from '../../../src/state/zoomSlice';
-import { setKeyboardShortcuts, setZoomAxis, setZoomLimits } from '../../../src/state/zoomSettingsSlice';
+import {
+  removeZoomGestureRegistration,
+  setAxisViewport,
+  setZoomGestureRegistration,
+} from '../../../src/state/zoomSlice';
 import {
   selectAxisViewport,
   selectIsZoomed,
-  selectKeyboardShortcuts,
-  selectSharedZoomAxis,
-  selectSharedZoomLimits,
+  selectAriaKeyShortcuts,
+  selectZoomGestureSettings,
   selectZoom,
 } from '../../../src/state/selectors/zoomSelectors';
 import { FULL_VIEWPORT } from '../../../src/util/zoom/viewport';
@@ -25,36 +29,102 @@ describe('zoom selectors', () => {
     expect(selectAxisViewport(store.getState(), 'y')).toEqual(FULL_VIEWPORT);
   });
 
-  it('selectSharedZoomLimits returns the chart-level zoom limits', () => {
+  it('selectAriaKeyShortcuts returns the shortcuts of the installed keyboard gesture', () => {
     const store = createRechartsStore();
-    const limits = { minZoom: 2, maxZoom: 10 };
+    const keyboard = {
+      maxZoom: 25,
+      zoomFactor: 1.15,
+      panStep: 0.1,
+      ariaKeyShortcuts: 'Plus = - _ 0',
+      bindings: defaultZoomKeyboardBindings,
+    } as const;
 
-    expect(selectSharedZoomLimits(store.getState())).toEqual({ minZoom: 1, maxZoom: 25 });
+    expect(selectAriaKeyShortcuts(store.getState())).toBeNull();
 
-    store.dispatch(setZoomLimits(limits));
+    store.dispatch(setZoomGestureRegistration({ id: 'a', kind: 'keyboard', settings: keyboard }));
 
-    expect(selectSharedZoomLimits(store.getState())).toEqual(limits);
+    expect(selectAriaKeyShortcuts(store.getState())).toBe('Plus = - _ 0');
   });
 
-  it('selectSharedZoomAxis returns the chart-level zoom axis', () => {
+  it('selectAriaKeyShortcuts keeps the shortcuts while another keyboard gesture is installed', () => {
     const store = createRechartsStore();
+    const keyboard = {
+      maxZoom: 25,
+      zoomFactor: 1.15,
+      panStep: 0.1,
+      ariaKeyShortcuts: 'Plus = - _ 0',
+      bindings: defaultZoomKeyboardBindings,
+    } as const;
+    const otherKeyboard = { ...keyboard, ariaKeyShortcuts: 'z' };
 
-    expect(selectSharedZoomAxis(store.getState())).toBe('xy');
+    store.dispatch(setZoomGestureRegistration({ id: 'a', kind: 'keyboard', settings: keyboard }));
+    store.dispatch(setZoomGestureRegistration({ id: 'b', kind: 'keyboard', settings: otherKeyboard }));
+    store.dispatch(removeZoomGestureRegistration('b'));
 
-    store.dispatch(setZoomAxis('x'));
+    expect(selectAriaKeyShortcuts(store.getState())).toBe('Plus = - _ 0');
 
-    expect(selectSharedZoomAxis(store.getState())).toBe('x');
+    store.dispatch(removeZoomGestureRegistration('a'));
+
+    expect(selectAriaKeyShortcuts(store.getState())).toBeNull();
   });
 
-  it('selectKeyboardShortcuts returns the installed keyboard gesture shortcuts', () => {
+  it('selectZoomGestureSettings returns the registered gesture settings', () => {
     const store = createRechartsStore();
-    const shortcuts = 'Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight';
+    const wheel = {
+      maxZoom: 25,
+      regions: ['plot'],
+      zoomFactor: 2,
+      panStep: 0.01,
+      bindings: defaultZoomWheelBindings,
+    } as const;
 
-    expect(selectKeyboardShortcuts(store.getState())).toBeNull();
+    expect(selectZoomGestureSettings(store.getState())).toEqual({
+      wheel: null,
+      pointer: null,
+      keyboard: null,
+      touch: null,
+    });
 
-    store.dispatch(setKeyboardShortcuts(shortcuts));
+    store.dispatch(setZoomGestureRegistration({ id: 'a', kind: 'wheel', settings: wheel }));
 
-    expect(selectKeyboardShortcuts(store.getState())).toBe(shortcuts);
+    expect(selectZoomGestureSettings(store.getState()).wheel).toEqual(wheel);
+  });
+
+  it('selectZoomGestureSettings merges the registrations of every component, the latest winning', () => {
+    const store = createRechartsStore();
+    const wheel = {
+      maxZoom: 25,
+      regions: ['plot'],
+      zoomFactor: 2,
+      panStep: 0.01,
+      bindings: defaultZoomWheelBindings,
+    } as const;
+    const otherWheel = {
+      maxZoom: 25,
+      regions: ['plot'],
+      zoomFactor: 3,
+      panStep: 0.02,
+      bindings: defaultZoomWheelBindings,
+    } as const;
+    const keyboard = {
+      maxZoom: 25,
+      zoomFactor: 1.15,
+      panStep: 0.1,
+      ariaKeyShortcuts: '',
+      bindings: defaultZoomKeyboardBindings,
+    } as const;
+
+    store.dispatch(setZoomGestureRegistration({ id: 'a', kind: 'wheel', settings: wheel }));
+    store.dispatch(setZoomGestureRegistration({ id: 'b', kind: 'wheel', settings: otherWheel }));
+    store.dispatch(setZoomGestureRegistration({ id: 'c', kind: 'keyboard', settings: keyboard }));
+    const merged = selectZoomGestureSettings(store.getState());
+
+    expect(merged).toEqual({ wheel: otherWheel, pointer: null, keyboard, touch: null });
+    expect(selectZoomGestureSettings(store.getState())).toBe(merged);
+
+    store.dispatch(removeZoomGestureRegistration('b'));
+
+    expect(selectZoomGestureSettings(store.getState()).wheel).toEqual(wheel);
   });
 
   describe('selectIsZoomed', () => {

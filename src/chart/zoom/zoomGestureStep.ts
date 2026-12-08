@@ -1,0 +1,119 @@
+/**
+ * What every zoom gesture's step function shares. A step decides what one input event does: which
+ * binding it matches and which changes it makes. It reads the chart only through
+ * {@link ZoomGestureGeometry} and changes nothing itself; the gesture installers apply its effects
+ * with {@link applyZoomGestureEffects}. Keeping the decisions in steps lets other code replay events
+ * through the very same logic the installed gestures run.
+ */
+import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
+import { ZoomViewport } from '../../util/zoom/viewport';
+import { commitSelection } from './dragGesture';
+import { SelectionRect, ZoomGestureApi } from './ZoomGestureApi';
+
+/** The read-only part of {@link ZoomGestureApi} that steps decide with. */
+export type ZoomGestureGeometry = Pick<
+  ZoomGestureApi,
+  'element' | 'getOffset' | 'plotFractions' | 'plotPixels' | 'pointerRegion'
+>;
+
+/**
+ * A `ZoomAndPan` binding an input event matched, named by its input and action: for example
+ * `'wheel.zoom'` for Ctrl + wheel, or `'touch.doubleTap.reset'`. A match does not necessarily change
+ * the viewport: a zoom may already be at its limit, for example.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomGestureMatch =
+  | `pointer.${'pan' | 'select' | 'reset' | 'zoomIn' | 'zoomOut'}`
+  | `wheel.${'pan' | 'zoom'}`
+  | `keyboard.${'panLeft' | 'panRight' | 'panUp' | 'panDown' | 'reset' | 'zoomIn' | 'zoomOut'}`
+  | `touch.twoFingers.${'pan' | 'zoom'}`
+  | 'touch.oneFingerDrag.pan'
+  | `touch.doubleTap.${'reset' | 'zoomIn' | 'zoomOut'}`
+  | `touch.doubleTapDrag.${'pan' | 'zoom' | 'select'}`;
+
+/** One change a step decided on. Applied in order. */
+export type ZoomGestureEffect =
+  /** Claim the event: cancel its default action. */
+  | { type: 'preventDefault' }
+  | { type: 'zoom'; dimension: ZoomDimension; factor: number; at: number }
+  /** `ifChanged`: only when an earlier zoom or pan of the same step changed the viewport. */
+  | { type: 'pan'; dimension: ZoomDimension; delta: number; ifChanged?: boolean }
+  | { type: 'reset'; axis: ZoomAxis }
+  /** Move the tooltip to a position, or keep it on its data point without one. */
+  | { type: 'refreshPointer'; clientX?: number; clientY?: number }
+  | { type: 'clearPointerTooltip' }
+  | { type: 'selection'; rect: SelectionRect | null }
+  /** Zoom into, or report, the selection between two plot fraction points. */
+  | {
+      type: 'commitSelection';
+      dimensions: ReadonlyArray<ZoomDimension>;
+      from: { x: number; y: number };
+      to: { x: number; y: number };
+    }
+  /** Bindings of the same priority disagree for this input, so nothing else happens. */
+  | { type: 'conflict'; input: string };
+
+/** What a step decided for one event. */
+export type ZoomGestureStep = {
+  matches: ZoomGestureMatch[];
+  effects: ZoomGestureEffect[];
+};
+
+export function emptyZoomGestureStep(): ZoomGestureStep {
+  return { matches: [], effects: [] };
+}
+
+/**
+ * Applies the effects of a step to the chart. Returns whether a zoom or pan changed the viewport.
+ */
+export function applyZoomGestureEffects(
+  api: ZoomGestureApi,
+  event: Event,
+  effects: ReadonlyArray<ZoomGestureEffect>,
+  { warnConflict, onSelect }: { warnConflict: (input: string) => void; onSelect?: (selection: ZoomViewport) => void },
+): boolean {
+  let changed = false;
+  effects.forEach(effect => {
+    switch (effect.type) {
+      case 'preventDefault':
+        if (event.cancelable) {
+          event.preventDefault();
+        }
+        break;
+      case 'zoom':
+        changed = api.zoomBy(effect.dimension, effect.factor, effect.at) || changed;
+        break;
+      case 'pan':
+        if (!effect.ifChanged || changed) {
+          changed = api.panBy(effect.dimension, effect.delta) || changed;
+        }
+        break;
+      case 'reset':
+        api.reset(effect.axis);
+        break;
+      case 'refreshPointer':
+        if (effect.clientX == null || effect.clientY == null) {
+          api.refreshPointer();
+        } else {
+          api.refreshPointer(effect.clientX, effect.clientY);
+        }
+        break;
+      case 'clearPointerTooltip':
+        api.clearPointerTooltip();
+        break;
+      case 'selection':
+        api.setSelection(effect.rect);
+        break;
+      case 'commitSelection':
+        commitSelection(api, effect.dimensions, effect.from, effect.to, onSelect);
+        break;
+      case 'conflict':
+        warnConflict(effect.input);
+        break;
+      default:
+    }
+  });
+  return changed;
+}

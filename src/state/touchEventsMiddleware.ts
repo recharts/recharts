@@ -23,6 +23,8 @@ export const touchEventAction = createAction<React.TouchEvent<HTMLDivElement>>('
 /** A finger touched the chart. The payload is how many fingers are touching it now. */
 export const touchStartAction = createAction<number>('touchStart');
 
+export const cancelPendingTouchTooltip = createAction('cancelPendingTouchTooltip');
+
 /**
  * Creates the middleware that throttles touchmove events and turns them into tooltip updates.
  *
@@ -56,6 +58,11 @@ export function createTouchEventMiddleware(): ListenerMiddlewareInstance<Rechart
     }
     latestTouchEvent = null;
   };
+
+  touchEventMiddleware.startListening({
+    actionCreator: cancelPendingTouchTooltip,
+    effect: cancelPending,
+  });
 
   touchEventMiddleware.startListening({
     actionCreator: touchStartAction,

@@ -1243,7 +1243,7 @@ function AllSankeyLinkElements({
         return (
           <SankeyLinkElement
             graphicalItemId={graphicalItemId}
-            key={`link-${link.source}-${link.target}-${link.value}`}
+            key={`link-${link.source}-${link.target}-${link.value}-${i}`}
             props={linkProps}
             linkContent={linkContent}
             i={i}

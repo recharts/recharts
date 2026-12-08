@@ -320,7 +320,7 @@ export const selectTooltipAxisRangeWithReverse: (state: RechartsRootState) => Ax
  * (index) axis is zoomed; the range is returned unchanged when not zoomed.
  */
 const selectTooltipZoomedAxisRangeWithReverse: (state: RechartsRootState) => AxisRange | undefined = createSelector(
-  [selectTooltipAxisRangeWithReverse, selectTooltipAxisType, (state: RechartsRootState) => state.zoom],
+  [selectTooltipAxisRangeWithReverse, selectTooltipAxisType, (state: RechartsRootState) => state.zoom.viewport],
   (range, axisType, zoom) => {
     if (range == null) {
       return range;
@@ -579,7 +579,7 @@ export const selectActiveTooltipCoordinate: (state: RechartsRootState) => Coordi
     const stored = tooltipInteractionState?.coordinate;
     /*
      * While zoomed/panned, the stored pixel coordinate goes stale as the data moves under the chart -
-     * panning from an axis or scrollbar, or dragging off the chart, never refreshes it, so the cursor
+     * panning from an axis, or dragging off the chart, never refreshes it, so the cursor
      * would freeze. Follow the active data point along the zoomed axis using its live index
      * coordinate. Cartesian layouts keep the pointer's perpendicular position when available;
      * polar x/y components must remain paired as one point.
