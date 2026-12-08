@@ -155,6 +155,17 @@ test('restores legacy zoom limits in both controls and preview and saves subsequ
   expect(screen.getByLabelText('zoomLimits.maxZoom (chart)')).toHaveValue('8');
 });
 
+test('restores the legacy panStep control as keyboardPanStep', () => {
+  sessionStorage.setItem(zoomControlsStorageKey, JSON.stringify({ panStep: 0.3, wheel: false }));
+  renderZoomControls();
+
+  expect(screen.getByLabelText('keyboardPanStep')).toHaveValue('0.3');
+  expect(JSON.parse(screen.getByTestId('zoom-preview').textContent ?? 'null')).toEqual({
+    wheel: false,
+    keyboardPanStep: 0.3,
+  });
+});
+
 test('preserves nested zoom limits and fills a missing bound from legacy state', () => {
   sessionStorage.setItem(
     zoomControlsStorageKey,

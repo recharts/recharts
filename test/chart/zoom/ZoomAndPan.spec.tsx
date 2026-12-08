@@ -113,6 +113,16 @@ describe('<ZoomAndPan /> drag gestures', () => {
     expect(state()?.zoom.x).toEqual({ start: 0, end: 0.5 });
   });
 
+  it('reports a pointer selection to onSelect instead of zooming', () => {
+    const onSelect = vi.fn();
+    const { wrapper, state } = renderChart({ axis: 'x', pointer: { pan: [], select: [{ kind: 'drag' }] }, onSelect });
+    drag(wrapper, 65, 230);
+    release(230);
+
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith({ x: { start: 0, end: 0.5 } });
+    expect(state()?.zoom.x).toEqual({ start: 0, end: 1 });
+  });
+
   it('keeps Shift selection when only pointer pan is disabled', () => {
     const { wrapper, container, state } = renderChart({ axis: 'x', pointer: { pan: [] } });
     drag(wrapper, 65, 230);
@@ -380,7 +390,7 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
 
   it('registers the settings of each installed gesture, without callbacks', () => {
     const wheel = { zoom: [{ modifiers: ['Alt'] }] } as const;
-    const { state } = renderChart({ wheel, zoomFactor: 2, onTouchSelect: () => {} });
+    const { state } = renderChart({ wheel, zoomFactor: 2, onSelect: () => {} });
     const gestures = gestureSettings(state());
 
     expect(gestures?.wheel).toEqual({
@@ -393,7 +403,6 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
     expect(gestures?.pointer).toEqual({
       axis: 'xy',
       regions: ['plot', 'xAxis', 'yAxis'],
-      selectRegions: ['plot'],
       zoomFactor: 2,
       bindings: undefined,
     });

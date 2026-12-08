@@ -18,7 +18,7 @@ export const configuredExampleDefaultState = {
   touch: true,
   zoomLimits: { minZoom: 1, maxZoom: 25 },
   zoomFactor: 1.15,
-  panStep: 0.1,
+  keyboardPanStep: 0.1,
   pinchThreshold: 12,
 } satisfies ZoomAndPanProps & CartesianZoomProps;
 
