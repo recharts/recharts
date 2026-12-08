@@ -23,6 +23,7 @@ import {
 } from '../animation/useZoomAwareAnimation';
 import { IDENTITY_PROJECTION, projectNullablePosition, ZoomProjection } from '../util/zoom/projection';
 import { zoomedLineLengths } from './zoomedLineLength';
+import { useAnimationId } from '../util/useAnimationId';
 import { useAnimatedLineLength } from './useAnimatedLineLength';
 import {
   CartesianLabelListContextProvider,
@@ -695,6 +696,7 @@ function LineLabelListProvider({
 }
 
 function StaticCurve({
+  dotListKey,
   clipPathId,
   pathRef,
   points,
@@ -704,6 +706,7 @@ function StaticCurve({
   isEntrance,
   visibleLength,
 }: {
+  dotListKey: string;
   clipPathId: string;
   pathRef: RefObject<SVGPathElement>;
   points: ReadonlyArray<LinePointItem>;
@@ -740,7 +743,7 @@ function StaticCurve({
           shapeProps={curveProps}
         />
       )}
-      <LineDotsWrapper points={points} clipPathId={clipPathId} props={props} />
+      <LineDotsWrapper key={dotListKey} points={points} clipPathId={clipPathId} props={props} />
     </>
   );
 }
@@ -776,9 +779,12 @@ function CurveWithAnimation({
     xAxisId,
     yAxisId,
   } = props;
-  const totalLength = getTotalLength(pathRef.current);
+  const animationDisabled = isAnimationActive === false;
+  const totalLength = animationDisabled ? 0 : getTotalLength(pathRef.current);
   const zoomProjection = useZoomProjection(xAxisId, yAxisId);
   const zoomAware = useZoomAwareAnimation(points, points, zoomProjection, projectLinePoints);
+  const hasCustomDots = React.isValidElement(props.dot) || typeof props.dot === 'function';
+  const dotListKey = useAnimationId(hasCustomDots ? zoomAware.animationInput : null, 'line-dots-');
   const zoomAwareInterpolate = useZoomAwareInterpolator(
     animationInterpolateFn,
     defaultLineAnimateItems,
@@ -789,6 +795,7 @@ function CurveWithAnimation({
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks(
     props.onAnimationStart,
     props.onAnimationEnd,
+    !animationDisabled,
   );
   const showLabels = !isAnimating;
   const getVisibleLength = useAnimatedLineLength(zoomAware.animationInput);
@@ -798,9 +805,15 @@ function CurveWithAnimation({
    * as they were measured until this renders again.
    */
   const renderedProjectionRef = useRef<ZoomProjection>(IDENTITY_PROJECTION);
+  const wasStatic = useRef(false);
   const measuredProjection = renderedProjectionRef.current;
+  if (wasStatic.current && !animationDisabled) {
+    // The path was already fully drawn when animation resumed.
+    getVisibleLength(1, totalLength);
+  }
   useLayoutEffect(() => {
     renderedProjectionRef.current = zoomProjection;
+    wasStatic.current = animationDisabled;
   });
 
   // Guard for totalLength: don't update previousPointsRef before SVG path is measured
@@ -823,6 +836,7 @@ function CurveWithAnimation({
         animationEasing={animationEasing}
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
+        staticFrame={animationInterpolateFn === defaultLineAnimateItems ? 'target' : 'interpolated'}
         animationInterpolateFn={zoomAwareInterpolate}
         animationMatchBy={animationMatchBy}
         shouldUpdatePreviousRef={shouldUpdatePreviousRef}
@@ -835,23 +849,23 @@ function CurveWithAnimation({
            * so isAnimating is already false. It must still reach getVisibleLength, or the hook never
            * learns that the line is fully drawn and the next data update draws it in again.
            */
-          const lineLength =
-            animationActive || animationElapsedTime >= 1
-              ? getVisibleLength(
-                  animationElapsedTime,
-                  zoomedLineLengths(
-                    totalLength,
-                    stepData,
-                    measuredProjection,
-                    zoomProjection,
-                    props.type,
-                    props.connectNulls,
-                  ),
-                )
-              : null;
+          const lineLength = animationDisabled
+            ? null
+            : getVisibleLength(
+                animationElapsedTime,
+                zoomedLineLengths(
+                  totalLength,
+                  stepData,
+                  measuredProjection,
+                  zoomProjection,
+                  props.type,
+                  props.connectNulls,
+                ),
+              );
           const visibleLength = animationActive ? lineLength : null;
           return (
             <StaticCurve
+              dotListKey={dotListKey}
               props={props}
               points={zoomAware.toZoomed(stepData, animationElapsedTime)}
               clipPathId={clipPathId}
