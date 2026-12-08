@@ -116,6 +116,8 @@ export type {
   ZoomTouchGestureSettings,
   ZoomWheelGestureSettings,
 } from './chart/zoom/zoomGestureSettings';
+export { useZoomGestureMatcher } from './chart/zoom/zoomGestureMatcher';
+export type { ZoomGestureMatch } from './chart/zoom/zoomGestureMatcher';
 export type { AxisViewport, ZoomViewport } from './util/zoom/viewport';
 export type { ZoomLimits } from './util/zoom/zoomActions';
 export type { ZoomAxis, ZoomDimension } from './state/zoomSlice';

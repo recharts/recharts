@@ -17,8 +17,12 @@ export type ZoomGestureGeometry = Pick<
 >;
 
 /**
- * A binding an event matched, named by its input and action. A match does not necessarily change the
- * viewport: a zoom may already be at its limit, for example.
+ * A `ZoomAndPan` binding an input event matched, named by its input and action: for example
+ * `'wheel.zoom'` for Ctrl + wheel, or `'touch.doubleTap.reset'`. A match does not necessarily change
+ * the viewport: a zoom may already be at its limit, for example.
+ *
+ * @experimental
+ * @public
  */
 export type ZoomGestureMatch =
   | `pointer.${'pan' | 'select' | 'reset' | 'zoomIn' | 'zoomOut'}`
