@@ -33,6 +33,8 @@ import {
 } from './keyboardGesture';
 import { defaultZoomTouchBindings, installTouchGesture, TouchGestureConfig, ZoomTouchBindings } from './touchGesture';
 import { SelectionOverlay } from './SelectionOverlay';
+import { useRegisterZoomAnimation } from '../../animation/zoomAnimationRegistry';
+import { zoomAwareAnimation } from '../../animation/zoomAwareAnimation';
 
 /**
  * Props for {@link ZoomAndPan}: which gestures are on and how they behave. The viewport itself is
@@ -206,6 +208,7 @@ function dragRegions(axisInteractions: boolean): ReadonlyArray<DragRegion> {
  */
 export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
   const props = resolveDefaultProps(outsideProps, zoomAndPanDefaultProps);
+  useRegisterZoomAnimation(zoomAwareAnimation);
   const isPanorama = useIsPanorama();
   const isZoomSupported = useAppSelector(selectIsZoomSupported);
   const { maxZoom, axisInteractions, zoomFactor, wheelPanStep, keyboardPanStep, pinchThreshold, onSelect } = props;

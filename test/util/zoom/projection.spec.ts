@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { axisProjectionBetween, geometriesEqual, invertProjection } from '../../../src/util/zoom/projectionMath';
 import {
-  axisProjectionBetween,
-  geometriesEqual,
   IDENTITY_PROJECTION,
-  invertProjection,
   isIdentityProjection,
   projectLength,
   projectNullablePosition,

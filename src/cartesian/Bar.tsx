@@ -112,14 +112,8 @@ import {
   useZoomAwareAnimation,
   useZoomAwareInterpolator,
   useZoomProjection,
-} from '../animation/useZoomAwareAnimation';
-import {
-  geometriesEqual,
-  projectLength,
-  projectNullablePosition,
-  projectPosition,
-  ZoomProjection,
-} from '../util/zoom/projection';
+} from '../animation/zoomAnimationRegistry';
+import { projectLength, projectNullablePosition, projectPosition, ZoomProjection } from '../util/zoom/projection';
 import { ZoomDimension } from '../state/zoomSlice';
 import { RechartsFill } from '../fill/RechartsFill';
 import {
@@ -1119,14 +1113,12 @@ const projectHorizontalBarItems: ItemsProjector<BarRectangleItem> = (rectangles,
  * axis. So a zoom can change bars in ways no projection undoes, and bars count as the same when their
  * data is: the same values of the same data entries.
  */
-const sameBars: SameItems<ReadonlyArray<BarRectangleItem> | undefined> = (previous, next) =>
+const sameBars: SameItems<ReadonlyArray<BarRectangleItem> | undefined> = (previous, next, equal) =>
   previous === next ||
   (previous != null &&
     next != null &&
     previous.length === next.length &&
-    previous.every(
-      (rect, index) => rect.payload === next[index]?.payload && geometriesEqual(rect.value, next[index]?.value),
-    ));
+    previous.every((rect, index) => rect.payload === next[index]?.payload && equal(rect.value, next[index]?.value)));
 
 function RectanglesWithAnimation({
   props,
