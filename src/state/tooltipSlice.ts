@@ -1,5 +1,5 @@
 import { createSlice, current, PayloadAction, prepareAutoBatched, Reducer } from '@reduxjs/toolkit';
-import { castDraft } from 'immer';
+import { castDraft } from './castDraft';
 import { TooltipTrigger } from '../chart/types';
 import type { NameType, Payload, ValueType } from '../component/DefaultTooltipContent';
 import { CartesianViewBoxRequired, Coordinate, DataKey, PolarCoordinate } from '../util/types';
