@@ -11,8 +11,8 @@ const data = Array.from({ length: 20 }, (_, i) => ({ name: `#${i}`, uv: 1000 + i
 
 let api: UseZoomResult, chartStore: NonNullable<React.ContextType<typeof RechartsReduxContext>>['store'];
 
-function Capture() {
-  api = useZoom();
+function Capture({ maxZoom }: { maxZoom?: number }) {
+  api = useZoom({ maxZoom });
   const context = React.useContext(RechartsReduxContext);
   if (context == null) {
     throw new Error('Expected a Recharts Redux store');
@@ -84,27 +84,33 @@ describe('useZoom', () => {
     expect(api.viewport.x.end).toBeCloseTo(0.8);
   });
 
-  it('respects the chart zoomAxis and minZoom without any gestures', async () => {
-    render(
-      <LineChart width={400} height={300} data={data} zoomAxis="x" zoomLimits={{ minZoom: 2 }}>
-        <XAxis dataKey="name" />
-        <YAxis />
-        <Line dataKey="uv" isAnimationActive={false} />
-        {/* zoomAxis="x": the y window is ignored and y stays at its full view. */}
-        <ZoomViewportProbe initialViewport={{ x: { start: 0.1, end: 0.3 }, y: { start: 0.25, end: 0.55 } }} />
-        <Capture />
-      </LineChart>,
-    );
+  it('zooms and resets only the axes passed', () => {
+    renderChart();
+    act(() => api.zoomIn(2, 'x'));
 
-    await waitFor(() => expect(api.viewport.x).toEqual({ start: 0.1, end: 0.3 }));
+    expect(api.viewport.x).toEqual({ start: 0.25, end: 0.75 });
+    expect(api.viewport.y).toEqual({ start: 0, end: 1 });
+
+    act(() => api.zoomIn(2, 'y'));
+    act(() => api.zoomOut(2, 'x'));
+    expect(api.viewport.x).toEqual({ start: 0, end: 1 });
+    expect(api.viewport.y).toEqual({ start: 0.25, end: 0.75 });
+
+    act(() => api.zoomIn(2));
+    act(() => api.reset('y'));
+    expect(api.viewport.x).toEqual({ start: 0.25, end: 0.75 });
+    expect(api.viewport.y).toEqual({ start: 0, end: 1 });
+
     act(() => api.reset());
+    expect(api.viewport).toEqual({ x: { start: 0, end: 1 }, y: { start: 0, end: 1 } });
+  });
 
-    await waitFor(() => expect(api.viewport.x.end - api.viewport.x.start).toBeCloseTo(0.5, 5));
-    expect(api.viewport.y).toEqual({ start: 0, end: 1 });
-
+  it('cannot zoom out past the full view', () => {
+    renderChart();
+    act(() => api.setViewport({ x: { start: 0.1, end: 0.3 } }));
     act(() => api.zoomOut(100));
-    await waitFor(() => expect(api.viewport.x.end - api.viewport.x.start).toBeCloseTo(0.5, 5));
-    expect(api.viewport.y).toEqual({ start: 0, end: 1 });
+
+    expect(api.viewport.x).toEqual({ start: 0, end: 1 });
   });
 });
 
@@ -166,32 +172,42 @@ describe('zoom steps and pan direction', () => {
 });
 
 describe('retained callbacks', () => {
-  function chart(maxZoom: number, capture: React.ReactNode) {
+  function chart(maxZoom: number) {
     return (
-      <LineChart width={400} height={300} data={data} zoomAxis="x" zoomLimits={{ maxZoom }}>
+      <LineChart width={400} height={300} data={data}>
         <XAxis dataKey="name" />
         <YAxis />
         <Line dataKey="uv" isAnimationActive={false} />
-        {capture}
+        <Capture maxZoom={maxZoom} />
       </LineChart>
     );
   }
 
-  it('useZoom applies the limits current at call time', () => {
-    const { rerender } = render(chart(25, <Capture />));
+  it('zoomIn applies the maxZoom current at call time', () => {
+    const { rerender } = render(chart(25));
     const { zoomIn } = api;
     act(() => api.setViewport({ x: { start: 0.4, end: 0.6 } }));
-    rerender(chart(5, <Capture />));
+    rerender(chart(5));
 
     // width 0.2 is already the narrowest maxZoom 5 allows
-    act(() => zoomIn(2));
+    act(() => zoomIn(2, 'x'));
     expect(api.viewport.x.end - api.viewport.x.start).toBeCloseTo(0.2);
   });
 
-  it('setViewport applies the limits current at call time', () => {
-    const { rerender } = render(chart(25, <Capture />));
+  it('zoomIn does not pull back a viewport zoomed in deeper than its maxZoom', () => {
+    const { rerender } = render(chart(25));
+    act(() => api.setViewport({ x: { start: 0.45, end: 0.55 } }));
+    rerender(chart(5));
+
+    act(() => api.zoomIn(2, 'x'));
+    expect(api.viewport.x.start).toBeCloseTo(0.45);
+    expect(api.viewport.x.end).toBeCloseTo(0.55);
+  });
+
+  it('setViewport applies the maxZoom current at call time', () => {
+    const { rerender } = render(chart(25));
     const { setViewport } = api;
-    rerender(chart(5, <Capture />));
+    rerender(chart(5));
 
     act(() => setViewport({ x: { start: 0.45, end: 0.55 } }));
     expect(api.viewport.x.end - api.viewport.x.start).toBeCloseTo(0.2);
@@ -226,15 +242,14 @@ describe('setViewport', () => {
     expect(api.viewport).toEqual({ x: { start: 0.1, end: 0.5 }, y: { start: 0.3, end: 0.7 } });
   });
 
-  it('merges same-tick partial updates and applies chart-level axis and zoom limits', async () => {
+  it('merges same-tick partial updates and applies maxZoom', async () => {
     render(
-      <LineChart width={400} height={300} data={data} zoomAxis="x" zoomLimits={{ maxZoom: 4 }}>
+      <LineChart width={400} height={300} data={data}>
         <XAxis dataKey="name" />
         <YAxis />
         <Line dataKey="uv" isAnimationActive={false} />
-        {/* zoomAxis="x": the y window is ignored and y stays at its full view. */}
-        <ZoomViewportProbe initialViewport={{ x: { start: 0.1, end: 0.3 }, y: { start: 0.25, end: 0.55 } }} />
-        <Capture />
+        <ZoomViewportProbe maxZoom={4} initialViewport={{ x: { start: 0.1, end: 0.3 } }} />
+        <Capture maxZoom={4} />
       </LineChart>,
     );
     await waitFor(() => expect(api.viewport.x.end - api.viewport.x.start).toBeCloseTo(0.25, 5));
@@ -246,6 +261,7 @@ describe('setViewport', () => {
 
     await waitFor(() => expect(api.viewport.x.end - api.viewport.x.start).toBeCloseTo(0.25, 5));
     expect(api.viewport.x.start).toBeCloseTo(0.025, 5);
-    expect(api.viewport.y).toEqual({ start: 0, end: 1 });
+    expect(api.viewport.y.end - api.viewport.y.start).toBeCloseTo(0.25, 5);
+    expect(api.viewport.y.start).toBeCloseTo(0.025, 5);
   });
 });

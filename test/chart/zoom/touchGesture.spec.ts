@@ -5,13 +5,14 @@ import {
   TouchGestureConfig,
 } from '../../../src/chart/zoom/touchGesture';
 import { PointerRegion } from '../../../src/chart/zoom/ZoomGestureApi';
+import { zoomBindingsX, zoomBindingsY } from '../../../src/chart/zoom/zoomBindingPresets';
 import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi, touchEvent } from './zoomGestureTestHelpers';
 
 type Finger = { clientX: number; clientY: number };
 
 const config: TouchGestureConfig = {
   bindings: defaultZoomTouchBindings,
-  axis: 'xy',
+  maxZoom: 25,
   regions: ['plot', 'xAxis', 'yAxis'],
   pinchThreshold: 0,
 };
@@ -222,8 +223,8 @@ describe('installTouchGesture', () => {
       expect(api.refreshPointer).not.toHaveBeenCalledWith(expect.any(Number), expect.any(Number));
     });
 
-    it('only changes the configured dimension', () => {
-      install({ axis: 'x' });
+    it('only changes the dimension of the binding', () => {
+      install({ bindings: zoomBindingsX.touch });
       start(at(40, 50), at(60, 50));
       move(at(25, 60), at(75, 60));
 
@@ -337,8 +338,8 @@ describe('installTouchGesture', () => {
       expect(api.panBy).not.toHaveBeenCalledWith('y', expect.anything());
     });
 
-    it('is left to the page when that axis is not configured', () => {
-      install({ axis: 'y' });
+    it('is left to the page when the binding leaves that axis out', () => {
+      install({ bindings: zoomBindingsY.touch });
       regionIs('xAxis');
 
       expect(start(at(50, 50))).toBe(false);
@@ -348,8 +349,8 @@ describe('installTouchGesture', () => {
   });
 
   describe('double-tap', () => {
-    it('resets the configured dimensions', () => {
-      install({ axis: 'x' });
+    it('resets the dimension of the binding', () => {
+      install({ bindings: zoomBindingsX.touch });
       tap(at(50, 50));
       expect(start(at(52, 50))).toBe(true);
       end();
@@ -443,7 +444,10 @@ describe('installTouchGesture', () => {
     });
 
     it('spans the whole plot in a dimension it may not change', () => {
-      install({ axis: 'x', bindings: { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'select' }] } });
+      install({
+        maxZoom: 25,
+        bindings: { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'select', axis: 'x' }] },
+      });
       tap(at(20, 20));
       start(at(20, 20));
       move(at(60, 80));

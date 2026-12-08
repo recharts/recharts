@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAppSelector } from '../../state/hooks';
 import { selectZoomGestureSettings } from '../../state/selectors/zoomSelectors';
 import { useZoomApi } from './useZoomApi';
+import { DEFAULT_MAX_ZOOM } from '../../util/zoom/zoomActions';
 import { ZoomGestureSettings } from './zoomGestureSettings';
 import { ZoomGestureGeometry, ZoomGestureMatch } from './zoomGestureStep';
 import { wheelGestureStep } from './wheelGesture';
@@ -91,6 +92,7 @@ export function createZoomGestureMatcher(): ZoomGestureMatcher {
 }
 
 const noSelection = () => {};
+const defaultMaxZoom = () => DEFAULT_MAX_ZOOM;
 
 /**
  * Returns a function that tells which `ZoomAndPan` bindings an input event matches, such as
@@ -117,7 +119,8 @@ const noSelection = () => {};
  * @public
  */
 export function useZoomGestureMatcher(): (event: Event) => ReadonlyArray<ZoomGestureMatch> {
-  const api = useZoomApi(noSelection);
+  // The matcher only reads the geometry of the api and never zooms, so the limit is unused.
+  const api = useZoomApi(noSelection, defaultMaxZoom);
   const gestures = useAppSelector(selectZoomGestureSettings);
   // One matcher for the lifetime of the component, so a gesture in progress survives re-renders.
   const [matcher] = useState(createZoomGestureMatcher);

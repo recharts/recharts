@@ -1,13 +1,16 @@
 import { useMemo } from 'react';
-import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
+import { ZoomDimension } from '../../state/zoomSlice';
 import {
   axisIncludes,
+  bindingAxis,
   chooseZoomBinding,
   createZoomConflictWarner,
   isInteractiveZoomTarget,
   matchesZoomModifiers,
+  sameBindingAxis,
   sameZoomModifiers,
   SelectionRect,
+  ZoomAxisBinding,
   ZoomBindingMatch,
   ZoomGestureInstaller,
   ZoomGestureModifier,
@@ -42,13 +45,30 @@ export type ZoomKeyBinding = ZoomModifierBinding & {
 export type ZoomKeyboardAction = 'zoomIn' | 'zoomOut' | 'reset' | 'panLeft' | 'panRight' | 'panUp' | 'panDown';
 
 /**
- * Keyboard inputs for each zoom action. Every action lists its bindings; an empty list disables it.
- * To change one action and keep the others, spread {@link defaultZoomKeyboardBindings}.
+ * A keyboard input that zooms or resets the dimensions of its `axis`.
  *
  * @experimental
  * @public
  */
-export type ZoomKeyboardBindings = Record<ZoomKeyboardAction, ReadonlyArray<ZoomKeyBinding>>;
+export type ZoomKeyAxisBinding = ZoomKeyBinding & ZoomAxisBinding;
+
+/**
+ * Keyboard inputs for each zoom action. Every action lists its bindings; an empty list disables it.
+ * To change one action and keep the others, spread {@link defaultZoomKeyboardBindings}. The pan
+ * actions name their dimension, so only the zoom and reset bindings take an `axis`.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomKeyboardBindings = {
+  zoomIn: ReadonlyArray<ZoomKeyAxisBinding>;
+  zoomOut: ReadonlyArray<ZoomKeyAxisBinding>;
+  reset: ReadonlyArray<ZoomKeyAxisBinding>;
+  panLeft: ReadonlyArray<ZoomKeyBinding>;
+  panRight: ReadonlyArray<ZoomKeyBinding>;
+  panUp: ReadonlyArray<ZoomKeyBinding>;
+  panDown: ReadonlyArray<ZoomKeyBinding>;
+};
 
 /**
  * Default keyboard bindings for {@link ZoomAndPan}. Spread them to change some actions and keep the
@@ -78,11 +98,8 @@ export const defaultZoomKeyboardBindings = {
 } as const satisfies ZoomKeyboardBindings;
 
 export type KeyboardGestureConfig = {
-  /**
-   * Which dimensions the keys may change. It also decides which pan keys the chart surface
-   * advertises with `aria-keyshortcuts` (see {@link getKeyboardGestureAriaKeyShortcuts}).
-   */
-  axis: ZoomAxis;
+  /** Deepest zoom-in, as a zoom factor: `25` shows a 25th of the axis. */
+  maxZoom: number;
   /** Zoom factor per key press; `1.15` zooms in by 15%. Must be greater than 1. */
   zoomFactor: number;
   /** Fraction of the visible window panned per arrow key press. */
@@ -110,16 +127,11 @@ const PAN_ACTIONS: Partial<Record<ZoomKeyboardAction, { dimension: ZoomDimension
 };
 
 function keyboardCandidates(
-  axis: ZoomAxis,
   bindings: ZoomKeyboardBindings,
-): ReadonlyArray<ZoomBindingMatch<ZoomKeyboardAction, ZoomKeyBinding>> {
-  return KEYBOARD_ACTIONS.flatMap(action => {
-    const pan = PAN_ACTIONS[action];
-    if (pan != null && !axisIncludes(axis, pan.dimension)) {
-      return [];
-    }
-    return bindings[action].map(binding => ({ action, binding }));
-  });
+): ReadonlyArray<ZoomBindingMatch<ZoomKeyboardAction, ZoomKeyAxisBinding>> {
+  return KEYBOARD_ACTIONS.flatMap(action =>
+    bindings[action].map((binding: ZoomKeyAxisBinding) => ({ action, binding })),
+  );
 }
 
 const ARIA_MODIFIER_ORDER: ReadonlyArray<ZoomGestureModifier> = ['Control', 'Alt', 'AltGraph', 'Shift', 'Meta'];
@@ -150,11 +162,11 @@ function ariaShortcut(binding: ZoomKeyBinding): string | null {
 }
 
 /**
- * The representable, effective keyboard shortcuts for the configured axis. Bindings whose physical
- * key is unknown and bindings in conflict are omitted rather than advertised inaccurately.
+ * The representable, effective keyboard shortcuts of the bindings. Bindings whose physical key is
+ * unknown and bindings in conflict are omitted rather than advertised inaccurately.
  */
-export function getKeyboardGestureAriaKeyShortcuts(axis: ZoomAxis, bindings: ZoomKeyboardBindings): string {
-  const candidates = keyboardCandidates(axis, bindings);
+export function getKeyboardGestureAriaKeyShortcuts(bindings: ZoomKeyboardBindings): string {
+  const candidates = keyboardCandidates(bindings);
   const shortcuts = new Set<string>();
   candidates.forEach(candidate => {
     const matching = candidates.filter(
@@ -162,7 +174,7 @@ export function getKeyboardGestureAriaKeyShortcuts(axis: ZoomAxis, bindings: Zoo
         other.binding.key === candidate.binding.key &&
         sameZoomModifiers(other.binding.modifiers, candidate.binding.modifiers),
     );
-    const selected = chooseZoomBinding(matching, () => true);
+    const selected = chooseZoomBinding(matching, sameBindingAxis);
     if (selected == null || selected === 'conflict' || selected.action !== candidate.action) {
       return;
     }
@@ -200,11 +212,11 @@ export function keyboardGestureStep(
   ) {
     return step;
   }
-  const { axis, zoomFactor, panStep, bindings } = config;
-  const matching = keyboardCandidates(axis, bindings).filter(
+  const { zoomFactor, panStep, bindings } = config;
+  const matching = keyboardCandidates(bindings).filter(
     candidate => candidate.binding.key === event.key && matchesZoomModifiers(event, candidate.binding.modifiers),
   );
-  const selected = chooseZoomBinding(matching, () => true);
+  const selected = chooseZoomBinding(matching, sameBindingAxis);
   if (selected === 'conflict') {
     step.effects.push({ type: 'conflict', input: `keyboard ${event.key}` });
     return step;
@@ -214,6 +226,7 @@ export function keyboardGestureStep(
   }
   step.matches.push(`keyboard.${selected.action}`);
   const pan = PAN_ACTIONS[selected.action];
+  const axis = bindingAxis(selected.binding);
   const zoom = (factor: number) =>
     (['x', 'y'] as const)
       .filter(dimension => axisIncludes(axis, dimension))
@@ -265,7 +278,7 @@ export function useKeyboardGesture(config: KeyboardGestureConfig): SelectionRect
   const settings = useMemo(
     (): ZoomKeyboardGestureSettings => ({
       ...config,
-      ariaKeyShortcuts: getKeyboardGestureAriaKeyShortcuts(config.axis, config.bindings),
+      ariaKeyShortcuts: getKeyboardGestureAriaKeyShortcuts(config.bindings),
     }),
     [config],
   );

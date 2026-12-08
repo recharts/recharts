@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppStateReader } from '../../state/hooks';
 import { RechartsRootState } from '../../state/store';
 import { setAxisViewport, setZoom, ZoomDimension } from '../../state/zoomSlice';
@@ -15,13 +15,12 @@ import {
 import { selectAxisRangeWithReverse } from '../../state/selectors/axisSelectors';
 import { selectIsTooltipActive, selectActiveTooltipCoordinate } from '../../state/selectors/tooltipSelectors';
 import { selectAllXAxes, selectAllYAxes } from '../../state/selectors/selectAllAxes';
-import { selectSharedZoomLimits } from '../../state/selectors/zoomSelectors';
 import { mouseMoveAction } from '../../state/mouseEventsMiddleware';
 import { TooltipPortalContext } from '../../context/tooltipPortalContext';
 import { useId } from '../../util/useId';
 import { useIsPanorama } from '../../context/PanoramaContext';
-import { AxisViewport, clampRatio, isRangeFlipped, viewportsEqual } from '../../util/zoom/viewport';
-import { panDimension, resetDimensionWithLimits, selectDimension, zoomDimension } from '../../util/zoom/zoomActions';
+import { AxisViewport, clampRatio, FULL_VIEWPORT, isRangeFlipped, viewportsEqual } from '../../util/zoom/viewport';
+import { panDimension, selectDimension, zoomDimension } from '../../util/zoom/zoomActions';
 import { axisIncludes, SelectionRect, ZoomGestureApi, ZoomGestureInstaller } from './ZoomGestureApi';
 
 function primaryAxisId(axes: ReadonlyArray<{ id: AxisId }>): AxisId | undefined {
@@ -62,8 +61,13 @@ function axisDimension(target: EventTarget | null | undefined): ZoomDimension | 
  * It does not subscribe to the store: every method reads the current state when it is called, so
  * the api object (and the gesture listeners built on it) stays stable while the chart zooms, and a
  * gesture that changes the viewport twice in one event sees its own first change.
+ *
+ * `getMaxZoom` is read whenever a gesture zooms, so the api stays stable when the limit changes.
  */
-export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): ZoomGestureApi | null {
+export function useZoomApi(
+  setSelection: (rect: SelectionRect | null) => void,
+  getMaxZoom: () => number,
+): ZoomGestureApi | null {
   const element = useContext(TooltipPortalContext);
   const readState = useAppStateReader();
   const dispatch = useAppDispatch();
@@ -165,11 +169,7 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
         if (state == null) {
           return false;
         }
-        return moveViewport(
-          state,
-          dimension,
-          zoomDimension(state.zoom[dimension], factor, plotFocus, selectSharedZoomLimits(state)),
-        );
+        return moveViewport(state, dimension, zoomDimension(state.zoom[dimension], factor, plotFocus, getMaxZoom()));
       },
       panBy: (dimension, delta) => {
         const state = readState();
@@ -182,7 +182,7 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
       },
       selectionToViewport: (dimension, from, to) => {
         const state = readState();
-        return state == null ? null : selectDimension(state.zoom[dimension], from, to, selectSharedZoomLimits(state));
+        return state == null ? null : selectDimension(state.zoom[dimension], from, to, getMaxZoom());
       },
       setAxisViewport: (dimension, viewport) => {
         dispatch(setAxisViewport({ dimension, viewport }));
@@ -192,11 +192,10 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
         if (state == null) {
           return;
         }
-        const floor = resetDimensionWithLimits(selectSharedZoomLimits(state));
         dispatch(
           setZoom({
-            x: axisIncludes(axis, 'x') ? floor : state.zoom.x,
-            y: axisIncludes(axis, 'y') ? floor : state.zoom.y,
+            x: axisIncludes(axis, 'x') ? FULL_VIEWPORT : state.zoom.x,
+            y: axisIncludes(axis, 'y') ? FULL_VIEWPORT : state.zoom.y,
           }),
         );
       },
@@ -230,7 +229,7 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
       },
       setSelection,
     };
-  }, [element, readState, dispatch, setSelection]);
+  }, [element, readState, dispatch, setSelection, getMaxZoom]);
 }
 
 /**
@@ -240,12 +239,16 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
  * `config` may change on every render: the gesture reads the latest value at event time, so a new
  * config object never re-installs the listeners or interrupts a gesture in progress.
  */
-export function useZoomGesture<Config>(installer: ZoomGestureInstaller<Config>, config: Config): SelectionRect | null {
+export function useZoomGesture<Config extends { maxZoom: number }>(
+  installer: ZoomGestureInstaller<Config>,
+  config: Config,
+): SelectionRect | null {
   const [selection, setSelection] = useState<SelectionRect | null>(null);
-  const api = useZoomApi(setSelection);
-  const isPanorama = useIsPanorama();
   const configRef = useRef(config);
   configRef.current = config;
+  const getMaxZoom = useCallback(() => configRef.current.maxZoom, []);
+  const api = useZoomApi(setSelection, getMaxZoom);
+  const isPanorama = useIsPanorama();
 
   useEffect(() => {
     if (api == null || isPanorama) {

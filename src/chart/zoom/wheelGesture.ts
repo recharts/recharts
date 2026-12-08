@@ -1,11 +1,13 @@
-import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
+import { ZoomDimension } from '../../state/zoomSlice';
 import {
   axisIncludes,
+  bindingAxis,
   chooseZoomBinding,
   createZoomConflictWarner,
   isInteractiveZoomTarget,
   matchesZoomModifiers,
   PointerRegion,
+  ZoomAxisBinding,
   ZoomBindingMatch,
   ZoomGestureInstaller,
   ZoomModifierBinding,
@@ -15,46 +17,43 @@ import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, Zoo
 export type WheelRegion = Exclude<PointerRegion, 'outside'>;
 
 /**
- * Wheel input that zooms.
+ * Wheel input that zooms the dimensions of its `axis` around the pointer.
  *
  * @experimental
  * @public
  */
-export type ZoomWheelZoomBinding = ZoomModifierBinding & {
-  /**
-   * Reverse the zoom direction: positive wheel deltas zoom in instead of out. When bound to Ctrl +
-   * wheel, this also reverses trackpad pinch zoom.
-   *
-   * The direction follows the wheel deltas the browser reports, which already include the
-   * operating system's scroll direction setting, such as natural scrolling on macOS. This setting
-   * reverses the direction once more, independently of that one. @defaultValue false
-   */
-  reverse?: boolean;
-};
+export type ZoomWheelZoomBinding = ZoomModifierBinding &
+  ZoomAxisBinding & {
+    /**
+     * Reverse the zoom direction: positive wheel deltas zoom in instead of out. When bound to Ctrl +
+     * wheel, this also reverses trackpad pinch zoom.
+     *
+     * The direction follows the wheel deltas the browser reports, which already include the
+     * operating system's scroll direction setting, such as natural scrolling on macOS. This setting
+     * reverses the direction once more, independently of that one. @defaultValue false
+     */
+    reverse?: boolean;
+  };
 
 /**
- * Wheel input that pans. See `axis` for which dimensions it pans.
+ * Wheel input that pans the dimensions of its `axis`. With `xy` it pans x by the horizontal delta and
+ * y by the vertical one, as a trackpad reports them. With `x` or `y`, a binding with modifiers pans
+ * that dimension by the larger delta, whichever its direction, so a mouse wheel can pan either
+ * dimension depending on the modifiers held; a binding without modifiers pans it only by its own
+ * delta, and leaves a scroll in the other direction to the page. Over an axis band it pans only that
+ * axis, by the larger delta.
  *
  * @experimental
  * @public
  */
-export type ZoomWheelPanBinding = ZoomModifierBinding & {
-  /**
-   * Panned dimensions on the plot:
-   * - `xy` pans x by the horizontal delta and y by the vertical delta.
-   * - `auto` pans only the dimension of the larger delta: a mostly vertical scroll pans y, a mostly
-   *   horizontal one pans x.
-   * - `x` or `y` pans only that dimension, by the larger delta, whichever its direction.
-   *
-   * Axis bands pan their own dimension, whatever this is. @defaultValue 'xy'
-   */
-  axis?: ZoomAxis | 'auto';
-  /**
-   * Reverse the pan direction. Like {@link ZoomWheelZoomBinding.reverse}, this applies on top of the
-   * operating system's scroll direction setting. @defaultValue false
-   */
-  reverse?: boolean;
-};
+export type ZoomWheelPanBinding = ZoomModifierBinding &
+  ZoomAxisBinding & {
+    /**
+     * Reverse the pan direction. Like {@link ZoomWheelZoomBinding.reverse}, this applies on top of the
+     * operating system's scroll direction setting. @defaultValue false
+     */
+    reverse?: boolean;
+  };
 
 /**
  * Wheel inputs for zoom and pan. Every action lists its bindings; an empty list disables it. To
@@ -69,7 +68,8 @@ export type ZoomWheelBindings = {
 };
 
 /**
- * Default wheel bindings for {@link ZoomAndPan}.
+ * Default wheel bindings for {@link ZoomAndPan}: Ctrl or Cmd + wheel zooms both dimensions, Shift +
+ * wheel pans x, and Ctrl or Cmd + Shift + wheel pans y.
  *
  * @experimental
  * @public
@@ -84,8 +84,8 @@ export const defaultZoomWheelBindings = {
 } as const satisfies ZoomWheelBindings;
 
 export type WheelGestureConfig = {
-  /** Which dimensions the wheel may change. */
-  axis: ZoomAxis;
+  /** Deepest zoom-in, as a zoom factor: `25` shows a 25th of the axis. */
+  maxZoom: number;
   /** Where the wheel is handled. Elsewhere the page scrolls as usual. */
   regions: ReadonlyArray<WheelRegion>;
   /** Zoom factor per wheel notch; `1.15` zooms in by 15%. Must be greater than 1. */
@@ -109,10 +109,24 @@ const PIXELS_PER_PINCH_E_FOLD = 100;
 const SCROLL_IDLE_TIMEOUT = 200;
 
 type WheelAction =
-  { zoom: ReadonlyArray<ZoomDimension>; reverse: boolean } | { pan: ReadonlyArray<ZoomDimension>; reverse: boolean };
+  | { zoom: ReadonlyArray<ZoomDimension>; reverse: boolean }
+  | {
+      pan: ReadonlyArray<ZoomDimension>;
+      reverse: boolean;
+      /** Whether a pan of one dimension follows the larger delta, whichever its direction. */
+      anyDelta: boolean;
+    };
 
-/** A wheel binding with its defaults applied. Zoom bindings carry `axis: 'xy'`, which they ignore. */
-type WheelBindingOptions = Required<Omit<ZoomWheelPanBinding, keyof ZoomModifierBinding>>;
+/** A wheel binding with its defaults applied, and whether it needs any modifier. */
+type WheelBindingOptions = Required<Omit<ZoomWheelPanBinding, keyof ZoomModifierBinding>> & { hasModifiers: boolean };
+
+function wheelBindingOptions(binding: ZoomWheelZoomBinding | ZoomWheelPanBinding): WheelBindingOptions {
+  return {
+    axis: bindingAxis(binding),
+    reverse: binding.reverse ?? false,
+    hasModifiers: (binding.modifiers?.length ?? 0) > 0,
+  };
+}
 
 type CompiledWheelBinding = ZoomModifierBinding & ZoomBindingMatch<'zoom' | 'pan', WheelBindingOptions>;
 
@@ -120,12 +134,12 @@ function compileWheelBindings(bindings: ZoomWheelBindings): ReadonlyArray<Compil
   return [
     ...bindings.zoom.map(binding => ({
       action: 'zoom' as const,
-      binding: { axis: 'xy' as const, reverse: binding.reverse ?? false },
+      binding: wheelBindingOptions(binding),
       modifiers: binding.modifiers,
     })),
     ...bindings.pan.map(binding => ({
       action: 'pan' as const,
-      binding: { axis: binding.axis ?? 'xy', reverse: binding.reverse ?? false },
+      binding: wheelBindingOptions(binding),
       modifiers: binding.modifiers,
     })),
   ];
@@ -134,25 +148,29 @@ function compileWheelBindings(bindings: ZoomWheelBindings): ReadonlyArray<Compil
 function wheelAction(
   region: WheelRegion,
   event: WheelEvent,
-  dominant: ZoomDimension,
   bindings: ReadonlyArray<CompiledWheelBinding>,
 ): WheelAction | 'conflict' | null {
   const candidates = bindings.filter(binding => matchesZoomModifiers(event, binding.modifiers));
   const selected = chooseZoomBinding(
     candidates,
-    (first, second) => first.axis === second.axis && first.reverse === second.reverse,
+    (first, second) => first.reverse === second.reverse && first.axis === second.axis,
   );
   if (selected == null || selected === 'conflict') {
     return selected;
   }
 
-  const dimensions: ReadonlyArray<ZoomDimension> = region === 'plot' ? ['x', 'y'] : [region === 'xAxis' ? 'x' : 'y'];
+  const { axis } = selected.binding;
+  const regionDimensions: ReadonlyArray<ZoomDimension> =
+    region === 'plot' ? ['x', 'y'] : [region === 'xAxis' ? 'x' : 'y'];
+  const dimensions = regionDimensions.filter(d => axisIncludes(axis, d));
   if (selected.action === 'zoom') {
     return { zoom: dimensions, reverse: selected.binding.reverse };
   }
-  const panAxis = selected.binding.axis;
-  const panDimensions = region !== 'plot' || panAxis === 'xy' ? dimensions : [panAxis === 'auto' ? dominant : panAxis];
-  return { pan: panDimensions, reverse: selected.binding.reverse };
+  return {
+    pan: dimensions,
+    reverse: selected.binding.reverse,
+    anyDelta: region !== 'plot' || selected.binding.hasModifiers,
+  };
 }
 
 /** The deltas of an event in pixels, and the dimension of the larger one. */
@@ -215,7 +233,7 @@ export function wheelGestureStep(
   if (event.type !== 'wheel' || !event.cancelable) {
     return step;
   }
-  const { axis, regions, zoomFactor, panStep, bindings } = config;
+  const { regions, zoomFactor, panStep, bindings } = config;
   const region = geometry.pointerRegion(event.clientX, event.clientY, event.target);
   if (region === 'outside' || !regions.includes(region)) {
     return step;
@@ -225,7 +243,7 @@ export function wheelGestureStep(
   }
   const zoomKey = event.ctrlKey || event.metaKey;
   const pixels = wheelPixels(event);
-  const action = wheelAction(region, event, pixels.dominant, getCompiledWheelBindings(bindings));
+  const action = wheelAction(region, event, getCompiledWheelBindings(bindings));
   if (action === 'conflict') {
     step.effects.push({ type: 'conflict', input: 'wheel' });
     return step;
@@ -234,7 +252,7 @@ export function wheelGestureStep(
   if (action == null || fractions == null) {
     return step;
   }
-  const dimensions = ('zoom' in action ? action.zoom : action.pan).filter(d => axisIncludes(axis, d));
+  const dimensions = 'zoom' in action ? action.zoom : action.pan;
   if (dimensions.length === 0) {
     // With Ctrl or Cmd the reader addresses the chart; the browser would zoom or scroll the page instead.
     if (zoomKey) {
@@ -255,7 +273,7 @@ export function wheelGestureStep(
     const zoomDelta = action.reverse ? -delta : delta;
     const factor = wheelZoomFactor(zoomDelta, pinch, zoomFactor);
     dimensions.forEach(dimension => step.effects.push({ type: 'zoom', dimension, factor, at: fractions[dimension] }));
-  } else if (action.pan.length === 1) {
+  } else if (dimensions.length === 1 && action.anyDelta) {
     const direction = action.reverse ? -1 : 1;
     dimensions.forEach(dimension => step.effects.push({ type: 'pan', dimension, delta: direction * delta * panStep }));
   } else if (dimensions.includes(pixels.dominant)) {

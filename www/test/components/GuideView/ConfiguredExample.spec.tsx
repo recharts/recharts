@@ -2,30 +2,30 @@ import { useState, type ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import type { CartesianZoomProps, ZoomAndPanProps } from 'recharts';
-import ConfiguredExample from '../../../src/components/GuideView/ZoomAndPan/ConfiguredExample';
+import type { ZoomAndPanProps } from 'recharts';
+import ConfiguredExample, {
+  type ConfiguredExampleProps,
+} from '../../../src/components/GuideView/ZoomAndPan/ConfiguredExample';
 import configuredExampleLevers from '../../../src/components/GuideView/ZoomAndPan/ConfiguredExampleLevers';
 import { Levers } from '../../../src/components/Shared/levers/Levers';
 
-const chartRendered = vi.hoisted(() => vi.fn<(props: CartesianZoomProps) => void>());
+const chartRendered = vi.hoisted(() => vi.fn<(props: object) => void>());
 const gestureRendered = vi.hoisted(() => vi.fn<(props: ZoomAndPanProps) => void>());
-const zoomLimits = { minZoom: 2, maxZoom: 8 };
 const wheelBindings = { zoom: [] };
 const controlState = {
-  zoomLimits: { minZoom: 2, maxZoom: 4 },
+  maxZoom: 4,
   wheel: wheelBindings,
   pointer: { select: [] },
   keyboard: { reset: [] },
   touch: { doubleTap: [] },
 };
-const partialControlState = { zoomLimits: { minZoom: 3 } };
 
 vi.mock('recharts', () => {
   const Empty = () => null;
   return {
     CartesianGrid: Empty,
     Line: Empty,
-    LineChart: (props: CartesianZoomProps & { children?: ReactNode }) => {
+    LineChart: (props: { children?: ReactNode }) => {
       chartRendered(props);
       return props.children;
     },
@@ -36,6 +36,9 @@ vi.mock('recharts', () => {
       gestureRendered(props);
       return null;
     },
+    zoomBindingsXY: { wheel: 'xy wheel', pointer: 'xy pointer', keyboard: 'xy keyboard', touch: 'xy touch' },
+    zoomBindingsX: { wheel: 'x wheel', pointer: 'x pointer', keyboard: 'x keyboard', touch: 'x touch' },
+    zoomBindingsY: { wheel: 'y wheel', pointer: 'y pointer', keyboard: 'y keyboard', touch: 'y touch' },
   };
 });
 
@@ -44,12 +47,12 @@ vi.mock('@recharts/devtools', () => ({
   RechartsDevtools: () => null,
 }));
 
-function LeversWithState({ initialState }: { initialState: CartesianZoomProps & ZoomAndPanProps }) {
+function LeversWithState({ initialState }: { initialState: ConfiguredExampleProps }) {
   const [state, setState] = useState(initialState);
   return (
     <>
       <Levers state={state} defaultState={initialState} onChange={setState} levers={configuredExampleLevers} />
-      <output data-testid="zoom-limits">{JSON.stringify(state.zoomLimits)}</output>
+      <output data-testid="zoom-state">{JSON.stringify({ preset: state.preset, maxZoom: state.maxZoom })}</output>
     </>
   );
 }
@@ -60,19 +63,21 @@ afterEach(() => {
   gestureRendered.mockClear();
 });
 
-test('passes chart zoom props to the chart and gesture props to ZoomAndPan', () => {
-  render(<ConfiguredExample zoomAxis="x" zoomLimits={zoomLimits} axis="y" wheel={wheelBindings} />);
+test('passes the options and the preset bindings of the gestures that are on to ZoomAndPan', () => {
+  render(<ConfiguredExample preset="y" maxZoom={8} wheel={wheelBindings} touch={false} />);
 
-  expect(chartRendered.mock.lastCall?.[0]).toMatchObject({
-    zoomAxis: 'x',
-    zoomLimits,
+  expect(gestureRendered.mock.lastCall?.[0]).toMatchObject({
+    maxZoom: 8,
+    wheel: { zoom: [] },
+    pointer: 'y pointer',
+    keyboard: 'y keyboard',
+    touch: false,
   });
-  expect(gestureRendered.mock.lastCall?.[0]).toMatchObject({ axis: 'y', wheel: { zoom: [] } });
-  expect(gestureRendered.mock.lastCall?.[0]).not.toHaveProperty('zoomAxis');
-  expect(gestureRendered.mock.lastCall?.[0]).not.toHaveProperty('zoomLimits');
+  expect(gestureRendered.mock.lastCall?.[0]).not.toHaveProperty('preset');
+  expect(chartRendered.mock.lastCall?.[0]).not.toHaveProperty('maxZoom');
 });
 
-test('updates nested zoom limits and keeps their bounds ordered', () => {
+test('updates the gesture switches, axis and maxZoom', () => {
   render(<LeversWithState initialState={controlState} />);
 
   expect(screen.getByLabelText('wheel')).toBeChecked();
@@ -87,19 +92,19 @@ test('updates nested zoom limits and keeps their bounds ordered', () => {
   expect(screen.getByLabelText('pointer')).not.toBeChecked();
   fireEvent.click(screen.getByLabelText('pointer'));
   expect(screen.getByLabelText('pointer')).toBeChecked();
-  fireEvent.change(screen.getByLabelText('zoomLimits.minZoom (chart)'), { target: { value: '8' } });
-  expect(screen.getByTestId('zoom-limits')).toHaveTextContent('{"minZoom":8,"maxZoom":8}');
-  fireEvent.change(screen.getByLabelText('zoomLimits.maxZoom (chart)'), { target: { value: '3' } });
-  expect(screen.getByTestId('zoom-limits')).toHaveTextContent('{"minZoom":3,"maxZoom":3}');
+  expect(screen.getByLabelText('maxZoom')).toHaveValue('4');
+  fireEvent.change(screen.getByLabelText('maxZoom'), { target: { value: '8' } });
+  fireEvent.change(screen.getByLabelText('bindings preset'), { target: { value: 'x' } });
+  expect(screen.getByTestId('zoom-state')).toHaveTextContent('{"preset":"x","maxZoom":8}');
 });
 
-test('uses the example defaults for omitted props and partial zoom limits', () => {
-  render(<LeversWithState initialState={partialControlState} />);
+const emptyState = {};
 
-  expect(screen.getByLabelText('zoomAxis (chart)')).toHaveValue('xy');
+test('uses the example defaults for omitted props', () => {
+  render(<LeversWithState initialState={emptyState} />);
+
+  expect(screen.getByLabelText('bindings preset')).toHaveValue('xy');
   expect(screen.getByLabelText('wheel')).toBeChecked();
   expect(screen.getByLabelText('pointer')).toBeChecked();
-  expect(screen.getByLabelText('zoomLimits.maxZoom (chart)')).toHaveValue('25');
-  fireEvent.change(screen.getByLabelText('zoomLimits.maxZoom (chart)'), { target: { value: '2' } });
-  expect(screen.getByTestId('zoom-limits')).toHaveTextContent('{"minZoom":2,"maxZoom":2}');
+  expect(screen.getByLabelText('maxZoom')).toHaveValue('25');
 });
