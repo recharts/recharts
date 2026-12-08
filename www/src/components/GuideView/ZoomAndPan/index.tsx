@@ -30,7 +30,8 @@ export function ZoomAndPanGuide() {
         Recharts can zoom and pan cartesian charts (<LinkToApi>LineChart</LinkToApi>, <LinkToApi>AreaChart</LinkToApi>,{' '}
         <LinkToApi>BarChart</LinkToApi>, <LinkToApi>ScatterChart</LinkToApi>, <LinkToApi>ComposedChart</LinkToApi>). It
         is off by default: add <LinkToApi>ZoomAndPan</LinkToApi> to a chart to turn on the gestures. Every gesture is
-        configurable, and the zoom limits and the viewport are chart props.
+        configurable. The zoom limits and axis are chart props, and the <code>useZoom()</code> hook reads and changes
+        the viewport.
       </p>
       <p>
         Polar charts, <LinkToApi>FunnelChart</LinkToApi>, <LinkToApi>Sankey</LinkToApi>,{' '}

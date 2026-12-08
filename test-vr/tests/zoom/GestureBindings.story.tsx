@@ -45,7 +45,13 @@ function ViewportConnector({ onChange }: { onChange: (viewport: ZoomViewport) =>
     // Only on mount, like an initial value.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // The viewport the chart mounts with is not a change: report only later ones.
+  const reportedRef = React.useRef(viewport);
   React.useEffect(() => {
+    if (reportedRef.current === viewport) {
+      return;
+    }
+    reportedRef.current = viewport;
     onChange(viewport);
   }, [viewport, onChange]);
   return null;

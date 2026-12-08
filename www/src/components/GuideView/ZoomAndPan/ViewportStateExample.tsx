@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis, ZoomAndPan, useZoom } from 'recharts';
 import type { ZoomViewport } from 'recharts';
 import { generateMockData, RechartsDevtools } from '@recharts/devtools';
@@ -26,19 +26,30 @@ function ZoomStateBridge({
   viewport: Viewport;
   onViewportChange: (viewport: Viewport) => void;
 }) {
-  const zoom = useZoom();
+  const { viewport: chartViewport, setViewport } = useZoom();
+  // The app viewport last applied to the chart: apply it again only when your state changes.
+  const appliedRef = useRef<Viewport | null>(null);
+  // The chart viewport last reported: the one the chart starts with is not a change.
+  const reportedRef = useRef(chartViewport);
 
   useLayoutEffect(() => {
-    if (!sameViewport(viewport, zoom.viewport)) {
-      zoom.setViewport(viewport);
+    if (appliedRef.current === viewport) {
+      return;
     }
-    // Apply your state only when it changes; changes made in the chart come back through onViewportChange.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewport]);
+    appliedRef.current = viewport;
+    if (!sameViewport(viewport, chartViewport)) {
+      setViewport(viewport);
+    }
+  }, [viewport, chartViewport, setViewport]);
 
   useEffect(() => {
-    onViewportChange(zoom.viewport);
-  }, [zoom.viewport, onViewportChange]);
+    // useZoom keeps the same viewport object until the viewport changes.
+    if (reportedRef.current === chartViewport) {
+      return;
+    }
+    reportedRef.current = chartViewport;
+    onViewportChange(chartViewport);
+  }, [chartViewport, onViewportChange]);
 
   return null;
 }
