@@ -65,6 +65,11 @@ export type ZoomKeyboardGestureSettings = {
   panStep: number;
   /** The bindings passed to `ZoomAndPan`; omitted means the defaults. */
   bindings?: ZoomKeyboardBindings;
+  /**
+   * The `aria-keyshortcuts` value the chart surface advertises for these bindings: the shortcuts
+   * that can be written down, separated by spaces. Empty when none of the bindings can be.
+   */
+  ariaKeyShortcuts: string;
 };
 
 /**

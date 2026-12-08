@@ -45,7 +45,13 @@ describe('useZoomGestures', () => {
     expect(gestures).toEqual({
       wheel: { axis: 'xy', regions: ['plot'], zoomFactor: 2, panStep: 0.0015, bindings: wheel },
       pointer: { axis: 'xy', regions: ['plot'], selectRegions: ['plot'], zoomFactor: 2, bindings: undefined },
-      keyboard: { axis: 'xy', zoomFactor: 2, panStep: 0.1, bindings: undefined },
+      keyboard: {
+        axis: 'xy',
+        zoomFactor: 2,
+        panStep: 0.1,
+        bindings: undefined,
+        ariaKeyShortcuts: 'Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown',
+      },
       touch: { axis: 'xy', regions: ['plot'], pinchThreshold: 12, zoomFactor: 2, bindings: undefined },
     });
   });

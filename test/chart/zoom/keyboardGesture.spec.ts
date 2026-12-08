@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   installKeyboardGesture,
-  getKeyboardGestureKeyShortcuts,
+  getKeyboardGestureAriaKeyShortcuts,
   KeyboardGestureConfig,
 } from '../../../src/chart/zoom/keyboardGesture';
 import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi } from './zoomGestureTestHelpers';
@@ -11,29 +11,29 @@ const PAN_STEP = 0.25;
 
 const defaultConfig: KeyboardGestureConfig = { axis: 'xy', zoomFactor: STEP, panStep: PAN_STEP };
 
-describe('getKeyboardGestureKeyShortcuts', () => {
+describe('getKeyboardGestureAriaKeyShortcuts', () => {
   it('lists all shortcuts for axis xy', () => {
-    expect(getKeyboardGestureKeyShortcuts('xy')).toBe(
+    expect(getKeyboardGestureAriaKeyShortcuts('xy')).toBe(
       'Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown',
     );
   });
 
   it('lists only the horizontal pan keys for axis x', () => {
-    expect(getKeyboardGestureKeyShortcuts('x')).toBe('Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight');
+    expect(getKeyboardGestureAriaKeyShortcuts('x')).toBe('Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight');
   });
 
   it('lists only the vertical pan keys for axis y', () => {
-    expect(getKeyboardGestureKeyShortcuts('y')).toBe('Plus = - _ 0 Shift+ArrowUp Shift+ArrowDown');
+    expect(getKeyboardGestureAriaKeyShortcuts('y')).toBe('Plus = - _ 0 Shift+ArrowUp Shift+ArrowDown');
   });
 
   it('spells the plus key Plus because + is the separator inside aria-keyshortcuts', () => {
-    const shortcuts = getKeyboardGestureKeyShortcuts('x').split(' ');
+    const shortcuts = getKeyboardGestureAriaKeyShortcuts('x').split(' ');
     expect(shortcuts).not.toContain('+');
     expect(shortcuts).toContain('Plus');
   });
 
   it('advertises effective bindings and requires an aria key for layout-dependent characters', () => {
-    const shortcuts = getKeyboardGestureKeyShortcuts('x', {
+    const shortcuts = getKeyboardGestureAriaKeyShortcuts('x', {
       zoomIn: [
         { key: '+', modifiers: ['Shift'], ariaKey: '=' },
         { key: ' ' },
@@ -274,7 +274,7 @@ describe('installKeyboardGesture', () => {
       expect(api.zoomBy).toHaveBeenCalledWith('x', STEP, 0.5);
       expect(api.reset).not.toHaveBeenCalled();
       expect(
-        getKeyboardGestureKeyShortcuts('xy', bindings)
+        getKeyboardGestureAriaKeyShortcuts('xy', bindings)
           .split(' ')
           .filter(key => key === '0'),
       ).toHaveLength(1);
@@ -289,7 +289,7 @@ describe('installKeyboardGesture', () => {
       expect(press('z').defaultPrevented).toBe(false);
       expect(api.zoomBy).not.toHaveBeenCalled();
       expect(api.reset).not.toHaveBeenCalled();
-      expect(getKeyboardGestureKeyShortcuts('xy', bindings).split(' ')).not.toContain('z');
+      expect(getKeyboardGestureAriaKeyShortcuts('xy', bindings).split(' ')).not.toContain('z');
       expect(warn).toHaveBeenCalledTimes(1);
       warn.mockRestore();
     });
@@ -309,7 +309,7 @@ describe('installKeyboardGesture', () => {
       expect(event.defaultPrevented).toBe(true);
       expect(api.zoomBy).toHaveBeenCalledWith('x', STEP, 0.5);
       expect(
-        getKeyboardGestureKeyShortcuts('xy', { zoomIn: [{ key: '@', modifiers: ['AltGraph'], ariaKey: 'q' }] }),
+        getKeyboardGestureAriaKeyShortcuts('xy', { zoomIn: [{ key: '@', modifiers: ['AltGraph'], ariaKey: 'q' }] }),
       ).toContain('AltGraph+q');
     });
   });

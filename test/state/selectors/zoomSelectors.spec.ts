@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { createRechartsStore } from '../../../src/state/store';
 import { setAxisViewport } from '../../../src/state/zoomSlice';
 import {
-  setKeyboardShortcuts,
   setZoomAxis,
   removeZoomGestureSettings,
   setZoomGestureSettings,
@@ -11,7 +10,7 @@ import {
 import {
   selectAxisViewport,
   selectIsZoomed,
-  selectKeyboardShortcuts,
+  selectAriaKeyShortcuts,
   selectZoomGestureSettings,
   selectSharedZoomAxis,
   selectSharedZoomLimits,
@@ -53,15 +52,31 @@ describe('zoom selectors', () => {
     expect(selectSharedZoomAxis(store.getState())).toBe('x');
   });
 
-  it('selectKeyboardShortcuts returns the installed keyboard gesture shortcuts', () => {
+  it('selectAriaKeyShortcuts returns the shortcuts of the installed keyboard gesture', () => {
     const store = createRechartsStore();
-    const shortcuts = 'Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight';
+    const keyboard = { axis: 'x', zoomFactor: 1.15, panStep: 0.1, ariaKeyShortcuts: 'Plus = - _ 0' } as const;
 
-    expect(selectKeyboardShortcuts(store.getState())).toBeNull();
+    expect(selectAriaKeyShortcuts(store.getState())).toBeNull();
 
-    store.dispatch(setKeyboardShortcuts(shortcuts));
+    store.dispatch(setZoomGestureSettings({ id: 'a', kind: 'keyboard', settings: keyboard }));
 
-    expect(selectKeyboardShortcuts(store.getState())).toBe(shortcuts);
+    expect(selectAriaKeyShortcuts(store.getState())).toBe('Plus = - _ 0');
+  });
+
+  it('selectAriaKeyShortcuts keeps the shortcuts while another keyboard gesture is installed', () => {
+    const store = createRechartsStore();
+    const keyboard = { axis: 'x', zoomFactor: 1.15, panStep: 0.1, ariaKeyShortcuts: 'Plus = - _ 0' } as const;
+    const otherKeyboard = { ...keyboard, ariaKeyShortcuts: 'z' };
+
+    store.dispatch(setZoomGestureSettings({ id: 'a', kind: 'keyboard', settings: keyboard }));
+    store.dispatch(setZoomGestureSettings({ id: 'b', kind: 'keyboard', settings: otherKeyboard }));
+    store.dispatch(removeZoomGestureSettings('b'));
+
+    expect(selectAriaKeyShortcuts(store.getState())).toBe('Plus = - _ 0');
+
+    store.dispatch(removeZoomGestureSettings('a'));
+
+    expect(selectAriaKeyShortcuts(store.getState())).toBeNull();
   });
 
   it('selectZoomGestureSettings returns the registered gesture settings', () => {
@@ -84,7 +99,7 @@ describe('zoom selectors', () => {
     const store = createRechartsStore();
     const wheel = { axis: 'xy', regions: ['plot'], zoomFactor: 2, panStep: 0.01 } as const;
     const otherWheel = { axis: 'x', regions: ['plot'], zoomFactor: 3, panStep: 0.02 } as const;
-    const keyboard = { axis: 'xy', zoomFactor: 1.15, panStep: 0.1 } as const;
+    const keyboard = { axis: 'xy', zoomFactor: 1.15, panStep: 0.1, ariaKeyShortcuts: '' } as const;
 
     store.dispatch(setZoomGestureSettings({ id: 'a', kind: 'wheel', settings: wheel }));
     store.dispatch(setZoomGestureSettings({ id: 'b', kind: 'wheel', settings: otherWheel }));
