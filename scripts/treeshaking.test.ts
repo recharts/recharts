@@ -117,6 +117,90 @@ describe.skipIf(!es6EntryExists)('tree-shaking: bundle sizes', () => {
   }, 60_000);
 });
 
+const srcDirectory = path.resolve(__dirname, '..', 'src');
+
+/**
+ * Returns the src-relative paths of zoom modules that contribute code to a tree-shaken bundle of the given components.
+ * A module counts as a zoom module when its path mentions zoom.
+ */
+async function getBundledZoomModules(components: ReadonlyArray<string>): Promise<string[]> {
+  const graph = await getModuleGraph([...components]);
+  return graph
+    .filter(node => node.renderedLength > 0 && node.id.startsWith(srcDirectory + path.sep))
+    .map(node => path.relative(srcDirectory, node.id).split(path.sep).join('/'))
+    .filter(relativePath => /zoom/i.test(relativePath))
+    .sort();
+}
+
+/*
+ * Zoom is opt-in: a chart that never imports ZoomAndPan or useZoom should not bundle the zoom code.
+ * See https://github.com/recharts/recharts/issues/8510
+ *
+ * The lists below are the zoom modules that charts without zoom still bundle. They are compared exactly,
+ * so a change that drops a module from a bundle must also drop it from the list, and the lists only shrink.
+ * When the work in #8510 is done, only the small core of zoom stays here: the zoom state and the viewport
+ * math that axis selectors apply to the axis range.
+ */
+const zoomModulesInChartsWithoutZoom: Record<string, ReadonlyArray<string>> = {
+  'LineChart, Line, XAxis, YAxis': [
+    'animation/useZoomAwareAnimation.ts',
+    'cartesian/zoomedLineLength.ts',
+    'chart/zoom/ZoomGestureApi.ts',
+    'chart/zoom/ZoomStateSync.tsx',
+    'state/selectors/zoomProjectionSelectors.ts',
+    'state/selectors/zoomSelectors.ts',
+    'state/zoomSettingsSlice.ts',
+    'state/zoomSlice.ts',
+    'util/zoom/ZoomOptions.ts',
+    'util/zoom/projection.ts',
+    'util/zoom/viewport.ts',
+    'util/zoom/zoomActions.ts',
+    'util/zoom/zoomSupport.ts',
+  ],
+  'BarChart, Bar, XAxis, YAxis': [
+    'animation/useZoomAwareAnimation.ts',
+    'chart/zoom/ZoomGestureApi.ts',
+    'chart/zoom/ZoomStateSync.tsx',
+    'state/selectors/zoomProjectionSelectors.ts',
+    'state/selectors/zoomSelectors.ts',
+    'state/zoomSettingsSlice.ts',
+    'state/zoomSlice.ts',
+    'util/zoom/ZoomOptions.ts',
+    'util/zoom/projection.ts',
+    'util/zoom/viewport.ts',
+    'util/zoom/zoomActions.ts',
+    'util/zoom/zoomSupport.ts',
+  ],
+  'PieChart, Pie': [
+    'state/selectors/zoomSelectors.ts',
+    'state/zoomSettingsSlice.ts',
+    'state/zoomSlice.ts',
+    'util/zoom/viewport.ts',
+    'util/zoom/zoomActions.ts',
+    'util/zoom/zoomSupport.ts',
+  ],
+};
+
+describe('tree-shaking: zoom is opt-in', () => {
+  for (const [componentList, expectedZoomModules] of Object.entries(zoomModulesInChartsWithoutZoom)) {
+    it(`${componentList} bundles only the expected zoom modules`, async () => {
+      const bundledZoomModules = await getBundledZoomModules(componentList.split(', '));
+      expect(
+        bundledZoomModules,
+        'The zoom modules bundled without zoom changed. If a module is no longer bundled, remove it from the list. ' +
+          'If a new one is bundled, make sure it is reachable only from ZoomAndPan or useZoom.',
+      ).toEqual(expectedZoomModules);
+    }, 60_000);
+  }
+
+  it('bundles the zoom code when ZoomAndPan is imported', async () => {
+    const bundledZoomModules = await getBundledZoomModules(['LineChart', 'Line', 'XAxis', 'YAxis', 'ZoomAndPan']);
+    expect(bundledZoomModules).toEqual(
+      expect.arrayContaining(['chart/zoom/ZoomAndPan.tsx', 'chart/zoom/wheelGesture.ts', 'util/zoom/zoomActions.ts']),
+    );
+  }, 60_000);
+});
+
 describe('bundle size formatting', () => {
   it('formats bytes into human readable units', () => {
     expect(formatBundleSize(512)).toBe('512 B');
