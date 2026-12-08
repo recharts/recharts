@@ -590,8 +590,8 @@ export const useZoom = (): UseZoomResult => {
 
 /**
  * Read which zoom gestures `ZoomAndPan` installed on the chart and how they are bound: their axis,
- * regions, factors and the bindings exactly as passed to `ZoomAndPan` (omitted bindings mean the
- * defaults, such as `defaultZoomWheelBindings`). A gesture that is switched off is `null`, and so is
+ * regions, factors and bindings: those passed to `ZoomAndPan`, or the defaults, such as
+ * `defaultZoomWheelBindings`, for a gesture that is just switched on. A gesture that is switched off is `null`, and so is
  * every gesture of a chart without `ZoomAndPan`, or one that cannot be zoomed.
  *
  * With more than one `ZoomAndPan`, this merges the gestures of all of them. When two instances

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { defaultZoomKeyboardBindings } from '../../src/chart/zoom/keyboardGesture';
 import {
   removeZoomGestureSettings,
   setControlledZoomViewport,
@@ -57,8 +58,20 @@ describe('zoomSettingsSlice', () => {
   });
 
   describe('setZoomGestureSettings', () => {
-    const keyboard = { axis: 'xy', zoomFactor: 1.15, panStep: 0.1, ariaKeyShortcuts: '' } as const;
-    const otherKeyboard = { axis: 'x', zoomFactor: 2, panStep: 0.2, ariaKeyShortcuts: '' } as const;
+    const keyboard = {
+      axis: 'xy',
+      zoomFactor: 1.15,
+      panStep: 0.1,
+      ariaKeyShortcuts: '',
+      bindings: defaultZoomKeyboardBindings,
+    } as const;
+    const otherKeyboard = {
+      axis: 'x',
+      zoomFactor: 2,
+      panStep: 0.2,
+      ariaKeyShortcuts: '',
+      bindings: defaultZoomKeyboardBindings,
+    } as const;
 
     it('registers the settings of an installed gesture under its id', () => {
       const registration = { id: 'a', kind: 'keyboard', settings: keyboard } as const;

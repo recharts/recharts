@@ -1,10 +1,14 @@
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import {
+  defaultZoomKeyboardBindings,
+  KeyboardGestureConfig,
+  useKeyboardGesture,
+} from '../../../src/chart/zoom/keyboardGesture';
 import { Line, LineChart, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
-import { KeyboardGestureConfig, useKeyboardGesture } from '../../../src/chart/zoom/keyboardGesture';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { expectTooltipPayload } from '../../component/Tooltip/tooltipTestHelpers';
 
@@ -15,7 +19,7 @@ const data = [
   { name: 'D', value: 40 },
 ];
 
-const config: KeyboardGestureConfig = { axis: 'x', zoomFactor: 2, panStep: 0.5 };
+const config: KeyboardGestureConfig = { bindings: defaultZoomKeyboardBindings, axis: 'x', zoomFactor: 2, panStep: 0.5 };
 
 function KeyboardGesture({
   gestureConfig,
@@ -97,7 +101,7 @@ describe('keyboard gesture in a chart', () => {
 
   it('lets an explicitly bound plain arrow pan instead of advancing the tooltip', () => {
     const { container, surface, zoom } = renderChart({
-      gestureConfig: { ...config, bindings: { panRight: [{ key: 'ArrowRight' }] } },
+      gestureConfig: { ...config, bindings: { ...defaultZoomKeyboardBindings, panRight: [{ key: 'ArrowRight' }] } },
     });
     act(() => surface.focus());
     fireEvent.keyDown(surface, { key: '+' });

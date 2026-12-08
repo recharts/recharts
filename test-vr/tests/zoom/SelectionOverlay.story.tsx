@@ -6,7 +6,7 @@ import { useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
 import {
   installPointerGesture,
   PointerGestureConfig,
-  resolvePointerBindings,
+  defaultZoomPointerBindings,
 } from '../../../src/chart/zoom/pointerGesture';
 
 const data = [
@@ -45,7 +45,7 @@ export const SelectionOverData = () => (
 const selectX: PointerGestureConfig = {
   axis: 'x',
   regions: ['plot'],
-  bindings: resolvePointerBindings({ pan: [], select: [{ kind: 'drag' }], reset: [] }),
+  bindings: { ...defaultZoomPointerBindings, pan: [], select: [{ kind: 'drag' }], reset: [] },
 };
 
 function DragSelection() {

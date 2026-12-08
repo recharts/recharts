@@ -1,24 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installPointerGesture, PointerGestureConfig } from '../../../src/chart/zoom/pointerGesture';
 import {
-  installPointerGesture,
-  PointerGestureConfig,
-  resolvePointerBindings,
-} from '../../../src/chart/zoom/pointerGesture';
-import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi, pointerEvent } from './zoomGestureTestHelpers';
+  cleanupMockZoomApi,
+  createMockZoomApi,
+  MockZoomApi,
+  pointerEvent,
+  pointerBindings,
+} from './zoomGestureTestHelpers';
 
 const pan: PointerGestureConfig = {
   axis: 'xy',
   regions: ['plot'],
-  bindings: resolvePointerBindings({ select: [], reset: [] }),
+  bindings: pointerBindings({ select: [], reset: [] }),
 };
 const shiftSelect: PointerGestureConfig = {
   axis: 'xy',
   regions: ['plot'],
-  bindings: resolvePointerBindings({ pan: [], reset: [] }),
+  bindings: pointerBindings({ pan: [], reset: [] }),
 };
 const plainSelect: PointerGestureConfig = {
   ...shiftSelect,
-  bindings: resolvePointerBindings({ pan: [], select: [{ kind: 'drag' }], reset: [] }),
+  bindings: pointerBindings({ pan: [], select: [{ kind: 'drag' }], reset: [] }),
 };
 
 describe('installPointerGesture', () => {
@@ -59,7 +61,7 @@ describe('installPointerGesture', () => {
 
   describe('custom bindings', () => {
     it('matches a pen drag and its modifiers exactly', () => {
-      const bindings = resolvePointerBindings({ pan: [{ kind: 'drag', pointerType: 'pen', modifiers: ['Alt'] }] });
+      const bindings = pointerBindings({ pan: [{ kind: 'drag', pointerType: 'pen', modifiers: ['Alt'] }] });
       install({ axis: 'xy', regions: ['plot'], bindings });
 
       down({ pointerType: 'mouse', altKey: true, clientX: 50, clientY: 50 });
@@ -73,8 +75,8 @@ describe('installPointerGesture', () => {
       expect(api.panBy).toHaveBeenCalledWith('x', -0.1);
     });
 
-    it('prefers an explicit pan binding over the inherited Shift + drag selection', () => {
-      const bindings = resolvePointerBindings({ pan: [{ kind: 'drag', modifiers: ['Shift'] }] });
+    it('pans with Shift + drag once the select bindings no longer use it', () => {
+      const bindings = pointerBindings({ pan: [{ kind: 'drag', modifiers: ['Shift'] }], select: [] });
       install({ axis: 'xy', regions: ['plot'], bindings });
       down({ shiftKey: true, clientX: 50, clientY: 50 });
       move({ shiftKey: true, clientX: 60, clientY: 50 });
@@ -84,7 +86,7 @@ describe('installPointerGesture', () => {
     });
 
     it('uses the pan binding on an axis when selection is limited to the plot', () => {
-      const bindings = resolvePointerBindings({ select: [{ kind: 'drag' }], reset: [] });
+      const bindings = pointerBindings({ select: [{ kind: 'drag' }], reset: [] });
       install({ axis: 'xy', regions: ['plot', 'xAxis'], selectRegions: ['plot'], bindings });
       api.pointerRegion.mockReturnValue('xAxis');
       down({ clientX: 20, clientY: 110 });
@@ -96,7 +98,7 @@ describe('installPointerGesture', () => {
 
     it('does not perform conflicting explicit drag actions', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      const bindings = resolvePointerBindings({ pan: [{ kind: 'drag' }], select: [{ kind: 'drag' }] });
+      const bindings = pointerBindings({ pan: [{ kind: 'drag' }], select: [{ kind: 'drag' }] });
       install({ axis: 'xy', regions: ['plot'], bindings });
       down({ clientX: 50, clientY: 50 });
       move({ clientX: 60, clientY: 50 });
@@ -272,7 +274,7 @@ describe('installPointerGesture', () => {
       ['pan', false],
       ['select', true],
     ] as const)('starts mouse %s after an unbound pen press loses its release', (_action, shiftKey) => {
-      const bindings = resolvePointerBindings({
+      const bindings = pointerBindings({
         pan: [{ kind: 'drag', pointerType: 'mouse' }],
         select: [{ kind: 'drag', pointerType: 'mouse', modifiers: ['Shift'] }],
       });

@@ -1,6 +1,11 @@
 import React from 'react';
 import { act, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  defaultZoomWheelBindings,
+  installWheelGesture,
+  WheelGestureConfig,
+} from '../../../src/chart/zoom/wheelGesture';
 import { Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppDispatch, useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
@@ -8,7 +13,6 @@ import { setAxisViewport, ZoomAxis } from '../../../src/state/zoomSlice';
 import { setZoomLimits } from '../../../src/state/zoomSettingsSlice';
 import { mouseLeaveChart } from '../../../src/state/tooltipSlice';
 import { useZoomApi, useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
-import { installWheelGesture, WheelGestureConfig } from '../../../src/chart/zoom/wheelGesture';
 import { SelectionRect, ZoomGestureApi } from '../../../src/chart/zoom/ZoomGestureApi';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { getMockDomRect } from '../../helper/mockGetBoundingClientRect';
@@ -39,7 +43,7 @@ function WheelGesture({ axis }: { axis: ZoomAxis }): null {
   const config: WheelGestureConfig = {
     axis,
     regions: ['plot'],
-    bindings: { zoom: [{}] },
+    bindings: { ...defaultZoomWheelBindings, zoom: [{}] },
     zoomFactor: 2,
     panStep: 0.001,
   };

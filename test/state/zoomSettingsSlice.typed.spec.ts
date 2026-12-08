@@ -1,4 +1,7 @@
 import { describe, it } from 'vitest';
+import { defaultZoomTouchBindings } from '../../src/chart/zoom/touchGesture';
+import { defaultZoomWheelBindings } from '../../src/chart/zoom/wheelGesture';
+import { defaultZoomKeyboardBindings } from '../../src/chart/zoom/keyboardGesture';
 import { setZoomGestureSettings, ZoomGestureKind } from '../../src/state/zoomSettingsSlice';
 import type {
   ZoomGestureSettings,
@@ -7,9 +10,27 @@ import type {
   ZoomWheelGestureSettings,
 } from '../../src/chart/zoom/zoomGestureSettings';
 
-const wheel: ZoomWheelGestureSettings = { axis: 'xy', regions: ['plot'], zoomFactor: 1.15, panStep: 0.1 };
-const keyboard: ZoomKeyboardGestureSettings = { axis: 'xy', zoomFactor: 1.15, panStep: 0.1, ariaKeyShortcuts: '' };
-const touch: ZoomTouchGestureSettings = { axis: 'xy', regions: ['plot'], pinchThreshold: 12, zoomFactor: 1.15 };
+const wheel: ZoomWheelGestureSettings = {
+  bindings: defaultZoomWheelBindings,
+  axis: 'xy',
+  regions: ['plot'],
+  zoomFactor: 1.15,
+  panStep: 0.1,
+};
+const keyboard: ZoomKeyboardGestureSettings = {
+  bindings: defaultZoomKeyboardBindings,
+  axis: 'xy',
+  zoomFactor: 1.15,
+  panStep: 0.1,
+  ariaKeyShortcuts: '',
+};
+const touch: ZoomTouchGestureSettings = {
+  bindings: defaultZoomTouchBindings,
+  axis: 'xy',
+  regions: ['plot'],
+  pinchThreshold: 12,
+  zoomFactor: 1.15,
+};
 
 describe('setZoomGestureSettings types', () => {
   it('should accept the settings of the gesture it names', () => {

@@ -2,6 +2,10 @@ import * as React from 'react';
 import { RechartsDevtools } from '@recharts/devtools';
 import {
   CartesianGrid,
+  defaultZoomKeyboardBindings,
+  defaultZoomPointerBindings,
+  defaultZoomTouchBindings,
+  defaultZoomWheelBindings,
   Line,
   LineChart,
   Tooltip,
@@ -23,13 +27,14 @@ const data = [
 ];
 
 const initialViewport: ZoomViewport = { x: { start: 0.25, end: 0.75 } };
-const wheel: ZoomWheelBindings = { zoom: [{ reverse: true }] };
-const keyboard: ZoomKeyboardBindings = { panRight: [{ key: 'ArrowRight' }] };
+const wheel: ZoomWheelBindings = { ...defaultZoomWheelBindings, zoom: [{ reverse: true }] };
+const keyboard: ZoomKeyboardBindings = { ...defaultZoomKeyboardBindings, panRight: [{ key: 'ArrowRight' }] };
 const pointer: ZoomPointerBindings = {
+  ...defaultZoomPointerBindings,
   zoomIn: [{ kind: 'click', modifiers: ['Alt'] }],
   reset: [{ kind: 'dblclick', pointerType: 'mouse' }],
 };
-const touch: ZoomTouchBindings = { doubleTap: [{ action: 'zoomIn' }], doubleTapDrag: [] };
+const touch: ZoomTouchBindings = { ...defaultZoomTouchBindings, doubleTap: [{ action: 'zoomIn' }], doubleTapDrag: [] };
 
 export function GestureBindings() {
   const [viewport, setViewport] = React.useState(initialViewport);

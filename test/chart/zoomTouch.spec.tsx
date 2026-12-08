@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { act, render, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
+import { defaultZoomTouchBindings } from '../../src/chart/zoom/touchGesture';
 import { Line, LineChart, XAxis, YAxis, ZoomAndPan } from '../../src';
 import type { ZoomAndPanProps } from '../../src';
 import { assertNotNull } from '../helper/assertNotNull';
@@ -127,7 +128,7 @@ describe('touch zoom gestures', () => {
     const onZoomViewportChange = vi.fn();
     const { wrapper } = renderChart({
       axis: 'xy',
-      touch: { doubleTapDrag: [{ action: 'select' }] },
+      touch: { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'select' }] },
       onZoomViewportChange,
     });
     fireEvent.touchStart(wrapper, { touches: [{ clientX: 150, clientY: 150 }] });
@@ -148,7 +149,7 @@ describe('touch zoom gestures', () => {
     const onSelect = vi.fn();
     const { wrapper } = renderChart({
       axis: 'xy',
-      touch: { doubleTapDrag: [{ action: 'select' }] },
+      touch: { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'select' }] },
       onSelect,
       onZoomViewportChange,
     });
@@ -208,7 +209,7 @@ describe('touch zoom gestures', () => {
     const onZoomViewportChange = vi.fn();
     const { wrapper } = renderChart({
       axis: 'x',
-      touch: { oneFingerDrag: [{ action: 'pan' }] },
+      touch: { ...defaultZoomTouchBindings, oneFingerDrag: [{ action: 'pan' }] },
       defaultZoomViewport: { x: { start: 0.2, end: 0.6 } },
       onZoomViewportChange,
     });
@@ -353,7 +354,7 @@ describe('touch zoom gestures', () => {
     const onSelect = vi.fn();
     const { wrapper } = renderChart({
       axis: 'xy',
-      touch: { doubleTapDrag: [{ action: 'select' }] },
+      touch: { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'select' }] },
       onSelect,
       onZoomViewportChange,
     });

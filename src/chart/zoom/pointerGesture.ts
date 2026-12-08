@@ -41,8 +41,8 @@ export type ZoomPointerClickBinding = ZoomModifierBinding & {
 };
 
 /**
- * Mouse and pen inputs for zoom actions. A supplied list replaces that action's defaults; an empty
- * list disables it. Omitted actions retain their defaults. Click actions are ignored if the pointer
+ * Mouse and pen inputs for zoom actions. Every action lists its bindings; an empty list disables
+ * it. To change one action and keep the others, spread {@link defaultZoomPointerBindings}. Click actions are ignored if the pointer
  * moves more than 4 CSS pixels from its press position. An unbound press does not prevent another
  * pointer from starting a drag, which remains owned by that pointer until it ends.
  *
@@ -50,11 +50,11 @@ export type ZoomPointerClickBinding = ZoomModifierBinding & {
  * @public
  */
 export type ZoomPointerBindings = {
-  pan?: ReadonlyArray<ZoomPointerDragBinding>;
-  select?: ReadonlyArray<ZoomPointerDragBinding>;
-  zoomIn?: ReadonlyArray<ZoomPointerClickBinding>;
-  zoomOut?: ReadonlyArray<ZoomPointerClickBinding>;
-  reset?: ReadonlyArray<ZoomPointerClickBinding>;
+  pan: ReadonlyArray<ZoomPointerDragBinding>;
+  select: ReadonlyArray<ZoomPointerDragBinding>;
+  zoomIn: ReadonlyArray<ZoomPointerClickBinding>;
+  zoomOut: ReadonlyArray<ZoomPointerClickBinding>;
+  reset: ReadonlyArray<ZoomPointerClickBinding>;
 };
 
 /**
@@ -70,34 +70,6 @@ export const defaultZoomPointerBindings = {
   zoomOut: [],
   reset: [{ kind: 'dblclick' }],
 } as const satisfies ZoomPointerBindings;
-
-type PointerAction = keyof ZoomPointerBindings;
-
-export type ResolvedPointerBindings = {
-  pan: ReadonlyArray<ZoomPointerDragBinding>;
-  select: ReadonlyArray<ZoomPointerDragBinding>;
-  zoomIn: ReadonlyArray<ZoomPointerClickBinding>;
-  zoomOut: ReadonlyArray<ZoomPointerClickBinding>;
-  reset: ReadonlyArray<ZoomPointerClickBinding>;
-  explicit: Partial<Record<PointerAction, boolean>>;
-};
-
-export function resolvePointerBindings(bindings: ZoomPointerBindings | undefined): ResolvedPointerBindings {
-  return {
-    pan: bindings?.pan ?? defaultZoomPointerBindings.pan,
-    select: bindings?.select ?? defaultZoomPointerBindings.select,
-    zoomIn: bindings?.zoomIn ?? defaultZoomPointerBindings.zoomIn,
-    zoomOut: bindings?.zoomOut ?? defaultZoomPointerBindings.zoomOut,
-    reset: bindings?.reset ?? defaultZoomPointerBindings.reset,
-    explicit: {
-      pan: bindings?.pan != null,
-      select: bindings?.select != null,
-      zoomIn: bindings?.zoomIn != null,
-      zoomOut: bindings?.zoomOut != null,
-      reset: bindings?.reset != null,
-    },
-  };
-}
 
 export type PointerGestureState = {
   lastPointer: {
@@ -125,7 +97,7 @@ export type PointerGestureConfig = {
   onSelect?: (selection: ZoomViewport) => void;
   /** Shared with the click gesture so a drag does not also trigger a click action. */
   pointerState?: PointerGestureState;
-  bindings: ResolvedPointerBindings;
+  bindings: ZoomPointerBindings;
 };
 
 function dragAction(
@@ -144,7 +116,7 @@ function dragAction(
         (binding.pointerType == null || binding.pointerType === event.pointerType) &&
         matchesZoomModifiers(event, binding.modifiers)
       ) {
-        candidates.push({ action, binding, explicit: bindings.explicit[action] ?? false });
+        candidates.push({ action, binding });
       }
     });
   });
@@ -197,7 +169,7 @@ export function createPointerGestureMachine(): PointerGestureMachine {
   const presses = new Map<number, PointerPress>();
   let lastPointerId: number | null = null;
   let step = emptyZoomGestureStep();
-  let config: PointerGestureConfig = { axis: 'xy', regions: [], bindings: resolvePointerBindings(undefined) };
+  let config: PointerGestureConfig = { axis: 'xy', regions: [], bindings: defaultZoomPointerBindings };
 
   const endPress = (pointerId: number): void => {
     if (!presses.has(pointerId)) {

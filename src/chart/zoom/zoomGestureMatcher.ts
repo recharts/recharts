@@ -5,7 +5,7 @@ import { useZoomApi } from './useZoomApi';
 import { ZoomGestureSettings } from './zoomGestureSettings';
 import { ZoomGestureGeometry, ZoomGestureMatch } from './zoomGestureStep';
 import { wheelGestureStep } from './wheelGesture';
-import { createPointerGestureMachine, PointerGestureState, resolvePointerBindings } from './pointerGesture';
+import { createPointerGestureMachine, PointerGestureState } from './pointerGesture';
 import { doubleClickGestureStep } from './doubleClickGesture';
 import { keyboardGestureStep } from './keyboardGesture';
 import { createTouchGestureMachine } from './touchGesture';
@@ -71,11 +71,10 @@ export function createZoomGestureMatcher(): ZoomGestureMatcher {
       matches.push(...wheelGestureStep(event, gestures.wheel, geometry).matches);
     }
     if (gestures.pointer != null) {
-      const bindings = resolvePointerBindings(gestures.pointer.bindings);
-      const config = pointerGestureConfig(gestures.pointer, bindings, pointerState);
+      const config = pointerGestureConfig(gestures.pointer, pointerState);
       matches.push(...pointer.step(event, config, geometry).matches);
       if (isMouseEvent(event)) {
-        const clickConfig = doubleClickGestureConfig(gestures.pointer, bindings, pointerState);
+        const clickConfig = doubleClickGestureConfig(gestures.pointer, pointerState);
         matches.push(...doubleClickGestureStep(event, clickConfig, geometry).matches);
       }
     }

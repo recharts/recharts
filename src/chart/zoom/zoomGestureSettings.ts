@@ -27,8 +27,10 @@ export type ZoomWheelGestureSettings = {
   zoomFactor: number;
   /** Fraction of the visible window panned per pixel of wheel delta. */
   panStep: number;
-  /** The bindings passed to `ZoomAndPan`; omitted means the defaults. */
-  bindings?: ZoomWheelBindings;
+  /**
+   * The bindings of each action: those passed to `ZoomAndPan`, or the defaults when it got `true`.
+   */
+  bindings: ZoomWheelBindings;
 };
 
 /**
@@ -44,8 +46,10 @@ export type ZoomPointerGestureSettings = {
   regions: ReadonlyArray<ZoomGestureRegion>;
   /** Zoom factor of a click or double-click zoom. */
   zoomFactor: number;
-  /** The bindings passed to `ZoomAndPan`; omitted means the defaults. */
-  bindings?: ZoomPointerBindings;
+  /**
+   * The bindings of each action: those passed to `ZoomAndPan`, or the defaults when it got `true`.
+   */
+  bindings: ZoomPointerBindings;
 };
 
 /**
@@ -61,8 +65,10 @@ export type ZoomKeyboardGestureSettings = {
   zoomFactor: number;
   /** Fraction of the visible window panned per key press. */
   panStep: number;
-  /** The bindings passed to `ZoomAndPan`; omitted means the defaults. */
-  bindings?: ZoomKeyboardBindings;
+  /**
+   * The bindings of each action: those passed to `ZoomAndPan`, or the defaults when it got `true`.
+   */
+  bindings: ZoomKeyboardBindings;
   /**
    * The `aria-keyshortcuts` value the chart surface advertises for these bindings: the shortcuts
    * that can be written down, separated by spaces. Empty when none of the bindings can be.
@@ -85,8 +91,10 @@ export type ZoomTouchGestureSettings = {
   pinchThreshold: number;
   /** Zoom factor of a double-tap zoom. */
   zoomFactor: number;
-  /** The bindings passed to `ZoomAndPan`; omitted means the defaults. */
-  bindings?: ZoomTouchBindings;
+  /**
+   * The bindings of each action: those passed to `ZoomAndPan`, or the defaults when it got `true`.
+   */
+  bindings: ZoomTouchBindings;
 };
 
 /**

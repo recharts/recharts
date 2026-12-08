@@ -1,6 +1,10 @@
 import * as React from 'react';
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
+import { defaultZoomWheelBindings } from '../../src/chart/zoom/wheelGesture';
+import { defaultZoomPointerBindings } from '../../src/chart/zoom/pointerGesture';
+import { defaultZoomKeyboardBindings } from '../../src/chart/zoom/keyboardGesture';
+import { defaultZoomTouchBindings } from '../../src/chart/zoom/touchGesture';
 import { Line, LineChart, PieChart, Pie, XAxis, YAxis, ZoomAndPan, useZoomGestures } from '../../src';
 import type { ZoomAndPanProps, ZoomGestureSettings } from '../../src';
 
@@ -38,21 +42,27 @@ describe('useZoomGestures', () => {
     expect(gestures).toEqual(noGestures);
   });
 
-  it('reports every installed gesture with its settings and bindings as passed', () => {
-    const wheel = { zoom: [{ modifiers: ['Alt'] }] } as const;
+  it('reports every installed gesture with its settings and the bindings in effect', () => {
+    const wheel = { ...defaultZoomWheelBindings, zoom: [{ modifiers: ['Alt'] }] } as const;
     render(chart({ wheel, zoomFactor: 2, axisInteractions: false }));
 
     expect(gestures).toEqual({
       wheel: { axis: 'xy', regions: ['plot'], zoomFactor: 2, panStep: 0.0015, bindings: wheel },
-      pointer: { axis: 'xy', regions: ['plot'], zoomFactor: 2, bindings: undefined },
+      pointer: { axis: 'xy', regions: ['plot'], zoomFactor: 2, bindings: defaultZoomPointerBindings },
       keyboard: {
         axis: 'xy',
         zoomFactor: 2,
         panStep: 0.1,
-        bindings: undefined,
+        bindings: defaultZoomKeyboardBindings,
         ariaKeyShortcuts: 'Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown',
       },
-      touch: { axis: 'xy', regions: ['plot'], pinchThreshold: 12, zoomFactor: 2, bindings: undefined },
+      touch: {
+        axis: 'xy',
+        regions: ['plot'],
+        pinchThreshold: 12,
+        zoomFactor: 2,
+        bindings: defaultZoomTouchBindings,
+      },
     });
   });
 
@@ -80,7 +90,7 @@ describe('useZoomGestures', () => {
       renders += 1;
       gestures = useZoomGestures();
       // A new bindings object on every render, as inline props are.
-      return <ZoomAndPan wheel={{ zoom: [{ modifiers: ['Alt'] }] }} />;
+      return <ZoomAndPan wheel={{ ...defaultZoomWheelBindings, zoom: [{ modifiers: ['Alt'] }] }} />;
     }
     render(
       <LineChart width={400} height={300} data={data}>
@@ -89,7 +99,7 @@ describe('useZoomGestures', () => {
       </LineChart>,
     );
 
-    expect(gestures?.wheel?.bindings).toEqual({ zoom: [{ modifiers: ['Alt'] }] });
+    expect(gestures?.wheel?.bindings).toEqual({ ...defaultZoomWheelBindings, zoom: [{ modifiers: ['Alt'] }] });
     expect(renders).toBeLessThan(10);
   });
 

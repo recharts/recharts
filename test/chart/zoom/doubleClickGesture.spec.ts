@@ -3,12 +3,17 @@ import { clickPointerType, installDoubleClickGesture } from '../../../src/chart/
 import {
   installPointerGesture,
   PointerGestureState,
-  resolvePointerBindings,
-  ResolvedPointerBindings,
+  ZoomPointerBindings,
 } from '../../../src/chart/zoom/pointerGesture';
 import { ZoomAxis } from '../../../src/state/zoomSlice';
 import { DEFAULT_ZOOM_FACTOR } from '../../../src/util/zoom/zoomActions';
-import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi, pointerEvent } from './zoomGestureTestHelpers';
+import {
+  cleanupMockZoomApi,
+  createMockZoomApi,
+  MockZoomApi,
+  pointerEvent,
+  pointerBindings,
+} from './zoomGestureTestHelpers';
 
 const doubleClick = (target: Element, clientX = 50, clientY = 50): void => {
   target.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX, clientY }));
@@ -21,7 +26,7 @@ describe('installDoubleClickGesture', () => {
     uninstall = installDoubleClickGesture(api, () => ({
       axis,
       zoomFactor: DEFAULT_ZOOM_FACTOR,
-      bindings: resolvePointerBindings(undefined),
+      bindings: pointerBindings(),
     }));
   };
 
@@ -96,7 +101,7 @@ describe('installDoubleClickGesture', () => {
   });
 
   it('can bind an Alt + click to zoom and retain the default double-click reset', () => {
-    const bindings = resolvePointerBindings({ zoomIn: [{ kind: 'click', modifiers: ['Alt'] }] });
+    const bindings = pointerBindings({ zoomIn: [{ kind: 'click', modifiers: ['Alt'] }] });
     uninstall = installDoubleClickGesture(api, () => ({ axis: 'xy', zoomFactor: 2, bindings }));
     api.element.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 25, clientY: 75, altKey: true }));
 
@@ -108,7 +113,7 @@ describe('installDoubleClickGesture', () => {
 
   it('does not guess the pointer type for a synthetic MouseEvent double-click', () => {
     const pointerState: PointerGestureState = { lastPointer: null, dragged: false };
-    const bindings = resolvePointerBindings({ pan: [], select: [], reset: [{ kind: 'dblclick', pointerType: 'pen' }] });
+    const bindings = pointerBindings({ pan: [], select: [], reset: [{ kind: 'dblclick', pointerType: 'pen' }] });
     const uninstallPointer = installPointerGesture(api, () => ({
       axis: 'xy',
       regions: ['plot'],
@@ -191,7 +196,7 @@ describe('installDoubleClickGesture', () => {
 
   it('does not also zoom on the click following a drag, but accepts the next click', () => {
     const pointerState: PointerGestureState = { lastPointer: null, dragged: false };
-    const bindings = resolvePointerBindings({ zoomIn: [{ kind: 'click' }] });
+    const bindings = pointerBindings({ zoomIn: [{ kind: 'click' }] });
     const uninstallPointer = installPointerGesture(api, () => ({
       axis: 'xy',
       regions: ['plot'],
@@ -221,9 +226,9 @@ describe('installDoubleClickGesture', () => {
 
   describe('clicks after a pointer press', () => {
     let uninstallPointer: () => void;
-    const unboundDragBindings = resolvePointerBindings({ pan: [], select: [], zoomIn: [{ kind: 'click' }] });
+    const unboundDragBindings = pointerBindings({ pan: [], select: [], zoomIn: [{ kind: 'click' }] });
 
-    const installGestures = (bindings: ResolvedPointerBindings): PointerGestureState => {
+    const installGestures = (bindings: ZoomPointerBindings): PointerGestureState => {
       const pointerState: PointerGestureState = { lastPointer: null, dragged: false };
       uninstallPointer = installPointerGesture(api, () => ({
         axis: 'xy',
@@ -245,7 +250,7 @@ describe('installDoubleClickGesture', () => {
     });
 
     it.each([1, 4])('allows a double-click after %i pixels of movement', distance => {
-      installGestures(resolvePointerBindings(undefined));
+      installGestures(pointerBindings());
 
       api.element.dispatchEvent(pointerEvent('pointerdown', { clientX: 50, clientY: 50 }));
       window.dispatchEvent(pointerEvent('pointermove', { clientX: 50 + distance, clientY: 50 }));
@@ -335,7 +340,7 @@ describe('installDoubleClickGesture', () => {
     });
 
     it('keeps an active drag running when another unbound press ends', () => {
-      const bindings = resolvePointerBindings({
+      const bindings = pointerBindings({
         pan: [{ kind: 'drag', pointerType: 'mouse' }],
         select: [],
         zoomIn: [{ kind: 'click' }],
@@ -407,7 +412,7 @@ describe('installDoubleClickGesture', () => {
     });
 
     it('keeps an active drag when dropping unbound presses on window blur', () => {
-      const bindings = resolvePointerBindings({
+      const bindings = pointerBindings({
         pan: [{ kind: 'drag', pointerType: 'mouse' }],
         select: [],
       });
@@ -436,7 +441,7 @@ describe('installDoubleClickGesture', () => {
 
   it('does not execute conflicting explicit click actions', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const bindings = resolvePointerBindings({ zoomIn: [{ kind: 'click' }], reset: [{ kind: 'click' }] });
+    const bindings = pointerBindings({ zoomIn: [{ kind: 'click' }], reset: [{ kind: 'click' }] });
     uninstall = installDoubleClickGesture(api, () => ({ axis: 'xy', zoomFactor: DEFAULT_ZOOM_FACTOR, bindings }));
     api.element.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 50, clientY: 50 }));
 

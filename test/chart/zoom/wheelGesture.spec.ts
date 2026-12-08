@@ -12,7 +12,7 @@ const WHEEL_PAN_STEP = 0.0015;
 const defaultConfig: WheelGestureConfig = {
   axis: 'xy',
   regions: ['plot', 'xAxis', 'yAxis'],
-  bindings: { zoom: [...defaultZoomWheelBindings.zoom, {}] },
+  bindings: { ...defaultZoomWheelBindings, zoom: [...defaultZoomWheelBindings.zoom, {}] },
   zoomFactor: WHEEL_STEP,
   panStep: WHEEL_PAN_STEP,
 };
@@ -313,7 +313,7 @@ describe('installWheelGesture', () => {
     });
 
     it('reverses Ctrl + wheel and trackpad pinch when their zoom binding is reversed', () => {
-      install({ bindings: { zoom: [{ modifiers: ['Control'], reverse: true }] } });
+      install({ bindings: { ...defaultZoomWheelBindings, zoom: [{ modifiers: ['Control'], reverse: true }] } });
       pinch(-100);
       expect(api.zoomBy.mock.calls[0]?.[1]).toBeCloseTo(1 / WHEEL_STEP, 10);
 
@@ -356,9 +356,9 @@ describe('installWheelGesture', () => {
     });
 
     it.each([
-      ['page', undefined],
-      ['zoom', { zoom: [...defaultZoomWheelBindings.zoom, {}] }],
-      ['pan', { pan: [...defaultZoomWheelBindings.pan, {}] }],
+      ['page', defaultZoomWheelBindings],
+      ['zoom', { ...defaultZoomWheelBindings, zoom: [...defaultZoomWheelBindings.zoom, {}] }],
+      ['pan', { ...defaultZoomWheelBindings, pan: [...defaultZoomWheelBindings.pan, {}] }],
     ] as const)('zooms with the plain wheel configured for %s', (_description, bindings) => {
       install({ bindings });
 
@@ -385,7 +385,7 @@ describe('installWheelGesture', () => {
 
     it('does not scroll the page at a zoom limit', () => {
       api.zoomBy.mockReturnValue(false);
-      install({ bindings: undefined });
+      install({ bindings: defaultZoomWheelBindings });
 
       expect(scroll().defaultPrevented).toBe(true);
       expect(api.refreshPointer).not.toHaveBeenCalled();
@@ -393,14 +393,14 @@ describe('installWheelGesture', () => {
 
     it('does not scroll the page when a Shift pan is at an edge', () => {
       api.panBy.mockReturnValue(false);
-      install({ bindings: undefined });
+      install({ bindings: defaultZoomWheelBindings });
 
       expect(scroll({ shiftKey: true }).defaultPrevented).toBe(true);
     });
 
     it('does not scroll the page over an axis the chart does not zoom', () => {
       api.pointerRegion.mockReturnValue('yAxis');
-      install({ axis: 'x', bindings: undefined });
+      install({ axis: 'x', bindings: defaultZoomWheelBindings });
 
       expect(scroll().defaultPrevented).toBe(true);
       expect(api.zoomBy).not.toHaveBeenCalled();
@@ -408,7 +408,7 @@ describe('installWheelGesture', () => {
 
     it('leaves the page alone outside the handled regions', () => {
       api.pointerRegion.mockReturnValue('outside');
-      install({ bindings: undefined });
+      install({ bindings: defaultZoomWheelBindings });
 
       expect(scroll().defaultPrevented).toBe(false);
     });
@@ -424,7 +424,7 @@ describe('installWheelGesture', () => {
     describe('page', () => {
       it.each(['plot', 'xAxis', 'yAxis'] as const)('leaves a plain wheel over the %s to the page', region => {
         api.pointerRegion.mockReturnValue(region);
-        install({ bindings: undefined });
+        install({ bindings: defaultZoomWheelBindings });
 
         expect(scroll().defaultPrevented).toBe(false);
         expect(api.zoomBy).not.toHaveBeenCalled();
@@ -434,7 +434,7 @@ describe('installWheelGesture', () => {
       describe('custom bindings', () => {
         it('reverses plain wheel zoom without reversing Ctrl + wheel or pinch', () => {
           install({
-            bindings: { zoom: [{ reverse: true }, ...defaultZoomWheelBindings.zoom] },
+            bindings: { ...defaultZoomWheelBindings, zoom: [{ reverse: true }, ...defaultZoomWheelBindings.zoom] },
           });
           api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50 }));
           expect(api.zoomBy).toHaveBeenLastCalledWith('y', WHEEL_STEP, 0.5);
@@ -446,7 +446,7 @@ describe('installWheelGesture', () => {
 
         it('matches modifiers exactly and pans with a configurable axis and direction', () => {
           install({
-            bindings: { pan: [{ modifiers: ['Alt'], axis: 'auto', reverse: true }] },
+            bindings: { ...defaultZoomWheelBindings, pan: [{ modifiers: ['Alt'], axis: 'auto', reverse: true }] },
           });
           const plain = wheelEvent({ deltaX: 100, clientX: 50, clientY: 50 });
           const extraModifier = wheelEvent({ deltaX: 100, clientX: 50, clientY: 50, altKey: true, shiftKey: true });
@@ -462,8 +462,18 @@ describe('installWheelGesture', () => {
           expect(api.panBy).toHaveBeenCalledWith('x', -100 * WHEEL_PAN_STEP);
         });
 
-        it('lets an explicit binding override a conflicting default', () => {
-          install({ bindings: { zoom: [{ modifiers: ['Shift'] }] } });
+        it('treats an input bound by a spread default and a new binding as a conflict', () => {
+          const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+          install({ bindings: { ...defaultZoomWheelBindings, zoom: [{ modifiers: ['Shift'] }] } });
+          api.element.dispatchEvent(wheelEvent({ deltaY: -100, clientX: 50, clientY: 50, shiftKey: true }));
+
+          expect(api.zoomBy).not.toHaveBeenCalled();
+          expect(api.panBy).not.toHaveBeenCalled();
+          warn.mockRestore();
+        });
+
+        it('zooms with Shift once the pan bindings no longer use it', () => {
+          install({ bindings: { zoom: [{ modifiers: ['Shift'] }], pan: [] } });
           api.element.dispatchEvent(wheelEvent({ deltaY: -100, clientX: 50, clientY: 50, shiftKey: true }));
 
           expect(api.zoomBy).toHaveBeenCalledWith('x', WHEEL_STEP, 0.5);
@@ -473,21 +483,21 @@ describe('installWheelGesture', () => {
         it('updates cached bindings when the configuration changes', () => {
           let config: WheelGestureConfig = {
             ...defaultConfig,
-            bindings: { zoom: [{ modifiers: ['Alt'] }] },
+            bindings: { ...defaultZoomWheelBindings, zoom: [{ modifiers: ['Alt'] }] },
           };
           uninstall = installWheelGesture(api, () => config);
           scroll({ altKey: true });
           expect(api.zoomBy).toHaveBeenCalled();
 
           api.zoomBy.mockClear();
-          config = { ...config, bindings: { zoom: [{ modifiers: ['Control'] }] } };
+          config = { ...config, bindings: { ...defaultZoomWheelBindings, zoom: [{ modifiers: ['Control'] }] } };
           scroll({ altKey: true });
           expect(api.zoomBy).not.toHaveBeenCalled();
           scroll({ ctrlKey: true });
           expect(api.zoomBy).toHaveBeenCalled();
 
           api.zoomBy.mockClear();
-          config = { ...config, bindings: undefined };
+          config = { ...config, bindings: defaultZoomWheelBindings };
           expect(scroll().defaultPrevented).toBe(false);
           scroll({ ctrlKey: true });
           expect(api.zoomBy).toHaveBeenCalled();
@@ -511,7 +521,7 @@ describe('installWheelGesture', () => {
 
         it('treats opposing zoom directions for the same input as a conflict', () => {
           const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-          install({ bindings: { zoom: [{}, { reverse: true }] } });
+          install({ bindings: { ...defaultZoomWheelBindings, zoom: [{}, { reverse: true }] } });
           expect(scroll().defaultPrevented).toBe(false);
           expect(api.zoomBy).not.toHaveBeenCalled();
           expect(warn).toHaveBeenCalledTimes(1);
@@ -520,7 +530,7 @@ describe('installWheelGesture', () => {
       });
 
       it.each(['ctrlKey', 'metaKey'] as const)('zooms with %s', key => {
-        install({ bindings: undefined });
+        install({ bindings: defaultZoomWheelBindings });
 
         expect(scroll({ [key]: true }).defaultPrevented).toBe(true);
         expect(api.zoomBy).toHaveBeenCalledWith('x', WHEEL_STEP, 0.5);
@@ -529,7 +539,7 @@ describe('installWheelGesture', () => {
 
       it('zooms only that axis with Ctrl over an axis band', () => {
         api.pointerRegion.mockReturnValue('xAxis');
-        install({ bindings: undefined });
+        install({ bindings: defaultZoomWheelBindings });
         scroll({ ctrlKey: true });
 
         expect(api.zoomBy).toHaveBeenCalledTimes(1);
@@ -537,7 +547,7 @@ describe('installWheelGesture', () => {
       });
 
       it('pans with Shift, and vertically with Ctrl + Shift', () => {
-        install({ bindings: undefined });
+        install({ bindings: defaultZoomWheelBindings });
         scroll({ shiftKey: true });
         expect(api.panBy).toHaveBeenLastCalledWith('x', -100 * WHEEL_PAN_STEP);
 
@@ -549,7 +559,7 @@ describe('installWheelGesture', () => {
 
     describe('pan', () => {
       it('pans each dimension by its own delta over the plot', () => {
-        install({ bindings: { pan: [...defaultZoomWheelBindings.pan, {}] } });
+        install({ bindings: { ...defaultZoomWheelBindings, pan: [...defaultZoomWheelBindings.pan, {}] } });
 
         expect(scroll({ deltaX: 20, deltaY: -40 }).defaultPrevented).toBe(true);
         expect(api.panBy).toHaveBeenCalledWith('x', 20 * WHEEL_PAN_STEP);
@@ -559,7 +569,7 @@ describe('installWheelGesture', () => {
 
       it('pans only that axis over an axis band, by the dominant delta', () => {
         api.pointerRegion.mockReturnValue('xAxis');
-        install({ bindings: { pan: [...defaultZoomWheelBindings.pan, {}] } });
+        install({ bindings: { ...defaultZoomWheelBindings, pan: [...defaultZoomWheelBindings.pan, {}] } });
         scroll({ deltaY: 40 });
 
         expect(api.panBy).toHaveBeenCalledTimes(1);
@@ -567,7 +577,7 @@ describe('installWheelGesture', () => {
       });
 
       it('leaves a mostly vertical swipe to the page on a chart that only pans x', () => {
-        install({ bindings: { pan: [...defaultZoomWheelBindings.pan, {}] }, axis: 'x' });
+        install({ bindings: { ...defaultZoomWheelBindings, pan: [...defaultZoomWheelBindings.pan, {}] }, axis: 'x' });
 
         expect(scroll({ deltaX: 3, deltaY: 40 }).defaultPrevented).toBe(false);
         expect(api.panBy).not.toHaveBeenCalled();
@@ -577,14 +587,14 @@ describe('installWheelGesture', () => {
 
       it('scrolls the page when the larger delta cannot move, without drifting sideways', () => {
         api.panBy.mockImplementation(dimension => dimension === 'x');
-        install({ bindings: { pan: [...defaultZoomWheelBindings.pan, {}] } });
+        install({ bindings: { ...defaultZoomWheelBindings, pan: [...defaultZoomWheelBindings.pan, {}] } });
 
         expect(scroll({ deltaX: 3, deltaY: 40 }).defaultPrevented).toBe(false);
         expect(api.panBy).not.toHaveBeenCalledWith('x', expect.anything());
       });
 
       it('zooms with Ctrl', () => {
-        install({ bindings: { pan: [...defaultZoomWheelBindings.pan, {}] } });
+        install({ bindings: { ...defaultZoomWheelBindings, pan: [...defaultZoomWheelBindings.pan, {}] } });
         scroll({ ctrlKey: true });
 
         expect(api.zoomBy).toHaveBeenCalledWith('x', WHEEL_STEP, 0.5);
@@ -659,7 +669,7 @@ describe('installWheelGesture', () => {
     });
 
     it('does not hold a plain wheel that belongs to the page', () => {
-      install({ bindings: undefined });
+      install({ bindings: defaultZoomWheelBindings });
       scrollAfter(0, { shiftKey: true });
 
       expect(scrollAfter(10).defaultPrevented).toBe(false);

@@ -57,15 +57,15 @@ export type ZoomWheelPanBinding = ZoomModifierBinding & {
 };
 
 /**
- * Wheel inputs for zoom and pan. A supplied list replaces that action's defaults; an empty list
- * disables it. Omitted actions retain their defaults.
+ * Wheel inputs for zoom and pan. Every action lists its bindings; an empty list disables it. To
+ * change one action and keep the others, spread {@link defaultZoomWheelBindings}.
  *
  * @experimental
  * @public
  */
 export type ZoomWheelBindings = {
-  zoom?: ReadonlyArray<ZoomWheelZoomBinding>;
-  pan?: ReadonlyArray<ZoomWheelPanBinding>;
+  zoom: ReadonlyArray<ZoomWheelZoomBinding>;
+  pan: ReadonlyArray<ZoomWheelPanBinding>;
 };
 
 /**
@@ -92,8 +92,8 @@ export type WheelGestureConfig = {
   zoomFactor: number;
   /** Fraction of the visible window panned per pixel of wheel delta. */
   panStep: number;
-  /** Per-action overrides apply to every configured region; omitted actions retain that region's defaults. */
-  bindings?: ZoomWheelBindings;
+  /** The wheel bindings, the same in every configured region. */
+  bindings: ZoomWheelBindings;
 };
 
 /** Wheel delta, in pixels, that browsers on Windows report for one mouse wheel notch. */
@@ -116,23 +116,17 @@ type WheelBindingOptions = Required<Omit<ZoomWheelPanBinding, keyof ZoomModifier
 
 type CompiledWheelBinding = ZoomModifierBinding & ZoomBindingMatch<'zoom' | 'pan', WheelBindingOptions>;
 
-function compileWheelBindings(bindings: ZoomWheelBindings | undefined): ReadonlyArray<CompiledWheelBinding> {
-  const zoom = bindings?.zoom;
-  const pan = bindings?.pan;
-  const zoomBindings: ReadonlyArray<ZoomWheelZoomBinding> = zoom ?? defaultZoomWheelBindings.zoom;
-  const panBindings: ReadonlyArray<ZoomWheelPanBinding> = pan ?? defaultZoomWheelBindings.pan;
+function compileWheelBindings(bindings: ZoomWheelBindings): ReadonlyArray<CompiledWheelBinding> {
   return [
-    ...zoomBindings.map(binding => ({
+    ...bindings.zoom.map(binding => ({
       action: 'zoom' as const,
       binding: { axis: 'xy' as const, reverse: binding.reverse ?? false },
       modifiers: binding.modifiers,
-      explicit: zoom != null,
     })),
-    ...panBindings.map(binding => ({
+    ...bindings.pan.map(binding => ({
       action: 'pan' as const,
       binding: { axis: binding.axis ?? 'xy', reverse: binding.reverse ?? false },
       modifiers: binding.modifiers,
-      explicit: pan != null,
     })),
   ];
 }
@@ -191,13 +185,9 @@ function wheelZoomFactor(pixels: number, pinch: boolean, notchFactor: number): n
   return notchFactor ** Math.min(Math.max(exponent, -1), 1);
 }
 
-const defaultCompiledWheelBindings = compileWheelBindings(undefined);
 const compiledWheelBindings = new WeakMap<ZoomWheelBindings, ReadonlyArray<CompiledWheelBinding>>();
 
-function getCompiledWheelBindings(bindings: ZoomWheelBindings | undefined): ReadonlyArray<CompiledWheelBinding> {
-  if (bindings == null) {
-    return defaultCompiledWheelBindings;
-  }
+function getCompiledWheelBindings(bindings: ZoomWheelBindings): ReadonlyArray<CompiledWheelBinding> {
   let compiled = compiledWheelBindings.get(bindings);
   if (compiled == null) {
     compiled = compileWheelBindings(bindings);
