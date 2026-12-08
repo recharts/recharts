@@ -20,7 +20,6 @@ import type { ZoomState } from '../state/zoomSlice';
 import { clampDimensionToLimits } from '../util/zoom/zoomActions';
 import { viewportsEqual } from '../util/zoom/viewport';
 import {
-  selectControlledZoomViewport,
   selectIsZoomSupported,
   selectSharedZoomAxis,
   selectSharedZoomLimits,
@@ -33,7 +32,6 @@ function zoomStatesEqual(a: ZoomState, b: ZoomState): boolean {
 }
 
 type IncomingZoomUpdate = {
-  kind: 'controlled' | 'uncontrolled';
   viewport: ZoomState;
   sequence: number;
 };
@@ -414,14 +412,12 @@ export function useBrushChartSynchronisation() {
  *
  * Each receiver applies its own chart-level axis and limit configuration when available. Incoming
  * updates carry their clamped viewport and a sequence so only the matching passive observation is
- * suppressed. The sequence also lets a controlled receiver propose and roll an incoming viewport
- * back before passive effects run, even when that transaction produces no net state change.
+ * suppressed.
  */
 function useZoomChartSynchronisation(): void {
   const syncId = useAppSelector(selectSyncId);
   const eventEmitterSymbol = useAppSelector(selectEventEmitter);
   const zoom = useAppSelector(selectZoom);
-  const controlledViewport = useAppSelector(selectControlledZoomViewport);
   const isZoomSupported = useAppSelector(selectIsZoomSupported);
   const isPanorama = useIsPanorama();
   const dispatch = useAppDispatch();
@@ -460,7 +456,6 @@ function useZoomChartSynchronisation(): void {
       const current = selectZoom(state);
       const liveAxis = selectSharedZoomAxis(state);
       const liveLimits = selectSharedZoomLimits(state);
-      const controlled = selectControlledZoomViewport(state);
       const xEnabled = liveAxis == null || liveAxis === 'x' || liveAxis === 'xy';
       const yEnabled = liveAxis == null || liveAxis === 'y' || liveAxis === 'xy';
       let nextX = current.x;
@@ -482,7 +477,6 @@ function useZoomChartSynchronisation(): void {
       const sequence = incomingSequenceRef.current + 1;
       incomingSequenceRef.current = sequence;
       incomingUpdateRef.current = {
-        kind: controlled == null ? 'uncontrolled' : 'controlled',
         viewport: next,
         sequence,
       };
@@ -513,18 +507,8 @@ function useZoomChartSynchronisation(): void {
     lastObservedZoomRef.current = zoom;
 
     if (incomingUpdate != null) {
-      if (incomingUpdate.kind === 'uncontrolled') {
-        if (zoomStatesEqual(incomingUpdate.viewport, zoom)) {
-          incomingUpdateRef.current = null;
-          return;
-        }
-        incomingUpdateRef.current = null;
-      } else {
-        // A controlled receiver can render the proposal and its rollback in separate commits. Keep
-        // suppressing both until the store has settled on the controlled prop.
-        if (controlledViewport == null || zoomStatesEqual(controlledViewport, zoom)) {
-          incomingUpdateRef.current = null;
-        }
+      incomingUpdateRef.current = null;
+      if (zoomStatesEqual(incomingUpdate.viewport, zoom)) {
         return;
       }
     }
@@ -534,7 +518,7 @@ function useZoomChartSynchronisation(): void {
     }
 
     eventCenter.emit(ZOOM_SYNC_EVENT, syncId, zoom, eventEmitterSymbol);
-  }, [controlledViewport, eventEmitterSymbol, incomingSequence, readState, syncId, zoom]);
+  }, [eventEmitterSymbol, incomingSequence, readState, syncId, zoom]);
 }
 
 /**

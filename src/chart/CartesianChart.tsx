@@ -87,13 +87,7 @@ export const CartesianChart = forwardRef<SVGSVGElement, CartesianChartOptions>(f
         className={rootChartProps.className}
         reverseStackOrder={rootChartProps.reverseStackOrder}
       />
-      <ZoomStateSync
-        zoomViewport={rootChartProps.zoomViewport}
-        defaultZoomViewport={rootChartProps.defaultZoomViewport}
-        onZoomViewportChange={rootChartProps.onZoomViewportChange}
-        zoomLimits={rootChartProps.zoomLimits}
-        zoomAxis={rootChartProps.zoomAxis}
-      />
+      <ZoomStateSync zoomLimits={rootChartProps.zoomLimits} zoomAxis={rootChartProps.zoomAxis} />
       <CategoricalChart {...rootChartProps} ref={ref} />
     </RechartsStoreProvider>
   );

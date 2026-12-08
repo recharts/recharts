@@ -3,22 +3,18 @@ import { useLayoutEffect, useRef } from 'react';
 import { useAppDispatch, useAppSelector, useAppStateReader } from '../../state/hooks';
 import { selectIsZoomSupported, selectZoom } from '../../state/selectors/zoomSelectors';
 import { setZoom, ZoomAxis, ZoomState } from '../../state/zoomSlice';
-import { setControlledZoomViewport, setZoomAxis, setZoomLimits } from '../../state/zoomSettingsSlice';
+import { setZoomAxis, setZoomLimits } from '../../state/zoomSettingsSlice';
 import { useIsPanorama } from '../../context/PanoramaContext';
-import { FULL_VIEWPORT, viewportsEqual, ZoomViewport } from '../../util/zoom/viewport';
+import { FULL_VIEWPORT, viewportsEqual } from '../../util/zoom/viewport';
 import {
   clampDimensionToLimits,
   DEFAULT_ZOOM_LIMITS,
   resetDimensionWithLimits,
   ZoomLimits,
 } from '../../util/zoom/zoomActions';
-import { zoomStateFromViewport, zoomStateToViewport } from '../../util/zoom/ZoomOptions';
 import { axisIncludes } from './ZoomGestureApi';
 
 export type ZoomStateSyncProps = {
-  zoomViewport: ZoomViewport | undefined;
-  defaultZoomViewport: ZoomViewport | undefined;
-  onZoomViewportChange: ((viewport: Required<ZoomViewport>) => void) | undefined;
   zoomLimits: ZoomLimits;
   zoomAxis: ZoomAxis;
 };
@@ -28,84 +24,42 @@ function zoomStatesEqual(a: ZoomState, b: ZoomState): boolean {
 }
 
 /**
- * Headless bridge between the chart's zoom props and the internal zoom slices. Renders nothing.
+ * Headless bridge between the chart's zoom settings and the internal zoom slices. Renders nothing.
  *
- * - `zoomLimits`, `zoomAxis`: registered for the gestures and the zoom hooks to read.
- * - `defaultZoomViewport`: applied once on mount (ignored when `zoomViewport` is controlled).
- * - `zoomViewport` (controlled): reasserted into the store whenever prop and store diverge; gestures
- *   may propose changes through the store, but a parent that rejects them keeps the rendered
- *   viewport authoritative.
- * - `onZoomViewportChange`: reports uncontrolled changes or controlled proposals, with both
- *   dimensions in `[0, 1]` form; controlled prop applications and rollbacks stay silent.
+ * - `zoomLimits`, `zoomAxis`: registered for the gestures, `useZoom` and chart synchronisation to read.
+ * - With `minZoom` above `1`, the full view is not allowed, so the chart starts at the most zoomed-out
+ *   viewport the limits permit, and the viewport is pulled inside the limits whenever they change.
  *
- * Uses layout effects (like the axis reporters) so cross-chart sync and anything else that
- * follow a controlled viewport resolve in the same commit - before paint - with no one-frame lag.
+ * The viewport itself is not a chart prop: `useZoom` reads and changes it.
  *
- * The effects depend on the numbers inside `zoomLimits`, and compare viewports by value, so object
- * literals written inline in JSX do not re-run or loop anything.
+ * Uses layout effects (like the axis reporters) so the limits are in the store before the layout effects
+ * of the chart's children run, for example one that calls `useZoom().setViewport` on mount.
+ *
+ * The effects depend on the numbers inside `zoomLimits`, so object literals written inline in JSX do not
+ * re-run anything.
  */
 function MainChartZoomStateSync(props: ZoomStateSyncProps): null {
-  const { zoomViewport: viewport, defaultZoomViewport, onZoomViewportChange, zoomAxis: axis } = props;
+  const { zoomAxis: axis } = props;
   const minZoom = props.zoomLimits.minZoom ?? DEFAULT_ZOOM_LIMITS.minZoom;
   const maxZoom = props.zoomLimits.maxZoom ?? DEFAULT_ZOOM_LIMITS.maxZoom;
   const dispatch = useAppDispatch();
   const readState = useAppStateReader();
-  const zoom = useAppSelector(selectZoom);
-  const limits = { minZoom, maxZoom };
 
-  // 0. Register the chart-wide limits and axis, which the gestures and `useZoom` read.
+  // Register the chart-wide limits and axis, which the gestures, `useZoom` and chart synchronisation read.
   useLayoutEffect(() => {
     dispatch(setZoomLimits({ minZoom, maxZoom }));
     dispatch(setZoomAxis(axis));
   }, [dispatch, axis, minZoom, maxZoom]);
 
-  const viewportIsControlled = viewport != null;
-  const controlledXStart = viewport?.x?.start;
-  const controlledXEnd = viewport?.x?.end;
-  const controlledYStart = viewport?.y?.start;
-  const controlledYEnd = viewport?.y?.end;
-  useLayoutEffect(() => {
-    const controlledViewport = viewportIsControlled
-      ? zoomStateFromViewport({
-          x:
-            controlledXStart == null || controlledXEnd == null
-              ? undefined
-              : { start: controlledXStart, end: controlledXEnd },
-          y:
-            controlledYStart == null || controlledYEnd == null
-              ? undefined
-              : { start: controlledYStart, end: controlledYEnd },
-        })
-      : null;
-    dispatch(setControlledZoomViewport(controlledViewport));
-  }, [dispatch, viewportIsControlled, controlledXStart, controlledXEnd, controlledYStart, controlledYEnd]);
-  useLayoutEffect(
-    () => () => {
-      dispatch(setControlledZoomViewport(null));
-    },
-    [dispatch],
-  );
-
-  // 1. Initial (uncontrolled) viewport, applied once.
+  // minZoom > 1 means the full view is not allowed: the chart starts at the most zoomed-out viewport the limits permit.
   const didApplyInitial = useRef(false);
   useLayoutEffect(() => {
     if (didApplyInitial.current) {
       return;
     }
     didApplyInitial.current = true;
-    if (defaultZoomViewport != null && viewport == null) {
-      // Initial values obey the same limits as gestures, per zoom-enabled dimension.
-      const initial = zoomStateFromViewport(defaultZoomViewport);
-      dispatch(
-        setZoom({
-          x: axisIncludes(axis, 'x') ? clampDimensionToLimits(initial.x, limits) : initial.x,
-          y: axisIncludes(axis, 'y') ? clampDimensionToLimits(initial.y, limits) : initial.y,
-        }),
-      );
-    } else if (viewport == null && minZoom > 1) {
-      // minZoom > 1 means the full view is not allowed: an un-zoomed mount starts at the most
-      // zoomed-out viewport the limits permit.
-      const floor = resetDimensionWithLimits(limits);
+    if (minZoom > 1) {
+      const floor = resetDimensionWithLimits({ minZoom, maxZoom });
       dispatch(
         setZoom({
           x: axisIncludes(axis, 'x') ? floor : FULL_VIEWPORT,
@@ -117,100 +71,35 @@ function MainChartZoomStateSync(props: ZoomStateSyncProps): null {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /*
-   * 1b. Pull an uncontrolled viewport inside the limits when they change after mount, and when the
-   * parent stops controlling it: a controlled window may sit outside the limits, and stays as the
-   * parent passed it only while it is controlled.
-   */
-  const lastSyncRef = useRef({ axis, minZoom, maxZoom, controlled: viewport != null });
+  // Pull the viewport inside the limits when they change after mount.
+  const lastSettingsRef = useRef({ axis, minZoom, maxZoom });
   useLayoutEffect(() => {
-    const last = lastSyncRef.current;
-    const controlled = viewport != null;
-    const settingsChanged = last.axis !== axis || last.minZoom !== minZoom || last.maxZoom !== maxZoom;
-    const leftControlledMode = last.controlled && !controlled;
-    lastSyncRef.current = { axis, minZoom, maxZoom, controlled };
+    const last = lastSettingsRef.current;
+    if (last.axis === axis && last.minZoom === minZoom && last.maxZoom === maxZoom) {
+      return;
+    }
+    lastSettingsRef.current = { axis, minZoom, maxZoom };
     const state = readState();
-    if (controlled || state == null || (!settingsChanged && !leftControlledMode)) {
+    if (state == null) {
       return;
     }
     const current = selectZoom(state);
-    const nextLimits = { minZoom, maxZoom };
+    const limits = { minZoom, maxZoom };
     const next = {
-      x: axisIncludes(axis, 'x') ? clampDimensionToLimits(current.x, nextLimits) : current.x,
-      y: axisIncludes(axis, 'y') ? clampDimensionToLimits(current.y, nextLimits) : current.y,
+      x: axisIncludes(axis, 'x') ? clampDimensionToLimits(current.x, limits) : current.x,
+      y: axisIncludes(axis, 'y') ? clampDimensionToLimits(current.y, limits) : current.y,
     };
     if (!zoomStatesEqual(current, next)) {
       dispatch(setZoom(next));
     }
-  }, [dispatch, readState, viewport, axis, minZoom, maxZoom]);
-
-  /*
-   * 2. Synchronise controlled state and notify changes through one state machine.
-   *
-   * In controlled mode, a store update that differs from the prop is a proposal. Notify that
-   * proposal once, then restore the controlled value. The restoring dispatch and later prop-driven
-   * updates are implementation details and must not emit onZoomViewportChange themselves.
-   *
-   * Keeping this in one effect also handles a parent accepting synchronously from
-   * onZoomViewportChange: the prop update becomes the new controlled target, while the short-lived
-   * rollback stays silent.
-   */
-  const controlledTargetRef = useRef<ZoomState | undefined>(undefined);
-  const lastProposalRef = useRef<ZoomState | undefined>(undefined);
-  const lastUncontrolledNotificationRef = useRef<ZoomState | undefined>(zoom);
-  useLayoutEffect(() => {
-    if (zoom == null) {
-      return;
-    }
-
-    if (viewport == null) {
-      controlledTargetRef.current = undefined;
-      lastProposalRef.current = undefined;
-      // The effects above may have replaced the rendered viewport in this commit: report what the store holds now.
-      const latest = readState()?.zoom ?? zoom;
-      const lastNotification = lastUncontrolledNotificationRef.current;
-      if (onZoomViewportChange != null && (lastNotification == null || !zoomStatesEqual(lastNotification, latest))) {
-        lastUncontrolledNotificationRef.current = latest;
-        onZoomViewportChange(zoomStateToViewport(latest));
-      }
-      return;
-    }
-
-    const target = zoomStateFromViewport(viewport);
-    const previousTarget = controlledTargetRef.current;
-    const controlledPropChanged = previousTarget == null || !zoomStatesEqual(previousTarget, target);
-    controlledTargetRef.current = target;
-    lastUncontrolledNotificationRef.current = target;
-
-    if (controlledPropChanged) {
-      lastProposalRef.current = undefined;
-      if (!zoomStatesEqual(target, zoom)) {
-        dispatch(setZoom(target));
-      }
-      return;
-    }
-
-    if (zoomStatesEqual(target, zoom)) {
-      // The proposal was rejected (rollback completed), or the parent accepted it as the new prop.
-      lastProposalRef.current = undefined;
-      return;
-    }
-
-    const lastProposal = lastProposalRef.current;
-    if (onZoomViewportChange != null && (lastProposal == null || !zoomStatesEqual(lastProposal, zoom))) {
-      lastProposalRef.current = zoom;
-      onZoomViewportChange(zoomStateToViewport(zoom));
-    }
-    dispatch(setZoom(target));
-  }, [viewport, zoom, onZoomViewportChange, dispatch, readState]);
+  }, [dispatch, readState, axis, minZoom, maxZoom]);
 
   return null;
 }
 
 /**
- * Syncs the chart's zoom props into its store. It mounts nothing on charts that cannot be zoomed,
- * where the viewport stays full, and on the Brush panorama, which shares the main chart's store and
- * is never zoomed by its own props.
+ * Syncs the chart's zoom settings into its store. It mounts nothing on charts that cannot be zoomed, where
+ * the viewport stays full, and on the Brush panorama, which shares the main chart's store.
  */
 export function ZoomStateSync(props: ZoomStateSyncProps) {
   const isPanorama = useIsPanorama();
