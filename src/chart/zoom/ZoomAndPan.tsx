@@ -83,7 +83,7 @@ export type ZoomAndPanProps = {
    */
   keyboard?: boolean | ZoomKeyboardBindings;
   /** Fraction of the visible window panned per keyboard pan action. @defaultValue 0.1 */
-  panStep?: number;
+  keyboardPanStep?: number;
   /**
    * Touch gestures: pinch to zoom, two-finger drag to pan, double-tap to reset, and double-tap then
    * drag to zoom. Pass an object to replace the bindings for individual inputs; omitted lists keep
@@ -91,9 +91,11 @@ export type ZoomAndPanProps = {
    */
   touch?: boolean | ZoomTouchBindings;
   /**
-   * When double-tap-drag selects: receives the selected window instead of the chart zooming into it.
+   * Called with the selected window when a selection ends, from a mouse or pen drag bound to
+   * `select` or a touch double-tap-drag bound to `select`. When it is set, the chart reports the
+   * selection here instead of zooming into it.
    */
-  onTouchSelect?: (selection: ZoomViewport) => void;
+  onSelect?: (selection: ZoomViewport) => void;
   /** Finger spread (px) before a pinch starts zooming, so small two-finger moves stay a pure pan. @defaultValue 12 */
   pinchThreshold?: number;
   /** Class added to the drag selection rectangle, next to the stable `recharts-zoom-selection` class. */
@@ -113,7 +115,7 @@ export const zoomAndPanDefaultProps = {
   pointer: true,
   axisInteractions: true,
   keyboard: true,
-  panStep: 0.1,
+  keyboardPanStep: 0.1,
   touch: true,
   pinchThreshold: 12,
 } as const satisfies Partial<ZoomAndPanProps>;
@@ -197,7 +199,7 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
   const gestureAxis = intersectZoomAxes(props.axis, chartAxis);
   // With nothing in common there is no gesture to install; `axis` is then unused.
   const axis = gestureAxis ?? props.axis;
-  const { axisInteractions, zoomFactor, wheelPanStep, panStep, pinchThreshold, onTouchSelect } = props;
+  const { axisInteractions, zoomFactor, wheelPanStep, keyboardPanStep, pinchThreshold, onSelect } = props;
   const wheelBindings = typeof props.wheel === 'object' && props.wheel != null ? props.wheel : undefined;
   const keyboardBindings = typeof props.keyboard === 'object' && props.keyboard != null ? props.keyboard : undefined;
   const pointerOptions = typeof props.pointer === 'object' && props.pointer != null ? props.pointer : undefined;
@@ -219,23 +221,22 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
     (): ZoomPointerGestureSettings => ({
       axis,
       regions: dragRegions(axisInteractions),
-      selectRegions: ['plot'],
       zoomFactor,
       bindings: pointerOptions,
     }),
     [axis, axisInteractions, zoomFactor, pointerOptions],
   );
   const pointerConfig = useMemo(
-    () => pointerGestureConfig(pointerSettings, pointerBindings, pointerState),
-    [pointerSettings, pointerBindings, pointerState],
+    () => pointerGestureConfig(pointerSettings, pointerBindings, pointerState, onSelect),
+    [pointerSettings, pointerBindings, pointerState, onSelect],
   );
   const doubleClickConfig = useMemo(
     () => doubleClickGestureConfig(pointerSettings, pointerBindings, pointerState),
     [pointerSettings, pointerBindings, pointerState],
   );
   const keyboard = useMemo(
-    (): KeyboardGestureConfig => ({ axis, zoomFactor, panStep, bindings: keyboardBindings }),
-    [axis, zoomFactor, panStep, keyboardBindings],
+    (): KeyboardGestureConfig => ({ axis, zoomFactor, panStep: keyboardPanStep, bindings: keyboardBindings }),
+    [axis, zoomFactor, keyboardPanStep, keyboardBindings],
   );
   const touchSettings = useMemo(
     (): ZoomTouchGestureSettings => ({
@@ -247,10 +248,7 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
     }),
     [axis, axisInteractions, pinchThreshold, touchBindings, zoomFactor],
   );
-  const touchConfig = useMemo(
-    (): TouchGestureConfig => ({ ...touchSettings, onSelect: onTouchSelect }),
-    [touchSettings, onTouchSelect],
-  );
+  const touchConfig = useMemo((): TouchGestureConfig => ({ ...touchSettings, onSelect }), [touchSettings, onSelect]);
 
   if (isPanorama || !isZoomSupported || gestureAxis == null) {
     return null;

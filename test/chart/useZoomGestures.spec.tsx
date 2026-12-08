@@ -44,7 +44,7 @@ describe('useZoomGestures', () => {
 
     expect(gestures).toEqual({
       wheel: { axis: 'xy', regions: ['plot'], zoomFactor: 2, panStep: 0.0015, bindings: wheel },
-      pointer: { axis: 'xy', regions: ['plot'], selectRegions: ['plot'], zoomFactor: 2, bindings: undefined },
+      pointer: { axis: 'xy', regions: ['plot'], zoomFactor: 2, bindings: undefined },
       keyboard: {
         axis: 'xy',
         zoomFactor: 2,

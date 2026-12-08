@@ -42,8 +42,6 @@ export type ZoomPointerGestureSettings = {
   axis: ZoomAxis;
   /** Where a drag may start. */
   regions: ReadonlyArray<ZoomGestureRegion>;
-  /** Where a selection drag may start. */
-  selectRegions: ReadonlyArray<ZoomGestureRegion>;
   /** Zoom factor of a click or double-click zoom. */
   zoomFactor: number;
   /** The bindings passed to `ZoomAndPan`; omitted means the defaults. */

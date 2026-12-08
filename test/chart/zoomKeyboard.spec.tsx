@@ -75,12 +75,12 @@ describe('keyboard zoom gestures', () => {
     expect(bubblesPastChart).toHaveBeenCalledOnce();
   });
 
-  it('pans by panStep of the visible window with Shift+arrow', async () => {
+  it('pans by keyboardPanStep of the visible window with Shift+arrow', async () => {
     const onZoomViewportChange = vi.fn();
     const { wrapper } = renderChart({
       axis: 'x',
       defaultZoomViewport: { x: { start: 0.3, end: 0.6 } },
-      panStep: 0.2,
+      keyboardPanStep: 0.2,
       onZoomViewportChange,
     });
     await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalled());

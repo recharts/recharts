@@ -143,13 +143,13 @@ describe('touch zoom gestures', () => {
     expect(last.y.end - last.y.start).toBeLessThan(1);
   });
 
-  it('double-tap then drag reports the selected region to onTouchSelect instead of zooming', async () => {
+  it('double-tap then drag reports the selected region to onSelect instead of zooming', async () => {
     const onZoomViewportChange = vi.fn();
-    const onTouchSelect = vi.fn();
+    const onSelect = vi.fn();
     const { wrapper } = renderChart({
       axis: 'xy',
       touch: { doubleTapDrag: [{ action: 'select' }] },
-      onTouchSelect,
+      onSelect,
       onZoomViewportChange,
     });
     fireEvent.touchStart(wrapper, { touches: [{ clientX: 150, clientY: 150 }] });
@@ -158,8 +158,8 @@ describe('touch zoom gestures', () => {
     fireEvent.touchMove(wrapper, { touches: [{ clientX: 220, clientY: 100 }] });
     fireEvent.touchEnd(wrapper, { touches: [] });
 
-    await waitFor(() => expect(onTouchSelect).toHaveBeenCalled());
-    expect(onTouchSelect.mock.lastCall?.[0]).toMatchObject({
+    await waitFor(() => expect(onSelect).toHaveBeenCalled());
+    expect(onSelect.mock.lastCall?.[0]).toMatchObject({
       x: expect.objectContaining({ start: expect.any(Number), end: expect.any(Number) }),
       y: expect.objectContaining({ start: expect.any(Number), end: expect.any(Number) }),
     });
@@ -350,11 +350,11 @@ describe('touch zoom gestures', () => {
 
   it('does not commit a double-tap-drag selection when cancelled', async () => {
     const onZoomViewportChange = vi.fn();
-    const onTouchSelect = vi.fn();
+    const onSelect = vi.fn();
     const { wrapper } = renderChart({
       axis: 'xy',
       touch: { doubleTapDrag: [{ action: 'select' }] },
-      onTouchSelect,
+      onSelect,
       onZoomViewportChange,
     });
 
@@ -365,7 +365,7 @@ describe('touch zoom gestures', () => {
     fireEvent.touchCancel(wrapper, { touches: [] });
 
     flushRaf();
-    expect(onTouchSelect).not.toHaveBeenCalled();
+    expect(onSelect).not.toHaveBeenCalled();
     expect(onZoomViewportChange).not.toHaveBeenCalled();
   });
 

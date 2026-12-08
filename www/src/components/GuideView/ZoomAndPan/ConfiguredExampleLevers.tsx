@@ -5,20 +5,31 @@ import { configuredExampleDefaultState } from './ConfiguredExample.tsx';
 
 type ConfiguredExampleProps = ZoomAndPanProps & CartesianZoomProps;
 
-export function migrateConfiguredExampleState(
-  state: ConfiguredExampleProps & { minZoom?: number; maxZoom?: number },
-): ConfiguredExampleProps {
-  if (!('minZoom' in state) && !('maxZoom' in state)) {
-    return state;
+type LegacyConfiguredExampleState = ConfiguredExampleProps & {
+  minZoom?: number;
+  maxZoom?: number;
+  /** Renamed to `keyboardPanStep`. */
+  panStep?: number;
+};
+
+export function migrateConfiguredExampleState(legacy: LegacyConfiguredExampleState): ConfiguredExampleProps {
+  const hasLimits = 'minZoom' in legacy || 'maxZoom' in legacy;
+  if (!hasLimits && !('panStep' in legacy)) {
+    return legacy;
   }
-  const { minZoom, maxZoom, ...current } = state;
+  const { minZoom, maxZoom, panStep, ...current } = legacy;
   return {
     ...current,
-    zoomLimits: {
-      ...(typeof minZoom === 'number' ? { minZoom } : {}),
-      ...(typeof maxZoom === 'number' ? { maxZoom } : {}),
-      ...state.zoomLimits,
-    },
+    ...(typeof panStep === 'number' && current.keyboardPanStep == null ? { keyboardPanStep: panStep } : {}),
+    ...(hasLimits
+      ? {
+          zoomLimits: {
+            ...(typeof minZoom === 'number' ? { minZoom } : {}),
+            ...(typeof maxZoom === 'number' ? { maxZoom } : {}),
+            ...current.zoomLimits,
+          },
+        }
+      : {}),
   };
 }
 
@@ -136,14 +147,14 @@ const configuredExampleLevers = [
     formatValue: value => ` (${Math.round((value - 1) * 100)}% per notch)`,
   }),
   createRangeLever<ConfiguredExampleProps>({
-    key: 'panStep',
-    label: 'panStep',
+    key: 'keyboardPanStep',
+    label: 'keyboardPanStep',
     min: 0.02,
     max: 0.5,
     step: 0.02,
     description: 'Fraction of the visible window panned per Shift + arrow press.',
-    getValue: state => state.panStep ?? configuredExampleDefaultState.panStep,
-    onChange: (panStep, state) => ({ ...state, panStep }),
+    getValue: state => state.keyboardPanStep ?? configuredExampleDefaultState.keyboardPanStep,
+    onChange: (keyboardPanStep, state) => ({ ...state, keyboardPanStep }),
     formatValue: value => ` (${Math.round(value * 100)}% per key press)`,
   }),
   createRangeLever<ConfiguredExampleProps>({

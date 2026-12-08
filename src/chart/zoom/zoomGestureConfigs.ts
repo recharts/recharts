@@ -17,7 +17,8 @@ export function pointerGestureConfig(
   return {
     axis: settings.axis,
     regions: settings.regions,
-    selectRegions: settings.selectRegions,
+    // A selection is a window of the plot, so it always starts there.
+    selectRegions: ['plot'],
     bindings,
     pointerState,
     onSelect,

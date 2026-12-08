@@ -99,7 +99,7 @@ export function ZoomAndPanGuide() {
             <td>Shift + drag the plot</td>
             <td>Draws a rectangle and zooms into it.</td>
             <td>
-              <code>pointer</code>, <code>selectionClassName</code>, <code>selectionStyle</code>
+              <code>pointer</code>, <code>onSelect</code>, <code>selectionClassName</code>, <code>selectionStyle</code>
             </td>
           </tr>
           <tr>
@@ -124,7 +124,7 @@ export function ZoomAndPanGuide() {
               tab order even when that layer is off. Set the chart’s <code>tabIndex</code> to override this.
             </td>
             <td>
-              <code>keyboard</code>, <code>zoomFactor</code>, <code>panStep</code>
+              <code>keyboard</code>, <code>zoomFactor</code>, <code>keyboardPanStep</code>
             </td>
           </tr>
           <tr>
@@ -145,7 +145,7 @@ export function ZoomAndPanGuide() {
             <td>Double-tap, then drag</td>
             <td>Drag up and down to zoom; a touch binding can select a region instead.</td>
             <td>
-              <code>touch</code>, <code>onTouchSelect</code>
+              <code>touch</code>, <code>onSelect</code>
             </td>
           </tr>
         </tbody>
@@ -310,9 +310,9 @@ export function ZoomAndPanGuide() {
         The panel starts from the defaults. Use the binding objects shown above to configure individual inputs. The
         panel does not expose <code>axis</code>, which restricts the gesture dimensions separately from the chart&apos;s{' '}
         <code>zoomAxis</code>; <code>wheelPanStep</code>, the fraction of the visible window panned per pixel of wheel
-        delta (default <code>0.0015</code>); <code>onTouchSelect</code>, called with the selected viewport when a
-        double-tap-drag binding selects; or <code>selectionClassName</code> and <code>selectionStyle</code>, which style
-        the drag selection rectangle.
+        delta (default <code>0.0015</code>); <code>onSelect</code>, called with the selected viewport instead of zooming
+        into it when a pointer drag or touch double-tap-drag binding selects; or <code>selectionClassName</code> and{' '}
+        <code>selectionStyle</code>, which style the drag selection rectangle.
       </p>
 
       <p>
