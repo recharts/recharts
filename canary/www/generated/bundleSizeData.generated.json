@@ -1,55 +1,55 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1077858,
+    "totalSize": 1078070,
     "totalSizeLabel": "1.03 MB",
     "moduleCount": 401,
-    "generatedAt": "2026-12-08T12:04:30.917Z",
+    "generatedAt": "2026-12-08T12:21:21.335Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1870726,
-        "humanReadableSize": "1.78 MB",
+        "bytes": 1871877,
+        "humanReadableSize": "1.79 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1080825,
+        "bytes": 1081037,
         "humanReadableSize": "1.03 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 340140,
-        "humanReadableSize": "332.17 KB",
+        "bytes": 340242,
+        "humanReadableSize": "332.27 KB",
         "reductionFromBaselinePercent": 68.53
       },
       {
         "stage": "minified+gzip",
-        "bytes": 112527,
-        "humanReadableSize": "109.89 KB",
+        "bytes": 112573,
+        "humanReadableSize": "109.93 KB",
         "reductionFromBaselinePercent": 89.59
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1077858,
+      "value": 1078070,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 670060,
+          "value": 670272,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 208540,
+              "value": 208752,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 128734,
+                  "value": 128699,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -151,7 +151,7 @@
                     {
                       "name": "selectChartOffsetInternal.ts",
                       "fullPath": "src/state/selectors/selectChartOffsetInternal.ts",
-                      "value": 3000
+                      "value": 3015
                     },
                     {
                       "name": "dataSelectors.ts",
@@ -189,11 +189,6 @@
                       "value": 733
                     },
                     {
-                      "name": "brushSelectors.ts",
-                      "fullPath": "src/state/selectors/brushSelectors.ts",
-                      "value": 497
-                    },
-                    {
                       "name": "selectTooltipAxisType.ts",
                       "fullPath": "src/state/selectors/selectTooltipAxisType.ts",
                       "value": 462
@@ -202,6 +197,11 @@
                       "name": "rootPropsSelectors.ts",
                       "fullPath": "src/state/selectors/rootPropsSelectors.ts",
                       "value": 451
+                    },
+                    {
+                      "name": "brushSelectors.ts",
+                      "fullPath": "src/state/selectors/brushSelectors.ts",
+                      "value": 447
                     },
                     {
                       "name": "selectPlotArea.ts",
@@ -406,6 +406,11 @@
                   "value": 949
                 },
                 {
+                  "name": "brushSlice.ts",
+                  "fullPath": "src/state/brushSlice.ts",
+                  "value": 878
+                },
+                {
                   "name": "SetLegendPayload.ts",
                   "fullPath": "src/state/SetLegendPayload.ts",
                   "value": 824
@@ -436,11 +441,6 @@
                   "name": "polarAxisSlice.ts",
                   "fullPath": "src/state/polarAxisSlice.ts",
                   "value": 633
-                },
-                {
-                  "name": "brushSlice.ts",
-                  "fullPath": "src/state/brushSlice.ts",
-                  "value": 631
                 },
                 {
                   "name": "polarOptionsSlice.ts",
@@ -2732,55 +2732,55 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1077858,
+    "totalSize": 1078070,
     "totalSizeLabel": "1.03 MB",
     "moduleCount": 401,
-    "generatedAt": "2026-12-08T12:04:28.849Z",
+    "generatedAt": "2026-12-08T12:21:18.856Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1870726,
-        "humanReadableSize": "1.78 MB",
+        "bytes": 1871877,
+        "humanReadableSize": "1.79 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1080825,
+        "bytes": 1081037,
         "humanReadableSize": "1.03 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 340140,
-        "humanReadableSize": "332.17 KB",
+        "bytes": 340242,
+        "humanReadableSize": "332.27 KB",
         "reductionFromBaselinePercent": 68.53
       },
       {
         "stage": "minified+gzip",
-        "bytes": 112527,
-        "humanReadableSize": "109.89 KB",
+        "bytes": 112573,
+        "humanReadableSize": "109.93 KB",
         "reductionFromBaselinePercent": 89.59
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1077858,
+      "value": 1078070,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 670060,
+          "value": 670272,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 208540,
+              "value": 208752,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 128734,
+                  "value": 128699,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -2882,7 +2882,7 @@
                     {
                       "name": "selectChartOffsetInternal.ts",
                       "fullPath": "src/state/selectors/selectChartOffsetInternal.ts",
-                      "value": 3000
+                      "value": 3015
                     },
                     {
                       "name": "dataSelectors.ts",
@@ -2920,11 +2920,6 @@
                       "value": 733
                     },
                     {
-                      "name": "brushSelectors.ts",
-                      "fullPath": "src/state/selectors/brushSelectors.ts",
-                      "value": 497
-                    },
-                    {
                       "name": "selectTooltipAxisType.ts",
                       "fullPath": "src/state/selectors/selectTooltipAxisType.ts",
                       "value": 462
@@ -2933,6 +2928,11 @@
                       "name": "rootPropsSelectors.ts",
                       "fullPath": "src/state/selectors/rootPropsSelectors.ts",
                       "value": 451
+                    },
+                    {
+                      "name": "brushSelectors.ts",
+                      "fullPath": "src/state/selectors/brushSelectors.ts",
+                      "value": 447
                     },
                     {
                       "name": "selectPlotArea.ts",
@@ -3137,6 +3137,11 @@
                   "value": 949
                 },
                 {
+                  "name": "brushSlice.ts",
+                  "fullPath": "src/state/brushSlice.ts",
+                  "value": 878
+                },
+                {
                   "name": "SetLegendPayload.ts",
                   "fullPath": "src/state/SetLegendPayload.ts",
                   "value": 824
@@ -3167,11 +3172,6 @@
                   "name": "polarAxisSlice.ts",
                   "fullPath": "src/state/polarAxisSlice.ts",
                   "value": 633
-                },
-                {
-                  "name": "brushSlice.ts",
-                  "fullPath": "src/state/brushSlice.ts",
-                  "value": 631
                 },
                 {
                   "name": "polarOptionsSlice.ts",
