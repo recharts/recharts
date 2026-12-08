@@ -65,18 +65,18 @@ export type ZoomTouchDoubleTapDragBinding = ZoomModifierBinding & {
 };
 
 /**
- * Touch inputs and their actions. A supplied list replaces that input's defaults; an empty list
- * disables it. Omitted inputs retain their defaults. Touch events do not reliably expose AltGraph
+ * Touch inputs and their actions. Every input lists its bindings; an empty list disables it. To
+ * change one input and keep the others, spread {@link defaultZoomTouchBindings}. Touch events do not reliably expose AltGraph
  * separately from Control and Alt, so other modifiers are more portable for touch bindings.
  *
  * @experimental
  * @public
  */
 export type ZoomTouchBindings = {
-  twoFingers?: ReadonlyArray<ZoomTouchTwoFingerBinding>;
-  oneFingerDrag?: ReadonlyArray<ZoomTouchOneFingerBinding>;
-  doubleTap?: ReadonlyArray<ZoomTouchDoubleTapBinding>;
-  doubleTapDrag?: ReadonlyArray<ZoomTouchDoubleTapDragBinding>;
+  twoFingers: ReadonlyArray<ZoomTouchTwoFingerBinding>;
+  oneFingerDrag: ReadonlyArray<ZoomTouchOneFingerBinding>;
+  doubleTap: ReadonlyArray<ZoomTouchDoubleTapBinding>;
+  doubleTapDrag: ReadonlyArray<ZoomTouchDoubleTapDragBinding>;
 };
 
 /**
@@ -104,8 +104,8 @@ export type TouchGestureConfig = {
   onSelect?: (selection: ZoomViewport) => void;
   /** Finger spread (px) before a pinch starts zooming, so small two-finger moves stay a pure pan. */
   pinchThreshold: number;
-  /** Per-input overrides of the default touch bindings. */
-  bindings?: ZoomTouchBindings;
+  /** The touch bindings of each input. */
+  bindings: ZoomTouchBindings;
   /** Zoom factor for a double-tap mapped to zoom in or out. */
   zoomFactor?: number;
 };
@@ -134,7 +134,7 @@ function touchBinding<Binding extends ZoomModifierBinding>(
 ): Binding | null {
   const candidates = bindings
     .filter(binding => matchesZoomModifiers(event, binding.modifiers))
-    .map(binding => ({ action: input, binding, explicit: true }));
+    .map(binding => ({ action: input, binding }));
   const selected = chooseZoomBinding(candidates, sameAction);
   if (selected === 'conflict') {
     warnConflict(input);
@@ -216,7 +216,12 @@ export function createTouchGestureMachine(): TouchGestureMachine {
   let pinchTranslate: 'pan' | 'none' = 'none';
   // What the current step works with.
   let step = emptyZoomGestureStep();
-  let config: TouchGestureConfig = { axis: 'xy', regions: [], pinchThreshold: 0 };
+  let config: TouchGestureConfig = {
+    axis: 'xy',
+    regions: [],
+    pinchThreshold: 0,
+    bindings: defaultZoomTouchBindings,
+  };
 
   const warnConflict = (input: string): void => {
     step.effects.push({ type: 'conflict', input });
@@ -273,11 +278,7 @@ export function createTouchGestureMachine(): TouchGestureMachine {
   };
 
   const startPinch = (g: TouchGeometry, event: TouchEvent, a: Pt, b: Pt): void => {
-    const binding = twoFingerBinding(
-      event,
-      config.bindings?.twoFingers ?? defaultZoomTouchBindings.twoFingers,
-      warnConflict,
-    );
+    const binding = twoFingerBinding(event, config.bindings.twoFingers, warnConflict);
     if (binding == null || ((binding.scale ?? 'none') === 'none' && (binding.translate ?? 'none') === 'none')) {
       return;
     }
@@ -338,8 +339,7 @@ export function createTouchGestureMachine(): TouchGestureMachine {
     if (region == null) {
       return;
     }
-    const oneFingerBindings: ReadonlyArray<ZoomTouchOneFingerBinding> =
-      config.bindings?.oneFingerDrag ?? defaultZoomTouchBindings.oneFingerDrag;
+    const oneFingerBindings: ReadonlyArray<ZoomTouchOneFingerBinding> = config.bindings.oneFingerDrag;
     const oneFinger = touchBinding(
       event,
       oneFingerBindings.filter(
@@ -368,14 +368,14 @@ export function createTouchGestureMachine(): TouchGestureMachine {
     tapStart = position;
     const tap = touchBinding(
       event,
-      config.bindings?.doubleTap ?? defaultZoomTouchBindings.doubleTap,
+      config.bindings.doubleTap,
       (first, second) => first.action === second.action,
       'double-tap',
       warnConflict,
     );
     const tapDrag = touchBinding(
       event,
-      config.bindings?.doubleTapDrag ?? defaultZoomTouchBindings.doubleTapDrag,
+      config.bindings.doubleTapDrag,
       (first, second) => first.action === second.action,
       'double-tap drag',
       warnConflict,

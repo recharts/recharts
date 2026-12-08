@@ -10,12 +10,12 @@ import { DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
 import type { ZoomGestureKind } from '../../state/zoomSettingsSlice';
 import { intersectZoomAxes, ZoomGestureInstaller } from './ZoomGestureApi';
 import { useZoomGesture, useZoomGestureRegistration } from './useZoomApi';
-import { installWheelGesture, ZoomWheelBindings } from './wheelGesture';
+import { defaultZoomWheelBindings, installWheelGesture, ZoomWheelBindings } from './wheelGesture';
 import {
+  defaultZoomPointerBindings,
   DragRegion,
   installPointerGesture,
   PointerGestureState,
-  resolvePointerBindings,
   ZoomPointerBindings,
 } from './pointerGesture';
 import { DoubleClickGestureConfig, installDoubleClickGesture } from './doubleClickGesture';
@@ -26,8 +26,13 @@ import {
   ZoomTouchGestureSettings,
   ZoomWheelGestureSettings,
 } from './zoomGestureSettings';
-import { KeyboardGestureConfig, useKeyboardGesture, ZoomKeyboardBindings } from './keyboardGesture';
-import { installTouchGesture, TouchGestureConfig, ZoomTouchBindings } from './touchGesture';
+import {
+  defaultZoomKeyboardBindings,
+  KeyboardGestureConfig,
+  useKeyboardGesture,
+  ZoomKeyboardBindings,
+} from './keyboardGesture';
+import { defaultZoomTouchBindings, installTouchGesture, TouchGestureConfig, ZoomTouchBindings } from './touchGesture';
 import { SelectionOverlay } from './SelectionOverlay';
 
 /**
@@ -51,8 +56,8 @@ export type ZoomAndPanProps = {
    * zooms over the chart, also at a zoom limit. Without those keys the page scrolls where the
    * viewport cannot change, for example when panning past an edge; a continuous scroll that reaches
    * such a limit stays with the chart until it pauses.
-   * Pass an object to replace the zoom or pan bindings for that action. Omitted action lists keep
-   * their defaults, and an empty list disables that action. @defaultValue true
+   * `true` uses `defaultZoomWheelBindings`. Pass an object to replace them: it lists the bindings
+   * of every action, and an empty list disables that action. @defaultValue true
    */
   wheel?: boolean | ZoomWheelBindings;
   /**
@@ -64,9 +69,9 @@ export type ZoomAndPanProps = {
   /** Fraction of the visible window panned per pixel of wheel delta. @defaultValue 0.0015 */
   wheelPanStep?: number;
   /**
-   * Mouse and pen drag, click and double-click bindings. A supplied action list replaces its
-   * default; omitted actions keep their defaults, and an empty list disables that action. Set to
-   * `false` to disable all mouse and pen gestures. @defaultValue true
+   * Mouse and pen drag, click and double-click bindings. `true` uses `defaultZoomPointerBindings`.
+   * Pass an object to replace them: it lists the bindings of every action, and an empty list
+   * disables that action. Set to `false` to disable all mouse and pen gestures. @defaultValue true
    */
   pointer?: boolean | ZoomPointerBindings;
   /**
@@ -77,8 +82,8 @@ export type ZoomAndPanProps = {
   /**
    * When the chart has focus: `+` / `-` zoom, Shift + arrow keys pan, `0` resets. Plain arrow keys
    * stay with the accessibility layer. Enabling keyboard zoom also puts the chart in the tab order
-   * unless it has an explicit tabIndex. Pass an object to replace the bindings for individual
-   * actions; omitted action lists keep their defaults, and an empty list disables that action.
+   * unless it has an explicit tabIndex. `true` uses `defaultZoomKeyboardBindings`. Pass an object to
+   * replace them: it lists the bindings of every action, and an empty list disables that action.
    * @defaultValue true
    */
   keyboard?: boolean | ZoomKeyboardBindings;
@@ -86,8 +91,8 @@ export type ZoomAndPanProps = {
   keyboardPanStep?: number;
   /**
    * Touch gestures: pinch to zoom, two-finger drag to pan, double-tap to reset, and double-tap then
-   * drag to zoom. Pass an object to replace the bindings for individual inputs; omitted lists keep
-   * their defaults, and an empty list disables that input. @defaultValue true
+   * drag to zoom. `true` uses `defaultZoomTouchBindings`. Pass an object to replace them: it lists
+   * the bindings of every input, and an empty list disables that input. @defaultValue true
    */
   touch?: boolean | ZoomTouchBindings;
   /**
@@ -167,6 +172,11 @@ function GestureWithSelection<Config, Kind extends ZoomGestureKind>({
   return <SelectionOverlay selection={selection} className={className} style={style} />;
 }
 
+/** The bindings a gesture prop selects: the passed object, or the defaults for `true` and `false`. */
+function gestureBindings<Bindings extends object>(prop: boolean | Bindings, defaults: Bindings): Bindings {
+  return typeof prop === 'object' ? prop : defaults;
+}
+
 /** Where a drag may start: on the plot, and on the axis bands when axis interactions are on. */
 function dragRegions(axisInteractions: boolean): ReadonlyArray<DragRegion> {
   return axisInteractions ? ['plot', 'xAxis', 'yAxis'] : ['plot'];
@@ -200,11 +210,10 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
   // With nothing in common there is no gesture to install; `axis` is then unused.
   const axis = gestureAxis ?? props.axis;
   const { axisInteractions, zoomFactor, wheelPanStep, keyboardPanStep, pinchThreshold, onSelect } = props;
-  const wheelBindings = typeof props.wheel === 'object' && props.wheel != null ? props.wheel : undefined;
-  const keyboardBindings = typeof props.keyboard === 'object' && props.keyboard != null ? props.keyboard : undefined;
-  const pointerOptions = typeof props.pointer === 'object' && props.pointer != null ? props.pointer : undefined;
-  const touchBindings = typeof props.touch === 'object' && props.touch != null ? props.touch : undefined;
-  const pointerBindings = useMemo(() => resolvePointerBindings(pointerOptions), [pointerOptions]);
+  const wheelBindings = gestureBindings(props.wheel, defaultZoomWheelBindings);
+  const keyboardBindings = gestureBindings(props.keyboard, defaultZoomKeyboardBindings);
+  const pointerBindings = gestureBindings(props.pointer, defaultZoomPointerBindings);
+  const touchBindings = gestureBindings(props.touch, defaultZoomTouchBindings);
   const pointerState = useRef<PointerGestureState>({ lastPointer: null, dragged: false }).current;
 
   const wheelSettings = useMemo(
@@ -222,17 +231,17 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
       axis,
       regions: dragRegions(axisInteractions),
       zoomFactor,
-      bindings: pointerOptions,
+      bindings: pointerBindings,
     }),
-    [axis, axisInteractions, zoomFactor, pointerOptions],
+    [axis, axisInteractions, zoomFactor, pointerBindings],
   );
   const pointerConfig = useMemo(
-    () => pointerGestureConfig(pointerSettings, pointerBindings, pointerState, onSelect),
-    [pointerSettings, pointerBindings, pointerState, onSelect],
+    () => pointerGestureConfig(pointerSettings, pointerState, onSelect),
+    [pointerSettings, pointerState, onSelect],
   );
   const doubleClickConfig = useMemo(
-    () => doubleClickGestureConfig(pointerSettings, pointerBindings, pointerState),
-    [pointerSettings, pointerBindings, pointerState],
+    () => doubleClickGestureConfig(pointerSettings, pointerState),
+    [pointerSettings, pointerState],
   );
   const keyboard = useMemo(
     (): KeyboardGestureConfig => ({ axis, zoomFactor, panStep: keyboardPanStep, bindings: keyboardBindings }),

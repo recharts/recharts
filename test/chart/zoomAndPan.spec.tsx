@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { act, render, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
+import { defaultZoomTouchBindings } from '../../src/chart/zoom/touchGesture';
 import { defaultZoomWheelBindings, Line, LineChart, XAxis, YAxis, ZoomAndPan } from '../../src';
 import type { ZoomAndPanProps } from '../../src';
 import { assertNotNull } from '../helper/assertNotNull';
@@ -69,7 +70,9 @@ describe('<ZoomAndPan />', () => {
   });
 
   it('can zoom with a plain wheel', () => {
-    const { wrapper } = renderChart({ wheel: { zoom: [...defaultZoomWheelBindings.zoom, {}] } });
+    const { wrapper } = renderChart({
+      wheel: { ...defaultZoomWheelBindings, zoom: [...defaultZoomWheelBindings.zoom, {}] },
+    });
 
     // false means the event was cancelled, i.e. the chart took it
     expect(fireEvent.wheel(wrapper, { deltaY: 100, clientX: 200, clientY: 150 })).toBe(true);
@@ -79,7 +82,7 @@ describe('<ZoomAndPan />', () => {
   it('can pan with a plain wheel', async () => {
     const onZoomViewportChange = vi.fn();
     const { wrapper } = renderChart({
-      wheel: { pan: [...defaultZoomWheelBindings.pan, {}] },
+      wheel: { ...defaultZoomWheelBindings, pan: [...defaultZoomWheelBindings.pan, {}] },
       defaultZoomViewport: { x: { start: 0.25, end: 0.75 } },
       onZoomViewportChange,
     });
@@ -108,7 +111,7 @@ describe('<ZoomAndPan />', () => {
     const onZoomViewportChange = vi.fn();
     const { wrapper } = renderChart({
       defaultZoomViewport: { x: { start: 0.25, end: 0.75 } },
-      touch: { oneFingerDrag: [{ action: 'pan' }] },
+      touch: { ...defaultZoomTouchBindings, oneFingerDrag: [{ action: 'pan' }] },
       onZoomViewportChange,
     });
     await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalled());

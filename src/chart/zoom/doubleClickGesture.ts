@@ -12,7 +12,7 @@ import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, Zoo
 import {
   CLICK_MOVEMENT_TOLERANCE,
   PointerGestureState,
-  ResolvedPointerBindings,
+  ZoomPointerBindings,
   ZoomPointerClickBinding,
 } from './pointerGesture';
 
@@ -20,7 +20,7 @@ export type DoubleClickGestureConfig = {
   /** Which dimensions clicks may change. */
   axis: ZoomAxis;
   zoomFactor: number;
-  bindings: ResolvedPointerBindings;
+  bindings: ZoomPointerBindings;
   pointerState?: PointerGestureState;
 };
 
@@ -97,7 +97,7 @@ export function doubleClickGestureStep(
         (binding.pointerType == null || binding.pointerType === pointerType) &&
         matchesZoomModifiers(event, binding.modifiers)
       ) {
-        candidates.push({ action, binding, explicit: bindings.explicit[action] ?? false });
+        candidates.push({ action, binding });
       }
     });
   });

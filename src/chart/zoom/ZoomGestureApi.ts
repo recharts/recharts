@@ -66,25 +66,23 @@ export function sameZoomModifiers(
 export type ZoomBindingMatch<Action extends string, Binding> = {
   action: Action;
   binding: Binding;
-  explicit: boolean;
 };
 
 /**
- * Explicit bindings take precedence over defaults. Ambiguous bindings at the same priority are not
- * handled, rather than running two actions or making the result depend on listener order.
+ * Picks the binding an input runs. Ambiguous bindings are not handled, rather than running two
+ * actions or making the result depend on listener order.
  */
 export function chooseZoomBinding<Action extends string, Binding>(
   candidates: ReadonlyArray<ZoomBindingMatch<Action, Binding>>,
   sameAction: (first: Binding, second: Binding) => boolean,
 ): ZoomBindingMatch<Action, Binding> | 'conflict' | null {
-  const preferred = candidates.some(candidate => candidate.explicit)
-    ? candidates.filter(candidate => candidate.explicit)
-    : candidates;
-  const first = preferred[0];
+  const first = candidates[0];
   if (first == null) {
     return null;
   }
-  if (preferred.some(candidate => candidate.action !== first.action || !sameAction(first.binding, candidate.binding))) {
+  if (
+    candidates.some(candidate => candidate.action !== first.action || !sameAction(first.binding, candidate.binding))
+  ) {
     return 'conflict';
   }
   return first;

@@ -42,17 +42,17 @@ export type ZoomKeyBinding = ZoomModifierBinding & {
 export type ZoomKeyboardAction = 'zoomIn' | 'zoomOut' | 'reset' | 'panLeft' | 'panRight' | 'panUp' | 'panDown';
 
 /**
- * Keyboard inputs for each zoom action. A supplied list replaces that action's defaults; an empty
- * list disables it. Omitted actions retain their defaults.
+ * Keyboard inputs for each zoom action. Every action lists its bindings; an empty list disables it.
+ * To change one action and keep the others, spread {@link defaultZoomKeyboardBindings}.
  *
  * @experimental
  * @public
  */
-export type ZoomKeyboardBindings = Partial<Record<ZoomKeyboardAction, ReadonlyArray<ZoomKeyBinding>>>;
+export type ZoomKeyboardBindings = Record<ZoomKeyboardAction, ReadonlyArray<ZoomKeyBinding>>;
 
 /**
- * Default keyboard bindings for {@link ZoomAndPan}. Spread an action's list to add alternatives
- * without losing its defaults.
+ * Default keyboard bindings for {@link ZoomAndPan}. Spread them to change some actions and keep the
+ * others, and spread an action's list to add alternatives without losing its defaults.
  *
  * @experimental
  * @public
@@ -87,8 +87,8 @@ export type KeyboardGestureConfig = {
   zoomFactor: number;
   /** Fraction of the visible window panned per arrow key press. */
   panStep: number;
-  /** Per-action overrides of the default keyboard bindings. */
-  bindings?: ZoomKeyboardBindings;
+  /** The keyboard bindings of each action. */
+  bindings: ZoomKeyboardBindings;
 };
 
 const KEYBOARD_ACTIONS: ReadonlyArray<ZoomKeyboardAction> = [
@@ -111,19 +111,14 @@ const PAN_ACTIONS: Partial<Record<ZoomKeyboardAction, { dimension: ZoomDimension
 
 function keyboardCandidates(
   axis: ZoomAxis,
-  bindings: ZoomKeyboardBindings | undefined,
+  bindings: ZoomKeyboardBindings,
 ): ReadonlyArray<ZoomBindingMatch<ZoomKeyboardAction, ZoomKeyBinding>> {
   return KEYBOARD_ACTIONS.flatMap(action => {
     const pan = PAN_ACTIONS[action];
     if (pan != null && !axisIncludes(axis, pan.dimension)) {
       return [];
     }
-    const override = bindings?.[action];
-    return (override ?? defaultZoomKeyboardBindings[action]).map(binding => ({
-      action,
-      binding,
-      explicit: override != null,
-    }));
+    return bindings[action].map(binding => ({ action, binding }));
   });
 }
 
@@ -158,7 +153,7 @@ function ariaShortcut(binding: ZoomKeyBinding): string | null {
  * The representable, effective keyboard shortcuts for the configured axis. Bindings whose physical
  * key is unknown and bindings in conflict are omitted rather than advertised inaccurately.
  */
-export function getKeyboardGestureAriaKeyShortcuts(axis: ZoomAxis, bindings?: ZoomKeyboardBindings): string {
+export function getKeyboardGestureAriaKeyShortcuts(axis: ZoomAxis, bindings: ZoomKeyboardBindings): string {
   const candidates = keyboardCandidates(axis, bindings);
   const shortcuts = new Set<string>();
   candidates.forEach(candidate => {
@@ -168,12 +163,7 @@ export function getKeyboardGestureAriaKeyShortcuts(axis: ZoomAxis, bindings?: Zo
         sameZoomModifiers(other.binding.modifiers, candidate.binding.modifiers),
     );
     const selected = chooseZoomBinding(matching, () => true);
-    if (
-      selected == null ||
-      selected === 'conflict' ||
-      selected.action !== candidate.action ||
-      (selected.explicit && !candidate.explicit)
-    ) {
+    if (selected == null || selected === 'conflict' || selected.action !== candidate.action) {
       return;
     }
     const shortcut = ariaShortcut(candidate.binding);

@@ -1,16 +1,14 @@
 import { ZoomViewport } from '../../util/zoom/viewport';
 import { DoubleClickGestureConfig } from './doubleClickGesture';
-import { PointerGestureConfig, PointerGestureState, ResolvedPointerBindings } from './pointerGesture';
+import { PointerGestureConfig, PointerGestureState } from './pointerGesture';
 import { ZoomPointerGestureSettings } from './zoomGestureSettings';
 
 /**
  * The configs of the gestures behind the `pointer` settings. `ZoomAndPan` installs gestures with
- * them, and the gesture matcher replays events with them, so both decide alike. `bindings` are the
- * resolved `settings.bindings`, passed in so callers can memoize the resolution.
+ * them, and the gesture matcher replays events with them, so both decide alike.
  */
 export function pointerGestureConfig(
   settings: ZoomPointerGestureSettings,
-  bindings: ResolvedPointerBindings,
   pointerState: PointerGestureState,
   onSelect?: (selection: ZoomViewport) => void,
 ): PointerGestureConfig {
@@ -19,7 +17,7 @@ export function pointerGestureConfig(
     regions: settings.regions,
     // A selection is a window of the plot, so it always starts there.
     selectRegions: ['plot'],
-    bindings,
+    bindings: settings.bindings,
     pointerState,
     onSelect,
   };
@@ -27,8 +25,7 @@ export function pointerGestureConfig(
 
 export function doubleClickGestureConfig(
   settings: ZoomPointerGestureSettings,
-  bindings: ResolvedPointerBindings,
   pointerState: PointerGestureState,
 ): DoubleClickGestureConfig {
-  return { axis: settings.axis, zoomFactor: settings.zoomFactor, bindings, pointerState };
+  return { axis: settings.axis, zoomFactor: settings.zoomFactor, bindings: settings.bindings, pointerState };
 }

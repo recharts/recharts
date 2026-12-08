@@ -164,10 +164,10 @@ export function ZoomAndPanGuide() {
 <ZoomAndPan />
 
 // add unmodified wheel zoom without losing Ctrl/Cmd zoom
-<ZoomAndPan wheel={{ zoom: [...defaultZoomWheelBindings.zoom, {}] }} />
+<ZoomAndPan wheel={{ ...defaultZoomWheelBindings, zoom: [...defaultZoomWheelBindings.zoom, {}] }} />
 
 // trackpad style: pinch zooms, two-finger drag pans
-<ZoomAndPan wheel={{ pan: [...defaultZoomWheelBindings.pan, {}] }} />`}</pre>
+<ZoomAndPan wheel={{ ...defaultZoomWheelBindings, pan: [...defaultZoomWheelBindings.pan, {}] }} />`}</pre>
       <p>
         Browsers report a two-finger drag on a trackpad the same way as a mouse wheel, so one binding covers both: if it
         pans, a mouse wheel pans too; if it zooms, a two-finger drag zooms. Likewise, browsers generally report a pinch
@@ -190,36 +190,42 @@ export function ZoomAndPanGuide() {
       <h2>Remapping inputs</h2>
       <p>
         The <code>wheel</code>, <code>keyboard</code>, <code>pointer</code> and <code>touch</code> props accept binding
-        objects as well as booleans. Each supplied list replaces the defaults for that action or touch input; an empty
-        list disables it, and an omitted list keeps its defaults. The default lists are exported so you can add to them:
+        objects as well as booleans. <code>true</code> uses the default bindings. An object replaces them all: it lists
+        the bindings of every action or touch input, and an empty list disables that one. TypeScript reports an action
+        you leave out. The defaults are exported, so spread them to change some actions and keep the rest:
       </p>
       <pre>{`import {
   ZoomAndPan,
   defaultZoomWheelBindings,
   defaultZoomKeyboardBindings,
   defaultZoomPointerBindings,
+  defaultZoomTouchBindings,
 } from 'recharts';
 
 <ZoomAndPan
   wheel={{
+    ...defaultZoomWheelBindings,
     zoom: [
       ...defaultZoomWheelBindings.zoom,
       { reverse: true }, // opt in to plain-wheel zoom in the opposite direction
     ],
   }}
   keyboard={{
+    ...defaultZoomKeyboardBindings,
     zoomIn: [
       ...defaultZoomKeyboardBindings.zoomIn,
       { key: 'z', modifiers: ['Alt'], ariaKey: 'z' },
     ],
   }}
   pointer={{
+    ...defaultZoomPointerBindings,
     pan: [
       ...defaultZoomPointerBindings.pan,
       { kind: 'drag', pointerType: 'pen', modifiers: ['Alt'] },
     ],
   }}
   touch={{
+    ...defaultZoomTouchBindings,
     twoFingers: [{ scale: 'zoom' }], // pinch without panning
     doubleTap: [{ action: 'zoomIn' }],
     doubleTapDrag: [{ action: 'select' }],
@@ -229,10 +235,10 @@ export function ZoomAndPanGuide() {
         Modifiers are <code>Shift</code>, <code>Control</code>, <code>Alt</code>, <code>Meta</code> and{' '}
         <code>AltGraph</code>. They match exactly, in any order: leaving them out means no modifiers. When an event
         reports AltGraph, the Control and Alt flags some browsers generate for it are treated as part of AltGraph. Touch
-        events do not reliably expose AltGraph separately, so other modifiers are more portable for touch bindings. A
-        binding you supply takes precedence over an inherited default for the same input. Conflicting explicit bindings
-        within one <code>ZoomAndPan</code> do nothing and warn in development; avoid mounting multiple instances with
-        overlapping gestures, since conflicts between instances are not arbitrated.
+        events do not reliably expose AltGraph separately, so other modifiers are more portable for touch bindings. When
+        an input matches the bindings of two actions, including one you spread from the defaults, it does nothing and
+        warns in development; to move an input to another action, also remove it from the action that had it. Avoid
+        mounting multiple instances with overlapping gestures, since conflicts between instances are not arbitrated.
       </p>
       <p>
         Wheel bindings have <code>zoom</code> and <code>pan</code> lists. Both accept <code>reverse</code> to reverse
@@ -248,9 +254,9 @@ export function ZoomAndPanGuide() {
         with Shift, Alt or AltGraph, provide the physical non-modifier key as <code>ariaKey</code> when you know it; for
         example, on a US layout <code>{`{ key: '+', modifiers: ['Shift'], ariaKey: '=' }`}</code> advertises{' '}
         <code>Shift+=</code>. If it is unknown, omit <code>ariaKey</code> or set it to <code>null</code> and the
-        shortcut will not be advertised rather than guessed. An explicit plain-arrow binding takes precedence over
-        tooltip keyboard navigation. Avoid browser or assistive-technology shortcuts, and provide accessible controls
-        for zoom and pan.
+        shortcut will not be advertised rather than guessed. A plain-arrow binding takes precedence over tooltip
+        keyboard navigation. Avoid browser or assistive-technology shortcuts, and provide accessible controls for zoom
+        and pan.
       </p>
       <p>
         Pointer actions <code>pan</code> and <code>select</code> accept primary-button <code>drag</code> bindings;{' '}
@@ -262,7 +268,7 @@ export function ZoomAndPanGuide() {
         only runs when the preceding pointer event identifies it reliably.
       </p>
       <pre>{`// Select with a plain drag instead of panning.
-<ZoomAndPan pointer={{ pan: [], select: [{ kind: 'drag' }] }} />`}</pre>
+<ZoomAndPan pointer={{ ...defaultZoomPointerBindings, pan: [], select: [{ kind: 'drag' }] }} />`}</pre>
       <p>
         Touch bindings configure <code>oneFingerDrag</code>, <code>twoFingers</code>, <code>doubleTap</code> and{' '}
         <code>doubleTapDrag</code>. Scale and translation can be enabled separately for two fingers, but handling either
@@ -272,6 +278,7 @@ export function ZoomAndPanGuide() {
       </p>
       <pre>{`// Pan with one finger and select with double-tap-drag.
 <ZoomAndPan touch={{
+  ...defaultZoomTouchBindings,
   oneFingerDrag: [{ action: 'pan' }],
   doubleTapDrag: [{ action: 'select' }],
 }} />`}</pre>

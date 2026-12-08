@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
+import { defaultZoomPointerBindings } from '../../src/chart/zoom/pointerGesture';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis, ZoomAndPan } from '../../src';
 
 const data = Array.from({ length: 20 }, (_, i) => ({ name: `#${i}`, uv: 1000 + i * 50, pv: 800 + i * 30 }));
@@ -26,7 +27,7 @@ describe('cartesian chart with <ZoomAndPan/>', () => {
         <XAxis dataKey="name" />
         <YAxis />
         <Line type="monotone" dataKey="uv" />
-        <ZoomAndPan axis="x" wheel pointer={{ pan: [] }} />
+        <ZoomAndPan axis="x" wheel pointer={{ ...defaultZoomPointerBindings, pan: [] }} />
       </LineChart>,
     );
     expect(container.querySelectorAll('.recharts-line')).toHaveLength(1);

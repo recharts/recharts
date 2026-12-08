@@ -1,6 +1,8 @@
 import React from 'react';
 import { act, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultZoomWheelBindings } from '../../../src/chart/zoom/wheelGesture';
+import { defaultZoomPointerBindings } from '../../../src/chart/zoom/pointerGesture';
 import {
   Line,
   LineChart,
@@ -97,7 +99,9 @@ describe('useZoomGestureMatcher', () => {
   });
 
   it('matches custom bindings', () => {
-    const { wrapper, matched, cleanup } = renderChart({ wheel: { zoom: [{ modifiers: ['Alt'] }] } });
+    const { wrapper, matched, cleanup } = renderChart({
+      wheel: { ...defaultZoomWheelBindings, zoom: [{ modifiers: ['Alt'] }] },
+    });
     dispatchOn(wrapper, wheelEvent({ deltaY: -100, clientX: 230, clientY: 135, altKey: true }));
     dispatchOn(wrapper, wheelEvent({ deltaY: -100, clientX: 230, clientY: 135, ctrlKey: true }));
     cleanup();
@@ -125,7 +129,9 @@ describe('useZoomGestureMatcher', () => {
   });
 
   it('matches the default double-click reset, but not the click that ends a drag', () => {
-    const { wrapper, matched, cleanup } = renderChart({ pointer: { zoomIn: [{ kind: 'click' }] } });
+    const { wrapper, matched, cleanup } = renderChart({
+      pointer: { ...defaultZoomPointerBindings, zoomIn: [{ kind: 'click' }] },
+    });
     dispatchOn(wrapper, new MouseEvent('dblclick', { clientX: 200, clientY: 100, bubbles: true }));
     dispatchOn(wrapper, pointerEvent('pointerdown', { clientX: 200, clientY: 100 }));
     dispatchOn(window, pointerEvent('pointermove', { clientX: 150, clientY: 100 }));
