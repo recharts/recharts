@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { act, render, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { Line, LineChart, XAxis, YAxis, ZoomAndPan } from '../../src';
+import { zoomBindingsX, Line, LineChart, XAxis, YAxis, ZoomAndPan } from '../../src';
 import type { ZoomAndPanProps } from '../../src';
 import { assertNotNull } from '../helper/assertNotNull';
 import { splitZoomProps, ZoomTestProps } from '../helper/splitZoomProps';
@@ -33,7 +33,7 @@ function flushRaf(): void {
 describe('axis interactions', () => {
   it('wheel over the x-axis band (below the plot) zooms only x', async () => {
     const onViewportChange = vi.fn();
-    const { wrapper } = renderChart({ axis: 'xy', onViewportChange });
+    const { wrapper } = renderChart({ onViewportChange });
     const xAxis = wrapper.querySelector('.recharts-xAxis');
     if (xAxis == null) {
       throw new Error('Expected an x axis');
@@ -49,7 +49,7 @@ describe('axis interactions', () => {
   it('Shift + wheel over the plot pans instead of zooming', async () => {
     const onViewportChange = vi.fn();
     const { wrapper } = renderChart({
-      axis: 'x',
+      ...zoomBindingsX,
       initialViewport: { x: { start: 0.3, end: 0.6 } },
       onViewportChange,
     });
@@ -66,7 +66,7 @@ describe('axis interactions', () => {
 
   it('does nothing over an axis when axisInteractions is off', () => {
     const onViewportChange = vi.fn();
-    const { wrapper } = renderChart({ axis: 'xy', axisInteractions: false, onViewportChange });
+    const { wrapper } = renderChart({ axisInteractions: false, onViewportChange });
     const xAxis = wrapper.querySelector('.recharts-xAxis');
     if (xAxis == null) {
       throw new Error('Expected an x axis');
@@ -83,7 +83,7 @@ describe('axis interactions', () => {
    */
   it('wheel over the x-axis band zooms only x when the target is the chart surface', async () => {
     const onViewportChange = vi.fn();
-    const { wrapper } = renderChart({ axis: 'xy', onViewportChange });
+    const { wrapper } = renderChart({ onViewportChange });
     // The 30px x-axis band sits 265px to 295px below the top of the 300px chart.
     fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 280, ctrlKey: true });
     await waitFor(() => expect(onViewportChange).toHaveBeenCalled());
@@ -95,7 +95,7 @@ describe('axis interactions', () => {
 
   it('wheel over the tick labels zooms only x', async () => {
     const onViewportChange = vi.fn();
-    const { wrapper } = renderChart({ axis: 'xy', onViewportChange });
+    const { wrapper } = renderChart({ onViewportChange });
     const tickLabels = wrapper.querySelector('.recharts-xAxis-tick-labels');
     if (tickLabels == null) {
       throw new Error('Expected x axis tick labels');
@@ -110,7 +110,7 @@ describe('axis interactions', () => {
 
   it('wheel over the y-axis band zooms only y', async () => {
     const onViewportChange = vi.fn();
-    const { wrapper } = renderChart({ axis: 'xy', onViewportChange });
+    const { wrapper } = renderChart({ onViewportChange });
     // The 60px y-axis band sits left of the plot, which starts 65px from the left edge.
     fireEvent.wheel(wrapper, { deltaY: -100, clientX: 30, clientY: 150, ctrlKey: true });
     await waitFor(() => expect(onViewportChange).toHaveBeenCalled());
@@ -122,7 +122,7 @@ describe('axis interactions', () => {
 
   it('does not treat an unrelated chart margin as an axis', () => {
     const onViewportChange = vi.fn();
-    const { wrapper } = renderChart({ axis: 'xy', onViewportChange });
+    const { wrapper } = renderChart({ onViewportChange });
 
     // The x-axis band ends at 295px; 295px to 300px is the default margin.
     fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 299, ctrlKey: true });

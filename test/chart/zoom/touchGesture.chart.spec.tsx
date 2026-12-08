@@ -1,11 +1,8 @@
 import React from 'react';
 import { act, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  defaultZoomTouchBindings,
-  installTouchGesture,
-  TouchGestureConfig,
-} from '../../../src/chart/zoom/touchGesture';
+import { installTouchGesture, TouchGestureConfig } from '../../../src/chart/zoom/touchGesture';
+import { zoomBindingsX } from '../../../src/chart/zoom/zoomBindingPresets';
 import { Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
@@ -21,8 +18,7 @@ const data = [
 ];
 
 const config: TouchGestureConfig = {
-  bindings: defaultZoomTouchBindings,
-  axis: 'x',
+  bindings: zoomBindingsX.touch,
   maxZoom: 25,
   regions: ['plot', 'xAxis', 'yAxis'],
   pinchThreshold: 0,

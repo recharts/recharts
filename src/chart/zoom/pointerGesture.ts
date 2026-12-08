@@ -1,9 +1,12 @@
-import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
+import { ZoomDimension } from '../../state/zoomSlice';
 import {
+  bindingAxis,
   chooseZoomBinding,
   createZoomConflictWarner,
   isInteractiveZoomTarget,
   matchesZoomModifiers,
+  sameBindingAxis,
+  ZoomAxisBinding,
   ZoomBindingMatch,
   ZoomGestureInstaller,
   ZoomModifierBinding,
@@ -19,27 +22,31 @@ export type { DragRegion };
 export const CLICK_MOVEMENT_TOLERANCE = 4;
 
 /**
- * A primary-button drag from a mouse or pen. Omit `pointerType` to accept either.
+ * A primary-button drag from a mouse or pen. Omit `pointerType` to accept either. A pan follows the
+ * pointer in the dimensions of `axis`; a selection spans the full plot in the other dimension.
  *
  * @experimental
  * @public
  */
-export type ZoomPointerDragBinding = ZoomModifierBinding & {
-  kind: 'drag';
-  pointerType?: 'mouse' | 'pen';
-};
+export type ZoomPointerDragBinding = ZoomModifierBinding &
+  ZoomAxisBinding & {
+    kind: 'drag';
+    pointerType?: 'mouse' | 'pen';
+  };
 
 /**
  * A primary-button click or native double-click from a mouse or pen. Omit `pointerType` to accept
- * either, including events for which the browser does not report the pointer type.
+ * either, including events for which the browser does not report the pointer type. It zooms or
+ * resets the dimensions of `axis`.
  *
  * @experimental
  * @public
  */
-export type ZoomPointerClickBinding = ZoomModifierBinding & {
-  kind: 'click' | 'dblclick';
-  pointerType?: 'mouse' | 'pen';
-};
+export type ZoomPointerClickBinding = ZoomModifierBinding &
+  ZoomAxisBinding & {
+    kind: 'click' | 'dblclick';
+    pointerType?: 'mouse' | 'pen';
+  };
 
 /**
  * Mouse and pen inputs for zoom actions. Every action lists its bindings; an empty list disables
@@ -85,13 +92,11 @@ export type PointerGestureState = {
 };
 
 export type PointerGestureConfig = {
-  /** Which dimensions the drag may change. */
-  axis: ZoomAxis;
   /** Deepest zoom-in, as a zoom factor: `25` shows a 25th of the axis. */
   maxZoom: number;
   /**
-   * Where a drag may start. A drag on the plot changes every dimension of `axis`; a drag on an axis
-   * band changes only that axis.
+   * Where a drag may start. A drag on the plot changes every dimension of its binding's `axis`; a
+   * drag on an axis band changes only that axis.
    */
   regions: ReadonlyArray<DragRegion>;
   /** Where selection may start; defaults to `regions`. */
@@ -107,7 +112,7 @@ function dragAction(
   event: PointerEvent,
   region: DragRegion,
   config: PointerGestureConfig,
-): 'pan' | 'select' | 'conflict' | null {
+): ZoomBindingMatch<'pan' | 'select', ZoomPointerDragBinding> | 'conflict' | null {
   const { bindings } = config;
   const candidates: Array<ZoomBindingMatch<'pan' | 'select', ZoomPointerDragBinding>> = [];
   (['pan', 'select'] as const).forEach(action => {
@@ -123,8 +128,7 @@ function dragAction(
       }
     });
   });
-  const selected = chooseZoomBinding(candidates, () => true);
-  return selected == null || selected === 'conflict' ? selected : selected.action;
+  return chooseZoomBinding(candidates, sameBindingAxis);
 }
 
 type Drag = {
@@ -173,7 +177,6 @@ export function createPointerGestureMachine(): PointerGestureMachine {
   let lastPointerId: number | null = null;
   let step = emptyZoomGestureStep();
   let config: PointerGestureConfig = {
-    axis: 'xy',
     maxZoom: DEFAULT_MAX_ZOOM,
     regions: [],
     bindings: defaultZoomPointerBindings,
@@ -243,20 +246,21 @@ export function createPointerGestureMachine(): PointerGestureMachine {
     if (event.pointerType === 'touch' || isInteractiveZoomTarget(event.target)) {
       return;
     }
-    const { axis, regions } = config;
+    const { regions } = config;
     const region = geometry.pointerRegion(event.clientX, event.clientY, event.target);
     if (!isDragRegion(region) || !regions.includes(region)) {
       return;
     }
-    const action = dragAction(event, region, config);
-    if (action === 'conflict') {
+    const selected = dragAction(event, region, config);
+    if (selected === 'conflict') {
       step.effects.push({ type: 'conflict', input: 'pointer drag' });
       return;
     }
-    if (action == null) {
+    if (selected == null) {
       return;
     }
-    const dimensions = regionDimensions(region, axis);
+    const { action } = selected;
+    const dimensions = regionDimensions(region, bindingAxis(selected.binding));
     if (dimensions.length === 0) {
       return;
     }

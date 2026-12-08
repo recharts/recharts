@@ -2,10 +2,6 @@ import * as React from 'react';
 import { RechartsDevtools } from '@recharts/devtools';
 import {
   CartesianGrid,
-  defaultZoomKeyboardBindings,
-  defaultZoomPointerBindings,
-  defaultZoomTouchBindings,
-  defaultZoomWheelBindings,
   Line,
   LineChart,
   Tooltip,
@@ -18,6 +14,7 @@ import {
   ZoomViewport,
   ZoomWheelBindings,
   useZoom,
+  zoomBindingsX,
 } from '../../../src';
 
 const data = [
@@ -28,14 +25,18 @@ const data = [
 ];
 
 const initialViewport: ZoomViewport = { x: { start: 0.25, end: 0.75 } };
-const wheel: ZoomWheelBindings = { ...defaultZoomWheelBindings, zoom: [{ reverse: true }] };
-const keyboard: ZoomKeyboardBindings = { ...defaultZoomKeyboardBindings, panRight: [{ key: 'ArrowRight' }] };
+const wheel: ZoomWheelBindings = { ...zoomBindingsX.wheel, zoom: [{ reverse: true, axis: 'x' }] };
+const keyboard: ZoomKeyboardBindings = { ...zoomBindingsX.keyboard, panRight: [{ key: 'ArrowRight' }] };
 const pointer: ZoomPointerBindings = {
-  ...defaultZoomPointerBindings,
-  zoomIn: [{ kind: 'click', modifiers: ['Alt'] }],
-  reset: [{ kind: 'dblclick', pointerType: 'mouse' }],
+  ...zoomBindingsX.pointer,
+  zoomIn: [{ kind: 'click', modifiers: ['Alt'], axis: 'x' }],
+  reset: [{ kind: 'dblclick', pointerType: 'mouse', axis: 'x' }],
 };
-const touch: ZoomTouchBindings = { ...defaultZoomTouchBindings, doubleTap: [{ action: 'zoomIn' }], doubleTapDrag: [] };
+const touch: ZoomTouchBindings = {
+  ...zoomBindingsX.touch,
+  doubleTap: [{ action: 'zoomIn', axis: 'x' }],
+  doubleTapDrag: [],
+};
 
 /** Starts the chart at `initialViewport` and reports every viewport change, through `useZoom`. */
 function ViewportConnector({ onChange }: { onChange: (viewport: ZoomViewport) => void }): null {
@@ -69,7 +70,7 @@ export function GestureBindings() {
         <YAxis />
         <Line dataKey="y" isAnimationActive={false} />
         <Tooltip />
-        <ZoomAndPan axis="x" zoomFactor={2} wheel={wheel} keyboard={keyboard} pointer={pointer} touch={touch} />
+        <ZoomAndPan zoomFactor={2} wheel={wheel} keyboard={keyboard} pointer={pointer} touch={touch} />
         <RechartsDevtools />
       </LineChart>
     </div>

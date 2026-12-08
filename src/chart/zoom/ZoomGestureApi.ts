@@ -63,6 +63,28 @@ export function sameZoomModifiers(
   return MODIFIERS.every(modifier => first.includes(modifier) === second.includes(modifier));
 }
 
+/**
+ * Which dimensions of the viewport a zoom gesture binding changes. Over an axis band the binding
+ * changes only that axis, and does nothing when `axis` leaves it out.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomAxisBinding = {
+  /** @defaultValue 'xy' */
+  axis?: ZoomAxis;
+};
+
+/** The axis of a binding, with its default applied. */
+export function bindingAxis(binding: ZoomAxisBinding): ZoomAxis {
+  return binding.axis ?? 'xy';
+}
+
+/** Whether two bindings change the same dimensions. */
+export function sameBindingAxis(first: ZoomAxisBinding, second: ZoomAxisBinding): boolean {
+  return bindingAxis(first) === bindingAxis(second);
+}
+
 export type ZoomBindingMatch<Action extends string, Binding> = {
   action: Action;
   binding: Binding;
@@ -169,7 +191,7 @@ export type ZoomGestureApi = {
  */
 export type ZoomGestureInstaller<Config> = (api: ZoomGestureApi, getConfig: () => Config) => () => void;
 
-/** Whether a gesture configured for `axis` may change `dimension`. */
+/** Whether a binding with `axis` may change `dimension`. */
 export function axisIncludes(axis: ZoomAxis, dimension: ZoomDimension): boolean {
   return axis === 'xy' || axis === dimension;
 }

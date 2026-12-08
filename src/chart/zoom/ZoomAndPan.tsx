@@ -3,7 +3,6 @@ import { CSSProperties, useMemo, useRef } from 'react';
 import { useIsPanorama } from '../../context/PanoramaContext';
 import { useAppSelector } from '../../state/hooks';
 import { selectIsZoomSupported } from '../../state/selectors/zoomSelectors';
-import { ZoomAxis } from '../../state/zoomSlice';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
 import { ZoomViewport } from '../../util/zoom/viewport';
 import { DEFAULT_MAX_ZOOM, DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
@@ -44,12 +43,6 @@ import { SelectionOverlay } from './SelectionOverlay';
  */
 export type ZoomAndPanProps = {
   /**
-   * Which dimensions these gestures zoom and pan. Every gesture of this component follows it,
-   * including wheel pan. For different axes per gesture, use two `ZoomAndPan` with different
-   * gestures switched on. @defaultValue 'xy'
-   */
-  axis?: ZoomAxis;
-  /**
    * How far these gestures zoom in, as a zoom factor: `25` shows a 25th of the axis. A viewport
    * already zoomed in deeper, for example by `useZoom` with a higher limit, is not pulled back out.
    * @defaultValue 25
@@ -57,7 +50,8 @@ export type ZoomAndPanProps = {
   maxZoom?: number;
   /**
    * Wheel and trackpad zoom and pan: Ctrl or Cmd + wheel, or a trackpad pinch, zooms around the
-   * pointer, and Shift + wheel pans. An unmodified wheel scrolls the page by default.
+   * pointer, Shift + wheel pans x, and Ctrl or Cmd + Shift + wheel pans y. An unmodified wheel
+   * scrolls the page by default.
    *
    * With a matching Ctrl or Cmd binding, including a trackpad pinch, the page never scrolls or
    * zooms over the chart, also at a zoom limit. Without those keys the page scrolls where the
@@ -120,7 +114,6 @@ export type ZoomAndPanProps = {
  * The defaults of {@link ZoomAndPan}.
  */
 export const zoomAndPanDefaultProps = {
-  axis: 'xy',
   maxZoom: DEFAULT_MAX_ZOOM,
   wheel: true,
   zoomFactor: DEFAULT_ZOOM_FACTOR,
@@ -195,7 +188,9 @@ function dragRegions(axisInteractions: boolean): ReadonlyArray<DragRegion> {
  * wheel zoom, drag to pan, Shift + drag to zoom into a region, double-click reset, keyboard and
  * touch gestures. Switch gestures off or tune them with props.
  *
- * This component only adds the gestures; `axis` and `maxZoom` limit what they do. `useZoom` reads
+ * Each binding says which dimensions it changes with its `axis`. To zoom and pan only one dimension,
+ * spread a preset: `<ZoomAndPan {...zoomBindingsX} />`. `maxZoom` limits how far the gestures zoom
+ * in. This component only adds the gestures; `useZoom` reads
  * and changes the viewport from your own code, for example to start zoomed in, to react to changes,
  * or to keep the viewport in your app's state.
  *
@@ -213,8 +208,7 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
   const props = resolveDefaultProps(outsideProps, zoomAndPanDefaultProps);
   const isPanorama = useIsPanorama();
   const isZoomSupported = useAppSelector(selectIsZoomSupported);
-  const { axis, maxZoom, axisInteractions, zoomFactor, wheelPanStep, keyboardPanStep, pinchThreshold, onSelect } =
-    props;
+  const { maxZoom, axisInteractions, zoomFactor, wheelPanStep, keyboardPanStep, pinchThreshold, onSelect } = props;
   const wheelBindings = gestureBindings(props.wheel, defaultZoomWheelBindings);
   const keyboardBindings = gestureBindings(props.keyboard, defaultZoomKeyboardBindings);
   const pointerBindings = gestureBindings(props.pointer, defaultZoomPointerBindings);
@@ -223,24 +217,22 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
 
   const wheelSettings = useMemo(
     (): ZoomWheelGestureSettings => ({
-      axis,
       maxZoom,
       regions: dragRegions(axisInteractions),
       zoomFactor,
       panStep: wheelPanStep,
       bindings: wheelBindings,
     }),
-    [axis, maxZoom, axisInteractions, zoomFactor, wheelPanStep, wheelBindings],
+    [maxZoom, axisInteractions, zoomFactor, wheelPanStep, wheelBindings],
   );
   const pointerSettings = useMemo(
     (): ZoomPointerGestureSettings => ({
-      axis,
       maxZoom,
       regions: dragRegions(axisInteractions),
       zoomFactor,
       bindings: pointerBindings,
     }),
-    [axis, maxZoom, axisInteractions, zoomFactor, pointerBindings],
+    [maxZoom, axisInteractions, zoomFactor, pointerBindings],
   );
   const pointerConfig = useMemo(
     () => pointerGestureConfig(pointerSettings, pointerState, onSelect),
@@ -252,24 +244,22 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
   );
   const keyboard = useMemo(
     (): KeyboardGestureConfig => ({
-      axis,
       maxZoom,
       zoomFactor,
       panStep: keyboardPanStep,
       bindings: keyboardBindings,
     }),
-    [axis, maxZoom, zoomFactor, keyboardPanStep, keyboardBindings],
+    [maxZoom, zoomFactor, keyboardPanStep, keyboardBindings],
   );
   const touchSettings = useMemo(
     (): ZoomTouchGestureSettings => ({
-      axis,
       maxZoom,
       regions: dragRegions(axisInteractions),
       pinchThreshold,
       zoomFactor,
       bindings: touchBindings,
     }),
-    [axis, maxZoom, axisInteractions, pinchThreshold, touchBindings, zoomFactor],
+    [maxZoom, axisInteractions, pinchThreshold, touchBindings, zoomFactor],
   );
   const touchConfig = useMemo((): TouchGestureConfig => ({ ...touchSettings, onSelect }), [touchSettings, onSelect]);
 

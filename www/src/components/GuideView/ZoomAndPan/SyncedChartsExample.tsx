@@ -1,4 +1,4 @@
-import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis, ZoomAndPan } from 'recharts';
+import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis, ZoomAndPan, zoomBindingsX } from 'recharts';
 import { generateMockData, RechartsDevtools } from '@recharts/devtools';
 
 const data = generateMockData(60, 17);
@@ -6,7 +6,7 @@ const chartStyle = { width: '100%', maxWidth: 700, maxHeight: '35vh', aspectRati
 
 /*
  * Charts with the same syncId share their zoom viewport: zoom or pan either chart and the other one follows.
- * The viewport is shared as sent; each ZoomAndPan only decides which dimensions its own gestures change.
+ * The viewport is shared as sent; the bindings of each ZoomAndPan only decide what its own gestures change.
  */
 export default function SyncedChartsExample() {
   return (
@@ -17,7 +17,7 @@ export default function SyncedChartsExample() {
         <YAxis />
         <Tooltip />
         <Line type="monotone" dataKey="x" dot={false} isAnimationActive={false} />
-        <ZoomAndPan axis="x" />
+        <ZoomAndPan {...zoomBindingsX} />
         <RechartsDevtools />
       </LineChart>
       <LineChart style={chartStyle} responsive data={data} syncId="zoom-guide">
@@ -26,7 +26,7 @@ export default function SyncedChartsExample() {
         <YAxis />
         <Tooltip />
         <Line type="monotone" dataKey="y" dot={false} isAnimationActive={false} />
-        <ZoomAndPan axis="x" />
+        <ZoomAndPan {...zoomBindingsX} />
       </LineChart>
     </div>
   );

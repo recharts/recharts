@@ -13,7 +13,6 @@ export function pointerGestureConfig(
   onSelect?: (selection: ZoomViewport) => void,
 ): PointerGestureConfig {
   return {
-    axis: settings.axis,
     maxZoom: settings.maxZoom,
     regions: settings.regions,
     // A selection is a window of the plot, so it always starts there.
@@ -29,7 +28,6 @@ export function doubleClickGestureConfig(
   pointerState: PointerGestureState,
 ): DoubleClickGestureConfig {
   return {
-    axis: settings.axis,
     maxZoom: settings.maxZoom,
     zoomFactor: settings.zoomFactor,
     bindings: settings.bindings,

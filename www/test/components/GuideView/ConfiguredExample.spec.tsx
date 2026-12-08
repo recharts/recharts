@@ -3,7 +3,9 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import type { ZoomAndPanProps } from 'recharts';
-import ConfiguredExample from '../../../src/components/GuideView/ZoomAndPan/ConfiguredExample';
+import ConfiguredExample, {
+  type ConfiguredExampleProps,
+} from '../../../src/components/GuideView/ZoomAndPan/ConfiguredExample';
 import configuredExampleLevers from '../../../src/components/GuideView/ZoomAndPan/ConfiguredExampleLevers';
 import { Levers } from '../../../src/components/Shared/levers/Levers';
 
@@ -34,6 +36,9 @@ vi.mock('recharts', () => {
       gestureRendered(props);
       return null;
     },
+    zoomBindingsXY: { wheel: 'xy wheel', pointer: 'xy pointer', keyboard: 'xy keyboard', touch: 'xy touch' },
+    zoomBindingsX: { wheel: 'x wheel', pointer: 'x pointer', keyboard: 'x keyboard', touch: 'x touch' },
+    zoomBindingsY: { wheel: 'y wheel', pointer: 'y pointer', keyboard: 'y keyboard', touch: 'y touch' },
   };
 });
 
@@ -42,12 +47,12 @@ vi.mock('@recharts/devtools', () => ({
   RechartsDevtools: () => null,
 }));
 
-function LeversWithState({ initialState }: { initialState: ZoomAndPanProps }) {
+function LeversWithState({ initialState }: { initialState: ConfiguredExampleProps }) {
   const [state, setState] = useState(initialState);
   return (
     <>
       <Levers state={state} defaultState={initialState} onChange={setState} levers={configuredExampleLevers} />
-      <output data-testid="zoom-state">{JSON.stringify({ axis: state.axis, maxZoom: state.maxZoom })}</output>
+      <output data-testid="zoom-state">{JSON.stringify({ preset: state.preset, maxZoom: state.maxZoom })}</output>
     </>
   );
 }
@@ -58,11 +63,17 @@ afterEach(() => {
   gestureRendered.mockClear();
 });
 
-test('passes every prop to ZoomAndPan and none to the chart', () => {
-  render(<ConfiguredExample axis="y" maxZoom={8} wheel={wheelBindings} />);
+test('passes the options and the preset bindings of the gestures that are on to ZoomAndPan', () => {
+  render(<ConfiguredExample preset="y" maxZoom={8} wheel={wheelBindings} touch={false} />);
 
-  expect(gestureRendered.mock.lastCall?.[0]).toMatchObject({ axis: 'y', maxZoom: 8, wheel: { zoom: [] } });
-  expect(chartRendered.mock.lastCall?.[0]).not.toHaveProperty('axis');
+  expect(gestureRendered.mock.lastCall?.[0]).toMatchObject({
+    maxZoom: 8,
+    wheel: { zoom: [] },
+    pointer: 'y pointer',
+    keyboard: 'y keyboard',
+    touch: false,
+  });
+  expect(gestureRendered.mock.lastCall?.[0]).not.toHaveProperty('preset');
   expect(chartRendered.mock.lastCall?.[0]).not.toHaveProperty('maxZoom');
 });
 
@@ -83,8 +94,8 @@ test('updates the gesture switches, axis and maxZoom', () => {
   expect(screen.getByLabelText('pointer')).toBeChecked();
   expect(screen.getByLabelText('maxZoom')).toHaveValue('4');
   fireEvent.change(screen.getByLabelText('maxZoom'), { target: { value: '8' } });
-  fireEvent.change(screen.getByLabelText('axis'), { target: { value: 'x' } });
-  expect(screen.getByTestId('zoom-state')).toHaveTextContent('{"axis":"x","maxZoom":8}');
+  fireEvent.change(screen.getByLabelText('bindings preset'), { target: { value: 'x' } });
+  expect(screen.getByTestId('zoom-state')).toHaveTextContent('{"preset":"x","maxZoom":8}');
 });
 
 const emptyState = {};
@@ -92,7 +103,7 @@ const emptyState = {};
 test('uses the example defaults for omitted props', () => {
   render(<LeversWithState initialState={emptyState} />);
 
-  expect(screen.getByLabelText('axis')).toHaveValue('xy');
+  expect(screen.getByLabelText('bindings preset')).toHaveValue('xy');
   expect(screen.getByLabelText('wheel')).toBeChecked();
   expect(screen.getByLabelText('pointer')).toBeChecked();
   expect(screen.getByLabelText('maxZoom')).toHaveValue('25');

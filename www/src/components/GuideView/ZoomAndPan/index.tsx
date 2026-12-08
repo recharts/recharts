@@ -77,7 +77,7 @@ export function ZoomAndPanGuide() {
               <code>Shift</code> + wheel over the plot
             </td>
             <td>
-              Pans. A horizontal scroll pans x and a vertical one pans y; with one axis, either direction pans it.
+              Pans horizontally; with <code>Ctrl/Cmd</code> too, vertically.
             </td>
             <td>
               <code>wheel</code>, <code>wheelPanStep</code>
@@ -245,11 +245,12 @@ export function ZoomAndPanGuide() {
       <p>
         Wheel bindings have <code>zoom</code> and <code>pan</code> lists. Both accept <code>reverse</code> to reverse
         the direction. By default, a negative browser wheel delta zooms in; reversing a Ctrl + wheel binding also
-        reverses trackpad pinch, because browsers report them as the same input. Pan bindings follow the{' '}
-        <code>axis</code> prop of <code>&lt;ZoomAndPan /&gt;</code>: a horizontal delta pans x and a vertical one pans
-        y. When only one axis can pan, a binding with modifiers pans it by the larger delta, while a binding without
-        modifiers pans only by the matching delta, so the other direction still scrolls the page. On an axis band the
-        gesture acts only on that axis.
+        reverses trackpad pinch, because browsers report them as the same input. A pan binding with{' '}
+        <code>{`axis: 'xy'`}</code> pans x by the horizontal delta and y by the vertical one, as a trackpad reports
+        them. With <code>{`'x'`}</code> or <code>{`'y'`}</code> and modifiers, it pans that dimension by the larger
+        delta, whichever its direction, so a one-dimensional mouse wheel can pan either dimension: by default Shift +
+        wheel pans x and Ctrl or Cmd + Shift + wheel pans y. Without modifiers, it pans only by the matching delta, so a
+        scroll in the other direction still scrolls the page.
       </p>
       <p>
         Keyboard actions are <code>zoomIn</code>, <code>zoomOut</code>, <code>reset</code>, <code>panLeft</code>,{' '}
@@ -289,21 +290,36 @@ export function ZoomAndPanGuide() {
 
       <h2>Configuration</h2>
       <p>
-        Gestures are configured on <code>&lt;ZoomAndPan /&gt;</code>. Besides the gesture bindings:
+        Gestures are configured on <code>&lt;ZoomAndPan /&gt;</code>. Every binding has an optional <code>axis</code>,{' '}
+        <code>{`'x'`}</code>, <code>{`'y'`}</code> or <code>{`'xy'`}</code> (default): the dimensions of the viewport it
+        changes. Over an axis band a binding changes only that axis, and does nothing when its <code>axis</code> leaves
+        it out. The keyboard pan actions name their dimension, so they take no <code>axis</code>.
       </p>
-      <ul>
-        <li>
-          <code>axis</code>: which dimensions of the viewport the gestures change, <code>{`'x'`}</code>,{' '}
-          <code>{`'y'`}</code> or <code>{`'xy'`}</code> (default).
-        </li>
-        <li>
-          <code>maxZoom</code>: how far the gestures can zoom in, as a zoom factor. The default is <code>25</code>,
-          which shows a 25th of the data. A viewport already zoomed in further is not pulled back.
-        </li>
-      </ul>
+      <p>
+        To zoom and pan only one dimension, spread one of the exported presets. Each has the bindings of every gesture:{' '}
+        <code>zoomBindingsXY</code> is the defaults, and <code>zoomBindingsX</code> and <code>zoomBindingsY</code> are
+        the same bindings restricted to one dimension, without the pan bindings of the other. They are plain objects, so
+        spread a gesture of a preset to change some of its bindings:
+      </p>
+      <pre>{`import { ZoomAndPan, zoomBindingsX } from 'recharts';
+
+<ZoomAndPan {...zoomBindingsX} />
+
+// x only, and also pan with a plain horizontal scroll
+<ZoomAndPan
+  {...zoomBindingsX}
+  wheel={{
+    ...zoomBindingsX.wheel,
+    pan: [...zoomBindingsX.wheel.pan, { axis: 'x' }],
+  }}
+/>`}</pre>
+      <p>
+        <code>maxZoom</code> sets how far the gestures can zoom in, as a zoom factor. The default is <code>25</code>,
+        which shows a 25th of the data. A viewport already zoomed in further is not pulled back.
+      </p>
       <p>
         Use the Controls panel in the example to change these props without editing the code. Switch gestures on and
-        off, change the axis, and tune the zoom limit and speeds:
+        off, pick a preset, and tune the zoom limit and speeds:
       </p>
       <CodeEditorWithPreview
         Component={ConfiguredExample}

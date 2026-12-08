@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { act, render, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { Line, LineChart, XAxis, YAxis, ZoomAndPan } from '../../src';
+import { zoomBindingsX, Line, LineChart, XAxis, YAxis, ZoomAndPan } from '../../src';
 import type { ZoomAndPanProps } from '../../src';
 import { assertNotNull } from '../helper/assertNotNull';
 import { splitZoomProps, ZoomTestProps, ZoomViewportProbe } from '../helper/splitZoomProps';
@@ -33,7 +33,7 @@ function flushRaf(): void {
 describe('keyboard zoom gestures', () => {
   it('zooms in on "+"', async () => {
     const onViewportChange = vi.fn();
-    const { wrapper } = renderChart({ axis: 'x', onViewportChange });
+    const { wrapper } = renderChart({ ...zoomBindingsX, onViewportChange });
     fireEvent.keyDown(wrapper, { key: '+' });
     await waitFor(() => expect(onViewportChange).toHaveBeenCalled());
     const last = onViewportChange.mock.lastCall?.[0];
@@ -44,7 +44,7 @@ describe('keyboard zoom gestures', () => {
   it('resets on "0"', async () => {
     const onViewportChange = vi.fn();
     const { wrapper } = renderChart({
-      axis: 'x',
+      ...zoomBindingsX,
       initialViewport: { x: { start: 0.2, end: 0.6 } },
       onViewportChange,
     });
@@ -60,7 +60,7 @@ describe('keyboard zoom gestures', () => {
   it('leaves unmodified arrow keys to accessibility navigation', async () => {
     const onViewportChange = vi.fn();
     const { wrapper } = renderChart({
-      axis: 'x',
+      ...zoomBindingsX,
       initialViewport: { x: { start: 0.3, end: 0.6 } },
       onViewportChange,
     });
@@ -79,7 +79,7 @@ describe('keyboard zoom gestures', () => {
   it('pans by keyboardPanStep of the visible window with Shift+arrow', async () => {
     const onViewportChange = vi.fn();
     const { wrapper } = renderChart({
-      axis: 'x',
+      ...zoomBindingsX,
       initialViewport: { x: { start: 0.3, end: 0.6 } },
       keyboardPanStep: 0.2,
       onViewportChange,
@@ -96,7 +96,7 @@ describe('keyboard zoom gestures', () => {
 
   it('does nothing when keyboard is disabled', async () => {
     const onViewportChange = vi.fn();
-    const { wrapper } = renderChart({ axis: 'x', keyboard: false, onViewportChange });
+    const { wrapper } = renderChart({ ...zoomBindingsX, keyboard: false, onViewportChange });
     fireEvent.keyDown(wrapper, { key: '+' });
     flushRaf();
     expect(onViewportChange).not.toHaveBeenCalled();
@@ -104,7 +104,7 @@ describe('keyboard zoom gestures', () => {
 
   it('preserves browser zoom shortcuts', async () => {
     const onViewportChange = vi.fn();
-    const { wrapper } = renderChart({ axis: 'x', onViewportChange });
+    const { wrapper } = renderChart({ ...zoomBindingsX, onViewportChange });
     fireEvent.keyDown(wrapper, { key: '+', ctrlKey: true });
     fireEvent.keyDown(wrapper, { key: '-', metaKey: true });
     fireEvent.keyDown(wrapper, { key: '0', ctrlKey: true });
@@ -123,7 +123,7 @@ describe('keyboard zoom gestures', () => {
         <foreignObject>
           <input aria-label="zoom test input" />
         </foreignObject>
-        <ZoomAndPan axis="x" />
+        <ZoomAndPan {...zoomBindingsX} />
       </LineChart>,
     );
     const input = utils.getByLabelText('zoom test input');

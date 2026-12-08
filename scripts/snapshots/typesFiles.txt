@@ -69,6 +69,7 @@
   "types/chart/zoom/touchGesture.d.ts",
   "types/chart/zoom/useZoomApi.d.ts",
   "types/chart/zoom/wheelGesture.d.ts",
+  "types/chart/zoom/zoomBindingPresets.d.ts",
   "types/chart/zoom/zoomGestureConfigs.d.ts",
   "types/chart/zoom/zoomGestureMatcher.d.ts",
   "types/chart/zoom/zoomGestureSettings.d.ts",

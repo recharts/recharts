@@ -1,9 +1,10 @@
-import { ZoomAxis } from '../../state/zoomSlice';
 import {
+  bindingAxis,
   chooseZoomBinding,
   createZoomConflictWarner,
   isInteractiveZoomTarget,
   matchesZoomModifiers,
+  sameBindingAxis,
   ZoomBindingMatch,
   ZoomGestureInstaller,
 } from './ZoomGestureApi';
@@ -17,8 +18,6 @@ import {
 } from './pointerGesture';
 
 export type DoubleClickGestureConfig = {
-  /** Which dimensions clicks may change. */
-  axis: ZoomAxis;
   /** Deepest zoom-in, as a zoom factor: `25` shows a 25th of the axis. */
   maxZoom: number;
   zoomFactor: number;
@@ -76,7 +75,7 @@ export function doubleClickGestureStep(
   geometry: Pick<ZoomGestureGeometry, 'pointerRegion' | 'plotFractions'>,
 ): ZoomGestureStep {
   const step = emptyZoomGestureStep();
-  const { axis, zoomFactor, pointerState, bindings } = config;
+  const { zoomFactor, pointerState, bindings } = config;
   if ((event.type !== 'click' && event.type !== 'dblclick') || event.button !== 0 || pointerState?.dragged) {
     return step;
   }
@@ -103,7 +102,7 @@ export function doubleClickGestureStep(
       }
     });
   });
-  const selected = chooseZoomBinding(candidates, () => true);
+  const selected = chooseZoomBinding(candidates, sameBindingAxis);
   if (selected === 'conflict') {
     step.effects.push({ type: 'conflict', input: `pointer ${event.type}` });
     return step;
@@ -111,6 +110,7 @@ export function doubleClickGestureStep(
   if (selected == null) {
     return step;
   }
+  const axis = bindingAxis(selected.binding);
   if (selected.action === 'reset') {
     step.matches.push('pointer.reset');
     step.effects.push({ type: 'reset', axis });

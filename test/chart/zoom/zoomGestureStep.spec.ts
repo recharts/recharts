@@ -14,6 +14,7 @@ import {
   wheelEvent,
   pointerBindings,
 } from './zoomGestureTestHelpers';
+import { zoomBindingsX } from '../../../src/chart/zoom/zoomBindingPresets';
 
 function expectChartUntouched(api: MockZoomApi) {
   expect(api.zoomBy).not.toHaveBeenCalled();
@@ -40,7 +41,7 @@ describe('zoom gesture steps', () => {
 
     const step = keyboardGestureStep(
       event,
-      { axis: 'x', maxZoom: 25, zoomFactor: 2, panStep: 0.1, bindings: defaultZoomKeyboardBindings },
+      { maxZoom: 25, zoomFactor: 2, panStep: 0.1, bindings: zoomBindingsX.keyboard },
       api,
     );
 
@@ -57,12 +58,10 @@ describe('zoom gesture steps', () => {
     Object.defineProperty(event, 'target', { value: api.element });
     const bindings = { ...defaultZoomKeyboardBindings, zoomIn: [{ key: 'z' }], zoomOut: [{ key: 'z' }] };
 
-    expect(keyboardGestureStep(event, { axis: 'xy', maxZoom: 25, zoomFactor: 2, panStep: 0.1, bindings }, api)).toEqual(
-      {
-        matches: [],
-        effects: [{ type: 'conflict', input: 'keyboard z' }],
-      },
-    );
+    expect(keyboardGestureStep(event, { maxZoom: 25, zoomFactor: 2, panStep: 0.1, bindings }, api)).toEqual({
+      matches: [],
+      effects: [{ type: 'conflict', input: 'keyboard z' }],
+    });
   });
 
   it('wheel: matches Ctrl + wheel as a zoom around the pointer', () => {
@@ -70,7 +69,7 @@ describe('zoom gesture steps', () => {
 
     const step = wheelGestureStep(
       event,
-      { axis: 'xy', maxZoom: 25, regions: ['plot'], zoomFactor: 2, panStep: 0.01, bindings: defaultZoomWheelBindings },
+      { maxZoom: 25, regions: ['plot'], zoomFactor: 2, panStep: 0.01, bindings: defaultZoomWheelBindings },
       api,
     );
 
@@ -86,7 +85,7 @@ describe('zoom gesture steps', () => {
   it('wheel: leaves a plain wheel to the page', () => {
     const step = wheelGestureStep(
       wheelEvent({ deltaY: -100 }),
-      { axis: 'xy', maxZoom: 25, regions: ['plot'], zoomFactor: 2, panStep: 0.01, bindings: defaultZoomWheelBindings },
+      { maxZoom: 25, regions: ['plot'], zoomFactor: 2, panStep: 0.01, bindings: defaultZoomWheelBindings },
       api,
     );
 
@@ -95,7 +94,7 @@ describe('zoom gesture steps', () => {
 
   it('pointer: follows a drag from press to release through its own state', () => {
     const state = createPointerGestureMachine();
-    const config = { axis: 'xy', maxZoom: 25, regions: ['plot'], bindings: pointerBindings() } as const;
+    const config = { maxZoom: 25, regions: ['plot'], bindings: pointerBindings() } as const;
 
     expect(state.step(pointerEvent('pointerdown', { clientX: 10, clientY: 10 }), config, api)).toEqual({
       matches: ['pointer.pan'],
@@ -119,7 +118,7 @@ describe('zoom gesture steps', () => {
 
   it('double-click: matches the default reset binding', () => {
     const event = new MouseEvent('dblclick', { clientX: 10, clientY: 10 });
-    const config = { axis: 'xy', maxZoom: 25, zoomFactor: 2, bindings: pointerBindings() } as const;
+    const config = { maxZoom: 25, zoomFactor: 2, bindings: pointerBindings() } as const;
 
     expect(doubleClickGestureStep(event, config, api)).toEqual({
       matches: ['pointer.reset'],
@@ -133,7 +132,6 @@ describe('zoom gesture steps', () => {
 
   describe('touch', () => {
     const config = {
-      axis: 'xy',
       maxZoom: 25,
       regions: ['plot', 'xAxis', 'yAxis'],
       pinchThreshold: 0,

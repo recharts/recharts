@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis, ZoomAndPan, useZoom } from 'recharts';
+import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis, ZoomAndPan, useZoom, zoomBindingsX } from 'recharts';
 import type { ZoomViewport } from 'recharts';
 import { generateMockData, RechartsDevtools } from '@recharts/devtools';
 
@@ -77,7 +77,7 @@ export default function ViewportStateExample() {
         <YAxis />
         <Tooltip />
         <Line type="monotone" dataKey="x" dot={false} isAnimationActive={false} />
-        <ZoomAndPan axis="x" />
+        <ZoomAndPan {...zoomBindingsX} />
         <ZoomStateBridge viewport={viewport} onViewportChange={setViewport} />
         <RechartsDevtools />
       </LineChart>

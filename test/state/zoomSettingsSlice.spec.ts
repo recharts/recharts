@@ -18,7 +18,6 @@ describe('zoomSettingsSlice', () => {
 
   describe('setZoomGestureSettings', () => {
     const keyboard = {
-      axis: 'xy',
       maxZoom: 25,
       zoomFactor: 1.15,
       panStep: 0.1,
@@ -26,7 +25,6 @@ describe('zoomSettingsSlice', () => {
       bindings: defaultZoomKeyboardBindings,
     } as const;
     const otherKeyboard = {
-      axis: 'x',
       maxZoom: 25,
       zoomFactor: 2,
       panStep: 0.2,

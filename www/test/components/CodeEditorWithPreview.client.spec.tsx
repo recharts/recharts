@@ -4,11 +4,13 @@ import { userEvent } from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { EditorView } from '@codemirror/view';
 import { MemoryRouter } from 'react-router';
-import type { ZoomAndPanProps } from 'recharts';
 
 import { CodeEditorWithPreview } from '../../src/components/CodeEditorWithPreview';
 import { ColorModeProvider } from '../../src/components/color-mode';
-import { configuredExampleDefaultState } from '../../src/components/GuideView/ZoomAndPan/ConfiguredExample';
+import {
+  configuredExampleDefaultState,
+  type ConfiguredExampleProps,
+} from '../../src/components/GuideView/ZoomAndPan/ConfiguredExample';
 import configuredExampleLevers, {
   migrateConfiguredExampleState,
 } from '../../src/components/GuideView/ZoomAndPan/ConfiguredExampleLevers';
@@ -106,7 +108,7 @@ test('shows the hook inspector copy button, which does not copy the source code'
   expect(await navigator.clipboard.readText()).toBe('');
 });
 
-function ZoomStatePreview(props: ZoomAndPanProps) {
+function ZoomStatePreview(props: ConfiguredExampleProps) {
   return <output data-testid="zoom-preview">{JSON.stringify(props)}</output>;
 }
 
@@ -138,25 +140,25 @@ test('restores legacy chart zoom props as ZoomAndPan props and saves subsequent 
   const { unmount } = renderZoomControls();
 
   expect(screen.getByLabelText('maxZoom')).toHaveValue('8');
-  expect(screen.getByLabelText('axis')).toHaveValue('x');
+  expect(screen.getByLabelText('bindings preset')).toHaveValue('x');
   expect(screen.getByLabelText('wheel')).not.toBeChecked();
   expect(JSON.parse(screen.getByTestId('zoom-preview').textContent ?? 'null')).toEqual({
     wheel: false,
-    axis: 'x',
+    preset: 'x',
     maxZoom: 8,
   });
 
   fireEvent.change(screen.getByLabelText('maxZoom'), { target: { value: '4' } });
   expect(JSON.parse(sessionStorage.getItem(zoomControlsStorageKey) ?? 'null')).toEqual({
     wheel: false,
-    axis: 'x',
+    preset: 'x',
     maxZoom: 4,
   });
 
   unmount();
   renderZoomControls();
   expect(screen.getByLabelText('maxZoom')).toHaveValue('4');
-  expect(screen.getByLabelText('axis')).toHaveValue('x');
+  expect(screen.getByLabelText('bindings preset')).toHaveValue('x');
 });
 
 test('restores the legacy panStep control as keyboardPanStep', () => {
@@ -175,7 +177,8 @@ test.each([
   [{ minZoom: 3, maxZoom: 8 }, { maxZoom: 8 }],
   [{ maxZoom: 8, zoomLimits: { minZoom: 4, maxZoom: 9 } }, { maxZoom: 9 }],
   [{ zoomLimits: { minZoom: 4 } }, {}],
-  [{ zoomAxis: 'x', axis: 'y' }, { axis: 'y' }],
+  [{ zoomAxis: 'x', axis: 'y' }, { preset: 'y' }],
+  [{ axis: 'x', preset: 'y' }, { preset: 'y' }],
 ])('restores legacy state %j as %j', (saved, expected) => {
   sessionStorage.setItem(zoomControlsStorageKey, JSON.stringify(saved));
   renderZoomControls();

@@ -29,7 +29,6 @@ describe('zoom selectors', () => {
   it('selectAriaKeyShortcuts returns the shortcuts of the installed keyboard gesture', () => {
     const store = createRechartsStore();
     const keyboard = {
-      axis: 'x',
       maxZoom: 25,
       zoomFactor: 1.15,
       panStep: 0.1,
@@ -47,7 +46,6 @@ describe('zoom selectors', () => {
   it('selectAriaKeyShortcuts keeps the shortcuts while another keyboard gesture is installed', () => {
     const store = createRechartsStore();
     const keyboard = {
-      axis: 'x',
       maxZoom: 25,
       zoomFactor: 1.15,
       panStep: 0.1,
@@ -70,7 +68,6 @@ describe('zoom selectors', () => {
   it('selectZoomGestureSettings returns the registered gesture settings', () => {
     const store = createRechartsStore();
     const wheel = {
-      axis: 'xy',
       maxZoom: 25,
       regions: ['plot'],
       zoomFactor: 2,
@@ -93,7 +90,6 @@ describe('zoom selectors', () => {
   it('selectZoomGestureSettings merges the registrations of every component, the latest winning', () => {
     const store = createRechartsStore();
     const wheel = {
-      axis: 'xy',
       maxZoom: 25,
       regions: ['plot'],
       zoomFactor: 2,
@@ -101,7 +97,6 @@ describe('zoom selectors', () => {
       bindings: defaultZoomWheelBindings,
     } as const;
     const otherWheel = {
-      axis: 'x',
       maxZoom: 25,
       regions: ['plot'],
       zoomFactor: 3,
@@ -109,7 +104,6 @@ describe('zoom selectors', () => {
       bindings: defaultZoomWheelBindings,
     } as const;
     const keyboard = {
-      axis: 'xy',
       maxZoom: 25,
       zoomFactor: 1.15,
       panStep: 0.1,

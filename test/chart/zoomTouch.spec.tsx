@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { act, render, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
+import { zoomBindingsX, Line, LineChart, XAxis, YAxis, ZoomAndPan } from '../../src';
 import { defaultZoomTouchBindings } from '../../src/chart/zoom/touchGesture';
-import { Line, LineChart, XAxis, YAxis, ZoomAndPan } from '../../src';
 import type { ZoomAndPanProps } from '../../src';
 import { assertNotNull } from '../helper/assertNotNull';
 import { splitZoomProps, ZoomTestProps } from '../helper/splitZoomProps';
@@ -51,7 +51,7 @@ describe('touch zoom gestures', () => {
     });
 
     try {
-      const { container, wrapper } = renderChart({ axis: 'xy', touch: false });
+      const { container, wrapper } = renderChart({ touch: false });
       expect(container.querySelector('[data-recharts-zoom-axis-target]')).toBeNull();
       expect(
         fireEvent.touchStart(wrapper, {
@@ -67,7 +67,6 @@ describe('touch zoom gestures', () => {
   it('leaves touch axis pan and pinch disabled when axisInteractions is false', async () => {
     const onViewportChange = vi.fn();
     const { wrapper } = renderChart({
-      axis: 'xy',
       axisInteractions: false,
       initialViewport: { x: { start: 0.2, end: 0.6 } },
       onViewportChange,
@@ -112,7 +111,7 @@ describe('touch zoom gestures', () => {
 
   it('double-tap then drag up zooms in (Google-Maps gesture)', async () => {
     const onViewportChange = vi.fn();
-    const { wrapper } = renderChart({ axis: 'xy', onViewportChange });
+    const { wrapper } = renderChart({ onViewportChange });
     // First tap.
     fireEvent.touchStart(wrapper, { touches: [{ clientX: 150, clientY: 150 }] });
     fireEvent.touchEnd(wrapper, { touches: [] });
@@ -128,7 +127,6 @@ describe('touch zoom gestures', () => {
   it('double-tap then drag selects a region and zooms into it', async () => {
     const onViewportChange = vi.fn();
     const { wrapper } = renderChart({
-      axis: 'xy',
       touch: { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'select' }] },
       onViewportChange,
     });
@@ -149,7 +147,6 @@ describe('touch zoom gestures', () => {
     const onViewportChange = vi.fn();
     const onSelect = vi.fn();
     const { wrapper } = renderChart({
-      axis: 'xy',
       touch: { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'select' }] },
       onSelect,
       onViewportChange,
@@ -171,7 +168,7 @@ describe('touch zoom gestures', () => {
   it('double-tap resets', async () => {
     const onViewportChange = vi.fn();
     const { wrapper } = renderChart({
-      axis: 'x',
+      ...zoomBindingsX,
       initialViewport: { x: { start: 0.2, end: 0.6 } },
       onViewportChange,
     });
@@ -192,7 +189,7 @@ describe('touch zoom gestures', () => {
   it('does not combine spatially distant taps', async () => {
     const onViewportChange = vi.fn();
     const { wrapper } = renderChart({
-      axis: 'x',
+      ...zoomBindingsX,
       initialViewport: { x: { start: 0.2, end: 0.6 } },
       onViewportChange,
     });
@@ -209,8 +206,8 @@ describe('touch zoom gestures', () => {
   it('does not register a panning touch as the first tap', async () => {
     const onViewportChange = vi.fn();
     const { wrapper } = renderChart({
-      axis: 'x',
-      touch: { ...defaultZoomTouchBindings, oneFingerDrag: [{ action: 'pan' }] },
+      ...zoomBindingsX,
+      touch: { ...zoomBindingsX.touch, oneFingerDrag: [{ action: 'pan' }] },
       initialViewport: { x: { start: 0.2, end: 0.6 } },
       onViewportChange,
     });
@@ -232,7 +229,7 @@ describe('touch zoom gestures', () => {
   it('invalidates a tap candidate on axis, pinch, and touchcancel sequences', async () => {
     const onViewportChange = vi.fn();
     const { wrapper } = renderChart({
-      axis: 'x',
+      ...zoomBindingsX,
       initialViewport: { x: { start: 0.2, end: 0.6 } },
       onViewportChange,
     });
@@ -268,7 +265,7 @@ describe('touch zoom gestures', () => {
   it('leaves outside touches to the page and keeps them out of double-tap and pinch state', async () => {
     const onViewportChange = vi.fn();
     const { wrapper } = renderChart({
-      axis: 'x',
+      ...zoomBindingsX,
       initialViewport: { x: { start: 0.2, end: 0.6 } },
       onViewportChange,
     });
@@ -304,7 +301,7 @@ describe('touch zoom gestures', () => {
 
   it('pinches only x over the x-axis band', async () => {
     const onViewportChange = vi.fn();
-    const { wrapper } = renderChart({ axis: 'xy', onViewportChange });
+    const { wrapper } = renderChart({ onViewportChange });
 
     // Two fingers inside the 30px x-axis band, below the plot.
     fireEvent.touchStart(wrapper, {
@@ -333,7 +330,7 @@ describe('touch zoom gestures', () => {
   it('does not reset when a pending double-tap is cancelled', async () => {
     const onViewportChange = vi.fn();
     const { wrapper } = renderChart({
-      axis: 'x',
+      ...zoomBindingsX,
       initialViewport: { x: { start: 0.2, end: 0.6 } },
       onViewportChange,
     });
@@ -354,7 +351,6 @@ describe('touch zoom gestures', () => {
     const onViewportChange = vi.fn();
     const onSelect = vi.fn();
     const { wrapper } = renderChart({
-      axis: 'xy',
       touch: { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'select' }] },
       onSelect,
       onViewportChange,
@@ -373,7 +369,7 @@ describe('touch zoom gestures', () => {
 
   it('does nothing when touch is disabled', async () => {
     const onViewportChange = vi.fn();
-    const { wrapper } = renderChart({ axis: 'xy', touch: false, onViewportChange });
+    const { wrapper } = renderChart({ touch: false, onViewportChange });
     fireEvent.touchStart(wrapper, {
       touches: [
         { clientX: 150, clientY: 150 },

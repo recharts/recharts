@@ -43,10 +43,9 @@ function Probe({ captured }: { captured: Captured }): null {
 
 function WheelGesture({ axis }: { axis: ZoomAxis }): null {
   const config: WheelGestureConfig = {
-    axis,
     maxZoom: 25,
     regions: ['plot'],
-    bindings: { ...defaultZoomWheelBindings, zoom: [{}] },
+    bindings: { ...defaultZoomWheelBindings, zoom: [{ axis }] },
     zoomFactor: 2,
     panStep: 0.001,
   };

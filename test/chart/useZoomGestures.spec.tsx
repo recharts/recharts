@@ -1,11 +1,22 @@
 import * as React from 'react';
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
+import {
+  zoomBindingsX,
+  zoomBindingsY,
+  Line,
+  LineChart,
+  PieChart,
+  Pie,
+  XAxis,
+  YAxis,
+  ZoomAndPan,
+  useZoomGestures,
+} from '../../src';
 import { defaultZoomWheelBindings } from '../../src/chart/zoom/wheelGesture';
 import { defaultZoomPointerBindings } from '../../src/chart/zoom/pointerGesture';
 import { defaultZoomKeyboardBindings } from '../../src/chart/zoom/keyboardGesture';
 import { defaultZoomTouchBindings } from '../../src/chart/zoom/touchGesture';
-import { Line, LineChart, PieChart, Pie, XAxis, YAxis, ZoomAndPan, useZoomGestures } from '../../src';
 import type { ZoomAndPanProps, ZoomGestureSettings } from '../../src';
 
 const data = Array.from({ length: 20 }, (_, i) => ({ name: `#${i}`, uv: 1000 + i * 50 }));
@@ -47,10 +58,9 @@ describe('useZoomGestures', () => {
     render(chart({ wheel, zoomFactor: 2, axisInteractions: false, maxZoom: 10 }));
 
     expect(gestures).toEqual({
-      wheel: { axis: 'xy', maxZoom: 10, regions: ['plot'], zoomFactor: 2, panStep: 0.0015, bindings: wheel },
-      pointer: { axis: 'xy', maxZoom: 10, regions: ['plot'], zoomFactor: 2, bindings: defaultZoomPointerBindings },
+      wheel: { maxZoom: 10, regions: ['plot'], zoomFactor: 2, panStep: 0.0015, bindings: wheel },
+      pointer: { maxZoom: 10, regions: ['plot'], zoomFactor: 2, bindings: defaultZoomPointerBindings },
       keyboard: {
-        axis: 'xy',
         maxZoom: 10,
         zoomFactor: 2,
         panStep: 0.1,
@@ -58,7 +68,6 @@ describe('useZoomGestures', () => {
         ariaKeyShortcuts: 'Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown',
       },
       touch: {
-        axis: 'xy',
         maxZoom: 10,
         regions: ['plot'],
         pinchThreshold: 12,
@@ -81,17 +90,18 @@ describe('useZoomGestures', () => {
     expect(gestures).toEqual(noGestures);
   });
 
-  it('reports the axis of each gesture, which differs between gestures of different ZoomAndPan', () => {
+  it('reports the bindings of each gesture, with their axes, from different ZoomAndPan', () => {
     render(
       <LineChart width={400} height={300} data={data}>
         <Line dataKey="uv" isAnimationActive={false} />
-        <ZoomAndPan axis="x" keyboard={false} />
-        <ZoomAndPan axis="y" wheel={false} pointer={false} touch={false} />
+        <ZoomAndPan {...zoomBindingsX} keyboard={false} />
+        <ZoomAndPan {...zoomBindingsY} wheel={false} pointer={false} touch={false} />
         <Capture />
       </LineChart>,
     );
-    expect(gestures?.wheel?.axis).toBe('x');
-    expect(gestures?.keyboard?.axis).toBe('y');
+    expect(gestures?.wheel?.bindings).toBe(zoomBindingsX.wheel);
+    expect(gestures?.keyboard?.bindings).toBe(zoomBindingsY.keyboard);
+    expect(gestures?.keyboard?.ariaKeyShortcuts).toBe('Plus = - _ 0 Shift+ArrowUp Shift+ArrowDown');
   });
 
   it('settles when the component that reads it also renders ZoomAndPan with new binding objects', () => {

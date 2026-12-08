@@ -13,10 +13,9 @@ import { pointerEvent, pointerBindings } from './zoomGestureTestHelpers';
 const data = Array.from({ length: 10 }, (_, i) => ({ name: `#${i}`, value: i * 10 }));
 
 const pan: PointerGestureConfig = {
-  axis: 'x',
   maxZoom: 25,
   regions: ['plot'],
-  bindings: pointerBindings({ select: [], reset: [] }),
+  bindings: pointerBindings({ pan: [{ kind: 'drag', axis: 'x' }], select: [], reset: [] }),
 };
 
 function PointerGesture({ onState }: { onState: (read: () => RechartsRootState | undefined) => void }): null {

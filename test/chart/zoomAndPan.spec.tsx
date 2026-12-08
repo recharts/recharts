@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { act, render, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
+import { zoomBindingsX, defaultZoomWheelBindings, Line, LineChart, XAxis, YAxis, ZoomAndPan } from '../../src';
 import { defaultZoomTouchBindings } from '../../src/chart/zoom/touchGesture';
-import { defaultZoomWheelBindings, Line, LineChart, XAxis, YAxis, ZoomAndPan } from '../../src';
 import type { ZoomAndPanProps } from '../../src';
 import { assertNotNull } from '../helper/assertNotNull';
 import { splitZoomProps, ZoomTestProps } from '../helper/splitZoomProps';
@@ -44,7 +44,7 @@ describe('<ZoomAndPan />', () => {
 
   it('honours the axis prop (x only)', async () => {
     const onViewportChange = vi.fn();
-    const { wrapper } = renderChart({ axis: 'x', onViewportChange });
+    const { wrapper } = renderChart({ ...zoomBindingsX, onViewportChange });
     fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 150, ctrlKey: true });
     await waitFor(() => expect(onViewportChange).toHaveBeenCalled());
     const last = onViewportChange.mock.lastCall?.[0];

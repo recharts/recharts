@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LineChart, Pie, PieChart, useZoom, ZoomAndPan } from '../../src';
+import { zoomBindingsX, LineChart, Pie, PieChart, useZoom, ZoomAndPan } from '../../src';
 import type { UseZoomResult, ZoomViewport } from '../../src';
 import { useAppDispatch } from '../../src/state/hooks';
 import { setZoom } from '../../src/state/zoomSlice';
@@ -241,7 +241,7 @@ describe('zoom synchronisation', () => {
     render(
       <>
         <SyncedChart name="source" syncId="limited-viewport" />
-        <SyncedChart name="target" syncId="limited-viewport" zoom={{ axis: 'x', maxZoom: 4 }} />
+        <SyncedChart name="target" syncId="limited-viewport" zoom={{ ...zoomBindingsX, maxZoom: 4 }} />
       </>,
     );
     const viewport = {

@@ -12,7 +12,6 @@ import type {
 
 const wheel: ZoomWheelGestureSettings = {
   bindings: defaultZoomWheelBindings,
-  axis: 'xy',
   maxZoom: 25,
   regions: ['plot'],
   zoomFactor: 1.15,
@@ -20,7 +19,6 @@ const wheel: ZoomWheelGestureSettings = {
 };
 const keyboard: ZoomKeyboardGestureSettings = {
   bindings: defaultZoomKeyboardBindings,
-  axis: 'xy',
   maxZoom: 25,
   zoomFactor: 1.15,
   panStep: 0.1,
@@ -28,7 +26,6 @@ const keyboard: ZoomKeyboardGestureSettings = {
 };
 const touch: ZoomTouchGestureSettings = {
   bindings: defaultZoomTouchBindings,
-  axis: 'xy',
   maxZoom: 25,
   regions: ['plot'],
   pinchThreshold: 12,
