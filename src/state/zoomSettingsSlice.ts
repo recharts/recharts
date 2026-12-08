@@ -37,14 +37,6 @@ export type ZoomSettingsState = {
   /** Which dimensions of the viewport may change. */
   axis: ZoomAxis;
   /**
-   * The `aria-keyshortcuts` value describing the shortcuts of the installed keyboard zoom
-   * gesture (see `getKeyboardGestureKeyShortcuts`), or `null` when that gesture is not installed.
-   * The chart surface renders the attribute from this, and omits it while it is `null`. It is
-   * stored rather than derived from `gestures.keyboard`, so charts without zoom do not bundle the
-   * keyboard binding logic.
-   */
-  keyboardShortcuts: string | null;
-  /**
    * The settings of the installed zoom gestures, registered by the gestures themselves and keyed by
    * the id of the registering component, in the order they were registered. Read them merged, with
    * `selectZoomGestureSettings`.
@@ -56,7 +48,6 @@ export type ZoomSettingsState = {
 const initialState: ZoomSettingsState = {
   limits: DEFAULT_ZOOM_LIMITS,
   axis: 'xy',
-  keyboardShortcuts: null,
   gestures: {},
   controlledViewport: null,
 };
@@ -74,13 +65,6 @@ const zoomSettingsSlice = createSlice({
     },
     setZoomAxis(state: ZoomSettingsState, action: PayloadAction<ZoomAxis>) {
       state.axis = action.payload;
-    },
-    setKeyboardShortcuts(state: ZoomSettingsState, action: PayloadAction<string | null>) {
-      const next = action.payload;
-      if (state.keyboardShortcuts === next) {
-        return;
-      }
-      state.keyboardShortcuts = next;
     },
     setZoomGestureSettings(state: ZoomSettingsState, action: PayloadAction<ZoomGestureRegistration>) {
       const next = action.payload;
@@ -112,7 +96,6 @@ const zoomSettingsSlice = createSlice({
 export const {
   setZoomAxis,
   setZoomLimits,
-  setKeyboardShortcuts,
   setControlledZoomViewport,
   removeZoomGestureSettings,
   setZoomGestureSettings: setAnyZoomGestureSettings,

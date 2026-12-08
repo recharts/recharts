@@ -1,7 +1,4 @@
-import { useEffect, useMemo } from 'react';
-import { useAppDispatch } from '../../state/hooks';
-import { useIsPanorama } from '../../context/PanoramaContext';
-import { setKeyboardShortcuts } from '../../state/zoomSettingsSlice';
+import { useMemo } from 'react';
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
 import {
   axisIncludes,
@@ -17,6 +14,7 @@ import {
   ZoomModifierBinding,
 } from './ZoomGestureApi';
 import { useZoomGesture, useZoomGestureRegistration } from './useZoomApi';
+import type { ZoomKeyboardGestureSettings } from './zoomGestureSettings';
 import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
 
 /**
@@ -82,7 +80,7 @@ export const defaultZoomKeyboardBindings = {
 export type KeyboardGestureConfig = {
   /**
    * Which dimensions the keys may change. It also decides which pan keys the chart surface
-   * advertises with `aria-keyshortcuts` (see {@link getKeyboardGestureKeyShortcuts}).
+   * advertises with `aria-keyshortcuts` (see {@link getKeyboardGestureAriaKeyShortcuts}).
    */
   axis: ZoomAxis;
   /** Zoom factor per key press; `1.15` zooms in by 15%. Must be greater than 1. */
@@ -160,7 +158,7 @@ function ariaShortcut(binding: ZoomKeyBinding): string | null {
  * The representable, effective keyboard shortcuts for the configured axis. Bindings whose physical
  * key is unknown and bindings in conflict are omitted rather than advertised inaccurately.
  */
-export function getKeyboardGestureKeyShortcuts(axis: ZoomAxis, bindings?: ZoomKeyboardBindings): string {
+export function getKeyboardGestureAriaKeyShortcuts(axis: ZoomAxis, bindings?: ZoomKeyboardBindings): string {
   const candidates = keyboardCandidates(axis, bindings);
   const shortcuts = new Set<string>();
   candidates.forEach(candidate => {
@@ -260,9 +258,13 @@ export const installKeyboardGesture: ZoomGestureInstaller<KeyboardGestureConfig>
 
 /**
  * Installs the keyboard gesture for as long as the calling component is mounted, and registers
- * its settings and its shortcuts (see {@link getKeyboardGestureKeyShortcuts}) so the chart surface
- * can advertise them with `aria-keyshortcuts`. The registration is removed again when the gesture
- * unmounts, so the attribute disappears with it. Inert on the Brush panorama, like the gesture itself.
+ * its settings, including its shortcuts (see {@link getKeyboardGestureAriaKeyShortcuts}), so the chart
+ * surface can advertise them with `aria-keyshortcuts`. The registration is removed again when the
+ * gesture unmounts, so the attribute disappears with it. Inert on the Brush panorama, like the
+ * gesture itself.
+ *
+ * The shortcuts are computed here rather than in the chart surface, so charts without zoom do not
+ * bundle the keyboard binding logic.
  *
  * This is the install site consumers should use instead of calling
  * `useZoomGesture(installKeyboardGesture, config)` directly: the bare installer attaches the
@@ -270,23 +272,13 @@ export const installKeyboardGesture: ZoomGestureInstaller<KeyboardGestureConfig>
  */
 export function useKeyboardGesture(config: KeyboardGestureConfig): SelectionRect | null {
   const selection = useZoomGesture(installKeyboardGesture, config);
-  useZoomGestureRegistration('keyboard', config);
-  const dispatch = useAppDispatch();
-  const isPanorama = useIsPanorama();
-  const keyShortcuts = useMemo(
-    () => getKeyboardGestureKeyShortcuts(config.axis, config.bindings),
-    [config.axis, config.bindings],
+  const settings = useMemo(
+    (): ZoomKeyboardGestureSettings => ({
+      ...config,
+      ariaKeyShortcuts: getKeyboardGestureAriaKeyShortcuts(config.axis, config.bindings),
+    }),
+    [config],
   );
-
-  useEffect(() => {
-    if (isPanorama) {
-      return undefined;
-    }
-    dispatch(setKeyboardShortcuts(keyShortcuts));
-    return () => {
-      dispatch(setKeyboardShortcuts(null));
-    };
-  }, [dispatch, isPanorama, keyShortcuts]);
-
+  useZoomGestureRegistration('keyboard', settings);
   return selection;
 }

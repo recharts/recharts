@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   removeZoomGestureSettings,
   setControlledZoomViewport,
-  setKeyboardShortcuts,
   setZoomGestureSettings,
   setZoomAxis,
   setZoomLimits,
@@ -14,7 +13,6 @@ import { ZoomAxis } from '../../src/state/zoomSlice';
 const initialState: ZoomSettingsState = {
   limits: { minZoom: 1, maxZoom: 25 },
   axis: 'xy',
-  keyboardShortcuts: null,
   gestures: {},
   controlledViewport: null,
 };
@@ -58,30 +56,9 @@ describe('zoomSettingsSlice', () => {
     });
   });
 
-  describe('setKeyboardShortcuts', () => {
-    it('registers the installed keyboard gesture shortcuts', () => {
-      const shortcuts = 'Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight';
-
-      expect(zoomSettingsReducer(initialState, setKeyboardShortcuts(shortcuts)).keyboardShortcuts).toBe(shortcuts);
-    });
-
-    it('clears the shortcuts when the gesture is removed', () => {
-      const state = zoomSettingsReducer(initialState, setKeyboardShortcuts('Plus = - _ 0'));
-
-      expect(zoomSettingsReducer(state, setKeyboardShortcuts(null))).toEqual(initialState);
-    });
-
-    it('does not change state for redundant shortcuts', () => {
-      const shortcuts = 'Plus = - _ 0';
-      const state = zoomSettingsReducer(initialState, setKeyboardShortcuts(shortcuts));
-
-      expect(zoomSettingsReducer(state, setKeyboardShortcuts(shortcuts))).toBe(state);
-    });
-  });
-
   describe('setZoomGestureSettings', () => {
-    const keyboard = { axis: 'xy', zoomFactor: 1.15, panStep: 0.1 } as const;
-    const otherKeyboard = { axis: 'x', zoomFactor: 2, panStep: 0.2 } as const;
+    const keyboard = { axis: 'xy', zoomFactor: 1.15, panStep: 0.1, ariaKeyShortcuts: '' } as const;
+    const otherKeyboard = { axis: 'x', zoomFactor: 2, panStep: 0.2, ariaKeyShortcuts: '' } as const;
 
     it('registers the settings of an installed gesture under its id', () => {
       const registration = { id: 'a', kind: 'keyboard', settings: keyboard } as const;

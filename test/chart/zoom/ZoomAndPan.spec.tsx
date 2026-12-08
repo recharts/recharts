@@ -172,6 +172,25 @@ describe('<ZoomAndPan /> keyboard focus', () => {
     expect(surface).not.toHaveAttribute('tabindex');
   });
 
+  it('keeps aria-keyshortcuts while another ZoomAndPan still installs the keyboard gesture', () => {
+    const chart = (second: boolean) => (
+      <LineChart width={400} height={300} data={data}>
+        <Line dataKey="value" isAnimationActive={false} />
+        <ZoomAndPan />
+        {second && <ZoomAndPan keyboard={{ zoomIn: [{ key: 'z', modifiers: ['Alt'], ariaKey: 'z' }] }} />}
+      </LineChart>
+    );
+    const { container, rerender } = render(chart(true));
+    const surface = container.querySelector('svg.recharts-surface');
+    assertNotNull(surface);
+    expect(surface).toHaveAttribute('aria-keyshortcuts', expect.stringContaining('Alt+z'));
+
+    rerender(chart(false));
+
+    expect(surface).toHaveAttribute('aria-keyshortcuts', expect.stringContaining('Plus'));
+    expect(surface.getAttribute('aria-keyshortcuts')).not.toContain('Alt+z');
+  });
+
   describe('<ZoomAndPan /> custom bindings', () => {
     it('uses the wheel bindings passed to the public component', () => {
       const { wrapper, state } = renderChart({
@@ -419,7 +438,6 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
     expect(state()?.zoomSettings).toEqual({
       axis: 'x',
       controlledViewport: null,
-      keyboardShortcuts: expect.any(String),
       gestures: expect.any(Object),
       limits: { minZoom: 1, maxZoom: 10 },
     });
@@ -435,7 +453,6 @@ describe('<ZoomAndPan /> chart-wide settings', () => {
     expect(state()?.zoomSettings).toEqual({
       axis: 'x',
       controlledViewport: null,
-      keyboardShortcuts: null,
       gestures: {},
       limits: { minZoom: 1, maxZoom: 10 },
     });

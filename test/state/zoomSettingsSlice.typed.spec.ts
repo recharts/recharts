@@ -8,7 +8,7 @@ import type {
 } from '../../src/chart/zoom/zoomGestureSettings';
 
 const wheel: ZoomWheelGestureSettings = { axis: 'xy', regions: ['plot'], zoomFactor: 1.15, panStep: 0.1 };
-const keyboard: ZoomKeyboardGestureSettings = { axis: 'xy', zoomFactor: 1.15, panStep: 0.1 };
+const keyboard: ZoomKeyboardGestureSettings = { axis: 'xy', zoomFactor: 1.15, panStep: 0.1, ariaKeyShortcuts: '' };
 const touch: ZoomTouchGestureSettings = { axis: 'xy', regions: ['plot'], pinchThreshold: 12, zoomFactor: 1.15 };
 
 describe('setZoomGestureSettings types', () => {

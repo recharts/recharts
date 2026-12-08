@@ -40,13 +40,6 @@ export const selectSharedZoomLimits = (state: RechartsRootState) => state.zoomSe
  */
 export const selectSharedZoomAxis = (state: RechartsRootState) => state.zoomSettings.axis;
 
-/**
- * The `aria-keyshortcuts` value for the installed keyboard zoom gesture, or `null` when that
- * gesture is not installed. A `null` here means the chart surface must not carry the attribute.
- */
-export const selectKeyboardShortcuts = (state: RechartsRootState): string | null =>
-  state.zoomSettings.keyboardShortcuts;
-
 const noGestures: ZoomGestureSettings = {
   wheel: null,
   pointer: null,
@@ -73,5 +66,12 @@ export const selectZoomGestureSettings: (state: RechartsRootState) => ZoomGestur
   [selectZoomGestureRegistrations],
   (registrations): ZoomGestureSettings => Object.values(registrations).reduce(withGestureSettings, noGestures),
 );
+
+/**
+ * The `aria-keyshortcuts` value for the installed keyboard zoom gesture, or `null` when that
+ * gesture is not installed. A `null` here means the chart surface must not carry the attribute.
+ */
+export const selectAriaKeyShortcuts = (state: RechartsRootState): string | null =>
+  selectZoomGestureSettings(state).keyboard?.ariaKeyShortcuts ?? null;
 
 export const selectControlledZoomViewport = (state: RechartsRootState) => state.zoomSettings.controlledViewport;
