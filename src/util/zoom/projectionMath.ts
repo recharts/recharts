@@ -52,10 +52,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
+/** Only for numbers that are not `===`, which the caller already checked. */
 function numbersClose(a: number, b: number): boolean {
-  if (a === b) {
-    return true;
-  }
   // Positions that went through a projection and back carry floating point noise.
   return Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
 }

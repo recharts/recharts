@@ -11,6 +11,10 @@ import {
 import { applyViewportToRange } from '../../../src/util/zoom/viewport';
 
 describe('axisProjectionBetween', () => {
+  it('is the identity when the range is too small for a finite scale', () => {
+    expect(axisProjectionBetween([0, Number.MIN_VALUE], [0, 100])).toEqual({ scale: 1, offset: 0 });
+  });
+
   it('maps every position of the un-zoomed range to where the zoomed range puts it', () => {
     const range: [number, number] = [5, 95];
     const zoomed = applyViewportToRange(range, { start: 0.25, end: 0.75 });
@@ -68,6 +72,12 @@ describe('projecting positions and lengths', () => {
 });
 
 describe('geometriesEqual', () => {
+  it('compares one object with each of several others', () => {
+    const shared = { x: 1 };
+    expect(geometriesEqual([shared, shared], [{ x: 1 }, { x: 1 }])).toBe(true);
+    expect(geometriesEqual([shared, shared], [{ x: 1 }, { x: 2 }])).toBe(false);
+  });
+
   const payload = { name: 'A' };
 
   it('ignores the floating point noise of a projection round trip', () => {
