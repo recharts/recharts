@@ -1,4 +1,4 @@
-import uniqBy from 'es-toolkit/compat/uniqBy';
+import { uniqBy } from 'es-toolkit';
 
 type UniqueFunc<T> = (entry: T) => unknown;
 
@@ -19,11 +19,11 @@ export function getUniqPayload<T>(
   defaultUniqBy: UniqueFunc<T>,
 ): ReadonlyArray<T> {
   if (option === true) {
-    return uniqBy(payload, defaultUniqBy);
+    return uniqBy(payload, entry => defaultUniqBy(entry));
   }
 
   if (typeof option === 'function') {
-    return uniqBy(payload, option);
+    return uniqBy(payload, entry => option(entry));
   }
 
   return payload;
