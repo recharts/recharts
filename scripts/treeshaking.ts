@@ -45,6 +45,11 @@ export type TreeshakeOptions = {
    * Only applies when bundling a file instead of a list of components.
    */
   readonly onlyRecharts?: boolean;
+  /**
+   * Generate a source map for each chunk, so that {@link minifyBundleWithSourceMap} can tell
+   * which module each minified byte comes from.
+   */
+  readonly sourcemap?: boolean;
 };
 
 function getPackagePathPattern(packageName: string): RegExp {
@@ -248,7 +253,7 @@ async function buildBundle(
       logLevel: 'silent',
       plugins: getRollupPlugins(options, graphByModuleId),
     });
-    const output = await bundle.generate({ format: 'esm' });
+    const output = await bundle.generate({ format: 'esm', sourcemap: options.sourcemap === true });
     await bundle.close();
     return {
       output: output.output,
@@ -386,18 +391,53 @@ export type BundleSizeReport = {
   readonly stages: ReadonlyArray<BundleSizeStage>;
 };
 
+const minifyOptions = {
+  module: true,
+  compress: true,
+  mangle: true,
+  format: { comments: false },
+} as const;
+
 async function minifyCode(code: string): Promise<string> {
-  const minifiedResult = await minify(code, {
-    module: true,
-    compress: true,
-    mangle: true,
-    format: { comments: false },
-  });
+  const minifiedResult = await minify(code, minifyOptions);
 
   if (minifiedResult.code == null) {
     throw new Error('Failed to minify tree-shaken bundle.');
   }
   return minifiedResult.code;
+}
+
+export type MinifiedSourceMap = {
+  /** The modules, as rollup names them in the chunk's source map. */
+  readonly sources: ReadonlyArray<string | null>;
+  /** VLQ-encoded mappings from the minified code to the modules. */
+  readonly mappings: string;
+};
+
+/**
+ * Minifies a bundle like {@link minifyBundle}, and returns a source map from the minified code to the modules.
+ * The bundle must be built with the `sourcemap` option, and be a single chunk.
+ */
+export async function minifyBundleWithSourceMap(
+  output: ReadonlyArray<OutputChunk | OutputAsset>,
+): Promise<{ code: string; map: MinifiedSourceMap }> {
+  const chunks = output.filter((c): c is OutputChunk => c.type === 'chunk');
+  const [chunk] = chunks;
+  if (chunk == null || chunks.length > 1) {
+    throw new Error(`Expected one chunk to minify with a source map, got ${chunks.length}.`);
+  }
+  if (chunk.map == null) {
+    throw new Error('The bundle has no source map. Build it with the sourcemap option.');
+  }
+  const minifiedResult = await minify(chunk.code, {
+    ...minifyOptions,
+    sourceMap: { content: JSON.stringify(chunk.map), asObject: true },
+  });
+  const { code, map } = minifiedResult;
+  if (code == null || map == null || typeof map === 'string') {
+    throw new Error('Failed to minify tree-shaken bundle.');
+  }
+  return { code, map: { sources: map.sources, mappings: map.mappings } };
 }
 
 /**

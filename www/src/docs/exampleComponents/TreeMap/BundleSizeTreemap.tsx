@@ -20,6 +20,8 @@ type BundleVisualizationEntry = {
   readonly examplePath: string;
   readonly totalSize: number;
   readonly totalSizeLabel: string;
+  /** What `totalSize` measures. Default: Tree-shaken total. */
+  readonly totalSizeTitle?: string;
   readonly moduleCount: number;
   readonly generatedAt: string;
   readonly stages: ReadonlyArray<BundleVisualizationStage>;
@@ -538,7 +540,7 @@ function BundleSizeTreemap({ forceFallbackData = false, entry }: BundleSizeTreem
           </span>
         </div>
         <div style={summaryCardStyle}>
-          <strong>Tree-shaken total</strong>
+          <strong>{bundleVisualizationEntry.totalSizeTitle ?? 'Tree-shaken total'}</strong>
           <span style={detailTextStyle}>{bundleVisualizationEntry.totalSizeLabel}</span>
         </div>
         <div style={summaryCardStyle}>

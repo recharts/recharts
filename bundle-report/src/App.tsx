@@ -119,7 +119,8 @@ function shortBundleName(name: string): string {
 function useReport(): LoadState {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   useEffect(() => {
-    fetch('./report.json')
+    // Revalidate every time: the file is replaced on each run, and GitHub Pages caches it for minutes.
+    fetch('./report.json', { cache: 'no-cache' })
       .then(response => {
         if (!response.ok) {
           throw new Error(response.statusText);
@@ -297,7 +298,7 @@ function SizeChart({
         />
       </Bar>
       {/* One series needs no legend: the heading names it. */}
-      {report.base == null ? null : <Legend verticalAlign="top" />}
+      {report.base == null ? null : <Legend position="top" />}
     </BarChart>
   );
 }
@@ -388,7 +389,7 @@ function ChangeChart({
           formatter={formatLabelDelta}
         />
       </Bar>
-      <Legend verticalAlign="top" />
+      <Legend position="top" />
     </BarChart>
   );
 }
@@ -526,7 +527,11 @@ function BundleDetail({ report, row }: { readonly report: BundleReport; readonly
       {report.base != null ? (
         <>
           <h3>Modules that changed</h3>
-          <p className="muted">Sizes before minification, which is what rollup reports per module.</p>
+          <p className="muted">
+            Minified bytes of each module, from the bundle&apos;s source map. They add up to the bundle&apos;s minified
+            size. Gzipped sizes cannot be split by module, because gzip compresses each part by referring back to
+            earlier ones. (other) is code that rollup and terser add around the modules.
+          </p>
           <ModuleChanges report={report} row={row} />
         </>
       ) : null}
@@ -534,7 +539,7 @@ function BundleDetail({ report, row }: { readonly report: BundleReport; readonly
         <>
           <h3>What is in the bundle</h3>
           <p className="muted">
-            Module sizes before minification. Drawn by the website&apos;s bundle size examples, rendered with this
+            Minified bytes of each module. Drawn by the website&apos;s bundle size examples, rendered with this
             checkout&apos;s Recharts.
           </p>
           <div className="breakdown">

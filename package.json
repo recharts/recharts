@@ -130,6 +130,7 @@
     "@eslint/compat": "^2.1.0",
     "@eslint/js": "^9.35.0",
     "@flakiness/playwright": "^2.0.0",
+    "@jridgewell/sourcemap-codec": "^1.6.0",
     "@playwright/test": "1.65.2",
     "@recharts/devtools": "^0.0.20",
     "@reduxjs/toolkit": "^1.9.7",

@@ -40,6 +40,7 @@ export function toVisualizationEntry(bundle: BundleMeasurement, generatedAt: str
     examplePath: bundle.file,
     totalSize: root.value,
     totalSizeLabel: formatBytes(root.value),
+    totalSizeTitle: 'Minified total',
     moduleCount: Object.keys(bundle.modules).length,
     generatedAt,
     stages: [

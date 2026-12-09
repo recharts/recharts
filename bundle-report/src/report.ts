@@ -11,7 +11,7 @@ export type BundleMeasurement = {
   readonly file: string;
   readonly minifiedBytes: number;
   readonly gzipBytes: number;
-  /** Size of each module before minification, keyed by path. See `ExampleBundle.modules` in scripts/example-bundles.ts. */
+  /** Minified bytes of each module, keyed by path. They add up to `minifiedBytes`. See `ExampleBundle.modules` in scripts/example-bundles.ts. */
   readonly modules: Readonly<Record<string, number>>;
 };
 
