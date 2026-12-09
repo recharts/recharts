@@ -400,6 +400,34 @@ describe('installTouchGesture', () => {
 
       expect(start(at(50, 50))).toBe(false);
     });
+
+    it('resets both axes when double-tapping the plot with default bindings', () => {
+      install();
+      tap(at(50, 50));
+      tap(at(50, 50));
+
+      expect(api.reset).toHaveBeenCalledTimes(1);
+      expect(api.reset).toHaveBeenCalledWith('xy');
+    });
+
+    it('resets only x when double-tapping the x-axis band with default bindings', () => {
+      install();
+      regionIs('xAxis');
+      tap(at(50, 50));
+      tap(at(50, 50));
+
+      expect(api.reset).toHaveBeenCalledTimes(1);
+      expect(api.reset).toHaveBeenCalledWith('x');
+    });
+
+    it('does nothing when an x-only reset is double-tapped over the y-axis band', () => {
+      install({ bindings: zoomBindingsX.touch });
+      regionIs('yAxis');
+      tap(at(50, 50));
+      tap(at(50, 50));
+
+      expect(api.reset).not.toHaveBeenCalled();
+    });
   });
 
   describe('double-tap, then drag', () => {

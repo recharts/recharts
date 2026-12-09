@@ -8,7 +8,7 @@ import {
   ZoomBindingMatch,
   ZoomGestureInstaller,
 } from './ZoomGestureApi';
-import { regionDimensions } from './dragGesture';
+import { dimensionsAxis, regionDimensions } from './dragGesture';
 import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
 import {
   CLICK_MOVEMENT_TOLERANCE,
@@ -111,16 +111,16 @@ export function doubleClickGestureStep(
     return step;
   }
   const axis = bindingAxis(selected.binding);
+  const dimensions = regionDimensions(region, axis);
+  if (dimensions.length === 0) {
+    return step;
+  }
   if (selected.action === 'reset') {
     step.matches.push('pointer.reset');
-    step.effects.push({ type: 'reset', axis });
+    step.effects.push({ type: 'reset', axis: dimensionsAxis(dimensions) });
   } else {
     const fractions = geometry.plotFractions(event.clientX, event.clientY);
     if (fractions == null) {
-      return step;
-    }
-    const dimensions = regionDimensions(region, axis);
-    if (dimensions.length === 0) {
       return step;
     }
     step.matches.push(`pointer.${selected.action}`);

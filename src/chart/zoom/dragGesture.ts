@@ -23,6 +23,10 @@ export function regionDimensions(region: DragRegion, axis: ZoomAxis): ReadonlyAr
   return candidates.filter(dimension => axisIncludes(axis, dimension));
 }
 
+export function dimensionsAxis(dimensions: ReadonlyArray<ZoomDimension>): ZoomAxis {
+  return dimensions.length === 2 ? 'xy' : (dimensions[0] ?? 'xy');
+}
+
 /**
  * The pans that make the content follow a finger or mouse that moved from `from` to `to`, in client
  * coordinates.

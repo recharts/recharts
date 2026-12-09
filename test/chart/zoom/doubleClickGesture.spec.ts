@@ -56,12 +56,25 @@ describe('installDoubleClickGesture', () => {
     expect(api.reset).toHaveBeenCalledWith('x');
   });
 
-  it.each(['xAxis', 'yAxis'] as const)('resets when double-clicking the %s band', region => {
+  it.each([
+    ['xAxis', 'x'],
+    ['yAxis', 'y'],
+  ] as const)('resets only %s when double-clicking the %s band', (region, expectedAxis) => {
     api.pointerRegion.mockReturnValue(region);
     install();
     doubleClick(api.element);
 
     expect(api.reset).toHaveBeenCalledTimes(1);
+    expect(api.reset).toHaveBeenCalledWith(expectedAxis);
+  });
+
+  it('does nothing when an x-only reset is double-clicked over the y-axis band', () => {
+    api.pointerRegion.mockReturnValue('yAxis');
+    install('x');
+    doubleClick(api.element);
+
+    expect(api.reset).not.toHaveBeenCalled();
+    expect(api.refreshPointer).not.toHaveBeenCalled();
   });
 
   it('does nothing outside the chart', () => {
