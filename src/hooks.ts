@@ -31,6 +31,8 @@ import {
   zoomDimension,
 } from './util/zoom/zoomActions';
 import { axisIncludes } from './chart/zoom/ZoomGestureApi';
+import { useRegisterZoomAnimation } from './animation/zoomAnimationRegistry';
+import { zoomAwareAnimation } from './animation/zoomAwareAnimation';
 import {
   selectActiveLabel,
   selectActiveTooltipCoordinate,
@@ -522,6 +524,8 @@ export type UseZoomResult = {
  * @public
  */
 export const useZoom = (options?: UseZoomOptions): UseZoomResult => {
+  // Before anything can zoom: series then animate through zoom instead of with every zoom change.
+  useRegisterZoomAnimation(zoomAwareAnimation);
   const dispatch = useAppDispatch();
   const readState = useAppStateReader();
   const rawZoom = useAppSelector(selectZoom);

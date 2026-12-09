@@ -97,7 +97,7 @@ import {
   useZoomAwareAnimation,
   useZoomAwareInterpolator,
   useZoomProjection,
-} from '../animation/useZoomAwareAnimation';
+} from '../animation/zoomAnimationRegistry';
 import { projectNullablePosition, projectPosition } from '../util/zoom/projection';
 import {
   EntryFillDefinitions,

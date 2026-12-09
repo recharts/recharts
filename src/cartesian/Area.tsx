@@ -78,7 +78,7 @@ import {
   useZoomAwareAnimation,
   useZoomAwareInterpolator,
   useZoomProjection,
-} from '../animation/useZoomAwareAnimation';
+} from '../animation/zoomAnimationRegistry';
 import { projectNullablePosition, projectPosition, ZoomProjection } from '../util/zoom/projection';
 import { ZoomDimension } from '../state/zoomSlice';
 import { FillObjectDefinition, getFillUrl, getSeriesFillId, splitFill } from '../fill/fillDefinitions';

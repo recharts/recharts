@@ -143,9 +143,7 @@ async function getBundledZoomModules(components: ReadonlyArray<string>): Promise
  */
 const zoomModulesInChartsWithoutZoom: Record<string, ReadonlyArray<string>> = {
   'LineChart, Line, XAxis, YAxis': [
-    'animation/useZoomAwareAnimation.ts',
-    'cartesian/zoomedLineLength.ts',
-    'state/selectors/zoomProjectionSelectors.ts',
+    'animation/zoomAnimationRegistry.tsx',
     'state/selectors/zoomSelectors.ts',
     'state/zoomSlice.ts',
     'util/zoom/projection.ts',
@@ -153,8 +151,7 @@ const zoomModulesInChartsWithoutZoom: Record<string, ReadonlyArray<string>> = {
     'util/zoom/zoomSupport.ts',
   ],
   'BarChart, Bar, XAxis, YAxis': [
-    'animation/useZoomAwareAnimation.ts',
-    'state/selectors/zoomProjectionSelectors.ts',
+    'animation/zoomAnimationRegistry.tsx',
     'state/selectors/zoomSelectors.ts',
     'state/zoomSlice.ts',
     'util/zoom/projection.ts',
@@ -185,11 +182,22 @@ describe('tree-shaking: zoom is opt-in', () => {
     const bundledZoomModules = await getBundledZoomModules(['LineChart', 'Line', 'XAxis', 'YAxis', 'ZoomAndPan']);
     expect(bundledZoomModules).toEqual(
       expect.arrayContaining([
+        'animation/zoomAwareAnimation.ts',
+        'cartesian/zoomedLineLength.ts',
         'chart/zoom/ZoomAndPan.tsx',
         'chart/zoom/wheelGesture.ts',
+        'state/selectors/zoomProjectionSelectors.ts',
+        'util/zoom/projectionMath.ts',
         'util/zoom/viewportMath.ts',
         'util/zoom/zoomActions.ts',
       ]),
+    );
+  }, 60_000);
+
+  it('bundles the zoom-aware animation when useZoom is imported', async () => {
+    const bundledZoomModules = await getBundledZoomModules(['LineChart', 'Line', 'XAxis', 'YAxis', 'useZoom']);
+    expect(bundledZoomModules).toEqual(
+      expect.arrayContaining(['animation/zoomAwareAnimation.ts', 'cartesian/zoomedLineLength.ts']),
     );
   }, 60_000);
 });
