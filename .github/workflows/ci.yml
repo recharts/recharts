@@ -792,7 +792,7 @@ jobs:
           - **Test Report:** $REPORT_URL
           - **VR Gallery:** $GALLERY_URL
 
-          *These deployments will remain available for 30 days.*
+          *These deployments remain available for up to 30 days after the last deploy. When more than 60 PRs have previews, the least recently deployed ones are removed sooner.*
           EOF
           )
 
