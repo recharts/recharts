@@ -35,6 +35,29 @@ Do not attempt to fix too much at once, or when it is not related to the current
 
 Do not focus too much on fitting the existing style, if it is not ideal.
 
+## Bundle size and tree-shaking
+
+Recharts is often one of the largest parts of an app's JavaScript, and users have asked for
+smaller bundles for years (https://github.com/recharts/recharts/issues/2174). Even the smallest
+chart costs about 85–97 KB minified and gzipped today. Treat every increase as a cost that needs
+a reason, and prefer changes that make bundles smaller.
+
+- Keep optional features opt-in. Code for a feature should be reachable only from the component
+  or hook that turns it on, never from the chart, store, selectors or other code that every chart
+  runs. Zoom is the model: charts without `ZoomAndPan` or `useZoom` bundle only its small core
+  (https://github.com/recharts/recharts/issues/8510).
+- `package.json` declares `"sideEffects": false`, so bundlers drop any module that nothing imports
+  by name. Do not rely on code that runs on import, such as registering something or patching a global.
+- Before adding a dependency or importing more of one, check how much it adds to a bundle.
+- Check bundles whenever a change adds an import to shared code, adds a dependency, or adds a
+  component or feature. Read "Bundle size and tree-shaking" in DEVELOPING.md for how.
+- When `npm run test-treeshaking` fails because a bundle gained something, find the import chain
+  and fix it. Change `scripts/treeshaking-groups/` only when the new content is intended, and say
+  why in the PR. Lists that track known leftovers, like the zoom lists in
+  `scripts/treeshaking.test.ts`, may only get shorter.
+- Run `npm run build-es6` first: most tree-shaking tests skip themselves without the es6 build, and
+  `npm run example-bundles` measures it, so rebuild it after changing `src`.
+
 ## Visual regression tests
 
 Read `test-vr/README.md` and `.agents/skills/vr-test/SKILL.md` before adding or

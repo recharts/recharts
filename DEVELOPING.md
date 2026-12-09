@@ -174,6 +174,73 @@ in the background and serving the report. Just open the URL in your browser.
 CI runs all nine configured projects: `chromium`, `firefox`, `webkit`, and the
 `-light` and `-dark` project for each browser.
 
+# Bundle size and tree-shaking
+
+Apps import a few components from Recharts, and their bundler drops the rest. How much is dropped
+depends on how the modules import each other, so a single new import in shared code can add
+kilobytes to every chart. These tools bundle with rollup and measure what is left.
+
+Build the es6 output first, and again after changing `src`:
+
+```sh
+npm run build-es6
+```
+
+## Tree-shaking tests
+
+```sh
+npm run test-treeshaking
+```
+
+For every stable export, this bundles the export alone and checks which other exports end up in the bundle.
+`scripts/treeshaking-groups/<Name>.ts` lists the exports that are currently expected next to `<Name>`;
+an export without a file there should bundle only itself. The zoom tests in `scripts/treeshaking.test.ts`
+list the zoom modules that charts without zoom still bundle.
+
+Without the `es6` folder the per-export tests are skipped instead of failing, so check that they ran.
+
+When a test fails because a bundle gained something, find out why before changing an expected list.
+Update the list only when the new content is intended, and shorten lists whenever a fix removes something.
+
+## Finding why something is bundled
+
+```sh
+npm run trace-bundle -- --from Area --to Pie
+```
+
+This prints how much of the second module ends up in the bundle of the first, and the shortest import
+chains between them. A module can be imported and still be removed completely; the output says so.
+`--to` also matches part of a path, such as `--to polar`.
+
+## Measuring size
+
+```sh
+npm run example-bundles
+```
+
+This builds selected website examples the way an app would ship them: the es6 build with its dependencies,
+in production mode, tree-shaken and minified. It prints the minified and gzipped size of each.
+To check a change, run it on `main` and on your branch, running `npm run build-es6` before each, and compare.
+Pass example paths to measure other examples, and `--out <dir>` to keep the minified files.
+The tracked examples are listed in `TRACKED_EXAMPLES` in `scripts/example-bundles.ts`.
+
+```sh
+node scripts/treeshaking.ts Line XAxis YAxis
+node scripts/treeshaking.ts path/to/file.tsx
+```
+
+This bundles components, or any file, without their dependencies and prints the size at each stage,
+from the whole es6 folder down to minified and gzipped.
+
+## In CI
+
+- The "Treeshaking Test" job runs `npm run test-treeshaking`.
+- The "Bundle size" job uploads to Codecov, which keeps the history and comments on pull requests:
+  - the `lib`, `es6` and `umd` folders
+  - tree-shaken groups of components
+  - the tracked examples as the `recharts/examples` bundle, one file per example
+- BundleWatch checks the tree-shaken groups against size limits in `.bundlewatch.config.json`.
+
 # Manual testing
 
 ## recharts.github.io local run
