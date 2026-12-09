@@ -2115,6 +2115,18 @@ export const selectAxisPropsNeededForCartesianGridTicksGenerator: (
   },
 );
 
+function uniqueNumberAxisValues(values: ReadonlyArray<unknown>): ReadonlyArray<unknown> {
+  const seen = new Set<unknown>();
+  return values.filter(value => {
+    const key = value instanceof Date ? value.getTime() : value;
+    if (seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
+}
+
 /**
  * Of on four almost identical implementations of tick generation.
  * The four horsemen of tick generation are:
@@ -2177,7 +2189,8 @@ export const combineAxisTicks = (
   // For type='number' with linear scale (where niceTicks are available), skip this branch
   // so ticks are evenly spaced instead of placed at data positions (GitHub issue #4271)
   if (isCategorical && categoricalDomain) {
-    return categoricalDomain
+    // A number axis places equal values at the same position, so it gets one tick for each distinct value
+    return (type === 'number' ? uniqueNumberAxisValues(categoricalDomain) : categoricalDomain)
       .map((entry: unknown, index: number): TickItem | null => {
         const scaled = scale.map(entry);
         if (!isWellBehavedNumber(scaled)) {
