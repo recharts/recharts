@@ -4,7 +4,6 @@
 
 import * as React from 'react';
 import { CSSProperties, HTMLAttributes, ReactNode, SVGProps } from 'react';
-import { sortBy } from 'es-toolkit';
 import { clsx } from '../util/clsx';
 import { isNullish, isNumOrStr } from '../util/DataUtils';
 import { DataKey } from '../util/types';
@@ -115,9 +114,32 @@ function lodashLikeSortBy<T>(array: ReadonlyArray<T>, itemSorter: TooltipItemSor
   if (itemSorter == null) {
     return array;
   }
-  const nonNullItems = array.filter((item): item is NonNullable<T> => item != null);
-  // @ts-expect-error sortBy types somehow are returning a number type.
-  return sortBy(nonNullItems, [itemSorter]);
+  const keyed = array
+    .filter((item): item is NonNullable<T> => item != null)
+    .map(item => ({
+      item,
+      // @ts-expect-error itemSorter accepts TooltipPayloadEntry or one of its string keys
+      key: typeof itemSorter === 'function' ? itemSorter(item) : item[itemSorter],
+    }));
+  keyed.sort((a, b) => {
+    if (a.key === b.key) {
+      return 0;
+    }
+    if (a.key === undefined) {
+      return 1;
+    }
+    if (b.key === undefined) {
+      return -1;
+    }
+    if (a.key < b.key) {
+      return -1;
+    }
+    if (a.key > b.key) {
+      return 1;
+    }
+    return 0;
+  });
+  return keyed.map(entry => entry.item);
 }
 
 /**
