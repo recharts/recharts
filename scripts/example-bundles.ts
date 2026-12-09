@@ -147,7 +147,7 @@ if (isExecutedAsScript()) {
     console.error('--out needs a directory.');
     process.exit(1);
   }
-  const fileArgs = args.filter((_, index) => index !== outIndex && index !== outIndex + 1);
+  const fileArgs = outIndex === -1 ? args : args.filter((_, index) => index !== outIndex && index !== outIndex + 1);
   const files =
     fileArgs.length > 0 ? fileArgs.map(file => path.resolve(process.cwd(), file)) : getTrackedExampleFiles();
 
