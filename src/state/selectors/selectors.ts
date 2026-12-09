@@ -1,5 +1,5 @@
 import { createSelector } from 'reselect';
-import sortBy from 'es-toolkit/compat/sortBy';
+import { sortBy } from 'es-toolkit';
 import { useAppSelector } from '../hooks';
 import { RechartsRootState } from '../store';
 import {
@@ -77,7 +77,7 @@ const pickDefaultIndex = (
 
 export const selectOrderedTooltipTicks = createSelector(
   selectTooltipAxisTicks,
-  (ticks: ReadonlyArray<TickItem> | undefined) => sortBy(ticks, o => o.coordinate),
+  (ticks: ReadonlyArray<TickItem> | undefined) => (ticks ? sortBy(ticks, [o => o.coordinate]) : []),
 );
 
 export const selectTooltipInteractionState: (

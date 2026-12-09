@@ -1,5 +1,5 @@
 import * as React from 'react';
-import omit from 'es-toolkit/compat/omit';
+import { omit } from 'es-toolkit';
 import {
   Key,
   MutableRefObject,
@@ -1525,7 +1525,7 @@ export function computeBarRectangles({
        * `id` from a data entry is never spread on rendered elements to avoid duplicate DOM ids.
        * The raw entry, id included, stays available through `payload`.
        */
-      const entryWithoutId = entry != null && typeof entry === 'object' ? omit(entry, ['id']) : entry;
+      const entryWithoutId = entry != null && typeof entry === 'object' && 'id' in entry ? omit(entry, ['id']) : entry;
       const barRectangleItem: BarRectangleItem = {
         // @ts-expect-error spread of unknown type
         ...entryWithoutId,

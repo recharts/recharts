@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { ComponentType, MouseEvent, ReactElement, ReactNode, SVGProps, useCallback, useMemo, useState } from 'react';
-import maxBy from 'es-toolkit/compat/maxBy';
-import sumBy from 'es-toolkit/compat/sumBy';
+import { maxBy, sumBy } from 'es-toolkit';
 import get from 'es-toolkit/compat/get';
 import { clsx } from '../util/clsx';
 import { Surface } from '../container/Surface';

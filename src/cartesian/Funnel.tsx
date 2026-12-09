@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { MutableRefObject, ReactElement, ReactNode, useMemo, useRef } from 'react';
-import omit from 'es-toolkit/compat/omit';
+import { omit } from 'es-toolkit';
 
 import { selectActiveTooltipIndex } from '../state/selectors/tooltipSelectors';
 import { useAppSelector } from '../state/hooks';
@@ -925,13 +925,16 @@ export function computeFunnelTrapezoids({
         height: rowHeight,
       };
 
+      const entryWithoutWidth =
+        entry != null && typeof entry === 'object' && 'width' in entry ? omit(entry, ['width']) : entry;
+
       return {
         ...trapezoidViewBox,
         name,
         val,
         tooltipPayload,
         tooltipPosition,
-        ...(entry != null && typeof entry === 'object' ? omit(entry, ['width']) : {}),
+        ...(entryWithoutWidth != null && typeof entryWithoutWidth === 'object' ? entryWithoutWidth : {}),
         payload: entry,
         parentViewBox,
         labelViewBox: trapezoidViewBox,

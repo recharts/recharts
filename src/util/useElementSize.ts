@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import throttle from 'es-toolkit/compat/throttle';
+import { throttle } from 'es-toolkit';
 import { Size } from './types';
 
 /**
@@ -210,7 +210,7 @@ export function useElementSize(options: UseElementSizeOptions): [Size, SetMeasur
           onResizeRef.current?.(measured);
         }
       };
-      const callback = throttleMs > 0 ? throttle(onObserved, throttleMs, { leading: false, trailing: true }) : null;
+      const callback = throttleMs > 0 ? throttle(onObserved, throttleMs, { edges: ['trailing'] }) : null;
       const observer = new ResizeObserver(callback ?? onObserved);
       // Observe the same box that this hook measures, so that a padding or border change notifies too
       observer.observe(node, { box });
