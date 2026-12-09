@@ -673,7 +673,11 @@ jobs:
               continue
             fi
 
-            if ! LAST_DEPLOYMENT_TIMESTAMP="$(git log -1 --format=%ct -- "$dir" 2>/dev/null)"; then
+            # The Deploy step records when it deployed. Older deployments have no record, so fall back to the last
+            # commit that changed the directory; a redeploy of identical files makes no change, so it is not enough alone.
+            if LAST_DEPLOYMENT_TIMESTAMP="$(cat "$dir/.deployed-at" 2>/dev/null)" && [[ "$LAST_DEPLOYMENT_TIMESTAMP" =~ ^[0-9]+$ ]]; then
+              true
+            elif ! LAST_DEPLOYMENT_TIMESTAMP="$(git log -1 --format=%ct -- "$dir" 2>/dev/null)"; then
               echo "Keeping $dir for now: unable to read commit history" >&2
               LAST_DEPLOYMENT_TIMESTAMP="$NOW_TIMESTAMP"
             elif [ -z "$LAST_DEPLOYMENT_TIMESTAMP" ]; then
@@ -745,6 +749,8 @@ jobs:
           mv ../website-build $TARGET_DIR/www
           mv ../vr-report $TARGET_DIR/vr-tests
           mv ../vr-gallery $TARGET_DIR/vr-gallery
+          # Read by the cleanup step, which keeps the most recently deployed folders.
+          date -u +%s > $TARGET_DIR/.deployed-at
 
           # GitHub Pages runs Jekyll by default, which silently drops any file or
           # directory whose name starts with an underscore (e.g. Vite's
