@@ -41,6 +41,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import ts from 'typescript';
 import {
   compareSnapshots,
   formatBytes,
@@ -101,11 +102,26 @@ const EXAMPLE_BUNDLES_FILE = 'scripts/example-bundles.ts';
  * so that it works for any commit. Commits from before the list existed track nothing.
  */
 function parseTrackedExamples(source: string | null): string[] {
-  const list = source?.match(/TRACKED_EXAMPLES\b[^=]*=\s*\[([^\]]*)\]/)?.[1];
-  if (list == null) {
+  if (source == null) {
     return [];
   }
-  return [...list.replace(/\/\/.*$/gm, '').matchAll(/(['"])([^'"]+)\1/g)].map(match => match[2]);
+  // Parse rather than search the text, so that comments and formatting inside the list cannot cut it short.
+  const sourceFile = ts.createSourceFile(EXAMPLE_BUNDLES_FILE, source, ts.ScriptTarget.Latest);
+  for (const statement of sourceFile.statements) {
+    if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (
+          ts.isIdentifier(declaration.name) &&
+          declaration.name.text === 'TRACKED_EXAMPLES' &&
+          declaration.initializer != null &&
+          ts.isArrayLiteralExpression(declaration.initializer)
+        ) {
+          return declaration.initializer.elements.filter(ts.isStringLiteralLike).map(element => element.text);
+        }
+      }
+    }
+  }
+  return [];
 }
 
 /**
