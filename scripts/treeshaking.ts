@@ -10,7 +10,14 @@ import { babel } from '@rollup/plugin-babel';
 import commonjs from '@rollup/plugin-commonjs';
 
 const currentFile = fileURLToPath(import.meta.url);
-const packageRoot = path.resolve(path.dirname(currentFile), '..');
+/**
+ * The recharts checkout to bundle: this repository, unless the `RECHARTS_PACKAGE_ROOT` environment variable
+ * names another one. `scripts/bundle-report.ts` uses it to measure a checkout of the base branch with this code.
+ * The path is resolved through symlinks because rollup reports module ids that way.
+ */
+export const packageRoot = fs.realpathSync(
+  process.env.RECHARTS_PACKAGE_ROOT ?? path.resolve(path.dirname(currentFile), '..'),
+);
 const srcEntry = path.join(packageRoot, 'src', 'index.ts');
 const es6Directory = path.join(packageRoot, 'es6');
 const es6Entry = path.join(es6Directory, 'index.js');
@@ -72,7 +79,9 @@ function getExternals(
 ): (source: string, importer: string | undefined) => boolean {
   const patterns = getExternalPackagePatterns(options);
   const ownDirectory = bundledFile == null ? undefined : path.dirname(bundledFile);
-  const rechartsDirectories = [path.join(packageRoot, 'src'), es6Directory, path.join(packageRoot, 'node_modules')];
+  // node_modules can be a symlink to another checkout's, see `scripts/bundle-report.ts`.
+  const nodeModulesDirectory = fs.realpathSync(path.join(packageRoot, 'node_modules'));
+  const rechartsDirectories = [path.join(packageRoot, 'src'), es6Directory, nodeModulesDirectory];
 
   return (source, importer) => {
     if (patterns.some(pattern => pattern.test(source))) {

@@ -206,6 +206,8 @@ type BundleVisualizationLoadState = {
 
 type BundleSizeTreemapProps = {
   readonly forceFallbackData?: boolean;
+  /** Shows this data instead of loading the website's generated data. The bundle report app uses it. */
+  readonly entry?: BundleVisualizationEntry;
 };
 
 type CustomizedTreemapNode = TreemapNode & {
@@ -514,8 +516,9 @@ function renderCustomizedTreemapNode(props: CustomizedTreemapNode) {
   );
 }
 
-function BundleSizeTreemap({ forceFallbackData = false }: BundleSizeTreemapProps) {
-  const { entry: bundleVisualizationEntry } = useBundleVisualizationEntry(forceFallbackData);
+function BundleSizeTreemap({ forceFallbackData = false, entry }: BundleSizeTreemapProps) {
+  const { entry: loadedEntry } = useBundleVisualizationEntry(forceFallbackData || entry != null);
+  const bundleVisualizationEntry = entry ?? loadedEntry;
   const minifiedGzipStage = useMemo(
     () => bundleVisualizationEntry.stages.find(stage => stage.stage === 'minified+gzip'),
     [bundleVisualizationEntry.stages],

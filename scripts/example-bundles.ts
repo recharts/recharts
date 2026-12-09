@@ -23,10 +23,10 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { formatBundleSize, minifyBundle, treeshake, type TreeshakeOptions } from './treeshaking.ts';
+import type { OutputAsset, OutputChunk } from 'rollup';
+import { formatBundleSize, minifyBundle, packageRoot, treeshake, type TreeshakeOptions } from './treeshaking.ts';
 
 const currentFile = fileURLToPath(import.meta.url);
-const packageRoot = path.resolve(path.dirname(currentFile), '..');
 export const exampleComponentsDirectory = path.join(packageRoot, 'www', 'src', 'docs', 'exampleComponents');
 
 export const appBundleOptions: TreeshakeOptions = {
@@ -43,11 +43,16 @@ export type ExampleBundle = {
   readonly code: string;
   readonly minifiedBytes: number;
   readonly gzipBytes: number;
+  /**
+   * Size of each bundled module before minification, keyed by its path: `src/...` for recharts
+   * (the es6 build mirrors src), `node_modules/<package>/...` for dependencies, `entry/www/...` for the example.
+   */
+  readonly modules: Readonly<Record<string, number>>;
 };
 
 /**
  * The examples whose bundle sizes are tracked, relative to the examples folder.
- * Renaming one starts a new history in Codecov, so keep the list stable.
+ * The bundle report (scripts/bundle-report.ts) matches examples by name, so a renamed one shows as removed and added.
  */
 export const TRACKED_EXAMPLES: ReadonlyArray<string> = [
   // Line only
@@ -90,6 +95,47 @@ export function getExampleBundleName(file: string): string {
     .join('-');
 }
 
+function toModuleKey(moduleId: string): string {
+  const file = moduleId.replace(/[?#].*$/, '');
+  const nodeModulesSegment = `${path.sep}node_modules${path.sep}`;
+  const nodeModulesIndex = file.lastIndexOf(nodeModulesSegment);
+  if (nodeModulesIndex !== -1) {
+    // Dependencies can live in another checkout's node_modules, see scripts/bundle-report.ts.
+    return `node_modules/${file
+      .slice(nodeModulesIndex + nodeModulesSegment.length)
+      .split(path.sep)
+      .join('/')}`;
+  }
+  const relativePath = path.relative(packageRoot, file).split(path.sep).join('/');
+  if (relativePath.startsWith('es6/')) {
+    return `src/${relativePath.slice('es6/'.length)}`;
+  }
+  if (relativePath.startsWith('src/')) {
+    return relativePath;
+  }
+  if (relativePath.startsWith('www/')) {
+    return `entry/${relativePath}`;
+  }
+  return `local/${relativePath}`;
+}
+
+export function getModuleSizes(output: ReadonlyArray<OutputChunk | OutputAsset>): Record<string, number> {
+  const modules: Record<string, number> = {};
+  for (const chunk of output) {
+    if (chunk.type !== 'chunk') {
+      continue;
+    }
+    for (const [id, moduleInfo] of Object.entries(chunk.modules)) {
+      if (id.startsWith('\0') || id.includes('recharts-treeshake-entry-') || moduleInfo.renderedLength <= 0) {
+        continue;
+      }
+      const key = toModuleKey(id);
+      modules[key] = (modules[key] ?? 0) + moduleInfo.renderedLength;
+    }
+  }
+  return modules;
+}
+
 export async function buildExampleBundle(
   file: string,
   options: TreeshakeOptions = appBundleOptions,
@@ -102,6 +148,7 @@ export async function buildExampleBundle(
     code,
     minifiedBytes: Buffer.byteLength(code, 'utf-8'),
     gzipBytes: gzipSync(code).byteLength,
+    modules: getModuleSizes(output),
   };
 }
 

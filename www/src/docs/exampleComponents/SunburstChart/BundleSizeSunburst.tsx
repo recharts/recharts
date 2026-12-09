@@ -207,6 +207,8 @@ type BundleVisualizationLoadState = {
 
 type BundleSizeSunburstProps = {
   readonly forceFallbackData?: boolean;
+  /** Shows this data instead of loading the website's generated data. The bundle report app uses it. */
+  readonly entry?: BundleVisualizationEntry;
 };
 
 let bundleVisualizationEntryPromise: Promise<BundleVisualizationEntry | null> | undefined;
@@ -491,8 +493,9 @@ function getHumanReadableSize(sizeInBytesVal: unknown): string {
   return `${value.toFixed(2)} ${units[unitIndex]}`;
 }
 
-function BundleSizeSunburst({ forceFallbackData = false }: BundleSizeSunburstProps) {
-  const { entry: bundleVisualizationEntry } = useBundleVisualizationEntry(forceFallbackData);
+function BundleSizeSunburst({ forceFallbackData = false, entry }: BundleSizeSunburstProps) {
+  const { entry: loadedEntry } = useBundleVisualizationEntry(forceFallbackData || entry != null);
+  const bundleVisualizationEntry = entry ?? loadedEntry;
   const minifiedGzipStage = useMemo(
     () => bundleVisualizationEntry.stages.find(stage => stage.stage === 'minified+gzip'),
     [bundleVisualizationEntry.stages],
