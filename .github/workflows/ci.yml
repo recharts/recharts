@@ -871,6 +871,8 @@ jobs:
           WEBSITE_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/www/"
           REPORT_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/vr-tests/"
           GALLERY_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/vr-gallery/preview.html"
+          # Deployed by Deploy bundle report, which also posts the size summary in a comment of its own.
+          BUNDLE_SIZE_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/bundle-size/"
 
           # The hidden marker identifies this comment, so later pushes update it instead of adding a new one.
           MARKER="<!-- staging-deployment-details -->"
@@ -881,6 +883,7 @@ jobs:
           - **Website:** $WEBSITE_URL
           - **Test Report:** $REPORT_URL
           - **VR Gallery:** $GALLERY_URL
+          - **Bundle Size:** $BUNDLE_SIZE_URL
 
           *These deployments will remain available for 30 days.*
           EOF
