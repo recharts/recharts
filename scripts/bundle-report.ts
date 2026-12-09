@@ -39,7 +39,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
   compareSnapshots,
@@ -94,35 +94,31 @@ function readVersion(packageJson: string | null): string | undefined {
   return typeof version === 'string' ? version : undefined;
 }
 
-/** The examples that another checkout tracks itself, if it has a list that this script can read. */
-async function readOwnTrackedExamples(packageRoot: string): Promise<ReadonlyArray<string>> {
-  const file = path.join(packageRoot, 'scripts', 'example-bundles.ts');
-  if (packageRoot === repoRoot || !fs.existsSync(file)) {
+const EXAMPLE_BUNDLES_FILE = 'scripts/example-bundles.ts';
+
+/**
+ * Reads the `TRACKED_EXAMPLES` list from the source of scripts/example-bundles.ts, without running it,
+ * so that it works for any commit. Commits from before the list existed track nothing.
+ */
+function parseTrackedExamples(source: string | null): string[] {
+  const list = source?.match(/TRACKED_EXAMPLES\b[^=]*=\s*\[([^\]]*)\]/)?.[1];
+  if (list == null) {
     return [];
   }
-  try {
-    const { TRACKED_EXAMPLES } = await import(pathToFileURL(file).href);
-    return Array.isArray(TRACKED_EXAMPLES) ? TRACKED_EXAMPLES.filter(example => typeof example === 'string') : [];
-  } catch (error) {
-    console.log(`Cannot read the tracked examples of ${packageRoot}, so measuring this checkout's list only.`, error);
-    return [];
-  }
+  return [...list.replace(/\/\/.*$/gm, '').matchAll(/(['"])([^'"]+)\1/g)].map(match => match[2]);
 }
 
 /**
  * Measures the checkout that `RECHARTS_PACKAGE_ROOT` points at (this one by default).
  * Runs in its own process because scripts/treeshaking.ts reads that variable when it loads.
  */
-async function measure(outputFile: string, label: string, sha: string): Promise<void> {
-  const { TRACKED_EXAMPLES, getTrackedExampleFiles, buildExampleBundles } = await import('./example-bundles.ts');
+async function measure(outputFile: string, label: string, sha: string, examples: ReadonlyArray<string>): Promise<void> {
+  const { getTrackedExampleFiles, buildExampleBundles } = await import('./example-bundles.ts');
   const { packageRoot } = await import('./treeshaking.ts');
   if (!fs.existsSync(path.join(packageRoot, 'es6', 'index.js'))) {
     throw new Error(`${packageRoot} has no es6 build. Run npm run build-es6 there first.`);
   }
-  // Measure the examples that either this checkout or the measured one tracks. Otherwise an example renamed
-  // between the two would show up as added, without the removal of its old name.
-  const examples = new Set([...TRACKED_EXAMPLES, ...(await readOwnTrackedExamples(packageRoot))]);
-  const files = getTrackedExampleFiles([...examples]).filter(file => {
+  const files = getTrackedExampleFiles(examples).filter(file => {
     const exists = fs.existsSync(file);
     if (!exists) {
       console.log(`Skipping ${path.relative(packageRoot, file)}: not in ${label}.`);
@@ -157,18 +153,26 @@ function describeCommit(sha: string): string {
   return version == null ? sha.slice(0, 7) : `${version} (${sha.slice(0, 7)})`;
 }
 
-function measureCheckout(packageRoot: string, outputFile: string, label: string, sha: string): BundleSnapshot {
-  run(process.execPath, [currentFile, 'measure', '--out', outputFile, '--label', label, '--sha', sha], repoRoot, {
+function measureCheckout(
+  packageRoot: string,
+  outputFile: string,
+  label: string,
+  sha: string,
+  examples: ReadonlyArray<string>,
+): BundleSnapshot {
+  const args = ['measure', '--out', outputFile, '--label', label, '--sha', sha, '--examples', JSON.stringify(examples)];
+  run(process.execPath, [currentFile, ...args], repoRoot, {
     ...process.env,
     RECHARTS_PACKAGE_ROOT: packageRoot,
   });
   return JSON.parse(fs.readFileSync(outputFile, 'utf-8'));
 }
 
-function getMeasuringCodeHash(): string {
+function getMeasurementHash(examples: ReadonlyArray<string>): string {
   const hash = crypto.createHash('sha256');
   MEASURING_CODE.forEach(file => hash.update(fs.readFileSync(path.join(repoRoot, file))));
   hash.update(process.version);
+  hash.update(JSON.stringify(examples));
   return hash.digest('hex').slice(0, 12);
 }
 
@@ -180,8 +184,8 @@ function resolveDefaultBase(): string {
   return mergeBase;
 }
 
-function measureCommit(sha: string, label: string): BundleSnapshot {
-  const cacheFile = path.join(cacheDirectory, `${sha}-${getMeasuringCodeHash()}.json`);
+function measureCommit(sha: string, label: string, examples: ReadonlyArray<string>): BundleSnapshot {
+  const cacheFile = path.join(cacheDirectory, `${sha}-${getMeasurementHash(examples)}.json`);
   if (fs.existsSync(cacheFile)) {
     console.log(`Using the cached measurement of ${label} (${sha.slice(0, 7)}).`);
     const cached: BundleSnapshot = JSON.parse(fs.readFileSync(cacheFile, 'utf-8'));
@@ -201,7 +205,7 @@ function measureCommit(sha: string, label: string): BundleSnapshot {
       run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], worktree);
     }
     run('npm', ['run', 'build-es6'], worktree);
-    return measureCheckout(worktree, cacheFile, label, sha);
+    return measureCheckout(worktree, cacheFile, label, sha, examples);
   } finally {
     tryGit(['worktree', 'remove', '--force', worktree]);
     fs.rmSync(worktree, { recursive: true, force: true });
@@ -241,14 +245,15 @@ async function main(): Promise<void> {
       // Used by the internal `measure` command.
       label: { type: 'string' },
       sha: { type: 'string' },
+      examples: { type: 'string' },
     },
   });
 
   if (positionals[0] === 'measure') {
-    if (values.out == null || values.label == null || values.sha == null) {
-      throw new Error('measure needs --out, --label and --sha.');
+    if (values.out == null || values.label == null || values.sha == null || values.examples == null) {
+      throw new Error('measure needs --out, --label, --sha and --examples.');
     }
-    await measure(path.resolve(values.out), values.label, values.sha);
+    await measure(path.resolve(values.out), values.label, values.sha, JSON.parse(values.examples));
     return;
   }
   if (positionals.length > 0) {
@@ -266,10 +271,21 @@ async function main(): Promise<void> {
   const baseSha = values['no-base'] ? null : resolveCommit(values.base ?? resolveDefaultBase());
   const baseLabel = values['base-label'] ?? (values.base == null || baseSha == null ? 'main' : describeCommit(baseSha));
 
+  const headRefSha = values.head == null ? null : resolveCommit(values.head);
+  // Both sides measure every example that this checkout, the base or the head tracks, each skipping the ones it does
+  // not have. Otherwise an example tracked on one side only would show as added or removed although it exists on both.
+  const examples = [
+    ...new Set([
+      ...parseTrackedExamples(fs.readFileSync(path.join(repoRoot, EXAMPLE_BUNDLES_FILE), 'utf-8')),
+      ...[baseSha, headRefSha].flatMap(sha =>
+        sha == null ? [] : parseTrackedExamples(tryGit(['show', `${sha}:${EXAMPLE_BUNDLES_FILE}`])),
+      ),
+    ]),
+  ].sort();
+
   let head: BundleSnapshot;
-  if (values.head != null) {
-    const headSha = resolveCommit(values.head);
-    head = measureCommit(headSha, values['head-label'] ?? describeCommit(headSha));
+  if (headRefSha != null) {
+    head = measureCommit(headRefSha, values['head-label'] ?? describeCommit(headRefSha), examples);
   } else {
     if (!values['skip-build']) {
       run('npm', ['run', 'build-es6'], repoRoot);
@@ -280,9 +296,10 @@ async function main(): Promise<void> {
       path.join(cacheDirectory, 'head.json'),
       values['head-label'] ?? 'this branch',
       headSha,
+      examples,
     );
   }
-  const base = baseSha == null ? null : measureCommit(baseSha, baseLabel);
+  const base = baseSha == null ? null : measureCommit(baseSha, baseLabel, examples);
 
   const report: BundleReport = {
     schemaVersion: 1,
