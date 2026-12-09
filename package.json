@@ -55,6 +55,7 @@
     "autofix": "eslint . --fix",
     "analyse": "cross-env NODE_ENV=analyse webpack -o umd/Recharts.js",
     "trace-bundle": "node scripts/trace-bundle.ts",
+    "example-bundles": "node scripts/example-bundles.ts",
     "generate-bundle-data": "npm exec --prefix ./www -- tsx ./scripts/generate-bundle-data.ts",
     "prettier": "prettier . --write",
     "tsc": "tsc",

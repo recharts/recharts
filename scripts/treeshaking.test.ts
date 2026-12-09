@@ -18,6 +18,13 @@ import {
 import { treeshakingGroups } from './treeshaking-groups';
 import { findMatchingModules, findShortestPaths } from './trace-bundle.ts';
 import { ProjectDocReader } from '../omnidoc/readProject';
+import {
+  appBundleOptions,
+  buildExampleBundle,
+  exampleComponentsDirectory,
+  getExampleBundleName,
+  getTrackedExampleFiles,
+} from './example-bundles.ts';
 
 const es6EntryPath = path.resolve(__dirname, '..', 'es6', 'index.js');
 const es6EntryExists = existsSync(es6EntryPath);
@@ -191,6 +198,44 @@ describe('tree-shaking: zoom is opt-in', () => {
         'util/zoom/zoomActions.ts',
       ]),
     );
+  }, 60_000);
+});
+
+describe('example bundles', () => {
+  it('tracks examples that exist, each with a unique name', () => {
+    const files = getTrackedExampleFiles();
+    expect(files.filter(file => !existsSync(file))).toEqual([]);
+    expect(new Set(files.map(getExampleBundleName)).size).toBe(files.length);
+    expect(getExampleBundleName(path.join(exampleComponentsDirectory, 'LineChart', 'SimpleLineChart.tsx'))).toBe(
+      'LineChart-SimpleLineChart',
+    );
+  });
+});
+
+describe.skipIf(!es6EntryExists)('example bundles integration', () => {
+  const example = path.join(exampleComponentsDirectory, 'BarChart', 'AnimatedBarTimeSeriesExample.tsx');
+
+  it('bundles the example, the es6 build and its dependencies, but not the website helpers', async () => {
+    const graph = await getModuleGraph(example, appBundleOptions);
+    const renderedIds = graph.filter(node => node.renderedLength > 0).map(node => node.id);
+    const websiteDirectory = path.resolve(__dirname, '..', 'www', 'src');
+
+    expect(renderedIds).toContain(example);
+    expect(renderedIds.some(id => id.startsWith(path.resolve(__dirname, '..', 'es6') + path.sep))).toBe(true);
+    expect(renderedIds.some(id => id.includes(`${path.sep}node_modules${path.sep}d3-scale${path.sep}`))).toBe(true);
+    expect(renderedIds.filter(id => id.startsWith(websiteDirectory + path.sep) && id !== example)).toEqual([]);
+    expect(renderedIds.some(id => id.startsWith(srcDirectory + path.sep))).toBe(false);
+  }, 60_000);
+
+  it('builds in production mode and minifies', async () => {
+    const bundle = await buildExampleBundle(example);
+    expect(bundle.name).toBe('BarChart-AnimatedBarTimeSeriesExample');
+    expect(bundle.code).not.toContain('process.env.NODE_ENV');
+    expect(bundle.gzipBytes).toBeGreaterThan(0);
+    expect(bundle.gzipBytes).toBeLessThan(bundle.minifiedBytes);
+
+    const unminified = getBundleSize(await treeshake(example, appBundleOptions));
+    expect(bundle.minifiedBytes).toBeLessThan(unminified);
   }, 60_000);
 });
 
