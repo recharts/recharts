@@ -25,6 +25,15 @@ npm run test -- path/to/TestFile.spec.tsx
 If you run all tests at once using `npm test`, it may take a long time to complete.
 Only do that when you want to verify that everything is working correctly.
 
+To measure unit test coverage, use `npm run test-coverage` (not `vitest --coverage` directly: the
+config needs the `unit:*` projects). Pass test files to scope the run, and read the result for the
+source file you care about. The HTML report and `coverage-final.json` (per-statement hit counts)
+are written to `coverage/`.
+
+```shell
+npm run test-coverage -- test/cartesian/Brush.spec.tsx
+```
+
 This project has a thorough pre-push git hook (build, test, check-types, lint) that can take around
 5 minutes to complete. When running `git push`, allow a timeout of up to 10 minutes.
 
