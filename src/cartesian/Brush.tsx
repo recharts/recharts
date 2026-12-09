@@ -11,6 +11,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useState,
 } from 'react';
 import { scalePoint, ScalePoint } from 'victory-vendor/d3-scale';
 import { range } from 'es-toolkit';
@@ -37,6 +38,12 @@ import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaul
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
 import { RechartsFill } from '../fill/RechartsFill';
 import { splitFill, useFillPaint } from '../fill/fillDefinitions';
+import {
+  BrushPointerEvent,
+  BrushTravellerId,
+  BrushZoomRegistration,
+  useBrushZoomRegistration,
+} from './brushZoomRegistry';
 
 /**
  * @since 3.11
@@ -205,7 +212,17 @@ type PropertiesFromContext = {
   onChange: OnBrushUpdate;
 };
 
-type BrushTravellerId = 'startX' | 'endX';
+/**
+ * What the travellers and the text read: the props, with the position and the selected indexes.
+ */
+type BrushLayoutProps = BrushInternalProps & {
+  x: number;
+  y: number;
+  width: number;
+  data: ChartData;
+  startIndex: number;
+  endIndex: number;
+};
 
 function DefaultTraveller(props: TravellerProps) {
   const { x, y, width, height, stroke } = props;
@@ -293,7 +310,7 @@ function TravellerLayer({
    * Index of the data point this traveller sits on.
    */
   valueIndex: number;
-  otherProps: BrushWithStateProps;
+  otherProps: BrushLayoutProps;
   onMouseEnter: (e: MouseOrTouchEvent) => void;
   onMouseLeave: (e: MouseOrTouchEvent) => void;
   onMouseDown: (e: MouseOrTouchEvent) => void;
@@ -664,10 +681,169 @@ const createScale = ({
 const isTouch = (e: TouchEvent<SVGElement> | React.MouseEvent<SVGElement>): e is TouchEvent<SVGElement> =>
   (e as TouchEvent<SVGElement>).changedTouches && !!(e as TouchEvent<SVGElement>).changedTouches.length;
 
-type MouseOrTouchEvent = React.MouseEvent<SVGGElement> | TouchEvent<SVGGElement>;
+type MouseOrTouchEvent = BrushPointerEvent;
 
 type BrushWithStateProps = BrushInternalProps &
   PropertiesFromContext & { startIndexControlledFromProps?: number; endIndexControlledFromProps?: number };
+
+/**
+ * Draws the Brush: the background, the panorama, the slide between the travellers, the travellers
+ * and the text next to them. The slicing Brush and the zoom mode Brush both draw with it; they differ
+ * in where the travellers are and in what dragging them does.
+ */
+function BrushLayout({
+  props,
+  x,
+  y,
+  width,
+  data,
+  startIndex,
+  endIndex,
+  startX,
+  endX,
+  startTravellerIndex,
+  endTravellerIndex,
+  isActive,
+  onLeaveWrapper,
+  onTouchMove,
+  onEnterSlideOrTraveller,
+  onLeaveSlideOrTraveller,
+  onSlideDragStart,
+  travellerDragStartHandlers,
+  onTravellerMoveKeyboard,
+  onTravellerFocusChange,
+}: {
+  props: BrushInternalProps;
+  x: number;
+  y: number;
+  width: number;
+  data: ChartData;
+  /** Index of the first selected data point, shown next to the left traveller. */
+  startIndex: number;
+  /** Index of the last selected data point, shown next to the right traveller. */
+  endIndex: number;
+  /** Pixel position of the left edge of the `startX` traveller. */
+  startX: number;
+  /** Pixel position of the left edge of the `endX` traveller. */
+  endX: number;
+  /** Index of the data point the `startX` traveller sits on. */
+  startTravellerIndex: number;
+  /** Index of the data point the `endX` traveller sits on. */
+  endTravellerIndex: number;
+  /** Whether the user is interacting with the Brush, which shows the text. */
+  isActive: boolean | undefined;
+  onLeaveWrapper?: () => void;
+  onTouchMove?: (e: TouchEvent<SVGGElement>) => void;
+  onEnterSlideOrTraveller: () => void;
+  onLeaveSlideOrTraveller: () => void;
+  onSlideDragStart: (e: MouseOrTouchEvent) => void;
+  travellerDragStartHandlers: Record<BrushTravellerId, (e: MouseOrTouchEvent) => void>;
+  onTravellerMoveKeyboard: (direction: -1 | 1, travellerId: BrushTravellerId) => void;
+  onTravellerFocusChange: (isFocused: boolean) => void;
+}) {
+  const {
+    className,
+    children,
+    dy,
+    height,
+    alwaysShowText,
+    fill,
+    fillDefinition,
+    stroke,
+    travellerWidth,
+    tickFormatter,
+    dataKey,
+    padding,
+  } = props;
+  const calculatedY = y + (dy ?? 0);
+  const travellerProps = useMemo(
+    (): BrushLayoutProps => ({ ...props, x, y: calculatedY, width, data, startIndex, endIndex }),
+    [props, x, calculatedY, width, data, startIndex, endIndex],
+  );
+  const onFocus = useCallback(() => onTravellerFocusChange(true), [onTravellerFocusChange]);
+  const onBlur = useCallback(() => onTravellerFocusChange(false), [onTravellerFocusChange]);
+
+  if (
+    !data ||
+    !data.length ||
+    !isNumber(x) ||
+    !isNumber(y) ||
+    !isNumber(width) ||
+    !isNumber(height) ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    return null;
+  }
+
+  const layerClass = clsx('recharts-brush', className);
+  const style = generatePrefixStyle('userSelect', 'none');
+
+  return (
+    <Layer className={layerClass} onMouseLeave={onLeaveWrapper} onTouchMove={onTouchMove} style={style}>
+      {fillDefinition != null && <defs>{fillDefinition}</defs>}
+      <Background x={x} y={calculatedY} width={width} height={height} fill={fill} stroke={stroke} />
+      <PanoramaContextProvider>
+        <Panorama x={x} y={calculatedY} width={width} height={height} data={data} padding={padding}>
+          {children}
+        </Panorama>
+      </PanoramaContextProvider>
+      <Slide
+        y={calculatedY}
+        height={height}
+        stroke={stroke}
+        travellerWidth={travellerWidth}
+        startX={startX}
+        endX={endX}
+        onMouseEnter={onEnterSlideOrTraveller}
+        onMouseLeave={onLeaveSlideOrTraveller}
+        onMouseDown={onSlideDragStart}
+        onTouchStart={onSlideDragStart}
+      />
+      <TravellerLayer
+        travellerX={startX}
+        valueIndex={startTravellerIndex}
+        id="startX"
+        otherProps={travellerProps}
+        onMouseEnter={onEnterSlideOrTraveller}
+        onMouseLeave={onLeaveSlideOrTraveller}
+        onMouseDown={travellerDragStartHandlers.startX}
+        onTouchStart={travellerDragStartHandlers.startX}
+        onTravellerMoveKeyboard={onTravellerMoveKeyboard}
+        onFocus={onFocus}
+        onBlur={onBlur}
+      />
+      <TravellerLayer
+        travellerX={endX}
+        valueIndex={endTravellerIndex}
+        id="endX"
+        otherProps={travellerProps}
+        onMouseEnter={onEnterSlideOrTraveller}
+        onMouseLeave={onLeaveSlideOrTraveller}
+        onMouseDown={travellerDragStartHandlers.endX}
+        onTouchStart={travellerDragStartHandlers.endX}
+        onTravellerMoveKeyboard={onTravellerMoveKeyboard}
+        onFocus={onFocus}
+        onBlur={onBlur}
+      />
+      {(isActive || alwaysShowText) && (
+        <BrushText
+          startIndex={startIndex}
+          endIndex={endIndex}
+          y={calculatedY}
+          height={height}
+          travellerWidth={travellerWidth}
+          stroke={stroke}
+          tickFormatter={tickFormatter}
+          dataKey={dataKey}
+          data={data}
+          startX={startX}
+          endX={endX}
+        />
+      )}
+    </Layer>
+  );
+}
 
 class BrushWithState extends PureComponent<BrushWithStateProps, State> {
   constructor(props: BrushWithStateProps) {
@@ -1018,125 +1194,40 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
   };
 
   render() {
-    const {
-      data,
-      className,
-      children,
-      x,
-      y,
-      dy,
-      width,
-      height,
-      alwaysShowText,
-      fill,
-      fillDefinition,
-      stroke,
-      startIndex,
-      endIndex,
-      travellerWidth,
-      tickFormatter,
-      dataKey,
-      padding,
-    } = this.props;
+    const { x, y, width, data, startIndex, endIndex } = this.props;
     const { startX, endX, isTextActive, isSlideMoving, isTravellerMoving, isTravellerFocused } = this.state;
-
-    if (
-      !data ||
-      !data.length ||
-      !isNumber(x) ||
-      !isNumber(y) ||
-      !isNumber(width) ||
-      !isNumber(height) ||
-      width <= 0 ||
-      height <= 0
-    ) {
-      return null;
-    }
-
-    const layerClass = clsx('recharts-brush', className);
-    const style = generatePrefixStyle('userSelect', 'none');
-    const calculatedY = y + (dy ?? 0);
     // The travellers can be dragged past each other, so the left one holds startIndex whatever its id.
     const isStartTravellerLeft = startX <= endX;
 
     return (
-      <Layer
-        className={layerClass}
-        onMouseLeave={this.handleLeaveWrapper}
+      <BrushLayout
+        props={this.props}
+        x={x}
+        y={y}
+        width={width}
+        data={data}
+        startIndex={startIndex}
+        endIndex={endIndex}
+        startX={startX}
+        endX={endX}
+        startTravellerIndex={isStartTravellerLeft ? startIndex : endIndex}
+        endTravellerIndex={isStartTravellerLeft ? endIndex : startIndex}
+        isActive={isTextActive || isSlideMoving || isTravellerMoving || isTravellerFocused}
+        onLeaveWrapper={this.handleLeaveWrapper}
         onTouchMove={this.handleTouchMove}
-        style={style}
-      >
-        {fillDefinition != null && <defs>{fillDefinition}</defs>}
-        <Background x={x} y={calculatedY} width={width} height={height} fill={fill} stroke={stroke} />
-        <PanoramaContextProvider>
-          <Panorama x={x} y={calculatedY} width={width} height={height} data={data} padding={padding}>
-            {children}
-          </Panorama>
-        </PanoramaContextProvider>
-        <Slide
-          y={calculatedY}
-          height={height}
-          stroke={stroke}
-          travellerWidth={travellerWidth}
-          startX={startX}
-          endX={endX}
-          onMouseEnter={this.handleEnterSlideOrTraveller}
-          onMouseLeave={this.handleLeaveSlideOrTraveller}
-          onMouseDown={this.handleSlideDragStart}
-          onTouchStart={this.handleSlideDragStart}
-        />
-        <TravellerLayer
-          travellerX={startX}
-          valueIndex={isStartTravellerLeft ? startIndex : endIndex}
-          id="startX"
-          otherProps={{ ...this.props, y: calculatedY }}
-          onMouseEnter={this.handleEnterSlideOrTraveller}
-          onMouseLeave={this.handleLeaveSlideOrTraveller}
-          onMouseDown={this.travellerDragStartHandlers.startX}
-          onTouchStart={this.travellerDragStartHandlers.startX}
-          onTravellerMoveKeyboard={this.handleTravellerMoveKeyboard}
-          onFocus={() => {
-            this.setState({ isTravellerFocused: true });
-          }}
-          onBlur={() => {
-            this.setState({ isTravellerFocused: false });
-          }}
-        />
-        <TravellerLayer
-          travellerX={endX}
-          valueIndex={isStartTravellerLeft ? endIndex : startIndex}
-          id="endX"
-          otherProps={{ ...this.props, y: calculatedY }}
-          onMouseEnter={this.handleEnterSlideOrTraveller}
-          onMouseLeave={this.handleLeaveSlideOrTraveller}
-          onMouseDown={this.travellerDragStartHandlers.endX}
-          onTouchStart={this.travellerDragStartHandlers.endX}
-          onTravellerMoveKeyboard={this.handleTravellerMoveKeyboard}
-          onFocus={() => {
-            this.setState({ isTravellerFocused: true });
-          }}
-          onBlur={() => {
-            this.setState({ isTravellerFocused: false });
-          }}
-        />
-        {(isTextActive || isSlideMoving || isTravellerMoving || isTravellerFocused || alwaysShowText) && (
-          <BrushText
-            startIndex={startIndex}
-            endIndex={endIndex}
-            y={calculatedY}
-            height={height}
-            travellerWidth={travellerWidth}
-            stroke={stroke}
-            tickFormatter={tickFormatter}
-            dataKey={dataKey}
-            data={data}
-            startX={startX}
-            endX={endX}
-          />
-        )}
-      </Layer>
+        onEnterSlideOrTraveller={this.handleEnterSlideOrTraveller}
+        onLeaveSlideOrTraveller={this.handleLeaveSlideOrTraveller}
+        onSlideDragStart={this.handleSlideDragStart}
+        travellerDragStartHandlers={this.travellerDragStartHandlers}
+        onTravellerMoveKeyboard={this.handleTravellerMoveKeyboard}
+        onTravellerFocusChange={this.handleTravellerFocusChange}
+      />
     );
   }
+
+  handleTravellerFocusChange = (isTravellerFocused: boolean) => {
+    this.setState({ isTravellerFocused });
+  };
 }
 
 function BrushInternal(props: BrushInternalProps) {
@@ -1201,6 +1292,63 @@ function BrushInternal(props: BrushInternalProps) {
   );
 }
 
+/**
+ * The Brush of a chart with `ZoomAndPan`: an overview of all the data with a window over the zoom
+ * viewport. It follows the viewport however it changes, and dragging it changes the viewport, which
+ * moves smoothly between data points instead of slicing the data.
+ */
+function BrushZoomMode(props: BrushInternalProps & { registration: BrushZoomRegistration }) {
+  const { registration, travellerWidth } = props;
+  const dispatch = useAppDispatch();
+  const chartData = useChartData();
+  const brushDimensions = useAppSelector(selectBrushDimensions);
+  const [isTextActive, setIsTextActive] = useState(false);
+  const [isTravellerFocused, setIsTravellerFocused] = useState(false);
+  const onEnterSlideOrTraveller = useCallback(() => setIsTextActive(true), []);
+  const onLeaveSlideOrTraveller = useCallback(() => setIsTextActive(false), []);
+  const dataLength = chartData?.length ?? 0;
+
+  useEffect(() => {
+    // The viewport decides what the chart shows, so the chart keeps all of its data.
+    if (dataLength > 0) {
+      dispatch(setDataStartEndIndexes({ startIndex: 0, endIndex: dataLength - 1 }));
+    }
+  }, [dispatch, dataLength, chartData]);
+
+  if (brushDimensions == null || chartData == null || dataLength === 0) {
+    return null;
+  }
+
+  const { Editor, maxZoom } = registration;
+  const { x, y, width } = brushDimensions;
+  return (
+    <Editor x={x} width={width} travellerWidth={travellerWidth} dataLength={dataLength} maxZoom={maxZoom}>
+      {brushWindow => (
+        <BrushLayout
+          props={props}
+          x={x}
+          y={y}
+          width={width}
+          data={chartData}
+          startIndex={brushWindow.startIndex}
+          endIndex={brushWindow.endIndex}
+          startX={brushWindow.startX}
+          endX={brushWindow.endX}
+          startTravellerIndex={brushWindow.startIndex}
+          endTravellerIndex={brushWindow.endIndex}
+          isActive={isTextActive || isTravellerFocused || brushWindow.isDragging}
+          onEnterSlideOrTraveller={onEnterSlideOrTraveller}
+          onLeaveSlideOrTraveller={onLeaveSlideOrTraveller}
+          onSlideDragStart={brushWindow.onSlideDragStart}
+          travellerDragStartHandlers={brushWindow.travellerDragStartHandlers}
+          onTravellerMoveKeyboard={brushWindow.onTravellerMoveKeyboard}
+          onTravellerFocusChange={setIsTravellerFocused}
+        />
+      )}
+    </Editor>
+  );
+}
+
 function BrushSettingsDispatcher({ geometry }: { geometry: BrushSettings }): null {
   const dispatch = useAppDispatch();
   const id = useUniqueId();
@@ -1238,6 +1386,12 @@ export const defaultBrushProps = {
  *
  * If a chart is synchronized with other charts using the `syncId` prop on the chart,
  * the brush will also synchronize the zooming and panning between all synchronized charts.
+ *
+ * In a chart with `ZoomAndPan`, the Brush edits the zoom viewport of the x axis instead of slicing the
+ * data: its window follows the viewport however it changes, and dragging the window or its travellers
+ * pans and zooms smoothly between data points, up to `maxZoom` of `ZoomAndPan`. The data stays whole,
+ * so `startIndex`, `endIndex`, `gap`, `onChange` and `onDragEnd` have no effect there; read the
+ * viewport with `useZoom` instead.
  *
  * @see {@link https://recharts.github.io/en-US/examples/BrushBarChart/ BarChart with Brush}
  * @see {@link https://recharts.github.io/en-US/examples/SynchronizedLineChart/ Synchronized Brush}
@@ -1278,10 +1432,20 @@ export function Brush(propsWithFillObject: Props) {
           fill: outsideProps.fill,
           stroke: outsideProps.stroke,
         };
+  const zoomRegistration = useBrushZoomRegistration();
   return (
     <>
       <BrushSettingsDispatcher geometry={geometry} />
-      <BrushInternal {...props} travellerStyleProps={travellerStyleProps} fillDefinition={background.definition} />
+      {zoomRegistration == null ? (
+        <BrushInternal {...props} travellerStyleProps={travellerStyleProps} fillDefinition={background.definition} />
+      ) : (
+        <BrushZoomMode
+          {...props}
+          travellerStyleProps={travellerStyleProps}
+          fillDefinition={background.definition}
+          registration={zoomRegistration}
+        />
+      )}
     </>
   );
 }

@@ -1,0 +1,414 @@
+import * as React from 'react';
+import { ReactNode } from 'react';
+import { act, fireEvent, render } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { Brush, Line, LineChart, useZoom, XAxis, YAxis, ZoomAndPan } from '../../../src';
+import type { UseZoomResult } from '../../../src';
+import { useAppStateReader } from '../../../src/state/hooks';
+import type { RechartsRootState } from '../../../src/state/store';
+import { assertNotNull } from '../../helper/assertNotNull';
+
+const data = Array.from({ length: 11 }, (_, i) => ({ name: `#${i}`, uv: 100 + i * 10 }));
+
+/*
+ * The chart is 400 px wide with the default margin of 5 px and no y axis, so the Brush starts at x = 5
+ * and is 390 px wide. Its travellers are 10 px wide, so they move along a 380 px rail from x = 5.
+ */
+const RAIL_START = 5;
+const RAIL_LENGTH = 380;
+const TRAVELLER_WIDTH = 10;
+
+let zoomApi: UseZoomResult, readState: () => RechartsRootState | undefined;
+
+function Probe(): null {
+  zoomApi = useZoom();
+  readState = useAppStateReader();
+  return null;
+}
+
+function ZoomedChart({
+  children,
+  zoom = <ZoomAndPan />,
+  brush = <Brush dataKey="name" travellerWidth={TRAVELLER_WIDTH} />,
+  reversed,
+  syncId,
+  width = 400,
+}: {
+  children?: ReactNode;
+  zoom?: ReactNode;
+  brush?: ReactNode;
+  reversed?: boolean;
+  syncId?: string;
+  width?: number;
+}) {
+  return (
+    <LineChart width={width} height={300} data={data} syncId={syncId}>
+      <XAxis dataKey="name" reversed={reversed} />
+      <YAxis hide />
+      <Line dataKey="uv" isAnimationActive={false} />
+      {zoom}
+      {brush}
+      <Probe />
+      {children}
+    </LineChart>
+  );
+}
+
+function travellers(container: Element): [Element, Element] {
+  const [start, end] = Array.from(container.querySelectorAll('.recharts-brush-traveller'));
+  assertNotNull(start);
+  assertNotNull(end);
+  return [start, end];
+}
+
+/** The left edge of each traveller, from the rectangle the default traveller draws. */
+function travellerXs(container: Element): [number, number] {
+  const [start, end] = travellers(container);
+  return [Number(start.querySelector('rect')?.getAttribute('x')), Number(end.querySelector('rect')?.getAttribute('x'))];
+}
+
+function slide(container: Element): Element {
+  const element = container.querySelector('.recharts-brush-slide');
+  assertNotNull(element);
+  return element;
+}
+
+function drag(element: Element, fromX: number, toX: number) {
+  fireEvent.mouseDown(element, { clientX: fromX });
+  fireEvent.mouseMove(window, { clientX: toX });
+  fireEvent.mouseUp(window, { clientX: toX });
+}
+
+function setViewport(x: { start: number; end: number }) {
+  act(() => {
+    zoomApi.setViewport({ x });
+  });
+}
+
+describe('Brush in a chart with ZoomAndPan', () => {
+  it('starts with the travellers at both ends of the Brush', () => {
+    const { container } = render(<ZoomedChart />);
+
+    expect(travellerXs(container)).toEqual([RAIL_START, RAIL_START + RAIL_LENGTH]);
+  });
+
+  it('follows the viewport, moving smoothly between data points', () => {
+    const { container } = render(<ZoomedChart />);
+
+    setViewport({ start: 0.25, end: 0.625 });
+
+    const [startX, endX] = travellerXs(container);
+    expect(startX).toBeCloseTo(RAIL_START + 0.25 * RAIL_LENGTH);
+    expect(endX).toBeCloseTo(RAIL_START + 0.625 * RAIL_LENGTH);
+  });
+
+  it('keeps all the data in the chart: the viewport, not the Brush, decides what is visible', () => {
+    render(<ZoomedChart brush={<Brush startIndex={2} endIndex={5} />} />);
+
+    setViewport({ start: 0.2, end: 0.5 });
+
+    expect(readState()?.chartData).toMatchObject({ dataStartIndex: 0, dataEndIndex: data.length - 1 });
+  });
+
+  it('shows all the data in the panorama however far the chart is zoomed', () => {
+    const { container } = render(
+      <ZoomedChart
+        brush={
+          <Brush travellerWidth={TRAVELLER_WIDTH}>
+            <LineChart>
+              <Line dataKey="uv" isAnimationActive={false} dot />
+            </LineChart>
+          </Brush>
+        }
+      />,
+    );
+    const panoramaDots = () =>
+      Array.from(container.querySelectorAll('.recharts-brush .recharts-line-dot')).map(dot =>
+        Number(dot.getAttribute('cx')),
+      );
+    const before = panoramaDots();
+    expect(before).toHaveLength(data.length);
+
+    setViewport({ start: 0.3, end: 0.4 });
+
+    expect(panoramaDots()).toEqual(before);
+  });
+
+  it('pans the viewport when the slide is dragged, keeping its width', () => {
+    const { container } = render(<ZoomedChart />);
+    setViewport({ start: 0.2, end: 0.4 });
+
+    drag(slide(container), 150, 150 + 0.1 * RAIL_LENGTH);
+
+    expect(zoomApi.viewport.x.start).toBeCloseTo(0.3);
+    expect(zoomApi.viewport.x.end).toBeCloseTo(0.5);
+  });
+
+  it('stops panning at the end of the axis', () => {
+    const { container } = render(<ZoomedChart />);
+    setViewport({ start: 0.6, end: 0.8 });
+
+    drag(slide(container), 300, 600);
+
+    expect(zoomApi.viewport.x.start).toBeCloseTo(0.8);
+    expect(zoomApi.viewport.x.end).toBeCloseTo(1);
+  });
+
+  it('zooms by dragging a traveller, and leaves the other edge where it is', () => {
+    const { container } = render(<ZoomedChart />);
+
+    drag(travellers(container)[0], RAIL_START, RAIL_START + 0.25 * RAIL_LENGTH);
+
+    expect(zoomApi.viewport.x.start).toBeCloseTo(0.25);
+    expect(zoomApi.viewport.x.end).toBeCloseTo(1);
+
+    drag(travellers(container)[1], 0, -0.25 * RAIL_LENGTH);
+
+    expect(zoomApi.viewport.x.start).toBeCloseTo(0.25);
+    expect(zoomApi.viewport.x.end).toBeCloseTo(0.75);
+  });
+
+  it('measures a drag from where it started, so moving back and forth does not drift', () => {
+    const { container } = render(<ZoomedChart />);
+    const [startTraveller] = travellers(container);
+
+    fireEvent.mouseDown(startTraveller, { clientX: 10 });
+    fireEvent.mouseMove(window, { clientX: 200 });
+    fireEvent.mouseMove(window, { clientX: 57 });
+    fireEvent.mouseMove(window, { clientX: 10 + 0.1 * RAIL_LENGTH });
+    fireEvent.mouseUp(window);
+
+    expect(zoomApi.viewport.x.start).toBeCloseTo(0.1);
+    expect(zoomApi.viewport.x.end).toBeCloseTo(1);
+  });
+
+  it('stops a traveller at maxZoom of ZoomAndPan while the other one stays', () => {
+    const { container } = render(<ZoomedChart zoom={<ZoomAndPan maxZoom={4} />} />);
+
+    drag(travellers(container)[1], 0, -RAIL_LENGTH);
+
+    expect(zoomApi.viewport.x.start).toBeCloseTo(0);
+    expect(zoomApi.viewport.x.end).toBeCloseTo(0.25);
+  });
+
+  it('does not let the travellers pass each other', () => {
+    const { container } = render(<ZoomedChart zoom={<ZoomAndPan maxZoom={1000} />} />);
+    setViewport({ start: 0.4, end: 0.6 });
+
+    drag(travellers(container)[0], 0, RAIL_LENGTH);
+
+    expect(zoomApi.viewport.x.start).toBeCloseTo(0.6, 2);
+    expect(zoomApi.viewport.x.end).toBeCloseTo(0.6);
+    const [startX, endX] = travellerXs(container);
+    expect(startX).toBeLessThanOrEqual(endX);
+  });
+
+  it('shows the edge labels while dragging', () => {
+    const { container } = render(<ZoomedChart />);
+    setViewport({ start: 0.2, end: 0.5 });
+
+    fireEvent.mouseDown(slide(container), { clientX: 100 });
+
+    const texts = Array.from(container.querySelectorAll('.recharts-brush-texts text')).map(text => text.textContent);
+    expect(texts).toEqual(['#2', '#5']);
+
+    fireEvent.mouseUp(window);
+    expect(container.querySelectorAll('.recharts-brush-texts')).toHaveLength(0);
+  });
+
+  describe('keyboard and ARIA', () => {
+    it('reports the nearest data index as the slider value', () => {
+      const { container } = render(<ZoomedChart />);
+      setViewport({ start: 0.3, end: 0.72 });
+
+      const [start, end] = travellers(container);
+      expect(start.getAttribute('role')).toBe('slider');
+      expect(start.getAttribute('aria-valuemin')).toBe('0');
+      expect(start.getAttribute('aria-valuemax')).toBe(String(data.length - 1));
+      expect(start.getAttribute('aria-valuenow')).toBe('3');
+      expect(start.getAttribute('aria-valuetext')).toBe('#3');
+      expect(end.getAttribute('aria-valuenow')).toBe('7');
+      expect(end.getAttribute('aria-valuetext')).toBe('#7');
+    });
+
+    it('moves a traveller by one data point per arrow key', () => {
+      const { container } = render(<ZoomedChart />);
+      const [start, end] = travellers(container);
+
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.2);
+      expect(start.getAttribute('aria-valuenow')).toBe('2');
+
+      fireEvent.keyDown(start, { key: 'ArrowLeft' });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.1);
+
+      fireEvent.keyDown(end, { key: 'ArrowLeft' });
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.9);
+      expect(end.getAttribute('aria-valuenow')).toBe('9');
+    });
+
+    it('does not move past the ends of the axis', () => {
+      const { container } = render(<ZoomedChart />);
+      const [start, end] = travellers(container);
+
+      fireEvent.keyDown(start, { key: 'ArrowLeft' });
+      fireEvent.keyDown(end, { key: 'ArrowRight' });
+
+      expect(zoomApi.viewport.x).toEqual({ start: 0, end: 1 });
+    });
+  });
+
+  describe('reversed axis', () => {
+    it('draws the window where the reversed axis shows the viewport', () => {
+      const { container } = render(<ZoomedChart reversed />);
+
+      setViewport({ start: 0, end: 0.32 });
+
+      const [startX, endX] = travellerXs(container);
+      expect(startX).toBeCloseTo(RAIL_START + 0.68 * RAIL_LENGTH);
+      expect(endX).toBeCloseTo(RAIL_START + RAIL_LENGTH);
+      const [start, end] = travellers(container);
+      expect(start.getAttribute('aria-valuenow')).toBe('3');
+      expect(end.getAttribute('aria-valuenow')).toBe('0');
+    });
+
+    it('moves the end of the viewport with the left traveller', () => {
+      const { container } = render(<ZoomedChart reversed />);
+
+      drag(travellers(container)[0], 0, 0.25 * RAIL_LENGTH);
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.75);
+    });
+
+    it('pans towards the start of the axis when the slide is dragged right', () => {
+      const { container } = render(<ZoomedChart reversed />);
+      setViewport({ start: 0.4, end: 0.6 });
+
+      drag(slide(container), 100, 100 + 0.1 * RAIL_LENGTH);
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.3);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.5);
+    });
+  });
+
+  it('edits the x viewport of a vertical chart, where x is the value axis', () => {
+    const { container } = render(
+      <LineChart width={400} height={300} data={data} layout="vertical">
+        <XAxis type="number" />
+        <YAxis dataKey="name" type="category" hide />
+        <Line dataKey="uv" isAnimationActive={false} />
+        <ZoomAndPan />
+        <Brush travellerWidth={TRAVELLER_WIDTH} />
+        <Probe />
+      </LineChart>,
+    );
+
+    drag(travellers(container)[1], 0, -0.5 * RAIL_LENGTH);
+
+    expect(zoomApi.viewport.x.end).toBeCloseTo(0.5);
+    expect(zoomApi.viewport.y).toEqual({ start: 0, end: 1 });
+  });
+
+  it('keeps the window over the same part of the axis when the chart resizes', () => {
+    const { container, rerender } = render(<ZoomedChart />);
+    setViewport({ start: 0.25, end: 0.5 });
+
+    rerender(<ZoomedChart width={600} />);
+
+    const railLength = 600 - 10 - TRAVELLER_WIDTH;
+    const [startX, endX] = travellerXs(container);
+    expect(startX).toBeCloseTo(RAIL_START + 0.25 * railLength);
+    expect(endX).toBeCloseTo(RAIL_START + 0.5 * railLength);
+  });
+
+  it('moves the viewport of charts that share its syncId', () => {
+    let otherZoomApi: UseZoomResult | undefined;
+    function OtherProbe(): null {
+      otherZoomApi = useZoom();
+      return null;
+    }
+    const { container } = render(
+      <>
+        <ZoomedChart syncId="brush-zoom" />
+        <LineChart width={400} height={300} data={data} syncId="brush-zoom">
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <OtherProbe />
+        </LineChart>
+      </>,
+    );
+
+    drag(travellers(container)[0], 0, 0.5 * RAIL_LENGTH);
+
+    expect(zoomApi.viewport.x.start).toBeCloseTo(0.5);
+    expect(otherZoomApi?.viewport.x.start).toBeCloseTo(0.5);
+  });
+
+  it('follows a viewport that a synchronised chart changes', () => {
+    let otherZoomApi: UseZoomResult | undefined;
+    function OtherProbe(): null {
+      otherZoomApi = useZoom();
+      return null;
+    }
+    const { container } = render(
+      <>
+        <ZoomedChart syncId="brush-zoom-follow" />
+        <LineChart width={400} height={300} data={data} syncId="brush-zoom-follow">
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <OtherProbe />
+        </LineChart>
+      </>,
+    );
+
+    act(() => {
+      otherZoomApi?.setViewport({ x: { start: 0.5, end: 1 } });
+    });
+
+    expect(travellerXs(container)[0]).toBeCloseTo(RAIL_START + 0.5 * RAIL_LENGTH);
+  });
+});
+
+describe('Brush without ZoomAndPan', () => {
+  it('slices the data and ignores the zoom viewport', () => {
+    const { container } = render(<ZoomedChart zoom={null} brush={<Brush startIndex={2} endIndex={5} />} />);
+
+    setViewport({ start: 0.5, end: 1 });
+
+    expect(readState()?.chartData).toMatchObject({ dataStartIndex: 2, dataEndIndex: 5 });
+    const [start, end] = travellers(container);
+    expect(start.getAttribute('aria-valuenow')).toBe('2');
+    expect(end.getAttribute('aria-valuenow')).toBe('5');
+  });
+
+  it('slices the data again once ZoomAndPan unmounts', () => {
+    const { container, rerender } = render(<ZoomedChart />);
+    setViewport({ start: 0.2, end: 0.6 });
+    expect(travellers(container)[0].getAttribute('aria-valuenow')).toBe('2');
+
+    rerender(<ZoomedChart zoom={null} />);
+
+    expect(travellers(container)[0].getAttribute('aria-valuenow')).toBe('0');
+    expect(travellers(container)[1].getAttribute('aria-valuenow')).toBe(String(data.length - 1));
+  });
+
+  it('stays a slicing Brush when a ZoomAndPan is only inside its panorama', () => {
+    render(
+      <ZoomedChart
+        zoom={null}
+        brush={
+          <Brush startIndex={1} endIndex={3}>
+            <LineChart>
+              <Line dataKey="uv" isAnimationActive={false} />
+              <ZoomAndPan />
+            </LineChart>
+          </Brush>
+        }
+      />,
+    );
+
+    expect(readState()?.chartData).toMatchObject({ dataStartIndex: 1, dataEndIndex: 3 });
+  });
+});

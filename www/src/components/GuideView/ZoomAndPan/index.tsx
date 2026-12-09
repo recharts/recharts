@@ -4,6 +4,8 @@ import { CodeEditorWithPreview } from '../../CodeEditorWithPreview.tsx';
 import QuickStartExample from './QuickStartExample.tsx';
 import quickStartExampleSource from './QuickStartExample.tsx?raw';
 import SyncedChartsExample from './SyncedChartsExample.tsx';
+import BrushOverviewExample from './BrushOverviewExample.tsx';
+import brushOverviewExampleSource from './BrushOverviewExample.tsx?raw';
 import syncedChartsExampleSource from './SyncedChartsExample.tsx?raw';
 import ViewportStateExample from './ViewportStateExample.tsx';
 import viewportStateExampleSource from './ViewportStateExample.tsx?raw';
@@ -354,6 +356,27 @@ export function ZoomAndPanGuide() {
         stackBlitzTitle="Recharts synced zoom across two charts"
       />
 
+      <h2>Brush as an overview</h2>
+      <p>
+        Add a <LinkToApi>Brush</LinkToApi> to a chart with <code>ZoomAndPan</code> and it becomes an overview of the
+        zoom viewport. Its panorama always shows all the data, and its window shows the part the chart zooms into. The
+        window follows the viewport however it changes: gestures, <code>useZoom()</code> and synced charts. Drag the
+        window to pan, or drag its edges or move them with the arrow keys to zoom. It moves smoothly between data
+        points, and its edges stop at <code>maxZoom</code> of <code>ZoomAndPan</code>.
+      </p>
+      <p>
+        The Brush is horizontal, so it always edits the <code>x</code> viewport: the category axis of a horizontal
+        chart, and the value axis of a <code>layout=&quot;vertical&quot;</code> one. In this mode it does not slice the
+        data, so <code>startIndex</code>, <code>endIndex</code>, <code>gap</code>, <code>onChange</code> and{' '}
+        <code>onDragEnd</code> have no effect; read the viewport with <code>useZoom()</code> instead. Without{' '}
+        <code>ZoomAndPan</code> the Brush slices the data as before.
+      </p>
+      <CodeEditorWithPreview
+        Component={BrushOverviewExample}
+        sourceCode={brushOverviewExampleSource}
+        stackBlitzTitle="Recharts Brush as a zoom overview"
+      />
+
       <h2>Your own controls</h2>
       <p>
         Inside a chart, <code>useZoom()</code> returns the viewport and functions to change it:{' '}
@@ -425,8 +448,8 @@ type ZoomViewport = { x?: AxisViewport; y?: AxisViewport };
         path hides what falls outside. The tooltip uses the same scales too, so it stays on the right data point.
       </p>
       <p>
-        This is different from the <LinkToApi>Brush</LinkToApi>, which filters the data to an index range. The Brush
-        moves by whole data points; zoom moves smoothly, also between categories.
+        This is different from a <LinkToApi>Brush</LinkToApi> without <code>ZoomAndPan</code>, which filters the data to
+        an index range. That Brush moves by whole data points; zoom moves smoothly, also between categories.
       </p>
     </article>
   );

@@ -39,7 +39,7 @@ function primaryAxisId(axes: ReadonlyArray<{ id: AxisId }>): AxisId | undefined 
  * Whether a dimension's primary axis is "flipped": its pixel range runs from high to low, i.e. the
  * domain grows toward the top / left of the screen. See {@link isRangeFlipped}.
  */
-function isDimensionFlipped(state: RechartsRootState, dimension: ZoomDimension): boolean {
+export function isDimensionFlipped(state: RechartsRootState, dimension: ZoomDimension): boolean {
   const axisType = dimension === 'x' ? 'xAxis' : 'yAxis';
   const id = primaryAxisId(dimension === 'x' ? selectAllXAxes(state) : selectAllYAxes(state));
   return id != null && isRangeFlipped(selectAxisRangeWithReverse(state, axisType, id, false));
