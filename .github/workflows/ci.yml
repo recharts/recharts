@@ -871,8 +871,12 @@ jobs:
           WEBSITE_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/www/"
           REPORT_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/vr-tests/"
           GALLERY_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/vr-gallery/preview.html"
-          # Deployed by Deploy bundle report, which also posts the size summary in a comment of its own.
-          BUNDLE_SIZE_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/bundle-size/"
+          # Deploy bundle report publishes this, and posts the size summary in a comment of its own. Link it only if it
+          # is on gh-pages, which the Deploy step has just brought up to date: the report may have failed or not run.
+          BUNDLE_SIZE_LINE=""
+          if [ -f "gh-pages/pr-$PR_NUMBER/bundle-size/index.html" ]; then
+            BUNDLE_SIZE_LINE="- **Bundle Size:** https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/bundle-size/"
+          fi
 
           # The hidden marker identifies this comment, so later pushes update it instead of adding a new one.
           MARKER="<!-- staging-deployment-details -->"
@@ -883,7 +887,7 @@ jobs:
           - **Website:** $WEBSITE_URL
           - **Test Report:** $REPORT_URL
           - **VR Gallery:** $GALLERY_URL
-          - **Bundle Size:** $BUNDLE_SIZE_URL
+          $BUNDLE_SIZE_LINE
 
           *These deployments will remain available for 30 days.*
           EOF
