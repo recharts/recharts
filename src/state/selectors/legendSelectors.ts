@@ -1,5 +1,5 @@
 import { createSelector } from 'reselect';
-import sortBy from 'es-toolkit/compat/sortBy';
+import { sortBy } from 'es-toolkit';
 import type { RechartsRootState } from '../store';
 import type { LegendSettings } from '../legendSlice';
 import type { LegendPayload } from '../../component/DefaultLegendContent';
@@ -16,6 +16,6 @@ export const selectLegendPayload: (state: RechartsRootState) => ReadonlyArray<Le
   [selectAllLegendPayload2DArray, selectLegendSettings],
   (payloads, { itemSorter }) => {
     const flat = payloads.flat(1);
-    return itemSorter ? sortBy(flat, itemSorter) : flat;
+    return itemSorter ? sortBy(flat, [itemSorter]) : flat;
   },
 );
