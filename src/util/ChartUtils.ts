@@ -1,4 +1,4 @@
-import { sortBy } from 'es-toolkit';
+import sortBy from 'es-toolkit/compat/sortBy';
 import get from 'es-toolkit/compat/get';
 
 import {
@@ -688,7 +688,7 @@ export const getBandSizeOfAxis = (
   }
 
   if (axis && ticks && ticks.length >= 2) {
-    const orderedTicks: ReadonlyArray<TickItem> = sortBy(ticks, [(o: TickItem) => o.coordinate]);
+    const orderedTicks: ReadonlyArray<TickItem> = sortBy(ticks, (o: TickItem) => o.coordinate);
 
     // Collect the pixel gaps between adjacent category positions and track the
     // widest one.
