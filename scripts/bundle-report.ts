@@ -101,6 +101,21 @@ const EXAMPLE_BUNDLES_FILE = 'scripts/example-bundles.ts';
  * Reads the `TRACKED_EXAMPLES` list from the source of scripts/example-bundles.ts, without running it,
  * so that it works for any commit. Commits from before the list existed track nothing.
  */
+/** Looks through type-only wrappers such as `as const`, `satisfies` and parentheses. */
+function unwrapExpression(expression: ts.Expression | undefined): ts.Expression | undefined {
+  let current = expression;
+  while (
+    current != null &&
+    (ts.isParenthesizedExpression(current) ||
+      ts.isAsExpression(current) ||
+      ts.isSatisfiesExpression(current) ||
+      ts.isTypeAssertionExpression(current))
+  ) {
+    current = current.expression;
+  }
+  return current;
+}
+
 function parseTrackedExamples(source: string | null): string[] {
   if (source == null) {
     return [];
@@ -110,9 +125,7 @@ function parseTrackedExamples(source: string | null): string[] {
   for (const statement of sourceFile.statements) {
     if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
-        // Look through type-only wrappers such as `as const`, `satisfies` and parentheses.
-        const initializer =
-          declaration.initializer == null ? undefined : ts.skipOuterExpressions(declaration.initializer);
+        const initializer = unwrapExpression(declaration.initializer);
         if (
           ts.isIdentifier(declaration.name) &&
           declaration.name.text === 'TRACKED_EXAMPLES' &&
