@@ -1,0 +1,1 @@
+function i(e,n){const r=new Map;for(let t=0;t<e.length;t++){const u=e[t],f=n(u,t,e);r.has(f)||r.set(f,u)}return Array.from(r.values())}function s(e,n,r){return n===!0?i(e,t=>r(t)):typeof n=="function"?i(e,t=>n(t)):e}export{s as g};
