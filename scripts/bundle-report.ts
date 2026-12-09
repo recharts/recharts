@@ -110,13 +110,16 @@ function parseTrackedExamples(source: string | null): string[] {
   for (const statement of sourceFile.statements) {
     if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
+        // Look through type-only wrappers such as `as const`, `satisfies` and parentheses.
+        const initializer =
+          declaration.initializer == null ? undefined : ts.skipOuterExpressions(declaration.initializer);
         if (
           ts.isIdentifier(declaration.name) &&
           declaration.name.text === 'TRACKED_EXAMPLES' &&
-          declaration.initializer != null &&
-          ts.isArrayLiteralExpression(declaration.initializer)
+          initializer != null &&
+          ts.isArrayLiteralExpression(initializer)
         ) {
-          return declaration.initializer.elements.filter(ts.isStringLiteralLike).map(element => element.text);
+          return initializer.elements.filter(ts.isStringLiteralLike).map(element => element.text);
         }
       }
     }
