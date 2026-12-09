@@ -1,8 +1,8 @@
+import { consumePenPanTouch } from '../../state/touchEventsMiddleware';
 import { ZoomDimension } from '../../state/zoomSlice';
 import {
   bindingAxis,
   chooseZoomBinding,
-  consumePenPanTouch,
   createZoomConflictWarner,
   getSingleStylusTouch,
   isInteractiveZoomTarget,

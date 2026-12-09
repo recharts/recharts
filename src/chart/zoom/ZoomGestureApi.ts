@@ -227,8 +227,6 @@ export function isInteractiveZoomTarget(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(INTERACTIVE_ZOOM_TARGET_SELECTOR) != null;
 }
 
-const penPanTouches = new WeakSet<TouchEvent>();
-
 /** iPadOS can report an Apple Pencil stroke through both Pointer Events and Touch Events. */
 export function getSingleStylusTouch(event: TouchEvent): Touch | undefined {
   const touch = event.touches[0];
@@ -236,13 +234,4 @@ export function getSingleStylusTouch(event: TouchEvent): Touch | undefined {
     return touch;
   }
   return undefined;
-}
-
-export function consumePenPanTouch(event: TouchEvent): void {
-  penPanTouches.add(event);
-  event.preventDefault();
-}
-
-export function isPenPanTouch(event: TouchEvent): boolean {
-  return penPanTouches.has(event);
 }

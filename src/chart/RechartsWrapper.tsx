@@ -21,7 +21,7 @@ import { focusAction, keyDownAction, blurAction } from '../state/keyboardEventsM
 import { useReportScale } from '../util/useReportScale';
 import { ExternalMouseEvents } from './types';
 import { externalEventAction } from '../state/externalEventsMiddleware';
-import { touchEventAction, touchStartAction } from '../state/touchEventsMiddleware';
+import { isPenPanTouch, touchEventAction, touchStartAction } from '../state/touchEventsMiddleware';
 import { TooltipPortalContext } from '../context/tooltipPortalContext';
 import { LegendPortalContext } from '../context/legendPortalContext';
 import { ReportChartSize } from '../context/chartLayoutContext';
@@ -29,7 +29,6 @@ import { useResponsiveContainerContext } from '../component/ResponsiveContainer'
 import { Percent } from '../util/types';
 import { useRechartsTheme } from '../theme/RechartsThemeContext';
 import { useElementSize } from '../util/useElementSize';
-import { isPenPanTouch } from './zoom/ZoomGestureApi';
 
 export type RechartsWrapperProps = ExternalMouseEvents & {
   children: ReactNode;

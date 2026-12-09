@@ -25,6 +25,18 @@ export const touchStartAction = createAction<number>('touchStart');
 
 export const cancelPendingTouchTooltip = createAction('cancelPendingTouchTooltip');
 
+// The native zoom listener and the chart's React handlers see the same touch event.
+const penPanTouches = new WeakSet<TouchEvent>();
+
+export function consumePenPanTouch(event: TouchEvent): void {
+  penPanTouches.add(event);
+  event.preventDefault();
+}
+
+export function isPenPanTouch(event: TouchEvent): boolean {
+  return penPanTouches.has(event);
+}
+
 /**
  * Creates the middleware that throttles touchmove events and turns them into tooltip updates.
  *

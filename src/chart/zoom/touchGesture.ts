@@ -1,10 +1,10 @@
+import { isPenPanTouch } from '../../state/touchEventsMiddleware';
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
 import {
   bindingAxis,
   chooseZoomBinding,
   createZoomConflictWarner,
   isInteractiveZoomTarget,
-  isPenPanTouch,
   matchesZoomModifiers,
   sameBindingAxis,
   ZoomAxisBinding,
