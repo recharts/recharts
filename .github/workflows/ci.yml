@@ -631,24 +631,35 @@ jobs:
 
       - name: Cleanup old PR deployments
         working-directory: gh-pages
+        env:
+          # GitHub Pages refuses to publish a site over 1 GB (measured as the compressed archive that the Pages build
+          # uploads). A PR deployment is about 45 MB of files, which compress to roughly 10 MB, so 60 of them leave room
+          # for canary and for growth. Without the cap, 30 days of PRs grew the site past the limit.
+          MAX_PR_DEPLOYMENTS: 60
+          MAX_AGE_DAYS: 30
+          # The deployment this run is about to replace. It is kept, and counts towards the cap.
+          CURRENT_DEPLOYMENT: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || '' }}
         run: |
           # Directory mtimes are refreshed by checkout, so use last commit time instead.
-          if CUTOFF_TIMESTAMP="$(date -u -d '30 days ago' +%s 2>/dev/null)"; then
+          if CUTOFF_TIMESTAMP="$(date -u -d "$MAX_AGE_DAYS days ago" +%s 2>/dev/null)"; then
             # GNU date available.
             true
-          elif CUTOFF_TIMESTAMP="$(date -u -v-30d +%s 2>/dev/null)"; then
+          elif CUTOFF_TIMESTAMP="$(date -u -v-"$MAX_AGE_DAYS"d +%s 2>/dev/null)"; then
             # BSD date available.
             true
           else
-            echo "Unable to compute 30-day cutoff timestamp" >&2
+            echo "Unable to compute $MAX_AGE_DAYS-day cutoff timestamp" >&2
             exit 1
           fi
+          NOW_TIMESTAMP="$(date -u +%s)"
           # If no deployment directories match, expand to an empty list instead of literal "pr-*".
           shopt -s nullglob
 
           CHECKED_DEPLOYMENTS=0
           DELETED_DEPLOYMENTS=0
-          echo "Starting cleanup for PR deployments older than 30 days (cutoff epoch: $CUTOFF_TIMESTAMP)."
+          # "<last deployment epoch> <directory>" of each deployment that is young enough, to apply the cap to.
+          RECENT_DEPLOYMENTS=""
+          echo "Starting cleanup for PR deployments older than $MAX_AGE_DAYS days (cutoff epoch: $CUTOFF_TIMESTAMP), keeping at most $MAX_PR_DEPLOYMENTS."
 
           for dir in pr-*; do
             # Guard in case a non-directory path matches the pattern.
@@ -657,18 +668,21 @@ jobs:
             fi
             CHECKED_DEPLOYMENTS=$((CHECKED_DEPLOYMENTS + 1))
 
-            if ! LAST_DEPLOYMENT_TIMESTAMP="$(git log -1 --format=%ct -- "$dir" 2>/dev/null)"; then
-              echo "Skipping $dir: unable to read commit history" >&2
+            if [ "$dir" = "$CURRENT_DEPLOYMENT" ]; then
+              echo "Keeping deployment: $dir (deploying now)"
               continue
             fi
-            if [ -z "$LAST_DEPLOYMENT_TIMESTAMP" ]; then
+
+            if ! LAST_DEPLOYMENT_TIMESTAMP="$(git log -1 --format=%ct -- "$dir" 2>/dev/null)"; then
+              echo "Keeping $dir for now: unable to read commit history" >&2
+              LAST_DEPLOYMENT_TIMESTAMP="$NOW_TIMESTAMP"
+            elif [ -z "$LAST_DEPLOYMENT_TIMESTAMP" ]; then
               # No commit touching this directory was found in history.
-              # We treat this conservatively: skip deletion rather than removing a
-              # directory whose age we cannot confirm, to avoid accidentally deleting
-              # a deployment that was just created or whose history is otherwise
-              # unavailable.
-              echo "Skipping $dir: no commit history found" >&2
-              continue
+              # We treat this conservatively: rather than removing a directory whose
+              # age we cannot confirm, we rank it as the newest deployment, so only
+              # the cap can remove it.
+              echo "Keeping $dir for now: no commit history found" >&2
+              LAST_DEPLOYMENT_TIMESTAMP="$NOW_TIMESTAMP"
             fi
 
             if [ "$LAST_DEPLOYMENT_TIMESTAMP" -lt "$CUTOFF_TIMESTAMP" ]; then
@@ -676,9 +690,27 @@ jobs:
               rm -rf "$dir"
               DELETED_DEPLOYMENTS=$((DELETED_DEPLOYMENTS + 1))
             else
-              echo "Keeping deployment: $dir (last deployment epoch: $LAST_DEPLOYMENT_TIMESTAMP)"
+              RECENT_DEPLOYMENTS+="$LAST_DEPLOYMENT_TIMESTAMP $dir"$'\n'
             fi
           done
+
+          # Keep only the most recently deployed ones, leaving a place for the deployment of this run.
+          KEEP=$MAX_PR_DEPLOYMENTS
+          if [ -n "$CURRENT_DEPLOYMENT" ]; then
+            KEEP=$((KEEP - 1))
+          fi
+          RANK=0
+          while read -r LAST_DEPLOYMENT_TIMESTAMP dir; do
+            [ -n "$dir" ] || continue
+            RANK=$((RANK + 1))
+            if [ "$RANK" -gt "$KEEP" ]; then
+              echo "Deleting deployment over the cap of $MAX_PR_DEPLOYMENTS: $dir (last deployment epoch: $LAST_DEPLOYMENT_TIMESTAMP)"
+              rm -rf "$dir"
+              DELETED_DEPLOYMENTS=$((DELETED_DEPLOYMENTS + 1))
+            else
+              echo "Keeping deployment: $dir (last deployment epoch: $LAST_DEPLOYMENT_TIMESTAMP)"
+            fi
+          done < <(printf '%s' "$RECENT_DEPLOYMENTS" | sort -rn)
 
           echo "Cleanup summary: checked=$CHECKED_DEPLOYMENTS deleted=$DELETED_DEPLOYMENTS"
 
@@ -688,10 +720,10 @@ jobs:
           git add -A
 
           if git diff --cached --quiet; then
-            echo "No stale deployment directories were deleted; no cleanup commit created."
+            echo "No deployment directories were deleted; no cleanup commit created."
           else
             git commit --no-verify -m "Cleanup old PR deployments"
-            echo "Created cleanup commit with deleted stale deployment directories."
+            echo "Created cleanup commit with deleted deployment directories."
           fi
 
       - name: Deploy
