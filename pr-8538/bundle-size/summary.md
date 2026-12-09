@@ -1,7 +1,7 @@
 <!-- recharts-bundle-size-report -->
 ### Bundle size
 
-From `0ea5801` (main) (before) to `8969f01` (PR #8538) (after): 23 unchanged. Sizes are minified and gzipped. [Open the full report](https://recharts.github.io/recharts/pr-8538/bundle-size/).
+From `0ea5801` (main) (before) to `13624ac` (PR #8538) (after): 23 unchanged. Sizes are minified and gzipped. [Open the full report](https://recharts.github.io/recharts/pr-8538/bundle-size/).
 
 No bundle changed size.
 
