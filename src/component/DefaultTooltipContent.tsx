@@ -131,6 +131,12 @@ function lodashLikeSortBy<T>(array: ReadonlyArray<T>, itemSorter: TooltipItemSor
     if (b.key === undefined) {
       return -1;
     }
+    if (a.key === null) {
+      return 1;
+    }
+    if (b.key === null) {
+      return -1;
+    }
     if (a.key < b.key) {
       return -1;
     }
