@@ -407,10 +407,33 @@ jobs:
           path: ${{ steps.pack_library.outputs.tgz_name }}
           retention-days: 14
 
+  bundle_size:
+    name: Bundle size
+    needs: [build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Recharts Repository
+        uses: actions/checkout@v7
+
+      - name: Use Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: 'package-lock.json'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Download build artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: build-output
+
       - name: Upload bundle analysis report to Codecov
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-        run: node ./scripts/upload-bundle-analysis.js
+        run: node ./scripts/upload-bundle-analysis.ts
 
       - name: BundleWatch
         env:

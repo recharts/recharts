@@ -13,6 +13,7 @@ const currentFile = fileURLToPath(import.meta.url);
 const packageRoot = path.resolve(path.dirname(currentFile), '..');
 const srcEntry = path.join(packageRoot, 'src', 'index.ts');
 const es6Directory = path.join(packageRoot, 'es6');
+const es6Entry = path.join(es6Directory, 'index.js');
 
 function isExecutedAsScript(): boolean {
   const scriptPath = process.argv[1];
@@ -21,6 +22,22 @@ function isExecutedAsScript(): boolean {
 
 export type TreeshakeOptions = {
   readonly bundleDependencies?: boolean;
+  /**
+   * Which recharts build to bundle. `src` (the default) compiles the TypeScript sources,
+   * `es6` uses the built es6 folder, which is what apps get from the published package.
+   */
+  readonly rechartsBuild?: 'src' | 'es6';
+  /**
+   * Replace `process.env.NODE_ENV` with `"production"`, like app bundlers do in production builds,
+   * so that development-only code can be removed.
+   */
+  readonly production?: boolean;
+  /**
+   * Leave out imports that only the bundled file makes and recharts does not, such as
+   * website helpers or packages the example uses next to recharts.
+   * Only applies when bundling a file instead of a list of components.
+   */
+  readonly onlyRecharts?: boolean;
 };
 
 function getPackagePathPattern(packageName: string): RegExp {
@@ -28,7 +45,7 @@ function getPackagePathPattern(packageName: string): RegExp {
   return new RegExp(`^${escapedPackageName}(?:/.*)?$`);
 }
 
-function getExternals(options: TreeshakeOptions = {}): Array<string | RegExp> {
+function getExternalPackagePatterns(options: TreeshakeOptions = {}): RegExp[] {
   const packageJson = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf-8'));
   const deps: string[] = Object.keys(packageJson.dependencies ?? {});
   const peerDeps: string[] = Object.keys(packageJson.peerDependencies ?? {});
@@ -39,6 +56,61 @@ function getExternals(options: TreeshakeOptions = {}): Array<string | RegExp> {
 
   return externalPackages.map(getPackagePathPattern);
 }
+
+function isInsideDirectory(filePath: string, directory: string): boolean {
+  return filePath.startsWith(directory + path.sep);
+}
+
+/**
+ * Returns the rollup `external` function.
+ * With `onlyRecharts`, a file outside the recharts package (an example) keeps only its imports of recharts
+ * and of files next to it; its other imports belong to the app, not to recharts.
+ */
+function getExternals(
+  options: TreeshakeOptions,
+  bundledFile: string | undefined,
+): (source: string, importer: string | undefined) => boolean {
+  const patterns = getExternalPackagePatterns(options);
+  const ownDirectory = bundledFile == null ? undefined : path.dirname(bundledFile);
+  const rechartsDirectories = [path.join(packageRoot, 'src'), es6Directory, path.join(packageRoot, 'node_modules')];
+
+  return (source, importer) => {
+    if (patterns.some(pattern => pattern.test(source))) {
+      return true;
+    }
+    if (!options.onlyRecharts || ownDirectory == null || importer == null || source === 'recharts') {
+      return false;
+    }
+    const importerPath = importer.startsWith('file://') ? fileURLToPath(importer) : importer;
+    if (rechartsDirectories.some(directory => isInsideDirectory(importerPath, directory))) {
+      return false;
+    }
+    // Rollup asks with the import as written and again with its resolved path;
+    // the temporary entry imports the bundled file by its URL.
+    if (source.startsWith('.') || source.startsWith('file://') || path.isAbsolute(source)) {
+      const target = source.startsWith('file://')
+        ? fileURLToPath(source)
+        : path.resolve(path.dirname(importerPath), source);
+      const isRechartsFile = rechartsDirectories.some(directory => isInsideDirectory(target, directory));
+      return !isRechartsFile && !isInsideDirectory(target, ownDirectory);
+    }
+    return true;
+  };
+}
+
+function getRechartsEntry(options: TreeshakeOptions): string {
+  return options.rechartsBuild === 'es6' ? es6Entry : srcEntry;
+}
+
+const productionModePlugin = {
+  name: 'production-mode',
+  transform(code: string) {
+    if (!code.includes('process.env.NODE_ENV')) {
+      return null;
+    }
+    return { code: code.replaceAll('process.env.NODE_ENV', '"production"'), map: null };
+  },
+};
 
 const resolveDirectoryIndexPlugin = {
   name: 'resolve-directory-index',
@@ -59,20 +131,29 @@ const resolveDirectoryIndexPlugin = {
   },
 };
 
-function createTmpEntry(componentsOrFile: string | string[]): { tmpFile: string; cleanup: () => void } {
+type TmpEntry = {
+  readonly tmpFile: string;
+  /** Absolute path of the bundled file, when bundling a file instead of a list of components. */
+  readonly bundledFile: string | undefined;
+  readonly cleanup: () => void;
+};
+
+function createTmpEntry(componentsOrFile: string | string[], rechartsEntry: string): TmpEntry {
   const firstArg = Array.isArray(componentsOrFile) ? componentsOrFile[0] : componentsOrFile;
   const isFile =
     typeof firstArg === 'string' &&
     (firstArg.endsWith('.ts') || firstArg.endsWith('.tsx') || firstArg.endsWith('.js') || firstArg.endsWith('.jsx'));
 
   let source = '';
+  let bundledFile: string | undefined;
   if (isFile) {
     const absolutePath = path.resolve(process.cwd(), firstArg);
+    bundledFile = absolutePath;
     source = `import * as Bundle from ${JSON.stringify(pathToFileURL(absolutePath).href)};\nexport const used = Bundle;\n`;
   } else {
     const componentList = Array.isArray(componentsOrFile) ? componentsOrFile : [componentsOrFile];
     const importList = componentList.join(', ');
-    source = `import { ${importList} } from ${JSON.stringify(pathToFileURL(srcEntry).href)};\nexport const used = { ${importList} };\n`;
+    source = `import { ${importList} } from ${JSON.stringify(pathToFileURL(rechartsEntry).href)};\nexport const used = { ${importList} };\n`;
   }
 
   const tmpFile = path.join(
@@ -80,7 +161,7 @@ function createTmpEntry(componentsOrFile: string | string[]): { tmpFile: string;
     `recharts-treeshake-entry-${Date.now()}-${Math.random().toString(36).slice(2)}.ts`,
   );
   fs.writeFileSync(tmpFile, source);
-  return { tmpFile, cleanup: () => fs.unlinkSync(tmpFile) };
+  return { tmpFile, bundledFile, cleanup: () => fs.unlinkSync(tmpFile) };
 }
 
 type RawNode = { importedIds: ReadonlyArray<string>; importers: ReadonlyArray<string> };
@@ -96,7 +177,7 @@ function getRollupPlugins(options: TreeshakeOptions = {}, graphByModuleId?: Map<
       name: 'recharts-alias',
       resolveId(source: string) {
         if (source === 'recharts') {
-          return srcEntry;
+          return getRechartsEntry(options);
         }
         if (source.startsWith('file://')) {
           return fileURLToPath(source);
@@ -110,9 +191,12 @@ function getRollupPlugins(options: TreeshakeOptions = {}, graphByModuleId?: Map<
       exportConditions: ['import', 'module', 'browser', 'default'],
     }),
     options.bundleDependencies ? commonjs() : null,
+    options.production ? productionModePlugin : null,
     babel({
       babelHelpers: 'bundled',
       extensions: ['.js', '.jsx', '.ts', '.tsx'],
+      // The es6 build and the dependencies are already compiled; skipping them makes the build much faster.
+      exclude: options.rechartsBuild === 'es6' ? [`${es6Directory}/**`, '**/node_modules/**'] : undefined,
       presets: [
         ['@babel/preset-env', { targets: { node: 'current' } }],
         ['@babel/preset-react', { runtime: 'automatic' }],
@@ -144,11 +228,11 @@ async function buildBundle(
   options: TreeshakeOptions = {},
   graphByModuleId?: Map<string, RawNode>,
 ): Promise<BundleBuildResult> {
-  const { tmpFile, cleanup } = createTmpEntry(components);
+  const { tmpFile, bundledFile, cleanup } = createTmpEntry(components, getRechartsEntry(options));
   try {
     const bundle = await rollup({
       input: tmpFile,
-      external: getExternals(options),
+      external: getExternals(options, bundledFile),
       treeshake: {
         moduleSideEffects: false,
       },
@@ -228,7 +312,7 @@ export async function getModuleGraph(
 /**
  * Calculate total byte size of all chunks in a rollup output.
  */
-export function getBundleSize(output: (OutputChunk | OutputAsset)[]): number {
+export function getBundleSize(output: ReadonlyArray<OutputChunk | OutputAsset>): number {
   return output.reduce((total, chunkOrAsset) => {
     if (chunkOrAsset.type === 'chunk') {
       return total + Buffer.byteLength(chunkOrAsset.code, 'utf-8');
@@ -237,7 +321,7 @@ export function getBundleSize(output: (OutputChunk | OutputAsset)[]): number {
   }, 0);
 }
 
-function getCombinedChunkCode(output: (OutputChunk | OutputAsset)[]): string {
+export function getCombinedChunkCode(output: ReadonlyArray<OutputChunk | OutputAsset>): string {
   return output
     .filter((c): c is OutputChunk => c.type === 'chunk')
     .map(c => c.code)
@@ -293,6 +377,27 @@ export type BundleSizeReport = {
   readonly stages: ReadonlyArray<BundleSizeStage>;
 };
 
+async function minifyCode(code: string): Promise<string> {
+  const minifiedResult = await minify(code, {
+    module: true,
+    compress: true,
+    mangle: true,
+    format: { comments: false },
+  });
+
+  if (minifiedResult.code == null) {
+    throw new Error('Failed to minify tree-shaken bundle.');
+  }
+  return minifiedResult.code;
+}
+
+/**
+ * Minify all chunks of a rollup output into one piece of code, the way an app's production build would.
+ */
+export function minifyBundle(output: ReadonlyArray<OutputChunk | OutputAsset>): Promise<string> {
+  return minifyCode(getCombinedChunkCode(output));
+}
+
 export async function getBundleSizeReportFromOutput(
   components: string | string[],
   output: ReadonlyArray<OutputChunk | OutputAsset>,
@@ -304,19 +409,9 @@ export async function getBundleSizeReportFromOutput(
   const treeShakenCode = getCombinedChunkCode(output);
   const reductionBaselineBytes = options.bundleDependencies ? treeShakenBytes : es6FolderBytes;
 
-  const minifiedResult = await minify(treeShakenCode, {
-    module: true,
-    compress: true,
-    mangle: true,
-    format: { comments: false },
-  });
-
-  if (minifiedResult.code == null) {
-    throw new Error('Failed to minify tree-shaken bundle.');
-  }
-
-  const minifiedBytes = Buffer.byteLength(minifiedResult.code, 'utf-8');
-  const minifiedGzipBytes = gzipSync(minifiedResult.code).byteLength;
+  const minifiedCode = await minifyCode(treeShakenCode);
+  const minifiedBytes = Buffer.byteLength(minifiedCode, 'utf-8');
+  const minifiedGzipBytes = gzipSync(minifiedCode).byteLength;
 
   return {
     components: normalizedComponents,
