@@ -134,7 +134,14 @@ function useReport(): LoadState {
 }
 
 function useSelectedBundle(rows: ReadonlyArray<BundleComparison>): [string | undefined, (name: string) => void] {
-  const readHash = () => decodeURIComponent(window.location.hash.slice(1)) || undefined;
+  const readHash = () => {
+    try {
+      return decodeURIComponent(window.location.hash.slice(1)) || undefined;
+    } catch {
+      // A malformed link, such as #%E0: fall back to the first bundle.
+      return undefined;
+    }
+  };
   const [selected, setSelected] = useState<string | undefined>(readHash);
   useEffect(() => {
     // A pasted or edited link changes only the hash, which does not reload the page.

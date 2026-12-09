@@ -39,7 +39,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
   compareSnapshots,
@@ -58,8 +58,16 @@ const currentFile = fileURLToPath(import.meta.url);
 const repoRoot = path.resolve(path.dirname(currentFile), '..');
 const cacheDirectory = path.join(repoRoot, 'node_modules', '.cache', 'bundle-report');
 
-/** The files that decide how bundles are measured. A change to any of them invalidates cached measurements. */
-const MEASURING_CODE = ['scripts/treeshaking.ts', 'scripts/example-bundles.ts', 'scripts/bundle-report.ts'];
+/**
+ * The files that decide how bundles are measured. A change to any of them invalidates cached measurements.
+ * So does a change to package-lock.json, which pins rollup and terser, both of which the measurement runs from this checkout.
+ */
+const MEASURING_CODE = [
+  'scripts/treeshaking.ts',
+  'scripts/example-bundles.ts',
+  'scripts/bundle-report.ts',
+  'package-lock.json',
+];
 
 function run(command: string, args: ReadonlyArray<string>, cwd: string, env?: NodeJS.ProcessEnv): void {
   console.log(`$ ${command} ${args.join(' ')}${cwd === repoRoot ? '' : `  (in ${cwd})`}`);
@@ -86,17 +94,35 @@ function readVersion(packageJson: string | null): string | undefined {
   return typeof version === 'string' ? version : undefined;
 }
 
+/** The examples that another checkout tracks itself, if it has a list that this script can read. */
+async function readOwnTrackedExamples(packageRoot: string): Promise<ReadonlyArray<string>> {
+  const file = path.join(packageRoot, 'scripts', 'example-bundles.ts');
+  if (packageRoot === repoRoot || !fs.existsSync(file)) {
+    return [];
+  }
+  try {
+    const { TRACKED_EXAMPLES } = await import(pathToFileURL(file).href);
+    return Array.isArray(TRACKED_EXAMPLES) ? TRACKED_EXAMPLES.filter(example => typeof example === 'string') : [];
+  } catch (error) {
+    console.log(`Cannot read the tracked examples of ${packageRoot}, so measuring this checkout's list only.`, error);
+    return [];
+  }
+}
+
 /**
  * Measures the checkout that `RECHARTS_PACKAGE_ROOT` points at (this one by default).
  * Runs in its own process because scripts/treeshaking.ts reads that variable when it loads.
  */
 async function measure(outputFile: string, label: string, sha: string): Promise<void> {
-  const { getTrackedExampleFiles, buildExampleBundles } = await import('./example-bundles.ts');
+  const { TRACKED_EXAMPLES, getTrackedExampleFiles, buildExampleBundles } = await import('./example-bundles.ts');
   const { packageRoot } = await import('./treeshaking.ts');
   if (!fs.existsSync(path.join(packageRoot, 'es6', 'index.js'))) {
     throw new Error(`${packageRoot} has no es6 build. Run npm run build-es6 there first.`);
   }
-  const files = getTrackedExampleFiles().filter(file => {
+  // Measure the examples that either this checkout or the measured one tracks. Otherwise an example renamed
+  // between the two would show up as added, without the removal of its old name.
+  const examples = new Set([...TRACKED_EXAMPLES, ...(await readOwnTrackedExamples(packageRoot))]);
+  const files = getTrackedExampleFiles([...examples]).filter(file => {
     const exists = fs.existsSync(file);
     if (!exists) {
       console.log(`Skipping ${path.relative(packageRoot, file)}: not in ${label}.`);
@@ -142,6 +168,7 @@ function measureCheckout(packageRoot: string, outputFile: string, label: string,
 function getMeasuringCodeHash(): string {
   const hash = crypto.createHash('sha256');
   MEASURING_CODE.forEach(file => hash.update(fs.readFileSync(path.join(repoRoot, file))));
+  hash.update(process.version);
   return hash.digest('hex').slice(0, 12);
 }
 

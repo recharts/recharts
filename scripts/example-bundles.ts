@@ -91,8 +91,8 @@ export const TRACKED_EXAMPLES: ReadonlyArray<string> = [
   'Sankey/SankeyCustomNodeExample.tsx',
 ];
 
-export function getTrackedExampleFiles(): string[] {
-  return TRACKED_EXAMPLES.map(example => path.join(exampleComponentsDirectory, ...example.split('/')));
+export function getTrackedExampleFiles(examples: ReadonlyArray<string> = TRACKED_EXAMPLES): string[] {
+  return examples.map(example => path.join(exampleComponentsDirectory, ...example.split('/')));
 }
 
 export function getExampleBundleName(file: string): string {

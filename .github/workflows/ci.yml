@@ -411,6 +411,9 @@ jobs:
     name: Bundle size
     needs: [build]
     runs-on: ubuntu-latest
+    outputs:
+      # Lets Deploy bundle report publish the report even when the BundleWatch step after the upload fails.
+      report_uploaded: ${{ steps.upload_report.outcome == 'success' }}
     steps:
       - name: Checkout Recharts Repository
         uses: actions/checkout@v7
@@ -464,6 +467,7 @@ jobs:
         run: npm run bundle-report:build
 
       - name: Upload bundle report artifact
+        id: upload_report
         uses: actions/upload-artifact@v7
         with:
           name: bundle-report
@@ -483,8 +487,11 @@ jobs:
   deploy_bundle_report:
     name: Deploy bundle report
     needs: [bundle_size]
+    # Publish whenever the report was uploaded, even if BundleWatch failed after it: that is when the report matters most.
     # Pull requests from forks get no write token. Their report is in the Bundle size job's summary.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      !cancelled() && needs.bundle_size.outputs.report_uploaded == 'true' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -511,21 +518,23 @@ jobs:
             TARGET_DIR="canary"
           fi
 
-          # Replace only the bundle report: the other folders of $TARGET_DIR come from Deploy to Staging.
-          rm -rf "$TARGET_DIR/bundle-size"
-          mkdir -p "$TARGET_DIR"
-          cp -r ../bundle-report "$TARGET_DIR/bundle-size"
-          # Keep Jekyll off, see Deploy to Staging.
-          touch .nojekyll
-
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit --allow-empty --no-verify -m "Deploy bundle report to $TARGET_DIR"
 
-          # Other jobs and runs push to gh-pages too, so retry on a conflict.
+          # Other jobs and runs push to gh-pages too. Each attempt starts again from the latest gh-pages and copies the
+          # report onto it, so a conflict (say, with a cleanup that deleted this folder) cannot leave a rebase behind.
           for attempt in 1 2 3 4 5; do
-            if git pull --rebase && git push --no-verify; then
+            git fetch --depth=1 origin gh-pages
+            git reset --hard FETCH_HEAD
+            # Replace only the bundle report: the other folders of $TARGET_DIR come from Deploy to Staging.
+            rm -rf "$TARGET_DIR/bundle-size"
+            mkdir -p "$TARGET_DIR"
+            cp -r ../bundle-report "$TARGET_DIR/bundle-size"
+            # Keep Jekyll off, see Deploy to Staging.
+            touch .nojekyll
+            git add -A
+            git commit --allow-empty --no-verify -m "Deploy bundle report to $TARGET_DIR"
+            if git push --no-verify origin HEAD:gh-pages; then
               echo "Bundle report deployed to URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/$TARGET_DIR/bundle-size/"
               exit 0
             fi
@@ -838,6 +847,8 @@ jobs:
             if git pull --rebase && git push --no-verify; then
               break
             fi
+            # Do not leave a stopped rebase behind for the next attempt.
+            git rebase --abort 2>/dev/null || true
             if [ "$attempt" = 5 ]; then
               echo "Could not push to gh-pages." >&2
               exit 1
