@@ -31,11 +31,12 @@
     "build-es6": "rimraf es6 && cross-env NODE_ENV=es6 babel ./src -d es6 --extensions '.js,.ts,.tsx'",
     "build-umd": "rimraf umd && cross-env NODE_ENV=production webpack -o umd",
     "build-types": "rimraf types && npm run tsc",
-    "check-types": "npm run check-types-lib && npm run check-types-test && npm run check-types-storybook && npm run check-types-test-vr && npm run check-types-website",
+    "check-types": "npm run check-types-lib && npm run check-types-test && npm run check-types-storybook && npm run check-types-test-vr && npm run check-types-bundle-report && npm run check-types-website",
     "check-types-lib": "tsc --noEmit --incremental --tsBuildInfoFile ./node_modules/.cache/tsbuildinfo/lib-check.tsbuildinfo",
     "check-types-test": "tsc --project test/tsconfig.json",
     "check-types-storybook": "tsc --project storybook/tsconfig.json",
     "check-types-test-vr": "tsc --project test-vr/tsconfig.json",
+    "check-types-bundle-report": "tsc --project bundle-report/tsconfig.json",
     "check-types-website": "tsc --project www/tsconfig.json",
     "check-playwright-versions": "node scripts/check-playwright-versions.mjs",
     "check-orphan-snapshots": "node scripts/check-orphan-snapshots.mjs",
@@ -56,6 +57,9 @@
     "analyse": "cross-env NODE_ENV=analyse webpack -o umd/Recharts.js",
     "trace-bundle": "node scripts/trace-bundle.ts",
     "example-bundles": "node scripts/example-bundles.ts",
+    "bundle-report": "node scripts/bundle-report.ts",
+    "bundle-report:dev": "vite --config bundle-report/vite.config.ts",
+    "bundle-report:build": "vite build --config bundle-report/vite.config.ts",
     "generate-bundle-data": "npm exec --prefix ./www -- tsx ./scripts/generate-bundle-data.ts",
     "prettier": "prettier . --write",
     "tsc": "tsc",
@@ -71,7 +75,7 @@
     "test-vr:update": "docker compose run --rm test-vr playwright-test --update-snapshots changed",
     "test-vr:ui": "docker compose run -p 8080:8080 -p 3100:3100 --rm test-vr sh -c 'npx vite --config test-vr/vite.config.ts --host 0.0.0.0 --port 3100 --strictPort & exec playwright-test --ui --ui-host=0.0.0.0 --ui-port=8080'",
     "test-vr:report": "npx playwright show-report test-vr/playwright-report",
-    "bundlewatch": "bundlewatch --config .bundlewatch.config.json",
+    "bundlewatch": "node scripts/bundlewatch-bundles.ts && bundlewatch --config .bundlewatch.config.json",
     "lgtm": "npm run build && npm run lint && npm run test && npm run check-types"
   },
   "lint-staged": {
@@ -92,10 +96,10 @@
   },
   "homepage": "https://github.com/recharts/recharts",
   "peerDependencies": {
+    "@types/react": "*",
     "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0",
     "react-dom": "^16.0.0 || ^17.0.0 || ^18.0.0 || ^19.0.0",
-    "react-is": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0",
-    "@types/react": "*"
+    "react-is": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0"
   },
   "peerDependenciesMeta": {
     "@types/react": {
@@ -122,11 +126,11 @@
     "@babel/preset-typescript": "^7.28.5",
     "@babel/runtime": "^7.26.10",
     "@chromatic-com/storybook": "^5.2.1",
-    "@codecov/bundle-analyzer": "^2.0.1",
     "@eslint-community/eslint-plugin-eslint-comments": "^4.7.2",
     "@eslint/compat": "^2.1.0",
     "@eslint/js": "^9.35.0",
     "@flakiness/playwright": "^2.0.0",
+    "@jridgewell/sourcemap-codec": "^1.6.0",
     "@playwright/test": "1.65.2",
     "@recharts/devtools": "^0.0.20",
     "@reduxjs/toolkit": "^1.9.7",
