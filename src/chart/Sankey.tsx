@@ -51,7 +51,7 @@ import {
 } from '../util/svgPropertiesNoEvents';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
 import { isPositiveNumber } from '../util/isWellBehavedNumber';
-import { isNotNil, noop } from '../util/DataUtils';
+import { isNotNil } from '../util/DataUtils';
 import { WithIdRequired } from '../util/useUniqueId';
 import { RegisterGraphicalItemId } from '../context/RegisterGraphicalItemId';
 import { GraphicalItemId } from '../state/graphicalItemsSlice';
@@ -792,10 +792,30 @@ const SetSankeyTooltipEntrySettings = React.memo(
     name,
     data,
     id,
-  }: Pick<InternalSankeyProps, 'dataKey' | 'nameKey' | 'stroke' | 'strokeWidth' | 'fill' | 'name' | 'data' | 'id'>) => {
+    nodes,
+    links,
+  }: Pick<InternalSankeyProps, 'dataKey' | 'nameKey' | 'stroke' | 'strokeWidth' | 'fill' | 'name' | 'data' | 'id'> & {
+    nodes: ReadonlyArray<NodeProps>;
+    links: ReadonlyArray<LinkProps>;
+  }) => {
     const tooltipEntrySettings: TooltipPayloadConfiguration = {
       dataDefinedOnItem: data,
-      getPosition: noop,
+      getPosition: (activeIndex): Coordinate | undefined => {
+        const [type, rawIndex] = activeIndex.split('-');
+        const index = Number(rawIndex);
+        if (!Number.isInteger(index) || String(index) !== rawIndex) {
+          return undefined;
+        }
+        if (type === 'node') {
+          const node = nodes[index];
+          return node == null ? undefined : getNodeCoordinateOfTooltip(node);
+        }
+        if (type === 'link') {
+          const link = links[index];
+          return link == null ? undefined : getLinkCoordinateOfTooltip(link);
+        }
+        return undefined;
+      },
       settings: {
         stroke,
         strokeWidth,
@@ -1842,6 +1862,18 @@ function SankeyImpl(props: InternalSankeyProps) {
 
   return (
     <>
+      <SetSankeyTooltipEntrySettings
+        dataKey={dataKey}
+        nameKey={nameKey}
+        stroke={props.stroke}
+        strokeWidth={props.strokeWidth}
+        fill={props.fill}
+        name={props.name}
+        data={data}
+        id={id}
+        nodes={modifiedNodes}
+        links={modifiedLinks}
+      />
       <SetComputedData computedData={{ links: modifiedLinks, nodes: modifiedNodes }} />
       <Surface {...attrs} title={title} desc={desc} role={role} tabIndex={tabIndex} width={width} height={height}>
         <AllZIndexPortals isPanorama={false}>
@@ -1931,21 +1963,7 @@ export function Sankey(outsideProps: Props) {
       >
         <TooltipPortalContext.Provider value={tooltipPortal}>
           <RegisterGraphicalItemId id={externalId} type="sankey">
-            {id => (
-              <>
-                <SetSankeyTooltipEntrySettings
-                  dataKey={props.dataKey}
-                  nameKey={props.nameKey}
-                  stroke={props.stroke}
-                  strokeWidth={props.strokeWidth}
-                  fill={props.fill}
-                  name={props.name}
-                  data={props.data}
-                  id={id}
-                />
-                <SankeyImpl {...props} id={id} />
-              </>
-            )}
+            {id => <SankeyImpl {...props} id={id} />}
           </RegisterGraphicalItemId>
         </TooltipPortalContext.Provider>
       </RechartsWrapper>
