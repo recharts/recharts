@@ -305,6 +305,21 @@ describe('installPointerGesture', () => {
     });
   });
 
+  it('times the last pointer from its release, so a click after a long press still knows its pointer type', () => {
+    const pointerState = { lastPointer: null, dragged: false };
+    install({ ...pan, pointerState });
+    const at = (event: PointerEvent, timeStamp: number): PointerEvent => {
+      Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+      return event;
+    };
+
+    api.element.dispatchEvent(at(pointerEvent('pointerdown', { clientX: 50, clientY: 50 }), 100));
+    expect(pointerState.lastPointer).toMatchObject({ pointerType: 'mouse', clientX: 50, timeStamp: 100 });
+    window.dispatchEvent(at(pointerEvent('pointerup', { clientX: 51, clientY: 50, buttons: 0 }), 1500));
+
+    expect(pointerState.lastPointer).toMatchObject({ pointerType: 'mouse', clientX: 50, timeStamp: 1500 });
+  });
+
   describe('pointerdown opt-outs', () => {
     it('ignores non-primary mouse buttons', () => {
       install(pan);

@@ -165,10 +165,16 @@ export function findEntryInArray<T>(
     return undefined;
   }
 
-  return ary.find(
-    entry =>
-      entry && (typeof specifiedKey === 'function' ? specifiedKey(entry) : get(entry, specifiedKey)) === specifiedValue,
-  );
+  return ary.find(entry => {
+    if (!entry) {
+      return false;
+    }
+    const value = typeof specifiedKey === 'function' ? specifiedKey(entry) : get(entry, specifiedKey);
+    return (
+      value === specifiedValue ||
+      (value instanceof Date && specifiedValue instanceof Date && value.getTime() === specifiedValue.getTime())
+    );
+  });
 }
 
 type LinearRegressionResult = {

@@ -23,10 +23,17 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { formatBundleSize, minifyBundle, treeshake, type TreeshakeOptions } from './treeshaking.ts';
+import { decode } from '@jridgewell/sourcemap-codec';
+import {
+  formatBundleSize,
+  minifyBundleWithSourceMap,
+  packageRoot,
+  treeshake,
+  type MinifiedSourceMap,
+  type TreeshakeOptions,
+} from './treeshaking.ts';
 
 const currentFile = fileURLToPath(import.meta.url);
-const packageRoot = path.resolve(path.dirname(currentFile), '..');
 export const exampleComponentsDirectory = path.join(packageRoot, 'www', 'src', 'docs', 'exampleComponents');
 
 export const appBundleOptions: TreeshakeOptions = {
@@ -43,11 +50,17 @@ export type ExampleBundle = {
   readonly code: string;
   readonly minifiedBytes: number;
   readonly gzipBytes: number;
+  /**
+   * Minified bytes of each bundled module, keyed by its path: `src/...` for recharts
+   * (the es6 build mirrors src), `node_modules/<package>/...` for dependencies, `entry/www/...` for the example.
+   * They add up to `minifiedBytes`. See {@link getMinifiedModuleSizes}.
+   */
+  readonly modules: Readonly<Record<string, number>>;
 };
 
 /**
  * The examples whose bundle sizes are tracked, relative to the examples folder.
- * Renaming one starts a new history in Codecov, so keep the list stable.
+ * The bundle report (scripts/bundle-report.ts) matches examples by name, so a renamed one shows as removed and added.
  */
 export const TRACKED_EXAMPLES: ReadonlyArray<string> = [
   // Line only
@@ -78,8 +91,8 @@ export const TRACKED_EXAMPLES: ReadonlyArray<string> = [
   'Sankey/SankeyCustomNodeExample.tsx',
 ];
 
-export function getTrackedExampleFiles(): string[] {
-  return TRACKED_EXAMPLES.map(example => path.join(exampleComponentsDirectory, ...example.split('/')));
+export function getTrackedExampleFiles(examples: ReadonlyArray<string> = TRACKED_EXAMPLES): string[] {
+  return examples.map(example => path.join(exampleComponentsDirectory, ...example.split('/')));
 }
 
 export function getExampleBundleName(file: string): string {
@@ -90,18 +103,84 @@ export function getExampleBundleName(file: string): string {
     .join('-');
 }
 
+function toModuleKey(moduleId: string): string {
+  const file = moduleId.replace(/[?#].*$/, '');
+  const nodeModulesSegment = `${path.sep}node_modules${path.sep}`;
+  const nodeModulesIndex = file.lastIndexOf(nodeModulesSegment);
+  if (nodeModulesIndex !== -1) {
+    // Dependencies can live in another checkout's node_modules, see scripts/bundle-report.ts.
+    return `node_modules/${file
+      .slice(nodeModulesIndex + nodeModulesSegment.length)
+      .split(path.sep)
+      .join('/')}`;
+  }
+  const relativePath = path.relative(packageRoot, file).split(path.sep).join('/');
+  if (relativePath.startsWith('es6/')) {
+    return `src/${relativePath.slice('es6/'.length)}`;
+  }
+  if (relativePath.startsWith('src/')) {
+    return relativePath;
+  }
+  if (relativePath.startsWith('www/')) {
+    return `entry/${relativePath}`;
+  }
+  return `local/${relativePath}`;
+}
+
+/** Minified code that the source map ties to no module: what rollup and terser add around the modules. */
+export const UNATTRIBUTED_MODULE_KEY = '(other)';
+
+function toModuleKeyFromSource(source: string | null | undefined): string {
+  if (source == null || source.startsWith('\0') || source.includes('recharts-treeshake-entry-')) {
+    return UNATTRIBUTED_MODULE_KEY;
+  }
+  // Rollup names sources relative to the working directory, as the bundle has no output file.
+  return toModuleKey(path.resolve(process.cwd(), source));
+}
+
+/**
+ * Splits the minified bundle into modules: every piece of minified code counts for the module that the source map
+ * says it comes from, so the sizes add up to the size of the minified bundle.
+ * Gzipped sizes cannot be split like this, because gzip compresses each piece by referring back to earlier ones.
+ */
+export function getMinifiedModuleSizes(code: string, map: MinifiedSourceMap): Record<string, number> {
+  const keys = map.sources.map(toModuleKeyFromSource);
+  const modules: Record<string, number> = {};
+  const add = (key: string, text: string) => {
+    if (text.length > 0) {
+      modules[key] = (modules[key] ?? 0) + Buffer.byteLength(text, 'utf-8');
+    }
+  };
+  const lines = code.split('\n');
+  const decoded = decode(map.mappings);
+  lines.forEach((line, lineIndex) => {
+    const segments = decoded[lineIndex] ?? [];
+    add(UNATTRIBUTED_MODULE_KEY, line.slice(0, segments[0]?.[0] ?? line.length));
+    segments.forEach((segment, segmentIndex) => {
+      const end = segments[segmentIndex + 1]?.[0] ?? line.length;
+      const key = segment.length > 1 ? (keys[segment[1] ?? -1] ?? UNATTRIBUTED_MODULE_KEY) : UNATTRIBUTED_MODULE_KEY;
+      add(key, line.slice(segment[0], end));
+    });
+    if (lineIndex < lines.length - 1) {
+      add(UNATTRIBUTED_MODULE_KEY, '\n');
+    }
+  });
+  return modules;
+}
+
 export async function buildExampleBundle(
   file: string,
   options: TreeshakeOptions = appBundleOptions,
 ): Promise<ExampleBundle> {
-  const output = await treeshake(file, options);
-  const code = await minifyBundle(output);
+  const output = await treeshake(file, { ...options, sourcemap: true });
+  const { code, map } = await minifyBundleWithSourceMap(output);
   return {
     name: getExampleBundleName(file),
     file,
     code,
     minifiedBytes: Buffer.byteLength(code, 'utf-8'),
     gzipBytes: gzipSync(code).byteLength,
+    modules: getMinifiedModuleSizes(code, map),
   };
 }
 

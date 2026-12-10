@@ -90,13 +90,10 @@
       "count": 3
     },
     "recharts/no-clone-element": {
-      "count": 2
+      "count": 1
     }
   },
   "src/cartesian/CartesianAxis.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
     "@typescript-eslint/no-explicit-any": {
       "count": 3
     },

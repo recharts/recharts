@@ -85,6 +85,10 @@ export type PointerGestureState = {
     target: EventTarget | null;
     clientX: number;
     clientY: number;
+    /**
+     * When the press was released, or when it started while it is still down. A click or dblclick
+     * follows the release, however long the button was held.
+     */
     timeStamp: number;
     trusted: boolean;
   } | null;
@@ -317,6 +321,7 @@ export function createPointerGestureMachine(): PointerGestureMachine {
       return;
     }
     recordMovement(event);
+    press.pointer = { ...press.pointer, timeStamp: event.timeStamp };
     updatePointerState(press);
     const ending = drag?.pointerId === event.pointerId ? drag : null;
     if (ending != null) {
