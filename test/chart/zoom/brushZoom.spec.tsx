@@ -191,6 +191,37 @@ describe('Brush in a chart with ZoomAndPan', () => {
     expect(zoomApi.viewport.x.end).toBeCloseTo(0.25);
   });
 
+  it('keeps a viewport that is already zoomed in deeper than maxZoom', () => {
+    let deepZoomApi: UseZoomResult | undefined;
+    function DeepProbe(): null {
+      deepZoomApi = useZoom({ maxZoom: 100 });
+      return null;
+    }
+    const { container } = render(
+      <ZoomedChart zoom={<ZoomAndPan maxZoom={25} />}>
+        <DeepProbe />
+      </ZoomedChart>,
+    );
+    act(() => {
+      deepZoomApi?.setViewport({ x: { start: 0.4, end: 0.41 } });
+    });
+    const [start] = travellers(container);
+
+    fireEvent.mouseDown(start, { clientX: 100 });
+    fireEvent.mouseMove(window, { clientX: 100 });
+    expect(zoomApi.viewport.x.start).toBeCloseTo(0.4);
+    expect(zoomApi.viewport.x.end).toBeCloseTo(0.41);
+
+    fireEvent.mouseMove(window, { clientX: 100 + 0.1 * RAIL_LENGTH });
+    expect(zoomApi.viewport.x.start).toBeCloseTo(0.4);
+    expect(zoomApi.viewport.x.end).toBeCloseTo(0.41);
+
+    fireEvent.mouseMove(window, { clientX: 100 - 0.1 * RAIL_LENGTH });
+    fireEvent.mouseUp(window);
+    expect(zoomApi.viewport.x.start).toBeCloseTo(0.3);
+    expect(zoomApi.viewport.x.end).toBeCloseTo(0.41);
+  });
+
   it('does not let the travellers pass each other', () => {
     const { container } = render(<ZoomedChart zoom={<ZoomAndPan maxZoom={1000} />} />);
     setViewport({ start: 0.4, end: 0.6 });
@@ -201,6 +232,40 @@ describe('Brush in a chart with ZoomAndPan', () => {
     expect(zoomApi.viewport.x.end).toBeCloseTo(0.6);
     const [startX, endX] = travellerXs(container);
     expect(startX).toBeLessThanOrEqual(endX);
+  });
+
+  it('pans with a touch drag of the slide', () => {
+    const { container } = render(<ZoomedChart />);
+    setViewport({ start: 0.2, end: 0.4 });
+
+    fireEvent.touchStart(slide(container), { changedTouches: [{ pageX: 100 }] });
+    fireEvent.touchMove(window, { changedTouches: [{ pageX: 100 + 0.1 * RAIL_LENGTH }] });
+    fireEvent.touchEnd(window, { changedTouches: [{ pageX: 100 + 0.1 * RAIL_LENGTH }] });
+
+    expect(zoomApi.viewport.x.start).toBeCloseTo(0.3);
+    expect(zoomApi.viewport.x.end).toBeCloseTo(0.5);
+  });
+
+  it('shows the edge labels while the pointer is over the slide', () => {
+    const { container } = render(<ZoomedChart />);
+
+    fireEvent.mouseEnter(slide(container));
+    expect(container.querySelectorAll('.recharts-brush-texts')).toHaveLength(1);
+
+    fireEvent.mouseLeave(slide(container));
+    expect(container.querySelectorAll('.recharts-brush-texts')).toHaveLength(0);
+  });
+
+  it('renders nothing when the chart has no data', () => {
+    const { container } = render(
+      <LineChart width={400} height={300} data={[]}>
+        <XAxis dataKey="name" />
+        <ZoomAndPan />
+        <Brush dataKey="name" />
+      </LineChart>,
+    );
+
+    expect(container.querySelectorAll('.recharts-brush')).toHaveLength(0);
   });
 
   it('shows the edge labels while dragging', () => {
@@ -256,6 +321,49 @@ describe('Brush in a chart with ZoomAndPan', () => {
       fireEvent.keyDown(end, { key: 'ArrowRight' });
 
       expect(zoomApi.viewport.x).toEqual({ start: 0, end: 1 });
+    });
+  });
+
+  describe('number axis with unevenly spaced data', () => {
+    const unevenData = [0, 1, 2, 3, 100].map(x => ({ x, uv: 100 + x }));
+
+    function UnevenChart() {
+      return (
+        <LineChart width={400} height={300} data={unevenData}>
+          <XAxis dataKey="x" type="number" domain={[0, 100]} />
+          <YAxis hide />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <ZoomAndPan maxZoom={1000} />
+          <Brush dataKey="x" travellerWidth={TRAVELLER_WIDTH} />
+          <Probe />
+        </LineChart>
+      );
+    }
+
+    it('reports the data point nearest to where its value is on the axis', () => {
+      const { container } = render(<UnevenChart />);
+      setViewport({ start: 0.015, end: 0.6 });
+
+      const [start, end] = travellers(container);
+      expect(start.getAttribute('aria-valuenow')).toBe('1');
+      expect(end.getAttribute('aria-valuenow')).toBe('4');
+      expect(end.getAttribute('aria-valuetext')).toBe('100');
+    });
+
+    it('moves a traveller to the next data point on the axis per arrow key', () => {
+      const { container } = render(<UnevenChart />);
+      const [start, end] = travellers(container);
+
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.01);
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.02);
+
+      fireEvent.keyDown(end, { key: 'ArrowLeft' });
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.03);
+
+      fireEvent.keyDown(end, { key: 'ArrowRight' });
+      expect(zoomApi.viewport.x.end).toBeCloseTo(1);
     });
   });
 
@@ -346,6 +454,26 @@ describe('Brush in a chart with ZoomAndPan', () => {
     expect(otherZoomApi?.viewport.x.start).toBeCloseTo(0.5);
   });
 
+  it('keeps all of its data when a slicing Brush in a chart with the same syncId moves', () => {
+    const { container } = render(
+      <>
+        <ZoomedChart syncId="brush-zoom-slicing" />
+        <LineChart width={400} height={300} data={data} syncId="brush-zoom-slicing">
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Brush className="slicing-brush" startIndex={2} endIndex={5} />
+        </LineChart>
+      </>,
+    );
+    const slicingTraveller = container.querySelector('.slicing-brush .recharts-brush-traveller');
+    assertNotNull(slicingTraveller);
+
+    fireEvent.keyDown(slicingTraveller, { key: 'ArrowRight' });
+
+    expect(readState()?.chartData).toMatchObject({ dataStartIndex: 0, dataEndIndex: data.length - 1 });
+    expect(container.querySelectorAll('.recharts-line-curve').length).toBeGreaterThan(0);
+  });
+
   it('follows a viewport that a synchronised chart changes', () => {
     let otherZoomApi: UseZoomResult | undefined;
     function OtherProbe(): null {
@@ -372,6 +500,16 @@ describe('Brush in a chart with ZoomAndPan', () => {
 });
 
 describe('Brush without ZoomAndPan', () => {
+  it('renders nothing outside of a chart', () => {
+    const { container } = render(
+      <svg>
+        <Brush />
+      </svg>,
+    );
+
+    expect(container.querySelectorAll('.recharts-brush')).toHaveLength(0);
+  });
+
   it('slices the data and ignores the zoom viewport', () => {
     const { container } = render(<ZoomedChart zoom={null} brush={<Brush startIndex={2} endIndex={5} />} />);
 

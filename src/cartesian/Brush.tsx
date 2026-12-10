@@ -1249,13 +1249,18 @@ function BrushZoomMode(props: BrushInternalProps & { registration: BrushZoomRegi
   const onEnterSlideOrTraveller = useCallback(() => setIsTextActive(true), []);
   const onLeaveSlideOrTraveller = useCallback(() => setIsTextActive(false), []);
   const dataLength = chartData?.length ?? 0;
+  const dataStartIndex = useAppSelector(state => state.chartData.dataStartIndex);
+  const dataEndIndex = useAppSelector(state => state.chartData.dataEndIndex);
 
   useEffect(() => {
-    // The viewport decides what the chart shows, so the chart keeps all of its data.
-    if (dataLength > 0) {
+    /*
+     * The viewport decides what the chart shows, so the chart keeps all of its data. This runs again
+     * when something else slices it, such as a slicing Brush in a chart with the same `syncId`.
+     */
+    if (dataLength > 0 && (dataStartIndex !== 0 || dataEndIndex !== dataLength - 1)) {
       dispatch(setDataStartEndIndexes({ startIndex: 0, endIndex: dataLength - 1 }));
     }
-  }, [dispatch, dataLength, chartData]);
+  }, [dispatch, dataLength, dataStartIndex, dataEndIndex]);
 
   if (brushDimensions == null || chartData == null || dataLength === 0) {
     return null;
