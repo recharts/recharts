@@ -70,7 +70,7 @@
       "count": 1
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 10
+      "count": 9
     },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 1
