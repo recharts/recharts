@@ -588,12 +588,15 @@ interface State {
   startX: number;
   endX: number;
   slideMoveStartX: number;
-  movingTravellerId: BrushTravellerId | undefined;
+  /**
+   * The traveller being dragged. Only meaningful while `isTravellerMoving`.
+   */
+  movingTravellerId: BrushTravellerId;
   isTextActive?: boolean;
   brushMoveStartX: number;
 
   scale?: ScalePoint<number>;
-  scaleValues?: number[];
+  scaleValues: number[];
 
   prevData?: ChartData;
   prevWidth?: number;
@@ -626,17 +629,13 @@ const createScale = ({
   width,
   travellerWidth,
 }: {
-  data: ChartData | undefined;
+  data: ChartData;
   startIndex: number;
   endIndex: number;
   x: number;
   width: number;
   travellerWidth: number;
 }) => {
-  if (!data || !data.length) {
-    return {};
-  }
-
   const len = data.length;
   const scale = scalePoint<number>()
     .domain(range(0, len))
@@ -675,7 +674,14 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
       endX: this.handleTravellerDragStart.bind(this, 'endX'),
     };
 
-    this.state = { brushMoveStartX: 0, movingTravellerId: undefined, endX: 0, startX: 0, slideMoveStartX: 0 };
+    this.state = {
+      brushMoveStartX: 0,
+      movingTravellerId: 'startX',
+      endX: 0,
+      startX: 0,
+      slideMoveStartX: 0,
+      scaleValues: [],
+    };
   }
 
   leaveTimer: number | null | undefined;
@@ -702,9 +708,7 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
         prevWidth: width,
         prevStartIndexControlledFromProps: startIndexControlledFromProps,
         prevEndIndexControlledFromProps: endIndexControlledFromProps,
-        ...(data && data.length
-          ? createScale({ data, width, x, travellerWidth, startIndex, endIndex })
-          : { scale: undefined, scaleValues: undefined }),
+        ...createScale({ data, width, x, travellerWidth, startIndex, endIndex }),
       };
     }
     const prevScale = prevState.scale;
@@ -860,9 +864,6 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
 
   handleSlideDrag(e: React.Touch | React.MouseEvent<SVGGElement> | MouseEvent) {
     const { slideMoveStartX, startX, endX, scaleValues } = this.state;
-    if (scaleValues == null) {
-      return;
-    }
     const { x, width, travellerWidth, startIndex, endIndex, onChange, data, gap } = this.props;
     let delta = e.pageX - slideMoveStartX;
 
@@ -879,7 +880,7 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
       scaleValues,
     });
 
-    if ((newIndex.startIndex !== startIndex || newIndex.endIndex !== endIndex) && onChange) {
+    if (newIndex.startIndex !== startIndex || newIndex.endIndex !== endIndex) {
       onChange(newIndex);
     }
 
@@ -908,9 +909,6 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
 
   handleTravellerMove(e: React.Touch | React.MouseEvent<SVGGElement> | MouseEvent) {
     const { brushMoveStartX, movingTravellerId, endX, startX, scaleValues } = this.state;
-    if (movingTravellerId == null || scaleValues == null) {
-      return;
-    }
     const prevValue = this.state[movingTravellerId];
 
     const { x, width, travellerWidth, onChange, gap, data } = this.props;
@@ -947,10 +945,8 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
         brushMoveStartX: e.pageX,
       },
       () => {
-        if (onChange) {
-          if (isFullGap()) {
-            onChange(newIndex);
-          }
+        if (isFullGap()) {
+          onChange(newIndex);
         }
       },
     );
@@ -960,10 +956,6 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
     const { data, gap, startIndex, endIndex } = this.props;
     // scaleValues are a list of coordinates. For example: [65, 250, 435, 620, 805, 990].
     const { scaleValues, startX, endX } = this.state;
-    if (scaleValues == null) {
-      return;
-    }
-
     // unless we search for the closest scaleValue to the current coordinate
     // we need to move travelers via index when using the keyboard.
     // The travellers can be dragged past each other, so the left one holds startIndex whatever its id.
@@ -971,22 +963,15 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
     const isLeftTraveller = id === 'startX' ? startX <= endX : endX < startX;
     const currentIndex = isLeftTraveller ? startIndex : endIndex;
 
-    if (currentIndex < 0 || currentIndex >= data.length) {
-      return;
-    }
-
     // Step to the next index on the `gap` grid, as dragging does. The last index stays reachable.
     const steppedIndex = currentIndex + direction;
     const newIndex = Math.min(
       (direction > 0 ? Math.ceil(steppedIndex / gap) : Math.floor(steppedIndex / gap)) * gap,
       data.length - 1,
     );
-    if (newIndex < 0 || newIndex === currentIndex || newIndex >= scaleValues.length) {
-      return;
-    }
-
+    // undefined when the new index is outside of the data
     const newScaleValue = scaleValues[newIndex];
-    if (newScaleValue == null) {
+    if (newScaleValue == null || newIndex === currentIndex) {
       return;
     }
 
@@ -1158,11 +1143,7 @@ function BrushInternal(props: BrushInternalProps) {
 
   const onChange = useCallback(
     (nextState: BrushStartEndIndex) => {
-      if (dataIndexes == null) {
-        return;
-      }
-      const { startIndex, endIndex } = dataIndexes;
-      if (nextState.startIndex !== startIndex || nextState.endIndex !== endIndex) {
+      if (nextState.startIndex !== dataIndexes?.startIndex || nextState.endIndex !== dataIndexes.endIndex) {
         onChangeFromContext?.(nextState);
         onChangeFromProps?.(nextState);
         dispatch(setDataStartEndIndexes(nextState));
