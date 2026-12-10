@@ -533,6 +533,8 @@ jobs:
             rm -rf "$TARGET_DIR/bundle-size"
             mkdir -p "$TARGET_DIR"
             cp -r ../bundle-report "$TARGET_DIR/bundle-size"
+            # A deployment too: Deploy to Staging's cleanup reads this to keep the most recently deployed folders.
+            date -u +%s > "$TARGET_DIR/.deployed-at"
             # Keep Jekyll off, see Deploy to Staging.
             touch .nojekyll
             git add -A
