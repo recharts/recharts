@@ -157,6 +157,28 @@ describe('<Brush />', () => {
       expect(container.querySelectorAll('.recharts-brush .recharts-line')).toHaveLength(1);
       expect(container.querySelectorAll('.recharts-brush div')).toHaveLength(0);
     });
+
+    it('should keep the surviving preview when a conditional second chart unmounts', () => {
+      const chart = (showSecond: boolean) => (
+        <LineChart width={400} height={200} data={data}>
+          <Brush>
+            <LineChart>
+              <Line dataKey="value" isAnimationActive={false} />
+            </LineChart>
+            {showSecond && (
+              <LineChart>
+                <Line dataKey="value" isAnimationActive={false} />
+              </LineChart>
+            )}
+          </Brush>
+        </LineChart>
+      );
+
+      const { container, rerender } = render(chart(true));
+      expect(container.querySelectorAll('.recharts-brush .recharts-line')).toHaveLength(2);
+      rerender(chart(false));
+      expect(container.querySelectorAll('.recharts-brush .recharts-line')).toHaveLength(1);
+    });
   });
 
   describe('with panorama', () => {
