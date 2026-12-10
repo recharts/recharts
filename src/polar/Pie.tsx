@@ -386,7 +386,7 @@ export interface PieProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<PieSectorDataItem, PolarLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<PieSectorDataItem<DataPointType>, PolarLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points

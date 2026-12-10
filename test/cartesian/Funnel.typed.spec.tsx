@@ -7,6 +7,7 @@ import {
   FunnelTrapezoidItem,
   getRelativeCoordinate,
   matchByDataKey,
+  AnimationItem,
   RechartsFill,
 } from '../../src';
 import { FunnelTrapezoidPayload } from '../../src/cartesian/Funnel';
@@ -256,6 +257,47 @@ describe('FunnelTrapezoidPayload', () => {
           dataKey="value"
           // @ts-expect-error fill is a color string, not a fill object
           animationMatchBy={item => item.payload?.fill?.color ?? null}
+        />
+      </FunnelChart>
+    );
+  });
+});
+
+describe('Funnel animationInterpolateFn item type', () => {
+  it('should default the item payload to any', () => {
+    return (
+      <FunnelChart>
+        <Funnel
+          dataKey="value"
+          animationInterpolateFn={items => {
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toBeAny();
+            }
+            return [];
+          }}
+        />
+      </FunnelChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    return (
+      <FunnelChart>
+        <Funnel<ExampleDataPoint, number>
+          dataKey="value"
+          animationInterpolateFn={(items, animationElapsedTime) => {
+            expectTypeOf(items).toEqualTypeOf<ReadonlyArray<
+              AnimationItem<FunnelTrapezoidItem<ExampleDataPoint>>
+            > | null>();
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toEqualTypeOf<FunnelTrapezoidPayload<ExampleDataPoint> | undefined>();
+            }
+            return (items ?? []).flatMap(item =>
+              item.status === 'removed' || animationElapsedTime < 1 ? [] : [item.next],
+            );
+          }}
         />
       </FunnelChart>
     );
