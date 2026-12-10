@@ -536,7 +536,8 @@ export function PolarAngleAxis<DataPointType = any, DataValueType = any>(
       tick={props.tick}
       domain={props.domain}
     >
-      <PolarAngleAxisWrapper {...props} />
+      {/* A hidden axis still sets up the scale of the chart, it only renders nothing */}
+      {props.hide ? null : <PolarAngleAxisWrapper {...props} />}
     </SetAngleAxisSettings>
   );
 }
