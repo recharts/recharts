@@ -1,6 +1,5 @@
 import * as React from 'react';
 import {
-  Children,
   PureComponent,
   ReactElement,
   ReactNode,
@@ -10,9 +9,10 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
 } from 'react';
 import { scalePoint, ScalePoint } from 'victory-vendor/d3-scale';
-import range from 'es-toolkit/compat/range';
+import { range } from 'es-toolkit';
 import { Layer } from '../container/Layer';
 import { Text } from '../component/Text';
 import { getValueByDataKey } from '../util/ChartUtils';
@@ -25,6 +25,7 @@ import { BrushStartEndIndex, BrushUpdateDispatchContext, OnBrushUpdate } from '.
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { ChartData, setDataStartEndIndexes } from '../state/chartDataSlice';
 import { BrushSettings, setBrushSettings } from '../state/brushSlice';
+import { useUniqueId } from '../util/useUniqueId';
 import { PanoramaContextProvider } from '../context/PanoramaContext';
 import { selectBrushDimensions } from '../state/selectors/brushSelectors';
 import { useBrushChartSynchronisation } from '../synchronisation/useChartSynchronisation';
@@ -144,8 +145,12 @@ export interface BrushProps<DataPointType = any, DataValueType = any> extends Da
    * A single chart element (e.g. an AreaChart) rendered as a small preview
    * inside the brush, showing an overview of the full dataset. If zero or
    * more than one child is passed, nothing is rendered.
+   *
+   * `false` and `null` are allowed, so that the preview can be conditional.
+   *
+   * @example <Brush>{showPreview && <AreaChart />}</Brush>
    */
-  children?: ReactElement;
+  children?: ReactElement | false | null;
   /**
    * The handler of changing the active scope of brush.
    */
@@ -558,20 +563,14 @@ function Panorama({
   width: number;
   height: number;
   data: ChartData;
-  children: ReactElement | undefined;
+  children: BrushProps['children'];
   padding: Padding;
 }) {
-  const isPanoramic = React.Children.count(children) === 1;
-  if (!isPanoramic) {
-    return null;
-  }
-  const chartElement = Children.only(children);
-
-  if (!chartElement) {
+  if (!React.isValidElement<Record<string, unknown>>(children)) {
     return null;
   }
 
-  return React.cloneElement(chartElement, {
+  return React.cloneElement(children, {
     x,
     y,
     width,
@@ -589,12 +588,15 @@ interface State {
   startX: number;
   endX: number;
   slideMoveStartX: number;
-  movingTravellerId: BrushTravellerId | undefined;
+  /**
+   * The traveller being dragged. Only meaningful while `isTravellerMoving`.
+   */
+  movingTravellerId: BrushTravellerId;
   isTextActive?: boolean;
   brushMoveStartX: number;
 
   scale?: ScalePoint<number>;
-  scaleValues?: number[];
+  scaleValues: number[];
 
   prevData?: ChartData;
   prevWidth?: number;
@@ -627,17 +629,13 @@ const createScale = ({
   width,
   travellerWidth,
 }: {
-  data: ChartData | undefined;
+  data: ChartData;
   startIndex: number;
   endIndex: number;
   x: number;
   width: number;
   travellerWidth: number;
 }) => {
-  if (!data || !data.length) {
-    return {};
-  }
-
   const len = data.length;
   const scale = scalePoint<number>()
     .domain(range(0, len))
@@ -676,7 +674,14 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
       endX: this.handleTravellerDragStart.bind(this, 'endX'),
     };
 
-    this.state = { brushMoveStartX: 0, movingTravellerId: undefined, endX: 0, startX: 0, slideMoveStartX: 0 };
+    this.state = {
+      brushMoveStartX: 0,
+      movingTravellerId: 'startX',
+      endX: 0,
+      startX: 0,
+      slideMoveStartX: 0,
+      scaleValues: [],
+    };
   }
 
   leaveTimer: number | null | undefined;
@@ -703,9 +708,7 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
         prevWidth: width,
         prevStartIndexControlledFromProps: startIndexControlledFromProps,
         prevEndIndexControlledFromProps: endIndexControlledFromProps,
-        ...(data && data.length
-          ? createScale({ data, width, x, travellerWidth, startIndex, endIndex })
-          : { scale: undefined, scaleValues: undefined }),
+        ...createScale({ data, width, x, travellerWidth, startIndex, endIndex }),
       };
     }
     const prevScale = prevState.scale;
@@ -861,9 +864,6 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
 
   handleSlideDrag(e: React.Touch | React.MouseEvent<SVGGElement> | MouseEvent) {
     const { slideMoveStartX, startX, endX, scaleValues } = this.state;
-    if (scaleValues == null) {
-      return;
-    }
     const { x, width, travellerWidth, startIndex, endIndex, onChange, data, gap } = this.props;
     let delta = e.pageX - slideMoveStartX;
 
@@ -880,7 +880,7 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
       scaleValues,
     });
 
-    if ((newIndex.startIndex !== startIndex || newIndex.endIndex !== endIndex) && onChange) {
+    if (newIndex.startIndex !== startIndex || newIndex.endIndex !== endIndex) {
       onChange(newIndex);
     }
 
@@ -909,9 +909,6 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
 
   handleTravellerMove(e: React.Touch | React.MouseEvent<SVGGElement> | MouseEvent) {
     const { brushMoveStartX, movingTravellerId, endX, startX, scaleValues } = this.state;
-    if (movingTravellerId == null || scaleValues == null) {
-      return;
-    }
     const prevValue = this.state[movingTravellerId];
 
     const { x, width, travellerWidth, onChange, gap, data } = this.props;
@@ -948,10 +945,8 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
         brushMoveStartX: e.pageX,
       },
       () => {
-        if (onChange) {
-          if (isFullGap()) {
-            onChange(newIndex);
-          }
+        if (isFullGap()) {
+          onChange(newIndex);
         }
       },
     );
@@ -961,10 +956,6 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
     const { data, gap, startIndex, endIndex } = this.props;
     // scaleValues are a list of coordinates. For example: [65, 250, 435, 620, 805, 990].
     const { scaleValues, startX, endX } = this.state;
-    if (scaleValues == null) {
-      return;
-    }
-
     // unless we search for the closest scaleValue to the current coordinate
     // we need to move travelers via index when using the keyboard.
     // The travellers can be dragged past each other, so the left one holds startIndex whatever its id.
@@ -972,22 +963,15 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
     const isLeftTraveller = id === 'startX' ? startX <= endX : endX < startX;
     const currentIndex = isLeftTraveller ? startIndex : endIndex;
 
-    if (currentIndex < 0 || currentIndex >= data.length) {
-      return;
-    }
-
     // Step to the next index on the `gap` grid, as dragging does. The last index stays reachable.
     const steppedIndex = currentIndex + direction;
     const newIndex = Math.min(
       (direction > 0 ? Math.ceil(steppedIndex / gap) : Math.floor(steppedIndex / gap)) * gap,
       data.length - 1,
     );
-    if (newIndex < 0 || newIndex === currentIndex || newIndex >= scaleValues.length) {
-      return;
-    }
-
+    // undefined when the new index is outside of the data
     const newScaleValue = scaleValues[newIndex];
-    if (newScaleValue == null) {
+    if (newScaleValue == null || newIndex === currentIndex) {
       return;
     }
 
@@ -1159,11 +1143,7 @@ function BrushInternal(props: BrushInternalProps) {
 
   const onChange = useCallback(
     (nextState: BrushStartEndIndex) => {
-      if (dataIndexes == null) {
-        return;
-      }
-      const { startIndex, endIndex } = dataIndexes;
-      if (nextState.startIndex !== startIndex || nextState.endIndex !== endIndex) {
+      if (nextState.startIndex !== dataIndexes?.startIndex || nextState.endIndex !== dataIndexes.endIndex) {
         onChangeFromContext?.(nextState);
         onChangeFromProps?.(nextState);
         dispatch(setDataStartEndIndexes(nextState));
@@ -1199,14 +1179,19 @@ function BrushInternal(props: BrushInternalProps) {
   );
 }
 
-function BrushSettingsDispatcher(props: BrushSettings): null {
+function BrushSettingsDispatcher({ geometry }: { geometry: BrushSettings }): null {
   const dispatch = useAppDispatch();
+  const id = useUniqueId();
   useEffect(() => {
-    dispatch(setBrushSettings(props));
-    return () => {
-      dispatch(setBrushSettings(null));
-    };
-  }, [dispatch, props]);
+    dispatch(setBrushSettings({ id, settings: geometry }));
+  }, [dispatch, id, geometry]);
+
+  useEffect(
+    () => () => {
+      dispatch(setBrushSettings({ id, settings: null }));
+    },
+    [dispatch, id],
+  );
   return null;
 }
 
@@ -1258,6 +1243,12 @@ export function Brush(propsWithFillObject: Props) {
   const background = useFillPaint(propsWithFillObject.fill ?? themeFillObject, themeProps.fill, 'recharts-brush-fill');
   // the background paints with the definition
   const props = resolveDefaultProps({ ...outsideProps, ...themeProps, fill: background.paint }, defaultBrushProps);
+  const { x, y, width, height, padding } = props;
+  const { top, right, bottom, left } = padding;
+  const geometry = useMemo<BrushSettings>(
+    () => ({ x, y, width, height, padding: { top, right, bottom, left } }),
+    [x, y, width, height, top, right, bottom, left],
+  );
   const travellerStyleProps: BrushStyleProps =
     activeTheme == null
       ? themeProps
@@ -1267,13 +1258,7 @@ export function Brush(propsWithFillObject: Props) {
         };
   return (
     <>
-      <BrushSettingsDispatcher
-        height={props.height}
-        x={props.x}
-        y={props.y}
-        width={props.width}
-        padding={props.padding}
-      />
+      <BrushSettingsDispatcher geometry={geometry} />
       <BrushInternal {...props} travellerStyleProps={travellerStyleProps} fillDefinition={background.definition} />
     </>
   );

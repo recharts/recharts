@@ -398,9 +398,10 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
     finalPayload = finalPayload.filter(entry => entry.hide !== true);
   }
 
-  if (filterNull && finalPayload.length) {
+  if (finalPayload.length) {
+    // `payloadUniqBy` applies whether or not the null values are filtered away
     finalPayload = getUniqPayload(
-      finalPayload.filter(entry => entry.value != null),
+      filterNull ? finalPayload.filter(entry => entry.value != null) : finalPayload,
       payloadUniqBy,
       defaultUniqBy,
     );

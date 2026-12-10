@@ -18,6 +18,14 @@ import {
 import { treeshakingGroups } from './treeshaking-groups';
 import { findMatchingModules, findShortestPaths } from './trace-bundle.ts';
 import { ProjectDocReader } from '../omnidoc/readProject';
+import {
+  appBundleOptions,
+  buildExampleBundle,
+  exampleComponentsDirectory,
+  getExampleBundleName,
+  getTrackedExampleFiles,
+  UNATTRIBUTED_MODULE_KEY,
+} from './example-bundles.ts';
 
 const es6EntryPath = path.resolve(__dirname, '..', 'es6', 'index.js');
 const es6EntryExists = existsSync(es6EntryPath);
@@ -114,6 +122,142 @@ describe.skipIf(!es6EntryExists)('tree-shaking: bundle sizes', () => {
     expect(treeShaken.reductionFromBaselinePercent).toBeGreaterThan(0);
     expect(minified.reductionFromBaselinePercent).toBeGreaterThan(0);
     expect(minifiedGzip.reductionFromBaselinePercent).toBeGreaterThan(minified.reductionFromBaselinePercent);
+  }, 60_000);
+});
+
+const srcDirectory = path.resolve(__dirname, '..', 'src');
+
+/**
+ * Returns the src-relative paths of zoom modules that contribute code to a tree-shaken bundle of the given components.
+ * A module counts as a zoom module when its path mentions zoom.
+ */
+async function getBundledZoomModules(components: ReadonlyArray<string>): Promise<string[]> {
+  const graph = await getModuleGraph([...components]);
+  return graph
+    .filter(node => node.renderedLength > 0 && node.id.startsWith(srcDirectory + path.sep))
+    .map(node => path.relative(srcDirectory, node.id).split(path.sep).join('/'))
+    .filter(relativePath => /zoom/i.test(relativePath))
+    .sort();
+}
+
+/*
+ * Zoom is opt-in: a chart that never imports ZoomAndPan or useZoom should not bundle the zoom code.
+ * See https://github.com/recharts/recharts/issues/8510
+ *
+ * The lists below are the zoom modules that charts without zoom still bundle. They are compared exactly,
+ * so a change that drops a module from a bundle must also drop it from the list, and the lists only shrink.
+ * When the work in #8510 is done, only the small core of zoom stays here: the zoom state and the viewport
+ * math that axis selectors apply to the axis range.
+ */
+const zoomModulesInChartsWithoutZoom: Record<string, ReadonlyArray<string>> = {
+  'LineChart, Line, XAxis, YAxis': [
+    'animation/zoomAnimationRegistry.tsx',
+    'state/selectors/zoomSelectors.ts',
+    'state/zoomSlice.ts',
+    'util/zoom/projection.ts',
+    'util/zoom/viewport.ts',
+    'util/zoom/zoomSupport.ts',
+  ],
+  'BarChart, Bar, XAxis, YAxis': [
+    'animation/zoomAnimationRegistry.tsx',
+    'state/selectors/zoomSelectors.ts',
+    'state/zoomSlice.ts',
+    'util/zoom/projection.ts',
+    'util/zoom/viewport.ts',
+    'util/zoom/zoomSupport.ts',
+  ],
+  'PieChart, Pie': [
+    'state/selectors/zoomSelectors.ts',
+    'state/zoomSlice.ts',
+    'util/zoom/viewport.ts',
+    'util/zoom/zoomSupport.ts',
+  ],
+};
+
+describe('tree-shaking: zoom is opt-in', () => {
+  for (const [componentList, expectedZoomModules] of Object.entries(zoomModulesInChartsWithoutZoom)) {
+    it(`${componentList} bundles only the expected zoom modules`, async () => {
+      const bundledZoomModules = await getBundledZoomModules(componentList.split(', '));
+      expect(
+        bundledZoomModules,
+        'The zoom modules bundled without zoom changed. If a module is no longer bundled, remove it from the list. ' +
+          'If a new one is bundled, make sure it is reachable only from ZoomAndPan or useZoom.',
+      ).toEqual(expectedZoomModules);
+    }, 60_000);
+  }
+
+  it('bundles the zoom code when ZoomAndPan is imported', async () => {
+    const bundledZoomModules = await getBundledZoomModules(['LineChart', 'Line', 'XAxis', 'YAxis', 'ZoomAndPan']);
+    expect(bundledZoomModules).toEqual(
+      expect.arrayContaining([
+        'animation/zoomAwareAnimation.ts',
+        'cartesian/zoomedLineLength.ts',
+        'chart/zoom/ZoomAndPan.tsx',
+        'chart/zoom/wheelGesture.ts',
+        'state/selectors/zoomProjectionSelectors.ts',
+        'util/zoom/projectionMath.ts',
+        'util/zoom/viewportMath.ts',
+        'util/zoom/zoomActions.ts',
+      ]),
+    );
+  }, 60_000);
+
+  it('bundles the zoom-aware animation when useZoom is imported', async () => {
+    const bundledZoomModules = await getBundledZoomModules(['LineChart', 'Line', 'XAxis', 'YAxis', 'useZoom']);
+    expect(bundledZoomModules).toEqual(
+      expect.arrayContaining(['animation/zoomAwareAnimation.ts', 'cartesian/zoomedLineLength.ts']),
+    );
+  }, 60_000);
+});
+
+describe('example bundles', () => {
+  it('tracks examples that exist, each with a unique name', () => {
+    const files = getTrackedExampleFiles();
+    expect(files.filter(file => !existsSync(file))).toEqual([]);
+    expect(new Set(files.map(getExampleBundleName)).size).toBe(files.length);
+    expect(getExampleBundleName(path.join(exampleComponentsDirectory, 'LineChart', 'SimpleLineChart.tsx'))).toBe(
+      'LineChart-SimpleLineChart',
+    );
+  });
+});
+
+describe.skipIf(!es6EntryExists)('example bundles integration', () => {
+  const example = path.join(exampleComponentsDirectory, 'BarChart', 'AnimatedBarTimeSeriesExample.tsx');
+
+  it('bundles the example, the es6 build and its dependencies, but not the website helpers', async () => {
+    const graph = await getModuleGraph(example, appBundleOptions);
+    const renderedIds = graph.filter(node => node.renderedLength > 0).map(node => node.id);
+    const websiteDirectory = path.resolve(__dirname, '..', 'www', 'src');
+
+    expect(renderedIds).toContain(example);
+    expect(renderedIds.some(id => id.startsWith(path.resolve(__dirname, '..', 'es6') + path.sep))).toBe(true);
+    expect(renderedIds.some(id => id.includes(`${path.sep}node_modules${path.sep}d3-scale${path.sep}`))).toBe(true);
+    expect(renderedIds.filter(id => id.startsWith(websiteDirectory + path.sep) && id !== example)).toEqual([]);
+    expect(renderedIds.some(id => id.startsWith(srcDirectory + path.sep))).toBe(false);
+  }, 60_000);
+
+  it('builds in production mode and minifies', async () => {
+    const bundle = await buildExampleBundle(example);
+    expect(bundle.name).toBe('BarChart-AnimatedBarTimeSeriesExample');
+    expect(bundle.code).not.toContain('process.env.NODE_ENV');
+    expect(bundle.gzipBytes).toBeGreaterThan(0);
+    expect(bundle.gzipBytes).toBeLessThan(bundle.minifiedBytes);
+
+    const unminified = getBundleSize(await treeshake(example, appBundleOptions));
+    expect(bundle.minifiedBytes).toBeLessThan(unminified);
+  }, 60_000);
+
+  it('splits the minified bundle into modules that add up to its size', async () => {
+    const bundle = await buildExampleBundle(example);
+    const keys = Object.keys(bundle.modules);
+
+    expect(Object.values(bundle.modules).reduce((sum, size) => sum + size, 0)).toBe(bundle.minifiedBytes);
+    expect(keys).toContain('entry/www/src/docs/exampleComponents/BarChart/AnimatedBarTimeSeriesExample.tsx');
+    expect(keys).toContain('src/cartesian/Bar.js');
+    expect(keys.some(key => key.startsWith('node_modules/d3-scale/'))).toBe(true);
+    // Everything else maps to a file; only rollup and terser glue is left over.
+    expect(keys.filter(key => key.startsWith('local/'))).toEqual([]);
+    expect(bundle.modules[UNATTRIBUTED_MODULE_KEY] ?? 0).toBeLessThan(bundle.minifiedBytes * 0.01);
   }, 60_000);
 });
 

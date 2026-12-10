@@ -23,9 +23,6 @@ import {
   WheelEvent,
 } from 'react';
 import type * as d3Scales from 'victory-vendor/d3-scale';
-import type { ZoomViewport } from './zoom/viewport';
-import type { ZoomLimits } from './zoom/zoomActions';
-import type { ZoomAxis } from '../state/zoomSlice';
 import type { RechartsFill } from '../fill/RechartsFill';
 import type { Props as DotProps } from '../shape/Dot';
 import { AxisRange } from '../state/selectors/axisSelectors';
@@ -1690,8 +1687,7 @@ interface BaseChartProps<DataPointType> extends DataProvider<DataPointType>, Ext
   overflow?: SVGProps<SVGSVGElement>['overflow'];
   /**
    * Charts with the same syncId synchronize Tooltip, Brush, and zoom viewport changes.
-   * Each receiver applies its own `zoomAxis` and `zoomLimits`. Zoom copies normalized viewport
-   * fractions, so charts with different data domains show the same relative portion of their own
+   * Zoom copies both dimensions of the viewport as normalized fractions, so charts with different data domains show the same relative portion of their own
    * data, and a chart mounted after a change keeps its own viewport until the next change.
    *
    * @see {@link https://recharts.github.io/en-US/examples/SynchronizedAreaChart/ Synchronized Charts Example}
@@ -1847,47 +1843,6 @@ export interface CartesianChartProps<DataPointType = unknown>
    */
   stackOffset?: StackOffsetType;
   title?: string;
-  /**
-   * The controlled zoom viewport: the visible window of each axis, as fractions in `[0, 1]`. The chart
-   * shows exactly this window, and you update it from `onZoomViewportChange`. A dimension left out is
-   * shown un-zoomed. Leave the prop out to let the chart keep its own viewport.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   */
-  zoomViewport?: ZoomViewport;
-  /**
-   * The initial zoom viewport of an uncontrolled chart, applied once on mount, within `zoomLimits`.
-   * Ignored when `zoomViewport` is set.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   */
-  defaultZoomViewport?: ZoomViewport;
-  /**
-   * Called when the zoom viewport changes, with both dimensions. In a controlled chart it receives
-   * each proposed viewport; applying `zoomViewport` itself does not call it.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   */
-  onZoomViewportChange?: (viewport: Required<ZoomViewport>) => void;
-  /**
-   * How far the chart can zoom. Gestures, `useZoom`, `defaultZoomViewport` and an uncontrolled
-   * viewport obey these limits; a controlled `zoomViewport` is shown as passed. With `minZoom` above
-   * `1`, an un-zoomed chart starts at the most zoomed-out window the limits allow.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   *
-   * @defaultValue {"minZoom":1,"maxZoom":25}
-   */
-  zoomLimits?: ZoomLimits;
-  /**
-   * Which dimensions of the zoom viewport may change. Gestures and `useZoom` leave the other
-   * dimension alone, and `zoomLimits` do not apply to it. Each gesture can be restricted further.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   *
-   * @defaultValue xy
-   */
-  zoomAxis?: ZoomAxis;
 }
 
 export interface PolarChartProps<DataPointType = unknown> extends BaseChartProps<DataPointType>, EventThrottlingProps {

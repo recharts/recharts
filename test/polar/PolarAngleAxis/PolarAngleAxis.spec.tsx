@@ -1412,6 +1412,28 @@ describe('<PolarAngleAxis />', () => {
       expect(axisLineElement.getAttribute('r')).toBe('116');
     });
 
+    test.each([
+      { radius: 100, expected: '100' },
+      // a percentage of maxRadius, which is 145 here: (300 - 2 * 5 margin) / 2
+      { radius: '50%', expected: '72.5' },
+    ])('renders the axisLine and ticks at radius=$radius', ({ radius, expected }) => {
+      const { container } = render(
+        <RadarChart width={500} height={300} data={exampleRadarData}>
+          <Radar dataKey="value" />
+          <PolarAngleAxis dataKey="value" axisLineType="circle" radius={radius} />
+        </RadarChart>,
+      );
+
+      const axisLineElement = container.querySelector('.recharts-polar-angle-axis-line');
+      assertNotNull(axisLineElement);
+      expect(axisLineElement.getAttribute('r')).toBe(expected);
+
+      // the first tick is at 90 degrees, straight above the center (250, 150)
+      const tickLine = container.querySelector('.recharts-polar-angle-axis-tick-line');
+      assertNotNull(tickLine);
+      expect(Number(tickLine.getAttribute('y1'))).toBeCloseTo(150 - Number(expected));
+    });
+
     test('renders labels in reverse if reversed=true', () => {
       const { container } = render(
         <RadarChart width={500} height={500} data={exampleRadarData}>

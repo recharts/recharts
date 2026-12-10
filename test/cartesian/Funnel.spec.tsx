@@ -295,6 +295,35 @@ describe('<Funnel />', () => {
     });
   });
 
+  it.each(['vertical', 'horizontal'] as const)('keeps %s stage geometry independent of data fields', taperDirection => {
+    const otherDirection = taperDirection === 'horizontal' ? 'vertical' : 'horizontal';
+    const displayedData = [
+      { width: 999 },
+      { taperDirection: otherDirection },
+      { width: 999, taperDirection: otherDirection },
+      {},
+    ].map(fields => ({ ...fields, value: 1, fill: 'tomato' }));
+
+    const trapezoids = computeFunnelTrapezoids({
+      dataKey: 'value',
+      nameKey: 'name',
+      displayedData,
+      taperDirection,
+      lastShapeType: 'rectangle',
+      offset: { left: 0, top: 0, width: 400, height: 200, right: 0, bottom: 0, brushBottom: 0 },
+      customWidth: 400,
+      graphicalItemId: 'test-funnel',
+    });
+
+    expect(trapezoids).toHaveLength(displayedData.length);
+    trapezoids.forEach((stage, index) => {
+      expect(stage.width).toBe(taperDirection === 'horizontal' ? 100 : 400);
+      expect(stage.taperDirection).toBe(taperDirection === 'horizontal' ? 'horizontal' : undefined);
+      expect(stage.fill).toBe('tomato');
+      expect(stage.payload).toBe(displayedData[index]);
+    });
+  });
+
   it('should not produce NaN when all data values are 0', () => {
     const zeroData = [
       { value: 0, name: 'A' },

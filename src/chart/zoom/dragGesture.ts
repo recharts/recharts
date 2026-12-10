@@ -23,34 +23,39 @@ export function regionDimensions(region: DragRegion, axis: ZoomAxis): ReadonlyAr
   return candidates.filter(dimension => axisIncludes(axis, dimension));
 }
 
-/** Pans so the content follows a finger or mouse that moved from `from` to `to`, in client coordinates. */
+/**
+ * The pans that make the content follow a finger or mouse that moved from `from` to `to`, in client
+ * coordinates.
+ */
 export function panWithDrag(
-  api: ZoomGestureApi,
+  geometry: Pick<ZoomGestureApi, 'getOffset'>,
   dimensions: ReadonlyArray<ZoomDimension>,
   from: { clientX: number; clientY: number },
   to: { clientX: number; clientY: number },
-): void {
-  const offset = api.getOffset();
+): Array<{ type: 'pan'; dimension: ZoomDimension; delta: number }> {
+  const offset = geometry.getOffset();
   if (offset == null || offset.width <= 0 || offset.height <= 0) {
-    return;
+    return [];
   }
   // The content follows the drag, so the view moves the opposite way.
+  const pans: Array<{ type: 'pan'; dimension: ZoomDimension; delta: number }> = [];
   if (dimensions.includes('x')) {
-    api.panBy('x', -(to.clientX - from.clientX) / offset.width);
+    pans.push({ type: 'pan', dimension: 'x', delta: -(to.clientX - from.clientX) / offset.width });
   }
   if (dimensions.includes('y')) {
-    api.panBy('y', -(to.clientY - from.clientY) / offset.height);
+    pans.push({ type: 'pan', dimension: 'y', delta: -(to.clientY - from.clientY) / offset.height });
   }
+  return pans;
 }
 
 /** The rectangle to draw for a selection of `dimensions` between two {@link ZoomGestureApi.plotPixels} points. */
 export function getSelectionRect(
-  api: ZoomGestureApi,
+  geometry: Pick<ZoomGestureApi, 'getOffset'>,
   dimensions: ReadonlyArray<ZoomDimension>,
   start: { x: number; y: number },
   current: { x: number; y: number },
 ): SelectionRect {
-  const offset = api.getOffset();
+  const offset = geometry.getOffset();
   const rect: SelectionRect = {
     x: Math.min(start.x, current.x),
     y: Math.min(start.y, current.y),

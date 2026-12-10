@@ -1,5 +1,5 @@
 import * as React from 'react';
-import omit from 'es-toolkit/compat/omit';
+import { omit } from 'es-toolkit';
 import {
   Key,
   MutableRefObject,
@@ -112,14 +112,8 @@ import {
   useZoomAwareAnimation,
   useZoomAwareInterpolator,
   useZoomProjection,
-} from '../animation/useZoomAwareAnimation';
-import {
-  geometriesEqual,
-  projectLength,
-  projectNullablePosition,
-  projectPosition,
-  ZoomProjection,
-} from '../util/zoom/projection';
+} from '../animation/zoomAnimationRegistry';
+import { projectLength, projectNullablePosition, projectPosition, ZoomProjection } from '../util/zoom/projection';
 import { ZoomDimension } from '../state/zoomSlice';
 import { RechartsFill } from '../fill/RechartsFill';
 import {
@@ -1119,14 +1113,12 @@ const projectHorizontalBarItems: ItemsProjector<BarRectangleItem> = (rectangles,
  * axis. So a zoom can change bars in ways no projection undoes, and bars count as the same when their
  * data is: the same values of the same data entries.
  */
-const sameBars: SameItems<ReadonlyArray<BarRectangleItem> | undefined> = (previous, next) =>
+const sameBars: SameItems<ReadonlyArray<BarRectangleItem> | undefined> = (previous, next, equal) =>
   previous === next ||
   (previous != null &&
     next != null &&
     previous.length === next.length &&
-    previous.every(
-      (rect, index) => rect.payload === next[index]?.payload && geometriesEqual(rect.value, next[index]?.value),
-    ));
+    previous.every((rect, index) => rect.payload === next[index]?.payload && equal(rect.value, next[index]?.value)));
 
 function RectanglesWithAnimation({
   props,
@@ -1525,7 +1517,7 @@ export function computeBarRectangles({
        * `id` from a data entry is never spread on rendered elements to avoid duplicate DOM ids.
        * The raw entry, id included, stays available through `payload`.
        */
-      const entryWithoutId = entry != null && typeof entry === 'object' ? omit(entry, ['id']) : entry;
+      const entryWithoutId = entry != null && typeof entry === 'object' && 'id' in entry ? omit(entry, ['id']) : entry;
       const barRectangleItem: BarRectangleItem = {
         // @ts-expect-error spread of unknown type
         ...entryWithoutId,

@@ -1,11 +1,11 @@
 import * as React from 'react';
 import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LineChart, Pie, PieChart, useZoom, ZoomAndPan } from '../../src';
+import { zoomBindingsX, LineChart, Pie, PieChart, useZoom, ZoomAndPan } from '../../src';
 import type { UseZoomResult, ZoomViewport } from '../../src';
 import { useAppDispatch } from '../../src/state/hooks';
 import { setZoom } from '../../src/state/zoomSlice';
-import type { ZoomChartProps } from '../helper/splitZoomProps';
+import { splitZoomProps, ZoomTestProps } from '../helper/splitZoomProps';
 import { eventCenter, ZOOM_SYNC_EVENT } from '../../src/util/Events';
 
 const zoomApis = new Map<string, UseZoomResult>();
@@ -33,10 +33,12 @@ function getChartDispatch(name: string): ReturnType<typeof useAppDispatch> {
   return dispatch;
 }
 
-function SyncedChart({ name, syncId, zoom = {} }: { name: string; syncId: string; zoom?: ZoomChartProps }) {
+function SyncedChart({ name, syncId, zoom = {} }: { name: string; syncId: string; zoom?: ZoomTestProps }) {
+  const { gestureProps, viewportProbe } = splitZoomProps(zoom);
   return (
-    <LineChart width={400} height={300} syncId={syncId} {...zoom}>
-      <ZoomAndPan />
+    <LineChart width={400} height={300} syncId={syncId}>
+      {viewportProbe}
+      <ZoomAndPan {...gestureProps} />
       <CaptureZoom name={name} />
     </LineChart>
   );
@@ -144,27 +146,16 @@ describe('zoom synchronisation', () => {
     await waitFor(() => expect(getZoomApi('late').viewport.x).toEqual(nextViewport.x));
   });
 
-  it.each<[string, ZoomChartProps, Required<ZoomViewport>]>([
-    [
-      'defaultZoomViewport',
-      { defaultZoomViewport: { x: { start: 0.1, end: 0.5 }, y: { start: 0.6, end: 0.9 } } },
-      { x: { start: 0.1, end: 0.5 }, y: { start: 0.6, end: 0.9 } },
-    ],
-    [
-      'controlled zoomViewport',
-      { zoomViewport: { x: { start: 0.2, end: 0.5 }, y: { start: 0.65, end: 0.95 } } },
-      { x: { start: 0.2, end: 0.5 }, y: { start: 0.65, end: 0.95 } },
-    ],
-    ['minZoom floor', { zoomLimits: { minZoom: 2 } }, { x: { start: 0.25, end: 0.75 }, y: { start: 0.25, end: 0.75 } }],
-  ])("does not publish a late chart's %s initialization to its group", async (_name, zoom, lateViewport) => {
+  it('publishes a viewport that a late chart sets with useZoom on mount, like any other change', async () => {
     const groupViewport = {
       x: { start: 0.6, end: 0.85 },
       y: { start: 0.1, end: 0.4 },
     };
+    const initialViewport = { x: { start: 0.1, end: 0.5 }, y: { start: 0.6, end: 0.9 } };
     const renderCharts = (includeLateChart: boolean) => (
       <>
-        <SyncedChart name="source" syncId="late-initialization" />
-        {includeLateChart && <SyncedChart name="late" syncId="late-initialization" zoom={zoom} />}
+        <SyncedChart name="source" syncId="late-use-zoom" />
+        {includeLateChart && <SyncedChart name="late" syncId="late-use-zoom" zoom={{ initialViewport }} />}
       </>
     );
     const { rerender } = render(renderCharts(false));
@@ -174,8 +165,8 @@ describe('zoom synchronisation', () => {
 
     rerender(renderCharts(true));
 
-    expect(getZoomApi('late').viewport).toEqual(lateViewport);
-    expect(getZoomApi('source').viewport).toEqual(groupViewport);
+    expect(getZoomApi('late').viewport).toEqual(initialViewport);
+    await waitFor(() => expect(getZoomApi('source').viewport).toEqual(initialViewport));
   });
 
   it('synchronises programmatic zoom changes without mounted zoom gestures', async () => {
@@ -192,21 +183,17 @@ describe('zoom synchronisation', () => {
   });
 
   it('applies consecutive incoming viewports against the receiver store state', () => {
-    render(<SyncedChart name="target" syncId="rapid-updates" zoom={{ zoomAxis: 'x' }} />);
+    render(<SyncedChart name="target" syncId="rapid-updates" />);
     const intermediateViewport = { x: { start: 0.2, end: 0.8 }, y: { start: 0, end: 1 } };
-    const latestViewport = { x: { start: 0, end: 1 }, y: { start: 0, end: 1 } };
-    const disabledAxisViewport = { start: 0.2, end: 0.6 };
+    const latestViewport = { x: { start: 0, end: 1 }, y: { start: 0.2, end: 0.6 } };
 
     act(() => {
-      getChartDispatch('target')(setZoom({ x: { start: 0, end: 1 }, y: disabledAxisViewport }));
+      getChartDispatch('target')(setZoom({ x: { start: 0, end: 1 }, y: { start: 0.2, end: 0.6 } }));
       eventCenter.emit(ZOOM_SYNC_EVENT, 'rapid-updates', intermediateViewport, Symbol('first-source'));
       eventCenter.emit(ZOOM_SYNC_EVENT, 'rapid-updates', latestViewport, Symbol('second-source'));
     });
 
-    expect(getZoomApi('target').viewport).toEqual({
-      x: { start: 0, end: 1 },
-      y: disabledAxisViewport,
-    });
+    expect(getZoomApi('target').viewport).toEqual(latestViewport);
   });
 
   it('syncs viewport fractions independently of syncMethod and data domains', async () => {
@@ -250,45 +237,32 @@ describe('zoom synchronisation', () => {
     await waitFor(() => expect(getZoomApi('target').viewport).toEqual(viewport));
   });
 
-  it('respects the receiving chart axis and zoom limits', async () => {
+  it('follows both dimensions as sent, whatever the gesture settings of the receiving chart', async () => {
     render(
       <>
         <SyncedChart name="source" syncId="limited-viewport" />
-        <SyncedChart name="target" syncId="limited-viewport" zoom={{ zoomAxis: 'x', zoomLimits: { maxZoom: 4 } }} />
+        <SyncedChart name="target" syncId="limited-viewport" zoom={{ ...zoomBindingsX, maxZoom: 4 }} />
       </>,
     );
+    const viewport = {
+      x: { start: 0.45, end: 0.55 },
+      y: { start: 0.2, end: 0.4 },
+    };
 
-    act(() =>
-      getZoomApi('source').setViewport({
-        x: { start: 0.45, end: 0.55 },
-        y: { start: 0.2, end: 0.4 },
-      }),
-    );
+    act(() => getZoomApi('source').setViewport(viewport));
 
-    await waitFor(() => {
-      const target = getZoomApi('target').viewport;
-      expect(target.x.end - target.x.start).toBeCloseTo(0.25);
-      expect(target.y).toEqual({ start: 0, end: 1 });
-    });
+    await waitFor(() => expect(getZoomApi('target').viewport).toEqual(viewport));
   });
 
-  it('does not echo a receiver-clamped viewport back to the other charts', async () => {
+  it('does not echo a received viewport back to the other charts', async () => {
     const onSourceChange = vi.fn<(viewport: Required<ZoomViewport>) => void>();
-    const onNarrowChange = vi.fn<(viewport: Required<ZoomViewport>) => void>();
-    const onWideChange = vi.fn<(viewport: Required<ZoomViewport>) => void>();
+    const onTargetChange = vi.fn<(viewport: Required<ZoomViewport>) => void>();
+    const onOtherChange = vi.fn<(viewport: Required<ZoomViewport>) => void>();
     render(
       <>
-        <SyncedChart name="source" syncId="receiver-limits" zoom={{ onZoomViewportChange: onSourceChange }} />
-        <SyncedChart
-          name="narrow"
-          syncId="receiver-limits"
-          zoom={{ zoomAxis: 'x', zoomLimits: { maxZoom: 2 }, onZoomViewportChange: onNarrowChange }}
-        />
-        <SyncedChart
-          name="wide"
-          syncId="receiver-limits"
-          zoom={{ zoomLimits: { maxZoom: 4 }, onZoomViewportChange: onWideChange }}
-        />
+        <SyncedChart name="source" syncId="no-echo" zoom={{ onViewportChange: onSourceChange }} />
+        <SyncedChart name="target" syncId="no-echo" zoom={{ onViewportChange: onTargetChange }} />
+        <SyncedChart name="other" syncId="no-echo" zoom={{ onViewportChange: onOtherChange }} />
       </>,
     );
     const viewport = {
@@ -299,21 +273,20 @@ describe('zoom synchronisation', () => {
     act(() => getZoomApi('source').setViewport(viewport));
 
     await waitFor(() => {
-      expect(getZoomApi('narrow').viewport.x.end - getZoomApi('narrow').viewport.x.start).toBeCloseTo(0.5);
-      expect(getZoomApi('wide').viewport.x).toEqual(viewport.x);
-      expect(getZoomApi('wide').viewport.y.end - getZoomApi('wide').viewport.y.start).toBeCloseTo(0.25);
+      expect(getZoomApi('target').viewport).toEqual(viewport);
+      expect(getZoomApi('other').viewport).toEqual(viewport);
     });
-    expect(getZoomApi('narrow').viewport.y).toEqual({ start: 0, end: 1 });
+    expect(getZoomApi('source').viewport).toEqual(viewport);
     expect(onSourceChange).toHaveBeenCalledTimes(1);
-    expect(onNarrowChange).toHaveBeenCalledTimes(1);
-    expect(onWideChange).toHaveBeenCalledTimes(1);
+    expect(onTargetChange).toHaveBeenCalledTimes(1);
+    expect(onOtherChange).toHaveBeenCalledTimes(1);
   });
 
-  it('does not echo a clamped update when the receiver has a pending local zoom effect', async () => {
+  it('does not echo an update back when the receiver has a pending local zoom effect', async () => {
     render(
       <>
         <SyncedChart name="source" syncId="pending-local-update" />
-        <SyncedChart name="receiver" syncId="pending-local-update" zoom={{ zoomLimits: { maxZoom: 2 } }} />
+        <SyncedChart name="receiver" syncId="pending-local-update" />
       </>,
     );
     const requestedViewport = {
@@ -330,36 +303,8 @@ describe('zoom synchronisation', () => {
       getZoomApi('receiver').setViewport(pendingLocalViewport);
     });
 
-    await waitFor(() => {
-      const { start, end } = getZoomApi('receiver').viewport.x;
-      expect(end - start).toBeCloseTo(0.5);
-    });
+    // The synchronised update arrives after the local one, and both charts end up agreeing on it.
+    await waitFor(() => expect(getZoomApi('receiver').viewport).toEqual(requestedViewport));
     expect(getZoomApi('source').viewport).toEqual(requestedViewport);
-  });
-
-  it('treats an incoming viewport as a controlled proposal without overriding the prop', async () => {
-    const onZoomViewportChange = vi.fn<(viewport: Required<ZoomViewport>) => void>();
-    render(
-      <>
-        <SyncedChart name="source" syncId="controlled-viewport" />
-        <SyncedChart name="target" syncId="controlled-viewport" zoom={{ zoomViewport: {}, onZoomViewportChange }} />
-      </>,
-    );
-    const proposal = {
-      x: { start: 0.2, end: 0.6 },
-      y: { start: 0.1, end: 0.8 },
-    };
-
-    act(() => getZoomApi('source').setViewport(proposal));
-
-    await waitFor(() => expect(onZoomViewportChange).toHaveBeenCalledWith(proposal));
-    await waitFor(() =>
-      expect(getZoomApi('target').viewport).toEqual({
-        x: { start: 0, end: 1 },
-        y: { start: 0, end: 1 },
-      }),
-    );
-    expect(getZoomApi('source').viewport).toEqual(proposal);
-    expect(onZoomViewportChange).toHaveBeenCalledTimes(1);
   });
 });

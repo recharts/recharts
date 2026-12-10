@@ -1,11 +1,12 @@
 import React from 'react';
 import { act, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { installTouchGesture, TouchGestureConfig } from '../../../src/chart/zoom/touchGesture';
+import { zoomBindingsX } from '../../../src/chart/zoom/zoomBindingPresets';
 import { Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
 import { useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
-import { installTouchGesture, TouchGestureConfig } from '../../../src/chart/zoom/touchGesture';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { touchEvent } from './zoomGestureTestHelpers';
 
@@ -17,11 +18,9 @@ const data = [
 ];
 
 const config: TouchGestureConfig = {
-  axis: 'x',
+  bindings: zoomBindingsX.touch,
+  maxZoom: 25,
   regions: ['plot', 'xAxis', 'yAxis'],
-  singleFingerDrag: 'tooltip',
-  doubleTap: 'reset',
-  doubleTapDrag: 'zoom',
   pinchThreshold: 0,
 };
 
@@ -41,7 +40,7 @@ type RenderedChart = {
   wrapper: HTMLElement;
   /** The x-axis line, queried on demand because zooming re-renders the axis. */
   xAxisLine: () => Element;
-  zoom: () => RechartsRootState['zoom'] | undefined;
+  zoom: () => RechartsRootState['zoom']['viewport'] | undefined;
   /** Whether the tooltip shows, for the default `axis` tooltip of a Line. */
   tooltipActive: () => boolean;
   /** The data index that the tooltip shows. */
@@ -74,7 +73,7 @@ function renderChart(throttleDelay: number | 'raf' = 'raf'): RenderedChart {
   return {
     wrapper,
     xAxisLine,
-    zoom: () => readState()?.zoom,
+    zoom: () => readState()?.zoom.viewport,
     tooltipActive: () => readState()?.tooltip.axisInteraction.hover.active ?? false,
     tooltipIndex: () => readState()?.tooltip.axisInteraction.hover.index ?? null,
   };

@@ -1,15 +1,20 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { act, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
+import {
+  defaultZoomWheelBindings,
+  installWheelGesture,
+  WheelGestureConfig,
+} from '../../../src/chart/zoom/wheelGesture';
+import { Brush, Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppDispatch, useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
 import { setAxisViewport, ZoomAxis } from '../../../src/state/zoomSlice';
-import { setZoomLimits } from '../../../src/state/zoomSettingsSlice';
 import { mouseLeaveChart } from '../../../src/state/tooltipSlice';
-import { useZoomApi, useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
-import { installWheelGesture, WheelGestureConfig } from '../../../src/chart/zoom/wheelGesture';
-import { SelectionRect, ZOOM_SCROLLBAR_ATTR, ZoomGestureApi } from '../../../src/chart/zoom/ZoomGestureApi';
+import { useZoomApi, useZoomGesture, useZoomGestureRegistration } from '../../../src/chart/zoom/useZoomApi';
+import { defaultZoomKeyboardBindings } from '../../../src/chart/zoom/keyboardGesture';
+import type { ZoomKeyboardGestureSettings } from '../../../src/chart/zoom/zoomGestureSettings';
+import { SelectionRect, ZoomGestureApi } from '../../../src/chart/zoom/ZoomGestureApi';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { getMockDomRect } from '../../helper/mockGetBoundingClientRect';
 
@@ -26,17 +31,26 @@ type Captured = {
   apis: Array<ZoomGestureApi | null>;
   readState: () => RechartsRootState | undefined;
   dispatch: ReturnType<typeof useAppDispatch>;
+  /** The `maxZoom` the api zooms to, read at call time like a gesture's config. */
+  maxZoom: number;
 };
 
 function Probe({ captured }: { captured: Captured }): null {
-  captured.apis.push(useZoomApi(noopSelection));
+  const getMaxZoom = useCallback(() => captured.maxZoom, [captured]);
+  captured.apis.push(useZoomApi(noopSelection, getMaxZoom));
   captured.readState = useAppStateReader();
   captured.dispatch = useAppDispatch();
   return null;
 }
 
 function WheelGesture({ axis }: { axis: ZoomAxis }): null {
-  const config: WheelGestureConfig = { axis, regions: ['plot'], plainWheel: 'zoom', zoomFactor: 2, panStep: 0.001 };
+  const config: WheelGestureConfig = {
+    maxZoom: 25,
+    regions: ['plot'],
+    bindings: { ...defaultZoomWheelBindings, zoom: [{ axis }] },
+    zoomFactor: 2,
+    panStep: 0.001,
+  };
   useZoomGesture(installWheelGesture, config);
   return null;
 }
@@ -69,7 +83,7 @@ describe('useZoomApi', () => {
     assertNotNull(latest);
     return latest;
   };
-  const zoom = () => captured.readState()?.zoom;
+  const zoom = () => captured.readState()?.zoom.viewport;
   const plot = () => {
     const offset = api().getOffset();
     assertNotNull(offset);
@@ -77,7 +91,7 @@ describe('useZoomApi', () => {
   };
 
   beforeEach(() => {
-    captured = { apis: [], readState: () => undefined, dispatch: a => a };
+    captured = { apis: [], readState: () => undefined, dispatch: a => a, maxZoom: 25 };
   });
 
   it('keeps the same api object while the chart zooms', () => {
@@ -106,11 +120,9 @@ describe('useZoomApi', () => {
     expect(zoom()?.x.end).toBeCloseTo(1 / 25);
   });
 
-  it('clamps zooming to the limits registered on the chart', () => {
+  it('clamps zooming to the maxZoom it reads when the gesture zooms', () => {
     render(<Chart captured={captured} />);
-    act(() => {
-      captured.dispatch(setZoomLimits({ minZoom: 1, maxZoom: 2 }));
-    });
+    captured.maxZoom = 2;
     act(() => api().zoomBy('x', 10, 0));
 
     expect(zoom()?.x).toEqual({ start: 0, end: 0.5 });
@@ -246,14 +258,6 @@ describe('useZoomApi', () => {
       // 60px y axis plus the default 5px margin.
       expect(api().pointerRegion(left - 70, top + height / 2, surface)).toBe('outside');
     });
-
-    it('recognizes a zoom scrollbar from the event target', () => {
-      render(<Chart captured={captured} />);
-      const scrollbar = document.createElement('div');
-      scrollbar.setAttribute(ZOOM_SCROLLBAR_ATTR, 'y');
-
-      expect(api().pointerRegion(0, 0, scrollbar)).toBe('yScrollbar');
-    });
   });
 
   describe('refreshPointer without a position', () => {
@@ -341,7 +345,7 @@ describe('useZoomGesture', () => {
   let captured: Captured;
 
   beforeEach(() => {
-    captured = { apis: [], readState: () => undefined, dispatch: a => a };
+    captured = { apis: [], readState: () => undefined, dispatch: a => a, maxZoom: 25 };
   });
 
   const wheelOverPlot = (container: HTMLElement) => {
@@ -370,8 +374,8 @@ describe('useZoomGesture', () => {
     );
     wheelOverPlot(container);
 
-    expect(captured.readState()?.zoom.x).toEqual({ start: 0.25, end: 0.75 });
-    expect(captured.readState()?.zoom.y).toEqual({ start: 0, end: 1 });
+    expect(captured.readState()?.zoom.viewport.x).toEqual({ start: 0.25, end: 0.75 });
+    expect(captured.readState()?.zoom.viewport.y).toEqual({ start: 0, end: 1 });
   });
 
   it('uses the latest config without re-installing', () => {
@@ -387,8 +391,8 @@ describe('useZoomGesture', () => {
     );
     wheelOverPlot(container);
 
-    expect(captured.readState()?.zoom.x).toEqual({ start: 0, end: 1 });
-    expect(captured.readState()?.zoom.y).toEqual({ start: 0.25, end: 0.75 });
+    expect(captured.readState()?.zoom.viewport.x).toEqual({ start: 0, end: 1 });
+    expect(captured.readState()?.zoom.viewport.y).toEqual({ start: 0.25, end: 0.75 });
   });
 
   it('removes the gesture on unmount', () => {
@@ -400,6 +404,58 @@ describe('useZoomGesture', () => {
     rerender(<Chart captured={captured} />);
     wheelOverPlot(container);
 
-    expect(captured.readState()?.zoom.x).toEqual({ start: 0, end: 1 });
+    expect(captured.readState()?.zoom.viewport.x).toEqual({ start: 0, end: 1 });
+  });
+});
+
+describe('useZoomGestureRegistration', () => {
+  let captured: Captured;
+
+  beforeEach(() => {
+    captured = { apis: [], readState: () => undefined, dispatch: a => a, maxZoom: 25 };
+  });
+
+  const keyboard: ZoomKeyboardGestureSettings = {
+    maxZoom: 25,
+    zoomFactor: 1.15,
+    panStep: 0.1,
+    ariaKeyShortcuts: '',
+    bindings: defaultZoomKeyboardBindings,
+  };
+
+  function KeyboardRegistration() {
+    useZoomGestureRegistration('keyboard', keyboard);
+    return null;
+  }
+
+  it('registers the gesture while mounted', () => {
+    const { rerender } = render(
+      <Chart captured={captured}>
+        <KeyboardRegistration />
+      </Chart>,
+    );
+
+    expect(Object.values(captured.readState()?.zoom.gestures ?? {})).toEqual([
+      expect.objectContaining({ kind: 'keyboard', settings: keyboard }),
+    ]);
+
+    rerender(<Chart captured={captured} />);
+
+    expect(captured.readState()?.zoom.gestures).toEqual({});
+  });
+
+  it('registers nothing from the Brush panorama', () => {
+    render(
+      <Chart captured={captured}>
+        <Brush>
+          <LineChart>
+            <Line dataKey="value" isAnimationActive={false} />
+            <KeyboardRegistration />
+          </LineChart>
+        </Brush>
+      </Chart>,
+    );
+
+    expect(captured.readState()?.zoom.gestures).toEqual({});
   });
 });

@@ -1,5 +1,125 @@
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
 import { AxisViewport } from '../../util/zoom/viewport';
+import { warn } from '../../util/LogUtils';
+
+/**
+ * A modifier used in a zoom gesture binding. Modifiers match exactly, regardless of their order.
+ *
+ * The names are the modifier key values of the UI Events specification, as browsers report them
+ * through `getModifierState`: https://www.w3.org/TR/uievents-key/#keys-modifier
+ *
+ * - `Control`: the Ctrl key, on every operating system.
+ * - `Alt`: the Alt key; on macOS, the Option (⌥) key.
+ * - `Meta`: on macOS, the Command (⌘) key; on Windows, the Windows (⊞) key.
+ * - `Shift`: the Shift key.
+ * - `AltGraph`: the AltGr key of many keyboard layouts outside the US, usually the right Alt key.
+ *   When an event reports AltGraph, the browser's accompanying Control and Alt flags are treated as
+ *   part of AltGraph rather than separate modifiers.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomGestureModifier = 'Shift' | 'Control' | 'Alt' | 'Meta' | 'AltGraph';
+
+/**
+ * Modifiers required by a zoom gesture. Omission or an empty array means no modifiers.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomModifierBinding = {
+  modifiers?: ReadonlyArray<ZoomGestureModifier>;
+};
+
+type ModifierEvent = {
+  shiftKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  metaKey: boolean;
+  getModifierState?: (key: string) => boolean;
+};
+
+const MODIFIERS: ReadonlyArray<ZoomGestureModifier> = ['Control', 'Alt', 'AltGraph', 'Shift', 'Meta'];
+
+/** AltGraph can also set Ctrl and Alt in browser events; those flags are not separate modifiers. */
+export function matchesZoomModifiers(
+  event: ModifierEvent,
+  modifiers: ReadonlyArray<ZoomGestureModifier> = [],
+): boolean {
+  const altGraph = event.getModifierState?.('AltGraph') ?? false;
+  return (
+    modifiers.includes('Shift') === Boolean(event.shiftKey) &&
+    modifiers.includes('Control') === (Boolean(event.ctrlKey) && !altGraph) &&
+    modifiers.includes('Alt') === (Boolean(event.altKey) && !altGraph) &&
+    modifiers.includes('Meta') === Boolean(event.metaKey) &&
+    modifiers.includes('AltGraph') === altGraph
+  );
+}
+
+export function sameZoomModifiers(
+  first: ReadonlyArray<ZoomGestureModifier> = [],
+  second: ReadonlyArray<ZoomGestureModifier> = [],
+): boolean {
+  return MODIFIERS.every(modifier => first.includes(modifier) === second.includes(modifier));
+}
+
+/**
+ * Which dimensions of the viewport a zoom gesture binding changes. Over an axis band the binding
+ * changes only that axis, and does nothing when `axis` leaves it out.
+ *
+ * @experimental
+ * @public
+ */
+export type ZoomAxisBinding = {
+  /** @defaultValue 'xy' */
+  axis?: ZoomAxis;
+};
+
+/** The axis of a binding, with its default applied. */
+export function bindingAxis(binding: ZoomAxisBinding): ZoomAxis {
+  return binding.axis ?? 'xy';
+}
+
+/** Whether two bindings change the same dimensions. */
+export function sameBindingAxis(first: ZoomAxisBinding, second: ZoomAxisBinding): boolean {
+  return bindingAxis(first) === bindingAxis(second);
+}
+
+export type ZoomBindingMatch<Action extends string, Binding> = {
+  action: Action;
+  binding: Binding;
+};
+
+/**
+ * Picks the binding an input runs. Ambiguous bindings are not handled, rather than running two
+ * actions or making the result depend on listener order.
+ */
+export function chooseZoomBinding<Action extends string, Binding>(
+  candidates: ReadonlyArray<ZoomBindingMatch<Action, Binding>>,
+  sameAction: (first: Binding, second: Binding) => boolean,
+): ZoomBindingMatch<Action, Binding> | 'conflict' | null {
+  const first = candidates[0];
+  if (first == null) {
+    return null;
+  }
+  if (
+    candidates.some(candidate => candidate.action !== first.action || !sameAction(first.binding, candidate.binding))
+  ) {
+    return 'conflict';
+  }
+  return first;
+}
+
+/** Warn once per input for the lifetime of an installed gesture. */
+export function createZoomConflictWarner(): (input: string) => void {
+  const warned = new Set<string>();
+  return input => {
+    if (!warned.has(input)) {
+      warned.add(input);
+      warn(false, 'Conflicting zoom gesture bindings for %s; no action was performed.', input);
+    }
+  };
+}
 
 /**
  * A drag-to-zoom selection rectangle, in chart-wrapper pixel coordinates.
@@ -7,11 +127,10 @@ import { AxisViewport } from '../../util/zoom/viewport';
 export type SelectionRect = { x: number; y: number; width: number; height: number };
 
 /**
- * Which region of the chart a pointer is over: the plot area, one of the axis bands around it, a
- * zoom scrollbar, or outside the chart entirely. Lets gestures scope themselves (e.g. wheel over the
- * x-axis zooms x).
+ * Which region of the chart a pointer is over: the plot area, one of the axis bands around it, or
+ * outside the chart entirely. Lets gestures scope themselves (e.g. wheel over the x-axis zooms x).
  */
-export type PointerRegion = 'plot' | 'xAxis' | 'yAxis' | 'xScrollbar' | 'yScrollbar' | 'outside';
+export type PointerRegion = 'plot' | 'xAxis' | 'yAxis' | 'outside';
 
 /**
  * The single surface every zoom gesture module talks to. {@link useZoomApi} builds it; the gesture
@@ -33,7 +152,7 @@ export type ZoomGestureApi = {
   plotFractions: (clientX: number, clientY: number) => { x: number; y: number } | null;
   /** Maps a pointer's client coordinates to wrapper-relative pixels, clamped to the plot area. */
   plotPixels: (clientX: number, clientY: number) => { x: number; y: number } | null;
-  /** Which region (plot / axis band / scrollbar / outside) the pointer is over. */
+  /** Which region (plot / axis band / outside) the pointer is over. */
   pointerRegion: (clientX: number, clientY: number, target?: EventTarget | null) => PointerRegion;
   /**
    * Zoom one dimension by `factor` (>1 in) around `plotFocus`, a {@link plotFractions} value.
@@ -72,26 +191,10 @@ export type ZoomGestureApi = {
  */
 export type ZoomGestureInstaller<Config> = (api: ZoomGestureApi, getConfig: () => Config) => () => void;
 
-/** Whether a gesture configured for `axis` may change `dimension`. */
+/** Whether a binding with `axis` may change `dimension`. */
 export function axisIncludes(axis: ZoomAxis, dimension: ZoomDimension): boolean {
   return axis === 'xy' || axis === dimension;
 }
-
-/**
- * The dimensions that are in both `a` and `b`, or `null` when they have none in common. A gesture
- * uses it to stay within the chart's `zoomAxis`.
- */
-export function intersectZoomAxes(a: ZoomAxis, b: ZoomAxis): ZoomAxis | null {
-  if (a === 'xy') {
-    return b;
-  }
-  return b === 'xy' || a === b ? a : null;
-}
-
-/**
- * Attribute that marks a zoom scrollbar element; its value is the dimension it scrolls (`x` / `y`).
- */
-export const ZOOM_SCROLLBAR_ATTR = 'data-recharts-zoom-scrollbar';
 
 const INTERACTIVE_ZOOM_TARGET_SELECTOR = [
   'a[href]',
@@ -111,13 +214,12 @@ const INTERACTIVE_ZOOM_TARGET_SELECTOR = [
   '[role="menuitem"]',
   '[role="slider"]',
   '[role="scrollbar"]',
-  `[${ZOOM_SCROLLBAR_ATTR}]`,
   '[data-recharts-zoom-interaction-island]',
 ].join(', ');
 
 /**
  * Whether an event target is (inside) an interactive element that keeps its native pointer and wheel
- * behavior, such as a button rendered in the chart or a zoom scrollbar.
+ * behavior, such as a button rendered in the chart.
  */
 export function isInteractiveZoomTarget(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(INTERACTIVE_ZOOM_TARGET_SELECTOR) != null;

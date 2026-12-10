@@ -198,11 +198,19 @@ describe('Documentation Examples Coverage', () => {
      */
     'AxisViewport',
     'useZoom',
+    'useZoomGestures',
+    'useZoomGestureMatcher',
+    'ZoomGestureMatch',
     'UseZoomResult',
+    'ZoomGestureRegion',
+    'ZoomGestureSettings',
+    'ZoomKeyboardGestureSettings',
+    'ZoomPointerGestureSettings',
+    'ZoomTouchGestureSettings',
+    'ZoomWheelGestureSettings',
     'ZoomAndPanProps',
     'ZoomAxis',
     'ZoomDimension',
-    'ZoomLimits',
     'ZoomViewport',
   ];
 
