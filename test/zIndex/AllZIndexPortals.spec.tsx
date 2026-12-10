@@ -70,7 +70,8 @@ describe('AllZIndexPortals', () => {
 
     const renderedElements = Array.from(container.querySelectorAll('g[class*="recharts-zIndex-layer_"]'));
     const storedElementIds = Object.values(state.zIndex.zIndexMap)
-      .map(entry => entry.element?.id)
+      .flatMap(entry => [...entry.elements, ...entry.panoramaElements])
+      .map(element => element.id)
       .filter(isNotNil);
 
     expect(renderedElements).toHaveLength(storedElementIds.length);
