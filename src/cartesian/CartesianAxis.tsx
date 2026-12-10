@@ -116,7 +116,7 @@ export const defaultCartesianAxisProps = {
   // The orientation of axis
   orientation: 'bottom',
   // The ticks
-  ticks: [] as CartesianAxisProps['ticks'],
+  ticks: [],
 
   tickLine: true,
   axisLine: true,
