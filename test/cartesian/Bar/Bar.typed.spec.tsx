@@ -336,14 +336,17 @@ describe('BarRectangleItem payload type', () => {
     expectTypeOf<BarShapeProps['payload']>().toBeAny();
     return (
       <BarChart data={data}>
-        <Bar
-          dataKey="value"
-          onClick={entry => entry.payload.anything.goes}
-          onMouseEnter={(entry: BarRectangleItem) => entry.payload.anything}
-          shape={props => <rect x={props.payload.anything} />}
-          activeBar={(props: BarShapeProps) => <rect x={props.payload.anything} />}
-          background={props => <rect x={props.payload.anything} />}
-        />
+        {/*
+         * Each Bar has a single callback: an annotated callback next to an unannotated one
+         * would make TypeScript infer `any` for the whole Bar, and hide a wrongly inferred type.
+         */}
+        <Bar dataKey="value" onClick={entry => entry.payload.anything.goes} />
+        <Bar dataKey="value" onMouseEnter={(entry: BarRectangleItem) => entry.payload.anything} />
+        <Bar dataKey="value" shape={props => <rect x={props.payload.anything} />} />
+        <Bar dataKey="value" activeBar={(props: BarShapeProps) => <rect x={props.payload.anything} />} />
+        <Bar dataKey="value" background={props => <rect x={props.payload.anything} />} />
+        <Bar dataKey={(entry: ExampleDataPoint) => entry.value} onClick={entry => entry.payload.anything} />
+        <Bar onClick={entry => entry.payload.anything} />
       </BarChart>
     );
   });

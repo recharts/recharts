@@ -19,6 +19,7 @@ import {
   DataKey,
   EventThrottlingProps,
   Margin,
+  NoInferDataPoint,
   Percent,
   RectanglePosition,
 } from '../util/types';
@@ -554,7 +555,7 @@ export interface Props<DataPointType extends TreemapDataType = TreemapDataType, 
    *
    * @defaultValue 'value'
    */
-  dataKey?: DataKey<DataPointType, DataValueType>;
+  dataKey?: DataKey<NoInferDataPoint<DataPointType>, DataValueType>;
 
   children?: ReactNode;
 

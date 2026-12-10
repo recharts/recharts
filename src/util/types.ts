@@ -107,6 +107,17 @@ export type AxisDomainTypeInput = 'number' | 'category' | 'auto';
 export type EvaluatedAxisDomainType = 'number' | 'category';
 
 /**
+ * Stops TypeScript from inferring the data point type from a `dataKey` prop.
+ *
+ * Without it, `<Bar dataKey="uv" />` infers the data point type as `{ uv: any }`,
+ * and that type then reaches every callback that receives the data point, such as `payload` in `onClick`.
+ * With it, the data point type comes only from the `data` prop or from explicit generics, and is `any` otherwise.
+ *
+ * This is the same as the built-in `NoInfer` from TypeScript 5.4, written so that it works in older versions too.
+ */
+export type NoInferDataPoint<T> = [T][T extends unknown ? 0 : never];
+
+/**
  * Extracts values from data objects.
  *
  * @inline
@@ -871,7 +882,7 @@ export interface BaseAxisProps<DataPointType, DataValueType> extends DataConsume
    *
    * If undefined, it will reuse the dataKey of graphical items.
    */
-  dataKey?: DataKey<DataPointType, DataValueType>;
+  dataKey?: DataKey<NoInferDataPoint<DataPointType>, DataValueType>;
   /**
    * Specify the domain of axis when the axis is a number axis.
    *
@@ -1609,7 +1620,7 @@ export interface DataConsumer<DataPointType, DataValueType> {
    * - `number`: the index of the field in the data;
    * - `function`: a function that receives the data object and returns the value.
    */
-  dataKey?: DataKey<DataPointType, DataValueType>;
+  dataKey?: DataKey<NoInferDataPoint<DataPointType>, DataValueType>;
 }
 
 /**
@@ -1636,7 +1647,7 @@ export interface ValueAxisDataConsumer<DataPointType, DataValueType> {
    * PolarRadiusAxis in centric layout, and PolarAngleAxis in radial layout.
    * If both this component and the axis define a `dataKey`, this component wins.
    */
-  dataKey?: DataKey<DataPointType, DataValueType>;
+  dataKey?: DataKey<NoInferDataPoint<DataPointType>, DataValueType>;
 }
 
 /**
