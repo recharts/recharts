@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Recharts</title>
+    <meta charset="utf-8" />
+    <meta name="description" content="Recharts - Re-designed charting library built with React and D3." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <script>
+      /**
+       * @note this is duplicated in defineColorModeStore.ts, to avoid FOUC on initial load. Please keep in sync.
+       */
+      (function () {
+        try {
+          var storedMode = localStorage.getItem('recharts-color-mode');
+          var mode =
+            storedMode === 'light' || storedMode === 'dark'
+              ? storedMode
+              : window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          document.documentElement.setAttribute('data-mode', mode);
+        } catch (e) {
+          // Do nothing
+        }
+      })();
+    </script>
+    <link
+      href="//fonts.googleapis.com/css?family=Source+Sans+Pro:400,600|Roboto Mono|Oswald:300"
+      rel="stylesheet"
+      type="text/css"
+    />
+    <script type="module" crossorigin src="/recharts/pr-8570/www/assets/index-5WqNCWNK.js"></script>
+    <link rel="stylesheet" crossorigin href="/recharts/pr-8570/www/assets/index-CuDuxXOS.css">
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
+  </head>
+  <body>
+    <div id="app"><div class="container"><header><a class="logo" href="/en-US/" data-discover="true"><div width="200" height="60" class="recharts-wrapper" style="position:relative;cursor:default;width:200px;height:60px"></div></a><nav class="desktop-only"><ul class="navigation-items"><li><a aria-current="page" class="active" href="/en-US/guide/" data-discover="true">Guide</a></li><li><a class="" href="/en-US/api/" data-discover="true">API</a></li><li><a class="" href="/en-US/examples/" data-discover="true">Examples</a></li><li><a class="" href="/en-US/storybook/" data-discover="true">Storybook</a></li><li><a href="https://github.com/recharts/recharts/wiki" target="_blank" rel="noopener noreferrer" style="white-space:nowrap;display:inline-flex;align-items:center;gap:0.25rem">Wiki<svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></li><li><a href="https://github.com/recharts/recharts" target="_blank" rel="noopener noreferrer" style="white-space:nowrap;display:inline-flex;align-items:center;gap:0.25rem">GitHub<svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></li><li><a href="https://www.npmjs.com/package/recharts" target="_blank" rel="noopener noreferrer" style="white-space:nowrap;display:inline-flex;align-items:center;gap:0.25rem">npm<svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></li><li><a href="https://github.com/recharts/recharts/wiki/3.0-migration-guide" target="_blank" rel="noopener noreferrer" style="white-space:nowrap;display:inline-flex;align-items:center;gap:0.25rem">3.0 migration guide<svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></li></ul><div class="nav-actions"><span class="no-wrap"><span><span class="switch-item active">En</span></span><span><span>  |  </span><a class="switch-item" href="/zh-CN/guide/zoom-and-pan/" data-discover="true">中文</a></span></span><button class="_ColorModePicker_1b4l5_1" type="button" aria-label="system"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><rect width="20" height="14" x="2" y="3" rx="2"></rect><line x1="8" x2="16" y1="21" y2="21"></line><line x1="12" x2="12" y1="17" y2="21"></line></svg></button></div></nav><nav class="mobile-only"><button type="button" class="mobile-nav-toggle mobile-only" aria-label="Toggle navigation"><span>Menu</span><div width="3rem" height="3rem" class="recharts-wrapper" style="position:relative;cursor:pointer;height:3rem;width:3rem"></div></button><div class="mobile-nav-backdrop " aria-hidden="true"></div><div class="slide-right-mobile-nav "><ul class="navigation-items"><li class="collapsible "><button type="button" class="collapsible-trigger"><span>Guide</span><div width="3rem" height="3rem" class="recharts-wrapper" style="position:relative;cursor:default;height:3rem;width:3rem"></div></button></li><li class="collapsible "><button type="button" class="collapsible-trigger"><span>API</span><div width="3rem" height="3rem" class="recharts-wrapper" style="position:relative;cursor:default;height:3rem;width:3rem"></div></button></li><li class="collapsible "><button type="button" class="collapsible-trigger"><span>Examples</span><div width="3rem" height="3rem" class="recharts-wrapper" style="position:relative;cursor:default;height:3rem;width:3rem"></div></button></li><li><a class="" href="/en-US/storybook/" data-discover="true">Storybook</a></li><li><a href="https://github.com/recharts/recharts/wiki" target="_blank" rel="noopener noreferrer" style="white-space:nowrap;display:inline-flex;align-items:center;gap:0.25rem">Wiki<svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></li><li><a href="https://github.com/recharts/recharts" target="_blank" rel="noopener noreferrer" style="white-space:nowrap;display:inline-flex;align-items:center;gap:0.25rem">GitHub<svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></li><li><a href="https://www.npmjs.com/package/recharts" target="_blank" rel="noopener noreferrer" style="white-space:nowrap;display:inline-flex;align-items:center;gap:0.25rem">npm<svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></li><li><a href="https://github.com/recharts/recharts/wiki/3.0-migration-guide" target="_blank" rel="noopener noreferrer" style="white-space:nowrap;display:inline-flex;align-items:center;gap:0.25rem">3.0 migration guide<svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></li></ul><div class="nav-actions"><span class="no-wrap"><span><span class="switch-item active">En</span></span><span><span>  |  </span><a class="switch-item" href="/zh-CN/guide/zoom-and-pan/" data-discover="true">中文</a></span></span><button class="_ColorModePicker_1b4l5_1" type="button" aria-label="system"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><rect width="20" height="14" x="2" y="3" rx="2"></rect><line x1="8" x2="16" y1="21" y2="21"></line><line x1="12" x2="12" y1="17" y2="21"></line></svg></button></div></div></nav></header><div class="sidebar desktop-only"><h2>Guide</h2><div class="sidebar-cate"><h4 class="sidebar-cate-title">Getting started</h4><ul class="menu"><li><a class="" href="/en-US/guide/installation/" data-discover="true">Installation</a></li><li><a class="" href="/en-US/guide/getting-started/" data-discover="true">Getting Started</a></li><li><a class="" href="/en-US/guide/typescript/" data-discover="true">TypeScript</a></li><li><a class="" href="/en-US/guide/customize/" data-discover="true">Customize</a></li></ul></div><div class="sidebar-cate"><h4 class="sidebar-cate-title">Layout and axes</h4><ul class="menu"><li><a class="" href="/en-US/guide/sizes/" data-discover="true">Chart size</a></li><li><a class="" href="/en-US/guide/domainAndTicks/" data-discover="true">Domain and Ticks</a></li><li><a class="" href="/en-US/guide/axisTicks/" data-discover="true">Axis ticks</a></li><li><a class="" href="/en-US/guide/barAlignment/" data-discover="true">Bar Alignment</a></li></ul></div><div class="sidebar-cate"><h4 class="sidebar-cate-title">Styling</h4><ul class="menu"><li><a class="" href="/en-US/guide/dataStyles/" data-discover="true">Styling data points</a></li><li><a class="" href="/en-US/guide/roundedBars/" data-discover="true">Rounded Bar corners</a></li><li><a class="" href="/en-US/guide/label-colors/" data-discover="true">Label colors</a></li><li><a class="" href="/en-US/guide/patterns/" data-discover="true">Patterns and gradients</a></li><li><a class="" href="/en-US/guide/animations/" data-discover="true">Animation</a></li></ul></div><div class="sidebar-cate"><h4 class="sidebar-cate-title">Theming</h4><ul class="menu"><li><a class="" href="/en-US/guide/theming/" data-discover="true">Theming</a></li><li><a class="" href="/en-US/guide/theme-color-testing/" data-discover="true">Theme color testing</a></li></ul></div><div class="sidebar-cate"><h4 class="sidebar-cate-title">Advanced</h4><ul class="menu"><li><a class="" href="/en-US/guide/coordinateSystems/" data-discover="true">Coordinate and dimension systems</a></li><li><a class="" href="/en-US/guide/zIndex/" data-discover="true">Z-Index and layers</a></li><li><a class="" href="/en-US/guide/performance/" data-discover="true">Performance</a></li></ul></div><div class="sidebar-cate"><h4 class="sidebar-cate-title">Migration</h4><ul class="menu"><li><a class="" href="/en-US/guide/activeIndex/" data-discover="true">Active Index</a></li><li><a class="" href="/en-US/guide/cell/" data-discover="true">Migrate from Cell component to shape prop</a></li></ul></div></div><main><div class="page page-guide"><div class="content"><article><h1>Zoom &amp; Pan</h1><p>Zoom &amp; pan feature is <strong>experimental</strong>: names and behavior may change in any release, without a major version.</p><p>Recharts can zoom and pan cartesian charts (<a href="/en-US/api/LineChart" data-discover="true">LineChart</a>, <a href="/en-US/api/AreaChart" data-discover="true">AreaChart</a>,<!-- --> <a href="/en-US/api/BarChart" data-discover="true">BarChart</a>, <a href="/en-US/api/ScatterChart" data-discover="true">ScatterChart</a>, <a href="/en-US/api/ComposedChart" data-discover="true">ComposedChart</a>). It is off by default: add <a href="/en-US/api/ZoomAndPan" data-discover="true">ZoomAndPan</a> to a chart to turn on the gestures. Every gesture is configurable, and the <code>useZoom()</code> hook reads and changes the viewport.</p><p>Polar charts, <a href="/en-US/api/FunnelChart" data-discover="true">FunnelChart</a>, <a href="/en-US/api/Sankey" data-discover="true">Sankey</a>,<!-- --> <a href="/en-US/api/SunburstChart" data-discover="true">SunburstChart</a> and <a href="/en-US/api/Treemap" data-discover="true">Treemap</a> cannot be zoomed yet. On those charts<!-- --> <code>&lt;ZoomAndPan /&gt;</code> does nothing, and the mouse wheel and touch gestures keep scrolling the page.</p><h2>Quick start</h2><p>Add <a href="/en-US/api/ZoomAndPan" data-discover="true">ZoomAndPan</a> to a chart and it responds to mouse, touch and keyboard. The gestures below are defaults: each one can be switched off or tuned with props. Try them on the chart:</p><div width="100%" class="recharts-wrapper" style="position:relative;cursor:default;width:100%;max-width:700px;max-height:70vh;aspect-ratio:1.618"></div><div class="codemirror-wrapper "><div id="codemirror-container"><div class="codemirror-toolbar"><select class="codemirror-toolbar-item" style="padding-right:12px"><option value="source" selected="">Source code</option><option value="devtools">Hook inspector</option><option value="annotations">Annotations</option><option value="controls">Controls</option></select><button class="codemirror-toolbar-item" type="button"><svg class="recharts-surface" width="16" height="16" viewBox="0 0 16 16"><title></title><desc></desc><path fill="none" stroke="var(--color-text-1)" stroke-width="1" width="10" height="10" x="1" y="1" radius="2" class="recharts-rectangle" d="M 1,3
+            A 2,2,0,0,1,3,1
+            L 9,1
+            A 2,2,0,0,1,11,3
+            L 11,9
+            A 2,2,0,0,1,9,11
+            L 3,11
+            A 2,2,0,0,1,1,9 Z" style="stroke-dasharray:0px 1px"></path><path fill="none" stroke="var(--color-text-1)" stroke-width="1" width="10" height="10" x="5" y="5" radius="2" class="recharts-rectangle" d="M 5,7
+            A 2,2,0,0,1,7,5
+            L 13,5
+            A 2,2,0,0,1,15,7
+            L 15,13
+            A 2,2,0,0,1,13,15
+            L 7,15
+            A 2,2,0,0,1,5,13 Z" style="stroke-dasharray:0px 1px"></path></svg><span class="codemirror-toolbar-label">Copy to clipboard</span></button><button type="button" class="codemirror-toolbar-item"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg><span>Edit</span></button><button type="button" class="codemirror-toolbar-item"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"></line><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"></line></svg><span>Open in StackBlitz</span></button></div><div style="height:100%;display:block;overflow:hidden"><div class="codemirror-example-editor  tsx" style="height:100%;overflow:auto"><pre>import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis, ZoomAndPan } from &#x27;recharts&#x27;;
+import { generateMockData, RechartsDevtools } from &#x27;@recharts/devtools&#x27;;
+
+const data = generateMockData(60, 7);
+const chartStyle = { width: &#x27;100%&#x27;, maxWidth: 700, maxHeight: &#x27;70vh&#x27;, aspectRatio: 1.618 };
+
+export default function QuickStartExample() {
+  return (
+    &lt;LineChart style={chartStyle} responsive data={data}&gt;
+      &lt;CartesianGrid strokeDasharray=&quot;3 3&quot; /&gt;
+      &lt;XAxis dataKey=&quot;label&quot; /&gt;
+      &lt;YAxis /&gt;
+      &lt;Tooltip /&gt;
+      &lt;Line type=&quot;monotone&quot; dataKey=&quot;x&quot; dot={false} isAnimationActive={false} /&gt;
+      &lt;Line type=&quot;monotone&quot; dataKey=&quot;y&quot; dot={false} isAnimationActive={false} /&gt;
+      {/* Wheel, touch and keyboard gestures, all on by default. Configure them with props. */}
+      &lt;ZoomAndPan /&gt;
+      &lt;RechartsDevtools /&gt;
+    &lt;/LineChart&gt;
+  );
+}</pre><div></div></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-R3q9" style="height:100%;background:var(--color-bg);color:var(--color-text);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-R3q9-annotations" style="height:100%;background:var(--color-surface-base);color:var(--color-text-1);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div style="padding:10px;height:100%;overflow:auto"><div style="display:flex;gap:12px;margin:1ex"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Rkl3q9:" checked=""/>Autoplay Animations (default)</label><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Rkl3q9:"/>Manual Animations</label></div></div></div></div></div><h2>Gestures</h2><p>The table lists each input, what it does by default, and the props that control it. None of this behavior is fixed: every gesture can be changed or switched off.</p><table class="_table_9deko_1"><thead><tr><th>Input</th><th>What it does</th><th>Prop</th></tr></thead><tbody><tr><td><code>Ctrl/Cmd</code> + wheel, or trackpad pinch, over the plot</td><td>Zooms around the pointer.</td><td><code>wheel</code>, <code>zoomFactor</code></td></tr><tr><td><code>Shift</code> + wheel over the plot</td><td>Pans horizontally; with <code>Ctrl/Cmd</code> too, vertically.</td><td><code>wheel</code>, <code>wheelPanStep</code></td></tr><tr><td>Wheel or two-finger drag without those keys</td><td>Scrolls the page. Can zoom or pan instead.</td><td><code>wheel</code></td></tr><tr><td>Drag the plot</td><td>Pans.</td><td><code>pointer</code></td></tr><tr><td>Shift + drag the plot</td><td>Draws a rectangle and zooms into it.</td><td><code>pointer</code>, <code>onSelect</code>, <code>selectionClassName</code>, <code>selectionStyle</code></td></tr><tr><td>Wheel or drag over an axis</td><td>As over the plot, but only for that axis.</td><td><code>axisInteractions</code></td></tr><tr><td>Double-click, double-tap</td><td>Resets the view.</td><td><code>pointer</code>, <code>touch</code></td></tr><tr><td>Keyboard, while the chart has focus</td><td><code>+</code> / <code>-</code> zoom, <code>Shift</code> + arrow keys pan, <code>0</code> resets. Plain arrow keys move the tooltip when the accessibility layer is enabled. Keyboard zoom adds the chart to the tab order even when that layer is off. Set the chart’s <code>tabIndex</code> to override this.</td><td><code>keyboard</code>, <code>zoomFactor</code>, <code>keyboardPanStep</code></td></tr><tr><td>Two fingers</td><td>Pinch to zoom, drag to pan. Over an axis, only that axis.</td><td><code>touch</code>, <code>pinchThreshold</code></td></tr><tr><td>One finger on the plot</td><td>Stays with the tooltip and page scrolling; a touch binding can make it pan.</td><td><code>touch</code></td></tr><tr><td>Double-tap, then drag</td><td>Drag up and down to zoom; a touch binding can select a region instead.</td><td><code>touch</code>, <code>onSelect</code></td></tr></tbody></table><h2>Wheel and trackpad</h2><p>A plain wheel over a chart scrolls the page. To zoom, hold <code>Ctrl</code> or <code>Cmd</code>, or pinch on a trackpad. Readers cannot see this, and Recharts renders no hint text, so consider adding your own, in your readers’ language.</p><p>Add an unmodified binding to change what the wheel does without those keys:</p><pre>import { ZoomAndPan, defaultZoomWheelBindings } from &#x27;recharts&#x27;;
+
+// the default: an unmodified wheel scrolls the page
+&lt;ZoomAndPan /&gt;
+
+// add unmodified wheel zoom without losing Ctrl/Cmd zoom
+&lt;ZoomAndPan wheel={{ ...defaultZoomWheelBindings, zoom: [...defaultZoomWheelBindings.zoom, {}] }} /&gt;
+
+// trackpad style: pinch zooms, two-finger drag pans
+&lt;ZoomAndPan wheel={{ ...defaultZoomWheelBindings, pan: [...defaultZoomWheelBindings.pan, {}] }} /&gt;</pre><p>Browsers report a two-finger drag on a trackpad the same way as a mouse wheel, so one binding covers both: if it pans, a mouse wheel pans too; if it zooms, a two-finger drag zooms. Likewise, browsers generally report a pinch as a wheel with <code>Ctrl</code> held, so a pinch and <code>Ctrl</code> + wheel always do the same. Some systems use <code>Ctrl</code> + scroll to magnify the screen; <code>Cmd</code> works too.</p><p>With a matching <code>Ctrl</code> or <code>Cmd</code> binding, including the default trackpad pinch binding, the page neither scrolls nor zooms while the pointer is over the plot or, with <code>axisInteractions</code>, an axis, also when the chart is at a zoom limit. Without those keys, the page scrolls where the viewport cannot change, for example when panning past an edge. A continuous scroll that reaches such a limit stays with the chart, so the page does not jump; scroll again after a short pause to move the page.</p><p>The zoom is proportional to the size of the scroll. <code>zoomFactor</code> is the factor of one notch of a typical mouse wheel, and no single event zooms by more. A trackpad sends many small events which add up. Some systems also report a small delta for a slowly turned mouse wheel, which then zooms less.</p><h2>Remapping inputs</h2><p>The <code>wheel</code>, <code>keyboard</code>, <code>pointer</code> and <code>touch</code> props accept binding objects as well as booleans. <code>true</code> uses the default bindings. An object replaces them all: it lists the bindings of every action or touch input, and an empty list disables that one. TypeScript reports an action you leave out. The defaults are exported, so spread them to change some actions and keep the rest:</p><pre>import {
+  ZoomAndPan,
+  defaultZoomWheelBindings,
+  defaultZoomKeyboardBindings,
+  defaultZoomPointerBindings,
+  defaultZoomTouchBindings,
+} from &#x27;recharts&#x27;;
+
+&lt;ZoomAndPan
+  wheel={{
+    ...defaultZoomWheelBindings,
+    zoom: [
+      ...defaultZoomWheelBindings.zoom,
+      { reverse: true }, // opt in to plain-wheel zoom in the opposite direction
+    ],
+  }}
+  keyboard={{
+    ...defaultZoomKeyboardBindings,
+    zoomIn: [
+      ...defaultZoomKeyboardBindings.zoomIn,
+      { key: &#x27;z&#x27;, modifiers: [&#x27;Alt&#x27;], ariaKey: &#x27;z&#x27; },
+    ],
+  }}
+  pointer={{
+    ...defaultZoomPointerBindings,
+    pan: [
+      ...defaultZoomPointerBindings.pan,
+      { kind: &#x27;drag&#x27;, pointerType: &#x27;pen&#x27;, modifiers: [&#x27;Alt&#x27;] },
+    ],
+  }}
+  touch={{
+    ...defaultZoomTouchBindings,
+    twoFingers: [{ scale: &#x27;zoom&#x27; }], // pinch without panning
+    doubleTap: [{ action: &#x27;zoomIn&#x27; }],
+    doubleTapDrag: [{ action: &#x27;select&#x27; }],
+  }}
+/&gt;</pre><p>Modifiers are <code>Shift</code>, <code>Control</code>, <code>Alt</code>, <code>Meta</code> and<!-- --> <code>AltGraph</code>. They match exactly, in any order: leaving them out means no modifiers. When an event reports AltGraph, the Control and Alt flags some browsers generate for it are treated as part of AltGraph. Touch events do not reliably expose AltGraph separately, so other modifiers are more portable for touch bindings. When an input matches the bindings of two actions, including one you spread from the defaults, it does nothing and warns in development; to move an input to another action, also remove it from the action that had it. Avoid mounting multiple instances with overlapping gestures, since conflicts between instances are not arbitrated.</p><p>Wheel bindings have <code>zoom</code> and <code>pan</code> lists. Both accept <code>reverse</code> to reverse the direction. By default, a negative browser wheel delta zooms in; reversing a Ctrl + wheel binding also reverses trackpad pinch, because browsers report them as the same input. A pan binding with<!-- --> <code>axis: &#x27;xy&#x27;</code> pans x by the horizontal delta and y by the vertical one, as a trackpad reports them. With <code>&#x27;x&#x27;</code> or <code>&#x27;y&#x27;</code> and modifiers, it pans that dimension by the larger delta, whichever its direction, so a one-dimensional mouse wheel can pan either dimension: by default Shift + wheel pans x and Ctrl or Cmd + Shift + wheel pans y. Without modifiers, it pans only by the matching delta, so a scroll in the other direction still scrolls the page.</p><p>Keyboard actions are <code>zoomIn</code>, <code>zoomOut</code>, <code>reset</code>, <code>panLeft</code>,<!-- --> <code>panRight</code>, <code>panUp</code> and <code>panDown</code>. Bindings match <code>event.key</code>, including case. The chart advertises effective bindings with <code>aria-keyshortcuts</code>. For printable keys with Shift, Alt or AltGraph, provide the physical non-modifier key as <code>ariaKey</code> when you know it; for example, on a US layout <code>{ key: &#x27;+&#x27;, modifiers: [&#x27;Shift&#x27;], ariaKey: &#x27;=&#x27; }</code> advertises<!-- --> <code>Shift+=</code>. If it is unknown, omit <code>ariaKey</code> or set it to <code>null</code> and the shortcut will not be advertised rather than guessed. A plain-arrow binding takes precedence over tooltip keyboard navigation. Avoid browser or assistive-technology shortcuts, and provide accessible controls for zoom and pan.</p><p>Pointer actions <code>pan</code> and <code>select</code> accept primary-button <code>drag</code> bindings;<!-- --> <code>zoomIn</code>, <code>zoomOut</code> and <code>reset</code> accept <code>click</code> and native<!-- --> <code>dblclick</code> bindings. Each can be restricted to <code>mouse</code> or <code>pen</code>. Pointer zoom actions ignore a click if the pointer moved more than 4 CSS pixels from its press, even when no drag binding matches. Browsers send two clicks before a double-click, so matching both runs the click action twice before the double-click action. Some browsers do not report the pointer type on a double-click; a type-specific binding only runs when the preceding pointer event identifies it reliably.</p><pre>// Select with a plain drag instead of panning.
+&lt;ZoomAndPan pointer={{ ...defaultZoomPointerBindings, pan: [], select: [{ kind: &#x27;drag&#x27; }] }} /&gt;</pre><p>Touch bindings configure <code>oneFingerDrag</code>, <code>twoFingers</code>, <code>doubleTap</code> and<!-- --> <code>doubleTapDrag</code>. Scale and translation can be enabled separately for two fingers, but handling either claims the whole touch gesture from page scrolling. A one-finger pan can be limited to the plot or axis bands. Double-tap can <code>reset</code>, <code>zoomIn</code> or <code>zoomOut</code>; double-tap-drag can<!-- --> <code>zoom</code>, <code>pan</code> or <code>select</code>. Tooltip input is configured separately.</p><pre>// Pan with one finger and select with double-tap-drag.
+&lt;ZoomAndPan touch={{
+  ...defaultZoomTouchBindings,
+  oneFingerDrag: [{ action: &#x27;pan&#x27; }],
+  doubleTapDrag: [{ action: &#x27;select&#x27; }],
+}} /&gt;</pre><h2>Configuration</h2><p>Gestures are configured on <code>&lt;ZoomAndPan /&gt;</code>. Every binding has an optional <code>axis</code>,<!-- --> <code>&#x27;x&#x27;</code>, <code>&#x27;y&#x27;</code> or <code>&#x27;xy&#x27;</code> (default): the dimensions of the viewport it changes. Over an axis band a binding changes only that axis, and does nothing when its <code>axis</code> leaves it out. The keyboard pan actions name their dimension, so they take no <code>axis</code>.</p><p>To zoom and pan only one dimension, spread one of the exported presets. Each has the bindings of every gesture:<!-- --> <code>zoomBindingsXY</code> is the defaults, and <code>zoomBindingsX</code> and <code>zoomBindingsY</code> are the same bindings restricted to one dimension, without the pan bindings of the other. They are plain objects, so spread a gesture of a preset to change some of its bindings:</p><pre>import { ZoomAndPan, zoomBindingsX } from &#x27;recharts&#x27;;
+
+&lt;ZoomAndPan {...zoomBindingsX} /&gt;
+
+// x only, and also pan with a plain horizontal scroll
+&lt;ZoomAndPan
+  {...zoomBindingsX}
+  wheel={{
+    ...zoomBindingsX.wheel,
+    pan: [...zoomBindingsX.wheel.pan, { axis: &#x27;x&#x27; }],
+  }}
+/&gt;</pre><p><code>maxZoom</code> sets how far the gestures can zoom in, as a zoom factor. The default is <code>25</code>, which shows a 25th of the data. A viewport already zoomed in further is not pulled back.</p><p>Use the Controls panel in the example to change these props without editing the code. Switch gestures on and off, pick a preset, and tune the zoom limit and speeds:</p><div width="100%" class="recharts-wrapper" style="position:relative;cursor:default;width:100%;max-width:700px;max-height:70vh;aspect-ratio:1.618"></div><div class="codemirror-wrapper "><div id="codemirror-container"><div class="codemirror-toolbar"><select class="codemirror-toolbar-item" style="padding-right:12px"><option value="source">Source code</option><option value="devtools">Hook inspector</option><option value="annotations">Annotations</option><option value="controls" selected="">Controls</option></select></div><div style="height:100%;display:none;overflow:hidden"><div class="codemirror-example-editor  tsx" style="height:100%;overflow:auto"><pre>import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  Tooltip,
+  XAxis,
+  YAxis,
+  ZoomAndPan,
+  zoomBindingsX,
+  zoomBindingsXY,
+  zoomBindingsY,
+} from &#x27;recharts&#x27;;
+import type { ZoomAndPanProps } from &#x27;recharts&#x27;;
+import { generateMockData, RechartsDevtools } from &#x27;@recharts/devtools&#x27;;
+
+const data = generateMockData(60, 7);
+const chartStyle = { width: &#x27;100%&#x27;, maxWidth: 700, maxHeight: &#x27;70vh&#x27;, aspectRatio: 1.618 };
+
+const presets = { xy: zoomBindingsXY, x: zoomBindingsX, y: zoomBindingsY };
+
+/** The ZoomAndPan props, and which preset of bindings the gestures use. */
+export type ConfiguredExampleProps = ZoomAndPanProps &amp; { preset?: keyof typeof presets };
+
+/**
+ * The values used before the reader changes anything in the controls.
+ * They match the defaults of ZoomAndPan.
+ */
+export const configuredExampleDefaultState = {
+  preset: &#x27;xy&#x27;,
+  wheel: true,
+  pointer: true,
+  axisInteractions: true,
+  keyboard: true,
+  touch: true,
+  maxZoom: 25,
+  zoomFactor: 1.15,
+  keyboardPanStep: 0.1,
+  pinchThreshold: 12,
+} satisfies ConfiguredExampleProps;
+
+/**
+ * The same chart as the quick start, with the ZoomAndPan props wired to the controls panel. A
+ * gesture that is on uses the bindings of the chosen preset, which decide the dimensions it changes.
+ */
+export default function ConfiguredExample(props: ConfiguredExampleProps) {
+  const { preset, wheel, pointer, keyboard, touch, ...options } = { ...configuredExampleDefaultState, ...props };
+  const bindings = presets[preset];
+
+  return (
+    &lt;LineChart style={chartStyle} responsive data={data}&gt;
+      &lt;CartesianGrid strokeDasharray=&quot;3 3&quot; /&gt;
+      &lt;XAxis dataKey=&quot;label&quot; /&gt;
+      &lt;YAxis /&gt;
+      &lt;Tooltip /&gt;
+      &lt;Line type=&quot;monotone&quot; dataKey=&quot;x&quot; dot={false} isAnimationActive={false} /&gt;
+      &lt;Line type=&quot;monotone&quot; dataKey=&quot;y&quot; dot={false} isAnimationActive={false} /&gt;
+      &lt;ZoomAndPan
+        {...options}
+        wheel={wheel === true ? bindings.wheel : wheel}
+        pointer={pointer === true ? bindings.pointer : pointer}
+        keyboard={keyboard === true ? bindings.keyboard : keyboard}
+        touch={touch === true ? bindings.touch : touch}
+      /&gt;
+      &lt;RechartsDevtools /&gt;
+    &lt;/LineChart&gt;
+  );
+}</pre><div></div></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-Rha9" style="height:100%;background:var(--color-bg);color:var(--color-text);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-Rha9-annotations" style="height:100%;background:var(--color-surface-base);color:var(--color-text-1);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:block;overflow:hidden"><div style="padding:10px;height:100%;overflow:auto"><form><table style="border-collapse:collapse"><tbody><tr><td style="padding:1ex;border:1px solid var(--color-border-4)"><label for=":R1clha9:">bindings preset</label></td><td style="padding:1ex;border:1px solid var(--color-border-4)"><select id=":R1clha9:"><option value="xy" selected="">zoomBindingsXY (both axes, default)</option><option value="x">zoomBindingsX (x only)</option><option value="y">zoomBindingsY (y only)</option></select></td><td style="padding:1ex;border:1px solid var(--color-border-4)">The bindings of the gestures that are on, which decide the dimensions they change</td></tr><tr><td style="padding:1ex;border:1px solid var(--color-border-4)"><label for=":R2clha9:">wheel</label></td><td style="padding:1ex;border:1px solid var(--color-border-4)"><input id=":R2clha9:" type="checkbox" checked=""/></td><td style="padding:1ex;border:1px solid var(--color-border-4)">Ctrl/Cmd + wheel and trackpad pinch zoom. Shift + wheel pans x; Ctrl/Cmd + Shift + wheel pans y.</td></tr><tr><td style="padding:1ex;border:1px solid var(--color-border-4)"><label for=":R3clha9:">pointer</label></td><td style="padding:1ex;border:1px solid var(--color-border-4)"><input id=":R3clha9:" type="checkbox" checked=""/></td><td style="padding:1ex;border:1px solid var(--color-border-4)">Mouse and pen dragging, selection, and double-click reset.</td></tr><tr><td style="padding:1ex;border:1px solid var(--color-border-4)"><label for=":R4clha9:">axisInteractions</label></td><td style="padding:1ex;border:1px solid var(--color-border-4)"><input id=":R4clha9:" type="checkbox" checked=""/></td><td style="padding:1ex;border:1px solid var(--color-border-4)">Wheel, drag and pinch over the axis bands change only that axis.</td></tr><tr><td style="padding:1ex;border:1px solid var(--color-border-4)"><label for=":R5clha9:">keyboard</label></td><td style="padding:1ex;border:1px solid var(--color-border-4)"><input id=":R5clha9:" type="checkbox" checked=""/></td><td style="padding:1ex;border:1px solid var(--color-border-4)"><code>+</code> / <code>-</code> zoom, <code>Shift</code> + arrow keys pan, <code>0</code> resets while the chart has focus.</td></tr><tr><td style="padding:1ex;border:1px solid var(--color-border-4)"><label for=":R6clha9:">touch</label></td><td style="padding:1ex;border:1px solid var(--color-border-4)"><input id=":R6clha9:" type="checkbox" checked=""/></td><td style="padding:1ex;border:1px solid var(--color-border-4)">Pinch, two-finger pan, double-tap and double-tap-drag.</td></tr><tr><td style="padding:1ex;border:1px solid var(--color-border-4)"><label for=":R7clha9:">maxZoom</label></td><td style="padding:1ex;border:1px solid var(--color-border-4)"><input id=":R7clha9:" type="range" min="1" max="50" step="1" value="25"/> (deepest in: 25×)</td><td style="padding:1ex;border:1px solid var(--color-border-4)">How far in gestures can zoom. <code>25</code> shows a 25th of the data.</td></tr><tr><td style="padding:1ex;border:1px solid var(--color-border-4)"><label for=":R8clha9:">zoomFactor</label></td><td style="padding:1ex;border:1px solid var(--color-border-4)"><input id=":R8clha9:" type="range" min="1.05" max="2" step="0.05" value="1.15"/> (15% per notch)</td><td style="padding:1ex;border:1px solid var(--color-border-4)">Zoom factor per wheel notch and keyboard zoom press. <code>1.15</code> zooms in by 15%.</td></tr><tr><td style="padding:1ex;border:1px solid var(--color-border-4)"><label for=":R9clha9:">keyboardPanStep</label></td><td style="padding:1ex;border:1px solid var(--color-border-4)"><input id=":R9clha9:" type="range" min="0.02" max="0.5" step="0.02" value="0.1"/> (10% per key press)</td><td style="padding:1ex;border:1px solid var(--color-border-4)">Fraction of the visible window panned per Shift + arrow press.</td></tr><tr><td style="padding:1ex;border:1px solid var(--color-border-4)"><label for=":Raclha9:">pinchThreshold</label></td><td style="padding:1ex;border:1px solid var(--color-border-4)"><input id=":Raclha9:" type="range" min="0" max="40" step="2" value="12"/> (12px)</td><td style="padding:1ex;border:1px solid var(--color-border-4)">Finger spread in pixels before a pinch starts zooming.</td></tr></tbody></table></form><div style="display:flex;gap:12px;margin:1ex"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Rklha9:" checked=""/>Autoplay Animations (default)</label><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Rklha9:"/>Manual Animations</label></div></div></div></div></div><p>The panel starts from the defaults. Use the binding objects shown above to configure individual inputs. The panel does not expose <code>wheelPanStep</code>, the fraction of the visible window panned per pixel of wheel delta (default <code>0.0015</code>); <code>onSelect</code>, called with the selected viewport instead of zooming into it when a pointer drag or touch double-tap-drag binding selects; or <code>selectionClassName</code> and<!-- --> <code>selectionStyle</code>, which style the drag selection rectangle.</p><p>The chart keeps its own viewport. To start zoomed in, react to changes, or keep the viewport in your own state, use the <code>useZoom()</code> hook described below.</p><h2>Synced charts</h2><p>Charts with the same <code>syncId</code> share their viewport: each chart shows the viewport it receives as sent. Zoom or pan either chart:</p><div style="width:100%"><div width="100%" class="recharts-wrapper" style="position:relative;cursor:default;width:100%;max-width:700px;max-height:35vh;aspect-ratio:3.5"></div><div width="100%" class="recharts-wrapper" style="position:relative;cursor:default;width:100%;max-width:700px;max-height:35vh;aspect-ratio:3.5"></div></div><div class="codemirror-wrapper "><div id="codemirror-container"><div class="codemirror-toolbar"><select class="codemirror-toolbar-item" style="padding-right:12px"><option value="source" selected="">Source code</option><option value="devtools">Hook inspector</option><option value="annotations">Annotations</option><option value="controls">Controls</option></select><button class="codemirror-toolbar-item" type="button"><svg class="recharts-surface" width="16" height="16" viewBox="0 0 16 16"><title></title><desc></desc><path fill="none" stroke="var(--color-text-1)" stroke-width="1" width="10" height="10" x="1" y="1" radius="2" class="recharts-rectangle" d="M 1,3
+            A 2,2,0,0,1,3,1
+            L 9,1
+            A 2,2,0,0,1,11,3
+            L 11,9
+            A 2,2,0,0,1,9,11
+            L 3,11
+            A 2,2,0,0,1,1,9 Z" style="stroke-dasharray:0px 1px"></path><path fill="none" stroke="var(--color-text-1)" stroke-width="1" width="10" height="10" x="5" y="5" radius="2" class="recharts-rectangle" d="M 5,7
+            A 2,2,0,0,1,7,5
+            L 13,5
+            A 2,2,0,0,1,15,7
+            L 15,13
+            A 2,2,0,0,1,13,15
+            L 7,15
+            A 2,2,0,0,1,5,13 Z" style="stroke-dasharray:0px 1px"></path></svg><span class="codemirror-toolbar-label">Copy to clipboard</span></button><button type="button" class="codemirror-toolbar-item"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg><span>Edit</span></button><button type="button" class="codemirror-toolbar-item"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"></line><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"></line></svg><span>Open in StackBlitz</span></button></div><div style="height:100%;display:block;overflow:hidden"><div class="codemirror-example-editor  tsx" style="height:100%;overflow:auto"><pre>import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis, ZoomAndPan, zoomBindingsX } from &#x27;recharts&#x27;;
+import { generateMockData, RechartsDevtools } from &#x27;@recharts/devtools&#x27;;
+
+const data = generateMockData(60, 17);
+const chartStyle = { width: &#x27;100%&#x27;, maxWidth: 700, maxHeight: &#x27;35vh&#x27;, aspectRatio: 3.5 };
+
+/*
+ * Charts with the same syncId share their zoom viewport: zoom or pan either chart and the other one follows.
+ * The viewport is shared as sent; the bindings of each ZoomAndPan only decide what its own gestures change.
+ */
+export default function SyncedChartsExample() {
+  return (
+    &lt;div style={{ width: &#x27;100%&#x27; }}&gt;
+      &lt;LineChart style={chartStyle} responsive data={data} syncId=&quot;zoom-guide&quot;&gt;
+        &lt;CartesianGrid strokeDasharray=&quot;3 3&quot; /&gt;
+        &lt;XAxis dataKey=&quot;label&quot; /&gt;
+        &lt;YAxis /&gt;
+        &lt;Tooltip /&gt;
+        &lt;Line type=&quot;monotone&quot; dataKey=&quot;x&quot; dot={false} isAnimationActive={false} /&gt;
+        &lt;ZoomAndPan {...zoomBindingsX} /&gt;
+        &lt;RechartsDevtools /&gt;
+      &lt;/LineChart&gt;
+      &lt;LineChart style={chartStyle} responsive data={data} syncId=&quot;zoom-guide&quot;&gt;
+        &lt;CartesianGrid strokeDasharray=&quot;3 3&quot; /&gt;
+        &lt;XAxis dataKey=&quot;label&quot; /&gt;
+        &lt;YAxis /&gt;
+        &lt;Tooltip /&gt;
+        &lt;Line type=&quot;monotone&quot; dataKey=&quot;y&quot; dot={false} isAnimationActive={false} /&gt;
+        &lt;ZoomAndPan {...zoomBindingsX} /&gt;
+      &lt;/LineChart&gt;
+    &lt;/div&gt;
+  );
+}</pre><div></div></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-Rjq9" style="height:100%;background:var(--color-bg);color:var(--color-text);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-Rjq9-annotations" style="height:100%;background:var(--color-surface-base);color:var(--color-text-1);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div style="padding:10px;height:100%;overflow:auto"><div style="display:flex;gap:12px;margin:1ex"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Rkljq9:" checked=""/>Autoplay Animations (default)</label><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Rkljq9:"/>Manual Animations</label></div></div></div></div></div><h2>Your own controls</h2><p>Inside a chart, <code>useZoom()</code> returns the viewport and functions to change it:<!-- --> <code>{ viewport, isZoomed, setViewport, zoomIn, zoomOut, pan, reset }</code>. <code>setViewport</code> <!-- -->changes only the axes you pass. <code>zoomIn</code> and <code>zoomOut</code> multiply the zoom by<!-- --> <code>1.15</code> unless you pass another factor; they, and <code>reset</code>, take an optional axis such as<!-- --> <code>&#x27;x&#x27;</code> to change only that dimension. The hook works without <code>&lt;ZoomAndPan /&gt;</code>. Its <code>maxZoom</code> option (default <code>25</code>) caps how far it zooms in, as in<!-- --> <code>useZoom({ maxZoom: 100 })</code>. Here the buttons are the only way to zoom:</p><div width="100%" height="370" class="recharts-wrapper" style="position:relative;cursor:default;width:100%;max-width:700px;height:370px"></div><div class="codemirror-wrapper "><div id="codemirror-container"><div class="codemirror-toolbar"><select class="codemirror-toolbar-item" style="padding-right:12px"><option value="source" selected="">Source code</option><option value="devtools">Hook inspector</option><option value="annotations">Annotations</option><option value="controls">Controls</option></select><button class="codemirror-toolbar-item" type="button"><svg class="recharts-surface" width="16" height="16" viewBox="0 0 16 16"><title></title><desc></desc><path fill="none" stroke="var(--color-text-1)" stroke-width="1" width="10" height="10" x="1" y="1" radius="2" class="recharts-rectangle" d="M 1,3
+            A 2,2,0,0,1,3,1
+            L 9,1
+            A 2,2,0,0,1,11,3
+            L 11,9
+            A 2,2,0,0,1,9,11
+            L 3,11
+            A 2,2,0,0,1,1,9 Z" style="stroke-dasharray:0px 1px"></path><path fill="none" stroke="var(--color-text-1)" stroke-width="1" width="10" height="10" x="5" y="5" radius="2" class="recharts-rectangle" d="M 5,7
+            A 2,2,0,0,1,7,5
+            L 13,5
+            A 2,2,0,0,1,15,7
+            L 15,13
+            A 2,2,0,0,1,13,15
+            L 7,15
+            A 2,2,0,0,1,5,13 Z" style="stroke-dasharray:0px 1px"></path></svg><span class="codemirror-toolbar-label">Copy to clipboard</span></button><button type="button" class="codemirror-toolbar-item"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg><span>Edit</span></button><button type="button" class="codemirror-toolbar-item"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"></line><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"></line></svg><span>Open in StackBlitz</span></button></div><div style="height:100%;display:block;overflow:hidden"><div class="codemirror-example-editor  tsx" style="height:100%;overflow:auto"><pre>import type { KeyboardEvent } from &#x27;react&#x27;;
+import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis, useZoom } from &#x27;recharts&#x27;;
+import { generateMockData, RechartsDevtools } from &#x27;@recharts/devtools&#x27;;
+
+const data = generateMockData(60, 11);
+const buttonStyle = { cursor: &#x27;pointer&#x27; };
+// room below the x axis for the buttons
+const margin = { bottom: 50 };
+// A fixed height keeps the SVG buttons in place; the width shrinks to fit narrow screens
+const chartStyle = { width: &#x27;100%&#x27;, maxWidth: 700, height: 370 };
+
+/*
+ * useZoom works inside the chart. This component renders its buttons as SVG, so they sit in the
+ * chart&#x27;s bottom margin; for HTML controls outside the chart, keep the viewport in your own state instead.
+ */
+function ZoomButtons() {
+  const { viewport, isZoomed, zoomIn, zoomOut, reset } = useZoom();
+  const buttons = [
+    { label: &#x27;+&#x27;, name: &#x27;Zoom in&#x27;, onClick: () =&gt; zoomIn() },
+    { label: &#x27;−&#x27;, name: &#x27;Zoom out&#x27;, onClick: () =&gt; zoomOut() },
+    { label: &#x27;Reset&#x27;, name: &#x27;Reset zoom&#x27;, onClick: () =&gt; reset() },
+  ];
+  return (
+    &lt;g transform=&quot;translate(70, 330)&quot;&gt;
+      {buttons.map(({ label, name, onClick }, index) =&gt; (
+        // SVG has no &lt;button&gt;: role, tabIndex and the Enter / Space handler make these keyboard-operable
+        &lt;g
+          key={label}
+          transform={`translate(${index * 70}, 0)`}
+          role=&quot;button&quot;
+          tabIndex={0}
+          aria-label={name}
+          onClick={onClick}
+          onKeyDown={(event: KeyboardEvent) =&gt; {
+            if (event.key === &#x27;Enter&#x27; || event.key === &#x27; &#x27;) {
+              event.preventDefault();
+              onClick();
+            }
+          }}
+          style={buttonStyle}
+        &gt;
+          &lt;rect width={60} height={26} rx={4} fill=&quot;none&quot; stroke=&quot;currentColor&quot; /&gt;
+          &lt;text x={30} y={18} textAnchor=&quot;middle&quot; fill=&quot;currentColor&quot;&gt;
+            {label}
+          &lt;/text&gt;
+        &lt;/g&gt;
+      ))}
+      &lt;text x={220} y={18} fill=&quot;currentColor&quot; aria-live=&quot;polite&quot;&gt;
+        {isZoomed ? `x: ${viewport.x.start.toFixed(2)} – ${viewport.x.end.toFixed(2)}` : &#x27;not zoomed&#x27;}
+      &lt;/text&gt;
+    &lt;/g&gt;
+  );
+}
+
+export default function CustomControlsExample() {
+  return (
+    &lt;LineChart style={chartStyle} responsive data={data} margin={margin}&gt;
+      &lt;CartesianGrid strokeDasharray=&quot;3 3&quot; /&gt;
+      &lt;XAxis dataKey=&quot;label&quot; /&gt;
+      &lt;YAxis /&gt;
+      &lt;Tooltip /&gt;
+      &lt;Line type=&quot;monotone&quot; dataKey=&quot;x&quot; dot={false} isAnimationActive={false} /&gt;
+      {/* No ZoomAndPan: the buttons are the only way to zoom. */}
+      &lt;ZoomButtons /&gt;
+      &lt;RechartsDevtools /&gt;
+    &lt;/LineChart&gt;
+  );
+}</pre><div></div></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-Rla9" style="height:100%;background:var(--color-bg);color:var(--color-text);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-Rla9-annotations" style="height:100%;background:var(--color-surface-base);color:var(--color-text-1);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div style="padding:10px;height:100%;overflow:auto"><div style="display:flex;gap:12px;margin:1ex"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Rklla9:" checked=""/>Autoplay Animations (default)</label><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Rklla9:"/>Manual Animations</label></div></div></div></div></div><p>To start zoomed in, call <code>setViewport</code> once in a <code>useLayoutEffect</code> when the component mounts; the first paint is already zoomed. To react to changes, read <code>viewport</code> in an effect: the object changes only when the viewport does.</p><pre>function StartZoomedIn() {
+  const { setViewport } = useZoom();
+  useLayoutEffect(() =&gt; {
+    setViewport({ x: { start: 0.2, end: 0.6 } });
+  }, []);
+  return null;
+}</pre><h2>The viewport in your own state</h2><p>For controls outside the chart, or to keep the zoom in the URL or across remounts, connect the viewport with your own state. A small component inside the chart applies your state when it changes and reports changes made in the chart:</p><div style="width:100%"><p><button type="button">Last quarter</button> <button type="button">Everything</button> <output>x: <!-- -->0.75<!-- --> to <!-- -->1.00</output></p><div width="100%" class="recharts-wrapper" style="position:relative;cursor:default;width:100%;max-width:700px;max-height:60vh;aspect-ratio:1.618"></div></div><div class="codemirror-wrapper "><div id="codemirror-container"><div class="codemirror-toolbar"><select class="codemirror-toolbar-item" style="padding-right:12px"><option value="source" selected="">Source code</option><option value="devtools">Hook inspector</option><option value="annotations">Annotations</option><option value="controls">Controls</option></select><button class="codemirror-toolbar-item" type="button"><svg class="recharts-surface" width="16" height="16" viewBox="0 0 16 16"><title></title><desc></desc><path fill="none" stroke="var(--color-text-1)" stroke-width="1" width="10" height="10" x="1" y="1" radius="2" class="recharts-rectangle" d="M 1,3
+            A 2,2,0,0,1,3,1
+            L 9,1
+            A 2,2,0,0,1,11,3
+            L 11,9
+            A 2,2,0,0,1,9,11
+            L 3,11
+            A 2,2,0,0,1,1,9 Z" style="stroke-dasharray:0px 1px"></path><path fill="none" stroke="var(--color-text-1)" stroke-width="1" width="10" height="10" x="5" y="5" radius="2" class="recharts-rectangle" d="M 5,7
+            A 2,2,0,0,1,7,5
+            L 13,5
+            A 2,2,0,0,1,15,7
+            L 15,13
+            A 2,2,0,0,1,13,15
+            L 7,15
+            A 2,2,0,0,1,5,13 Z" style="stroke-dasharray:0px 1px"></path></svg><span class="codemirror-toolbar-label">Copy to clipboard</span></button><button type="button" class="codemirror-toolbar-item"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg><span>Edit</span></button><button type="button" class="codemirror-toolbar-item"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"></line><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"></line></svg><span>Open in StackBlitz</span></button></div><div style="height:100%;display:block;overflow:hidden"><div class="codemirror-example-editor  tsx" style="height:100%;overflow:auto"><pre>import { useEffect, useLayoutEffect, useRef, useState } from &#x27;react&#x27;;
+import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis, ZoomAndPan, useZoom, zoomBindingsX } from &#x27;recharts&#x27;;
+import type { ZoomViewport } from &#x27;recharts&#x27;;
+import { generateMockData, RechartsDevtools } from &#x27;@recharts/devtools&#x27;;
+
+const data = generateMockData(60, 23);
+const chartStyle = { width: &#x27;100%&#x27;, maxWidth: 700, maxHeight: &#x27;60vh&#x27;, aspectRatio: 1.618 };
+
+type Viewport = Required&lt;ZoomViewport&gt;;
+
+const lastQuarter: Viewport = { x: { start: 0.75, end: 1 }, y: { start: 0, end: 1 } };
+const fullView: Viewport = { x: { start: 0, end: 1 }, y: { start: 0, end: 1 } };
+
+function sameViewport(a: Viewport, b: Viewport): boolean {
+  return a.x.start === b.x.start &amp;&amp; a.x.end === b.x.end &amp;&amp; a.y.start === b.y.start &amp;&amp; a.y.end === b.y.end;
+}
+
+/*
+ * Connects the chart&#x27;s viewport with your own state, in both directions. Render it inside the chart:
+ * it applies `viewport` whenever your state changes, and reports every change made in the chart.
+ */
+function ZoomStateBridge({
+  viewport,
+  onViewportChange,
+}: {
+  viewport: Viewport;
+  onViewportChange: (viewport: Viewport) =&gt; void;
+}) {
+  const { viewport: chartViewport, setViewport } = useZoom();
+  // The app viewport last applied to the chart: apply it again only when your state changes.
+  const appliedRef = useRef&lt;Viewport | null&gt;(null);
+  // The chart viewport last reported: the one the chart starts with is not a change.
+  const reportedRef = useRef(chartViewport);
+
+  useLayoutEffect(() =&gt; {
+    if (appliedRef.current === viewport) {
+      return;
+    }
+    appliedRef.current = viewport;
+    if (!sameViewport(viewport, chartViewport)) {
+      setViewport(viewport);
+    }
+  }, [viewport, chartViewport, setViewport]);
+
+  useEffect(() =&gt; {
+    // useZoom keeps the same viewport object until the viewport changes.
+    if (reportedRef.current === chartViewport) {
+      return;
+    }
+    reportedRef.current = chartViewport;
+    onViewportChange(chartViewport);
+  }, [chartViewport, onViewportChange]);
+
+  return null;
+}
+
+export default function ViewportStateExample() {
+  // Your state: it could also live in the URL, a store, or a date range picker.
+  const [viewport, setViewport] = useState&lt;Viewport&gt;(lastQuarter);
+
+  return (
+    &lt;div style={{ width: &#x27;100%&#x27; }}&gt;
+      &lt;p&gt;
+        &lt;button type=&quot;button&quot; onClick={() =&gt; setViewport(lastQuarter)}&gt;
+          Last quarter
+        &lt;/button&gt;{&#x27; &#x27;}
+        &lt;button type=&quot;button&quot; onClick={() =&gt; setViewport(fullView)}&gt;
+          Everything
+        &lt;/button&gt;{&#x27; &#x27;}
+        &lt;output&gt;
+          x: {viewport.x.start.toFixed(2)} to {viewport.x.end.toFixed(2)}
+        &lt;/output&gt;
+      &lt;/p&gt;
+      &lt;LineChart style={chartStyle} responsive data={data}&gt;
+        &lt;CartesianGrid strokeDasharray=&quot;3 3&quot; /&gt;
+        &lt;XAxis dataKey=&quot;label&quot; /&gt;
+        &lt;YAxis /&gt;
+        &lt;Tooltip /&gt;
+        &lt;Line type=&quot;monotone&quot; dataKey=&quot;x&quot; dot={false} isAnimationActive={false} /&gt;
+        &lt;ZoomAndPan {...zoomBindingsX} /&gt;
+        &lt;ZoomStateBridge viewport={viewport} onViewportChange={setViewport} /&gt;
+        &lt;RechartsDevtools /&gt;
+      &lt;/LineChart&gt;
+    &lt;/div&gt;
+  );
+}</pre><div></div></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-Rnq9" style="height:100%;background:var(--color-bg);color:var(--color-text);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-Rnq9-annotations" style="height:100%;background:var(--color-surface-base);color:var(--color-text-1);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div style="padding:10px;height:100%;overflow:auto"><div style="display:flex;gap:12px;margin:1ex"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Rklnq9:" checked=""/>Autoplay Animations (default)</label><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Rklnq9:"/>Manual Animations</label></div></div></div></div></div><h2>The viewport</h2><p>The zoom is described by a <strong>viewport</strong>: the visible window of each axis, as fractions of the axis from <code>0</code> to <code>1</code>.</p><pre>type AxisViewport = { start: number; end: number };
+type ZoomViewport = { x?: AxisViewport; y?: AxisViewport };
+
+// not zoomed
+{ x: { start: 0, end: 1 }, y: { start: 0, end: 1 } }
+
+// the last third of the x axis; y is not zoomed
+{ x: { start: 0.66, end: 1 } }</pre><p><code>maxZoom</code> is not a fraction but a zoom factor: with <code>maxZoom=<!-- -->{4}</code> the narrowest window is <code>1 / 4</code> of an axis, so <code>end - start</code> is at least <code>0.25</code>.</p><p>Fractions, rather than pixels or data values, stay correct when the chart resizes, and work the same for numerical, time and categorical axes. A fraction can show two and a half categories, and pan smoothly between them.</p><h2>How it renders</h2><p>Each axis maps data to pixels with a scale, from its <strong>domain</strong> to its <strong>range</strong>. Zooming stretches the range so that the visible window fills the plot area, and leaves the domain alone. Lines, bars, grid, ticks and reference elements all use the same scales, so they all follow the zoom, and the plot clip path hides what falls outside. The tooltip uses the same scales too, so it stays on the right data point.</p><p>This is different from the <a href="/en-US/api/Brush" data-discover="true">Brush</a>, which filters the data to an index range. The Brush moves by whole data points; zoom moves smoothly, also between categories.</p></article></div></div></main><footer><p><span>Released under the </span><a href="https://opensource.org/licenses/MIT" target="_blank" rel="noreferrer">MIT License</a></p><p>Copyright (c) 2016-<!-- -->2026<!-- --> Recharts Group</p><p>Commit: <code title="288f1399ee33f2cf6e937f787fa4d221247d8ca0">288f1399</code></p></footer></div></div>
+  </body>
+</html>
