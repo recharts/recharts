@@ -411,9 +411,16 @@ jobs:
     name: Bundle size
     needs: [build]
     runs-on: ubuntu-latest
+    outputs:
+      # Lets Deploy bundle report publish the report even when the BundleWatch step after the upload fails.
+      report_uploaded: ${{ steps.upload_report.outcome == 'success' }}
     steps:
       - name: Checkout Recharts Repository
         uses: actions/checkout@v7
+        with:
+          # On a pull request this checks out the PR merged into the base branch.
+          # The merge commit's first parent is the base branch, which the bundle report compares with.
+          fetch-depth: 2
 
       - name: Use Node.js ${{ env.NODE_VERSION }}
         uses: actions/setup-node@v7
@@ -430,10 +437,42 @@ jobs:
         with:
           name: build-output
 
-      - name: Upload bundle analysis report to Codecov
+      - name: Measure bundle sizes
         env:
-          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-        run: node ./scripts/upload-bundle-analysis.ts
+          IS_PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
+          # Pull requests from forks cannot deploy, so their summary must not link to a report.
+          CAN_DEPLOY: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+          REPORT_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'canary' }}/bundle-size/
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.base_ref }}
+          REF_NAME: ${{ github.ref_name }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+        run: |
+          REPORT_ARGS=(--skip-build)
+          if [ "$CAN_DEPLOY" = "true" ]; then
+            REPORT_ARGS+=(--report-url "$REPORT_URL")
+          fi
+          if [ "$IS_PULL_REQUEST" = "true" ]; then
+            REPORT_ARGS+=(--base HEAD^1 --base-label "$BASE_REF" --head-label "PR #$PR_NUMBER" --head-sha "$PR_HEAD_SHA" --source-url "$PR_URL")
+          else
+            # Nothing to compare main with: it would be compared with itself.
+            REPORT_ARGS+=(--no-base --head-label "$REF_NAME" --source-url "$COMMIT_URL")
+          fi
+          node scripts/bundle-report.ts "${REPORT_ARGS[@]}"
+          cat bundle-report/data/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build bundle report
+        run: npm run bundle-report:build
+
+      - name: Upload bundle report artifact
+        id: upload_report
+        uses: actions/upload-artifact@v7
+        with:
+          name: bundle-report
+          path: bundle-report/dist
+          retention-days: 14
 
       - name: BundleWatch
         env:
@@ -444,6 +483,85 @@ jobs:
           CI_REPO_OWNER: ${{ github.repository_owner }}
           CI_REPO_NAME: ${{ github.event.repository.name }}
         run: npm run bundlewatch
+
+  deploy_bundle_report:
+    name: Deploy bundle report
+    needs: [bundle_size]
+    # Publish whenever the report was uploaded, even if BundleWatch failed after it: that is when the report matters most.
+    # Pull requests from forks get no write token. Their report is in the Bundle size job's summary.
+    if: >-
+      !cancelled() && needs.bundle_size.outputs.report_uploaded == 'true' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout gh-pages branch
+        uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+          path: gh-pages
+
+      - name: Download bundle report artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: bundle-report
+          path: bundle-report
+
+      - name: Deploy
+        working-directory: gh-pages
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            TARGET_DIR="pr-${{ github.event.pull_request.number }}"
+          else
+            TARGET_DIR="canary"
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Other jobs and runs push to gh-pages too. Each attempt starts again from the latest gh-pages and copies the
+          # report onto it, so a conflict (say, with a cleanup that deleted this folder) cannot leave a rebase behind.
+          for attempt in 1 2 3 4 5; do
+            git fetch --depth=1 origin gh-pages
+            git reset --hard FETCH_HEAD
+            # Replace only the bundle report: the other folders of $TARGET_DIR come from Deploy to Staging.
+            rm -rf "$TARGET_DIR/bundle-size"
+            mkdir -p "$TARGET_DIR"
+            cp -r ../bundle-report "$TARGET_DIR/bundle-size"
+            # Keep Jekyll off, see Deploy to Staging.
+            touch .nojekyll
+            git add -A
+            git commit --allow-empty --no-verify -m "Deploy bundle report to $TARGET_DIR"
+            if git push --no-verify origin HEAD:gh-pages; then
+              echo "Bundle report deployed to URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/$TARGET_DIR/bundle-size/"
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          echo "Could not push to gh-pages." >&2
+          exit 1
+
+      - name: Comment on PR
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PR_NUMBER=${{ github.event.pull_request.number }}
+          # scripts/bundle-report.ts puts this marker in the summary, so later pushes update the comment.
+          MARKER="<!-- recharts-bundle-size-report -->"
+          BODY_FILE=bundle-report/summary.md
+
+          COMMENT_IDS=$(gh api --paginate "repos/${{ github.repository }}/issues/$PR_NUMBER/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$MARKER\"))) | .id")
+          COMMENT_ID="${COMMENT_IDS%%$'\n'*}"
+
+          if [ -n "$COMMENT_ID" ]; then
+            gh api --method PATCH "repos/${{ github.repository }}/issues/comments/$COMMENT_ID" -F body=@"$BODY_FILE" > /dev/null
+          else
+            gh pr comment "$PR_NUMBER" --repo ${{ github.repository }} --body-file "$BODY_FILE"
+          fi
 
   integration_tests:
     name: Test ${{ matrix.test_dir }}
@@ -745,8 +863,8 @@ jobs:
 
             cleanup_deployments
 
-            # Replace this run's deployment.
-            rm -rf "$TARGET_DIR"
+            # Replace this job's folders. Leave the others, such as bundle-size from Deploy bundle report.
+            rm -rf "$TARGET_DIR/www" "$TARGET_DIR/vr-tests" "$TARGET_DIR/vr-gallery"
             mkdir -p "$TARGET_DIR"
             cp -r ../website-build "$TARGET_DIR/www"
             cp -r ../vr-report "$TARGET_DIR/vr-tests"
@@ -785,6 +903,12 @@ jobs:
           WEBSITE_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/www/"
           REPORT_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/vr-tests/"
           GALLERY_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/vr-gallery/preview.html"
+          # Deploy bundle report publishes this, and posts the size summary in a comment of its own. Link it only if it
+          # is on gh-pages, which the Deploy step has just brought up to date: the report may have failed or not run.
+          BUNDLE_SIZE_LINE=""
+          if [ -f "gh-pages/pr-$PR_NUMBER/bundle-size/index.html" ]; then
+            BUNDLE_SIZE_LINE="- **Bundle Size:** https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/bundle-size/"
+          fi
 
           # The hidden marker identifies this comment, so later pushes update it instead of adding a new one.
           MARKER="<!-- staging-deployment-details -->"
@@ -795,6 +919,7 @@ jobs:
           - **Website:** $WEBSITE_URL
           - **Test Report:** $REPORT_URL
           - **VR Gallery:** $GALLERY_URL
+          $BUNDLE_SIZE_LINE
 
           *These deployments remain available for up to 30 days after the last deploy. When more than 60 PRs have previews, the least recently deployed ones are removed sooner.*
           EOF

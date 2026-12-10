@@ -24,6 +24,7 @@ import {
   exampleComponentsDirectory,
   getExampleBundleName,
   getTrackedExampleFiles,
+  UNATTRIBUTED_MODULE_KEY,
 } from './example-bundles.ts';
 
 const es6EntryPath = path.resolve(__dirname, '..', 'es6', 'index.js');
@@ -244,6 +245,19 @@ describe.skipIf(!es6EntryExists)('example bundles integration', () => {
 
     const unminified = getBundleSize(await treeshake(example, appBundleOptions));
     expect(bundle.minifiedBytes).toBeLessThan(unminified);
+  }, 60_000);
+
+  it('splits the minified bundle into modules that add up to its size', async () => {
+    const bundle = await buildExampleBundle(example);
+    const keys = Object.keys(bundle.modules);
+
+    expect(Object.values(bundle.modules).reduce((sum, size) => sum + size, 0)).toBe(bundle.minifiedBytes);
+    expect(keys).toContain('entry/www/src/docs/exampleComponents/BarChart/AnimatedBarTimeSeriesExample.tsx');
+    expect(keys).toContain('src/cartesian/Bar.js');
+    expect(keys.some(key => key.startsWith('node_modules/d3-scale/'))).toBe(true);
+    // Everything else maps to a file; only rollup and terser glue is left over.
+    expect(keys.filter(key => key.startsWith('local/'))).toEqual([]);
+    expect(bundle.modules[UNATTRIBUTED_MODULE_KEY] ?? 0).toBeLessThan(bundle.minifiedBytes * 0.01);
   }, 60_000);
 });
 

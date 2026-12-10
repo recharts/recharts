@@ -9,8 +9,6 @@ cd recharts
 npm install # the right Node version can be found in .nvmrc file
 ```
 
-**Note for Windows users:** `npm install` may fail because `@codecov/bundle-analyzer` is only supported on Linux/Darwin. If that happens, run `npm install --force` to continue the setup.
-
 # Linting and types
 
 You may also want to enable ESLint and Prettier configuration in your favourite IDE.
@@ -215,14 +213,36 @@ chains between them. A module can be imported and still be removed completely; t
 ## Measuring size
 
 ```sh
+npm run bundle-report
+npm run bundle-report:dev
+```
+
+The first command compares your branch with `main`, the second shows the result at http://localhost:3200.
+The report measures selected website examples the way an app would ship them: the es6 build with its
+dependencies, in production mode, tree-shaken and minified. For each example it shows the minified and gzipped
+size on both sides, and which modules grew, shrank, appeared or disappeared.
+
+It rebuilds your es6 output, checks out the commit where your branch forked from `origin/main` into a temporary
+git worktree, builds it, and measures both with your branch's measuring code. The measurement of `main` is
+cached, so later runs against the same commit skip it. `--base <ref>` compares with another commit,
+`--no-base` only measures your branch, and `--skip-build` uses your existing es6 build.
+
+To compare any two commits, branches or tags, leaving your checkout out, pass both:
+
+```sh
+npm run bundle-report -- --base v3.11.0 --head v3.11.3
+```
+
+Both are then built in temporary worktrees and named by their package.json version and short hash.
+Each side measures its own copy of the tracked examples, so an example that a commit does not have is left out.
+The tracked examples are listed in `TRACKED_EXAMPLES` in `scripts/example-bundles.ts`.
+
+```sh
 npm run example-bundles
 ```
 
-This builds selected website examples the way an app would ship them: the es6 build with its dependencies,
-in production mode, tree-shaken and minified. It prints the minified and gzipped size of each.
-To check a change, run it on `main` and on your branch, running `npm run build-es6` before each, and compare.
+This prints the sizes of the tracked examples on your checkout only, without comparing.
 Pass example paths to measure other examples, and `--out <dir>` to keep the minified files.
-The tracked examples are listed in `TRACKED_EXAMPLES` in `scripts/example-bundles.ts`.
 
 ```sh
 node scripts/treeshaking.ts Line XAxis YAxis
@@ -235,10 +255,10 @@ from the whole es6 folder down to minified and gzipped.
 ## In CI
 
 - The "Treeshaking Test" job runs `npm run test-treeshaking`.
-- The "Bundle size" job uploads to Codecov, which keeps the history and comments on pull requests:
-  - the `lib`, `es6` and `umd` folders
-  - tree-shaken groups of components
-  - the tracked examples as the `recharts/examples` bundle, one file per example
+- The "Bundle size" job runs `npm run bundle-report`. On a pull request it compares the PR with `main`
+  (the first parent of the PR's merge commit). On `main` it only measures, as there is nothing to compare with.
+  Its summary is in the job summary, and for PRs from this repository also in a PR comment that later
+  pushes update. The report is published to GitHub Pages, see [Staging environment](#staging-environment).
 - BundleWatch checks the tree-shaken groups against size limits in `.bundlewatch.config.json`.
 
 # Manual testing
@@ -387,3 +407,7 @@ Recharts publishes the website and VR test results automatically on every merge 
 - https://recharts.github.io/recharts/canary/www/ : website preview of what it will look like once published
 - https://recharts.github.io/recharts/canary/vr-gallery/preview.html : Playwright gallery, source for visual regression tests
 - https://recharts.github.io/recharts/canary/vr-tests/ : Playwright test report
+- https://recharts.github.io/recharts/canary/bundle-size/ : bundle sizes of the tracked examples
+
+Pull requests from this repository get the same under `pr-<number>/`, where the bundle size report compares
+the PR with `main`. The PR comments link to them.
