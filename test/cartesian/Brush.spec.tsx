@@ -106,6 +106,59 @@ describe('<Brush />', () => {
     });
   });
 
+  describe('with panorama children that cloneElement cannot handle', () => {
+    it('should still render the panorama when a second null child is present', () => {
+      const { container } = render(
+        <LineChart width={400} height={200} data={data}>
+          <Brush>
+            <LineChart>
+              <Line dataKey="value" isAnimationActive={false} />
+            </LineChart>
+            {null}
+          </Brush>
+        </LineChart>,
+      );
+
+      expect(container.querySelectorAll('.recharts-brush .recharts-line')).toHaveLength(1);
+    });
+
+    it('should render the panorama when the chart is wrapped in a fragment', () => {
+      const { container } = render(
+        <LineChart width={400} height={200} data={data}>
+          <Brush>
+            <>
+              <LineChart>
+                <Line dataKey="value" isAnimationActive={false} />
+              </LineChart>
+            </>
+          </Brush>
+        </LineChart>,
+      );
+
+      expect(container.querySelectorAll('.recharts-brush .recharts-line')).toHaveLength(1);
+      expect(container.querySelectorAll('.recharts-brush div')).toHaveLength(0);
+    });
+
+    it('should render a panorama chart wrapped in a custom component without an HTML div', () => {
+      const PanoramaWrapper = () => (
+        <LineChart>
+          <Line dataKey="value" isAnimationActive={false} />
+        </LineChart>
+      );
+
+      const { container } = render(
+        <LineChart width={400} height={200} data={data}>
+          <Brush>
+            <PanoramaWrapper />
+          </Brush>
+        </LineChart>,
+      );
+
+      expect(container.querySelectorAll('.recharts-brush .recharts-line')).toHaveLength(1);
+      expect(container.querySelectorAll('.recharts-brush div')).toHaveLength(0);
+    });
+  });
+
   describe('with panorama', () => {
     const renderTestCase = createSelectorTestCase(({ children }) => (
       <LineChart width={400} height={100} data={data}>
