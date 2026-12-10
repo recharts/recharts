@@ -70,7 +70,7 @@ import {
  * @since 3.8
  * @public
  */
-export interface RadarPoint {
+export interface RadarPoint<DataPointType = any> {
   x: number;
   y: number;
   cx?: number;
@@ -78,7 +78,10 @@ export interface RadarPoint {
   angle: number;
   radius?: number;
   value?: number;
-  payload?: any;
+  /**
+   * The data point that this item represents.
+   */
+  payload?: DataPointType;
   name?: string | number;
 }
 
@@ -152,7 +155,7 @@ export interface RadarProps<DataPointType = any, DataValueType = any>
    * @see matchByDataKey
    * @see matchAppend
    */
-  animationMatchBy?: AnimationMatchByProp<RadarPoint>;
+  animationMatchBy?: AnimationMatchByProp<RadarPoint<DataPointType>>;
   baseLinePoints?: RadarPoint[];
   className?: string;
   connectNulls?: boolean;

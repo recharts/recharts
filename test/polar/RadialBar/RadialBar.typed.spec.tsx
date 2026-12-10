@@ -1,7 +1,7 @@
 import React from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { rechartsTestRender } from '../../helper/createSelectorTestCase';
-import { RadialBar, RadialBarChart, RadialBarDataItem, getRelativeCoordinate } from '../../../src';
+import { RadialBar, RadialBarChart, RadialBarDataItem, getRelativeCoordinate, matchByDataKey } from '../../../src';
 
 type ExampleDataPoint = {
   value: number;
@@ -81,6 +81,39 @@ describe('RadialBar event handlers', () => {
           onTouchMove={(_data: RadialBarDataItem, _i: number, e) => getRelativeCoordinate(e)}
           onTouchEnd={(_data: RadialBarDataItem, _i: number, e) => getRelativeCoordinate(e)}
         />
+      </RadialBarChart>
+    );
+  });
+});
+
+describe('RadialBar animationMatchBy item type', () => {
+  it('should default the item payload to any', () => {
+    expectTypeOf<RadialBarDataItem['payload']>().toBeAny();
+    return (
+      <RadialBarChart>
+        <RadialBar dataKey="value" animationMatchBy={item => item.payload.anything} />
+        <RadialBar dataKey="value" animationMatchBy={(item: RadialBarDataItem) => item.payload.anything} />
+      </RadialBarChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    expectTypeOf<RadialBarDataItem<ExampleDataPoint>['payload']>().toEqualTypeOf<ExampleDataPoint | undefined>();
+    return (
+      <RadialBarChart>
+        <RadialBar<ExampleDataPoint, number>
+          dataKey="value"
+          animationMatchBy={item => {
+            expectTypeOf(item.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            return item.payload?.name ?? null;
+          }}
+        />
+        <RadialBar<ExampleDataPoint, number>
+          dataKey="value"
+          // @ts-expect-error the payload has no such property
+          animationMatchBy={item => item.payload?.nonexistent}
+        />
+        <RadialBar<ExampleDataPoint, number> dataKey="value" animationMatchBy={matchByDataKey('name')} />
       </RadialBarChart>
     );
   });
