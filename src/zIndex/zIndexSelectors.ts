@@ -27,9 +27,11 @@ export const selectZIndexPortalElement: (
       return undefined;
     }
     if (isPanorama) {
-      return entry.panoramaElement;
+      // The most recently registered host wins, matching the previous
+      // single-slot behaviour when only one surface is mounted.
+      return entry.panoramaElements[entry.panoramaElements.length - 1];
     }
-    return entry.element;
+    return entry.elements[entry.elements.length - 1];
   },
 );
 
