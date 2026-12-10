@@ -1,6 +1,5 @@
 import * as React from 'react';
 import {
-  Children,
   PureComponent,
   ReactElement,
   ReactNode,
@@ -146,8 +145,12 @@ export interface BrushProps<DataPointType = any, DataValueType = any> extends Da
    * A single chart element (e.g. an AreaChart) rendered as a small preview
    * inside the brush, showing an overview of the full dataset. If zero or
    * more than one child is passed, nothing is rendered.
+   *
+   * `false` and `null` are allowed, so that the preview can be conditional.
+   *
+   * @example <Brush>{showPreview && <AreaChart />}</Brush>
    */
-  children?: ReactElement;
+  children?: ReactElement | false | null;
   /**
    * The handler of changing the active scope of brush.
    */
@@ -560,20 +563,14 @@ function Panorama({
   width: number;
   height: number;
   data: ChartData;
-  children: ReactElement | undefined;
+  children: BrushProps['children'];
   padding: Padding;
 }) {
-  const isPanoramic = React.Children.count(children) === 1;
-  if (!isPanoramic) {
-    return null;
-  }
-  const chartElement = Children.only(children);
-
-  if (!chartElement) {
+  if (!React.isValidElement<Record<string, unknown>>(children)) {
     return null;
   }
 
-  return React.cloneElement(chartElement, {
+  return React.cloneElement(children, {
     x,
     y,
     width,
