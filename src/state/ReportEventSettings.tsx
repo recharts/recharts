@@ -3,13 +3,18 @@ import { useAppDispatch } from './hooks';
 import { setEventSettings } from './eventSettingsSlice';
 import { propsAreEqual } from '../util/propsAreEqual';
 import { EventThrottlingProps } from '../util/types';
+import { useIsPanorama } from '../context/PanoramaContext';
 
 const ReportEventSettingsImpl = (props: EventThrottlingProps) => {
   const dispatch = useAppDispatch();
+  // A panorama chart inside Brush shares the store of the main chart
+  const isPanorama = useIsPanorama();
 
   useEffect(() => {
-    dispatch(setEventSettings(props));
-  }, [dispatch, props]);
+    if (!isPanorama) {
+      dispatch(setEventSettings(props));
+    }
+  }, [dispatch, isPanorama, props]);
 
   return null;
 };
