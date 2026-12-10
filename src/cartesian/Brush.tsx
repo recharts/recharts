@@ -146,6 +146,12 @@ export interface BrushProps<DataPointType, DataValueType> extends DataConsumer<D
    * such as `{showPreview && <AreaChart />}` or `{null}` are allowed
    * alongside it.
    *
+   * The preview always shows the main chart's data in the main chart's layout,
+   * and its size comes from the Brush `height` and `padding`.
+   * The preview chart's own `data`, `width`, `height`, `margin` and `layout` props are ignored,
+   * so it cannot show a different dataset, such as a downsampled series.
+   * Use the preview chart to choose what to draw, for example a `Line` or an `Area`.
+   *
    * @example <Brush>{showPreview && <AreaChart />}</Brush>
    */
   children?: ReactNode;

@@ -18,7 +18,7 @@ import * as brushSlice from '../../src/state/brushSlice';
 import { useAppSelector } from '../../src/state/hooks';
 import { selectAxisRangeWithReverse, selectDisplayedData } from '../../src/state/selectors/axisSelectors';
 import { pageData } from '../../storybook/stories/data';
-import { useViewBox } from '../../src/context/chartLayoutContext';
+import { useChartLayout, useViewBox } from '../../src/context/chartLayoutContext';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
 import { selectChartDataWithIndexes } from '../../src/state/selectors/dataSelectors';
 import { useIsPanorama } from '../../src/context/PanoramaContext';
@@ -1020,6 +1020,39 @@ describe('<Brush />', () => {
 
       expect(rootDataSpy).toHaveBeenLastCalledWith(pageData);
       expect(panoramaDataSpy).toHaveBeenLastCalledWith(pageData);
+    });
+
+    it('should ignore the data, size, margin and layout props of the panorama chart', () => {
+      const panoramaDataSpy = vi.fn();
+      const panoramaViewBoxSpy = vi.fn();
+      const panoramaLayoutSpy = vi.fn();
+
+      const PanoramaComp = (): null => {
+        panoramaDataSpy(useAppSelector(state => selectDisplayedData(state, 'xAxis', 0, true)));
+        panoramaViewBoxSpy(useViewBox());
+        panoramaLayoutSpy(useChartLayout());
+        return null;
+      };
+
+      render(
+        <ComposedChart height={300} width={500} data={pageData} margin={{ top: 11, right: 22, left: 33, bottom: 44 }}>
+          <Brush>
+            <ComposedChart
+              data={pageData.slice(0, 2)}
+              width={50}
+              height={50}
+              margin={{ top: 5, right: 5, bottom: 5, left: 5 }}
+              layout="vertical"
+            >
+              <Customized component={<PanoramaComp />} />
+            </ComposedChart>
+          </Brush>
+        </ComposedChart>,
+      );
+
+      expect(panoramaDataSpy).toHaveBeenLastCalledWith(pageData);
+      expect(panoramaViewBoxSpy).toHaveBeenLastCalledWith({ height: 38, width: 443, x: 1, y: 1 });
+      expect(panoramaLayoutSpy).toHaveBeenLastCalledWith('horizontal');
     });
 
     it('should have its own viewBox, and its own YAxis range', () => {
