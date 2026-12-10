@@ -77,6 +77,23 @@ import {
 } from '../theme/labelTheme';
 
 /**
+ * The `payload` of a funnel trapezoid. It is not the data point itself, but a copy prepared for rendering:
+ * - the fields of the data point, with the presentation props and theme colors of the trapezoid;
+ * - `fill` is a color: a fill object in the data point is replaced by its color, or removed if it has none;
+ * - `payload` is the original data point.
+ *
+ * When the data point type is `any`, so is this.
+ *
+ * @inline
+ */
+export type FunnelTrapezoidPayload<DataPointType> = 0 extends 1 & DataPointType
+  ? DataPointType
+  : Omit<DataPointType, 'fill' | 'payload'> & {
+      fill?: string;
+      payload: DataPointType;
+    };
+
+/**
  * @since 3.4
  * @public
  */
@@ -88,9 +105,9 @@ export type FunnelTrapezoidItem<DataPointType = any> = Omit<TrapezoidProps, 'fil
     fill?: string;
     value?: number | string;
     /**
-     * The data point that this item represents.
+     * The data point that this item represents, prepared for rendering: see {@link FunnelTrapezoidPayload}.
      */
-    payload?: DataPointType;
+    payload?: FunnelTrapezoidPayload<DataPointType>;
     tooltipPosition: Coordinate;
     name: string;
     labelViewBox: TrapezoidViewBox;

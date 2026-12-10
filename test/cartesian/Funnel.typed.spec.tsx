@@ -1,7 +1,15 @@
 import React from 'react';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { rechartsTestRender } from '../helper/createSelectorTestCase';
-import { Funnel, FunnelChart, FunnelTrapezoidItem, getRelativeCoordinate, matchByDataKey } from '../../src';
+import {
+  Funnel,
+  FunnelChart,
+  FunnelTrapezoidItem,
+  getRelativeCoordinate,
+  matchByDataKey,
+  RechartsFill,
+} from '../../src';
+import { FunnelTrapezoidPayload } from '../../src/cartesian/Funnel';
 
 type ExampleDataPoint = {
   value: number;
@@ -205,13 +213,18 @@ describe('Funnel animationMatchBy item type', () => {
   });
 
   it('should carry the data point type to the item payload', () => {
-    expectTypeOf<FunnelTrapezoidItem<ExampleDataPoint>['payload']>().toEqualTypeOf<ExampleDataPoint | undefined>();
+    expectTypeOf<FunnelTrapezoidItem<ExampleDataPoint>['payload']>().toEqualTypeOf<
+      FunnelTrapezoidPayload<ExampleDataPoint> | undefined
+    >();
     return (
       <FunnelChart>
         <Funnel<ExampleDataPoint, number>
           dataKey="value"
           animationMatchBy={item => {
-            expectTypeOf(item.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            // the fields of the data point are on the payload, and the original data point is one level deeper
+            expectTypeOf(item.payload?.name).toEqualTypeOf<string | undefined>();
+            expectTypeOf(item.payload?.value).toEqualTypeOf<number | undefined>();
+            expectTypeOf(item.payload?.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
             return item.payload?.name ?? null;
           }}
         />
@@ -222,6 +235,28 @@ describe('Funnel animationMatchBy item type', () => {
         />
         <Funnel<ExampleDataPoint, number> dataKey="value" animationMatchBy={matchByDataKey('name')} />
         <Funnel data={data} dataKey="value" animationMatchBy={item => item.payload?.name ?? null} />
+      </FunnelChart>
+    );
+  });
+});
+
+describe('FunnelTrapezoidPayload', () => {
+  type DataPointWithFill = { name: string; value: number; fill?: string | RechartsFill };
+
+  it('should type fill as the color, because a fill object is replaced by its color', () => {
+    expectTypeOf<FunnelTrapezoidPayload<DataPointWithFill>['fill']>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<FunnelTrapezoidPayload<DataPointWithFill>['payload']>().toEqualTypeOf<DataPointWithFill>();
+    return (
+      <FunnelChart>
+        <Funnel<DataPointWithFill, number>
+          dataKey="value"
+          animationMatchBy={item => item.payload?.fill?.toLowerCase() ?? null}
+        />
+        <Funnel<DataPointWithFill, number>
+          dataKey="value"
+          // @ts-expect-error fill is a color string, not a fill object
+          animationMatchBy={item => item.payload?.fill?.color ?? null}
+        />
       </FunnelChart>
     );
   });
