@@ -80,14 +80,17 @@ import {
  * @since 3.4
  * @public
  */
-export type FunnelTrapezoidItem = Omit<TrapezoidProps, 'fill'> &
+export type FunnelTrapezoidItem<DataPointType = any> = Omit<TrapezoidProps, 'fill'> &
   TrapezoidViewBox & {
     /**
      * The color of the entry. A fill object in the props paints the entry with its definition.
      */
     fill?: string;
     value?: number | string;
-    payload?: any;
+    /**
+     * The data point that this item represents.
+     */
+    payload?: DataPointType;
     tooltipPosition: Coordinate;
     name: string;
     labelViewBox: TrapezoidViewBox;
@@ -188,7 +191,7 @@ export interface FunnelProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationMatchBy?: AnimationMatchByProp<FunnelTrapezoidItem>;
+  animationMatchBy?: AnimationMatchByProp<FunnelTrapezoidItem<DataPointType>>;
   className?: string;
   /**
    * Hides the whole graphical element when true.

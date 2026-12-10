@@ -263,7 +263,7 @@ export interface AreaProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationMatchBy?: AnimationMatchByProp<AreaPointItem>;
+  animationMatchBy?: AnimationMatchByProp<AreaPointItem<DataPointType>>;
   /**
    * Configures the starting value used to build the internal baseline for non-ranged, non-stacked areas.
    *

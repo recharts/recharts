@@ -1,7 +1,7 @@
 import React from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { rechartsTestRender } from '../helper/createSelectorTestCase';
-import { CurveProps, Line, LineChart, getRelativeCoordinate } from '../../src';
+import { CurveProps, Line, LineChart, getRelativeCoordinate, LinePointItem, matchByDataKey } from '../../src';
 
 type ExampleDataPoint = {
   x: number;
@@ -187,6 +187,40 @@ describe('Line event handlers', () => {
             getRelativeCoordinate(e);
           }}
         />
+      </LineChart>
+    );
+  });
+});
+
+describe('Line animationMatchBy item type', () => {
+  it('should default the item payload to any', () => {
+    expectTypeOf<LinePointItem['payload']>().toBeAny();
+    return (
+      <LineChart>
+        <Line dataKey="value" animationMatchBy={item => item.payload.anything} />
+        <Line dataKey="value" animationMatchBy={(item: LinePointItem) => item.payload.anything} />
+      </LineChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    expectTypeOf<LinePointItem<ExampleDataPoint>['payload']>().toEqualTypeOf<ExampleDataPoint | undefined>();
+    return (
+      <LineChart>
+        <Line<ExampleDataPoint, number>
+          dataKey="value"
+          animationMatchBy={item => {
+            expectTypeOf(item.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            return item.payload?.name ?? null;
+          }}
+        />
+        <Line<ExampleDataPoint, number>
+          dataKey="value"
+          // @ts-expect-error the payload has no such property
+          animationMatchBy={item => item.payload?.nonexistent}
+        />
+        <Line<ExampleDataPoint, number> dataKey="value" animationMatchBy={matchByDataKey('name')} />
+        <Line data={data} dataKey="value" animationMatchBy={item => item.payload?.name ?? null} />
       </LineChart>
     );
   });

@@ -1,7 +1,7 @@
 import React from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { rechartsTestRender } from '../helper/createSelectorTestCase';
-import { Funnel, FunnelChart, FunnelTrapezoidItem, getRelativeCoordinate } from '../../src';
+import { Funnel, FunnelChart, FunnelTrapezoidItem, getRelativeCoordinate, matchByDataKey } from '../../src';
 
 type ExampleDataPoint = {
   value: number;
@@ -188,6 +188,40 @@ describe('Funnel event handlers', () => {
             getRelativeCoordinate(e);
           }}
         />
+      </FunnelChart>
+    );
+  });
+});
+
+describe('Funnel animationMatchBy item type', () => {
+  it('should default the item payload to any', () => {
+    expectTypeOf<FunnelTrapezoidItem['payload']>().toBeAny();
+    return (
+      <FunnelChart>
+        <Funnel dataKey="value" animationMatchBy={item => item.payload.anything} />
+        <Funnel dataKey="value" animationMatchBy={(item: FunnelTrapezoidItem) => item.payload.anything} />
+      </FunnelChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    expectTypeOf<FunnelTrapezoidItem<ExampleDataPoint>['payload']>().toEqualTypeOf<ExampleDataPoint | undefined>();
+    return (
+      <FunnelChart>
+        <Funnel<ExampleDataPoint, number>
+          dataKey="value"
+          animationMatchBy={item => {
+            expectTypeOf(item.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            return item.payload?.name ?? null;
+          }}
+        />
+        <Funnel<ExampleDataPoint, number>
+          dataKey="value"
+          // @ts-expect-error the payload has no such property
+          animationMatchBy={item => item.payload?.nonexistent}
+        />
+        <Funnel<ExampleDataPoint, number> dataKey="value" animationMatchBy={matchByDataKey('name')} />
+        <Funnel data={data} dataKey="value" animationMatchBy={item => item.payload?.name ?? null} />
       </FunnelChart>
     );
   });
