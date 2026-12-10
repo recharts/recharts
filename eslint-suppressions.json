@@ -81,7 +81,7 @@
       "count": 2
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 7
+      "count": 5
     },
     "react-perf/jsx-no-new-function-as-prop": {
       "count": 5

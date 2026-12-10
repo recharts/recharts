@@ -15,6 +15,7 @@ import { Props as BarProps } from '../cartesian/Bar';
 import { Props as LineProps } from '../cartesian/Line';
 import { Props as ScatterProps } from '../cartesian/Scatter';
 import { Props as FunnelProps } from '../cartesian/Funnel';
+import { Props as BrushProps } from '../cartesian/Brush';
 import { CartesianChartProps } from './types';
 import { TooltipProps } from '../component/Tooltip';
 import { NameType, ValueType } from '../component/DefaultTooltipContent';
@@ -47,7 +48,9 @@ export type TypedHorizontalChartContext<TData, TCategorical, TNumerical, TCompon
                   ? React.ComponentType<ScatterProps<TData, TNumerical>>
                   : K extends 'Tooltip'
                     ? React.ComponentType<TooltipProps<Extract<TNumerical, ValueType>, Extract<keyof TData, NameType>>>
-                    : TComponents[K];
+                    : K extends 'Brush'
+                      ? React.ComponentType<BrushProps<TData, TCategorical>>
+                      : TComponents[K];
   },
   'Funnel' | 'FunnelChart'
 >;
@@ -82,7 +85,9 @@ export type TypedVerticalChartContext<TData, TCategorical, TNumerical, TComponen
                   ? React.ComponentType<FunnelProps<TData, TNumerical>>
                   : K extends 'Tooltip'
                     ? React.ComponentType<TooltipProps<Extract<TNumerical, ValueType>, Extract<keyof TData, NameType>>>
-                    : TComponents[K];
+                    : K extends 'Brush'
+                      ? React.ComponentType<BrushProps<TData, TCategorical>>
+                      : TComponents[K];
 };
 
 const createCartesianCharts = <TData,>(layout: 'horizontal' | 'vertical') => ({
