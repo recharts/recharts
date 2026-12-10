@@ -142,15 +142,16 @@ export interface BrushProps<DataPointType = any, DataValueType = any> extends Da
    */
   tickFormatter?: BrushTickFormatter;
   /**
-   * A single chart element (e.g. an AreaChart) rendered as a small preview
-   * inside the brush, showing an overview of the full dataset. If zero or
-   * more than one child is passed, nothing is rendered.
-   *
-   * `false` and `null` are allowed, so that the preview can be conditional.
+   * A chart element (e.g. an AreaChart) rendered as a small preview
+   * inside the brush, showing an overview of the full dataset.
+   * The chart is rendered as-is inside the panorama context, so it may be
+   * wrapped in a custom component or a fragment, and conditional children
+   * such as `{showPreview && <AreaChart />}` or `{null}` are allowed
+   * alongside it.
    *
    * @example <Brush>{showPreview && <AreaChart />}</Brush>
    */
-  children?: ReactElement | false | null;
+  children?: ReactNode;
   /**
    * The handler of changing the active scope of brush.
    */
@@ -547,38 +548,6 @@ function Slide({
       height={height}
     />
   );
-}
-
-function Panorama({
-  x,
-  y,
-  width,
-  height,
-  data,
-  children,
-  padding,
-}: {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  data: ChartData;
-  children: BrushProps['children'];
-  padding: Padding;
-}) {
-  if (!React.isValidElement<Record<string, unknown>>(children)) {
-    return null;
-  }
-
-  return React.cloneElement(children, {
-    x,
-    y,
-    width,
-    height,
-    margin: padding,
-    compact: true,
-    data,
-  });
 }
 
 interface State {
@@ -1018,7 +987,6 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
       travellerWidth,
       tickFormatter,
       dataKey,
-      padding,
     } = this.props;
     const { startX, endX, isTextActive, isSlideMoving, isTravellerMoving, isTravellerFocused } = this.state;
 
@@ -1050,11 +1018,7 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
       >
         {fillDefinition != null && <defs>{fillDefinition}</defs>}
         <Background x={x} y={calculatedY} width={width} height={height} fill={fill} stroke={stroke} />
-        <PanoramaContextProvider>
-          <Panorama x={x} y={calculatedY} width={width} height={height} data={data} padding={padding}>
-            {children}
-          </Panorama>
-        </PanoramaContextProvider>
+        <PanoramaContextProvider>{children}</PanoramaContextProvider>
         <Slide
           y={calculatedY}
           height={height}
