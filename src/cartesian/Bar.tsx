@@ -145,7 +145,7 @@ type BarRectangleType = {
  * @since 3.6
  * @public
  */
-export interface BarRectangleItem extends Omit<RectangleProps, 'fill'> {
+export interface BarRectangleItem<DataPointType = any> extends Omit<RectangleProps, 'fill'> {
   /**
    * The color of the entry. A fill object in the props paints the entry with its definition.
    */
@@ -154,7 +154,10 @@ export interface BarRectangleItem extends Omit<RectangleProps, 'fill'> {
   /** the coordinate of background rectangle */
   background?: BarRectangleType;
   tooltipPosition: Coordinate;
-  readonly payload?: any;
+  /**
+   * The data point that this bar represents.
+   */
+  readonly payload?: DataPointType;
   parentViewBox: CartesianViewBoxRequired;
   // These are inherited from RectangleProps, but we need to redefine them here and make non-nullable
   x: number;
@@ -176,7 +179,7 @@ export interface BarRectangleItem extends Omit<RectangleProps, 'fill'> {
  * @since 3.7
  * @public
  */
-export type BarShapeProps = BarRectangleItem &
+export type BarShapeProps<DataPointType = any> = BarRectangleItem<DataPointType> &
   ShapeAnimationProps & {
     isActive: boolean;
     index: number;
@@ -296,7 +299,7 @@ export interface BarProps<DataPointType, ValueAxisType>
    *
    * @see {@link https://recharts.github.io/en-US/examples/CustomShapeBarChart/ Custom shape bar chart example}
    */
-  shape?: ActiveShape<BarShapeProps, SVGPathElement>;
+  shape?: ActiveShape<BarShapeProps<DataPointType>, SVGPathElement>;
 
   /**
    * The active bar is shown when a user enters a bar chart and this chart has tooltip. Options:
@@ -313,7 +316,7 @@ export interface BarProps<DataPointType, ValueAxisType>
    * @example <Bar activeBar={{ fill: 'red' }} />
    * @example <Bar activeBar={CustomActiveBarFn} />
    */
-  activeBar?: ActiveShape<BarShapeProps, SVGPathElement>;
+  activeBar?: ActiveShape<BarShapeProps<DataPointType>, SVGPathElement>;
   /**
    * Renders a background for each bar. Options:
    *  - `false`: no background;
@@ -326,7 +329,7 @@ export interface BarProps<DataPointType, ValueAxisType>
    *
    * @see {@link https://recharts.github.io/en-US/examples/BarChartHasBackground/ BarChart with background example}
    */
-  background?: ActiveShape<BarShapeProps, SVGPathElement> & ZIndexable;
+  background?: ActiveShape<BarShapeProps<DataPointType>, SVGPathElement> & ZIndexable;
   /**
    * The radius of corners.
    *
@@ -434,8 +437,8 @@ export interface BarProps<DataPointType, ValueAxisType>
   zIndex?: number;
 }
 
-type BarMouseEvent = (
-  data: BarRectangleItem,
+type BarMouseEvent<DataPointType> = (
+  data: BarRectangleItem<DataPointType>,
   index: number,
   event: React.MouseEvent<SVGPathElement, MouseEvent>,
 ) => void;
@@ -446,41 +449,41 @@ type BarMouseEvent = (
  *
  * @internal
  */
-export interface BarEvents {
+export interface BarEvents<DataPointType = any> {
   /**
    * The customized event handler of click on the bars in this group
    *
    * @see {@link https://recharts.github.io/en-US/examples/BarChartWithCustomizedEvent/ Chart with customized event example}
    */
-  onClick: BarMouseEvent;
+  onClick: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mouseenter on the bars in this group
    */
-  onMouseEnter: BarMouseEvent;
+  onMouseEnter: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mouseleave on the bars in this group
    */
-  onMouseLeave: BarMouseEvent;
+  onMouseLeave: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mousemove on the bars in this group
    */
-  onMouseMove: BarMouseEvent;
+  onMouseMove: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mousedown on the bars in this group
    */
-  onMouseDown: BarMouseEvent;
+  onMouseDown: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mouseup on the bars in this group
    */
-  onMouseUp: BarMouseEvent;
+  onMouseUp: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mouseover on the bars in this group
    */
-  onMouseOver: BarMouseEvent;
+  onMouseOver: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mouseout on the bars in this group
    */
-  onMouseOut: BarMouseEvent;
+  onMouseOut: BarMouseEvent<DataPointType>;
 }
 
 type InternalBarProps = {
@@ -554,24 +557,24 @@ type InternalBarProps = {
   paintFill?: string;
 };
 
-type BarSvgProps = Omit<
-  PresentationAttributesAdaptChildEvent<BarRectangleItem, SVGPathElement>,
+type BarSvgProps<DataPointType> = Omit<
+  PresentationAttributesAdaptChildEvent<BarRectangleItem<DataPointType>, SVGPathElement>,
   'radius' | 'name' | 'ref'
 >;
 
 /**
  * @public
  */
-export type Props<DataPointType = any, ValueAxisType = any> = Partial<BarEvents> &
+export type Props<DataPointType = any, ValueAxisType = any> = Partial<BarEvents<DataPointType>> &
   BarProps<DataPointType, ValueAxisType> &
-  Omit<BarSvgProps, keyof BarEvents | 'fill'>;
+  Omit<BarSvgProps<DataPointType>, keyof BarEvents | 'fill'>;
 
 /**
  * Props with `fill` resolved to the base color string. Theme and color logic work with these.
  */
 type StringFillProps = Omit<Props, 'fill'> & { fill?: string };
 
-type InternalProps = BarSvgProps & InternalBarProps;
+type InternalProps = BarSvgProps<BarRectangleItem['payload']> & InternalBarProps;
 
 const computeLegendPayloadFromBarData = (
   props: StringFillProps,
@@ -634,7 +637,7 @@ const SetBarTooltipEntrySettings = React.memo(
 type BarBackgroundProps = {
   background?: ActiveShape<BarShapeProps, SVGPathElement>;
   data: ReadonlyArray<BarRectangleItem> | undefined;
-  dataKey: DataKey<any> | undefined;
+  dataKey: Props['dataKey'];
   allOtherBarProps: InternalProps;
 };
 
@@ -769,7 +772,7 @@ function BarRectangleWithActiveState(
     themedActiveStyles: ColorStyles2D | undefined;
     entry: BarRectangleItem;
     index: number;
-    dataKey: DataKey<any> | undefined;
+    dataKey: Props['dataKey'];
   },
 ) {
   const { shape, activeBar, baseProps, entryStyleOverrides, themedActiveStyles, entry, index, dataKey } = props;
@@ -892,7 +895,7 @@ function BarRectangleNeverActive(
     entryStyleOverrides: UnthemedColors | undefined;
     entry: BarRectangleItem;
     index: number;
-    dataKey: DataKey<any> | undefined;
+    dataKey: Props['dataKey'];
   },
 ) {
   const { shape, baseProps, entryStyleOverrides, entry, index, dataKey } = props;

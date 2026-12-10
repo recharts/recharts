@@ -170,6 +170,34 @@ describe('Chart Helpers', () => {
       expect(invalidTypeChart).toBeDefined();
     });
 
+    it('should type the Bar payload in event handlers and shapes with TData', () => {
+      const Typed = createHorizontalChart<ExampleDataPoint, string, number>()({
+        Bar,
+      });
+
+      const validChart = (
+        <Typed.BarChart data={data} width={400} height={400}>
+          <Typed.Bar
+            dataKey="value"
+            onClick={entry => entry.payload?.name.toUpperCase()}
+            shape={props => <rect name={props.payload?.name} />}
+          />
+        </Typed.BarChart>
+      );
+      expect(validChart).toBeDefined();
+
+      const invalidChart = (
+        <Typed.BarChart data={data} width={400} height={400}>
+          <Typed.Bar
+            dataKey="value"
+            // @ts-expect-error the payload has no such property
+            onClick={entry => entry.payload?.nonexistent}
+          />
+        </Typed.BarChart>
+      );
+      expect(invalidChart).toBeDefined();
+    });
+
     it('should type Tooltip formatter with TNumerical value and TData key name', () => {
       const Typed = createHorizontalChart<ExampleDataPoint, string, number>()({
         Area,
