@@ -912,11 +912,14 @@ jobs:
           WEBSITE_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/www/"
           REPORT_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/vr-tests/"
           GALLERY_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/vr-gallery/preview.html"
-          # Deploy bundle report publishes this, and posts the size summary in a comment of its own. Link it only if
-          # gh-pages, which the Deploy step has just brought up to date, has the report of this PR's current head: the
-          # report may have failed or not run, leaving none or one of an earlier push.
+          # Deploy bundle report publishes this, and posts the size summary in a comment of its own. Link it only if the
+          # latest gh-pages has the report of this PR's current head: the report may have failed or not run, leaving none
+          # or one of an earlier push, or it may have been published since the Deploy step pushed.
           BUNDLE_SIZE_LINE=""
-          BUNDLE_REPORT_SHA="$(jq -r '.head.sha // empty' "gh-pages/pr-$PR_NUMBER/bundle-size/report.json" 2>/dev/null || true)"
+          BUNDLE_REPORT_SHA=""
+          if git -C gh-pages fetch -q --depth=1 origin gh-pages; then
+            BUNDLE_REPORT_SHA="$(git -C gh-pages show "FETCH_HEAD:pr-$PR_NUMBER/bundle-size/report.json" 2>/dev/null | jq -r '.head.sha // empty' 2>/dev/null || true)"
+          fi
           if [ -n "$BUNDLE_REPORT_SHA" ] && [ "$BUNDLE_REPORT_SHA" = "${{ github.event.pull_request.head.sha }}" ]; then
             BUNDLE_SIZE_LINE="- **Bundle Size:** https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/bundle-size/"
           fi
