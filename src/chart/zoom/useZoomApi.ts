@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isEqual } from 'es-toolkit';
 import { useAppDispatch, useAppStateReader } from '../../state/hooks';
 import { RechartsRootState } from '../../state/store';
@@ -23,7 +23,7 @@ import { selectAxisRangeWithReverse } from '../../state/selectors/axisSelectors'
 import { selectIsTooltipActive, selectActiveTooltipCoordinate } from '../../state/selectors/tooltipSelectors';
 import { selectAllXAxes, selectAllYAxes } from '../../state/selectors/selectAllAxes';
 import { mouseMoveAction } from '../../state/mouseEventsMiddleware';
-import { TooltipPortalContext } from '../../context/tooltipPortalContext';
+import { useChartElementHost } from '../../context/chartElementContext';
 import { useId } from '../../util/useId';
 import { useIsPanorama } from '../../context/PanoramaContext';
 import { AxisViewport, changedZoomViewport, FULL_VIEWPORT, viewportsEqual } from '../../util/zoom/viewport';
@@ -62,6 +62,181 @@ function axisDimension(target: EventTarget | null | undefined): ZoomDimension | 
   return null;
 }
 
+function createZoomGestureApi(
+  element: HTMLElement,
+  readState: () => RechartsRootState | undefined,
+  dispatch: ReturnType<typeof useAppDispatch>,
+  setSelection: (rect: SelectionRect | null) => void,
+  getMaxZoom: () => number,
+): ZoomGestureApi {
+  const offset = () => {
+    const state = readState();
+    return state == null ? undefined : selectChartOffsetInternal(state);
+  };
+  /*
+   * The zoom state stores what it is given: clamp here, and skip a change that would only replace
+   * the viewport with an equal one, so it neither renders the chart again nor reports a change.
+   */
+  const moveViewport = (state: RechartsRootState, dimension: ZoomDimension, viewport: AxisViewport): boolean => {
+    const next = clampViewport(viewport);
+    if (viewportsEqual(state.zoom.viewport[dimension], next)) {
+      return false;
+    }
+    dispatch(setAxisViewport({ dimension, viewport: next }));
+    return true;
+  };
+
+  return {
+    element,
+    getOffset: offset,
+    plotFractions: (clientX, clientY) => {
+      const state = readState();
+      const o = offset();
+      if (state == null || o == null) {
+        return null;
+      }
+      const rect = element.getBoundingClientRect();
+      const fx = (clientX - rect.left - o.left) / o.width;
+      const fy = (clientY - rect.top - o.top) / o.height;
+      return {
+        x: clampRatio(isDimensionFlipped(state, 'x') ? 1 - fx : fx),
+        y: clampRatio(isDimensionFlipped(state, 'y') ? 1 - fy : fy),
+      };
+    },
+    plotPixels: (clientX, clientY) => {
+      const o = offset();
+      if (o == null) {
+        return null;
+      }
+      const rect = element.getBoundingClientRect();
+      return {
+        x: Math.min(Math.max(clientX - rect.left, o.left), o.left + o.width),
+        y: Math.min(Math.max(clientY - rect.top, o.top), o.top + o.height),
+      };
+    },
+    pointerRegion: (clientX, clientY, target) => {
+      const state = readState();
+      const axis = axisDimension(target);
+      if (state != null && axis != null && hasAxis(state, axis)) {
+        return axis === 'x' ? 'xAxis' : 'yAxis';
+      }
+      const o = offset();
+      if (o == null) {
+        return 'outside';
+      }
+      const rect = element.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      const plotRight = o.left + o.width;
+      const plotBottom = o.top + o.height;
+      if (px >= o.left && px <= plotRight && py >= o.top && py <= plotBottom) {
+        return 'plot';
+      }
+      if (state == null) {
+        return 'outside';
+      }
+      /*
+       * The axis tick labels are rendered in their own z-index layer, outside the axis group, and
+       * most of an axis band is empty SVG, so the event target cannot tell which axis the pointer
+       * is over. Measure the bands from the axis sizes instead: they are the strips the axes
+       * occupy around the plot. Margins around them stay outside, so the page still scrolls
+       * there.
+       */
+      const topBand = selectTopAxesOffset(state);
+      const bottomBand = selectBottomAxesOffset(state);
+      const leftBand = selectLeftAxesOffset(state);
+      const rightBand = selectRightAxesOffset(state);
+      const inBand = (x0: number, x1: number, y0: number, y1: number): boolean =>
+        px >= x0 && px <= x1 && py >= y0 && py <= y1;
+      // The x axis bands span the plot plus the y axis corners, and the other way round.
+      const bandLeft = o.left - leftBand;
+      const bandRight = plotRight + rightBand;
+      const bandTop = o.top - topBand;
+      const bandBottom = plotBottom + bottomBand;
+      if (inBand(bandLeft, bandRight, bandTop, o.top) || inBand(bandLeft, bandRight, plotBottom, bandBottom)) {
+        return 'xAxis';
+      }
+      if (inBand(bandLeft, o.left, bandTop, bandBottom) || inBand(plotRight, bandRight, bandTop, bandBottom)) {
+        return 'yAxis';
+      }
+      return 'outside';
+    },
+    zoomBy: (dimension, factor, plotFocus) => {
+      const state = readState();
+      if (state == null) {
+        return false;
+      }
+      return moveViewport(
+        state,
+        dimension,
+        zoomDimension(state.zoom.viewport[dimension], factor, plotFocus, getMaxZoom()),
+      );
+    },
+    panBy: (dimension, delta) => {
+      const state = readState();
+      if (state == null) {
+        return false;
+      }
+      // Screen right / down is positive; on a flipped axis that is toward the domain start.
+      const sign = isDimensionFlipped(state, dimension) ? -1 : 1;
+      return moveViewport(state, dimension, panDimension(state.zoom.viewport[dimension], sign * delta));
+    },
+    selectionToViewport: (dimension, from, to) => {
+      const state = readState();
+      return state == null ? null : selectDimension(state.zoom.viewport[dimension], from, to, getMaxZoom());
+    },
+    setAxisViewport: (dimension, viewport) => {
+      const state = readState();
+      if (state != null) {
+        moveViewport(state, dimension, viewport);
+      }
+    },
+    reset: axis => {
+      const state = readState();
+      if (state == null) {
+        return;
+      }
+      const current = state.zoom.viewport;
+      const changed = changedZoomViewport(current, {
+        x: axisIncludes(axis, 'x') ? FULL_VIEWPORT : current.x,
+        y: axisIncludes(axis, 'y') ? FULL_VIEWPORT : current.y,
+      });
+      if (changed != null) {
+        dispatch(setZoom(changed));
+      }
+    },
+    refreshPointer: (clientX, clientY) => {
+      if (clientX != null && clientY != null) {
+        dispatch(mouseMoveAction({ clientX, clientY, currentTarget: element }));
+        return;
+      }
+      // A pan without a pointer event would freeze the cursor: re-dispatch a move at the active
+      // tooltip coordinate, which follows its data point as the chart pans. Only an active tooltip:
+      // the coordinate outlives the tooltip, and a move there would show it again.
+      const state = readState();
+      if (state == null || !selectIsTooltipActive(state)) {
+        return;
+      }
+      const coordinate = selectActiveTooltipCoordinate(state);
+      if (coordinate == null) {
+        return;
+      }
+      // Apply the CSS scale of the chart, as getRelativeCoordinate divides it out of client coordinates.
+      const rect = element.getBoundingClientRect();
+      const scaleX = element.offsetWidth > 0 ? rect.width / element.offsetWidth : 1;
+      const scaleY = element.offsetHeight > 0 ? rect.height / element.offsetHeight : 1;
+      dispatch(
+        mouseMoveAction({
+          clientX: rect.left + coordinate.x * scaleX,
+          clientY: rect.top + coordinate.y * scaleY,
+          currentTarget: element,
+        }),
+      );
+    },
+    setSelection,
+  };
+}
+
 /**
  * Builds the {@link ZoomGestureApi} that every gesture talks to, or `null` until the chart wrapper
  * element is available.
@@ -76,181 +251,24 @@ export function useZoomApi(
   setSelection: (rect: SelectionRect | null) => void,
   getMaxZoom: () => number,
 ): ZoomGestureApi | null {
-  const element = useContext(TooltipPortalContext);
+  const host = useChartElementHost();
+  const [element, setElement] = useState<HTMLDivElement | null>(() => host?.getElement() ?? null);
   const readState = useAppStateReader();
   const dispatch = useAppDispatch();
 
-  return useMemo<ZoomGestureApi | null>(() => {
-    if (element == null) {
-      return null;
+  useEffect(() => {
+    if (host == null) {
+      setElement(null);
+      return undefined;
     }
-    const offset = () => {
-      const state = readState();
-      return state == null ? undefined : selectChartOffsetInternal(state);
-    };
-    /*
-     * The zoom state stores what it is given: clamp here, and skip a change that would only replace
-     * the viewport with an equal one, so it neither renders the chart again nor reports a change.
-     */
-    const moveViewport = (state: RechartsRootState, dimension: ZoomDimension, viewport: AxisViewport): boolean => {
-      const next = clampViewport(viewport);
-      if (viewportsEqual(state.zoom.viewport[dimension], next)) {
-        return false;
-      }
-      dispatch(setAxisViewport({ dimension, viewport: next }));
-      return true;
-    };
+    setElement(host.getElement());
+    return host.subscribe(setElement);
+  }, [host]);
 
-    return {
-      element,
-      getOffset: offset,
-      plotFractions: (clientX, clientY) => {
-        const state = readState();
-        const o = offset();
-        if (state == null || o == null) {
-          return null;
-        }
-        const rect = element.getBoundingClientRect();
-        const fx = (clientX - rect.left - o.left) / o.width;
-        const fy = (clientY - rect.top - o.top) / o.height;
-        return {
-          x: clampRatio(isDimensionFlipped(state, 'x') ? 1 - fx : fx),
-          y: clampRatio(isDimensionFlipped(state, 'y') ? 1 - fy : fy),
-        };
-      },
-      plotPixels: (clientX, clientY) => {
-        const o = offset();
-        if (o == null) {
-          return null;
-        }
-        const rect = element.getBoundingClientRect();
-        return {
-          x: Math.min(Math.max(clientX - rect.left, o.left), o.left + o.width),
-          y: Math.min(Math.max(clientY - rect.top, o.top), o.top + o.height),
-        };
-      },
-      pointerRegion: (clientX, clientY, target) => {
-        const state = readState();
-        const axis = axisDimension(target);
-        if (state != null && axis != null && hasAxis(state, axis)) {
-          return axis === 'x' ? 'xAxis' : 'yAxis';
-        }
-        const o = offset();
-        if (o == null) {
-          return 'outside';
-        }
-        const rect = element.getBoundingClientRect();
-        const px = clientX - rect.left;
-        const py = clientY - rect.top;
-        const plotRight = o.left + o.width;
-        const plotBottom = o.top + o.height;
-        if (px >= o.left && px <= plotRight && py >= o.top && py <= plotBottom) {
-          return 'plot';
-        }
-        if (state == null) {
-          return 'outside';
-        }
-        /*
-         * The axis tick labels are rendered in their own z-index layer, outside the axis group, and
-         * most of an axis band is empty SVG, so the event target cannot tell which axis the pointer
-         * is over. Measure the bands from the axis sizes instead: they are the strips the axes
-         * occupy around the plot. Margins around them stay outside, so the page still scrolls
-         * there.
-         */
-        const topBand = selectTopAxesOffset(state);
-        const bottomBand = selectBottomAxesOffset(state);
-        const leftBand = selectLeftAxesOffset(state);
-        const rightBand = selectRightAxesOffset(state);
-        const inBand = (x0: number, x1: number, y0: number, y1: number): boolean =>
-          px >= x0 && px <= x1 && py >= y0 && py <= y1;
-        // The x axis bands span the plot plus the y axis corners, and the other way round.
-        const bandLeft = o.left - leftBand;
-        const bandRight = plotRight + rightBand;
-        const bandTop = o.top - topBand;
-        const bandBottom = plotBottom + bottomBand;
-        if (inBand(bandLeft, bandRight, bandTop, o.top) || inBand(bandLeft, bandRight, plotBottom, bandBottom)) {
-          return 'xAxis';
-        }
-        if (inBand(bandLeft, o.left, bandTop, bandBottom) || inBand(plotRight, bandRight, bandTop, bandBottom)) {
-          return 'yAxis';
-        }
-        return 'outside';
-      },
-      zoomBy: (dimension, factor, plotFocus) => {
-        const state = readState();
-        if (state == null) {
-          return false;
-        }
-        return moveViewport(
-          state,
-          dimension,
-          zoomDimension(state.zoom.viewport[dimension], factor, plotFocus, getMaxZoom()),
-        );
-      },
-      panBy: (dimension, delta) => {
-        const state = readState();
-        if (state == null) {
-          return false;
-        }
-        // Screen right / down is positive; on a flipped axis that is toward the domain start.
-        const sign = isDimensionFlipped(state, dimension) ? -1 : 1;
-        return moveViewport(state, dimension, panDimension(state.zoom.viewport[dimension], sign * delta));
-      },
-      selectionToViewport: (dimension, from, to) => {
-        const state = readState();
-        return state == null ? null : selectDimension(state.zoom.viewport[dimension], from, to, getMaxZoom());
-      },
-      setAxisViewport: (dimension, viewport) => {
-        const state = readState();
-        if (state != null) {
-          moveViewport(state, dimension, viewport);
-        }
-      },
-      reset: axis => {
-        const state = readState();
-        if (state == null) {
-          return;
-        }
-        const current = state.zoom.viewport;
-        const changed = changedZoomViewport(current, {
-          x: axisIncludes(axis, 'x') ? FULL_VIEWPORT : current.x,
-          y: axisIncludes(axis, 'y') ? FULL_VIEWPORT : current.y,
-        });
-        if (changed != null) {
-          dispatch(setZoom(changed));
-        }
-      },
-      refreshPointer: (clientX, clientY) => {
-        if (clientX != null && clientY != null) {
-          dispatch(mouseMoveAction({ clientX, clientY, currentTarget: element }));
-          return;
-        }
-        // A pan without a pointer event would freeze the cursor: re-dispatch a move at the active
-        // tooltip coordinate, which follows its data point as the chart pans. Only an active tooltip:
-        // the coordinate outlives the tooltip, and a move there would show it again.
-        const state = readState();
-        if (state == null || !selectIsTooltipActive(state)) {
-          return;
-        }
-        const coordinate = selectActiveTooltipCoordinate(state);
-        if (coordinate == null) {
-          return;
-        }
-        // Apply the CSS scale of the chart, as getRelativeCoordinate divides it out of client coordinates.
-        const rect = element.getBoundingClientRect();
-        const scaleX = element.offsetWidth > 0 ? rect.width / element.offsetWidth : 1;
-        const scaleY = element.offsetHeight > 0 ? rect.height / element.offsetHeight : 1;
-        dispatch(
-          mouseMoveAction({
-            clientX: rect.left + coordinate.x * scaleX,
-            clientY: rect.top + coordinate.y * scaleY,
-            currentTarget: element,
-          }),
-        );
-      },
-      setSelection,
-    };
-  }, [element, readState, dispatch, setSelection, getMaxZoom]);
+  return useMemo<ZoomGestureApi | null>(
+    () => (element == null ? null : createZoomGestureApi(element, readState, dispatch, setSelection, getMaxZoom)),
+    [element, readState, dispatch, setSelection, getMaxZoom],
+  );
 }
 
 /**
@@ -268,15 +286,31 @@ export function useZoomGesture<Config extends { maxZoom: number }>(
   const configRef = useRef(config);
   configRef.current = config;
   const getMaxZoom = useCallback(() => configRef.current.maxZoom, []);
-  const api = useZoomApi(setSelection, getMaxZoom);
+  const host = useChartElementHost();
+  const readState = useAppStateReader();
+  const dispatch = useAppDispatch();
   const isPanorama = useIsPanorama();
 
   useEffect(() => {
-    if (api == null || isPanorama) {
+    if (host == null || isPanorama) {
       return undefined;
     }
-    return installer(api, () => configRef.current);
-  }, [api, installer, isPanorama]);
+    let cleanup: (() => void) | undefined;
+    const attach = (element: HTMLDivElement | null) => {
+      cleanup?.();
+      cleanup = undefined;
+      if (element != null) {
+        const api = createZoomGestureApi(element, readState, dispatch, setSelection, getMaxZoom);
+        cleanup = installer(api, () => configRef.current);
+      }
+    };
+    attach(host.getElement());
+    const unsubscribe = host.subscribe(attach);
+    return () => {
+      unsubscribe();
+      cleanup?.();
+    };
+  }, [host, installer, isPanorama, readState, dispatch, getMaxZoom]);
 
   return selection;
 }

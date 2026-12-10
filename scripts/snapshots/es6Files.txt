@@ -104,6 +104,7 @@
   "es6/context/accessibilityContext.js",
   "es6/context/brushUpdateContext.js",
   "es6/context/chartDataContext.js",
+  "es6/context/chartElementContext.js",
   "es6/context/chartLayoutContext.js",
   "es6/context/legendPayloadContext.js",
   "es6/context/legendPortalContext.js",
