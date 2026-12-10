@@ -22,6 +22,7 @@ import { useViewBox } from '../../src/context/chartLayoutContext';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
 import { selectChartDataWithIndexes } from '../../src/state/selectors/dataSelectors';
 import { useIsPanorama } from '../../src/context/PanoramaContext';
+import { RechartsRootState } from '../../src/state/store';
 import { expectBrush } from '../helper/expectBrush';
 import { expectYAxisTicks } from '../helper/expectAxisTicks';
 import { expectLastCalledWith } from '../helper/expectLastCalledWith';
@@ -859,6 +860,77 @@ describe('<Brush />', () => {
   });
 
   describe('panorama and state integration', () => {
+    describe('props of the main chart', () => {
+      const settingsOfMainChart = [
+        { name: 'barGap', selector: (state: RechartsRootState) => state.rootProps.barGap, expected: 17 },
+        {
+          name: 'stackOffset',
+          selector: (state: RechartsRootState) => state.rootProps.stackOffset,
+          expected: 'expand',
+        },
+        { name: 'syncId', selector: (state: RechartsRootState) => state.rootProps.syncId, expected: 'main' },
+        {
+          name: 'throttleDelay',
+          selector: (state: RechartsRootState) => state.eventSettings.throttleDelay,
+          expected: 50,
+        },
+      ];
+
+      describe('with a panorama chart that has default props', () => {
+        const renderTestCase = createSelectorTestCase(({ children }) => (
+          <BarChart
+            width={400}
+            height={300}
+            data={pageData}
+            barGap={17}
+            stackOffset="expand"
+            syncId="main"
+            throttleDelay={50}
+          >
+            <Bar dataKey="uv" />
+            <Brush>
+              <LineChart>
+                <Line dataKey="uv" />
+              </LineChart>
+            </Brush>
+            {children}
+          </BarChart>
+        ));
+
+        it.each(settingsOfMainChart)('should keep $name of the main chart', ({ selector, expected }) => {
+          const { spy } = renderTestCase(selector);
+          expectLastCalledWith(spy, expected);
+        });
+      });
+
+      describe('with a panorama chart that has props of its own', () => {
+        const renderTestCase = createSelectorTestCase(({ children }) => (
+          <BarChart
+            width={400}
+            height={300}
+            data={pageData}
+            barGap={17}
+            stackOffset="expand"
+            syncId="main"
+            throttleDelay={50}
+          >
+            <Bar dataKey="uv" />
+            <Brush>
+              <BarChart barGap={3} stackOffset="silhouette" syncId="panorama" throttleDelay={10}>
+                <Bar dataKey="uv" />
+              </BarChart>
+            </Brush>
+            {children}
+          </BarChart>
+        ));
+
+        it.each(settingsOfMainChart)('should keep $name of the main chart', ({ selector, expected }) => {
+          const { spy } = renderTestCase(selector);
+          expectLastCalledWith(spy, expected);
+        });
+      });
+    });
+
     it('should select data from the parent chart', () => {
       const rootDataSpy = vi.fn();
       const panoramaDataSpy = vi.fn();
