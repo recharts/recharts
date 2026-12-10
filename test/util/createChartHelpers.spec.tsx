@@ -5,6 +5,7 @@ import {
   AreaChart,
   Bar,
   BarChart,
+  Brush,
   CartesianGrid,
   ComposedChart,
   createCentricChart,
@@ -201,6 +202,39 @@ describe('Chart Helpers', () => {
       );
       expect(invalidFormatterChart).toBeDefined();
     });
+
+    it('should type Brush dataKey with TData and TCategorical', () => {
+      const Typed = createHorizontalChart<ExampleDataPoint, string, number>()({
+        BarChart,
+        Bar,
+        XAxis,
+        Brush,
+      });
+
+      expect(Typed.Brush).toBe(Brush);
+
+      const validChart = (
+        <Typed.BarChart data={data} width={400} height={400}>
+          <Typed.XAxis dataKey="name" />
+          <Typed.Bar dataKey="value" isAnimationActive={false} />
+          <Typed.Brush dataKey="name" />
+          <Typed.Brush dataKey={(entry: ExampleDataPoint) => entry.name} />
+        </Typed.BarChart>
+      );
+      expect(validChart).toBeDefined();
+
+      const invalidChart = (
+        <Typed.BarChart data={data} width={400} height={400}>
+          {/* @ts-expect-error dataKey must be a key of ExampleDataPoint */}
+          <Typed.Brush dataKey="nonexistent" />
+          {/* @ts-expect-error dataKey must point to a TCategorical (string) value */}
+          <Typed.Brush dataKey="value" />
+          {/* @ts-expect-error dataKey function must accept ExampleDataPoint and return TCategorical */}
+          <Typed.Brush dataKey={(entry: ExampleDataPoint) => entry.value} />
+        </Typed.BarChart>
+      );
+      expect(invalidChart).toBeDefined();
+    });
   });
 
   describe('createVerticalChart', () => {
@@ -252,6 +286,23 @@ describe('Chart Helpers', () => {
         </Typed.AreaChart>
       );
       expect(invalidLayoutChart).toBeDefined();
+    });
+
+    it('should type Brush dataKey with TData and TCategorical', () => {
+      const Typed = createVerticalChart<ExampleDataPoint, string, number>()({
+        Brush,
+      });
+
+      expect(Typed.Brush).toBe(Brush);
+
+      const chart = (
+        <Typed.BarChart data={data} width={400} height={400}>
+          <Typed.Brush dataKey="name" />
+          {/* @ts-expect-error dataKey must point to a TCategorical (string) value */}
+          <Typed.Brush dataKey="value" />
+        </Typed.BarChart>
+      );
+      expect(chart).toBeDefined();
     });
   });
 
