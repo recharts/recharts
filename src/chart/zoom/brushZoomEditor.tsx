@@ -73,7 +73,12 @@ function dataPositions(
    */
   // `Array.from` visits the holes of a sparse array too, so they become gaps like rows without an x value.
   const positions = Array.from(data, entry => {
-    const pixel = scale.map(getValueByDataKey(entry, dataKey));
+    const value = getValueByDataKey(entry, dataKey);
+    // Checked before the scale maps it: a custom scale may place a missing value somewhere.
+    if (value == null) {
+      return NaN;
+    }
+    const pixel = scale.map(value);
     return isNumber(pixel) ? (pixel - rangeStart) / span : NaN;
   });
   // A row without an x value is a gap in the line: it is `NaN` here, and no traveller stops at it.

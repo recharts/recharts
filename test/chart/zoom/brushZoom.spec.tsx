@@ -2,6 +2,7 @@ import * as React from 'react';
 import { ReactNode } from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { scaleLinear } from 'victory-vendor/d3-scale';
 import { Brush, Line, LineChart, useZoom, XAxis, YAxis, ZoomAndPan } from '../../../src';
 import type { UseZoomResult } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
@@ -406,6 +407,22 @@ describe('Brush in a chart with ZoomAndPan', () => {
 
       setViewport({ start: 0.6, end: 1 });
       expect(start.getAttribute('aria-valuenow')).toBe('3');
+    });
+
+    it('skips a row without an x value even when a custom scale places missing values', () => {
+      const { container } = render(
+        <LineChart width={400} height={300} data={[{ x: 0 }, { uv: 1 }, { x: 50 }, { x: 100 }]}>
+          <XAxis dataKey="x" type="number" domain={[0, 100]} scale={scaleLinear().unknown(100)} />
+          <ZoomAndPan maxZoom={1000} />
+          <Brush dataKey="x" travellerWidth={TRAVELLER_WIDTH} />
+          <Probe />
+        </LineChart>,
+      );
+      const [start] = travellers(container);
+
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.5);
+      expect(start.getAttribute('aria-valuenow')).toBe('2');
     });
 
     it('skips a hole in sparse data', () => {
