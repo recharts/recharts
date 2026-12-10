@@ -736,7 +736,10 @@ jobs:
           # latest gh-pages and decides the cleanup again from there: rebasing a cleanup decided on an older gh-pages
           # could delete a folder that another run has just redeployed, or stop on that conflict.
           for attempt in 1 2 3 4 5; do
-            git fetch origin gh-pages
+            if ! git fetch origin gh-pages; then
+              sleep $((attempt * 5))
+              continue
+            fi
             git reset --hard FETCH_HEAD
             git clean -fdq
 
