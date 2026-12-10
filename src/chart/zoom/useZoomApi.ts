@@ -31,7 +31,7 @@ import { clampRatio, clampViewport, isRangeFlipped } from '../../util/zoom/viewp
 import { panDimension, selectDimension, zoomDimension } from '../../util/zoom/zoomActions';
 import { axisIncludes, SelectionRect, ZoomGestureApi, ZoomGestureInstaller } from './ZoomGestureApi';
 
-function primaryAxisId(axes: ReadonlyArray<{ id: AxisId }>): AxisId | undefined {
+export function primaryAxisId(axes: ReadonlyArray<{ id: AxisId }>): AxisId | undefined {
   return axes.some(axis => axis.id === defaultAxisId) ? defaultAxisId : axes[0]?.id;
 }
 

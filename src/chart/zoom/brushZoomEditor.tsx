@@ -2,20 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector, useAppStateReader } from '../../state/hooks';
 import { setAxisViewport } from '../../state/zoomSlice';
 import { AxisViewport, FULL_VIEWPORT, getViewportWidth, viewportsEqual } from '../../util/zoom/viewport';
-import { panViewport } from '../../util/zoom/viewportMath';
-import { axisViewportToPixelWindow, pixelWindowToAxisViewport } from '../../util/zoom/viewportWindow';
-import { clampDimensionToMaxZoomAnchored } from '../../util/zoom/zoomActions';
+import { MIN_VIEWPORT_WIDTH, panViewport } from '../../util/zoom/viewportMath';
+import { axisViewportToPixelWindow } from '../../util/zoom/viewportWindow';
 import type {
   BrushPointerEvent,
   BrushTravellerId,
   BrushZoomEditorProps,
   BrushZoomWindow,
 } from '../../cartesian/brushZoomRegistry';
-import { isDimensionFlipped } from './useZoomApi';
+import { isDimensionFlipped, primaryAxisId } from './useZoomApi';
 import { useChartData } from '../../context/chartDataContext';
 import { selectChartLayout } from '../../context/chartLayoutContext';
-import { selectTooltipAxis } from '../../state/selectors/axisSelectors';
-import { selectTooltipAxisScale } from '../../state/selectors/tooltipSelectors';
+import { selectAxisScale } from '../../state/selectors/axisSelectors';
+import { selectAllXAxes } from '../../state/selectors/selectAllAxes';
 import { getValueByDataKey } from '../../util/ChartUtils';
 import { isNumber } from '../../util/DataUtils';
 import type { ChartData } from '../../state/chartDataSlice';
@@ -51,8 +50,9 @@ function pageXOf(event: MouseEvent | TouchEvent | BrushPointerEvent): number | u
 }
 
 /**
- * Where each data point is along the x viewport, from 0 to 1, or `null` when the points are evenly
- * spaced. Points on a category axis are evenly spaced; on a number axis they are where their values are.
+ * Where each data point is along the x axis, from 0 at its left end to 1 at its right end, or `null`
+ * when the points are evenly spaced. Points on a category axis are evenly spaced; on a number axis
+ * they are where their values are.
  */
 function dataPositions(
   data: ChartData | undefined,
@@ -67,7 +67,10 @@ function dataPositions(
   if (rangeStart == null || span === 0) {
     return null;
   }
-  // The scale is zoomed, but its range is the whole axis stretched, so these fractions do not change with zoom.
+  /*
+   * The range runs from left to right, also on a reversed axis. The scale is zoomed, but its range is
+   * the whole axis stretched, so these fractions do not change with zoom.
+   */
   const positions = data.map(entry => {
     const pixel = scale.map(getValueByDataKey(entry, dataKey));
     return isNumber(pixel) ? (pixel - rangeStart) / span : NaN;
@@ -79,8 +82,11 @@ function useDataPositions(): ReadonlyArray<number> | null {
   const data = useChartData();
   // The Brush edits the x viewport. Data points are along it only when the chart is horizontal.
   const isHorizontal = useAppSelector(selectChartLayout) === 'horizontal';
-  const axis = useAppSelector(selectTooltipAxis);
-  const scale = useAppSelector(selectTooltipAxisScale);
+  // The same x axis whose direction decides which way the Brush moves the viewport.
+  const xAxes = useAppSelector(selectAllXAxes) ?? [];
+  const axisId = primaryAxisId(xAxes);
+  const axis = xAxes.find(xAxis => xAxis.id === axisId);
+  const scale = useAppSelector(state => (axisId == null ? undefined : selectAxisScale(state, 'xAxis', axisId, false)));
   const isNumberAxis = isHorizontal && axis?.type === 'number';
   return useMemo(
     () => (isNumberAxis ? dataPositions(data, axis?.dataKey, scale) : null),
@@ -90,7 +96,11 @@ function useDataPositions(): ReadonlyArray<number> | null {
 
 /** Where data point `index` is along the rail, in pixels. */
 function pixelOfIndex(index: number, rail: Rail, dataLength: number, positions: ReadonlyArray<number> | null): number {
-  const fraction = positions?.[index] ?? index / Math.max(dataLength - 1, 1);
+  const position = positions?.[index];
+  if (position != null) {
+    return rail.start + position * rail.length;
+  }
+  const fraction = index / Math.max(dataLength - 1, 1);
   return rail.start + (rail.flipped ? 1 - fraction : fraction) * rail.length;
 }
 
@@ -98,14 +108,14 @@ function pixelOfIndex(index: number, rail: Rail, dataLength: number, positions: 
 function indexAt(pixel: number, rail: Rail, dataLength: number, positions: ReadonlyArray<number> | null): number {
   const lastIndex = Math.max(dataLength - 1, 0);
   const ratio = rail.length > 0 ? (pixel - rail.start) / rail.length : 0;
-  const fraction = rail.flipped ? 1 - ratio : ratio;
   if (positions == null) {
-    return Math.min(Math.max(Math.round(fraction * lastIndex), 0), lastIndex);
+    const index = Math.min(Math.max(Math.round(ratio * lastIndex), 0), lastIndex);
+    return rail.flipped ? lastIndex - index : index;
   }
   let nearest = 0;
   let nearestDistance = Infinity;
   positions.forEach((position, index) => {
-    const distance = Math.abs(position - fraction);
+    const distance = Math.abs(position - ratio);
     if (distance < nearestDistance) {
       nearest = index;
       nearestDistance = distance;
@@ -146,21 +156,21 @@ function moveTraveller(
   rail: Rail,
   maxZoom: number,
 ): AxisViewport {
-  if (delta === 0) {
+  if (delta === 0 || rail.length <= 0) {
     return viewport;
   }
-  const pixels = axisViewportToPixelWindow(viewport, rail.start, rail.length, rail.flipped);
-  const railEnd = rail.start + rail.length;
-  const startX = id === 'startX' ? Math.min(Math.max(pixels.start + delta, rail.start), pixels.end) : pixels.start;
-  const endX = id === 'endX' ? Math.max(Math.min(pixels.end + delta, railEnd), pixels.start) : pixels.end;
-  const next = pixelWindowToAxisViewport(startX, endX, rail.start, rail.length, rail.flipped);
   /*
-   * The traveller being dragged stops at the zoom limit, and the other one stays where it is. A
-   * viewport already zoomed in deeper, for example by `useZoom` with a higher limit, keeps its depth.
+   * Only the edge under the traveller moves; the other one keeps its exact value. The traveller stops
+   * at the zoom limit. A viewport already zoomed in deeper, for example by `useZoom` with a higher
+   * limit, keeps its depth.
    */
-  const width = getViewportWidth(viewport);
-  const limit = width > 0 ? Math.max(maxZoom, 1 / width) : maxZoom;
-  return clampDimensionToMaxZoomAnchored(next, viewport, limit);
+  const minWidth = Math.min(Math.max(1 / maxZoom, MIN_VIEWPORT_WIDTH), getViewportWidth(viewport));
+  const ratioDelta = (rail.flipped ? -delta : delta) / rail.length;
+  // On a flipped axis the left traveller is over the end of the viewport.
+  if ((id === 'startX') !== rail.flipped) {
+    return { start: Math.min(Math.max(viewport.start + ratioDelta, 0), viewport.end - minWidth), end: viewport.end };
+  }
+  return { start: viewport.start, end: Math.max(Math.min(viewport.end + ratioDelta, 1), viewport.start + minWidth) };
 }
 
 /**
@@ -220,6 +230,7 @@ export function BrushZoomEditor({ x, width, travellerWidth, dataLength, maxZoom,
 
     window.removeEventListener('mouseup', onEnd, true);
     window.removeEventListener('touchend', onEnd, true);
+    window.removeEventListener('touchcancel', onEnd, true);
   }, [onMove]);
 
   const startDrag = useCallback(
@@ -235,6 +246,7 @@ export function BrushZoomEditor({ x, width, travellerWidth, dataLength, maxZoom,
       window.addEventListener('touchmove', onMove, true);
       window.addEventListener('mouseup', onEnd, true);
       window.addEventListener('touchend', onEnd, true);
+      window.addEventListener('touchcancel', onEnd, true);
     },
     [readState, onMove, onEnd],
   );

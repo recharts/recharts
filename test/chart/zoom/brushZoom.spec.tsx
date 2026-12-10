@@ -246,6 +246,30 @@ describe('Brush in a chart with ZoomAndPan', () => {
     expect(zoomApi.viewport.x.end).toBeCloseTo(0.5);
   });
 
+  it('ends a touch drag when the touch is cancelled', () => {
+    const { container } = render(<ZoomedChart />);
+    setViewport({ start: 0.2, end: 0.4 });
+
+    fireEvent.touchStart(slide(container), { changedTouches: [{ pageX: 100 }] });
+    fireEvent.touchCancel(window, { changedTouches: [{ pageX: 100 }] });
+    fireEvent.touchMove(window, { changedTouches: [{ pageX: 100 + 0.1 * RAIL_LENGTH }] });
+
+    expect(zoomApi.viewport.x).toEqual({ start: 0.2, end: 0.4 });
+    expect(container.querySelectorAll('.recharts-brush-texts')).toHaveLength(0);
+  });
+
+  it('leaves the other edge exactly where it is when a traveller is dragged onto it', () => {
+    const { container } = render(<ZoomedChart zoom={<ZoomAndPan maxZoom={4} />} />);
+    setViewport({ start: 0.3, end: 0.6 });
+
+    drag(travellers(container)[0], 0, RAIL_LENGTH);
+    expect(zoomApi.viewport.x.end).toBe(0.6);
+    expect(zoomApi.viewport.x.start).toBeCloseTo(0.35);
+
+    drag(travellers(container)[0], 0, -0.05 * RAIL_LENGTH);
+    expect(zoomApi.viewport.x.end).toBe(0.6);
+  });
+
   it('shows the edge labels while the pointer is over the slide', () => {
     const { container } = render(<ZoomedChart />);
 
@@ -327,12 +351,12 @@ describe('Brush in a chart with ZoomAndPan', () => {
   describe('number axis with unevenly spaced data', () => {
     const unevenData = [0, 1, 2, 3, 100].map(x => ({ x, uv: 100 + x }));
 
-    function UnevenChart() {
+    function UnevenChart({ reversed, xAxisId }: { reversed?: boolean; xAxisId?: string }) {
       return (
         <LineChart width={400} height={300} data={unevenData}>
-          <XAxis dataKey="x" type="number" domain={[0, 100]} />
+          <XAxis dataKey="x" type="number" domain={[0, 100]} reversed={reversed} xAxisId={xAxisId} />
           <YAxis hide />
-          <Line dataKey="uv" isAnimationActive={false} />
+          <Line dataKey="uv" isAnimationActive={false} xAxisId={xAxisId} />
           <ZoomAndPan maxZoom={1000} />
           <Brush dataKey="x" travellerWidth={TRAVELLER_WIDTH} />
           <Probe />
@@ -364,6 +388,30 @@ describe('Brush in a chart with ZoomAndPan', () => {
 
       fireEvent.keyDown(end, { key: 'ArrowRight' });
       expect(zoomApi.viewport.x.end).toBeCloseTo(1);
+    });
+    it('uses the x axis of the chart, not the axis of the Tooltip', () => {
+      const { container } = render(<UnevenChart xAxisId="value" />);
+      const [start] = travellers(container);
+
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.01);
+      expect(start.getAttribute('aria-valuenow')).toBe('1');
+    });
+
+    it('counts the data the way a reversed axis shows it', () => {
+      const { container } = render(<UnevenChart reversed />);
+      const [start, end] = travellers(container);
+      expect(start.getAttribute('aria-valuenow')).toBe('4');
+      expect(end.getAttribute('aria-valuenow')).toBe('0');
+
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.03);
+      expect(start.getAttribute('aria-valuenow')).toBe('3');
+
+      fireEvent.keyDown(end, { key: 'ArrowLeft' });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.01);
+      expect(end.getAttribute('aria-valuenow')).toBe('1');
     });
   });
 
