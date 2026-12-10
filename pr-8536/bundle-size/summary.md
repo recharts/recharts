@@ -1,7 +1,7 @@
 <!-- recharts-bundle-size-report -->
 ### Bundle size
 
-From `fb5c9ef` (main) (before) to `a1401da` (PR #8536) (after): 1 bigger, 22 unchanged. Sizes are minified and gzipped. [Open the full report](https://recharts.github.io/recharts/pr-8536/bundle-size/).
+From `fb5c9ef` (main) (before) to `ef41c2c` (PR #8536) (after): 1 bigger, 22 unchanged. Sizes are minified and gzipped. [Open the full report](https://recharts.github.io/recharts/pr-8536/bundle-size/).
 
 | Bundle | main (before) | PR #8536 (after) | Change |
 | --- | ---: | ---: | ---: |
