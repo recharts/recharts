@@ -1,7 +1,25 @@
 import React, { ReactElement, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { act } from '@testing-library/react';
-import { Area, AreaChart, Bar, BarChart, Line, LineChart, Scatter, ScatterChart, XAxis, YAxis } from '../../src';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
+  PolarAngleAxis,
+  Radar,
+  RadarChart,
+  RadialBar,
+  RadialBarChart,
+  Scatter,
+  ScatterChart,
+  XAxis,
+  YAxis,
+} from '../../src';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
 import { assertNotNull } from '../helper/assertNotNull';
 
@@ -110,5 +128,37 @@ describe('animationMatchBy item payload is the data point', () => {
       </ScatterChart>
     ));
     expectDataPointPayloads(await run());
+  });
+
+  it('RadialBar', async () => {
+    const run = createChangingDataTestCase((data, matchBy) => (
+      <RadialBarChart width={400} height={400} data={data}>
+        <RadialBar dataKey="value" isAnimationActive animationMatchBy={matchBy} />
+      </RadialBarChart>
+    ));
+    expectDataPointPayloads(await run());
+  });
+
+  it('Radar', async () => {
+    const run = createChangingDataTestCase((data, matchBy) => (
+      <RadarChart width={400} height={400} data={data}>
+        <PolarAngleAxis dataKey="name" />
+        <Radar dataKey="value" isAnimationActive animationMatchBy={matchBy} />
+      </RadarChart>
+    ));
+    expectDataPointPayloads(await run());
+  });
+
+  it('Pie gets a copy of the data point, with the props of its Cell if it has one', async () => {
+    const run = createChangingDataTestCase((data, matchBy) => (
+      <PieChart width={400} height={400}>
+        <Pie data={data} dataKey="value" nameKey="name" isAnimationActive animationMatchBy={matchBy} />
+      </PieChart>
+    ));
+    const payloads = await run();
+    expect(payloads.length).toBeGreaterThan(0);
+    payloads.forEach(payload => {
+      expect([...initialData, ...nextData]).toContainEqual(payload);
+    });
   });
 });
