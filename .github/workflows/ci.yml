@@ -752,9 +752,10 @@ jobs:
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         working-directory: gh-pages
         env:
-          # GitHub Pages refuses to publish a site over 1 GB (measured as the compressed archive that the Pages build
-          # uploads). A PR deployment is about 45 MB of files, which compress to roughly 10 MB, so 60 of them leave room
-          # for canary and for growth. Without the cap, 30 days of PRs grew the site past the limit.
+          # GitHub Pages refuses to publish a site whose archive is over 1 GB: the Pages build tars and compresses the
+          # gh-pages tree, and checks that size. A PR deployment is about 45 MB of files, which compress to under 10 MB.
+          # Measured in December 2026: 123 PR deployments made a 1.08 GB archive and failed to publish; 60 plus canary
+          # made 541 MB and published. Without the cap, 30 days of PRs grew the site past the limit.
           MAX_PR_DEPLOYMENTS: 60
           MAX_AGE_DAYS: 30
           # The deployment this run is about to replace. It is kept, and counts towards the cap.
