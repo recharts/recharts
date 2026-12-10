@@ -4,6 +4,7 @@ import { render } from '@testing-library/react';
 import {
   Area,
   AreaChart,
+  Bar,
   BarChart,
   Brush,
   CartesianGrid,
@@ -29,6 +30,7 @@ import { pageData } from '../../../storybook/stories/data';
 import { selectAxisScale } from '../../../src/state/selectors/axisSelectors';
 import { useAppSelector } from '../../../src/state/hooks';
 import { expectLastCalledWith } from '../../helper/expectLastCalledWith';
+import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
 
 const allChartsThatSupportCartesianGrid = [
   { ChartElement: AreaChart, testName: 'AreaElement' },
@@ -301,6 +303,75 @@ describe('CartesianGrid', () => {
       },
     ]);
   });
+
+  describe('first stripe', () => {
+    function getStripes(container: Element, direction: 'horizontal' | 'vertical') {
+      return Array.from(container.querySelectorAll(`.recharts-cartesian-gridstripes-${direction} rect`)).map(
+        stripe => ({
+          x: stripe.getAttribute('x'),
+          y: stripe.getAttribute('y'),
+          width: stripe.getAttribute('width'),
+          height: stripe.getAttribute('height'),
+          fill: stripe.getAttribute('fill'),
+        }),
+      );
+    }
+
+    it('should start at the left edge of the grid when the vertical lines follow the ticks of a category axis', () => {
+      const { container } = render(
+        <BarChart width={500} height={300} data={pageData.slice(0, 4)}>
+          <CartesianGrid syncWithTicks verticalFill={['red', 'green']} />
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Bar dataKey="uv" isAnimationActive={false} />
+        </BarChart>,
+      );
+      // the YAxis takes the first 65 pixels, the grid starts after it
+      expect(getStripes(container, 'vertical')).toEqual([
+        { x: '65', y: '5', width: '54', height: '260', fill: 'red' },
+        { x: '119', y: '5', width: '107', height: '260', fill: 'green' },
+        { x: '226', y: '5', width: '108', height: '260', fill: 'red' },
+        { x: '334', y: '5', width: '107', height: '260', fill: 'green' },
+        { x: '441', y: '5', width: '54', height: '260', fill: 'red' },
+      ]);
+    });
+
+    it('should start at the top edge of the grid when horizontalValues do not include the top of the axis', () => {
+      const { container } = render(
+        <LineChart width={500} height={300} data={pageData} margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
+          <CartesianGrid horizontalValues={[400, 800]} horizontalFill={['red', 'green']} />
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Line dataKey="uv" isAnimationActive={false} />
+        </LineChart>,
+      );
+      // the margin takes the first 20 pixels, the grid starts after it, and the YAxis goes up to 1600
+      expect(getStripes(container, 'horizontal')).toEqual([
+        { x: '80', y: '20', width: '400', height: '115', fill: 'red' },
+        { x: '80', y: '135', width: '400', height: '58', fill: 'green' },
+        { x: '80', y: '193', width: '400', height: '57', fill: 'red' },
+      ]);
+    });
+
+    it('should not add a stripe above the grid when the grid starts at a fractional position', () => {
+      // A Legend on top that is 20.4 pixels high moves the top of the grid to 25.4
+      mockGetBoundingClientRect({ width: 100, height: 20.4 });
+      const { container } = render(
+        <LineChart width={500} height={300} data={pageData}>
+          <CartesianGrid horizontalFill={['red', 'green']} />
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Legend verticalAlign="top" />
+          <Line dataKey="uv" isAnimationActive={false} />
+        </LineChart>,
+      );
+      const stripes = getStripes(container, 'horizontal');
+      expect(stripes[0]).toEqual({ x: '65', y: '25', width: '430', height: '60', fill: 'red' });
+      stripes.forEach(stripe => {
+        expect(Number(stripe.y)).toBeGreaterThanOrEqual(25);
+      });
+    });
+  });
 });
 
 describe.each(allChartsThatSupportCartesianGrid)('<CartesianGrid /> when child of $testName', ({ ChartElement }) => {
@@ -506,7 +577,7 @@ describe.each(allChartsThatSupportCartesianGrid)('<CartesianGrid /> when child o
           </ChartElement>,
         );
         const horizontalStripes = container.querySelectorAll('.recharts-cartesian-gridstripes-horizontal rect');
-        expect(horizontalStripes).toHaveLength(5);
+        expect(horizontalStripes).toHaveLength(4);
         horizontalStripes.forEach(stripe => {
           expect.soft(stripe).toHaveAttribute('x', '12');
           expect.soft(stripe).toHaveAttribute('width', '475');
@@ -1702,8 +1773,8 @@ describe.each(allChartsThatSupportCartesianGrid)('<CartesianGrid /> when child o
           }
 
           expect(allStripes[0]).toHaveAttribute('fill', 'red');
-          expect(allStripes[0]).toHaveAttribute('y', '0');
-          expect(allStripes[0]).toHaveAttribute('height', '10');
+          expect(allStripes[0]).toHaveAttribute('y', '2');
+          expect(allStripes[0]).toHaveAttribute('height', '8');
 
           expect(allStripes[1]).toHaveAttribute('fill', 'green');
           expect(allStripes[1]).toHaveAttribute('y', '10');
@@ -1744,7 +1815,7 @@ describe.each(allChartsThatSupportCartesianGrid)('<CartesianGrid /> when child o
           expect(horizontalCoordinatesGenerator).toHaveBeenCalledTimes(1);
 
           const allLines = container.querySelectorAll('.recharts-cartesian-gridstripes-horizontal rect');
-          expect(allLines).toHaveLength(3);
+          expect(allLines).toHaveLength(2);
         });
 
         it('should not render anything if horizontal=false', () => {
@@ -1813,9 +1884,6 @@ describe.each(allChartsThatSupportCartesianGrid)('<CartesianGrid /> when child o
             </svg>,
           );
           const allStripes = container.querySelectorAll('.recharts-cartesian-gridstripes-horizontal rect');
-          /*
-           * This feels to me like a bug. This stripe is outside of the rendered Grid, why should it be visible?
-           */
           expect(allStripes).toHaveLength(horizontalPoints.length + 1);
         });
 
@@ -1870,9 +1938,6 @@ describe.each(allChartsThatSupportCartesianGrid)('<CartesianGrid /> when child o
             </svg>,
           );
           const allStripes = container.querySelectorAll('.recharts-cartesian-gridstripes-horizontal rect');
-          /*
-           * This feels to me like a bug. This stripe is outside of the rendered Grid, why should it be visible?
-           */
           expect(allStripes).toHaveLength(floatingPointPrecisionExamples.length + 1);
 
           expect.soft(allStripes[0]).toHaveAttribute('height', '121');
@@ -1899,8 +1964,8 @@ describe.each(allChartsThatSupportCartesianGrid)('<CartesianGrid /> when child o
           const allStripes = container.querySelectorAll('.recharts-cartesian-gridstripes-horizontal rect');
           expect(allStripes).toHaveLength(3);
 
-          expect.soft(allStripes[0]).toHaveAttribute('height', '10');
-          expect.soft(allStripes[0]).toHaveAttribute('y', '0');
+          expect.soft(allStripes[0]).toHaveAttribute('height', '8');
+          expect.soft(allStripes[0]).toHaveAttribute('y', '2');
 
           // even though the horizontalPoints do define double 10, 10 ... the stripe is not rendered
 
@@ -1939,8 +2004,8 @@ describe.each(allChartsThatSupportCartesianGrid)('<CartesianGrid /> when child o
           }
 
           expect.soft(allStripes[0]).toHaveAttribute('fill', 'red');
-          expect.soft(allStripes[0]).toHaveAttribute('x', '0');
-          expect.soft(allStripes[0]).toHaveAttribute('width', '100');
+          expect.soft(allStripes[0]).toHaveAttribute('x', '1');
+          expect.soft(allStripes[0]).toHaveAttribute('width', '99');
 
           expect.soft(allStripes[1]).toHaveAttribute('fill', 'green');
           expect.soft(allStripes[1]).toHaveAttribute('x', '100');
@@ -2044,9 +2109,6 @@ describe.each(allChartsThatSupportCartesianGrid)('<CartesianGrid /> when child o
             </svg>,
           );
           const allStripes = container.querySelectorAll('.recharts-cartesian-gridstripes-vertical rect');
-          /*
-           * This feels to me like a bug. This stripe is outside of the rendered Grid, why should it be visible?
-           */
           expect(allStripes).toHaveLength(verticalPoints.length + 1);
         });
 
@@ -2097,9 +2159,6 @@ describe.each(allChartsThatSupportCartesianGrid)('<CartesianGrid /> when child o
             </svg>,
           );
           const allStripes = container.querySelectorAll('.recharts-cartesian-gridstripes-vertical rect');
-          /*
-           * This feels to me like a bug. This stripe is outside of the rendered Grid, why should it be visible?
-           */
           expect(allStripes).toHaveLength(floatingPointPrecisionExamples.length + 1);
           for (let i = 0; i < allStripes.length; i++) {
             const stripe = allStripes[i];
@@ -2129,9 +2188,9 @@ describe.each(allChartsThatSupportCartesianGrid)('<CartesianGrid /> when child o
           const allStripes = container.querySelectorAll('.recharts-cartesian-gridstripes-vertical rect');
           expect(allStripes).toHaveLength(3);
 
-          expect.soft(allStripes[0]).toHaveAttribute('width', '10');
+          expect.soft(allStripes[0]).toHaveAttribute('width', '9');
           expect.soft(allStripes[0]).toHaveAttribute('height', '200');
-          expect.soft(allStripes[0]).toHaveAttribute('x', '0');
+          expect.soft(allStripes[0]).toHaveAttribute('x', '1');
           expect.soft(allStripes[0]).toHaveAttribute('y', '2');
 
           // even though the verticalPoints do define double 10, 10 ... the stripe is not rendered

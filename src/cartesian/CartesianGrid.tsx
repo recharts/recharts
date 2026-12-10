@@ -379,9 +379,12 @@ function HorizontalStripes(props: CartesianGridInternalProps) {
   }
 
   const roundedSortedHorizontalPoints = horizontalPoints.map(e => Math.round(e + y - y)).sort((a, b) => a - b);
+  // The points are rounded, so compare them with the rounded top edge of the grid
+  const roundedY = Math.round(y);
   // Why is this condition `!==` instead of `<=` ?
-  if (y !== roundedSortedHorizontalPoints[0]) {
-    roundedSortedHorizontalPoints.unshift(0);
+  if (roundedY !== roundedSortedHorizontalPoints[0]) {
+    // The first stripe starts at the top edge of the grid, not at the top edge of the chart
+    roundedSortedHorizontalPoints.unshift(roundedY);
   }
 
   const items = roundedSortedHorizontalPoints.map((entry, i) => {
@@ -418,9 +421,12 @@ function VerticalStripes(props: CartesianGridInternalProps) {
   }
 
   const roundedSortedVerticalPoints = verticalPoints.map(e => Math.round(e + x - x)).sort((a, b) => a - b);
+  // The points are rounded, so compare them with the rounded left edge of the grid
+  const roundedX = Math.round(x);
 
-  if (x !== roundedSortedVerticalPoints[0]) {
-    roundedSortedVerticalPoints.unshift(0);
+  if (roundedX !== roundedSortedVerticalPoints[0]) {
+    // The first stripe starts at the left edge of the grid, not at the left edge of the chart
+    roundedSortedVerticalPoints.unshift(roundedX);
   }
 
   const items = roundedSortedVerticalPoints.map((entry, i) => {
