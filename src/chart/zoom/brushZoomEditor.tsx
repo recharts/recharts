@@ -71,7 +71,8 @@ function dataPositions(
    * The range runs from left to right, also on a reversed axis. The scale is zoomed, but its range is
    * the whole axis stretched, so these fractions do not change with zoom.
    */
-  const positions = data.map(entry => {
+  // `Array.from` visits the holes of a sparse array too, so they become gaps like rows without an x value.
+  const positions = Array.from(data, entry => {
     const pixel = scale.map(getValueByDataKey(entry, dataKey));
     return isNumber(pixel) ? (pixel - rangeStart) / span : NaN;
   });

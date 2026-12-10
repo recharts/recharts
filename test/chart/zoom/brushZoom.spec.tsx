@@ -408,6 +408,26 @@ describe('Brush in a chart with ZoomAndPan', () => {
       expect(start.getAttribute('aria-valuenow')).toBe('3');
     });
 
+    it('skips a hole in sparse data', () => {
+      const sparseData: Array<{ x?: number }> = [];
+      sparseData[0] = { x: 0 };
+      sparseData[2] = { x: 50 };
+      sparseData[3] = { x: 100 };
+      const { container } = render(
+        <LineChart width={400} height={300} data={sparseData}>
+          <XAxis dataKey="x" type="number" domain={[0, 100]} />
+          <ZoomAndPan maxZoom={1000} />
+          <Brush dataKey="x" travellerWidth={TRAVELLER_WIDTH} />
+          <Probe />
+        </LineChart>,
+      );
+      const [start] = travellers(container);
+
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.5);
+      expect(start.getAttribute('aria-valuenow')).toBe('2');
+    });
+
     it('uses the x axis of the chart, not the axis of the Tooltip', () => {
       const { container } = render(<UnevenChart xAxisId="value" />);
       const [start] = travellers(container);
