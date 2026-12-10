@@ -3,6 +3,8 @@ import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Line, LineChart, YAxis } from '../../src';
 import { useAppDispatch } from '../../src/state/hooks';
+import { useRegisterZoomAnimation } from '../../src/animation/zoomAnimationRegistry';
+import { zoomAwareAnimation } from '../../src/animation/zoomAwareAnimation';
 import { setZoom, ZoomState } from '../../src/state/zoomSlice';
 import { FULL_VIEWPORT } from '../../src/util/zoom/viewport';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
@@ -45,7 +47,9 @@ function polylineLength(this: SVGElement): number {
 
 let dispatchZoom: (zoom: ZoomState) => void = () => {};
 
+/** Zooms the chart like a zoom control does: series animate through zoom once one is mounted. */
 function ZoomDispatcher(): null {
+  useRegisterZoomAnimation(zoomAwareAnimation);
   const dispatch = useAppDispatch();
   dispatchZoom = next => dispatch(setZoom(next));
   return null;

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import omit from 'es-toolkit/compat/omit';
+import { omit } from 'es-toolkit';
 import { MutableRefObject, PureComponent, ReactElement, ReactNode, useRef } from 'react';
 
 import { Series } from 'victory-vendor/d3-shape';
@@ -930,7 +930,7 @@ export function computeRadialBarDataItems({
      * `id` from a data entry is never spread on rendered elements to avoid duplicate DOM ids.
      * The raw entry, id included, stays available through `payload`.
      */
-    const entryWithoutId = entry != null && typeof entry === 'object' ? omit(entry, ['id']) : entry;
+    const entryWithoutId = entry != null && typeof entry === 'object' && 'id' in entry ? omit(entry, ['id']) : entry;
     let value,
       innerRadius: number | null | undefined,
       outerRadius: number | undefined,

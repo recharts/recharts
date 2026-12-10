@@ -17,14 +17,8 @@ import { ActiveLabel, MouseHandlerDataParam } from './types';
 import { noop } from '../util/DataUtils';
 import { setZoom } from '../state/zoomSlice';
 import type { ZoomState } from '../state/zoomSlice';
-import { clampDimensionToLimits } from '../util/zoom/zoomActions';
-import { viewportsEqual } from '../util/zoom/viewport';
-import {
-  selectIsZoomSupported,
-  selectSharedZoomAxis,
-  selectSharedZoomLimits,
-  selectZoom,
-} from '../state/selectors/zoomSelectors';
+import { changedZoomViewport, viewportsEqual } from '../util/zoom/viewport';
+import { selectIsZoomSupported, selectZoom } from '../state/selectors/zoomSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
 
 function zoomStatesEqual(a: ZoomState, b: ZoomState): boolean {
@@ -410,9 +404,8 @@ export function useBrushChartSynchronisation() {
 /**
  * Keeps the semantic zoom viewport in step for charts that share a `syncId`.
  *
- * Each receiver applies its own chart-level axis and limit configuration when available. Incoming
- * updates carry their clamped viewport and a sequence so only the matching passive observation is
- * suppressed.
+ * A receiver shows the viewport as sent: the sending chart's controls already clamped it. Incoming
+ * updates carry a sequence so only the matching passive observation is suppressed.
  */
 function useZoomChartSynchronisation(): void {
   const syncId = useAppSelector(selectSyncId);
@@ -433,7 +426,7 @@ function useZoomChartSynchronisation(): void {
       return;
     }
     didInitializeSyncBaselineRef.current = true;
-    const initializedZoom = readState()?.zoom;
+    const initializedZoom = readState()?.zoom.viewport;
     if (initializedZoom != null) {
       lastObservedZoomRef.current = initializedZoom;
     }
@@ -453,24 +446,9 @@ function useZoomChartSynchronisation(): void {
       if (state == null) {
         return;
       }
-      const current = selectZoom(state);
-      const liveAxis = selectSharedZoomAxis(state);
-      const liveLimits = selectSharedZoomLimits(state);
-      const xEnabled = liveAxis == null || liveAxis === 'x' || liveAxis === 'xy';
-      const yEnabled = liveAxis == null || liveAxis === 'y' || liveAxis === 'xy';
-      let nextX = current.x;
-      let nextY = current.y;
-      if (xEnabled) {
-        nextX = liveLimits == null ? incomingZoom.x : clampDimensionToLimits(incomingZoom.x, liveLimits);
-      }
-      if (yEnabled) {
-        nextY = liveLimits == null ? incomingZoom.y : clampDimensionToLimits(incomingZoom.y, liveLimits);
-      }
-      const next: ZoomState = {
-        x: nextX,
-        y: nextY,
-      };
-      if (zoomStatesEqual(current, next)) {
+      // The sending chart's controls already clamped the viewport: follow both dimensions as sent.
+      const next = changedZoomViewport(selectZoom(state), incomingZoom);
+      if (next == null) {
         return;
       }
 
@@ -494,7 +472,7 @@ function useZoomChartSynchronisation(): void {
     if (zoom == null) {
       return;
     }
-    const currentZoom = readState()?.zoom;
+    const currentZoom = readState()?.zoom.viewport;
     if (currentZoom == null || !zoomStatesEqual(currentZoom, zoom)) {
       return;
     }

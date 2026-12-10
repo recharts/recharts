@@ -2,13 +2,12 @@ import * as React from 'react';
 import { CSSProperties, useMemo, useRef } from 'react';
 import { useIsPanorama } from '../../context/PanoramaContext';
 import { useAppSelector } from '../../state/hooks';
-import { selectIsZoomSupported, selectSharedZoomAxis } from '../../state/selectors/zoomSelectors';
-import { ZoomAxis } from '../../state/zoomSlice';
+import { selectIsZoomSupported } from '../../state/selectors/zoomSelectors';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
 import { ZoomViewport } from '../../util/zoom/viewport';
-import { DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
-import type { ZoomGestureKind } from '../../state/zoomSettingsSlice';
-import { intersectZoomAxes, ZoomGestureInstaller } from './ZoomGestureApi';
+import { DEFAULT_MAX_ZOOM, DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
+import type { ZoomGestureKind } from '../../state/zoomSlice';
+import { ZoomGestureInstaller } from './ZoomGestureApi';
 import { useZoomGesture, useZoomGestureRegistration } from './useZoomApi';
 import { defaultZoomWheelBindings, installWheelGesture, ZoomWheelBindings } from './wheelGesture';
 import {
@@ -34,23 +33,27 @@ import {
 } from './keyboardGesture';
 import { defaultZoomTouchBindings, installTouchGesture, TouchGestureConfig, ZoomTouchBindings } from './touchGesture';
 import { SelectionOverlay } from './SelectionOverlay';
+import { useRegisterZoomAnimation } from '../../animation/zoomAnimationRegistry';
+import { zoomAwareAnimation } from '../../animation/zoomAwareAnimation';
 
 /**
- * Props for {@link ZoomAndPan}: which gestures are on and how they behave. The zoom limits and the
- * viewport state are chart props.
+ * Props for {@link ZoomAndPan}: which gestures are on and how they behave. The viewport itself is
+ * read and changed with `useZoom`.
  *
  * @experimental
  * @public
  */
 export type ZoomAndPanProps = {
   /**
-   * Which dimensions these gestures zoom and pan. The chart's `zoomAxis` prop restricts them
-   * further. @defaultValue 'xy'
+   * How far these gestures zoom in, as a zoom factor: `25` shows a 25th of the axis. A viewport
+   * already zoomed in deeper, for example by `useZoom` with a higher limit, is not pulled back out.
+   * @defaultValue 25
    */
-  axis?: ZoomAxis;
+  maxZoom?: number;
   /**
    * Wheel and trackpad zoom and pan: Ctrl or Cmd + wheel, or a trackpad pinch, zooms around the
-   * pointer, and Shift + wheel pans. An unmodified wheel scrolls the page by default.
+   * pointer, Shift + wheel pans x, and Ctrl or Cmd + Shift + wheel pans y. An unmodified wheel
+   * scrolls the page by default.
    *
    * With a matching Ctrl or Cmd binding, including a trackpad pinch, the page never scrolls or
    * zooms over the chart, also at a zoom limit. Without those keys the page scrolls where the
@@ -113,7 +116,7 @@ export type ZoomAndPanProps = {
  * The defaults of {@link ZoomAndPan}.
  */
 export const zoomAndPanDefaultProps = {
-  axis: 'xy',
+  maxZoom: DEFAULT_MAX_ZOOM,
   wheel: true,
   zoomFactor: DEFAULT_ZOOM_FACTOR,
   wheelPanStep: 0.0015,
@@ -125,7 +128,7 @@ export const zoomAndPanDefaultProps = {
   pinchThreshold: 12,
 } as const satisfies Partial<ZoomAndPanProps>;
 
-function Gesture<Config, Kind extends ZoomGestureKind>({
+function Gesture<Config extends { maxZoom: number }, Kind extends ZoomGestureKind>({
   installer,
   config,
   kind,
@@ -152,7 +155,7 @@ function KeyboardGesture({ config }: { config: KeyboardGestureConfig }): null {
   return null;
 }
 
-function GestureWithSelection<Config, Kind extends ZoomGestureKind>({
+function GestureWithSelection<Config extends { maxZoom: number }, Kind extends ZoomGestureKind>({
   installer,
   config,
   kind,
@@ -187,9 +190,11 @@ function dragRegions(axisInteractions: boolean): ReadonlyArray<DragRegion> {
  * wheel zoom, drag to pan, Shift + drag to zoom into a region, double-click reset, keyboard and
  * touch gestures. Switch gestures off or tune them with props.
  *
- * This component only adds the gestures. The limits belong to the chart: set them with the chart
- * props `zoomLimits` and `zoomAxis`. `useZoom` reads and changes the viewport from your own code, for
- * example to start zoomed in, to react to changes, or to keep the viewport in your app's state.
+ * Each binding says which dimensions it changes with its `axis`. To zoom and pan only one dimension,
+ * spread a preset: `<ZoomAndPan {...zoomBindingsX} />`. `maxZoom` limits how far the gestures zoom
+ * in. This component only adds the gestures; `useZoom` reads
+ * and changes the viewport from your own code, for example to start zoomed in, to react to changes,
+ * or to keep the viewport in your app's state.
  *
  * Polar charts, `FunnelChart`, `Sankey`, `SunburstChart` and `Treemap` cannot be zoomed yet: there
  * this component does nothing, and input such as the mouse wheel is left to the page.
@@ -203,13 +208,10 @@ function dragRegions(axisInteractions: boolean): ReadonlyArray<DragRegion> {
  */
 export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
   const props = resolveDefaultProps(outsideProps, zoomAndPanDefaultProps);
+  useRegisterZoomAnimation(zoomAwareAnimation);
   const isPanorama = useIsPanorama();
   const isZoomSupported = useAppSelector(selectIsZoomSupported);
-  const chartAxis = useAppSelector(selectSharedZoomAxis) ?? 'xy';
-  const gestureAxis = intersectZoomAxes(props.axis, chartAxis);
-  // With nothing in common there is no gesture to install; `axis` is then unused.
-  const axis = gestureAxis ?? props.axis;
-  const { axisInteractions, zoomFactor, wheelPanStep, keyboardPanStep, pinchThreshold, onSelect } = props;
+  const { maxZoom, axisInteractions, zoomFactor, wheelPanStep, keyboardPanStep, pinchThreshold, onSelect } = props;
   const wheelBindings = gestureBindings(props.wheel, defaultZoomWheelBindings);
   const keyboardBindings = gestureBindings(props.keyboard, defaultZoomKeyboardBindings);
   const pointerBindings = gestureBindings(props.pointer, defaultZoomPointerBindings);
@@ -218,22 +220,22 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
 
   const wheelSettings = useMemo(
     (): ZoomWheelGestureSettings => ({
-      axis,
+      maxZoom,
       regions: dragRegions(axisInteractions),
       zoomFactor,
       panStep: wheelPanStep,
       bindings: wheelBindings,
     }),
-    [axis, axisInteractions, zoomFactor, wheelPanStep, wheelBindings],
+    [maxZoom, axisInteractions, zoomFactor, wheelPanStep, wheelBindings],
   );
   const pointerSettings = useMemo(
     (): ZoomPointerGestureSettings => ({
-      axis,
+      maxZoom,
       regions: dragRegions(axisInteractions),
       zoomFactor,
       bindings: pointerBindings,
     }),
-    [axis, axisInteractions, zoomFactor, pointerBindings],
+    [maxZoom, axisInteractions, zoomFactor, pointerBindings],
   );
   const pointerConfig = useMemo(
     () => pointerGestureConfig(pointerSettings, pointerState, onSelect),
@@ -244,22 +246,27 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
     [pointerSettings, pointerState],
   );
   const keyboard = useMemo(
-    (): KeyboardGestureConfig => ({ axis, zoomFactor, panStep: keyboardPanStep, bindings: keyboardBindings }),
-    [axis, zoomFactor, keyboardPanStep, keyboardBindings],
+    (): KeyboardGestureConfig => ({
+      maxZoom,
+      zoomFactor,
+      panStep: keyboardPanStep,
+      bindings: keyboardBindings,
+    }),
+    [maxZoom, zoomFactor, keyboardPanStep, keyboardBindings],
   );
   const touchSettings = useMemo(
     (): ZoomTouchGestureSettings => ({
-      axis,
+      maxZoom,
       regions: dragRegions(axisInteractions),
       pinchThreshold,
       zoomFactor,
       bindings: touchBindings,
     }),
-    [axis, axisInteractions, pinchThreshold, touchBindings, zoomFactor],
+    [maxZoom, axisInteractions, pinchThreshold, touchBindings, zoomFactor],
   );
   const touchConfig = useMemo((): TouchGestureConfig => ({ ...touchSettings, onSelect }), [touchSettings, onSelect]);
 
-  if (isPanorama || !isZoomSupported || gestureAxis == null) {
+  if (isPanorama || !isZoomSupported) {
     return null;
   }
 

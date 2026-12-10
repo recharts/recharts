@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { act, render } from '@testing-library/react';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { Brush, Line, LineChart, XAxis, YAxis, ZoomAndPan, useZoom } from '../../src';
-import type { CartesianZoomProps, UseZoomResult, ZoomViewport } from '../../src';
+import type { UseZoomResult, ZoomViewport } from '../../src';
 import { useAppStateReader } from '../../src/state/hooks';
 import { RechartsRootState } from '../../src/state/store';
 import { ZoomViewportProbe, ZoomViewportProbeProps } from '../helper/splitZoomProps';
@@ -12,8 +12,8 @@ const data = Array.from({ length: 20 }, (_, i) => ({ name: `#${i}`, uv: 1000 + i
 
 let zoomApi: UseZoomResult;
 
-function Capture() {
-  zoomApi = useZoom();
+function Capture({ maxZoom }: { maxZoom?: number }) {
+  zoomApi = useZoom({ maxZoom });
   return null;
 }
 
@@ -29,15 +29,15 @@ function HeadlessChart({
   children,
   initialViewport,
   onViewportChange,
-  ...chartProps
-}: CartesianZoomProps & ZoomViewportProbeProps & { children?: React.ReactNode }) {
+  maxZoom,
+}: ZoomViewportProbeProps & { children?: React.ReactNode }) {
   return (
-    <LineChart width={400} height={300} data={data} {...chartProps}>
+    <LineChart width={400} height={300} data={data}>
       <XAxis dataKey="name" />
       <YAxis />
       <Line type="monotone" dataKey="uv" isAnimationActive={false} />
-      <ZoomViewportProbe initialViewport={initialViewport} onViewportChange={onViewportChange} />
-      <Capture />
+      <ZoomViewportProbe initialViewport={initialViewport} onViewportChange={onViewportChange} maxZoom={maxZoom} />
+      <Capture maxZoom={maxZoom} />
       <StateReader />
       {children}
     </LineChart>
@@ -61,46 +61,25 @@ describe('the zoom viewport through useZoom', () => {
     expect(onViewportChange).not.toHaveBeenCalled();
   });
 
-  it('keeps a viewport set on mount inside zoomLimits, and does not apply it again', () => {
-    const { rerender } = render(
-      <HeadlessChart zoomLimits={{ maxZoom: 2 }} initialViewport={{ x: { start: 0.2, end: 0.3 } }} />,
-    );
+  it('keeps a viewport set on mount inside maxZoom, and does not apply it again', () => {
+    const { rerender } = render(<HeadlessChart maxZoom={2} initialViewport={{ x: { start: 0.2, end: 0.3 } }} />);
     expect(zoomApi.viewport.x.start).toBeCloseTo(0);
     expect(zoomApi.viewport.x.end).toBeCloseTo(0.5);
 
-    rerender(<HeadlessChart zoomLimits={{ maxZoom: 2 }} initialViewport={{ x: { start: 0.5, end: 1 } }} />);
+    rerender(<HeadlessChart maxZoom={2} initialViewport={{ x: { start: 0.5, end: 1 } }} />);
 
     expect(zoomApi.viewport.x.end).toBeCloseTo(0.5);
   });
 
-  it('starts at the most zoomed-out allowed view when minZoom is above 1', () => {
-    render(<HeadlessChart zoomLimits={{ minZoom: 2 }} />);
-
-    expect(zoomApi.viewport).toEqual({ x: { start: 0.25, end: 0.75 }, y: { start: 0.25, end: 0.75 } });
-  });
-
-  it('pulls the viewport inside new limits', () => {
-    const { rerender } = render(<HeadlessChart />);
-    act(() => zoomApi.setViewport({ x: { start: 0.5, end: 0.54 } }));
-    expect(zoomApi.viewport.x).toEqual({ start: 0.5, end: 0.54 });
-
-    rerender(<HeadlessChart zoomLimits={{ maxZoom: 5 }} />);
-
-    expect(zoomApi.viewport.x.start).toBeCloseTo(0.42);
-    expect(zoomApi.viewport.x.end).toBeCloseTo(0.62);
-  });
-
   it('does not touch the store when equal inline settings are passed again', () => {
-    const chart = () => <HeadlessChart zoomLimits={{ minZoom: 1, maxZoom: 10 }} zoomAxis="xy" />;
+    const chart = () => <HeadlessChart maxZoom={10} />;
     const { rerender } = render(chart());
     const zoom = readState()?.zoom;
-    const zoomSettings = readState()?.zoomSettings;
 
     rerender(chart());
     rerender(chart());
 
     expect(readState()?.zoom).toBe(zoom);
-    expect(readState()?.zoomSettings).toBe(zoomSettings);
   });
 });
 
@@ -120,11 +99,13 @@ function sameViewport(a: Viewport, b: Viewport): boolean {
 function ZoomStateBridge({
   viewport,
   onViewportChange,
+  maxZoom,
 }: {
   viewport: Viewport;
   onViewportChange: (viewport: Viewport) => void;
+  maxZoom?: number;
 }): null {
-  const { viewport: chartViewport, setViewport } = useZoom();
+  const { viewport: chartViewport, setViewport } = useZoom({ maxZoom });
   const appliedRef = useRef<Viewport | null>(null);
   const reportedRef = useRef(chartViewport);
 
@@ -166,10 +147,10 @@ function AppWithViewportState({ initial, chartKey = 1 }: { initial: Viewport; ch
     setViewport(next);
   }, []);
   return (
-    <LineChart key={chartKey} width={400} height={300} data={data} zoomLimits={{ maxZoom: 5 }}>
+    <LineChart key={chartKey} width={400} height={300} data={data}>
       <Line dataKey="uv" isAnimationActive={false} />
-      <ZoomAndPan />
-      <ZoomStateBridge viewport={viewport} onViewportChange={onViewportChange} />
+      <ZoomAndPan maxZoom={5} />
+      <ZoomStateBridge viewport={viewport} onViewportChange={onViewportChange} maxZoom={5} />
       <Capture />
     </LineChart>
   );
@@ -209,7 +190,7 @@ describe('keeping the viewport in app state', () => {
     expect(appViewport).toEqual({ x: { start: 0.3, end: 0.7 }, y: { start: 0, end: 1 } });
   });
 
-  it('reports the clamped viewport when app state is outside the limits', () => {
+  it('reports the clamped viewport when app state is outside maxZoom', () => {
     render(<AppWithViewportState initial={fullView} />);
 
     act(() => setAppViewport({ x: { start: 0.5, end: 0.54 }, y: { start: 0, end: 1 } }));
@@ -229,11 +210,11 @@ describe('keeping the viewport in app state', () => {
   });
 });
 
-describe('zoom limits belong to the chart', () => {
+describe('zoom limits', () => {
   // https://github.com/recharts/recharts/issues/8393
-  it('keeps the limits when one of two <ZoomAndPan /> is removed', () => {
+  it('keeps the useZoom maxZoom when one of two <ZoomAndPan /> is removed', () => {
     const chart = (second: boolean) => (
-      <HeadlessChart zoomLimits={{ maxZoom: 2 }}>
+      <HeadlessChart maxZoom={2}>
         <ZoomAndPan />
         {second && <ZoomAndPan />}
       </HeadlessChart>
@@ -246,18 +227,32 @@ describe('zoom limits belong to the chart', () => {
     expect(zoomApi.viewport.x.end - zoomApi.viewport.x.start).toBeCloseTo(0.5);
   });
 
-  it('ignores the zoom settings of the Brush panorama chart', () => {
+  it('keeps the viewport of a chart with a Brush panorama', () => {
     render(
-      <HeadlessChart initialViewport={{ x: { start: 0.2, end: 0.6 } }} zoomLimits={{ maxZoom: 4 }}>
+      <HeadlessChart initialViewport={{ x: { start: 0.2, end: 0.6 } }}>
         <Brush>
-          <LineChart zoomLimits={{ maxZoom: 2 }}>
+          <LineChart>
             <Line dataKey="uv" isAnimationActive={false} />
           </LineChart>
         </Brush>
       </HeadlessChart>,
     );
 
-    expect(readState()?.zoom.x).toEqual({ start: 0.2, end: 0.6 });
-    expect(readState()?.zoomSettings.limits).toEqual({ minZoom: 1, maxZoom: 4 });
+    expect(readState()?.zoom.viewport.x).toEqual({ start: 0.2, end: 0.6 });
+  });
+
+  it('registers no gestures from a ZoomAndPan inside the Brush panorama', () => {
+    render(
+      <HeadlessChart>
+        <Brush>
+          <LineChart>
+            <Line dataKey="uv" isAnimationActive={false} />
+            <ZoomAndPan />
+          </LineChart>
+        </Brush>
+      </HeadlessChart>,
+    );
+
+    expect(readState()?.zoom.gestures).toEqual({});
   });
 });

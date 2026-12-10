@@ -43,9 +43,9 @@ export const SelectionOverData = () => (
 );
 
 const selectX: PointerGestureConfig = {
-  axis: 'x',
+  maxZoom: 25,
   regions: ['plot'],
-  bindings: { ...defaultZoomPointerBindings, pan: [], select: [{ kind: 'drag' }], reset: [] },
+  bindings: { ...defaultZoomPointerBindings, pan: [], select: [{ kind: 'drag', axis: 'x' }], reset: [] },
 };
 
 function DragSelection() {

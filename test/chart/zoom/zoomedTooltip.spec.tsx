@@ -79,17 +79,18 @@ describe('synced tooltip while the receiving chart is zoomed', () => {
   });
 
   function renderCharts(content?: TooltipProps['content'], receiverMargin?: Margin) {
-    const { container } = render(
+    const charts = (withSource: boolean) => (
       <>
-        <div id="source">
-          {/* zoomAxis="y" keeps the source at its full x view when the receiver zooms in on mount. */}
-          <LineChart width={320} height={240} data={data} syncId="zoomed" zoomAxis="y">
-            <XAxis dataKey="name" />
-            <YAxis />
-            <Tooltip content={content} />
-            <Line dataKey="value" isAnimationActive={false} />
-          </LineChart>
-        </div>
+        {withSource && (
+          <div id="source">
+            <LineChart width={320} height={240} data={data} syncId="zoomed">
+              <XAxis dataKey="name" />
+              <YAxis />
+              <Tooltip content={content} />
+              <Line dataKey="value" isAnimationActive={false} />
+            </LineChart>
+          </div>
+        )}
         <div id="receiver">
           <LineChart width={320} height={240} data={data} syncId="zoomed" margin={receiverMargin}>
             <XAxis dataKey="name" />
@@ -99,8 +100,11 @@ describe('synced tooltip while the receiving chart is zoomed', () => {
             <ZoomViewportProbe initialViewport={{ x: { start: 1 / 3, end: 1 } }} />
           </LineChart>
         </div>
-      </>,
+      </>
     );
+    // The source mounts after the receiver zoomed in, so it keeps its full view until the next zoom change.
+    const { container, rerender } = render(charts(false));
+    rerender(charts(true));
     const source = container.querySelector('#source');
     const receiver = container.querySelector('#receiver');
     assertNotNull(source);

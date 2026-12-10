@@ -6,6 +6,7 @@ import {
   KeyboardGestureConfig,
   useKeyboardGesture,
 } from '../../../src/chart/zoom/keyboardGesture';
+import { zoomBindingsX, zoomBindingsY } from '../../../src/chart/zoom/zoomBindingPresets';
 import { Line, LineChart, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
@@ -19,7 +20,12 @@ const data = [
   { name: 'D', value: 40 },
 ];
 
-const config: KeyboardGestureConfig = { bindings: defaultZoomKeyboardBindings, axis: 'x', zoomFactor: 2, panStep: 0.5 };
+const config: KeyboardGestureConfig = {
+  bindings: zoomBindingsX.keyboard,
+  maxZoom: 25,
+  zoomFactor: 2,
+  panStep: 0.5,
+};
 
 function KeyboardGesture({
   gestureConfig,
@@ -62,7 +68,7 @@ function renderChart({
   return {
     ...renderResult,
     surface,
-    zoom: () => readState()?.zoom,
+    zoom: () => readState()?.zoom.viewport,
     rerenderChart: (next: { gestureConfig?: KeyboardGestureConfig; withGesture?: boolean }) =>
       renderResult.rerender(chart(next.withGesture ?? true, next.gestureConfig ?? gestureConfig)),
   };
@@ -114,13 +120,13 @@ describe('keyboard gesture in a chart', () => {
   });
 
   describe('aria-keyshortcuts', () => {
-    it('lists exactly the installed gesture shortcuts for axis x', () => {
-      const { surface } = renderChart({ gestureConfig: { ...config, axis: 'x' } });
+    it('lists exactly the installed gesture shortcuts of the x preset', () => {
+      const { surface } = renderChart({ gestureConfig: config });
       expect(surface.getAttribute('aria-keyshortcuts')).toBe('Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight');
     });
 
-    it('lists all pan keys for axis xy', () => {
-      const { surface } = renderChart({ gestureConfig: { ...config, axis: 'xy' } });
+    it('lists all pan keys of the default bindings', () => {
+      const { surface } = renderChart({ gestureConfig: { ...config, bindings: defaultZoomKeyboardBindings } });
       expect(surface.getAttribute('aria-keyshortcuts')).toBe(
         'Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown',
       );
@@ -132,7 +138,7 @@ describe('keyboard gesture in a chart', () => {
     });
 
     it('removes the attribute when the gesture unmounts', () => {
-      const { container, rerenderChart } = renderChart({ gestureConfig: { ...config, axis: 'x' } });
+      const { container, rerenderChart } = renderChart({ gestureConfig: config });
       const getSurface = () => container.querySelector('svg.recharts-surface');
       expect(getSurface()?.getAttribute('aria-keyshortcuts')).toBe('Plus = - _ 0 Shift+ArrowLeft Shift+ArrowRight');
 
@@ -293,7 +299,7 @@ describe('keyboard tooltip in a zoomed scatter chart', () => {
         <YAxis dataKey="y" domain={[0, 50]} />
         <Tooltip />
         <Scatter data={points} isAnimationActive={false} />
-        <KeyboardGesture gestureConfig={{ ...config, axis: 'y' }} onState={() => {}} />
+        <KeyboardGesture gestureConfig={{ ...config, bindings: zoomBindingsY.keyboard }} onState={() => {}} />
       </ScatterChart>,
     );
     const surface = container.querySelector<SVGSVGElement>('svg.recharts-surface');

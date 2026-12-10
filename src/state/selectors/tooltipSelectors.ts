@@ -320,7 +320,7 @@ export const selectTooltipAxisRangeWithReverse: (state: RechartsRootState) => Ax
  * (index) axis is zoomed; the range is returned unchanged when not zoomed.
  */
 const selectTooltipZoomedAxisRangeWithReverse: (state: RechartsRootState) => AxisRange | undefined = createSelector(
-  [selectTooltipAxisRangeWithReverse, selectTooltipAxisType, (state: RechartsRootState) => state.zoom],
+  [selectTooltipAxisRangeWithReverse, selectTooltipAxisType, (state: RechartsRootState) => state.zoom.viewport],
   (range, axisType, zoom) => {
     if (range == null) {
       return range;

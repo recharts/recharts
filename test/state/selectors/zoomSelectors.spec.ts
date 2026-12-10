@@ -2,20 +2,16 @@ import { describe, it, expect } from 'vitest';
 import { defaultZoomWheelBindings } from '../../../src/chart/zoom/wheelGesture';
 import { defaultZoomKeyboardBindings } from '../../../src/chart/zoom/keyboardGesture';
 import { createRechartsStore } from '../../../src/state/store';
-import { setAxisViewport } from '../../../src/state/zoomSlice';
 import {
-  setZoomAxis,
-  removeZoomGestureSettings,
-  setZoomGestureSettings,
-  setZoomLimits,
-} from '../../../src/state/zoomSettingsSlice';
+  removeZoomGestureRegistration,
+  setAxisViewport,
+  setZoomGestureRegistration,
+} from '../../../src/state/zoomSlice';
 import {
   selectAxisViewport,
   selectIsZoomed,
   selectAriaKeyShortcuts,
   selectZoomGestureSettings,
-  selectSharedZoomAxis,
-  selectSharedZoomLimits,
   selectZoom,
 } from '../../../src/state/selectors/zoomSelectors';
 import { FULL_VIEWPORT } from '../../../src/util/zoom/viewport';
@@ -33,31 +29,10 @@ describe('zoom selectors', () => {
     expect(selectAxisViewport(store.getState(), 'y')).toEqual(FULL_VIEWPORT);
   });
 
-  it('selectSharedZoomLimits returns the chart-level zoom limits', () => {
-    const store = createRechartsStore();
-    const limits = { minZoom: 2, maxZoom: 10 };
-
-    expect(selectSharedZoomLimits(store.getState())).toEqual({ minZoom: 1, maxZoom: 25 });
-
-    store.dispatch(setZoomLimits(limits));
-
-    expect(selectSharedZoomLimits(store.getState())).toEqual(limits);
-  });
-
-  it('selectSharedZoomAxis returns the chart-level zoom axis', () => {
-    const store = createRechartsStore();
-
-    expect(selectSharedZoomAxis(store.getState())).toBe('xy');
-
-    store.dispatch(setZoomAxis('x'));
-
-    expect(selectSharedZoomAxis(store.getState())).toBe('x');
-  });
-
   it('selectAriaKeyShortcuts returns the shortcuts of the installed keyboard gesture', () => {
     const store = createRechartsStore();
     const keyboard = {
-      axis: 'x',
+      maxZoom: 25,
       zoomFactor: 1.15,
       panStep: 0.1,
       ariaKeyShortcuts: 'Plus = - _ 0',
@@ -66,7 +41,7 @@ describe('zoom selectors', () => {
 
     expect(selectAriaKeyShortcuts(store.getState())).toBeNull();
 
-    store.dispatch(setZoomGestureSettings({ id: 'a', kind: 'keyboard', settings: keyboard }));
+    store.dispatch(setZoomGestureRegistration({ id: 'a', kind: 'keyboard', settings: keyboard }));
 
     expect(selectAriaKeyShortcuts(store.getState())).toBe('Plus = - _ 0');
   });
@@ -74,7 +49,7 @@ describe('zoom selectors', () => {
   it('selectAriaKeyShortcuts keeps the shortcuts while another keyboard gesture is installed', () => {
     const store = createRechartsStore();
     const keyboard = {
-      axis: 'x',
+      maxZoom: 25,
       zoomFactor: 1.15,
       panStep: 0.1,
       ariaKeyShortcuts: 'Plus = - _ 0',
@@ -82,13 +57,13 @@ describe('zoom selectors', () => {
     } as const;
     const otherKeyboard = { ...keyboard, ariaKeyShortcuts: 'z' };
 
-    store.dispatch(setZoomGestureSettings({ id: 'a', kind: 'keyboard', settings: keyboard }));
-    store.dispatch(setZoomGestureSettings({ id: 'b', kind: 'keyboard', settings: otherKeyboard }));
-    store.dispatch(removeZoomGestureSettings('b'));
+    store.dispatch(setZoomGestureRegistration({ id: 'a', kind: 'keyboard', settings: keyboard }));
+    store.dispatch(setZoomGestureRegistration({ id: 'b', kind: 'keyboard', settings: otherKeyboard }));
+    store.dispatch(removeZoomGestureRegistration('b'));
 
     expect(selectAriaKeyShortcuts(store.getState())).toBe('Plus = - _ 0');
 
-    store.dispatch(removeZoomGestureSettings('a'));
+    store.dispatch(removeZoomGestureRegistration('a'));
 
     expect(selectAriaKeyShortcuts(store.getState())).toBeNull();
   });
@@ -96,7 +71,7 @@ describe('zoom selectors', () => {
   it('selectZoomGestureSettings returns the registered gesture settings', () => {
     const store = createRechartsStore();
     const wheel = {
-      axis: 'xy',
+      maxZoom: 25,
       regions: ['plot'],
       zoomFactor: 2,
       panStep: 0.01,
@@ -110,7 +85,7 @@ describe('zoom selectors', () => {
       touch: null,
     });
 
-    store.dispatch(setZoomGestureSettings({ id: 'a', kind: 'wheel', settings: wheel }));
+    store.dispatch(setZoomGestureRegistration({ id: 'a', kind: 'wheel', settings: wheel }));
 
     expect(selectZoomGestureSettings(store.getState()).wheel).toEqual(wheel);
   });
@@ -118,36 +93,36 @@ describe('zoom selectors', () => {
   it('selectZoomGestureSettings merges the registrations of every component, the latest winning', () => {
     const store = createRechartsStore();
     const wheel = {
-      axis: 'xy',
+      maxZoom: 25,
       regions: ['plot'],
       zoomFactor: 2,
       panStep: 0.01,
       bindings: defaultZoomWheelBindings,
     } as const;
     const otherWheel = {
-      axis: 'x',
+      maxZoom: 25,
       regions: ['plot'],
       zoomFactor: 3,
       panStep: 0.02,
       bindings: defaultZoomWheelBindings,
     } as const;
     const keyboard = {
-      axis: 'xy',
+      maxZoom: 25,
       zoomFactor: 1.15,
       panStep: 0.1,
       ariaKeyShortcuts: '',
       bindings: defaultZoomKeyboardBindings,
     } as const;
 
-    store.dispatch(setZoomGestureSettings({ id: 'a', kind: 'wheel', settings: wheel }));
-    store.dispatch(setZoomGestureSettings({ id: 'b', kind: 'wheel', settings: otherWheel }));
-    store.dispatch(setZoomGestureSettings({ id: 'c', kind: 'keyboard', settings: keyboard }));
+    store.dispatch(setZoomGestureRegistration({ id: 'a', kind: 'wheel', settings: wheel }));
+    store.dispatch(setZoomGestureRegistration({ id: 'b', kind: 'wheel', settings: otherWheel }));
+    store.dispatch(setZoomGestureRegistration({ id: 'c', kind: 'keyboard', settings: keyboard }));
     const merged = selectZoomGestureSettings(store.getState());
 
     expect(merged).toEqual({ wheel: otherWheel, pointer: null, keyboard, touch: null });
     expect(selectZoomGestureSettings(store.getState())).toBe(merged);
 
-    store.dispatch(removeZoomGestureSettings('b'));
+    store.dispatch(removeZoomGestureRegistration('b'));
 
     expect(selectZoomGestureSettings(store.getState()).wheel).toEqual(wheel);
   });

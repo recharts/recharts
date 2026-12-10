@@ -1,9 +1,9 @@
 import * as React from 'react';
 import { act, render, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
+import { zoomBindingsX, defaultZoomWheelBindings, Line, LineChart, XAxis, YAxis, ZoomAndPan } from '../../src';
 import { defaultZoomTouchBindings } from '../../src/chart/zoom/touchGesture';
-import { defaultZoomWheelBindings, Line, LineChart, XAxis, YAxis, ZoomAndPan } from '../../src';
-import type { ZoomAndPanProps, ZoomViewport } from '../../src';
+import type { ZoomAndPanProps } from '../../src';
 import { assertNotNull } from '../helper/assertNotNull';
 import { splitZoomProps, ZoomTestProps } from '../helper/splitZoomProps';
 
@@ -16,9 +16,9 @@ function flushRaf(): void {
 }
 
 function renderChart(zoomProps: ZoomTestProps & ZoomAndPanProps = {}) {
-  const { chartProps, gestureProps, viewportProbe } = splitZoomProps(zoomProps);
+  const { gestureProps, viewportProbe } = splitZoomProps(zoomProps);
   const utils = render(
-    <LineChart width={400} height={300} data={data} {...chartProps}>
+    <LineChart width={400} height={300} data={data}>
       <XAxis dataKey="name" />
       <YAxis />
       <Line dataKey="uv" isAnimationActive={false} />
@@ -44,7 +44,7 @@ describe('<ZoomAndPan />', () => {
 
   it('honours the axis prop (x only)', async () => {
     const onViewportChange = vi.fn();
-    const { wrapper } = renderChart({ axis: 'x', onViewportChange });
+    const { wrapper } = renderChart({ ...zoomBindingsX, onViewportChange });
     fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 150, ctrlKey: true });
     await waitFor(() => expect(onViewportChange).toHaveBeenCalled());
     const last = onViewportChange.mock.lastCall?.[0];
@@ -127,47 +127,23 @@ describe('<ZoomAndPan />', () => {
 });
 
 describe('zoom limits', () => {
-  it('minZoom > 1 applies on mount: the chart starts at the most zoomed-out allowed view', async () => {
-    let rendered: Required<ZoomViewport> | undefined;
-    const onRender = (viewport: Required<ZoomViewport>) => {
-      rendered = viewport;
-    };
-    renderChart({ zoomLimits: { minZoom: 2 }, onRender });
-    const last = rendered;
-    assertNotNull(last);
-    expect(last.x.end - last.x.start).toBeCloseTo(0.5, 5);
-    expect(last.y.end - last.y.start).toBeCloseTo(0.5, 5);
-  });
-
-  it('minZoom > 1 clamps initialViewport and keeps double-click reset at the allowed floor', async () => {
+  it('maxZoom limits the wheel, and double-click reset returns to the full view', async () => {
     const onViewportChange = vi.fn();
-    let rendered: Required<ZoomViewport> | undefined;
-    const onRender = (viewport: Required<ZoomViewport>) => {
-      rendered = viewport;
-    };
-    const { wrapper } = renderChart({
-      zoomLimits: { minZoom: 2 },
-      // Wider than 1/minZoom: must be clamped on mount.
-      initialViewport: { x: { start: 0.1, end: 0.9 } },
-      onViewportChange,
-      onRender,
-    });
-    const mounted = rendered;
-    assertNotNull(mounted);
-    expect(mounted.x.end - mounted.x.start).toBeCloseTo(0.5, 5);
+    const { wrapper } = renderChart({ maxZoom: 2, onViewportChange });
 
-    // Zoom further in, then reset: it must land back on the floor (width 1/minZoom), not full view.
-    fireEvent.wheel(wrapper, { deltaY: -240, clientX: 200, clientY: 150, ctrlKey: true });
+    // One wheel event zooms by at most one notch, so it takes several to reach maxZoom.
+    for (let i = 0; i < 20; i++) {
+      fireEvent.wheel(wrapper, { deltaY: -100, clientX: 200, clientY: 150, ctrlKey: true });
+    }
     await waitFor(() => {
       const zoomed = onViewportChange.mock.lastCall?.[0];
       assertNotNull(zoomed);
-      expect(zoomed.x.end - zoomed.x.start).toBeLessThan(0.5);
+      expect(zoomed.x.end - zoomed.x.start).toBeCloseTo(0.5, 5);
     });
-    onViewportChange.mockClear();
+
     fireEvent.doubleClick(wrapper, { clientX: 200, clientY: 150 });
-    await waitFor(() => expect(onViewportChange).toHaveBeenCalled());
-    const reset = onViewportChange.mock.lastCall?.[0];
-    assertNotNull(reset);
-    expect(reset.x.end - reset.x.start).toBeCloseTo(0.5, 5);
+    await waitFor(() =>
+      expect(onViewportChange).toHaveBeenLastCalledWith({ x: { start: 0, end: 1 }, y: { start: 0, end: 1 } }),
+    );
   });
 });

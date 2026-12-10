@@ -3,19 +3,29 @@ import {
   defaultZoomWheelBindings,
   installWheelGesture,
   WheelGestureConfig,
+  ZoomWheelBindings,
 } from '../../../src/chart/zoom/wheelGesture';
+import { zoomBindingsX } from '../../../src/chart/zoom/zoomBindingPresets';
 import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi, wheelEvent } from './zoomGestureTestHelpers';
 
 const WHEEL_STEP = 1.15;
 const WHEEL_PAN_STEP = 0.0015;
 
 const defaultConfig: WheelGestureConfig = {
-  axis: 'xy',
+  maxZoom: 25,
   regions: ['plot', 'xAxis', 'yAxis'],
   bindings: { ...defaultZoomWheelBindings, zoom: [...defaultZoomWheelBindings.zoom, {}] },
   zoomFactor: WHEEL_STEP,
   panStep: WHEEL_PAN_STEP,
 };
+
+/** The bindings with every binding restricted to one dimension. */
+function withAxis(axis: 'x' | 'y', bindings: ZoomWheelBindings = defaultConfig.bindings): ZoomWheelBindings {
+  return {
+    zoom: bindings.zoom.map(binding => ({ ...binding, axis })),
+    pan: bindings.pan.map(binding => ({ ...binding, axis })),
+  };
+}
 
 describe('installWheelGesture', () => {
   let api: MockZoomApi, uninstall: () => void;
@@ -97,27 +107,71 @@ describe('installWheelGesture', () => {
   });
 
   describe('modifiers over the plot', () => {
-    it('pans horizontally with shift', () => {
+    it('pans x by the larger delta with shift, whichever its direction', () => {
       install();
-      api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50, shiftKey: true }));
+      api.element.dispatchEvent(wheelEvent({ deltaX: 100, clientX: 50, clientY: 50, shiftKey: true }));
+      expect(api.panBy).toHaveBeenCalledTimes(1);
+      expect(api.panBy).toHaveBeenCalledWith('x', 100 * WHEEL_PAN_STEP);
 
+      api.panBy.mockClear();
+      api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50, shiftKey: true }));
+      expect(api.panBy).toHaveBeenCalledTimes(1);
       expect(api.panBy).toHaveBeenCalledWith('x', 100 * WHEEL_PAN_STEP);
       expect(api.zoomBy).not.toHaveBeenCalled();
     });
 
-    it('pans vertically with shift and ctrl', () => {
-      install();
-      api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50, shiftKey: true, ctrlKey: true }));
+    it('pans x by the horizontal delta and y by the vertical one with an xy binding', () => {
+      install({ bindings: { ...defaultZoomWheelBindings, pan: [{ modifiers: ['Shift'] }] } });
+      api.element.dispatchEvent(wheelEvent({ deltaX: 100, clientX: 50, clientY: 50, shiftKey: true }));
+      expect(api.panBy).toHaveBeenCalledWith('x', 100 * WHEEL_PAN_STEP);
+      expect(api.panBy).not.toHaveBeenCalledWith('y', 100 * WHEEL_PAN_STEP);
 
+      api.panBy.mockClear();
+      api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50, shiftKey: true }));
       expect(api.panBy).toHaveBeenCalledWith('y', 100 * WHEEL_PAN_STEP);
-      expect(api.panBy).not.toHaveBeenCalledWith('x', expect.anything());
+      expect(api.panBy).not.toHaveBeenCalledWith('x', 100 * WHEEL_PAN_STEP);
+      expect(api.zoomBy).not.toHaveBeenCalled();
     });
 
-    it('treats meta as ctrl', () => {
+    it('pans nothing over an axis band that the binding leaves out', () => {
+      api.pointerRegion.mockReturnValue('yAxis');
       install();
-      api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50, shiftKey: true, metaKey: true }));
+      const shift = wheelEvent({ deltaY: 100, clientX: 50, clientY: 50, shiftKey: true });
+      api.element.dispatchEvent(shift);
+      expect(shift.defaultPrevented).toBe(false);
+      expect(api.panBy).not.toHaveBeenCalled();
 
+      api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50, shiftKey: true, ctrlKey: true }));
       expect(api.panBy).toHaveBeenCalledWith('y', 100 * WHEEL_PAN_STEP);
+    });
+
+    it('pans the only axis of the gesture by the larger delta with shift', () => {
+      install({ bindings: withAxis('x') });
+      api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50, shiftKey: true }));
+
+      expect(api.panBy).toHaveBeenCalledTimes(1);
+      expect(api.panBy).toHaveBeenCalledWith('x', 100 * WHEEL_PAN_STEP);
+    });
+
+    it.each(['ctrlKey', 'metaKey'] as const)('pans y by the larger delta with Shift and %s', key => {
+      install();
+      const event = wheelEvent({ deltaX: 100, clientX: 50, clientY: 50, shiftKey: true, [key]: true });
+      api.element.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(api.panBy).toHaveBeenCalledTimes(1);
+      expect(api.panBy).toHaveBeenCalledWith('y', 100 * WHEEL_PAN_STEP);
+      expect(api.zoomBy).not.toHaveBeenCalled();
+    });
+
+    it('leaves Ctrl + Shift to the browser when no binding pans with it', () => {
+      install({ bindings: zoomBindingsX.wheel });
+      const event = wheelEvent({ deltaY: 100, clientX: 50, clientY: 50, shiftKey: true, ctrlKey: true });
+      api.element.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(api.panBy).not.toHaveBeenCalled();
+      expect(api.zoomBy).not.toHaveBeenCalled();
     });
 
     it('uses the dominant delta axis for the pan amount', () => {
@@ -129,7 +183,7 @@ describe('installWheelGesture', () => {
 
     it('pans toward the screen right for a positive delta, leaving axis orientation to the api', () => {
       install();
-      api.element.dispatchEvent(wheelEvent({ deltaY: 100, clientX: 50, clientY: 50, shiftKey: true }));
+      api.element.dispatchEvent(wheelEvent({ deltaX: 100, clientX: 50, clientY: 50, shiftKey: true }));
 
       expect(api.panBy).toHaveBeenCalledWith('x', 100 * WHEEL_PAN_STEP);
     });
@@ -180,7 +234,7 @@ describe('installWheelGesture', () => {
 
   describe('axis', () => {
     it('zooms only the configured dimension over the plot', () => {
-      install({ axis: 'x' });
+      install({ bindings: withAxis('x') });
       api.element.dispatchEvent(wheelEvent({ deltaY: -100, clientX: 50, clientY: 50 }));
 
       expect(api.zoomBy).toHaveBeenCalledWith('x', WHEEL_STEP, 0.5);
@@ -189,7 +243,7 @@ describe('installWheelGesture', () => {
 
     it('lets the page scroll when the wheel would only act on a dimension that is not configured', () => {
       api.pointerRegion.mockReturnValue('yAxis');
-      install({ axis: 'x' });
+      install({ bindings: withAxis('x') });
       const event = wheelEvent({ deltaY: -100, clientX: 50, clientY: 50 });
       api.element.dispatchEvent(event);
 
@@ -198,9 +252,9 @@ describe('installWheelGesture', () => {
     });
 
     it('reads the latest config at event time', () => {
-      let config: WheelGestureConfig = { ...defaultConfig, axis: 'x' };
+      let config: WheelGestureConfig = { ...defaultConfig, bindings: withAxis('x') };
       uninstall = installWheelGesture(api, () => config);
-      config = { ...config, axis: 'y' };
+      config = { ...config, bindings: withAxis('y') };
       api.element.dispatchEvent(wheelEvent({ deltaY: -100, clientX: 50, clientY: 50 }));
 
       expect(api.zoomBy).toHaveBeenCalledWith('y', WHEEL_STEP, 0.5);
@@ -282,7 +336,7 @@ describe('installWheelGesture', () => {
     });
 
     it('pans by the delta in pixels whatever unit it arrives in', () => {
-      install();
+      install({ bindings: withAxis('x') });
       scroll({ deltaY: 3, deltaMode: WheelEvent.DOM_DELTA_LINE, shiftKey: true });
 
       expect(api.panBy.mock.lastCall?.[1]).toBeCloseTo(100 * WHEEL_PAN_STEP, 10);
@@ -348,13 +402,6 @@ describe('installWheelGesture', () => {
       expect(api.refreshPointer).not.toHaveBeenCalled();
     });
 
-    it('keeps a Ctrl + Shift pan at an edge from reaching the page zoom', () => {
-      api.panBy.mockReturnValue(false);
-      install();
-
-      expect(pinch(5, { shiftKey: true }).defaultPrevented).toBe(true);
-    });
-
     it.each([
       ['page', defaultZoomWheelBindings],
       ['zoom', { ...defaultZoomWheelBindings, zoom: [...defaultZoomWheelBindings.zoom, {}] }],
@@ -369,7 +416,7 @@ describe('installWheelGesture', () => {
 
     it('is kept from the page zoom over an axis the chart does not zoom', () => {
       api.pointerRegion.mockReturnValue('yAxis');
-      install({ axis: 'x' });
+      install({ bindings: withAxis('x') });
 
       expect(pinch(-5).defaultPrevented).toBe(true);
       expect(api.zoomBy).not.toHaveBeenCalled();
@@ -391,16 +438,9 @@ describe('installWheelGesture', () => {
       expect(api.refreshPointer).not.toHaveBeenCalled();
     });
 
-    it('does not scroll the page when a Shift pan is at an edge', () => {
-      api.panBy.mockReturnValue(false);
-      install({ bindings: defaultZoomWheelBindings });
-
-      expect(scroll({ shiftKey: true }).defaultPrevented).toBe(true);
-    });
-
     it('does not scroll the page over an axis the chart does not zoom', () => {
       api.pointerRegion.mockReturnValue('yAxis');
-      install({ axis: 'x', bindings: defaultZoomWheelBindings });
+      install({ bindings: zoomBindingsX.wheel });
 
       expect(scroll().defaultPrevented).toBe(true);
       expect(api.zoomBy).not.toHaveBeenCalled();
@@ -444,9 +484,9 @@ describe('installWheelGesture', () => {
           expect(api.zoomBy).toHaveBeenLastCalledWith('y', WHEEL_STEP, 0.5);
         });
 
-        it('matches modifiers exactly and pans with a configurable axis and direction', () => {
+        it('matches modifiers exactly and pans with a configurable direction', () => {
           install({
-            bindings: { ...defaultZoomWheelBindings, pan: [{ modifiers: ['Alt'], axis: 'auto', reverse: true }] },
+            bindings: { ...defaultZoomWheelBindings, pan: [{ modifiers: ['Alt'], reverse: true, axis: 'x' }] },
           });
           const plain = wheelEvent({ deltaX: 100, clientX: 50, clientY: 50 });
           const extraModifier = wheelEvent({ deltaX: 100, clientX: 50, clientY: 50, altKey: true, shiftKey: true });
@@ -546,13 +586,17 @@ describe('installWheelGesture', () => {
         expect(api.zoomBy).toHaveBeenCalledWith('x', WHEEL_STEP, 0.5);
       });
 
-      it('pans with Shift, and vertically with Ctrl + Shift', () => {
+      it('pans x with Shift by the larger delta', () => {
         install({ bindings: defaultZoomWheelBindings });
         scroll({ shiftKey: true });
-        expect(api.panBy).toHaveBeenLastCalledWith('x', -100 * WHEEL_PAN_STEP);
+        expect(api.panBy).toHaveBeenCalledWith('x', -100 * WHEEL_PAN_STEP);
 
-        scroll({ shiftKey: true, ctrlKey: true });
-        expect(api.panBy).toHaveBeenLastCalledWith('y', -100 * WHEEL_PAN_STEP);
+        uninstall();
+        api.panBy.mockClear();
+        install({ bindings: zoomBindingsX.wheel });
+        scroll({ shiftKey: true });
+        expect(api.panBy).toHaveBeenCalledTimes(1);
+        expect(api.panBy).toHaveBeenLastCalledWith('x', -100 * WHEEL_PAN_STEP);
         expect(api.zoomBy).not.toHaveBeenCalled();
       });
     });
@@ -577,7 +621,7 @@ describe('installWheelGesture', () => {
       });
 
       it('leaves a mostly vertical swipe to the page on a chart that only pans x', () => {
-        install({ bindings: { ...defaultZoomWheelBindings, pan: [...defaultZoomWheelBindings.pan, {}] }, axis: 'x' });
+        install({ bindings: { ...zoomBindingsX.wheel, pan: [...zoomBindingsX.wheel.pan, { axis: 'x' }] } });
 
         expect(scroll({ deltaX: 3, deltaY: 40 }).defaultPrevented).toBe(false);
         expect(api.panBy).not.toHaveBeenCalled();

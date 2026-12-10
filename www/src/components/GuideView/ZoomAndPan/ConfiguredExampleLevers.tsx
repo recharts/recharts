@@ -1,55 +1,59 @@
-import type { CartesianZoomProps, ZoomAndPanProps, ZoomAxis } from 'recharts';
+import type { ZoomAxis } from 'recharts';
 import type { Lever } from '../../Shared/levers/Levers.tsx';
 import { createCheckboxLever, createRangeLever, createSelectLever } from '../../Shared/levers/Levers.tsx';
-import { configuredExampleDefaultState } from './ConfiguredExample.tsx';
+import { configuredExampleDefaultState, type ConfiguredExampleProps } from './ConfiguredExample.tsx';
 
-type ConfiguredExampleProps = ZoomAndPanProps & CartesianZoomProps;
-
+/**
+ * Control state saved by earlier versions of this page. The axis and zoom limits used to be chart
+ * props, and the axis is now chosen with a preset of bindings.
+ */
 type LegacyConfiguredExampleState = ConfiguredExampleProps & {
+  zoomAxis?: ZoomAxis;
+  axis?: ZoomAxis;
+  zoomLimits?: { minZoom?: number; maxZoom?: number };
   minZoom?: number;
-  maxZoom?: number;
   /** Renamed to `keyboardPanStep`. */
   panStep?: number;
 };
 
 export function migrateConfiguredExampleState(legacy: LegacyConfiguredExampleState): ConfiguredExampleProps {
-  const hasLimits = 'minZoom' in legacy || 'maxZoom' in legacy;
-  if (!hasLimits && !('panStep' in legacy)) {
+  if (!(
+    'zoomAxis' in legacy ||
+    'axis' in legacy ||
+    'zoomLimits' in legacy ||
+    'minZoom' in legacy ||
+    'panStep' in legacy
+  )) {
     return legacy;
   }
-  const { minZoom, maxZoom, panStep, ...current } = legacy;
+  const { zoomAxis, axis, zoomLimits, minZoom, panStep, ...current } = legacy;
+  const maxZoom = zoomLimits?.maxZoom ?? current.maxZoom;
+  const preset = current.preset ?? axis ?? zoomAxis;
   return {
     ...current,
+    ...(preset != null ? { preset } : {}),
+    ...(typeof maxZoom === 'number' ? { maxZoom } : {}),
     ...(typeof panStep === 'number' && current.keyboardPanStep == null ? { keyboardPanStep: panStep } : {}),
-    ...(hasLimits
-      ? {
-          zoomLimits: {
-            ...(typeof minZoom === 'number' ? { minZoom } : {}),
-            ...(typeof maxZoom === 'number' ? { maxZoom } : {}),
-            ...current.zoomLimits,
-          },
-        }
-      : {}),
   };
 }
 
 const configuredExampleLevers = [
   createSelectLever<ConfiguredExampleProps, ZoomAxis>({
-    key: 'zoomAxis',
-    label: 'zoomAxis (chart)',
+    key: 'preset',
+    label: 'bindings preset',
     options: [
-      { value: 'xy', label: 'xy (both axes, default)' },
-      { value: 'x', label: 'x only' },
-      { value: 'y', label: 'y only' },
+      { value: 'xy', label: 'zoomBindingsXY (both axes, default)' },
+      { value: 'x', label: 'zoomBindingsX (x only)' },
+      { value: 'y', label: 'zoomBindingsY (y only)' },
     ],
-    description: 'Chart prop: which dimensions of the viewport can change',
-    getValue: state => state.zoomAxis ?? configuredExampleDefaultState.zoomAxis,
-    onChange: (zoomAxis, state) => ({ ...state, zoomAxis }),
+    description: 'The bindings of the gestures that are on, which decide the dimensions they change',
+    getValue: state => state.preset ?? configuredExampleDefaultState.preset,
+    onChange: (preset, state) => ({ ...state, preset }),
   }),
   createCheckboxLever<ConfiguredExampleProps>({
     key: 'wheel',
     label: 'wheel',
-    description: 'Ctrl/Cmd + wheel and trackpad pinch zoom. Shift + wheel pans.',
+    description: 'Ctrl/Cmd + wheel and trackpad pinch zoom. Shift + wheel pans x; Ctrl/Cmd + Shift + wheel pans y.',
     getValue: state => state.wheel !== false,
     onChange: (wheel, state) => ({ ...state, wheel }),
   }),
@@ -87,31 +91,8 @@ const configuredExampleLevers = [
     onChange: (touch, state) => ({ ...state, touch }),
   }),
   createRangeLever<ConfiguredExampleProps>({
-    key: 'minZoom',
-    label: 'zoomLimits.minZoom (chart)',
-    min: 1,
-    max: 10,
-    step: 1,
-    description: (
-      <>
-        Furthest zoom-out. <code>1</code> shows the full data; <code>2</code> stops at half of it. Resetting returns to
-        this window.
-      </>
-    ),
-    getValue: state => state.zoomLimits?.minZoom ?? configuredExampleDefaultState.zoomLimits.minZoom,
-    onChange: (minZoom, state) => ({
-      ...state,
-      zoomLimits: {
-        ...state.zoomLimits,
-        minZoom,
-        maxZoom: Math.max(state.zoomLimits?.maxZoom ?? configuredExampleDefaultState.zoomLimits.maxZoom, minZoom),
-      },
-    }),
-    formatValue: value => ` (furthest out: ${value}×)`,
-  }),
-  createRangeLever<ConfiguredExampleProps>({
     key: 'maxZoom',
-    label: 'zoomLimits.maxZoom (chart)',
+    label: 'maxZoom',
     min: 1,
     max: 50,
     step: 1,
@@ -120,15 +101,8 @@ const configuredExampleLevers = [
         How far in gestures can zoom. <code>25</code> shows a 25th of the data.
       </>
     ),
-    getValue: state => state.zoomLimits?.maxZoom ?? configuredExampleDefaultState.zoomLimits.maxZoom,
-    onChange: (maxZoom, state) => ({
-      ...state,
-      zoomLimits: {
-        ...state.zoomLimits,
-        maxZoom,
-        minZoom: Math.min(state.zoomLimits?.minZoom ?? configuredExampleDefaultState.zoomLimits.minZoom, maxZoom),
-      },
-    }),
+    getValue: state => state.maxZoom ?? configuredExampleDefaultState.maxZoom,
+    onChange: (maxZoom, state) => ({ ...state, maxZoom }),
     formatValue: value => ` (deepest in: ${value}×)`,
   }),
   createRangeLever<ConfiguredExampleProps>({

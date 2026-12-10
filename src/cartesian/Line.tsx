@@ -17,12 +17,12 @@ import { Layer } from '../container/Layer';
 import { LineDrawShape, LineDrawShapeProps } from './LineDrawShape';
 import {
   GeometryProjector,
+  useZoomAnimation,
   useZoomAwareAnimation,
   useZoomAwareInterpolator,
   useZoomProjection,
-} from '../animation/useZoomAwareAnimation';
+} from '../animation/zoomAnimationRegistry';
 import { IDENTITY_PROJECTION, projectNullablePosition, ZoomProjection } from '../util/zoom/projection';
-import { zoomedLineLengths } from './zoomedLineLength';
 import { useAnimationId } from '../util/useAnimationId';
 import { useAnimatedLineLength } from './useAnimatedLineLength';
 import {
@@ -781,6 +781,7 @@ function CurveWithAnimation({
   } = props;
   const animationDisabled = isAnimationActive === false;
   const totalLength = animationDisabled ? 0 : getTotalLength(pathRef.current);
+  const { lineLengths } = useZoomAnimation();
   const zoomProjection = useZoomProjection(xAxisId, yAxisId);
   const zoomAware = useZoomAwareAnimation(points, points, zoomProjection, projectLinePoints);
   const hasCustomDots = React.isValidElement(props.dot) || typeof props.dot === 'function';
@@ -853,14 +854,7 @@ function CurveWithAnimation({
             ? null
             : getVisibleLength(
                 animationElapsedTime,
-                zoomedLineLengths(
-                  totalLength,
-                  stepData,
-                  measuredProjection,
-                  zoomProjection,
-                  props.type,
-                  props.connectNulls,
-                ),
+                lineLengths(totalLength, stepData, measuredProjection, zoomProjection, props.type, props.connectNulls),
               );
           const visibleLength = animationActive ? lineLength : null;
           return (
