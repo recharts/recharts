@@ -1,6 +1,14 @@
 import React from 'react';
 import { describe, expectTypeOf, it } from 'vitest';
-import { Bar, BarChart, BarRectangleItem, BarShapeProps, getRelativeCoordinate } from '../../../src';
+import {
+  Bar,
+  BarChart,
+  BarRectangleItem,
+  BarShapeProps,
+  getRelativeCoordinate,
+  matchAppend,
+  matchByDataKey,
+} from '../../../src';
 import { rechartsTestRender } from '../../helper/createSelectorTestCase';
 import { expectBars, ExpectedBar } from '../../helper/expectBars';
 
@@ -388,6 +396,28 @@ describe('BarRectangleItem payload type', () => {
         <Bar data={data} dataKey="value" onClick={entry => entry.payload?.name.toUpperCase()} />
         {/* @ts-expect-error the payload has no such property */}
         <Bar data={data} dataKey="value" onClick={entry => entry.payload?.nonexistent} />
+      </BarChart>
+    );
+  });
+
+  it('should type the item payload in animationMatchBy', () => {
+    return (
+      <BarChart data={data}>
+        <Bar dataKey="value" animationMatchBy={item => item.payload.anything} />
+        <Bar<ExampleDataPoint, number>
+          dataKey="value"
+          animationMatchBy={item => {
+            expectTypeOf(item.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            return item.payload?.name ?? null;
+          }}
+        />
+        <Bar<ExampleDataPoint, number>
+          dataKey="value"
+          // @ts-expect-error the payload has no such property
+          animationMatchBy={item => item.payload?.nonexistent}
+        />
+        <Bar<ExampleDataPoint, number> dataKey="value" animationMatchBy={matchByDataKey('name')} />
+        <Bar<ExampleDataPoint, number> dataKey="value" animationMatchBy={matchAppend} />
       </BarChart>
     );
   });

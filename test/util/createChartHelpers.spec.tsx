@@ -181,6 +181,7 @@ describe('Chart Helpers', () => {
             dataKey="value"
             onClick={entry => entry.payload?.name.toUpperCase()}
             shape={props => <rect name={props.payload?.name} />}
+            animationMatchBy={item => item.payload?.name ?? null}
           />
         </Typed.BarChart>
       );
@@ -192,6 +193,11 @@ describe('Chart Helpers', () => {
             dataKey="value"
             // @ts-expect-error the payload has no such property
             onClick={entry => entry.payload?.nonexistent}
+          />
+          <Typed.Bar
+            dataKey="value"
+            // @ts-expect-error the payload has no such property
+            animationMatchBy={item => item.payload?.nonexistent}
           />
         </Typed.BarChart>
       );

@@ -400,7 +400,7 @@ export interface BarProps<DataPointType, ValueAxisType>
    * @see matchByDataKey
    * @see matchAppend
    */
-  animationMatchBy?: AnimationMatchByProp<BarRectangleItem>;
+  animationMatchBy?: AnimationMatchByProp<BarRectangleItem<DataPointType>>;
   /**
    * The unique identifier of this component.
    * Used as an HTML attribute `id`, and also to identify this element internally.
