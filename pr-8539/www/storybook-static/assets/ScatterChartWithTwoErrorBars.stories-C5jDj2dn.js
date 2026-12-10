@@ -1,0 +1,59 @@
+import{R as r}from"./iframe-ldjPnwNq.js";import{g as l}from"./utils-ePvtT4un.js";import{S as m}from"./ScatterChartArgs-BempXs4y.js";import{S as s}from"./ScatterChart-BDecRaWB.js";import{C as d}from"./CartesianGrid-BPpO0qE_.js";import{X as c}from"./XAxis-CCF_5ISb.js";import{Y as y}from"./YAxis-v_ILPV-j.js";import{S as h}from"./Scatter-uGpYKS8E.js";import{E as e}from"./ErrorBar-DXOVs1Kk.js";import{T as u}from"./Tooltip-CW-oBC_a.js";import"./preload-helper-Dp1pzeXC.js";import"./RechartsWrapper-Ba7cQe77.js";import"./zIndexSlice-CWQVzUn_.js";import"./resolveDefaultProps-DW9HruWU.js";import"./get-DkFe6FfX.js";import"./redux-toolkit.esm-DtO8tgaf.js";import"./index-Dh90MEeP.js";import"./index-CnU6H8kL.js";import"./axisSelectors-CFI8MmCU.js";import"./polarAxisSelectors-i1qbfnA6.js";import"./PolarUtils-CTnnDHZv.js";import"./diverging-DjXyNMUD.js";import"./index-CxtBWinF.js";import"./index-wfjthjH1.js";import"./renderedTicksSlice-BSRKYl-a.js";import"./index-CBfr3y_q.js";import"./fillDefinitions-Dc0Kj2qs.js";import"./CartesianChart-C7vC4TdO.js";import"./chartDataContext-qoYZSvFz.js";import"./CategoricalChart-BvxC1sVT.js";import"./CartesianAxis-BWC08kmg.js";import"./tags-1ets24TJ.js";import"./Layer-QFGgiNib.js";import"./Text-nxFVkRxN.js";import"./ZIndexLayer-BeBUciP3.js";import"./Label-D8LhKZx9.js";import"./types-BUFIA0AC.js";import"./getClassNameFromUnknown-Jg1grEQN.js";import"./dataEntryStyles-c-ww71Vp.js";import"./activeStyles-DbcIcb2v.js";import"./useAnimationId-DYwXXcKC.js";import"./Curve-CgmxUmQT.js";import"./step-C7IFWB76.js";import"./path-BBMZd4YL.js";import"./tooltipContext-MpbQhYD9.js";import"./Symbols--cqTL8Yj.js";import"./symbol-CW74eO6a.js";import"./ActiveShapeUtils--FEi1-7u.js";import"./ErrorBarContext-NpFihdG5.js";import"./SetGraphicalItem-DhMgD5cS.js";import"./useEffectiveDataKey-CVhXjqrT.js";import"./CSSTransitionAnimate-CwApF0Ru.js";import"./util-Dxo8gN5i.js";import"./getUniqPayload-Cp6Jdj9a.js";import"./uniqBy-DEckz2wg.js";import"./Cross-TA5rWFvt.js";import"./Rectangle-D2mMPccL.js";import"./Sector-B6LgW1Qs.js";const Er={component:s,argTypes:m,docs:{autodocs:!1}},t={render:o=>{const p=[{x:100,y:200,errorY:30,errorX:30},{x:120,y:100,errorY:[500,30],errorX:[200,30]},{x:170,y:300,errorY:[10,20],errorX:20},{x:140,y:250,errorY:30,errorX:20},{x:150,y:400,errorY:[20,300],errorX:30},{x:110,y:280,errorY:40,errorX:40}];return r.createElement(s,{width:400,height:400,margin:{top:20,right:20,bottom:20,left:20},layout:o.layout},r.createElement(d,null),r.createElement(c,{type:"number",dataKey:"x",name:"stature",unit:"cm",allowDataOverflow:o.allowDataOverflow}),r.createElement(y,{type:"number",dataKey:"y",name:"weight",unit:"kg",allowDataOverflow:o.allowDataOverflow}),r.createElement(h,{name:"A school",data:p,fill:"blue"},r.createElement(e,{dataKey:"errorX",width:2,strokeWidth:3,stroke:"green",direction:"x"}),r.createElement(e,{dataKey:"errorY",width:4,strokeWidth:2,stroke:"red",direction:"y"})),r.createElement(u,{cursor:{strokeDasharray:"3 3"}}))},args:l(m),parameters:{controls:{include:["layout","allowDataOverflow"]}}},Xr=["WithErrorBarsAndExtendedDomain"];var a,n,i;t.parameters={...t.parameters,docs:{...(a=t.parameters)==null?void 0:a.docs,source:{originalSource:`{
+  render: (args: Args) => {
+    const data = [{
+      x: 100,
+      y: 200,
+      errorY: 30,
+      errorX: 30
+    }, {
+      x: 120,
+      y: 100,
+      errorY: [500, 30],
+      errorX: [200, 30]
+    }, {
+      x: 170,
+      y: 300,
+      errorY: [10, 20],
+      errorX: 20
+    }, {
+      x: 140,
+      y: 250,
+      errorY: 30,
+      errorX: 20
+    }, {
+      x: 150,
+      y: 400,
+      errorY: [20, 300],
+      errorX: 30
+    }, {
+      x: 110,
+      y: 280,
+      errorY: 40,
+      errorX: 40
+    }];
+    return <ScatterChart width={400} height={400} margin={{
+      top: 20,
+      right: 20,
+      bottom: 20,
+      left: 20
+    }} layout={args.layout}>
+        <CartesianGrid />
+        <XAxis type="number" dataKey="x" name="stature" unit="cm" allowDataOverflow={args.allowDataOverflow} />
+        <YAxis type="number" dataKey="y" name="weight" unit="kg" allowDataOverflow={args.allowDataOverflow} />
+        <Scatter name="A school" data={data} fill="blue">
+          {/* This ErrorBar does render, but it does not extend the domain of XAxis unfortunately */}
+          <ErrorBar dataKey="errorX" width={2} strokeWidth={3} stroke="green" direction="x" />
+          <ErrorBar dataKey="errorY" width={4} strokeWidth={2} stroke="red" direction="y" />
+        </Scatter>
+        <Tooltip cursor={{
+        strokeDasharray: '3 3'
+      }} />
+      </ScatterChart>;
+  },
+  args: getStoryArgsFromArgsTypesObject(ScatterChartArgs),
+  parameters: {
+    controls: {
+      include: ['layout', 'allowDataOverflow']
+    }
+  }
+}`,...(i=(n=t.parameters)==null?void 0:n.docs)==null?void 0:i.source}}};export{t as WithErrorBarsAndExtendedDomain,Xr as __namedExportsOrder,Er as default};
