@@ -470,7 +470,8 @@ export function PolarRadiusAxis<DataPointType = any, DataValueType = any>(
         tickCount={props.tickCount}
         tick={props.tick}
       />
-      <PolarRadiusAxisWrapper {...props} />
+      {/* A hidden axis still sets up the scale of the chart, it only renders nothing */}
+      {props.hide ? null : <PolarRadiusAxisWrapper {...props} />}
     </>
   );
 }
