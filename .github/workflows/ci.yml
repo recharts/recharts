@@ -488,7 +488,7 @@ jobs:
     name: Deploy bundle report
     needs: [bundle_size]
     # Publish whenever the report was uploaded, even if BundleWatch failed after it: that is when the report matters most.
-    # Pull requests from forks get no write token. Their report is in the Bundle size job's summary.
+    # Pull requests from forks get no write token. bundle-report-fork-comment.yml comments on those instead.
     if: >-
       !cancelled() && needs.bundle_size.outputs.report_uploaded == 'true' &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)

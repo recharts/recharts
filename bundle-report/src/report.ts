@@ -250,3 +250,86 @@ export function renderMarkdownSummary(report: BundleReport): string {
   );
   return `${lines.join('\n')}\n`;
 }
+
+/** What is known about a fork's pull request from GitHub itself, as opposed to from the report its CI run made. */
+export type ForkPullRequest = {
+  /** `owner/name` of the repository the pull request is against. */
+  readonly repository: string;
+  readonly number: number;
+  readonly headSha: string;
+  readonly baseRef: string;
+  /** The workflow run that measured the bundles, and its artifact with the report. */
+  readonly runId: number;
+  readonly artifactId: number;
+};
+
+const MAX_BUNDLES = 200;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value != null && !Array.isArray(value);
+}
+
+function parseSize(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw new Error('A bundle size is not a non-negative integer.');
+  }
+  return value;
+}
+
+function parseBundle(value: unknown): BundleMeasurement {
+  // Names end up in a comment, so nothing that could make a link, a mention or HTML out of them.
+  if (!isRecord(value) || typeof value.name !== 'string' || !/^[\w.-]{1,100}$/.test(value.name)) {
+    throw new Error('A bundle has no valid name.');
+  }
+  return {
+    name: value.name,
+    file: '',
+    minifiedBytes: parseSize(value.minifiedBytes),
+    gzipBytes: parseSize(value.gzipBytes),
+    modules: {},
+  };
+}
+
+function parseSnapshot(value: unknown, label: string, sha: unknown): BundleSnapshot {
+  if (!isRecord(value) || !Array.isArray(value.bundles) || value.bundles.length > MAX_BUNDLES) {
+    throw new Error(`The report has no valid list of bundles for ${label}.`);
+  }
+  if (typeof sha !== 'string' || !/^[0-9a-f]{40}$/.test(sha)) {
+    throw new Error(`The report has no valid commit hash for ${label}.`);
+  }
+  return { label, sha, generatedAt: '', bundles: value.bundles.map(parseBundle) };
+}
+
+/**
+ * The PR comment for a pull request from a fork, whose report is not published.
+ *
+ * The fork's CI run made the report, so it can contain anything. This runs with permission to comment,
+ * so it takes only sizes, bundle names and the base commit hash from the report, after checking them.
+ */
+export function renderForkComment(untrustedReport: unknown, pullRequest: ForkPullRequest): string {
+  if (!isRecord(untrustedReport) || untrustedReport.schemaVersion !== 1) {
+    throw new Error('Not a bundle report of a known version.');
+  }
+  const { head, base } = untrustedReport;
+  const { repository, number, headSha, baseRef, runId, artifactId } = pullRequest;
+  const summary = renderMarkdownSummary({
+    schemaVersion: 1,
+    head: parseSnapshot(head, `PR #${number}`, headSha),
+    base: base == null ? null : parseSnapshot(base, baseRef, isRecord(base) ? base.sha : undefined),
+  });
+  const artifactUrl = `https://github.com/${repository}/actions/runs/${runId}/artifacts/${artifactId}`;
+
+  return `${summary}
+Reports of pull requests from forks are not published. To see the full report, [download it](${artifactUrl}), or run this in your Recharts checkout:
+
+\`\`\`sh
+dir=$(mktemp -d)
+gh run download ${runId} --repo ${repository} --name bundle-report --dir "$dir"
+mkdir -p bundle-report/data
+cp "$dir/report.json" bundle-report/data/
+npm run bundle-report:dev
+\`\`\`
+
+Then open http://localhost:3200. The download expires after 14 days.
+`;
+}

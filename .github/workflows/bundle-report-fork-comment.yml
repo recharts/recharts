@@ -1,0 +1,116 @@
+# Comments the bundle size change on pull requests from forks.
+#
+# Their "Build and test" run gets a read-only token, so it cannot comment. This workflow runs after it,
+# from the default branch and with permission to comment. Pull requests from this repository
+# get their comment from the "Deploy bundle report" job in ci.yml.
+#
+# Security: the artifact of the triggering run was made by the fork's code. Never check out the fork here,
+# run anything from the artifact, or put its text into the comment without checking it.
+
+name: Bundle report comment for forks
+
+on:
+  workflow_run:
+    workflows: ['Build and test']
+    types:
+      - completed
+
+permissions: {}
+
+# One at a time per branch, so that two runs cannot both add a comment.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+
+env:
+  NODE_VERSION: 24.x
+
+jobs:
+  comment:
+    name: Comment bundle size
+    # Also after a failed run: the report is uploaded before the steps that fail when a bundle grows too much.
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion != 'cancelled' &&
+      github.event.workflow_run.head_repository.full_name != github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPOSITORY: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      # github.event.workflow_run.pull_requests is empty for forks, so search by the branch.
+      # Finds nothing when the PR is closed or has newer commits, whose own run will comment.
+      - name: Find the pull request and its bundle report
+        id: find
+        env:
+          # The fork chooses the branch name, so pass it as a variable, never as part of the script.
+          HEAD: ${{ github.event.workflow_run.head_repository.owner.login }}:${{ github.event.workflow_run.head_branch }}
+        run: |
+          PULL_REQUEST="$(gh api --method GET "repos/$REPOSITORY/pulls" -f state=open -f head="$HEAD" \
+            --jq '[.[] | select(.head.sha == env.HEAD_SHA)][0] // empty | "\(.number) \(.base.ref)"')"
+          if [ -z "$PULL_REQUEST" ]; then
+            echo "No open pull request has $HEAD_SHA as its head."
+            exit 0
+          fi
+          ARTIFACT_ID="$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/artifacts?name=bundle-report" \
+            --jq '.artifacts[0].id // empty')"
+          if [ -z "$ARTIFACT_ID" ]; then
+            echo "The run has no bundle report."
+            exit 0
+          fi
+          read -r PR_NUMBER BASE_REF <<< "$PULL_REQUEST"
+          {
+            echo "pr_number=$PR_NUMBER"
+            echo "base_ref=$BASE_REF"
+            echo "artifact_id=$ARTIFACT_ID"
+          } >> "$GITHUB_OUTPUT"
+
+      # The default branch, not the fork.
+      - name: Checkout Recharts Repository
+        if: steps.find.outputs.artifact_id
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js ${{ env.NODE_VERSION }}
+        if: steps.find.outputs.artifact_id
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Download bundle report artifact
+        if: steps.find.outputs.artifact_id
+        uses: actions/download-artifact@v8
+        with:
+          name: bundle-report
+          # Outside the checkout, so that its files cannot replace ours.
+          path: ${{ runner.temp }}/bundle-report
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Comment on PR
+        if: steps.find.outputs.artifact_id
+        env:
+          PR_NUMBER: ${{ steps.find.outputs.pr_number }}
+          BASE_REF: ${{ steps.find.outputs.base_ref }}
+          ARTIFACT_ID: ${{ steps.find.outputs.artifact_id }}
+        run: |
+          BODY_FILE="$RUNNER_TEMP/comment.md"
+          node scripts/bundle-report-fork-comment.ts "$RUNNER_TEMP/bundle-report/report.json" "$BODY_FILE"
+
+          # The same marker as in the summary, so later pushes update the comment.
+          MARKER="<!-- recharts-bundle-size-report -->"
+          COMMENT_IDS=$(gh api --paginate "repos/$REPOSITORY/issues/$PR_NUMBER/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$MARKER\"))) | .id")
+          COMMENT_ID="${COMMENT_IDS%%$'\n'*}"
+
+          if [ -n "$COMMENT_ID" ]; then
+            gh api --method PATCH "repos/$REPOSITORY/issues/comments/$COMMENT_ID" -F body=@"$BODY_FILE" > /dev/null
+          else
+            gh pr comment "$PR_NUMBER" --repo "$REPOSITORY" --body-file "$BODY_FILE"
+          fi

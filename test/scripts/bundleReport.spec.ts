@@ -8,6 +8,7 @@ import {
   getDeltaPercent,
   getModuleChanges,
   getStatus,
+  renderForkComment,
   renderMarkdownSummary,
   type BundleMeasurement,
   type BundleSnapshot,
@@ -125,5 +126,58 @@ From \`abcdef0\` (main) (before) to \`1234567\` (PR #7) (after): 1 bigger, 1 unc
     });
     expect(markdown).toContain('Minified and gzipped sizes of 1 example bundles at `1234567`.');
     expect(markdown).toContain('| Bar | 100 B |');
+  });
+});
+
+describe('renderForkComment', () => {
+  const pullRequest = {
+    repository: 'recharts/recharts',
+    number: 12,
+    headSha: 'a'.repeat(40),
+    baseRef: 'main',
+    runId: 345,
+    artifactId: 678,
+  };
+  const report = {
+    schemaVersion: 1,
+    head: snapshot('PR #12', 'c'.repeat(40), [bundle('Bar', 2048)]),
+    base: snapshot('main', 'b'.repeat(40), [bundle('Bar', 1024)]),
+  };
+
+  it('shows the size change and how to get the report', () => {
+    const comment = renderForkComment(report, pullRequest);
+
+    expect(comment.startsWith(COMMENT_MARKER)).toBe(true);
+    expect(comment).toContain('| Bar | 1.00 KB | 2.00 KB | **+1.00 KB** (+100.00%) |');
+    expect(comment).toContain('(https://github.com/recharts/recharts/actions/runs/345/artifacts/678)');
+    expect(comment).toContain('gh run download 345 --repo recharts/recharts --name bundle-report');
+  });
+
+  it('takes no text or links from the report', () => {
+    const comment = renderForkComment(
+      {
+        ...report,
+        head: { ...report.head, label: '@someone', sha: '[click](https://example.com)' },
+        base: { ...report.base, label: '<img src=x>' },
+        reportUrl: 'https://example.com/report',
+        sourceUrl: 'https://example.com/source',
+      },
+      pullRequest,
+    );
+
+    expect(comment).not.toContain('example.com');
+    expect(comment).not.toContain('@someone');
+    expect(comment).not.toContain('<img');
+    expect(comment).toContain('`aaaaaaa` (PR #12)');
+  });
+
+  it.each([
+    ['a name with a link', { ...report, head: snapshot('x', 'c', [bundle('[a](https://example.com)', 1)]) }],
+    ['a name with a mention', { ...report, head: snapshot('x', 'c', [bundle('@someone', 1)]) }],
+    ['a size that is text', { ...report, head: { bundles: [{ name: 'Bar', minifiedBytes: 1, gzipBytes: '1' }] } }],
+    ['a base hash that is text', { ...report, base: { ...report.base, sha: '@someone' } }],
+    ['an unknown version', { ...report, schemaVersion: 2 }],
+  ])('rejects %s', (_, untrustedReport) => {
+    expect(() => renderForkComment(untrustedReport, pullRequest)).toThrow(Error);
   });
 });
