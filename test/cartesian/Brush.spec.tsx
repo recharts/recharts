@@ -86,6 +86,25 @@ describe('<Brush />', () => {
     expect(backgrounds()[0]).toHaveAttribute('width', '280');
   });
 
+  describe('with a conditional panorama', () => {
+    it.each([false, true])('should render when showPreview is %s', showPreview => {
+      const { container } = render(
+        <LineChart width={400} height={200} data={data}>
+          <Brush>
+            {showPreview && (
+              <LineChart>
+                <Line dataKey="value" isAnimationActive={false} />
+              </LineChart>
+            )}
+          </Brush>
+        </LineChart>,
+      );
+
+      expect(container.querySelectorAll('.recharts-brush-traveller')).toHaveLength(2);
+      expect(container.querySelectorAll('.recharts-brush .recharts-line')).toHaveLength(showPreview ? 1 : 0);
+    });
+  });
+
   describe('with panorama', () => {
     const renderTestCase = createSelectorTestCase(({ children }) => (
       <LineChart width={400} height={100} data={data}>
