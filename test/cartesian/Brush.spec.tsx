@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { describe, expect, it, test, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
+  Area,
   Bar,
   BarChart,
   Brush,
@@ -11,12 +12,18 @@ import {
   Line,
   LineChart,
   ReferenceLine,
+  XAxis,
   YAxis,
 } from '../../src';
 import { assertNotNull } from '../helper/assertNotNull';
 import * as brushSlice from '../../src/state/brushSlice';
 import { useAppSelector } from '../../src/state/hooks';
-import { selectAxisRangeWithReverse, selectDisplayedData } from '../../src/state/selectors/axisSelectors';
+import {
+  selectAxisDomain,
+  selectAxisRangeWithReverse,
+  selectDisplayedData,
+} from '../../src/state/selectors/axisSelectors';
+import { selectTooltipAxisTicks } from '../../src/state/selectors/tooltipSelectors';
 import { pageData } from '../../storybook/stories/data';
 import { useChartLayout, useViewBox } from '../../src/context/chartLayoutContext';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
@@ -1106,6 +1113,87 @@ describe('<Brush />', () => {
 
       expect(rootYAxisRangeSpy).toHaveBeenLastCalledWith([216, 11]);
       expect(panoramaYAxisRangeSpy).toHaveBeenLastCalledWith([39, 1]);
+    });
+
+    it('should not let graphical items inside the panorama change the main chart', () => {
+      const panoramaItemData = [
+        { name: 'X', other: 1 },
+        { name: 'Y', other: 99999 },
+      ];
+      const rootXDomainSpy = vi.fn();
+      const rootYDomainSpy = vi.fn();
+      const tooltipTicksSpy = vi.fn();
+      const panoramaXDomainSpy = vi.fn();
+      const panoramaYDomainSpy = vi.fn();
+
+      const RootComp = (): null => {
+        rootXDomainSpy(useAppSelector(state => selectAxisDomain(state, 'xAxis', 0, false)));
+        rootYDomainSpy(useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, false)));
+        tooltipTicksSpy(useAppSelector(state => selectTooltipAxisTicks(state)?.map(tick => tick.value)));
+        return null;
+      };
+
+      const PanoramaComp = (): null => {
+        panoramaXDomainSpy(useAppSelector(state => selectAxisDomain(state, 'xAxis', 0, true)));
+        panoramaYDomainSpy(useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, true)));
+        return null;
+      };
+
+      render(
+        <ComposedChart height={300} width={500} data={pageData}>
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Line dataKey="uv" />
+          <Customized component={<RootComp />} />
+          <Brush>
+            <ComposedChart>
+              <Line data={panoramaItemData} dataKey="other" />
+              <Customized component={<PanoramaComp />} />
+            </ComposedChart>
+          </Brush>
+        </ComposedChart>,
+      );
+
+      const pageNames = pageData.map(entry => entry.name);
+      expect(rootXDomainSpy).toHaveBeenLastCalledWith(pageNames);
+      expect(rootYDomainSpy).toHaveBeenLastCalledWith([0, 1520]);
+      expect(tooltipTicksSpy).toHaveBeenLastCalledWith(pageNames);
+      expect(panoramaXDomainSpy).toHaveBeenLastCalledWith(['X', 'Y']);
+      expect(panoramaYDomainSpy).toHaveBeenLastCalledWith([0, 99999]);
+    });
+
+    it('should not stack the panorama areas on top of the main chart areas', () => {
+      const rootYDomainSpy = vi.fn();
+      const panoramaYDomainSpy = vi.fn();
+
+      const RootComp = (): null => {
+        rootYDomainSpy(useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, false)));
+        return null;
+      };
+
+      const PanoramaComp = (): null => {
+        panoramaYDomainSpy(useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, true)));
+        return null;
+      };
+
+      render(
+        <ComposedChart height={300} width={500} data={pageData}>
+          <YAxis />
+          <Area dataKey="uv" stackId="a" />
+          <Area dataKey="pv" stackId="a" />
+          <Customized component={<RootComp />} />
+          <Brush>
+            <ComposedChart>
+              <Area dataKey="uv" stackId="a" />
+              <Area dataKey="pv" stackId="a" />
+              <Customized component={<PanoramaComp />} />
+            </ComposedChart>
+          </Brush>
+        </ComposedChart>,
+      );
+
+      expect(rootYDomainSpy).toHaveBeenLastCalledWith([0, 2680]);
+      expect(panoramaYDomainSpy).toHaveBeenLastCalledWith([0, 2680]);
     });
   });
 
