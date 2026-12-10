@@ -75,7 +75,8 @@ function dataPositions(
     const pixel = scale.map(getValueByDataKey(entry, dataKey));
     return isNumber(pixel) ? (pixel - rangeStart) / span : NaN;
   });
-  return positions.every(Number.isFinite) ? positions : null;
+  // A row without an x value is a gap in the line: it is `NaN` here, and no traveller stops at it.
+  return positions.some(Number.isFinite) ? positions : null;
 }
 
 function useDataPositions(): ReadonlyArray<number> | null {

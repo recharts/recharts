@@ -389,6 +389,25 @@ describe('Brush in a chart with ZoomAndPan', () => {
       fireEvent.keyDown(end, { key: 'ArrowRight' });
       expect(zoomApi.viewport.x.end).toBeCloseTo(1);
     });
+    it('skips a row without an x value', () => {
+      const { container } = render(
+        <LineChart width={400} height={300} data={[{ x: 0 }, { uv: 1 }, { x: 1 }, { x: 100 }]}>
+          <XAxis dataKey="x" type="number" domain={[0, 100]} />
+          <ZoomAndPan maxZoom={1000} />
+          <Brush dataKey="x" travellerWidth={TRAVELLER_WIDTH} />
+          <Probe />
+        </LineChart>,
+      );
+      const [start] = travellers(container);
+
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.01);
+      expect(start.getAttribute('aria-valuenow')).toBe('2');
+
+      setViewport({ start: 0.6, end: 1 });
+      expect(start.getAttribute('aria-valuenow')).toBe('3');
+    });
+
     it('uses the x axis of the chart, not the axis of the Tooltip', () => {
       const { container } = render(<UnevenChart xAxisId="value" />);
       const [start] = travellers(container);
