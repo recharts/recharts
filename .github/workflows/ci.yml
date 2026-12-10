@@ -527,6 +527,9 @@ jobs:
             git fetch --depth=1 origin gh-pages
             git reset --hard FETCH_HEAD
             # Replace only the bundle report: the other folders of $TARGET_DIR come from Deploy to Staging.
+            # This job does not apply Deploy to Staging's cap on PR folders. If staging does not deploy (say, the website
+            # build failed), this can add a folder past the cap. It holds only the report, about 1 MB, and the next
+            # staging deploy applies the cap again.
             rm -rf "$TARGET_DIR/bundle-size"
             mkdir -p "$TARGET_DIR"
             cp -r ../bundle-report "$TARGET_DIR/bundle-size"
@@ -832,6 +835,9 @@ jobs:
             if [ -n "$CURRENT_DEPLOYMENT" ]; then
               KEEP=$((KEEP - 1))
             fi
+            # Sort in a command substitution, not a process substitution, so that a failing sort stops the step
+            # (bash -e) instead of keeping every folder. No folders sorts to an empty string, which is fine.
+            SORTED_DEPLOYMENTS="$(printf '%s' "$RECENT_DEPLOYMENTS" | sort -rn)"
             RANK=0
             while read -r LAST_DEPLOYMENT_TIMESTAMP dir; do
               [ -n "$dir" ] || continue
@@ -843,7 +849,7 @@ jobs:
               else
                 echo "Keeping deployment: $dir (last deployment epoch: $LAST_DEPLOYMENT_TIMESTAMP)"
               fi
-            done < <(printf '%s' "$RECENT_DEPLOYMENTS" | sort -rn)
+            done <<< "$SORTED_DEPLOYMENTS"
 
             echo "Cleanup summary: checked=$CHECKED_DEPLOYMENTS deleted=$DELETED_DEPLOYMENTS"
           }
@@ -904,10 +910,12 @@ jobs:
           WEBSITE_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/www/"
           REPORT_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/vr-tests/"
           GALLERY_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/vr-gallery/preview.html"
-          # Deploy bundle report publishes this, and posts the size summary in a comment of its own. Link it only if it
-          # is on gh-pages, which the Deploy step has just brought up to date: the report may have failed or not run.
+          # Deploy bundle report publishes this, and posts the size summary in a comment of its own. Link it only if
+          # gh-pages, which the Deploy step has just brought up to date, has the report of this PR's current head: the
+          # report may have failed or not run, leaving none or one of an earlier push.
           BUNDLE_SIZE_LINE=""
-          if [ -f "gh-pages/pr-$PR_NUMBER/bundle-size/index.html" ]; then
+          BUNDLE_REPORT_SHA="$(jq -r '.head.sha // empty' "gh-pages/pr-$PR_NUMBER/bundle-size/report.json" 2>/dev/null || true)"
+          if [ -n "$BUNDLE_REPORT_SHA" ] && [ "$BUNDLE_REPORT_SHA" = "${{ github.event.pull_request.head.sha }}" ]; then
             BUNDLE_SIZE_LINE="- **Bundle Size:** https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/bundle-size/"
           fi
 
@@ -922,7 +930,7 @@ jobs:
           - **VR Gallery:** $GALLERY_URL
           $BUNDLE_SIZE_LINE
 
-          *These deployments remain available for up to 30 days after the last deploy. When more than 60 PRs have previews, the least recently deployed ones are removed sooner.*
+          *Staging deployments remove previews that were last deployed more than 30 days ago, and remove the least recently deployed ones sooner to keep at most 60.*
           EOF
           )
 
