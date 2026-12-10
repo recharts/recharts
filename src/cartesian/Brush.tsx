@@ -142,12 +142,15 @@ export interface BrushProps<DataPointType = any, DataValueType = any> extends Da
    */
   tickFormatter?: BrushTickFormatter;
   /**
-   * A chart element (e.g. an AreaChart) rendered as a small preview
+   * A single chart element (e.g. an AreaChart) rendered as a small preview
    * inside the brush, showing an overview of the full dataset.
    * The chart is rendered as-is inside the panorama context, so it may be
    * wrapped in a custom component or a fragment, and conditional children
    * such as `{showPreview && <AreaChart />}` or `{null}` are allowed
    * alongside it.
+   *
+   * Only one preview chart is supported. Do not render more than one,
+   * not even through a fragment or a custom component.
    *
    * @example <Brush>{showPreview && <AreaChart />}</Brush>
    */
