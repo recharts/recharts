@@ -6,16 +6,20 @@ import { ClipPathProvider } from '../container/ClipPathProvider';
 import { CartesianChartProps } from '../util/types';
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
 import { ReportChartSize } from '../context/chartLayoutContext';
+import { useIsPanorama } from '../context/PanoramaContext';
 
 export const CategoricalChart = forwardRef<SVGSVGElement, CartesianChartProps>((props: CartesianChartProps, ref) => {
   const { width, height, responsive, children, className, style, compact, title, desc, ...others } = props;
   const attrs = svgPropertiesNoEvents(others);
+  const isPanorama = useIsPanorama();
 
   /*
    * The "compact" mode is used as the panorama within Brush.
-   * However because `compact` is a public prop, let's assume that it can render outside of Brush too.
+   * Brush passes `compact` to its child, but a chart wrapped in a custom component does not receive it,
+   * so a chart inside the panorama is always compact: the HTML wrapper cannot render inside the SVG.
+   * Because `compact` is a public prop, let's assume that it can render outside of Brush too.
    */
-  if (compact) {
+  if (compact || isPanorama) {
     return (
       <>
         <ReportChartSize width={width} height={height} />
