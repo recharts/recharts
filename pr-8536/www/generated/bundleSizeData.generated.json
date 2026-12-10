@@ -1,50 +1,50 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1023080,
-    "totalSizeLabel": "999.10 KB",
-    "moduleCount": 375,
-    "generatedAt": "2026-12-09T14:04:24.189Z",
+    "totalSize": 1019969,
+    "totalSizeLabel": "996.06 KB",
+    "moduleCount": 372,
+    "generatedAt": "2026-12-10T17:37:06.433Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1890654,
-        "humanReadableSize": "1.80 MB",
+        "bytes": 1896474,
+        "humanReadableSize": "1.81 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1026043,
-        "humanReadableSize": "1002.00 KB",
+        "bytes": 1022926,
+        "humanReadableSize": "998.95 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 329123,
-        "humanReadableSize": "321.41 KB",
-        "reductionFromBaselinePercent": 67.92
+        "bytes": 328216,
+        "humanReadableSize": "320.52 KB",
+        "reductionFromBaselinePercent": 67.91
       },
       {
         "stage": "minified+gzip",
-        "bytes": 108786,
-        "humanReadableSize": "106.24 KB",
-        "reductionFromBaselinePercent": 89.4
+        "bytes": 108332,
+        "humanReadableSize": "105.79 KB",
+        "reductionFromBaselinePercent": 89.41
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1023080,
+      "value": 1019969,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 643331,
+          "value": 644342,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 204468,
+              "value": 204907,
               "children": [
                 {
                   "name": "selectors",
@@ -438,26 +438,26 @@
                   "value": 592
                 },
                 {
-                  "name": "reduxDevtoolsJsonStringifyReplacer.ts",
-                  "fullPath": "src/state/reduxDevtoolsJsonStringifyReplacer.ts",
-                  "value": 353
-                },
-                {
                   "name": "ReportEventSettings.tsx",
                   "fullPath": "src/state/ReportEventSettings.tsx",
-                  "value": 268
+                  "value": 457
                 },
                 {
                   "name": "ReportChartProps.tsx",
                   "fullPath": "src/state/ReportChartProps.tsx",
-                  "value": 169
+                  "value": 419
+                },
+                {
+                  "name": "reduxDevtoolsJsonStringifyReplacer.ts",
+                  "fullPath": "src/state/reduxDevtoolsJsonStringifyReplacer.ts",
+                  "value": 353
                 }
               ]
             },
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 125378,
+              "value": 125743,
               "children": [
                 {
                   "name": "scale",
@@ -499,6 +499,11 @@
                   "value": 14440
                 },
                 {
+                  "name": "useElementSize.ts",
+                  "fullPath": "src/util/useElementSize.ts",
+                  "value": 6737
+                },
+                {
                   "name": "svgPropertiesNoEvents.ts",
                   "fullPath": "src/util/svgPropertiesNoEvents.ts",
                   "value": 6716
@@ -507,11 +512,6 @@
                   "name": "isDomainSpecifiedByUser.ts",
                   "fullPath": "src/util/isDomainSpecifiedByUser.ts",
                   "value": 6694
-                },
-                {
-                  "name": "useElementSize.ts",
-                  "fullPath": "src/util/useElementSize.ts",
-                  "value": 6555
                 },
                 {
                   "name": "zoom",
@@ -546,14 +546,14 @@
                   "value": 5607
                 },
                 {
+                  "name": "DataUtils.ts",
+                  "fullPath": "src/util/DataUtils.ts",
+                  "value": 5403
+                },
+                {
                   "name": "propsAreEqual.ts",
                   "fullPath": "src/util/propsAreEqual.ts",
                   "value": 5237
-                },
-                {
-                  "name": "DataUtils.ts",
-                  "fullPath": "src/util/DataUtils.ts",
-                  "value": 5220
                 },
                 {
                   "name": "resolveDefaultProps.tsx",
@@ -997,7 +997,7 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 16930,
+              "value": 17137,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
@@ -1012,7 +1012,7 @@
                 {
                   "name": "CategoricalChart.tsx",
                   "fullPath": "src/chart/CategoricalChart.tsx",
-                  "value": 1557
+                  "value": 1764
                 },
                 {
                   "name": "LineChart.tsx",
@@ -1215,7 +1215,7 @@
         {
           "name": "node_modules",
           "fullPath": "node_modules",
-          "value": 378708,
+          "value": 374586,
           "children": [
             {
               "name": "@reduxjs",
@@ -1284,28 +1284,23 @@
             {
               "name": "es-toolkit",
               "fullPath": "node_modules/es-toolkit",
-              "value": 36400,
+              "value": 32278,
               "children": [
                 {
                   "name": "dist",
                   "fullPath": "node_modules/es-toolkit/dist",
-                  "value": 36400,
+                  "value": 32278,
                   "children": [
                     {
                       "name": "compat",
                       "fullPath": "node_modules/es-toolkit/dist/compat",
-                      "value": 25344,
+                      "value": 17717,
                       "children": [
                         {
                           "name": "_internal",
                           "fullPath": "node_modules/es-toolkit/dist/compat/_internal",
-                          "value": 11434,
+                          "value": 6843,
                           "children": [
-                            {
-                              "name": "baseIsEqualWith.mjs",
-                              "fullPath": "node_modules/es-toolkit/dist/compat/_internal/baseIsEqualWith.mjs",
-                              "value": 4591
-                            },
                             {
                               "name": "isDeepKey.mjs",
                               "fullPath": "node_modules/es-toolkit/dist/compat/_internal/isDeepKey.mjs",
@@ -1410,17 +1405,12 @@
                         {
                           "name": "predicate",
                           "fullPath": "node_modules/es-toolkit/dist/compat/predicate",
-                          "value": 2534,
+                          "value": 1958,
                           "children": [
                             {
                               "name": "isObject.mjs",
                               "fullPath": "node_modules/es-toolkit/dist/compat/predicate/isObject.mjs",
                               "value": 972
-                            },
-                            {
-                              "name": "isEqual.mjs",
-                              "fullPath": "node_modules/es-toolkit/dist/compat/predicate/isEqual.mjs",
-                              "value": 576
                             },
                             {
                               "name": "isArrayLike.mjs",
@@ -1431,23 +1421,6 @@
                               "name": "isSymbol.mjs",
                               "fullPath": "node_modules/es-toolkit/dist/compat/predicate/isSymbol.mjs",
                               "value": 475
-                            }
-                          ]
-                        },
-                        {
-                          "name": "function",
-                          "fullPath": "node_modules/es-toolkit/dist/compat/function",
-                          "value": 2460,
-                          "children": [
-                            {
-                              "name": "throttle.mjs",
-                              "fullPath": "node_modules/es-toolkit/dist/compat/function/throttle.mjs",
-                              "value": 1446
-                            },
-                            {
-                              "name": "debounce.mjs",
-                              "fullPath": "node_modules/es-toolkit/dist/compat/function/debounce.mjs",
-                              "value": 1014
                             }
                           ]
                         },
@@ -1466,32 +1439,15 @@
                       ]
                     },
                     {
-                      "name": "function",
-                      "fullPath": "node_modules/es-toolkit/dist/function",
-                      "value": 3730,
-                      "children": [
-                        {
-                          "name": "debounce.mjs",
-                          "fullPath": "node_modules/es-toolkit/dist/function/debounce.mjs",
-                          "value": 2741
-                        },
-                        {
-                          "name": "once.mjs",
-                          "fullPath": "node_modules/es-toolkit/dist/function/once.mjs",
-                          "value": 744
-                        },
-                        {
-                          "name": "noop.mjs",
-                          "fullPath": "node_modules/es-toolkit/dist/function/noop.mjs",
-                          "value": 245
-                        }
-                      ]
-                    },
-                    {
                       "name": "predicate",
                       "fullPath": "node_modules/es-toolkit/dist/predicate",
-                      "value": 3289,
+                      "value": 9535,
                       "children": [
+                        {
+                          "name": "isEqualWith.mjs",
+                          "fullPath": "node_modules/es-toolkit/dist/predicate/isEqualWith.mjs",
+                          "value": 5681
+                        },
                         {
                           "name": "isPlainObject.mjs",
                           "fullPath": "node_modules/es-toolkit/dist/predicate/isPlainObject.mjs",
@@ -1506,6 +1462,11 @@
                           "name": "isBuffer.mjs",
                           "fullPath": "node_modules/es-toolkit/dist/predicate/isBuffer.mjs",
                           "value": 745
+                        },
+                        {
+                          "name": "isEqual.mjs",
+                          "fullPath": "node_modules/es-toolkit/dist/predicate/isEqual.mjs",
+                          "value": 565
                         }
                       ]
                     },
@@ -1523,6 +1484,23 @@
                           "name": "flatten.mjs",
                           "fullPath": "node_modules/es-toolkit/dist/array/flatten.mjs",
                           "value": 958
+                        }
+                      ]
+                    },
+                    {
+                      "name": "function",
+                      "fullPath": "node_modules/es-toolkit/dist/function",
+                      "value": 989,
+                      "children": [
+                        {
+                          "name": "once.mjs",
+                          "fullPath": "node_modules/es-toolkit/dist/function/once.mjs",
+                          "value": 744
+                        },
+                        {
+                          "name": "noop.mjs",
+                          "fullPath": "node_modules/es-toolkit/dist/function/noop.mjs",
+                          "value": 245
                         }
                       ]
                     },
@@ -2595,50 +2573,50 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1023080,
-    "totalSizeLabel": "999.10 KB",
-    "moduleCount": 375,
-    "generatedAt": "2026-12-09T14:04:26.179Z",
+    "totalSize": 1019969,
+    "totalSizeLabel": "996.06 KB",
+    "moduleCount": 372,
+    "generatedAt": "2026-12-10T17:37:08.854Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1890654,
-        "humanReadableSize": "1.80 MB",
+        "bytes": 1896474,
+        "humanReadableSize": "1.81 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1026043,
-        "humanReadableSize": "1002.00 KB",
+        "bytes": 1022926,
+        "humanReadableSize": "998.95 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 329123,
-        "humanReadableSize": "321.41 KB",
-        "reductionFromBaselinePercent": 67.92
+        "bytes": 328216,
+        "humanReadableSize": "320.52 KB",
+        "reductionFromBaselinePercent": 67.91
       },
       {
         "stage": "minified+gzip",
-        "bytes": 108786,
-        "humanReadableSize": "106.24 KB",
-        "reductionFromBaselinePercent": 89.4
+        "bytes": 108332,
+        "humanReadableSize": "105.79 KB",
+        "reductionFromBaselinePercent": 89.41
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1023080,
+      "value": 1019969,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 643331,
+          "value": 644342,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 204468,
+              "value": 204907,
               "children": [
                 {
                   "name": "selectors",
@@ -3032,26 +3010,26 @@
                   "value": 592
                 },
                 {
-                  "name": "reduxDevtoolsJsonStringifyReplacer.ts",
-                  "fullPath": "src/state/reduxDevtoolsJsonStringifyReplacer.ts",
-                  "value": 353
-                },
-                {
                   "name": "ReportEventSettings.tsx",
                   "fullPath": "src/state/ReportEventSettings.tsx",
-                  "value": 268
+                  "value": 457
                 },
                 {
                   "name": "ReportChartProps.tsx",
                   "fullPath": "src/state/ReportChartProps.tsx",
-                  "value": 169
+                  "value": 419
+                },
+                {
+                  "name": "reduxDevtoolsJsonStringifyReplacer.ts",
+                  "fullPath": "src/state/reduxDevtoolsJsonStringifyReplacer.ts",
+                  "value": 353
                 }
               ]
             },
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 125378,
+              "value": 125743,
               "children": [
                 {
                   "name": "scale",
@@ -3093,6 +3071,11 @@
                   "value": 14440
                 },
                 {
+                  "name": "useElementSize.ts",
+                  "fullPath": "src/util/useElementSize.ts",
+                  "value": 6737
+                },
+                {
                   "name": "svgPropertiesNoEvents.ts",
                   "fullPath": "src/util/svgPropertiesNoEvents.ts",
                   "value": 6716
@@ -3101,11 +3084,6 @@
                   "name": "isDomainSpecifiedByUser.ts",
                   "fullPath": "src/util/isDomainSpecifiedByUser.ts",
                   "value": 6694
-                },
-                {
-                  "name": "useElementSize.ts",
-                  "fullPath": "src/util/useElementSize.ts",
-                  "value": 6555
                 },
                 {
                   "name": "zoom",
@@ -3140,14 +3118,14 @@
                   "value": 5607
                 },
                 {
+                  "name": "DataUtils.ts",
+                  "fullPath": "src/util/DataUtils.ts",
+                  "value": 5403
+                },
+                {
                   "name": "propsAreEqual.ts",
                   "fullPath": "src/util/propsAreEqual.ts",
                   "value": 5237
-                },
-                {
-                  "name": "DataUtils.ts",
-                  "fullPath": "src/util/DataUtils.ts",
-                  "value": 5220
                 },
                 {
                   "name": "resolveDefaultProps.tsx",
@@ -3591,7 +3569,7 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 16930,
+              "value": 17137,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
@@ -3606,7 +3584,7 @@
                 {
                   "name": "CategoricalChart.tsx",
                   "fullPath": "src/chart/CategoricalChart.tsx",
-                  "value": 1557
+                  "value": 1764
                 },
                 {
                   "name": "LineChart.tsx",
@@ -3809,7 +3787,7 @@
         {
           "name": "node_modules",
           "fullPath": "node_modules",
-          "value": 378708,
+          "value": 374586,
           "children": [
             {
               "name": "@reduxjs",
@@ -3878,28 +3856,23 @@
             {
               "name": "es-toolkit",
               "fullPath": "node_modules/es-toolkit",
-              "value": 36400,
+              "value": 32278,
               "children": [
                 {
                   "name": "dist",
                   "fullPath": "node_modules/es-toolkit/dist",
-                  "value": 36400,
+                  "value": 32278,
                   "children": [
                     {
                       "name": "compat",
                       "fullPath": "node_modules/es-toolkit/dist/compat",
-                      "value": 25344,
+                      "value": 17717,
                       "children": [
                         {
                           "name": "_internal",
                           "fullPath": "node_modules/es-toolkit/dist/compat/_internal",
-                          "value": 11434,
+                          "value": 6843,
                           "children": [
-                            {
-                              "name": "baseIsEqualWith.mjs",
-                              "fullPath": "node_modules/es-toolkit/dist/compat/_internal/baseIsEqualWith.mjs",
-                              "value": 4591
-                            },
                             {
                               "name": "isDeepKey.mjs",
                               "fullPath": "node_modules/es-toolkit/dist/compat/_internal/isDeepKey.mjs",
@@ -4004,17 +3977,12 @@
                         {
                           "name": "predicate",
                           "fullPath": "node_modules/es-toolkit/dist/compat/predicate",
-                          "value": 2534,
+                          "value": 1958,
                           "children": [
                             {
                               "name": "isObject.mjs",
                               "fullPath": "node_modules/es-toolkit/dist/compat/predicate/isObject.mjs",
                               "value": 972
-                            },
-                            {
-                              "name": "isEqual.mjs",
-                              "fullPath": "node_modules/es-toolkit/dist/compat/predicate/isEqual.mjs",
-                              "value": 576
                             },
                             {
                               "name": "isArrayLike.mjs",
@@ -4025,23 +3993,6 @@
                               "name": "isSymbol.mjs",
                               "fullPath": "node_modules/es-toolkit/dist/compat/predicate/isSymbol.mjs",
                               "value": 475
-                            }
-                          ]
-                        },
-                        {
-                          "name": "function",
-                          "fullPath": "node_modules/es-toolkit/dist/compat/function",
-                          "value": 2460,
-                          "children": [
-                            {
-                              "name": "throttle.mjs",
-                              "fullPath": "node_modules/es-toolkit/dist/compat/function/throttle.mjs",
-                              "value": 1446
-                            },
-                            {
-                              "name": "debounce.mjs",
-                              "fullPath": "node_modules/es-toolkit/dist/compat/function/debounce.mjs",
-                              "value": 1014
                             }
                           ]
                         },
@@ -4060,32 +4011,15 @@
                       ]
                     },
                     {
-                      "name": "function",
-                      "fullPath": "node_modules/es-toolkit/dist/function",
-                      "value": 3730,
-                      "children": [
-                        {
-                          "name": "debounce.mjs",
-                          "fullPath": "node_modules/es-toolkit/dist/function/debounce.mjs",
-                          "value": 2741
-                        },
-                        {
-                          "name": "once.mjs",
-                          "fullPath": "node_modules/es-toolkit/dist/function/once.mjs",
-                          "value": 744
-                        },
-                        {
-                          "name": "noop.mjs",
-                          "fullPath": "node_modules/es-toolkit/dist/function/noop.mjs",
-                          "value": 245
-                        }
-                      ]
-                    },
-                    {
                       "name": "predicate",
                       "fullPath": "node_modules/es-toolkit/dist/predicate",
-                      "value": 3289,
+                      "value": 9535,
                       "children": [
+                        {
+                          "name": "isEqualWith.mjs",
+                          "fullPath": "node_modules/es-toolkit/dist/predicate/isEqualWith.mjs",
+                          "value": 5681
+                        },
                         {
                           "name": "isPlainObject.mjs",
                           "fullPath": "node_modules/es-toolkit/dist/predicate/isPlainObject.mjs",
@@ -4100,6 +4034,11 @@
                           "name": "isBuffer.mjs",
                           "fullPath": "node_modules/es-toolkit/dist/predicate/isBuffer.mjs",
                           "value": 745
+                        },
+                        {
+                          "name": "isEqual.mjs",
+                          "fullPath": "node_modules/es-toolkit/dist/predicate/isEqual.mjs",
+                          "value": 565
                         }
                       ]
                     },
@@ -4117,6 +4056,23 @@
                           "name": "flatten.mjs",
                           "fullPath": "node_modules/es-toolkit/dist/array/flatten.mjs",
                           "value": 958
+                        }
+                      ]
+                    },
+                    {
+                      "name": "function",
+                      "fullPath": "node_modules/es-toolkit/dist/function",
+                      "value": 989,
+                      "children": [
+                        {
+                          "name": "once.mjs",
+                          "fullPath": "node_modules/es-toolkit/dist/function/once.mjs",
+                          "value": 744
+                        },
+                        {
+                          "name": "noop.mjs",
+                          "fullPath": "node_modules/es-toolkit/dist/function/noop.mjs",
+                          "value": 245
                         }
                       ]
                     },
