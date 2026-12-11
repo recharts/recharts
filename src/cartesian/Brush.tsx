@@ -152,6 +152,8 @@ export interface BrushProps<DataPointType, DataValueType> extends DataConsumer<D
    * Use the preview chart to choose what to draw, for example a `Line` or an `Area`.
    * A graphical item inside the preview can still have its own `data` prop, like it can in the main chart.
    * Nothing inside the preview changes the main chart: the preview items only affect the preview's own axes.
+   * Axes inside the preview are ignored: they are not drawn and their props have no effect.
+   * The preview uses the settings of the main chart's axis with the same ID, or the default settings if there is none.
    *
    * @example <Brush>{showPreview && <AreaChart />}</Brush>
    */
