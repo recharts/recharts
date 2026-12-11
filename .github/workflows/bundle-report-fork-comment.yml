@@ -51,7 +51,7 @@ jobs:
           # The fork chooses the branch name, so pass it as a variable, never as part of the script.
           HEAD: ${{ github.event.workflow_run.head_repository.owner.login }}:${{ github.event.workflow_run.head_branch }}
         run: |
-          PULL_REQUEST="$(gh api --method GET "repos/$REPOSITORY/pulls" -f state=open -f head="$HEAD" \
+          PULL_REQUEST="$(gh api --method GET "repos/$REPOSITORY/pulls" -f state=open -f base=main -f head="$HEAD" \
             --jq '[.[] | select(.head.sha == env.HEAD_SHA)][0] // empty | "\(.number) \(.base.ref)"')"
           if [ -z "$PULL_REQUEST" ]; then
             echo "No open pull request has $HEAD_SHA as its head."

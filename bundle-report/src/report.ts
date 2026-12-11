@@ -160,6 +160,14 @@ export function shortSha(sha: string): string {
   return sha.slice(0, 7);
 }
 
+/**
+ * The URL if it is safe to link to, otherwise undefined. A report downloaded from a fork's CI run
+ * can contain anything, such as a `javascript:` URL, which would run in the page that shows the link.
+ */
+export function getWebUrl(url: unknown): string | undefined {
+  return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : undefined;
+}
+
 /** Marks the PR comment, so that later runs update it instead of adding another one. */
 export const COMMENT_MARKER = '<!-- recharts-bundle-size-report -->';
 

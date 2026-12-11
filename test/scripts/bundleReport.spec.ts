@@ -8,6 +8,7 @@ import {
   getDeltaPercent,
   getModuleChanges,
   getStatus,
+  getWebUrl,
   renderForkComment,
   renderMarkdownSummary,
   type BundleMeasurement,
@@ -127,6 +128,22 @@ From \`abcdef0\` (main) (before) to \`1234567\` (PR #7) (after): 1 bigger, 1 unc
     expect(markdown).toContain('Minified and gzipped sizes of 1 example bundles at `1234567`.');
     expect(markdown).toContain('| Bar | 100 B |');
   });
+});
+
+describe('getWebUrl', () => {
+  it('keeps web URLs', () => {
+    expect(getWebUrl('https://github.com/recharts/recharts/pull/1')).toBe(
+      'https://github.com/recharts/recharts/pull/1',
+    );
+  });
+
+  // eslint-disable-next-line no-script-url -- the URL that must be rejected
+  it.each(['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,hi', '//example.com', undefined, 1])(
+    'rejects %s',
+    url => {
+      expect(getWebUrl(url)).toBeUndefined();
+    },
+  );
 });
 
 describe('renderForkComment', () => {
