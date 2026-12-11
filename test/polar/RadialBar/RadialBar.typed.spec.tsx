@@ -1,7 +1,14 @@
 import React from 'react';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { rechartsTestRender } from '../../helper/createSelectorTestCase';
-import { RadialBar, RadialBarChart, RadialBarDataItem, getRelativeCoordinate, matchByDataKey } from '../../../src';
+import {
+  RadialBar,
+  RadialBarChart,
+  RadialBarDataItem,
+  getRelativeCoordinate,
+  matchByDataKey,
+  AnimationItem,
+} from '../../../src';
 
 type ExampleDataPoint = {
   value: number;
@@ -114,6 +121,47 @@ describe('RadialBar animationMatchBy item type', () => {
           animationMatchBy={item => item.payload?.nonexistent}
         />
         <RadialBar<ExampleDataPoint, number> dataKey="value" animationMatchBy={matchByDataKey('name')} />
+      </RadialBarChart>
+    );
+  });
+});
+
+describe('RadialBar animationInterpolateFn item type', () => {
+  it('should default the item payload to any', () => {
+    return (
+      <RadialBarChart>
+        <RadialBar
+          dataKey="value"
+          animationInterpolateFn={items => {
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toBeAny();
+            }
+            return [];
+          }}
+        />
+      </RadialBarChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    return (
+      <RadialBarChart>
+        <RadialBar<ExampleDataPoint, number>
+          dataKey="value"
+          animationInterpolateFn={(items, animationElapsedTime) => {
+            expectTypeOf(items).toEqualTypeOf<ReadonlyArray<
+              AnimationItem<RadialBarDataItem<ExampleDataPoint>>
+            > | null>();
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            }
+            return (items ?? []).flatMap(item =>
+              item.status === 'removed' || animationElapsedTime < 1 ? [] : [item.next],
+            );
+          }}
+        />
       </RadialBarChart>
     );
   });

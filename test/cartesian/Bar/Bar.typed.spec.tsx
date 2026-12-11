@@ -8,6 +8,7 @@ import {
   getRelativeCoordinate,
   matchAppend,
   matchByDataKey,
+  AnimationItem,
 } from '../../../src';
 import { rechartsTestRender } from '../../helper/createSelectorTestCase';
 import { expectBars, ExpectedBar } from '../../helper/expectBars';
@@ -418,6 +419,47 @@ describe('BarRectangleItem payload type', () => {
         />
         <Bar<ExampleDataPoint, number> dataKey="value" animationMatchBy={matchByDataKey('name')} />
         <Bar<ExampleDataPoint, number> dataKey="value" animationMatchBy={matchAppend} />
+      </BarChart>
+    );
+  });
+});
+
+describe('Bar animationInterpolateFn item type', () => {
+  it('should default the item payload to any', () => {
+    return (
+      <BarChart>
+        <Bar
+          dataKey="value"
+          animationInterpolateFn={items => {
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toBeAny();
+            }
+            return [];
+          }}
+        />
+      </BarChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    return (
+      <BarChart>
+        <Bar<ExampleDataPoint, number>
+          dataKey="value"
+          animationInterpolateFn={(items, animationElapsedTime) => {
+            expectTypeOf(items).toEqualTypeOf<ReadonlyArray<
+              AnimationItem<BarRectangleItem<ExampleDataPoint>>
+            > | null>();
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            }
+            return (items ?? []).flatMap(item =>
+              item.status === 'removed' || animationElapsedTime < 1 ? [] : [item.next],
+            );
+          }}
+        />
       </BarChart>
     );
   });

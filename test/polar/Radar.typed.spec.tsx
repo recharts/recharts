@@ -1,7 +1,15 @@
 import React from 'react';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { rechartsTestRender } from '../helper/createSelectorTestCase';
-import { InternalRadarProps, Radar, RadarChart, getRelativeCoordinate, RadarPoint, matchByDataKey } from '../../src';
+import {
+  InternalRadarProps,
+  Radar,
+  RadarChart,
+  getRelativeCoordinate,
+  RadarPoint,
+  matchByDataKey,
+  AnimationItem,
+} from '../../src';
 
 type ExampleDataPoint = {
   value: number;
@@ -114,6 +122,45 @@ describe('Radar animationMatchBy item type', () => {
           animationMatchBy={item => item.payload?.nonexistent}
         />
         <Radar<ExampleDataPoint, number> dataKey="value" animationMatchBy={matchByDataKey('name')} />
+      </RadarChart>
+    );
+  });
+});
+
+describe('Radar animationInterpolateFn item type', () => {
+  it('should default the item payload to any', () => {
+    return (
+      <RadarChart>
+        <Radar
+          dataKey="value"
+          animationInterpolateFn={items => {
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toBeAny();
+            }
+            return [];
+          }}
+        />
+      </RadarChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    return (
+      <RadarChart>
+        <Radar<ExampleDataPoint, number>
+          dataKey="value"
+          animationInterpolateFn={(items, animationElapsedTime) => {
+            expectTypeOf(items).toEqualTypeOf<ReadonlyArray<AnimationItem<RadarPoint<ExampleDataPoint>>> | null>();
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            }
+            return (items ?? []).flatMap(item =>
+              item.status === 'removed' || animationElapsedTime < 1 ? [] : [item.next],
+            );
+          }}
+        />
       </RadarChart>
     );
   });

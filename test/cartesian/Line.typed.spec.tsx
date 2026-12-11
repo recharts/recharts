@@ -1,7 +1,15 @@
 import React from 'react';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { rechartsTestRender } from '../helper/createSelectorTestCase';
-import { CurveProps, Line, LineChart, getRelativeCoordinate, LinePointItem, matchByDataKey } from '../../src';
+import {
+  CurveProps,
+  Line,
+  LineChart,
+  getRelativeCoordinate,
+  LinePointItem,
+  matchByDataKey,
+  AnimationItem,
+} from '../../src';
 
 type ExampleDataPoint = {
   x: number;
@@ -221,6 +229,45 @@ describe('Line animationMatchBy item type', () => {
         />
         <Line<ExampleDataPoint, number> dataKey="value" animationMatchBy={matchByDataKey('name')} />
         <Line data={data} dataKey="value" animationMatchBy={item => item.payload?.name ?? null} />
+      </LineChart>
+    );
+  });
+});
+
+describe('Line animationInterpolateFn item type', () => {
+  it('should default the item payload to any', () => {
+    return (
+      <LineChart>
+        <Line
+          dataKey="value"
+          animationInterpolateFn={items => {
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toBeAny();
+            }
+            return [];
+          }}
+        />
+      </LineChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    return (
+      <LineChart>
+        <Line<ExampleDataPoint, number>
+          dataKey="value"
+          animationInterpolateFn={(items, animationElapsedTime) => {
+            expectTypeOf(items).toEqualTypeOf<ReadonlyArray<AnimationItem<LinePointItem<ExampleDataPoint>>> | null>();
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            }
+            return (items ?? []).flatMap(item =>
+              item.status === 'removed' || animationElapsedTime < 1 ? [] : [item.next],
+            );
+          }}
+        />
       </LineChart>
     );
   });

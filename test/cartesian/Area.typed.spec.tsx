@@ -1,7 +1,15 @@
 import React from 'react';
 import { describe, expectTypeOf, it } from 'vitest';
 import { rechartsTestRender } from '../helper/createSelectorTestCase';
-import { Area, AreaChart, CurveProps, getRelativeCoordinate, AreaPointItem, matchByDataKey } from '../../src';
+import {
+  Area,
+  AreaChart,
+  CurveProps,
+  getRelativeCoordinate,
+  AreaPointItem,
+  matchByDataKey,
+  AnimationItem,
+} from '../../src';
 import { expectAreaCurve, ExpectedArea } from '../helper/expectAreaCurve';
 
 type ExampleDataPoint = {
@@ -315,6 +323,45 @@ describe('Area animationMatchBy item type', () => {
         />
         <Area<ExampleDataPoint, number> dataKey="value" animationMatchBy={matchByDataKey('name')} />
         <Area data={data} dataKey="value" animationMatchBy={item => item.payload?.name ?? null} />
+      </AreaChart>
+    );
+  });
+});
+
+describe('Area animationInterpolateFn item type', () => {
+  it('should default the item payload to any', () => {
+    return (
+      <AreaChart>
+        <Area
+          dataKey="value"
+          animationInterpolateFn={items => {
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toBeAny();
+            }
+            return [];
+          }}
+        />
+      </AreaChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    return (
+      <AreaChart>
+        <Area<ExampleDataPoint, number>
+          dataKey="value"
+          animationInterpolateFn={(items, animationElapsedTime) => {
+            expectTypeOf(items).toEqualTypeOf<ReadonlyArray<AnimationItem<AreaPointItem<ExampleDataPoint>>> | null>();
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            }
+            return (items ?? []).flatMap(item =>
+              item.status === 'removed' || animationElapsedTime < 1 ? [] : [item.next],
+            );
+          }}
+        />
       </AreaChart>
     );
   });

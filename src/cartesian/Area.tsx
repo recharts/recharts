@@ -244,7 +244,7 @@ export interface AreaProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<AreaPointItem, CartesianLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<AreaPointItem<DataPointType>, CartesianLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -498,7 +498,7 @@ export const defaultAreaProps = {
   xAxisId: 0,
   yAxisId: 0,
   zIndex: DefaultZIndexes.area,
-} as const satisfies Partial<Props<never, never>>;
+} as const satisfies Partial<Props<unknown, never>>;
 
 /**
  * Because of naming conflict, we are forced to ignore certain (valid) SVG attributes.
