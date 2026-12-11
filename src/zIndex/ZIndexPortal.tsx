@@ -8,11 +8,13 @@ function ZIndexSvgPortal({ zIndex, isPanorama }: { zIndex: number; isPanorama: b
   const ref = useRef<SVGGElement>(null);
   const dispatch = useAppDispatch();
   useLayoutEffect(() => {
-    if (ref.current) {
-      dispatch(registerZIndexPortalElement({ zIndex, element: ref.current, isPanorama }));
+    const element = ref.current;
+    if (element == null) {
+      return undefined;
     }
+    dispatch(registerZIndexPortalElement({ zIndex, element, isPanorama }));
     return () => {
-      dispatch(unregisterZIndexPortalElement({ zIndex, isPanorama }));
+      dispatch(unregisterZIndexPortalElement({ zIndex, element, isPanorama }));
     };
   }, [dispatch, zIndex, isPanorama]);
   // React attaches focusin/focusout listeners to portal containers, which makes <g> tabbable in Chromium without tabIndex={-1}

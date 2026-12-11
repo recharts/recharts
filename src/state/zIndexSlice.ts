@@ -9,19 +9,26 @@ import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
 
 type ZIndexEntry = {
   /**
-   * Reference to the DOM element that corresponds to this z-index.
-   * This element is used to create a React portal for rendering components at this z-index.
+   * References to the DOM elements that correspond to this z-index.
+   * These elements are used to create React portals for rendering components at this z-index.
    *
-   * If undefined, it means no element is currently registered for this z-index,
+   * There can be more than one element per z-index: every chart surface that renders
+   * a portal host for this z-index registers its own element (for example, each
+   * panorama chart inside a Brush renders its own host, and all of them share
+   * the same store). The most recently registered element is the active portal
+   * target; when it unmounts, the previously registered element takes over again,
+   * so a surviving surface keeps rendering instead of losing its preview.
+   *
+   * An empty list means no element is currently registered for this z-index,
    * and registration is in progress. If that happens, wait for the next render cycle.
    */
-  element: Element | undefined;
+  elements: Array<Element>;
   /**
    * Panorama items can't mix with normal items in the same z-index layer,
    * because they are rendered in a different SVG element.
-   * So we need to have a separate element reference for panorama z-index portals.
+   * So we need to have separate element references for panorama z-index portals.
    */
-  panoramaElement: Element | undefined;
+  panoramaElements: Array<Element>;
   consumers: number;
 };
 
@@ -36,8 +43,8 @@ const initialState: ZIndexState = {
     (acc: ZIndexState['zIndexMap'], current: number): ZIndexState['zIndexMap'] => ({
       ...acc,
       [current]: {
-        element: undefined,
-        panoramaElement: undefined,
+        elements: [],
+        panoramaElements: [],
         consumers: 0,
       },
     }),
@@ -62,8 +69,8 @@ const zIndexSlice = createSlice({
         } else {
           state.zIndexMap[zIndex] = {
             consumers: 1,
-            element: undefined,
-            panoramaElement: undefined,
+            elements: [],
+            panoramaElements: [],
           };
         }
       },
@@ -91,34 +98,42 @@ const zIndexSlice = createSlice({
     registerZIndexPortalElement: {
       reducer: (state, action: PayloadAction<{ zIndex: number; element: Element; isPanorama: boolean }>) => {
         const { zIndex, element, isPanorama } = action.payload;
-        if (state.zIndexMap[zIndex]) {
-          if (isPanorama) {
-            state.zIndexMap[zIndex].panoramaElement = castDraft(element);
-          } else {
-            state.zIndexMap[zIndex].element = castDraft(element);
-          }
-        } else {
+        if (!state.zIndexMap[zIndex]) {
           state.zIndexMap[zIndex] = {
             consumers: 0,
-            element: isPanorama ? undefined : castDraft(element),
-            panoramaElement: isPanorama ? castDraft(element) : undefined,
+            elements: [],
+            panoramaElements: [],
           };
+        }
+        const list = isPanorama ? state.zIndexMap[zIndex].panoramaElements : state.zIndexMap[zIndex].elements;
+        /*
+         * A host registers once per mount. Guard against duplicates (for example
+         * StrictMode double-invoking effects) so the list stays a set of live hosts.
+         */
+        if (!list.includes(castDraft(element))) {
+          list.push(castDraft(element));
         }
       },
       prepare: prepareAutoBatched<{ zIndex: number; element: Element; isPanorama: boolean }>(),
     },
     unregisterZIndexPortalElement: {
-      reducer: (state, action: PayloadAction<{ zIndex: number; isPanorama: boolean }>) => {
-        const { zIndex } = action.payload;
+      reducer: (state, action: PayloadAction<{ zIndex: number; element: Element; isPanorama: boolean }>) => {
+        const { zIndex, element, isPanorama } = action.payload;
         if (state.zIndexMap[zIndex]) {
-          if (action.payload.isPanorama) {
-            state.zIndexMap[zIndex].panoramaElement = undefined;
-          } else {
-            state.zIndexMap[zIndex].element = undefined;
+          const list = isPanorama ? state.zIndexMap[zIndex].panoramaElements : state.zIndexMap[zIndex].elements;
+          /*
+           * Remove only this host's element. The previous behaviour cleared the
+           * whole slot, so when one of several panorama surfaces unmounted, the
+           * surviving surfaces lost their portal target and rendered into a
+           * detached node instead.
+           */
+          const index = list.indexOf(castDraft(element));
+          if (index !== -1) {
+            list.splice(index, 1);
           }
         }
       },
-      prepare: prepareAutoBatched<{ zIndex: number; isPanorama: boolean }>(),
+      prepare: prepareAutoBatched<{ zIndex: number; element: Element; isPanorama: boolean }>(),
     },
   },
 });

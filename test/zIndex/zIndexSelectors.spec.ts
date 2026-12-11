@@ -30,9 +30,44 @@ describe('zIndexSelectors', () => {
       expect(selectZIndexPortalElement(store.getState(), 1, false)).toBe(element1);
       expect(selectZIndexPortalElement(store.getState(), -1, false)).toBe(element2);
 
-      store.dispatch(unregisterZIndexPortalElement({ zIndex: 1, isPanorama: false }));
+      store.dispatch(unregisterZIndexPortalElement({ zIndex: 1, element: element1, isPanorama: false }));
       expect(selectZIndexPortalElement(store.getState(), 1, false)).toBeUndefined();
       expect(selectZIndexPortalElement(store.getState(), -1, false)).toBe(element2);
+    });
+
+    it('should keep the surviving portal element when another host unmounts', () => {
+      const store = createRechartsStore();
+
+      const firstElement = document.createElement('div');
+      const secondElement = document.createElement('div');
+      store.dispatch(registerZIndexPortalElement({ zIndex: 400, element: firstElement, isPanorama: true }));
+      store.dispatch(registerZIndexPortalElement({ zIndex: 400, element: secondElement, isPanorama: true }));
+
+      // The most recently registered host wins while both are mounted.
+      expect(selectZIndexPortalElement(store.getState(), 400, true)).toBe(secondElement);
+
+      // Unmounting the second host falls back to the surviving first host,
+      // instead of clearing the slot and losing its preview.
+      store.dispatch(unregisterZIndexPortalElement({ zIndex: 400, element: secondElement, isPanorama: true }));
+      expect(selectZIndexPortalElement(store.getState(), 400, true)).toBe(firstElement);
+
+      // Unmounting the last host clears the slot.
+      store.dispatch(unregisterZIndexPortalElement({ zIndex: 400, element: firstElement, isPanorama: true }));
+      expect(selectZIndexPortalElement(store.getState(), 400, true)).toBeUndefined();
+    });
+
+    it('should not register the same portal element twice', () => {
+      const store = createRechartsStore();
+
+      const element = document.createElement('div');
+      store.dispatch(registerZIndexPortalElement({ zIndex: 400, element, isPanorama: true }));
+      store.dispatch(registerZIndexPortalElement({ zIndex: 400, element, isPanorama: true }));
+
+      expect(selectZIndexPortalElement(store.getState(), 400, true)).toBe(element);
+
+      // One unregister removes the single registration.
+      store.dispatch(unregisterZIndexPortalElement({ zIndex: 400, element, isPanorama: true }));
+      expect(selectZIndexPortalElement(store.getState(), 400, true)).toBeUndefined();
     });
 
     it('should return undefined for undefined zIndex', () => {
@@ -142,7 +177,7 @@ describe('zIndexSelectors', () => {
       expect(afterRegister).toBe(initialSelection);
 
       // Unregister the portal element
-      store.dispatch(unregisterZIndexPortalElement({ zIndex: 100, isPanorama: false }));
+      store.dispatch(unregisterZIndexPortalElement({ zIndex: 100, element, isPanorama: false }));
       const afterUnregister = selectAllRegisteredZIndexes(store.getState());
       // The zIndex list should still remain unchanged
       expect(afterUnregister).toEqual([-100, -50, 100, 200, 300, 400, 500, 600, 1000, 1100, 1200, 1900, 2000]);
