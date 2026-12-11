@@ -26,6 +26,7 @@ import { DataStyles } from '../components/GuideView/DataStyles';
 import { LabelColors } from '../components/GuideView/LabelColors';
 import { Patterns } from '../components/GuideView/Patterns';
 import { ZoomAndPanGuide } from '../components/GuideView/ZoomAndPan';
+import { PanoramaGuide } from '../components/GuideView/Panorama';
 
 /**
  * Sections group guides in the navigation. They are displayed in this order.
@@ -69,6 +70,7 @@ const guideMap: Record<string, GuideDefinition> = {
   'theme-color-testing': { Component: ThemeColorTesting, section: 'theming' },
   coordinateSystems: { Component: CoordinateSystems, section: 'advanced' },
   zIndex: { Component: ZIndex, section: 'advanced' },
+  panorama: { Component: PanoramaGuide, section: 'advanced' },
   performance: { Component: Performance, section: 'advanced' },
   activeIndex: { Component: ActiveIndex, section: 'migration' },
   cell: { Component: CellDeprecationNotice, section: 'migration' },

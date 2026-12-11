@@ -1545,11 +1545,6 @@
       "count": 1
     }
   },
-  "www/src/docs/exampleComponents/BarChart/BrushBarChart.tsx": {
-    "react-perf/jsx-no-new-object-as-prop": {
-      "count": 3
-    }
-  },
   "www/src/docs/exampleComponents/BarChart/CandlestickExample.tsx": {
     "react-perf/jsx-no-new-array-as-prop": {
       "count": 1

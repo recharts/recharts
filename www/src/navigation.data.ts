@@ -19,6 +19,7 @@ const guidePages = [
   'axisTicks',
   'coordinateSystems',
   'zIndex',
+  'panorama',
   'performance',
   'roundedBars',
   'barAlignment',
