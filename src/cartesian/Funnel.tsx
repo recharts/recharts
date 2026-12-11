@@ -77,17 +77,37 @@ import {
 } from '../theme/labelTheme';
 
 /**
+ * The `payload` of a funnel trapezoid. It is not the data point itself, but a copy prepared for rendering:
+ * - the fields of the data point, with the presentation props and theme colors of the trapezoid;
+ * - `fill` is a color: a fill object in the data point is replaced by its color, or removed if it has none;
+ * - `payload` is the original data point.
+ *
+ * When the data point type is `any`, so is this.
+ *
+ * @inline
+ */
+export type FunnelTrapezoidPayload<DataPointType> = 0 extends 1 & DataPointType
+  ? DataPointType
+  : Omit<DataPointType, 'fill' | 'payload'> & {
+      fill?: string;
+      payload: DataPointType;
+    };
+
+/**
  * @since 3.4
  * @public
  */
-export type FunnelTrapezoidItem = Omit<TrapezoidProps, 'fill'> &
+export type FunnelTrapezoidItem<DataPointType = any> = Omit<TrapezoidProps, 'fill'> &
   TrapezoidViewBox & {
     /**
      * The color of the entry. A fill object in the props paints the entry with its definition.
      */
     fill?: string;
     value?: number | string;
-    payload?: any;
+    /**
+     * The data point that this item represents, prepared for rendering: see {@link FunnelTrapezoidPayload}.
+     */
+    payload?: FunnelTrapezoidPayload<DataPointType>;
     tooltipPosition: Coordinate;
     name: string;
     labelViewBox: TrapezoidViewBox;
@@ -188,7 +208,7 @@ export interface FunnelProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationMatchBy?: AnimationMatchByProp<FunnelTrapezoidItem>;
+  animationMatchBy?: AnimationMatchByProp<FunnelTrapezoidItem<DataPointType>>;
   className?: string;
   /**
    * Hides the whole graphical element when true.

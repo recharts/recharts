@@ -136,7 +136,7 @@ export interface ScatterPointNode {
  * @since 3.8
  * @public
  */
-export interface ScatterPointItem {
+export interface ScatterPointItem<DataPointType = any> {
   /**
    * The x coordinate of the point center in pixels.
    */
@@ -168,7 +168,10 @@ export interface ScatterPointItem {
    */
   height: number;
   node: ScatterPointNode;
-  payload?: any;
+  /**
+   * The data point that this item represents.
+   */
+  payload?: DataPointType;
   tooltipPayload?: TooltipPayload;
   tooltipPosition: Coordinate;
 }
@@ -451,7 +454,7 @@ export interface ScatterProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationMatchBy?: AnimationMatchByProp<ScatterPointItem>;
+  animationMatchBy?: AnimationMatchByProp<ScatterPointItem<DataPointType>>;
   /**
    * Z-Index of this component and its children. The higher the value,
    * the more on top it will be rendered.
