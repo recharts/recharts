@@ -23,6 +23,22 @@ export function regionDimensions(region: DragRegion, axis: ZoomAxis): ReadonlyAr
   return candidates.filter(dimension => axisIncludes(axis, dimension));
 }
 
+/** The axis covering `dimensions`, or `null` when none are selected. */
+export function dimensionsToAxis(dimensions: ReadonlyArray<ZoomDimension>): ZoomAxis | null {
+  const hasX = dimensions.includes('x');
+  const hasY = dimensions.includes('y');
+  if (hasX && hasY) {
+    return 'xy';
+  }
+  if (hasX) {
+    return 'x';
+  }
+  if (hasY) {
+    return 'y';
+  }
+  return null;
+}
+
 /**
  * The pans that make the content follow a finger or mouse that moved from `from` to `to`, in client
  * coordinates.
