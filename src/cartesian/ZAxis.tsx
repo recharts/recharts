@@ -6,6 +6,7 @@ import { useAppDispatch } from '../state/hooks';
 import { AxisRange, implicitZAxis } from '../state/selectors/axisSelectors';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
 import { CustomScaleDefinition } from '../util/scale/CustomScaleDefinition';
+import { useIsPanorama } from '../context/PanoramaContext';
 
 function SetZAxisSettings(settings: ZAxisSettings): null {
   const dispatch = useAppDispatch();
@@ -125,7 +126,11 @@ export const zAxisDefaultProps = {
  * @public
  */
 export function ZAxis<DataPointType = any, DataValueType = any>(outsideProps: Props<DataPointType, DataValueType>) {
+  const isPanorama = useIsPanorama();
   const props = resolveDefaultProps(outsideProps, zAxisDefaultProps);
+  if (isPanorama) {
+    return null;
+  }
   return (
     <SetZAxisSettings
       domain={props.domain}
