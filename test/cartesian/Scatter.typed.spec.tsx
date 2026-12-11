@@ -1,7 +1,14 @@
 import React from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { rechartsTestRender } from '../helper/createSelectorTestCase';
-import { Scatter, ScatterChart, ScatterPointItem, getRelativeCoordinate } from '../../src';
+import {
+  Scatter,
+  ScatterChart,
+  ScatterPointItem,
+  getRelativeCoordinate,
+  matchByDataKey,
+  AnimationItem,
+} from '../../src';
 
 type ExampleDataPoint = {
   x: number;
@@ -188,6 +195,81 @@ describe('Scatter event handlers', () => {
           }}
           onTouchEnd={(_data: ScatterPointItem, _i: number, e) => {
             getRelativeCoordinate(e);
+          }}
+        />
+      </ScatterChart>
+    );
+  });
+});
+
+describe('Scatter animationMatchBy item type', () => {
+  it('should default the item payload to any', () => {
+    expectTypeOf<ScatterPointItem['payload']>().toBeAny();
+    return (
+      <ScatterChart>
+        <Scatter dataKey="value" animationMatchBy={item => item.payload.anything} />
+        <Scatter dataKey="value" animationMatchBy={(item: ScatterPointItem) => item.payload.anything} />
+      </ScatterChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    expectTypeOf<ScatterPointItem<ExampleDataPoint>['payload']>().toEqualTypeOf<ExampleDataPoint | undefined>();
+    return (
+      <ScatterChart>
+        <Scatter<ExampleDataPoint, number>
+          dataKey="value"
+          animationMatchBy={item => {
+            expectTypeOf(item.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            return item.payload?.name ?? null;
+          }}
+        />
+        <Scatter<ExampleDataPoint, number>
+          dataKey="value"
+          // @ts-expect-error the payload has no such property
+          animationMatchBy={item => item.payload?.nonexistent}
+        />
+        <Scatter<ExampleDataPoint, number> dataKey="value" animationMatchBy={matchByDataKey('name')} />
+        <Scatter data={data} dataKey="value" animationMatchBy={item => item.payload?.name ?? null} />
+      </ScatterChart>
+    );
+  });
+});
+
+describe('Scatter animationInterpolateFn item type', () => {
+  it('should default the item payload to any', () => {
+    return (
+      <ScatterChart>
+        <Scatter
+          dataKey="value"
+          animationInterpolateFn={items => {
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toBeAny();
+            }
+            return [];
+          }}
+        />
+      </ScatterChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    return (
+      <ScatterChart>
+        <Scatter<ExampleDataPoint, number>
+          dataKey="value"
+          animationInterpolateFn={(items, animationElapsedTime) => {
+            expectTypeOf(items).toEqualTypeOf<ReadonlyArray<
+              AnimationItem<ScatterPointItem<ExampleDataPoint>>
+            > | null>();
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            }
+            return (items ?? []).flatMap(item =>
+              item.status === 'removed' || animationElapsedTime < 1 ? [] : [item.next],
+            );
           }}
         />
       </ScatterChart>

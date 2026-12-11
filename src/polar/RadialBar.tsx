@@ -115,7 +115,7 @@ const noLegendPayload: ReadonlyArray<LegendPayload> = [];
  * @since 3.8
  * @public
  */
-export type RadialBarDataItem = Omit<SectorProps, 'fill'> &
+export type RadialBarDataItem<DataPointType = any> = Omit<SectorProps, 'fill'> &
   PolarViewBoxRequired &
   TooltipTriggerInfo & {
     /**
@@ -123,7 +123,10 @@ export type RadialBarDataItem = Omit<SectorProps, 'fill'> &
      */
     fill?: string;
     value?: any;
-    payload?: any;
+    /**
+     * The data point that this item represents.
+     */
+    payload?: DataPointType;
     background?: Omit<SectorProps, 'fill'> & { fill?: string };
   };
 
@@ -413,7 +416,7 @@ export interface InternalRadialBarProps<DataPointType = any, DataValueType = any
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<RadialBarDataItem, PolarLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<RadialBarDataItem<DataPointType>, PolarLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -429,7 +432,7 @@ export interface InternalRadialBarProps<DataPointType = any, DataValueType = any
    * @see matchByDataKey
    * @see matchAppend
    */
-  animationMatchBy?: AnimationMatchByProp<RadialBarDataItem>;
+  animationMatchBy?: AnimationMatchByProp<RadialBarDataItem<DataPointType>>;
   /**
    * Renders a background for each bar. Options:
    *  - `false`: no background;

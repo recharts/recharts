@@ -257,9 +257,15 @@ from the whole es6 folder down to minified and gzipped.
 - The "Treeshaking Test" job runs `npm run test-treeshaking`.
 - The "Bundle size" job runs `npm run bundle-report`. On a pull request it compares the PR with `main`
   (the first parent of the PR's merge commit). On `main` it only measures, as there is nothing to compare with.
-  Its summary is in the job summary, and for PRs from this repository also in a PR comment that later
-  pushes update. The report is published to GitHub Pages, see [Staging environment](#staging-environment).
-- BundleWatch checks the tree-shaken groups against size limits in `.bundlewatch.config.json`.
+  Its summary is in the job summary, and for PRs also in a PR comment that later pushes update.
+  The report is published to GitHub Pages, see [Staging environment](#staging-environment).
+  Reports of PRs from forks are not published. Their comment, posted by the
+  "Bundle report comment for forks" workflow after the whole CI run, says how to download the report
+  and view it locally.
+- BundleWatch checks the tree-shaken component groups and three production examples (a minimal line chart,
+  a line chart with axes, grid, tooltip and legend, and a radar chart with polar axes and grid). The example limits
+  in `.bundlewatch.config.json` apply after minification and gzip, using the dependencies in the lockfile.
+  To check them locally, run `npm run build-es6`, `npm run build-umd`, then `npm run bundlewatch -- --no-compare`.
 
 # Manual testing
 

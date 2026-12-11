@@ -511,10 +511,14 @@ export const PolarAngleAxisWrapper: FunctionComponent<PropsWithDefaults> = (defa
 export function PolarAngleAxis<DataPointType = any, DataValueType = any>(
   outsideProps: Props<DataPointType, DataValueType>,
 ): React.ReactNode {
+  const isPanorama = useIsPanorama();
   const props: PropsWithDefaults<DataPointType, DataValueType> = resolveDefaultProps(
     outsideProps,
     defaultPolarAngleAxisProps,
   );
+  if (isPanorama) {
+    return null;
+  }
 
   return (
     <SetAngleAxisSettings
@@ -536,7 +540,8 @@ export function PolarAngleAxis<DataPointType = any, DataValueType = any>(
       tick={props.tick}
       domain={props.domain}
     >
-      <PolarAngleAxisWrapper {...props} />
+      {/* A hidden axis still sets up the scale of the chart, it only renders nothing */}
+      {props.hide ? null : <PolarAngleAxisWrapper {...props} />}
     </SetAngleAxisSettings>
   );
 }

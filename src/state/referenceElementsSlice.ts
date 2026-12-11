@@ -1,5 +1,5 @@
-import { createSlice, current, PayloadAction, Reducer } from '@reduxjs/toolkit';
-import { castDraft, WritableDraft } from 'immer';
+import { createSlice, current, Draft, PayloadAction, Reducer } from '@reduxjs/toolkit';
+import { castDraft } from './castDraft';
 import { AxisId } from './cartesianAxisSlice';
 import { IfOverflow } from '../util/IfOverflow';
 import { ReferenceLineSegment } from '../cartesian/ReferenceLine';
@@ -45,28 +45,28 @@ export const referenceElementsSlice = createSlice({
   name: 'referenceElements',
   initialState,
   reducers: {
-    addDot: (state: WritableDraft<ReferenceElementState>, action: PayloadAction<ReferenceDotSettings>) => {
+    addDot: (state: Draft<ReferenceElementState>, action: PayloadAction<ReferenceDotSettings>) => {
       state.dots.push(action.payload);
     },
-    removeDot: (state: WritableDraft<ReferenceElementState>, action: PayloadAction<ReferenceDotSettings>) => {
+    removeDot: (state: Draft<ReferenceElementState>, action: PayloadAction<ReferenceDotSettings>) => {
       const index = current(state).dots.findIndex(dot => dot === action.payload);
       if (index !== -1) {
         state.dots.splice(index, 1);
       }
     },
-    addArea: (state: WritableDraft<ReferenceElementState>, action: PayloadAction<ReferenceAreaSettings>) => {
+    addArea: (state: Draft<ReferenceElementState>, action: PayloadAction<ReferenceAreaSettings>) => {
       state.areas.push(action.payload);
     },
-    removeArea: (state: WritableDraft<ReferenceElementState>, action: PayloadAction<ReferenceAreaSettings>) => {
+    removeArea: (state: Draft<ReferenceElementState>, action: PayloadAction<ReferenceAreaSettings>) => {
       const index = current(state).areas.findIndex(area => area === action.payload);
       if (index !== -1) {
         state.areas.splice(index, 1);
       }
     },
-    addLine: (state: WritableDraft<ReferenceElementState>, action: PayloadAction<ReferenceLineSettings>) => {
+    addLine: (state: Draft<ReferenceElementState>, action: PayloadAction<ReferenceLineSettings>) => {
       state.lines.push(castDraft(action.payload));
     },
-    removeLine: (state: WritableDraft<ReferenceElementState>, action: PayloadAction<ReferenceLineSettings>) => {
+    removeLine: (state: Draft<ReferenceElementState>, action: PayloadAction<ReferenceLineSettings>) => {
       const index = current(state).lines.findIndex(line => line === action.payload);
       if (index !== -1) {
         state.lines.splice(index, 1);

@@ -150,6 +150,7 @@
   "lib/state/SetTooltipEntrySettings.js",
   "lib/state/brushSlice.js",
   "lib/state/cartesianAxisSlice.js",
+  "lib/state/castDraft.js",
   "lib/state/chartDataSlice.js",
   "lib/state/errorBarSlice.js",
   "lib/state/eventSettingsSlice.js",

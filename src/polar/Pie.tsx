@@ -227,14 +227,17 @@ export type PieLabel =
    */
   | ReactElement<SVGElement>;
 
-export type PieSectorData = GeometrySector &
+export type PieSectorData<DataPointType> = GeometrySector &
   TooltipTriggerInfo & {
     dataKey?: DataKey<any>;
     midAngle?: number;
     middleRadius?: number;
     name?: string | number;
     paddingAngle?: number;
-    payload?: any;
+    /**
+     * The data point that this item represents.
+     */
+    payload?: DataPointType;
     percent?: number;
     value: number;
   };
@@ -251,9 +254,9 @@ export type PieSectorData = GeometrySector &
  * @since 3.4
  * @public
  */
-export type PieSectorDataItem = PiePresentationProps &
+export type PieSectorDataItem<DataPointType = any> = PiePresentationProps &
   PieCoordinate &
-  PieSectorData & {
+  PieSectorData<DataPointType> & {
     cornerRadius: number | undefined;
   };
 
@@ -383,7 +386,7 @@ export interface PieProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<PieSectorDataItem, PolarLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<PieSectorDataItem<DataPointType>, PolarLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -402,7 +405,7 @@ export interface PieProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationMatchBy?: AnimationMatchByProp<PieSectorDataItem>;
+  animationMatchBy?: AnimationMatchByProp<PieSectorDataItem<DataPointType>>;
   className?: string;
   /**
    * Hides the whole graphical element when true.
