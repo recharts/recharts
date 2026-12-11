@@ -807,6 +807,24 @@ describe('<Legend />', () => {
       expect(surface.getAttribute('aria-label')).toBe('UV legend icon');
     });
 
+    test('applies formatter when Legend is mounted conditionally', async () => {
+      const formatter = vi.fn((value: unknown) => `Formatted ${String(value)}`);
+      const chart = (showLegend: boolean) => (
+        <LineChart width={500} height={500} data={numericalData}>
+          {showLegend && <Legend formatter={formatter} />}
+          <Line dataKey="value" name="UV" />
+        </LineChart>
+      );
+      const { queryByText, rerender, findByText } = rechartsTestRender(chart(false));
+
+      expect(queryByText('Formatted UV')).not.toBeInTheDocument();
+
+      rerender(chart(true));
+
+      expect(await findByText('Formatted UV')).toBeInTheDocument();
+      expect(formatter).toHaveBeenCalled();
+    });
+
     test('aria-label drops the value when the legend entry has no name or string dataKey', () => {
       const { container } = rechartsTestRender(
         <LineChart width={500} height={500} data={numericalData}>
