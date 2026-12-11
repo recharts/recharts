@@ -143,16 +143,17 @@ export function PanoramaGuide() {
         not support, use <LinkToApi>ComposedChart</LinkToApi> as the main chart.
       </p>
 
-      <h3>Axis settings are shared with the main chart</h3>
+      <h3>Axes inside the preview are ignored</h3>
       <p>
-        The two charts share axis settings, matched by <code>xAxisId</code> and <code>yAxisId</code>. An{' '}
-        <LinkToApi>XAxis</LinkToApi> or <LinkToApi>YAxis</LinkToApi> inside the panorama that has the same ID as an axis
-        of the main chart replaces its settings. For example, <code>{'<YAxis hide />'}</code> in the preview hides the Y
-        axis of the main chart too (see <a href="https://github.com/recharts/recharts/issues/8579">issue #8579</a>).
+        An <LinkToApi>XAxis</LinkToApi> or <LinkToApi>YAxis</LinkToApi> inside the panorama is not drawn, and its props,
+        such as <code>domain</code> or <code>scale</code>, have no effect. The preview uses the settings of the main
+        chart&apos;s axis with the same <code>xAxisId</code> or <code>yAxisId</code>, or the default settings if there
+        is none. In Recharts 3.11.3 and earlier, an axis inside the preview replaces the main chart&apos;s axis with the
+        same ID, so leave it out there too.
       </p>
       <p>
-        If the preview needs an axis of its own, give it a separate ID and point the preview&apos;s graphical items at
-        it. In this example the preview shows a series that the main chart does not, on its own hidden Y axis:
+        To give a preview item a scale of its own, set its axis ID to one that the main chart does not use. You do not
+        need to add an axis for that ID. In this example the preview shows a series that the main chart does not:
       </p>
       <CodeEditorWithPreview
         Component={DifferentSeriesExample}
@@ -168,8 +169,8 @@ export function PanoramaGuide() {
       <p>
         Drawing thousands of points in a preview that is a few dozen pixels tall is wasted work, so you may want to give
         it a downsampled series. A <code>data</code> prop on the preview chart is ignored, but a <code>data</code> prop
-        on a graphical item works. The example also gives that item its own hidden X and Y axes. In Recharts 3.11.3 and
-        earlier you need them, otherwise the item&apos;s data changes the domains of the main chart.
+        on a graphical item works. The example also gives that item its own axis IDs. In Recharts 3.11.3 and earlier you
+        need them, otherwise the item&apos;s data changes the domains of the main chart.
       </p>
       <p>
         The Brush handles still count points in the main chart&apos;s data, so the downsampled series should cover the

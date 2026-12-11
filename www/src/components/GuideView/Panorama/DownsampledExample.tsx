@@ -18,9 +18,7 @@ export default function DownsampledExample() {
       <Line dataKey="x" dot={false} isAnimationActive={false} />
       <Brush dataKey="label" height={60} startIndex={100} endIndex={200}>
         <LineChart>
-          {/* "data" goes on the Line, not on the LineChart, together with a pair of hidden axes */}
-          <XAxis xAxisId="preview" hide />
-          <YAxis yAxisId="preview" hide />
+          {/* "data" goes on the Line, not on the LineChart, together with axis IDs of its own */}
           <Line
             xAxisId="preview"
             yAxisId="preview"

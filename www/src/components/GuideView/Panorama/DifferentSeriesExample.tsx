@@ -30,8 +30,7 @@ export default function DifferentSeriesExample() {
       <Line dataKey="y" dot={false} />
       <Brush dataKey="label" height={60} startIndex={10} endIndex={30}>
         <AreaChart>
-          {/* A hidden axis with its own ID keeps the scale of "z" separate from the main chart */}
-          <YAxis yAxisId="preview" hide />
+          {/* The main chart has no "preview" axis, so "z" gets a scale of its own */}
           <Area yAxisId="preview" dataKey="z" dot={false} isAnimationActive={false} />
         </AreaChart>
       </Brush>
