@@ -1026,7 +1026,7 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
         <Background x={x} y={calculatedY} width={width} height={height} fill={fill} stroke={stroke} />
         {React.Children.toArray(children).length > 0 && (
           <PanoramaContextProvider>
-            <BrushPanoramaSurface>{children}</BrushPanoramaSurface>
+            <BrushPanoramaSurface y={calculatedY}>{children}</BrushPanoramaSurface>
           </PanoramaContextProvider>
         )}
         <Slide

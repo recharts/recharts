@@ -84,14 +84,18 @@ const MainChartSurface = forwardRef<SVGSVGElement, RootSurfaceProps>((props: Roo
   );
 });
 
-export const BrushPanoramaSurface = ({ children }: { children: ReactNode }) => {
+/**
+ * @param y overrides the y position from the store, for a Brush that is moved by its `dy` prop
+ */
+export const BrushPanoramaSurface = ({ children, y: yOverride }: { children: ReactNode; y?: number }) => {
   const brushDimensions = useAppSelector(selectBrushDimensions);
 
   if (!brushDimensions) {
     return null;
   }
 
-  const { width, height, y, x } = brushDimensions;
+  const { width, height, x } = brushDimensions;
+  const y = yOverride ?? brushDimensions.y;
 
   return (
     <Surface width={width} height={height} x={x} y={y}>

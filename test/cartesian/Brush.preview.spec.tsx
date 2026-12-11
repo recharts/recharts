@@ -145,6 +145,25 @@ describe('Brush preview without a chart element', () => {
     expect(getMainChartPaths(container)).toEqual(withoutPreview);
   });
 
+  it.each([
+    ['a bare item', line],
+    ['a chart element', <LineChart key="chart">{line}</LineChart>],
+  ])('positions the surface of %s together with the brush when dy is set', (_name, preview) => {
+    const { container } = rechartsTestRender(
+      <ComposedChart width={600} height={300} data={data}>
+        <Brush x={10} y={50} dy={30} width={500} height={60}>
+          {preview}
+        </Brush>
+      </ComposedChart>,
+    );
+    const brush = container.querySelector('.recharts-brush');
+    assertNotNull(brush);
+
+    expect(brush.querySelector('svg.recharts-surface')).toHaveAttribute('y', '80');
+    expect(brush.querySelector('svg.recharts-surface')).toHaveAttribute('x', '10');
+    expect(brush.querySelector(':scope > rect')).toHaveAttribute('y', '80');
+  });
+
   it('removes the preview when children are removed', () => {
     const { container, rerender } = rechartsTestRender(chart(line));
     expect(container.querySelector('.recharts-brush .recharts-line-curve')).not.toBeNull();
