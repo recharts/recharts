@@ -1,60 +1,60 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1019969,
-    "totalSizeLabel": "996.06 KB",
+    "totalSize": 993154,
+    "totalSizeLabel": "969.88 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-10T18:32:21.140Z",
+    "generatedAt": "2026-12-11T10:44:45.596Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1897320,
+        "bytes": 1899894,
         "humanReadableSize": "1.81 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1022926,
-        "humanReadableSize": "998.95 KB",
+        "bytes": 996111,
+        "humanReadableSize": "972.76 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 328216,
-        "humanReadableSize": "320.52 KB",
-        "reductionFromBaselinePercent": 67.91
+        "bytes": 317243,
+        "humanReadableSize": "309.81 KB",
+        "reductionFromBaselinePercent": 68.15
       },
       {
         "stage": "minified+gzip",
-        "bytes": 108332,
-        "humanReadableSize": "105.79 KB",
-        "reductionFromBaselinePercent": 89.41
+        "bytes": 104372,
+        "humanReadableSize": "101.93 KB",
+        "reductionFromBaselinePercent": 89.52
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1019969,
+      "value": 993154,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 644342,
+          "value": 645507,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 204907,
+              "value": 205784,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 127077,
+                  "value": 127808,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
                       "fullPath": "src/state/selectors/axisSelectors.ts",
-                      "value": 58626
+                      "value": 59069
                     },
                     {
                       "name": "combiners",
@@ -131,7 +131,7 @@
                     {
                       "name": "tooltipSelectors.ts",
                       "fullPath": "src/state/selectors/tooltipSelectors.ts",
-                      "value": 14022
+                      "value": 14310
                     },
                     {
                       "name": "polarAxisSelectors.ts",
@@ -451,13 +451,18 @@
                   "name": "reduxDevtoolsJsonStringifyReplacer.ts",
                   "fullPath": "src/state/reduxDevtoolsJsonStringifyReplacer.ts",
                   "value": 353
+                },
+                {
+                  "name": "castDraft.ts",
+                  "fullPath": "src/state/castDraft.ts",
+                  "value": 146
                 }
               ]
             },
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 125743,
+              "value": 125739,
               "children": [
                 {
                   "name": "scale",
@@ -496,7 +501,7 @@
                 {
                   "name": "ChartUtils.ts",
                   "fullPath": "src/util/ChartUtils.ts",
-                  "value": 14440
+                  "value": 14438
                 },
                 {
                   "name": "useElementSize.ts",
@@ -548,7 +553,7 @@
                 {
                   "name": "DataUtils.ts",
                   "fullPath": "src/util/DataUtils.ts",
-                  "value": 5403
+                  "value": 5401
                 },
                 {
                   "name": "propsAreEqual.ts",
@@ -754,7 +759,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 98180,
+              "value": 98472,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -769,7 +774,7 @@
                 {
                   "name": "CartesianAxis.tsx",
                   "fullPath": "src/cartesian/CartesianAxis.tsx",
-                  "value": 15343
+                  "value": 15339
                 },
                 {
                   "name": "LineDrawShape.tsx",
@@ -784,12 +789,12 @@
                 {
                   "name": "YAxis.tsx",
                   "fullPath": "src/cartesian/YAxis.tsx",
-                  "value": 6869
+                  "value": 7017
                 },
                 {
                   "name": "XAxis.tsx",
                   "fullPath": "src/cartesian/XAxis.tsx",
-                  "value": 6744
+                  "value": 6892
                 },
                 {
                   "name": "getEquidistantTicks.ts",
@@ -1215,49 +1220,49 @@
         {
           "name": "node_modules",
           "fullPath": "node_modules",
-          "value": 374586,
+          "value": 346606,
           "children": [
             {
               "name": "@reduxjs",
               "fullPath": "node_modules/@reduxjs",
-              "value": 73541,
+              "value": 73515,
               "children": [
                 {
                   "name": "toolkit",
                   "fullPath": "node_modules/@reduxjs/toolkit",
-                  "value": 73541,
+                  "value": 73515,
                   "children": [
                     {
                       "name": "dist",
                       "fullPath": "node_modules/@reduxjs/toolkit/dist",
-                      "value": 60863,
+                      "value": 60845,
                       "children": [
                         {
                           "name": "redux-toolkit.esm.js",
                           "fullPath": "node_modules/@reduxjs/toolkit/dist/redux-toolkit.esm.js",
-                          "value": 60863
+                          "value": 60845
                         }
                       ]
                     },
                     {
                       "name": "node_modules",
                       "fullPath": "node_modules/@reduxjs/toolkit/node_modules",
-                      "value": 12678,
+                      "value": 12670,
                       "children": [
                         {
                           "name": "immer",
                           "fullPath": "node_modules/@reduxjs/toolkit/node_modules/immer",
-                          "value": 12678,
+                          "value": 12670,
                           "children": [
                             {
                               "name": "dist",
                               "fullPath": "node_modules/@reduxjs/toolkit/node_modules/immer/dist",
-                              "value": 12678,
+                              "value": 12670,
                               "children": [
                                 {
                                   "name": "immer.esm.mjs",
                                   "fullPath": "node_modules/@reduxjs/toolkit/node_modules/immer/dist/immer.esm.mjs",
-                                  "value": 12678
+                                  "value": 12670
                                 }
                               ]
                             }
@@ -1284,17 +1289,17 @@
             {
               "name": "es-toolkit",
               "fullPath": "node_modules/es-toolkit",
-              "value": 32278,
+              "value": 32274,
               "children": [
                 {
                   "name": "dist",
                   "fullPath": "node_modules/es-toolkit/dist",
-                  "value": 32278,
+                  "value": 32274,
                   "children": [
                     {
                       "name": "compat",
                       "fullPath": "node_modules/es-toolkit/dist/compat",
-                      "value": 17717,
+                      "value": 17713,
                       "children": [
                         {
                           "name": "_internal",
@@ -1427,12 +1432,12 @@
                         {
                           "name": "object",
                           "fullPath": "node_modules/es-toolkit/dist/compat/object",
-                          "value": 1895,
+                          "value": 1891,
                           "children": [
                             {
                               "name": "get.mjs",
                               "fullPath": "node_modules/es-toolkit/dist/compat/object/get.mjs",
-                              "value": 1895
+                              "value": 1891
                             }
                           ]
                         }
@@ -1656,25 +1661,6 @@
                       "name": "number.js",
                       "fullPath": "node_modules/d3-scale/src/number.js",
                       "value": 37
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "name": "immer",
-              "fullPath": "node_modules/immer",
-              "value": 27950,
-              "children": [
-                {
-                  "name": "dist",
-                  "fullPath": "node_modules/immer/dist",
-                  "value": 27950,
-                  "children": [
-                    {
-                      "name": "immer.mjs",
-                      "fullPath": "node_modules/immer/dist/immer.mjs",
-                      "value": 27950
                     }
                   ]
                 }
@@ -2573,60 +2559,60 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1019969,
-    "totalSizeLabel": "996.06 KB",
+    "totalSize": 993154,
+    "totalSizeLabel": "969.88 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-10T18:32:18.846Z",
+    "generatedAt": "2026-12-11T10:44:43.999Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1897320,
+        "bytes": 1899894,
         "humanReadableSize": "1.81 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1022926,
-        "humanReadableSize": "998.95 KB",
+        "bytes": 996111,
+        "humanReadableSize": "972.76 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 328216,
-        "humanReadableSize": "320.52 KB",
-        "reductionFromBaselinePercent": 67.91
+        "bytes": 317243,
+        "humanReadableSize": "309.81 KB",
+        "reductionFromBaselinePercent": 68.15
       },
       {
         "stage": "minified+gzip",
-        "bytes": 108332,
-        "humanReadableSize": "105.79 KB",
-        "reductionFromBaselinePercent": 89.41
+        "bytes": 104372,
+        "humanReadableSize": "101.93 KB",
+        "reductionFromBaselinePercent": 89.52
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1019969,
+      "value": 993154,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 644342,
+          "value": 645507,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 204907,
+              "value": 205784,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 127077,
+                  "value": 127808,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
                       "fullPath": "src/state/selectors/axisSelectors.ts",
-                      "value": 58626
+                      "value": 59069
                     },
                     {
                       "name": "combiners",
@@ -2703,7 +2689,7 @@
                     {
                       "name": "tooltipSelectors.ts",
                       "fullPath": "src/state/selectors/tooltipSelectors.ts",
-                      "value": 14022
+                      "value": 14310
                     },
                     {
                       "name": "polarAxisSelectors.ts",
@@ -3023,13 +3009,18 @@
                   "name": "reduxDevtoolsJsonStringifyReplacer.ts",
                   "fullPath": "src/state/reduxDevtoolsJsonStringifyReplacer.ts",
                   "value": 353
+                },
+                {
+                  "name": "castDraft.ts",
+                  "fullPath": "src/state/castDraft.ts",
+                  "value": 146
                 }
               ]
             },
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 125743,
+              "value": 125739,
               "children": [
                 {
                   "name": "scale",
@@ -3068,7 +3059,7 @@
                 {
                   "name": "ChartUtils.ts",
                   "fullPath": "src/util/ChartUtils.ts",
-                  "value": 14440
+                  "value": 14438
                 },
                 {
                   "name": "useElementSize.ts",
@@ -3120,7 +3111,7 @@
                 {
                   "name": "DataUtils.ts",
                   "fullPath": "src/util/DataUtils.ts",
-                  "value": 5403
+                  "value": 5401
                 },
                 {
                   "name": "propsAreEqual.ts",
@@ -3326,7 +3317,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 98180,
+              "value": 98472,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -3341,7 +3332,7 @@
                 {
                   "name": "CartesianAxis.tsx",
                   "fullPath": "src/cartesian/CartesianAxis.tsx",
-                  "value": 15343
+                  "value": 15339
                 },
                 {
                   "name": "LineDrawShape.tsx",
@@ -3356,12 +3347,12 @@
                 {
                   "name": "YAxis.tsx",
                   "fullPath": "src/cartesian/YAxis.tsx",
-                  "value": 6869
+                  "value": 7017
                 },
                 {
                   "name": "XAxis.tsx",
                   "fullPath": "src/cartesian/XAxis.tsx",
-                  "value": 6744
+                  "value": 6892
                 },
                 {
                   "name": "getEquidistantTicks.ts",
@@ -3787,49 +3778,49 @@
         {
           "name": "node_modules",
           "fullPath": "node_modules",
-          "value": 374586,
+          "value": 346606,
           "children": [
             {
               "name": "@reduxjs",
               "fullPath": "node_modules/@reduxjs",
-              "value": 73541,
+              "value": 73515,
               "children": [
                 {
                   "name": "toolkit",
                   "fullPath": "node_modules/@reduxjs/toolkit",
-                  "value": 73541,
+                  "value": 73515,
                   "children": [
                     {
                       "name": "dist",
                       "fullPath": "node_modules/@reduxjs/toolkit/dist",
-                      "value": 60863,
+                      "value": 60845,
                       "children": [
                         {
                           "name": "redux-toolkit.esm.js",
                           "fullPath": "node_modules/@reduxjs/toolkit/dist/redux-toolkit.esm.js",
-                          "value": 60863
+                          "value": 60845
                         }
                       ]
                     },
                     {
                       "name": "node_modules",
                       "fullPath": "node_modules/@reduxjs/toolkit/node_modules",
-                      "value": 12678,
+                      "value": 12670,
                       "children": [
                         {
                           "name": "immer",
                           "fullPath": "node_modules/@reduxjs/toolkit/node_modules/immer",
-                          "value": 12678,
+                          "value": 12670,
                           "children": [
                             {
                               "name": "dist",
                               "fullPath": "node_modules/@reduxjs/toolkit/node_modules/immer/dist",
-                              "value": 12678,
+                              "value": 12670,
                               "children": [
                                 {
                                   "name": "immer.esm.mjs",
                                   "fullPath": "node_modules/@reduxjs/toolkit/node_modules/immer/dist/immer.esm.mjs",
-                                  "value": 12678
+                                  "value": 12670
                                 }
                               ]
                             }
@@ -3856,17 +3847,17 @@
             {
               "name": "es-toolkit",
               "fullPath": "node_modules/es-toolkit",
-              "value": 32278,
+              "value": 32274,
               "children": [
                 {
                   "name": "dist",
                   "fullPath": "node_modules/es-toolkit/dist",
-                  "value": 32278,
+                  "value": 32274,
                   "children": [
                     {
                       "name": "compat",
                       "fullPath": "node_modules/es-toolkit/dist/compat",
-                      "value": 17717,
+                      "value": 17713,
                       "children": [
                         {
                           "name": "_internal",
@@ -3999,12 +3990,12 @@
                         {
                           "name": "object",
                           "fullPath": "node_modules/es-toolkit/dist/compat/object",
-                          "value": 1895,
+                          "value": 1891,
                           "children": [
                             {
                               "name": "get.mjs",
                               "fullPath": "node_modules/es-toolkit/dist/compat/object/get.mjs",
-                              "value": 1895
+                              "value": 1891
                             }
                           ]
                         }
@@ -4228,25 +4219,6 @@
                       "name": "number.js",
                       "fullPath": "node_modules/d3-scale/src/number.js",
                       "value": 37
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "name": "immer",
-              "fullPath": "node_modules/immer",
-              "value": 27950,
-              "children": [
-                {
-                  "name": "dist",
-                  "fullPath": "node_modules/immer/dist",
-                  "value": 27950,
-                  "children": [
-                    {
-                      "name": "immer.mjs",
-                      "fullPath": "node_modules/immer/dist/immer.mjs",
-                      "value": 27950
                     }
                   ]
                 }
