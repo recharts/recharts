@@ -137,6 +137,7 @@
   "es6/shape/Symbols.js",
   "es6/shape/Trapezoid.js",
   "es6/state",
+  "es6/state/PanoramaStoreProvider.js",
   "es6/state/RechartsReduxContext.js",
   "es6/state/RechartsStoreProvider.js",
   "es6/state/ReportChartProps.js",

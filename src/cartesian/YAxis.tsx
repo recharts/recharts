@@ -405,6 +405,7 @@ type PropsWithDefaults<DataPointType = any, DataValueType = any> = RequiresDefau
 
 const YAxisSettingsDispatcher = <DataPointType, DataValueType>(outsideProps: Props<DataPointType, DataValueType>) => {
   const props: PropsWithDefaults<DataPointType, DataValueType> = resolveDefaultProps(outsideProps, yAxisDefaultProps);
+  const isPanorama = useIsPanorama();
   return (
     <>
       <SetYAxisSettings
@@ -434,7 +435,7 @@ const YAxisSettingsDispatcher = <DataPointType, DataValueType>(outsideProps: Pro
         tickFormatter={props.tickFormatter}
         niceTicks={props.niceTicks}
       />
-      <YAxisImpl {...props} />
+      {!isPanorama && <YAxisImpl {...props} />}
     </>
   );
 };

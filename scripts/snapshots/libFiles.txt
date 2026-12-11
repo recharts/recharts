@@ -137,6 +137,7 @@
   "lib/shape/Symbols.js",
   "lib/shape/Trapezoid.js",
   "lib/state",
+  "lib/state/PanoramaStoreProvider.js",
   "lib/state/RechartsReduxContext.js",
   "lib/state/RechartsStoreProvider.js",
   "lib/state/ReportChartProps.js",

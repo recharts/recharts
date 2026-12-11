@@ -387,6 +387,7 @@ type PropsWithDefaults<DataPointType = any, DataValueType = any> = RequiresDefau
 
 const XAxisSettingsDispatcher = <DataPointType, DataValueType>(outsideProps: Props<DataPointType, DataValueType>) => {
   const props: PropsWithDefaults<DataPointType, DataValueType> = resolveDefaultProps(outsideProps, xAxisDefaultProps);
+  const isPanorama = useIsPanorama();
   return (
     <>
       <SetXAxisSettings
@@ -416,7 +417,7 @@ const XAxisSettingsDispatcher = <DataPointType, DataValueType>(outsideProps: Pro
         unit={props.unit}
         niceTicks={props.niceTicks}
       />
-      <XAxisImpl {...props} />
+      {!isPanorama && <XAxisImpl {...props} />}
     </>
   );
 };

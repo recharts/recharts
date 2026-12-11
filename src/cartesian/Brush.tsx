@@ -27,6 +27,7 @@ import { ChartData, setDataStartEndIndexes } from '../state/chartDataSlice';
 import { BrushSettings, setBrushSettings } from '../state/brushSlice';
 import { useUniqueId } from '../util/useUniqueId';
 import { PanoramaContextProvider } from '../context/PanoramaContext';
+import { PanoramaStoreProvider } from '../state/PanoramaStoreProvider';
 import { selectBrushDimensions } from '../state/selectors/brushSelectors';
 import { useBrushChartSynchronisation } from '../synchronisation/useChartSynchronisation';
 import { ColorStyles2D, useThemeFillObject, withFillColor } from '../theme/themeFill';
@@ -152,6 +153,10 @@ export interface BrushProps<DataPointType, DataValueType> extends DataConsumer<D
    * Use the preview chart to choose what to draw, for example a `Line` or an `Area`.
    * A graphical item inside the preview can still have its own `data` prop, like it can in the main chart.
    * Nothing inside the preview changes the main chart: the preview items only affect the preview's own axes.
+   *
+   * Axes inside the preview are never drawn. Add one to change the scale of the preview,
+   * for example `<YAxis domain={['dataMin', 'dataMax']} />`.
+   * Without it, the preview uses the settings of the main chart's axis with the same ID.
    *
    * @example <Brush>{showPreview && <AreaChart />}</Brush>
    */
@@ -1022,7 +1027,9 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
       >
         {fillDefinition != null && <defs>{fillDefinition}</defs>}
         <Background x={x} y={calculatedY} width={width} height={height} fill={fill} stroke={stroke} />
-        <PanoramaContextProvider>{children}</PanoramaContextProvider>
+        <PanoramaContextProvider>
+          <PanoramaStoreProvider>{children}</PanoramaStoreProvider>
+        </PanoramaContextProvider>
         <Slide
           y={calculatedY}
           height={height}
