@@ -674,6 +674,11 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
     } = nextProps;
 
     if (data !== prevState.prevData) {
+      const clampIndex = (index: number) => (data.length > 0 ? Math.max(0, Math.min(index, data.length - 1)) : 0);
+      const effectiveStartIndex =
+        startIndexControlledFromProps != null ? clampIndex(startIndexControlledFromProps) : startIndex;
+      const effectiveEndIndex =
+        endIndexControlledFromProps != null ? clampIndex(endIndexControlledFromProps) : endIndex;
       return {
         prevData: data,
         prevTravellerWidth: travellerWidth,
@@ -681,7 +686,14 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
         prevWidth: width,
         prevStartIndexControlledFromProps: startIndexControlledFromProps,
         prevEndIndexControlledFromProps: endIndexControlledFromProps,
-        ...createScale({ data, width, x, travellerWidth, startIndex, endIndex }),
+        ...createScale({
+          data,
+          width,
+          x,
+          travellerWidth,
+          startIndex: effectiveStartIndex,
+          endIndex: effectiveEndIndex,
+        }),
       };
     }
     const prevScale = prevState.scale;
