@@ -1241,6 +1241,54 @@ describe('<Brush />', () => {
       expect(lastCall.dataStartIndex).toBe(2);
       expect(lastCall.dataEndIndex).toBe(5);
     });
+
+    it('should keep controlled traveller handle positions and keyboard step after data refresh', () => {
+      const onChange = vi.fn();
+      const initialData = [{ value: 10 }, { value: 20 }, { value: 30 }, { value: 40 }];
+
+      function RefreshingChart() {
+        const [chartData, setChartData] = useState(initialData);
+        return (
+          <>
+            <LineChart width={400} height={200} data={chartData}>
+              <Line dataKey="value" isAnimationActive={false} />
+              <Brush startIndex={0} endIndex={2} onChange={onChange} />
+            </LineChart>
+            <button type="button" onClick={() => setChartData(current => [...current])}>
+              Refresh data
+            </button>
+          </>
+        );
+      }
+
+      const { container, getByRole } = render(<RefreshingChart />);
+      const slidersBefore = container.querySelectorAll('.recharts-brush-traveller');
+      expect(slidersBefore).toHaveLength(2);
+      const initialEndX = slidersBefore[1]?.getAttribute('x');
+      expect(slidersBefore[0]?.getAttribute('aria-valuenow')).toBe('0');
+      expect(slidersBefore[1]?.getAttribute('aria-valuenow')).toBe('2');
+
+      act(() => {
+        fireEvent.click(getByRole('button', { name: 'Refresh data' }));
+        vi.runOnlyPendingTimers();
+      });
+
+      const slidersAfter = container.querySelectorAll('.recharts-brush-traveller');
+      expect(slidersAfter[0]?.getAttribute('aria-valuenow')).toBe('0');
+      expect(slidersAfter[1]?.getAttribute('aria-valuenow')).toBe('2');
+      expect(slidersAfter[1]?.getAttribute('x')).toBe(initialEndX);
+
+      onChange.mockClear();
+      const startTraveller = slidersAfter[0];
+      if (!startTraveller) {
+        throw new Error('Expected start traveller element');
+      }
+      act(() => {
+        fireEvent.focus(startTraveller);
+        fireEvent.keyDown(startTraveller, { key: 'ArrowRight' });
+      });
+      expect(onChange).toHaveBeenCalledWith({ startIndex: 1, endIndex: 2 });
+    });
   });
 
   describe('startIndex and endIndex that are outside of the data', () => {
