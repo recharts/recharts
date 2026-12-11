@@ -3,7 +3,7 @@ import {
   axisIncludes,
   bindingAxis,
   chooseZoomBinding,
-  createZoomConflictWarner,
+  createZoomGestureOwner,
   isInteractiveZoomTarget,
   matchesZoomModifiers,
   PointerRegion,
@@ -305,11 +305,11 @@ export function wheelGestureStep(
  */
 export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (api, getConfig) => {
   let lastCaptured = -Infinity;
-  const warnConflict = createZoomConflictWarner();
+  const owner = createZoomGestureOwner();
 
   const onWheel = (event: WheelEvent) => {
     const step = wheelGestureStep(event, getConfig(), api);
-    const changed = applyZoomGestureEffects(api, event, step.effects, { warnConflict });
+    const changed = applyZoomGestureEffects(api, event, step, { owner });
     if (!step.capture) {
       return;
     }
