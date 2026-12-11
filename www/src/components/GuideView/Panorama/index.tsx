@@ -81,8 +81,7 @@ export function PanoramaGuide() {
       <h3>Props of the preview chart are ignored</h3>
       <p>
         Because the panorama takes its data and geometry from elsewhere, several props that work on a normal chart do
-        nothing on the chart inside a Brush. There is no error and no warning (see{' '}
-        <a href="https://github.com/recharts/recharts/issues/8554">issue #8554</a>).
+        nothing on the chart inside a Brush. There is no error and no warning.
       </p>
       <table className={styles.table}>
         <thead>
@@ -144,38 +143,33 @@ export function PanoramaGuide() {
         not support, use <LinkToApi>ComposedChart</LinkToApi> as the main chart.
       </p>
 
-      <h3>Axes are shared with the main chart</h3>
+      <h3>Axis settings are shared with the main chart</h3>
       <p>
-        The two charts also share axes, matched by <code>xAxisId</code> and <code>yAxisId</code>. This has two
-        consequences:
+        The two charts share axis settings, matched by <code>xAxisId</code> and <code>yAxisId</code>. An{' '}
+        <LinkToApi>XAxis</LinkToApi> or <LinkToApi>YAxis</LinkToApi> inside the panorama that has the same ID as an axis
+        of the main chart replaces its settings. For example, <code>{'<YAxis hide />'}</code> in the preview hides the Y
+        axis of the main chart too (see <a href="https://github.com/recharts/recharts/issues/8579">issue #8579</a>).
       </p>
-      <ul>
-        <li>
-          An <LinkToApi>XAxis</LinkToApi> or <LinkToApi>YAxis</LinkToApi> inside the panorama that has the same ID as an
-          axis of the main chart replaces its settings. A <code>{'<YAxis hide />'}</code> in the preview hides the Y
-          axis of the main chart too.
-        </li>
-        <li>
-          A graphical item in the panorama counts towards the domain of its axis. A series that the main chart does not
-          show, with much larger values, squashes the main chart.
-        </li>
-      </ul>
       <p>
-        To keep the preview independent, give it hidden axes with their own IDs, and point its graphical items at them.
-        In this example the preview shows a series that the main chart does not:
+        If the preview needs an axis of its own, give it a separate ID and point the preview&apos;s graphical items at
+        it. In this example the preview shows a series that the main chart does not, on its own hidden Y axis:
       </p>
       <CodeEditorWithPreview
         Component={DifferentSeriesExample}
         sourceCode={differentSeriesExampleSource}
         stackBlitzTitle="Recharts Brush panorama with a different series"
       />
+      <p>
+        Graphical items in the preview do not change the domains of the main chart. In Recharts 3.11.3 and earlier they
+        do, unless they have an axis ID of their own: a preview series with much larger values squashes the main chart.
+      </p>
 
       <h3 id="downsampled">A preview with its own data</h3>
       <p>
         Drawing thousands of points in a preview that is a few dozen pixels tall is wasted work, so you may want to give
         it a downsampled series. A <code>data</code> prop on the preview chart is ignored, but a <code>data</code> prop
-        on a graphical item works. Such an item needs its own hidden X and Y axes, otherwise its data changes the
-        domains of the main chart.
+        on a graphical item works. The example also gives that item its own hidden X and Y axes. In Recharts 3.11.3 and
+        earlier you need them, otherwise the item&apos;s data changes the domains of the main chart.
       </p>
       <p>
         The Brush handles still count points in the main chart&apos;s data, so the downsampled series should cover the
