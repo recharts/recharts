@@ -62,6 +62,7 @@ const CURVE_FACTORIES: CurveFactories = {
 
 /**
  * @inline
+ * @since 3.11
  * @public
  */
 export type CurveType =
@@ -88,6 +89,7 @@ type NullableAreaPoint = NullableCoordinate & { base?: NullableCoordinate };
 
 /**
  * @inline
+ * @since 3.11
  * @public
  */
 export type BaseLineType = number | ReadonlyArray<NullableCoordinate>;
@@ -104,7 +106,8 @@ const getCurveFactory = (type: CurveType, layout: LayoutType | undefined): Curve
 
   const name = `curve${upperFirst(type)}`;
 
-  if ((name === 'curveMonotone' || name === 'curveBump') && layout) {
+  // Outside a chart there is no layout: monotone and bump curves follow x, as in a horizontal chart.
+  if (name === 'curveMonotone' || name === 'curveBump') {
     const factory = CURVE_FACTORIES[`${name}${layout === 'vertical' ? 'Y' : 'X'}`];
     if (factory) {
       return factory;

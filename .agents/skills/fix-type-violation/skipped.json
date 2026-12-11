@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "file": "src/cartesian/Bar.tsx",
+    "rule": "@typescript-eslint/consistent-type-assertions",
+    "remaining": 1,
+    "reason": "Line 1657: Bar is React.memo(BarFn, propsAreEqual) cast to the generic signature <DataPointType = any, ValueAxisType = any>(props: Props<DataPointType, ValueAxisType>) => ReactElement. React.memo drops type parameters, so the generic Bar type cannot be expressed without an assertion, and that signature is public API."
+  }
+]

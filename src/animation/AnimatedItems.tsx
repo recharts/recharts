@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { MutableRefObject, ReactNode, useCallback, useState } from 'react';
+import { MutableRefObject, ReactNode, useCallback, useEffect, useState } from 'react';
 import { JavascriptAnimate } from './JavascriptAnimate';
 import { EasingInput } from './easing';
 import { useAnimationId } from '../util/useAnimationId';
@@ -12,16 +12,21 @@ import { CartesianLayout, PolarLayout } from '../util/types';
  *
  * @param onAnimationStart optional callback to call when animation starts
  * @param onAnimationEnd optional callback to call when animation ends
+ * @param enabled Whether animation can run. Disabling it also clears an interrupted animation's state.
  */
 export function useAnimationCallbacks(
   onAnimationStart?: () => void,
   onAnimationEnd?: () => void,
+  enabled = true,
 ): {
   isAnimating: boolean;
   handleAnimationStart: () => void;
   handleAnimationEnd: () => void;
 } {
   const [isAnimating, setIsAnimating] = useState(false);
+  if (!enabled && isAnimating) {
+    setIsAnimating(false);
+  }
 
   const handleAnimationStart = useCallback(() => {
     if (typeof onAnimationStart === 'function') {
@@ -92,6 +97,8 @@ export type AnimatedItemsProps<ItemType, LayoutType extends CartesianLayout | Po
   onAnimationStart?: () => void;
   /** Called when the animation completes */
   onAnimationEnd?: () => void;
+  /** Keep children mounted across animation cycles. When explicitly disabled, render the target items or the custom interpolator's final frame. */
+  staticFrame?: 'target' | 'interpolated';
   /** The interpolation function — either the default or user-provided */
   animationInterpolateFn: AnimationInterpolateFn<ItemType, LayoutType>;
   /**
@@ -155,14 +162,22 @@ export function AnimatedItems<ItemType, LayoutType extends CartesianLayout | Pol
     layout,
   } = props;
 
-  const animationId = useAnimationId(animationInput, animationIdPrefix);
+  const isStatic = props.staticFrame != null && isAnimationActive === false;
+  const animationId = useAnimationId(isStatic ? null : animationInput, animationIdPrefix);
   const animationStartItems = useAnimationStartSnapshot(animationId, previousItemsRef);
-  const rawPrevItems = animationStartItems.startValue ?? null;
-  const animationItems: ReadonlyArray<AnimationItem<ItemType>> | null = matchAnimationItems(
-    rawPrevItems,
-    items,
-    animationMatchBy ?? matchByIndex,
-  );
+  const rawPrevItems = (isStatic ? previousItemsRef.current : animationStartItems.startValue) ?? null;
+  const useTarget = isStatic && props.staticFrame === 'target';
+  const animationItems = useTarget ? null : matchAnimationItems(rawPrevItems, items, animationMatchBy ?? matchByIndex);
+  const frameAt = (t: number) =>
+    items == null || useTarget ? items : animationInterpolateFn(animationItems, t, layout);
+  const staticItems = isStatic ? frameAt(1) : undefined;
+
+  useEffect(() => {
+    // Resume from the last committed static frame. An empty first frame is still an entrance.
+    if (staticItems != null && (staticItems.length > 0 || previousItemsRef.current != null)) {
+      previousItemsRef.current = staticItems;
+    }
+  }, [staticItems, previousItemsRef]);
 
   return (
     <JavascriptAnimate
@@ -173,11 +188,14 @@ export function AnimatedItems<ItemType, LayoutType extends CartesianLayout | Pol
       easing={animationEasing}
       onAnimationEnd={onAnimationEnd}
       onAnimationStart={onAnimationStart}
-      key={animationId}
+      key={props.staticFrame == null ? animationId : undefined}
     >
       {(animationElapsedTime: number) => {
         const isEntrance = rawPrevItems == null;
-        const stepData = items == null ? items : animationInterpolateFn(animationItems, animationElapsedTime, layout);
+        if (isStatic) {
+          return staticItems == null ? null : children(staticItems, 1, isEntrance);
+        }
+        const stepData = frameAt(animationElapsedTime);
         const canUpdate = shouldUpdatePreviousRef
           ? shouldUpdatePreviousRef(animationElapsedTime)
           : animationElapsedTime > 0;

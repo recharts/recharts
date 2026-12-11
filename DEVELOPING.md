@@ -9,8 +9,6 @@ cd recharts
 npm install # the right Node version can be found in .nvmrc file
 ```
 
-**Note for Windows users:** `npm install` may fail because `@codecov/bundle-analyzer` is only supported on Linux/Darwin. If that happens, run `npm install --force` to continue the setup.
-
 # Linting and types
 
 You may also want to enable ESLint and Prettier configuration in your favourite IDE.
@@ -174,6 +172,101 @@ in the background and serving the report. Just open the URL in your browser.
 CI runs all nine configured projects: `chromium`, `firefox`, `webkit`, and the
 `-light` and `-dark` project for each browser.
 
+# Bundle size and tree-shaking
+
+Apps import a few components from Recharts, and their bundler drops the rest. How much is dropped
+depends on how the modules import each other, so a single new import in shared code can add
+kilobytes to every chart. These tools bundle with rollup and measure what is left.
+
+Build the es6 output first, and again after changing `src`:
+
+```sh
+npm run build-es6
+```
+
+## Tree-shaking tests
+
+```sh
+npm run test-treeshaking
+```
+
+For every stable export, this bundles the export alone and checks which other exports end up in the bundle.
+`scripts/treeshaking-groups/<Name>.ts` lists the exports that are currently expected next to `<Name>`;
+an export without a file there should bundle only itself. The zoom tests in `scripts/treeshaking.test.ts`
+list the zoom modules that charts without zoom still bundle.
+
+Without the `es6` folder the per-export tests are skipped instead of failing, so check that they ran.
+
+When a test fails because a bundle gained something, find out why before changing an expected list.
+Update the list only when the new content is intended, and shorten lists whenever a fix removes something.
+
+## Finding why something is bundled
+
+```sh
+npm run trace-bundle -- --from Area --to Pie
+```
+
+This prints how much of the second module ends up in the bundle of the first, and the shortest import
+chains between them. A module can be imported and still be removed completely; the output says so.
+`--to` also matches part of a path, such as `--to polar`.
+
+## Measuring size
+
+```sh
+npm run bundle-report
+npm run bundle-report:dev
+```
+
+The first command compares your branch with `main`, the second shows the result at http://localhost:3200.
+The report measures selected website examples the way an app would ship them: the es6 build with its
+dependencies, in production mode, tree-shaken and minified. For each example it shows the minified and gzipped
+size on both sides, and which modules grew, shrank, appeared or disappeared.
+
+It rebuilds your es6 output, checks out the commit where your branch forked from `origin/main` into a temporary
+git worktree, builds it, and measures both with your branch's measuring code. The measurement of `main` is
+cached, so later runs against the same commit skip it. `--base <ref>` compares with another commit,
+`--no-base` only measures your branch, and `--skip-build` uses your existing es6 build.
+
+To compare any two commits, branches or tags, leaving your checkout out, pass both:
+
+```sh
+npm run bundle-report -- --base v3.11.0 --head v3.11.3
+```
+
+Both are then built in temporary worktrees and named by their package.json version and short hash.
+Each side measures its own copy of the tracked examples, so an example that a commit does not have is left out.
+The tracked examples are listed in `TRACKED_EXAMPLES` in `scripts/example-bundles.ts`.
+
+```sh
+npm run example-bundles
+```
+
+This prints the sizes of the tracked examples on your checkout only, without comparing.
+Pass example paths to measure other examples, and `--out <dir>` to keep the minified files.
+
+```sh
+node scripts/treeshaking.ts Line XAxis YAxis
+node scripts/treeshaking.ts path/to/file.tsx
+```
+
+This bundles components, or any file, without their dependencies and prints the size at each stage,
+from the whole es6 folder down to minified and gzipped.
+
+## In CI
+
+- The "Treeshaking Test" job runs `npm run test-treeshaking`.
+- The "Bundle size" job runs `npm run bundle-report`. On a pull request it compares the PR with `main`
+  (the first parent of the PR's merge commit). On `main` it only measures, as there is nothing to compare with.
+  Its summary is in the job summary, and for PRs also in a PR comment that later pushes update.
+  The report is published to GitHub Pages, see [Staging environment](#staging-environment).
+  Reports of PRs from forks are not published. Their comment, posted by the
+  "Bundle report comment for forks" workflow after the whole CI run, says how to download the report
+  and view it locally.
+- BundleWatch checks the tree-shaken component groups and three production examples (a minimal line chart,
+  a line chart with axes, grid, tooltip and legend, and a radar chart with polar axes and grid). The example limits
+  in `.bundlewatch.config.json` apply after minification and gzip, using the dependencies in the lockfile.
+  To check them locally, run `npm run build-es6`, `npm run build-umd`, then `npm run bundlewatch -- --no-compare`.
+
 # Manual testing
 
 ## recharts.github.io local run
@@ -320,3 +413,7 @@ Recharts publishes the website and VR test results automatically on every merge 
 - https://recharts.github.io/recharts/canary/www/ : website preview of what it will look like once published
 - https://recharts.github.io/recharts/canary/vr-gallery/preview.html : Playwright gallery, source for visual regression tests
 - https://recharts.github.io/recharts/canary/vr-tests/ : Playwright test report
+- https://recharts.github.io/recharts/canary/bundle-size/ : bundle sizes of the tracked examples
+
+Pull requests from this repository get the same under `pr-<number>/`, where the bundle size report compares
+the PR with `main`. The PR comments link to them.

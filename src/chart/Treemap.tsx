@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { PureComponent, ReactNode, useCallback, useMemo, useState } from 'react';
-import omit from 'es-toolkit/compat/omit';
+import { omit } from 'es-toolkit';
 import get from 'es-toolkit/compat/get';
 
 import { Layer } from '../container/Layer';
@@ -19,6 +19,7 @@ import {
   DataKey,
   EventThrottlingProps,
   Margin,
+  NoInferDataPoint,
   Percent,
   RectanglePosition,
 } from '../util/types';
@@ -75,6 +76,7 @@ export interface TreemapDataType {
 /**
  * This is what is returned from `squarify`, the final treemap data structure
  * that gets rendered and is stored in
+ * @since 3.6
  * @public
  */
 export interface TreemapNode {
@@ -433,6 +435,7 @@ const squarify = (node: TreemapNode, aspectRatio: number, nodeInset: number, nod
 };
 
 /**
+ * @since 3.7
  * @public
  */
 export type TreemapContentType = ReactNode | ((props: TreemapNode) => React.ReactElement);
@@ -552,7 +555,7 @@ export interface Props<DataPointType extends TreemapDataType = TreemapDataType, 
    *
    * @defaultValue 'value'
    */
-  dataKey?: DataKey<DataPointType, DataValueType>;
+  dataKey?: DataKey<NoInferDataPoint<DataPointType>, DataValueType>;
 
   children?: ReactNode;
 
@@ -1546,8 +1549,8 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
       <div className="recharts-treemap-nest-index-wrapper" style={{ marginTop: '8px', textAlign: 'center' }}>
         {nestIndex.map((item: TreemapNode, i: number) => {
           // TODO need to verify nameKey type
-          const rawName = get(item, nameKey as string, 'root');
-          const name: string = typeof rawName === 'string' ? rawName : 'root';
+          const rawName = typeof nameKey === 'function' ? item.name : get(item, nameKey as string, 'root');
+          const name: string = typeof rawName === 'string' || typeof rawName === 'number' ? String(rawName) : 'root';
           let content: ReactNode;
           if (React.isValidElement(nestIndexContent)) {
             // the cloned content is ignored at all times - let's remove it?
@@ -1587,7 +1590,7 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
     if (touchEvent == null) {
       return;
     }
-    const target = document.elementFromPoint(touchEvent.clientX, touchEvent.clientY);
+    const target = e.currentTarget.ownerDocument.elementFromPoint?.(touchEvent.clientX, touchEvent.clientY);
     if (!target || !target.getAttribute || this.state.formatRoot == null) {
       return;
     }

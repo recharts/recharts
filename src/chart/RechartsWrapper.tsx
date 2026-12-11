@@ -21,7 +21,7 @@ import { focusAction, keyDownAction, blurAction } from '../state/keyboardEventsM
 import { useReportScale } from '../util/useReportScale';
 import { ExternalMouseEvents } from './types';
 import { externalEventAction } from '../state/externalEventsMiddleware';
-import { touchEventAction } from '../state/touchEventsMiddleware';
+import { touchEventAction, touchStartAction } from '../state/touchEventsMiddleware';
 import { TooltipPortalContext } from '../context/tooltipPortalContext';
 import { LegendPortalContext } from '../context/legendPortalContext';
 import { ReportChartSize } from '../context/chartLayoutContext';
@@ -307,7 +307,11 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnMouseMove = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
-        dispatch(mouseMoveAction(e));
+        // A move whose default is already prevented was handled closer to the target, such as by the
+        // zoom pointer gesture while it pans, so it is not a tooltip move.
+        if (!e.defaultPrevented) {
+          dispatch(mouseMoveAction(e));
+        }
         dispatch(externalEventAction({ handler: onMouseMove, reactEvent: e }));
       },
       [dispatch, onMouseMove],
@@ -382,9 +386,12 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnTouchStart = useCallback(
       (e: React.TouchEvent<HTMLDivElement>) => {
+        if (dispatchTouchEvents) {
+          dispatch(touchStartAction(e.touches.length));
+        }
         dispatch(externalEventAction({ handler: onTouchStart, reactEvent: e }));
       },
-      [dispatch, onTouchStart],
+      [dispatch, dispatchTouchEvents, onTouchStart],
     );
 
     /*

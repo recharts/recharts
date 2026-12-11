@@ -3,9 +3,9 @@ import { RechartsRootState } from '../store';
 import { selectChartOffsetInternal } from './selectChartOffsetInternal';
 import { selectMargin } from './containerSelectors';
 import { isNumber } from '../../util/DataUtils';
-import { BrushSettings } from '../brushSlice';
+import { selectBrushSettings } from '../brushSlice';
 
-export const selectBrushSettings = (state: RechartsRootState): BrushSettings => state.brush;
+export { selectBrushSettings };
 
 export type BrushDimensions = {
   x: number;

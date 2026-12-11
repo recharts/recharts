@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { MouseEvent, MutableRefObject, ReactElement, ReactNode, SVGProps, useRef } from 'react';
-import last from 'es-toolkit/compat/last';
+import { last } from 'es-toolkit';
 
 import { clsx } from '../util/clsx';
 import { interpolate, isNullish, noop } from '../util/DataUtils';
@@ -67,9 +67,10 @@ import {
 } from '../theme/labelTheme';
 
 /**
+ * @since 3.8
  * @public
  */
-export interface RadarPoint {
+export interface RadarPoint<DataPointType = any> {
   x: number;
   y: number;
   cx?: number;
@@ -77,7 +78,10 @@ export interface RadarPoint {
   angle: number;
   radius?: number;
   value?: number;
-  payload?: any;
+  /**
+   * The data point that this item represents.
+   */
+  payload?: DataPointType;
   name?: string | number;
 }
 
@@ -135,7 +139,7 @@ export interface RadarProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<RadarPoint, PolarLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<RadarPoint<DataPointType>, PolarLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -151,7 +155,7 @@ export interface RadarProps<DataPointType = any, DataValueType = any>
    * @see matchByDataKey
    * @see matchAppend
    */
-  animationMatchBy?: AnimationMatchByProp<RadarPoint>;
+  animationMatchBy?: AnimationMatchByProp<RadarPoint<DataPointType>>;
   baseLinePoints?: RadarPoint[];
   className?: string;
   connectNulls?: boolean;
@@ -676,6 +680,7 @@ export const defaultRadarProps = {
 type PropsWithDefaults = RequiresDefaultProps<StringFillProps, typeof defaultRadarProps>;
 
 /**
+ * @since 3.8
  * @public
  */
 export type InternalRadarProps = RadarPropsWithDotFill & RadarComposedData;

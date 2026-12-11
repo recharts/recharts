@@ -1,32 +1,35 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { isEqual } from 'es-toolkit';
 import { useAppDispatch, useAppStateReader } from '../../state/hooks';
 import { RechartsRootState } from '../../state/store';
-import { setAxisViewport, setZoom, ZoomDimension } from '../../state/zoomSlice';
+import {
+  removeZoomGestureRegistration,
+  setAxisViewport,
+  setZoom,
+  setZoomGestureRegistration,
+  ZoomDimension,
+  ZoomGestureKind,
+} from '../../state/zoomSlice';
+import type { ZoomGestureSettings } from './zoomGestureSettings';
 import { AxisId, defaultAxisId } from '../../state/cartesianAxisSlice';
-import { selectChartOffsetInternal } from '../../state/selectors/selectChartOffsetInternal';
+import {
+  selectBottomAxesOffset,
+  selectChartOffsetInternal,
+  selectLeftAxesOffset,
+  selectRightAxesOffset,
+  selectTopAxesOffset,
+} from '../../state/selectors/selectChartOffsetInternal';
 import { selectAxisRangeWithReverse } from '../../state/selectors/axisSelectors';
-import { selectTooltipPointerCoordinate } from '../../state/selectors/tooltipSelectors';
+import { selectIsTooltipActive, selectActiveTooltipCoordinate } from '../../state/selectors/tooltipSelectors';
 import { selectAllXAxes, selectAllYAxes } from '../../state/selectors/selectAllAxes';
-import { selectSharedZoomLimits } from '../../state/selectors/zoomSelectors';
 import { mouseMoveAction } from '../../state/mouseEventsMiddleware';
 import { TooltipPortalContext } from '../../context/tooltipPortalContext';
+import { useId } from '../../util/useId';
 import { useIsPanorama } from '../../context/PanoramaContext';
-import { clampRatio, isRangeFlipped } from '../../util/zoom/viewport';
-import {
-  DEFAULT_ZOOM_LIMITS,
-  panDimension,
-  resetDimensionWithLimits,
-  selectDimension,
-  zoomDimension,
-  ZoomLimits,
-} from '../../util/zoom/zoomActions';
-import {
-  axisIncludes,
-  SelectionRect,
-  ZOOM_SCROLLBAR_ATTR,
-  ZoomGestureApi,
-  ZoomGestureInstaller,
-} from './ZoomGestureApi';
+import { AxisViewport, changedZoomViewport, FULL_VIEWPORT, viewportsEqual } from '../../util/zoom/viewport';
+import { clampRatio, clampViewport, isRangeFlipped } from '../../util/zoom/viewportMath';
+import { panDimension, selectDimension, zoomDimension } from '../../util/zoom/zoomActions';
+import { axisIncludes, SelectionRect, ZoomGestureApi, ZoomGestureInstaller } from './ZoomGestureApi';
 
 function primaryAxisId(axes: ReadonlyArray<{ id: AxisId }>): AxisId | undefined {
   return axes.some(axis => axis.id === defaultAxisId) ? defaultAxisId : axes[0]?.id;
@@ -44,14 +47,6 @@ function isDimensionFlipped(state: RechartsRootState, dimension: ZoomDimension):
 
 function hasAxis(state: RechartsRootState, dimension: ZoomDimension): boolean {
   return (dimension === 'x' ? selectAllXAxes(state) : selectAllYAxes(state)).length > 0;
-}
-
-function scrollbarDimension(target: EventTarget | null | undefined): ZoomDimension | null {
-  if (!(target instanceof Element)) {
-    return null;
-  }
-  const value = target.closest(`[${ZOOM_SCROLLBAR_ATTR}]`)?.getAttribute(ZOOM_SCROLLBAR_ATTR);
-  return value === 'x' || value === 'y' ? value : null;
 }
 
 function axisDimension(target: EventTarget | null | undefined): ZoomDimension | null {
@@ -74,8 +69,13 @@ function axisDimension(target: EventTarget | null | undefined): ZoomDimension | 
  * It does not subscribe to the store: every method reads the current state when it is called, so
  * the api object (and the gesture listeners built on it) stays stable while the chart zooms, and a
  * gesture that changes the viewport twice in one event sees its own first change.
+ *
+ * `getMaxZoom` is read whenever a gesture zooms, so the api stays stable when the limit changes.
  */
-export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): ZoomGestureApi | null {
+export function useZoomApi(
+  setSelection: (rect: SelectionRect | null) => void,
+  getMaxZoom: () => number,
+): ZoomGestureApi | null {
   const element = useContext(TooltipPortalContext);
   const readState = useAppStateReader();
   const dispatch = useAppDispatch();
@@ -84,10 +84,21 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
     if (element == null) {
       return null;
     }
-    const limits = (state: RechartsRootState): ZoomLimits => selectSharedZoomLimits(state) ?? DEFAULT_ZOOM_LIMITS;
     const offset = () => {
       const state = readState();
       return state == null ? undefined : selectChartOffsetInternal(state);
+    };
+    /*
+     * The zoom state stores what it is given: clamp here, and skip a change that would only replace
+     * the viewport with an equal one, so it neither renders the chart again nor reports a change.
+     */
+    const moveViewport = (state: RechartsRootState, dimension: ZoomDimension, viewport: AxisViewport): boolean => {
+      const next = clampViewport(viewport);
+      if (viewportsEqual(state.zoom.viewport[dimension], next)) {
+        return false;
+      }
+      dispatch(setAxisViewport({ dimension, viewport: next }));
+      return true;
     };
 
     return {
@@ -119,10 +130,6 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
         };
       },
       pointerRegion: (clientX, clientY, target) => {
-        const scrollbar = scrollbarDimension(target);
-        if (scrollbar != null) {
-          return scrollbar === 'x' ? 'xScrollbar' : 'yScrollbar';
-        }
         const state = readState();
         const axis = axisDimension(target);
         if (state != null && axis != null && hasAxis(state, axis)) {
@@ -135,43 +142,83 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
         const rect = element.getBoundingClientRect();
         const px = clientX - rect.left;
         const py = clientY - rect.top;
-        const inside = px >= o.left && px <= o.left + o.width && py >= o.top && py <= o.top + o.height;
-        return inside ? 'plot' : 'outside';
+        const plotRight = o.left + o.width;
+        const plotBottom = o.top + o.height;
+        if (px >= o.left && px <= plotRight && py >= o.top && py <= plotBottom) {
+          return 'plot';
+        }
+        if (state == null) {
+          return 'outside';
+        }
+        /*
+         * The axis tick labels are rendered in their own z-index layer, outside the axis group, and
+         * most of an axis band is empty SVG, so the event target cannot tell which axis the pointer
+         * is over. Measure the bands from the axis sizes instead: they are the strips the axes
+         * occupy around the plot. Margins around them stay outside, so the page still scrolls
+         * there.
+         */
+        const topBand = selectTopAxesOffset(state);
+        const bottomBand = selectBottomAxesOffset(state);
+        const leftBand = selectLeftAxesOffset(state);
+        const rightBand = selectRightAxesOffset(state);
+        const inBand = (x0: number, x1: number, y0: number, y1: number): boolean =>
+          px >= x0 && px <= x1 && py >= y0 && py <= y1;
+        // The x axis bands span the plot plus the y axis corners, and the other way round.
+        const bandLeft = o.left - leftBand;
+        const bandRight = plotRight + rightBand;
+        const bandTop = o.top - topBand;
+        const bandBottom = plotBottom + bottomBand;
+        if (inBand(bandLeft, bandRight, bandTop, o.top) || inBand(bandLeft, bandRight, plotBottom, bandBottom)) {
+          return 'xAxis';
+        }
+        if (inBand(bandLeft, o.left, bandTop, bandBottom) || inBand(plotRight, bandRight, bandTop, bandBottom)) {
+          return 'yAxis';
+        }
+        return 'outside';
       },
       zoomBy: (dimension, factor, plotFocus) => {
         const state = readState();
-        if (state != null) {
-          const viewport = zoomDimension(state.zoom[dimension], factor, plotFocus, limits(state));
-          dispatch(setAxisViewport({ dimension, viewport }));
+        if (state == null) {
+          return false;
         }
+        return moveViewport(
+          state,
+          dimension,
+          zoomDimension(state.zoom.viewport[dimension], factor, plotFocus, getMaxZoom()),
+        );
       },
       panBy: (dimension, delta) => {
         const state = readState();
-        if (state != null) {
-          // Screen right / down is positive; on a flipped axis that is toward the domain start.
-          const sign = isDimensionFlipped(state, dimension) ? -1 : 1;
-          dispatch(setAxisViewport({ dimension, viewport: panDimension(state.zoom[dimension], sign * delta) }));
+        if (state == null) {
+          return false;
         }
+        // Screen right / down is positive; on a flipped axis that is toward the domain start.
+        const sign = isDimensionFlipped(state, dimension) ? -1 : 1;
+        return moveViewport(state, dimension, panDimension(state.zoom.viewport[dimension], sign * delta));
       },
       selectionToViewport: (dimension, from, to) => {
         const state = readState();
-        return state == null ? null : selectDimension(state.zoom[dimension], from, to, limits(state));
+        return state == null ? null : selectDimension(state.zoom.viewport[dimension], from, to, getMaxZoom());
       },
       setAxisViewport: (dimension, viewport) => {
-        dispatch(setAxisViewport({ dimension, viewport }));
+        const state = readState();
+        if (state != null) {
+          moveViewport(state, dimension, viewport);
+        }
       },
       reset: axis => {
         const state = readState();
         if (state == null) {
           return;
         }
-        const floor = resetDimensionWithLimits(limits(state));
-        dispatch(
-          setZoom({
-            x: axisIncludes(axis, 'x') ? floor : state.zoom.x,
-            y: axisIncludes(axis, 'y') ? floor : state.zoom.y,
-          }),
-        );
+        const current = state.zoom.viewport;
+        const changed = changedZoomViewport(current, {
+          x: axisIncludes(axis, 'x') ? FULL_VIEWPORT : current.x,
+          y: axisIncludes(axis, 'y') ? FULL_VIEWPORT : current.y,
+        });
+        if (changed != null) {
+          dispatch(setZoom(changed));
+        }
       },
       refreshPointer: (clientX, clientY) => {
         if (clientX != null && clientY != null) {
@@ -179,24 +226,31 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
           return;
         }
         // A pan without a pointer event would freeze the cursor: re-dispatch a move at the active
-        // tooltip coordinate, which follows its data point as the chart pans.
+        // tooltip coordinate, which follows its data point as the chart pans. Only an active tooltip:
+        // the coordinate outlives the tooltip, and a move there would show it again.
         const state = readState();
-        const coordinate = state == null ? undefined : selectTooltipPointerCoordinate(state);
+        if (state == null || !selectIsTooltipActive(state)) {
+          return;
+        }
+        const coordinate = selectActiveTooltipCoordinate(state);
         if (coordinate == null) {
           return;
         }
+        // Apply the CSS scale of the chart, as getRelativeCoordinate divides it out of client coordinates.
         const rect = element.getBoundingClientRect();
+        const scaleX = element.offsetWidth > 0 ? rect.width / element.offsetWidth : 1;
+        const scaleY = element.offsetHeight > 0 ? rect.height / element.offsetHeight : 1;
         dispatch(
           mouseMoveAction({
-            clientX: rect.left + coordinate.x,
-            clientY: rect.top + coordinate.y,
+            clientX: rect.left + coordinate.x * scaleX,
+            clientY: rect.top + coordinate.y * scaleY,
             currentTarget: element,
           }),
         );
       },
       setSelection,
     };
-  }, [element, readState, dispatch, setSelection]);
+  }, [element, readState, dispatch, setSelection, getMaxZoom]);
 }
 
 /**
@@ -206,12 +260,16 @@ export function useZoomApi(setSelection: (rect: SelectionRect | null) => void): 
  * `config` may change on every render: the gesture reads the latest value at event time, so a new
  * config object never re-installs the listeners or interrupts a gesture in progress.
  */
-export function useZoomGesture<Config>(installer: ZoomGestureInstaller<Config>, config: Config): SelectionRect | null {
+export function useZoomGesture<Config extends { maxZoom: number }>(
+  installer: ZoomGestureInstaller<Config>,
+  config: Config,
+): SelectionRect | null {
   const [selection, setSelection] = useState<SelectionRect | null>(null);
-  const api = useZoomApi(setSelection);
-  const isPanorama = useIsPanorama();
   const configRef = useRef(config);
   configRef.current = config;
+  const getMaxZoom = useCallback(() => configRef.current.maxZoom, []);
+  const api = useZoomApi(setSelection, getMaxZoom);
+  const isPanorama = useIsPanorama();
 
   useEffect(() => {
     if (api == null || isPanorama) {
@@ -221,4 +279,49 @@ export function useZoomGesture<Config>(installer: ZoomGestureInstaller<Config>, 
   }, [api, installer, isPanorama]);
 
   return selection;
+}
+
+/**
+ * Registers the settings of an installed gesture in the store for as long as the calling component
+ * is mounted, so the chart and the zoom hooks can read which gestures are installed and how they
+ * are bound. Like the gestures themselves, it is inert on the Brush panorama.
+ *
+ * Changed settings replace the registration in place, and settings equal to the registered ones
+ * change nothing, so `settings` may be a new object on every render.
+ *
+ * Each call registers under an id of its own, so when two components install the same gesture,
+ * removing one leaves the other's settings registered.
+ */
+export function useZoomGestureRegistration<Kind extends ZoomGestureKind>(
+  kind: Kind,
+  settings: NonNullable<ZoomGestureSettings[Kind]>,
+): void {
+  const id = useId();
+  const dispatch = useAppDispatch();
+  const readState = useAppStateReader();
+  const isPanorama = useIsPanorama();
+
+  useEffect(() => {
+    if (isPanorama) {
+      return;
+    }
+    const registration = { id, kind, settings };
+    /*
+     * Settings are often rebuilt from inline props on every render. Skipping equal ones keeps the
+     * state, so components that read the gestures do not render again, and cannot loop.
+     */
+    if (!isEqual(readState()?.zoom.gestures[id], registration)) {
+      dispatch(setZoomGestureRegistration(registration));
+    }
+  }, [dispatch, id, isPanorama, kind, readState, settings]);
+
+  // Removes the registration on unmount only, not on every change of `settings`.
+  useEffect(() => {
+    if (isPanorama) {
+      return undefined;
+    }
+    return () => {
+      dispatch(removeZoomGestureRegistration(id));
+    };
+  }, [dispatch, id, isPanorama]);
 }

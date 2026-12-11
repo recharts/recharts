@@ -59,13 +59,13 @@ describe('expected folder structure', () => {
       await checkFolderOutput('types/**/*', 'typesFiles');
     });
 
-    it('should not import undeclared redux or redux-thunk packages in declaration files', () => {
+    it('should not import undeclared redux, redux-thunk, or immer packages in declaration files', () => {
       const dtsFiles = globSync('types/**/*.d.ts', { platform: 'linux' });
       expect(dtsFiles.length).toBeGreaterThan(0);
 
       const offendingFiles = dtsFiles.filter(file => {
         const content = readFileSync(file, 'utf8');
-        return /from ['"]redux(?:-thunk)?['"]|import\(['"]redux(?:-thunk)?['"]\)/.test(content);
+        return /from ['"](?:redux(?:-thunk)?|immer)['"]|import\(['"](?:redux(?:-thunk)?|immer)['"]\)/.test(content);
       });
 
       expect(offendingFiles).toEqual([]);
@@ -75,6 +75,28 @@ describe('expected folder structure', () => {
   describe('es6 folder output', () => {
     it('should have expected files and no more', async () => {
       await checkFolderOutput('es6/**/*', 'es6Files');
+    });
+
+    it('should not import immer at runtime', () => {
+      const jsFiles = globSync('es6/**/*.js', { platform: 'linux' });
+      expect(jsFiles.length).toBeGreaterThan(0);
+
+      const offendingFiles = jsFiles.filter(file => {
+        const content = readFileSync(file, 'utf8');
+        return /from ['"]immer['"]/.test(content);
+      });
+
+      expect(offendingFiles).toEqual([]);
+    });
+
+    it('should preserve process.env.NODE_ENV instead of hardcoding the build target', () => {
+      const logUtils = readFileSync('es6/util/LogUtils.js', 'utf8');
+      const globalUtil = readFileSync('es6/util/Global.js', 'utf8');
+      const store = readFileSync('es6/state/store.js', 'utf8');
+
+      expect(logUtils).toContain('process.env.NODE_ENV');
+      expect(globalUtil).toContain('process.env.NODE_ENV');
+      expect(store).toContain('process.env.NODE_ENV');
     });
   });
 
@@ -88,11 +110,38 @@ describe('expected folder structure', () => {
     it('should have expected files and no more', async () => {
       await checkFolderOutput('umd/**/*', 'umdFiles');
     });
+
+    it('should inline process.env.NODE_ENV in the UMD bundle', () => {
+      const umdBundle = readFileSync('umd/Recharts.js', 'utf8');
+      expect(umdBundle).not.toContain('process.env.NODE_ENV');
+    });
   });
 
   describe('lib folder output', () => {
     it('should have expected files and no more', async () => {
       await checkFolderOutput('lib/**/*', 'libFiles');
+    });
+
+    it('should not require immer at runtime', () => {
+      const jsFiles = globSync('lib/**/*.js', { platform: 'linux' });
+      expect(jsFiles.length).toBeGreaterThan(0);
+
+      const offendingFiles = jsFiles.filter(file => {
+        const content = readFileSync(file, 'utf8');
+        return /require\(['"]immer['"]\)/.test(content);
+      });
+
+      expect(offendingFiles).toEqual([]);
+    });
+
+    it('should preserve process.env.NODE_ENV instead of hardcoding the build target', () => {
+      const logUtils = readFileSync('lib/util/LogUtils.js', 'utf8');
+      const globalUtil = readFileSync('lib/util/Global.js', 'utf8');
+      const store = readFileSync('lib/state/store.js', 'utf8');
+
+      expect(logUtils).toContain('process.env.NODE_ENV');
+      expect(globalUtil).toContain('process.env.NODE_ENV');
+      expect(store).toContain('process.env.NODE_ENV');
     });
   });
 });

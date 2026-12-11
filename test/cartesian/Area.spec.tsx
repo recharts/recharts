@@ -4,21 +4,23 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import {
   Area,
   AreaRevealShape,
+  BarChart,
   Brush,
   CurveProps,
   DefaultZIndexes,
   DotItemDotProps,
+  FunnelChart,
+  ScatterChart,
   Tooltip,
   XAxis,
   YAxis,
 } from '../../src';
 import { BaseValue, computeArea, getBaseValue } from '../../src/cartesian/Area';
 import {
-  allCartesianChartsExcept,
   AreaChartCase,
   CartesianChartTestCase,
   ComposedChartCase,
-  includingCompact,
+  LineChartCase,
 } from '../helper/parameterizedTestCases';
 import { useAppSelector } from '../../src/state/hooks';
 import { CartesianGraphicalItemSettings } from '../../src/state/graphicalItemsSlice';
@@ -36,11 +38,8 @@ import { noop } from '../../src/util/DataUtils';
 
 type TestCase = CartesianChartTestCase;
 
-const chartsThatSupportArea: ReadonlyArray<TestCase> = [ComposedChartCase, AreaChartCase];
-
-const chartsThatDoNotSupportArea: ReadonlyArray<TestCase> = includingCompact(
-  allCartesianChartsExcept(chartsThatSupportArea),
-);
+// these place data points at the same coordinates, so they can share the exact path assertions
+const chartsWithPointScale: ReadonlyArray<TestCase> = [ComposedChartCase, AreaChartCase, LineChartCase];
 
 const data = [
   { x: 10, y: 50, value: 100 },
@@ -58,7 +57,7 @@ type BaseValueTestCase = {
   axisType: 'number' | 'category' | undefined;
 };
 
-describe.each(chartsThatSupportArea)('<Area /> as a child of $testName', ({ ChartElement }) => {
+describe.each(chartsWithPointScale)('<Area /> as a child of $testName', ({ ChartElement }) => {
   describe('label', () => {
     test('Render customized label when label is set to be a function', () => {
       const renderLabel = (props: { index?: number; x?: string | number; y?: string | number }) => {
@@ -957,15 +956,21 @@ describe.each(chartsThatSupportArea)('<Area /> as a child of $testName', ({ Char
   });
 });
 
-describe.each(chartsThatDoNotSupportArea)('<Area /> as a child of $testName', ({ ChartElement }) => {
-  it('should not render any curves', () => {
+describe.each([
+  { chartName: 'BarChart', Chart: BarChart },
+  { chartName: 'FunnelChart', Chart: FunnelChart },
+  { chartName: 'ScatterChart', Chart: ScatterChart },
+])('<Area /> as a child of $chartName', ({ Chart }) => {
+  it('should render the area and its curve', () => {
     const { container } = render(
-      <ChartElement data={data}>
-        <Area dataKey="value" stroke="teal" fill="teal" />
-      </ChartElement>,
+      <Chart width={500} height={500} data={data}>
+        <Area dataKey="value" isAnimationActive={false} dot />
+      </Chart>,
     );
 
-    expect(container.querySelectorAll('.recharts-curve')).toHaveLength(0);
+    expect(container.querySelectorAll('.recharts-area-area')).toHaveLength(1);
+    expect(container.querySelectorAll('.recharts-area-curve')).toHaveLength(1);
+    expect(container.querySelectorAll('.recharts-area-dot')).toHaveLength(data.length);
   });
 });
 

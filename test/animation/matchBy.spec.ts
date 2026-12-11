@@ -80,6 +80,45 @@ describe('matchByDataKey', () => {
     const item: TestItem = { x: 10, y: 20, payload: { complex: { a: 1 } } };
     expect(matchFn(item, 0)).toBe('{"a":1}');
   });
+
+  it('should return null when payload is null', () => {
+    const matchFn = matchByDataKey('name');
+    expect(matchFn({ payload: null }, 0)).toBeNull();
+  });
+
+  it('should return null when payload is a primitive, even if the primitive has the property', () => {
+    const matchFn = matchByDataKey('length');
+    expect(matchFn({ payload: 'Alice' }, 0)).toBeNull();
+    expect(matchFn({ payload: 42 }, 0)).toBeNull();
+  });
+
+  it('should read an index from an array payload', () => {
+    const matchFn = matchByDataKey(1);
+    expect(matchFn({ payload: ['Alice', 'Bob'] }, 0)).toBe('Bob');
+  });
+
+  it('should read a getter from a class instance payload', () => {
+    class Point {
+      readonly key = 'point-1';
+
+      get id(): string {
+        return this.key;
+      }
+    }
+    const matchFn = matchByDataKey('id');
+    expect(matchFn({ payload: new Point() }, 0)).toBe('point-1');
+  });
+
+  it('should pass the payload object itself to a function dataKey', () => {
+    const payload = { name: 'Alice' };
+    let received: unknown;
+    const matchFn = matchByDataKey((entry: Record<string, unknown>) => {
+      received = entry;
+      return entry.name;
+    });
+    expect(matchFn({ payload }, 0)).toBe('Alice');
+    expect(received).toBe(payload);
+  });
 });
 
 describe('matchAnimationItems', () => {

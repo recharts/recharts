@@ -1,5 +1,11 @@
 import { Mock, vi } from 'vitest';
 import { PointerRegion, ZoomGestureApi } from '../../../src/chart/zoom/ZoomGestureApi';
+import { defaultZoomPointerBindings, ZoomPointerBindings } from '../../../src/chart/zoom/pointerGesture';
+
+/** The default pointer bindings with some actions replaced. */
+export function pointerBindings(overrides: Partial<ZoomPointerBindings> = {}): ZoomPointerBindings {
+  return { ...defaultZoomPointerBindings, ...overrides };
+}
 
 /**
  * The mocked plot area spans this many client pixels from the client origin, so a client coordinate
@@ -37,9 +43,9 @@ export function createMockZoomApi(): MockZoomApi {
       y: clampToPlot(clientY),
     })),
     pointerRegion: vi.fn((): PointerRegion => 'plot'),
-    zoomBy: vi.fn(),
-    panBy: vi.fn(),
-    selectionToViewport: vi.fn(() => ({ startRatio: 0.25, endRatio: 0.75 })),
+    zoomBy: vi.fn(() => true),
+    panBy: vi.fn(() => true),
+    selectionToViewport: vi.fn(() => ({ start: 0.25, end: 0.75 })),
     setAxisViewport: vi.fn(),
     reset: vi.fn(),
     refreshPointer: vi.fn(),
@@ -51,8 +57,16 @@ export function cleanupMockZoomApi(api: MockZoomApi): void {
   api.element.remove();
 }
 
+/** A mouse pointer event, by default with the primary button pressed, as during a press and a drag. */
 export function pointerEvent(type: string, init: PointerEventInit = {}): PointerEvent {
-  return new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', ...init });
+  return new PointerEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    pointerId: 1,
+    pointerType: 'mouse',
+    buttons: 1,
+    ...init,
+  });
 }
 
 export function wheelEvent(init: WheelEventInit = {}): WheelEvent {
@@ -71,4 +85,8 @@ export function touchEvent(
   Object.defineProperty(event, 'touches', { value: touches });
   // @ts-expect-error the gesture reads only the TouchEvent fields defined above
   return event;
+}
+
+export function keyboardEvent(init: KeyboardEventInit = {}): KeyboardEvent {
+  return new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
 }

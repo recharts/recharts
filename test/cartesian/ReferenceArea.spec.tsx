@@ -928,4 +928,49 @@ describe('<ReferenceArea />', () => {
       expect(container.querySelectorAll('[data-testid="custom-area-label"]')).toHaveLength(0);
     });
   });
+  describe('on a category axis', () => {
+    const renderArea = (x1: string, x2: string, reversed = false) => {
+      const { container } = render(
+        <BarChart width={200} height={200} data={data}>
+          <XAxis dataKey="name" reversed={reversed} />
+          <YAxis />
+          <Bar dataKey="uv" />
+          <ReferenceArea x1={x1} x2={x2} />
+        </BarChart>,
+      );
+      const allAreas = container.querySelectorAll('.recharts-reference-area-rect');
+      expect(allAreas).toHaveLength(1);
+      return allAreas[0];
+    };
+
+    it('should cover both edge categories when x1 comes after x2', () => {
+      const area = renderArea('201110', '201106');
+      expect.soft(area).toHaveAttribute('x', '112.2727');
+      expect.soft(area).toHaveAttribute('width', '59.0909');
+    });
+
+    it('should cover both edge categories when the axis is reversed', () => {
+      const area = renderArea('201106', '201110', true);
+      expect.soft(area).toHaveAttribute('x', '88.6364');
+      expect.soft(area).toHaveAttribute('width', '59.0909');
+    });
+
+    it('should cover both edge categories on a reversed category YAxis', () => {
+      const renderVerticalArea = (reversed: boolean) => {
+        const { container } = render(
+          <BarChart layout="vertical" width={200} height={200} data={data}>
+            <XAxis type="number" />
+            <YAxis type="category" dataKey="name" reversed={reversed} />
+            <Bar dataKey="uv" />
+            <ReferenceArea y1="201106" y2="201110" />
+          </BarChart>,
+        );
+        const area = container.querySelector('.recharts-reference-area-rect');
+        assertNotNull(area);
+        return area;
+      };
+      const height = renderVerticalArea(false).getAttribute('height');
+      expect(renderVerticalArea(true)).toHaveAttribute('height', height);
+    });
+  });
 });

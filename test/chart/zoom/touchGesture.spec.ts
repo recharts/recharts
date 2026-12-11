@@ -1,16 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { installTouchGesture, TouchGestureConfig } from '../../../src/chart/zoom/touchGesture';
+import {
+  defaultZoomTouchBindings,
+  installTouchGesture,
+  TouchGestureConfig,
+} from '../../../src/chart/zoom/touchGesture';
 import { PointerRegion } from '../../../src/chart/zoom/ZoomGestureApi';
+import { zoomBindingsX, zoomBindingsY } from '../../../src/chart/zoom/zoomBindingPresets';
 import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi, touchEvent } from './zoomGestureTestHelpers';
 
 type Finger = { clientX: number; clientY: number };
 
 const config: TouchGestureConfig = {
-  axis: 'xy',
+  bindings: defaultZoomTouchBindings,
+  maxZoom: 25,
   regions: ['plot', 'xAxis', 'yAxis'],
-  singleFingerDrag: 'tooltip',
-  doubleTap: 'reset',
-  doubleTapDrag: 'zoom',
   pinchThreshold: 0,
 };
 
@@ -66,6 +69,111 @@ describe('installTouchGesture', () => {
     vi.useRealTimers();
   });
 
+  describe('custom bindings', () => {
+    it('can zoom with two fingers without panning', () => {
+      install({ bindings: { ...defaultZoomTouchBindings, twoFingers: [{ scale: 'zoom' }] } });
+      start(at(40, 50), at(60, 50));
+      move(at(40, 40), at(80, 40));
+
+      expect(api.zoomBy).toHaveBeenCalledWith('x', 2, 0.6);
+      expect(api.panBy).not.toHaveBeenCalled();
+      expect(api.refreshPointer).toHaveBeenCalledWith();
+    });
+
+    it('can pan with two fingers without zooming', () => {
+      install({ bindings: { ...defaultZoomTouchBindings, twoFingers: [{ translate: 'pan' }] } });
+      start(at(40, 50), at(60, 50));
+      move(at(40, 40), at(80, 40));
+
+      expect(api.panBy).toHaveBeenCalledWith('x', -0.1);
+      expect(api.panBy).toHaveBeenCalledWith('y', 0.1);
+      expect(api.zoomBy).not.toHaveBeenCalled();
+    });
+
+    it('combines non-conflicting scale and translation bindings', () => {
+      install({ bindings: { ...defaultZoomTouchBindings, twoFingers: [{ scale: 'zoom' }, { translate: 'pan' }] } });
+      start(at(40, 50), at(60, 50));
+      move(at(40, 40), at(80, 40));
+
+      expect(api.zoomBy).toHaveBeenCalled();
+      expect(api.panBy).toHaveBeenCalled();
+    });
+
+    it('leaves two-finger touches to the page when disabled or conflicting', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      install({ bindings: { ...defaultZoomTouchBindings, twoFingers: [{ scale: 'zoom' }, { scale: 'none' }] } });
+      expect(start(at(40, 50), at(60, 50))).toBe(false);
+      expect(move(at(30, 50), at(70, 50))).toBe(false);
+      expect(api.zoomBy).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledTimes(1);
+      warn.mockRestore();
+    });
+
+    it('disables a two-finger touch with an empty list', () => {
+      install({ bindings: { ...defaultZoomTouchBindings, twoFingers: [] } });
+      expect(start(at(40, 50), at(60, 50))).toBe(false);
+      expect(move(at(30, 50), at(70, 50))).toBe(false);
+      expect(api.zoomBy).not.toHaveBeenCalled();
+      expect(api.panBy).not.toHaveBeenCalled();
+    });
+
+    it('matches touch modifiers when the gesture starts', () => {
+      install({ bindings: { ...defaultZoomTouchBindings, twoFingers: [{ modifiers: ['Shift'], scale: 'zoom' }] } });
+      expect(start(at(40, 50), at(60, 50))).toBe(false);
+      end();
+      const event = touchEvent('touchstart', [at(40, 50), at(60, 50)]);
+      Object.defineProperty(event, 'shiftKey', { value: true });
+      api.element.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      move(at(30, 50), at(70, 50));
+      expect(api.zoomBy).toHaveBeenCalledWith('x', 2, 0.5);
+    });
+
+    it('remaps a one-finger drag on the plot and can disable it over an axis', () => {
+      install({ bindings: { ...defaultZoomTouchBindings, oneFingerDrag: [{ action: 'pan', region: 'plot' }] } });
+      start(at(50, 50));
+      move(at(60, 50));
+      expect(api.panBy).toHaveBeenCalledWith('x', -0.1);
+      end();
+      api.panBy.mockClear();
+
+      regionIs('xAxis');
+      expect(start(at(50, 50))).toBe(false);
+      move(at(60, 50));
+      expect(api.panBy).not.toHaveBeenCalled();
+    });
+
+    it('remaps a double-tap to zoom around the tap', () => {
+      install({ zoomFactor: 2, bindings: { ...defaultZoomTouchBindings, doubleTap: [{ action: 'zoomIn' }] } });
+      tap(at(25, 75));
+      tap(at(25, 75));
+
+      expect(api.zoomBy).toHaveBeenCalledWith('x', 2, 0.25);
+      expect(api.zoomBy).toHaveBeenCalledWith('y', 2, 0.25);
+      expect(api.reset).not.toHaveBeenCalled();
+    });
+
+    it('remaps double-tap then drag to pan without resetting', () => {
+      install({ bindings: { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'pan' }] } });
+      tap(at(50, 50));
+      start(at(50, 50));
+      move(at(70, 50));
+      end();
+
+      expect(api.panBy).toHaveBeenCalledWith('x', -0.2);
+      expect(api.zoomBy).not.toHaveBeenCalled();
+      expect(api.reset).not.toHaveBeenCalled();
+    });
+
+    it('does not claim the second tap when both double-tap lists are empty', () => {
+      install({ bindings: { ...defaultZoomTouchBindings, doubleTap: [], doubleTapDrag: [] } });
+      tap(at(50, 50));
+      expect(start(at(50, 50))).toBe(false);
+      end();
+      expect(api.reset).not.toHaveBeenCalled();
+    });
+  });
+
   describe('pinch', () => {
     it('zooms every dimension around the midpoint of the fingers', () => {
       install();
@@ -104,11 +212,19 @@ describe('installTouchGesture', () => {
 
       expect(api.panBy).toHaveBeenCalledWith('x', -0.1);
       expect(api.panBy).toHaveBeenCalledWith('y', 0.1);
-      expect(api.refreshPointer).toHaveBeenCalledWith(60, 40);
     });
 
-    it('only changes the configured dimension', () => {
-      install({ axis: 'x' });
+    it('shows no tooltip where the fingers are, and keeps an active one on its data point', () => {
+      install();
+      start(at(40, 50), at(60, 50));
+      move(at(30, 40), at(90, 40));
+
+      expect(api.refreshPointer).toHaveBeenCalledWith();
+      expect(api.refreshPointer).not.toHaveBeenCalledWith(expect.any(Number), expect.any(Number));
+    });
+
+    it('only changes the dimension of the binding', () => {
+      install({ bindings: zoomBindingsX.touch });
       start(at(40, 50), at(60, 50));
       move(at(25, 60), at(75, 60));
 
@@ -171,7 +287,7 @@ describe('installTouchGesture', () => {
     });
 
     it('ends when a finger lifts, and the remaining finger does not pan', () => {
-      install({ singleFingerDrag: 'pan' });
+      install({ bindings: { ...defaultZoomTouchBindings, oneFingerDrag: [{ action: 'pan' }] } });
       start(at(40, 50), at(60, 50));
       end(at(40, 50));
       api.panBy.mockClear();
@@ -190,8 +306,8 @@ describe('installTouchGesture', () => {
       expect(api.panBy).not.toHaveBeenCalled();
     });
 
-    it('pans once it moves past the tap tolerance when singleFingerDrag is pan', () => {
-      install({ singleFingerDrag: 'pan' });
+    it('pans once it moves past the tap tolerance when a one-finger pan is bound', () => {
+      install({ bindings: { ...defaultZoomTouchBindings, oneFingerDrag: [{ action: 'pan' }] } });
       start(at(50, 50));
       expect(move(at(52, 50))).toBe(false);
       expect(api.panBy).not.toHaveBeenCalled();
@@ -202,7 +318,7 @@ describe('installTouchGesture', () => {
     });
 
     it('is ignored when the plot is not one of its regions', () => {
-      install({ regions: ['xAxis'], singleFingerDrag: 'pan' });
+      install({ regions: ['xAxis'], bindings: { ...defaultZoomTouchBindings, oneFingerDrag: [{ action: 'pan' }] } });
       start(at(50, 50));
 
       expect(move(at(80, 50))).toBe(false);
@@ -222,8 +338,8 @@ describe('installTouchGesture', () => {
       expect(api.panBy).not.toHaveBeenCalledWith('y', expect.anything());
     });
 
-    it('is left to the page when that axis is not configured', () => {
-      install({ axis: 'y' });
+    it('is left to the page when the binding leaves that axis out', () => {
+      install({ bindings: zoomBindingsY.touch });
       regionIs('xAxis');
 
       expect(start(at(50, 50))).toBe(false);
@@ -233,8 +349,8 @@ describe('installTouchGesture', () => {
   });
 
   describe('double-tap', () => {
-    it('resets the configured dimensions', () => {
-      install({ axis: 'x' });
+    it('resets the dimension of the binding', () => {
+      install({ bindings: zoomBindingsX.touch });
       tap(at(50, 50));
       expect(start(at(52, 50))).toBe(true);
       end();
@@ -270,8 +386,8 @@ describe('installTouchGesture', () => {
       expect(api.reset).not.toHaveBeenCalled();
     });
 
-    it('does nothing when doubleTap is none', () => {
-      install({ doubleTap: 'none' });
+    it('does nothing when double-tap is disabled', () => {
+      install({ bindings: { ...defaultZoomTouchBindings, doubleTap: [] } });
       tap(at(50, 50));
       tap(at(50, 50));
 
@@ -279,7 +395,7 @@ describe('installTouchGesture', () => {
     });
 
     it('leaves the second tap to the tooltip when neither double-tap gesture is enabled', () => {
-      install({ doubleTap: 'none', doubleTapDrag: 'none' });
+      install({ bindings: { ...defaultZoomTouchBindings, doubleTap: [], doubleTapDrag: [] } });
       tap(at(50, 50));
 
       expect(start(at(50, 50))).toBe(false);
@@ -312,7 +428,7 @@ describe('installTouchGesture', () => {
     });
 
     it('draws a selection and zooms into it on select', () => {
-      install({ doubleTapDrag: 'select' });
+      install({ bindings: { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'select' }] } });
       tap(at(20, 20));
       start(at(20, 20));
       move(at(60, 80));
@@ -322,13 +438,16 @@ describe('installTouchGesture', () => {
       end();
       expect(api.selectionToViewport).toHaveBeenCalledWith('x', 0.2, 0.6);
       expect(api.selectionToViewport).toHaveBeenCalledWith('y', 0.8, expect.closeTo(0.2));
-      expect(api.setAxisViewport).toHaveBeenCalledWith('x', { startRatio: 0.25, endRatio: 0.75 });
-      expect(api.setAxisViewport).toHaveBeenCalledWith('y', { startRatio: 0.25, endRatio: 0.75 });
+      expect(api.setAxisViewport).toHaveBeenCalledWith('x', { start: 0.25, end: 0.75 });
+      expect(api.setAxisViewport).toHaveBeenCalledWith('y', { start: 0.25, end: 0.75 });
       expect(api.setSelection).toHaveBeenLastCalledWith(null);
     });
 
     it('spans the whole plot in a dimension it may not change', () => {
-      install({ axis: 'x', doubleTapDrag: 'select' });
+      install({
+        maxZoom: 25,
+        bindings: { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'select', axis: 'x' }] },
+      });
       tap(at(20, 20));
       start(at(20, 20));
       move(at(60, 80));
@@ -341,18 +460,18 @@ describe('installTouchGesture', () => {
 
     it('reports the selection to onSelect instead of zooming', () => {
       const onSelect = vi.fn();
-      install({ doubleTapDrag: 'select', onSelect });
+      install({ bindings: { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'select' }] }, onSelect });
       tap(at(20, 20));
       start(at(20, 20));
       move(at(60, 20));
       end();
 
-      expect(onSelect).toHaveBeenCalledWith({ x: { startRatio: 0.25, endRatio: 0.75 } });
+      expect(onSelect).toHaveBeenCalledWith({ x: { start: 0.25, end: 0.75 } });
       expect(api.setAxisViewport).not.toHaveBeenCalled();
     });
 
-    it('is abandoned when doubleTapDrag is none, so it neither zooms nor resets', () => {
-      install({ doubleTapDrag: 'none' });
+    it('is abandoned when double-tap-drag is disabled, so it neither zooms nor resets', () => {
+      install({ bindings: { ...defaultZoomTouchBindings, doubleTapDrag: [] } });
       tap(at(50, 50));
       start(at(50, 50));
       move(at(50, 20));
@@ -377,7 +496,7 @@ describe('installTouchGesture', () => {
     });
 
     it('drops a selection in progress on touchcancel, without committing it', () => {
-      install({ doubleTapDrag: 'select' });
+      install({ bindings: { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'select' }] } });
       tap(at(20, 20));
       start(at(20, 20));
       move(at(60, 80));

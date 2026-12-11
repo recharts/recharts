@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { EditorView } from '@codemirror/view';
@@ -7,6 +7,13 @@ import { MemoryRouter } from 'react-router';
 
 import { CodeEditorWithPreview } from '../../src/components/CodeEditorWithPreview';
 import { ColorModeProvider } from '../../src/components/color-mode';
+import {
+  configuredExampleDefaultState,
+  type ConfiguredExampleProps,
+} from '../../src/components/GuideView/ZoomAndPan/ConfiguredExample';
+import configuredExampleLevers, {
+  migrateConfiguredExampleState,
+} from '../../src/components/GuideView/ZoomAndPan/ConfiguredExampleLevers';
 
 const sourceCode = `export default function Example() {
   return <p>Example from react-runner</p>;
@@ -99,4 +106,82 @@ test('shows the hook inspector copy button, which does not copy the source code'
 
   // No hook value was reported, so there is nothing to copy.
   expect(await navigator.clipboard.readText()).toBe('');
+});
+
+function ZoomStatePreview(props: ConfiguredExampleProps) {
+  return <output data-testid="zoom-preview">{JSON.stringify(props)}</output>;
+}
+
+function renderZoomControls() {
+  return render(
+    <ColorModeProvider>
+      <MemoryRouter>
+        <CodeEditorWithPreview
+          Component={ZoomStatePreview}
+          defaultControlsState={configuredExampleDefaultState}
+          levers={configuredExampleLevers}
+          migrateControlsState={migrateConfiguredExampleState}
+          sourceCode={sourceCode}
+          stackBlitzTitle="Recharts zoom and pan configuration"
+          defaultTool="controls"
+        />
+      </MemoryRouter>
+    </ColorModeProvider>,
+  );
+}
+
+const zoomControlsStorageKey = encodeURIComponent('Recharts zoom and pan configuration:levers-v1');
+
+test('restores legacy chart zoom props as ZoomAndPan props and saves subsequent changes', () => {
+  sessionStorage.setItem(
+    zoomControlsStorageKey,
+    JSON.stringify({ zoomLimits: { minZoom: 3, maxZoom: 8 }, zoomAxis: 'x', wheel: false }),
+  );
+  const { unmount } = renderZoomControls();
+
+  expect(screen.getByLabelText('maxZoom')).toHaveValue('8');
+  expect(screen.getByLabelText('bindings preset')).toHaveValue('x');
+  expect(screen.getByLabelText('wheel')).not.toBeChecked();
+  expect(JSON.parse(screen.getByTestId('zoom-preview').textContent ?? 'null')).toEqual({
+    wheel: false,
+    preset: 'x',
+    maxZoom: 8,
+  });
+
+  fireEvent.change(screen.getByLabelText('maxZoom'), { target: { value: '4' } });
+  expect(JSON.parse(sessionStorage.getItem(zoomControlsStorageKey) ?? 'null')).toEqual({
+    wheel: false,
+    preset: 'x',
+    maxZoom: 4,
+  });
+
+  unmount();
+  renderZoomControls();
+  expect(screen.getByLabelText('maxZoom')).toHaveValue('4');
+  expect(screen.getByLabelText('bindings preset')).toHaveValue('x');
+});
+
+test('restores the legacy panStep control as keyboardPanStep', () => {
+  sessionStorage.setItem(zoomControlsStorageKey, JSON.stringify({ panStep: 0.3, wheel: false }));
+  renderZoomControls();
+
+  expect(screen.getByLabelText('keyboardPanStep')).toHaveValue('0.3');
+  expect(JSON.parse(screen.getByTestId('zoom-preview').textContent ?? 'null')).toEqual({
+    wheel: false,
+    keyboardPanStep: 0.3,
+  });
+});
+
+test.each([
+  [{ minZoom: 3 }, {}],
+  [{ minZoom: 3, maxZoom: 8 }, { maxZoom: 8 }],
+  [{ maxZoom: 8, zoomLimits: { minZoom: 4, maxZoom: 9 } }, { maxZoom: 9 }],
+  [{ zoomLimits: { minZoom: 4 } }, {}],
+  [{ zoomAxis: 'x', axis: 'y' }, { preset: 'y' }],
+  [{ axis: 'x', preset: 'y' }, { preset: 'y' }],
+])('restores legacy state %j as %j', (saved, expected) => {
+  sessionStorage.setItem(zoomControlsStorageKey, JSON.stringify(saved));
+  renderZoomControls();
+
+  expect(JSON.parse(screen.getByTestId('zoom-preview').textContent ?? 'null')).toEqual(expected);
 });

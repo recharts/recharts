@@ -1,6 +1,15 @@
 import React from 'react';
-import { describe, it } from 'vitest';
-import { Bar, BarChart, BarRectangleItem, getRelativeCoordinate } from '../../../src';
+import { describe, expectTypeOf, it } from 'vitest';
+import {
+  Bar,
+  BarChart,
+  BarRectangleItem,
+  BarShapeProps,
+  getRelativeCoordinate,
+  matchAppend,
+  matchByDataKey,
+  AnimationItem,
+} from '../../../src';
 import { rechartsTestRender } from '../../helper/createSelectorTestCase';
 import { expectBars, ExpectedBar } from '../../helper/expectBars';
 
@@ -323,6 +332,132 @@ describe('Bar types', () => {
           }}
           onTouchEnd={(_data: BarRectangleItem, _i: number, e) => {
             getRelativeCoordinate(e);
+          }}
+        />
+      </BarChart>
+    );
+  });
+});
+
+describe('BarRectangleItem payload type', () => {
+  it('should default the payload to any, so that untyped code keeps compiling', () => {
+    expectTypeOf<BarRectangleItem['payload']>().toBeAny();
+    expectTypeOf<BarShapeProps['payload']>().toBeAny();
+    return (
+      <BarChart data={data}>
+        {/*
+         * Each Bar has a single callback: an annotated callback next to an unannotated one
+         * would make TypeScript infer `any` for the whole Bar, and hide a wrongly inferred type.
+         */}
+        <Bar dataKey="value" onClick={entry => entry.payload.anything.goes} />
+        <Bar dataKey="value" onMouseEnter={(entry: BarRectangleItem) => entry.payload.anything} />
+        <Bar dataKey="value" shape={props => <rect x={props.payload.anything} />} />
+        <Bar dataKey="value" activeBar={(props: BarShapeProps) => <rect x={props.payload.anything} />} />
+        <Bar dataKey="value" background={props => <rect x={props.payload.anything} />} />
+        <Bar dataKey={(entry: ExampleDataPoint) => entry.value} onClick={entry => entry.payload.anything} />
+        <Bar onClick={entry => entry.payload.anything} />
+      </BarChart>
+    );
+  });
+
+  it('should carry the data point type to the payload', () => {
+    expectTypeOf<BarRectangleItem<ExampleDataPoint>['payload']>().toEqualTypeOf<ExampleDataPoint | undefined>();
+    expectTypeOf<BarShapeProps<ExampleDataPoint>['payload']>().toEqualTypeOf<ExampleDataPoint | undefined>();
+  });
+
+  it('should type the payload in event handlers and shapes of a typed Bar', () => {
+    return (
+      <BarChart data={data}>
+        <Bar<ExampleDataPoint, number>
+          dataKey="value"
+          onClick={entry => {
+            expectTypeOf(entry.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+          }}
+          shape={props => <rect name={props.payload?.name} />}
+          activeBar={props => <rect name={props.payload?.name} />}
+          background={props => <rect name={props.payload?.name} />}
+        />
+        <Bar<ExampleDataPoint, number>
+          dataKey="value"
+          // @ts-expect-error the payload has no such property
+          onClick={entry => entry.payload?.nonexistent}
+        />
+        <Bar<ExampleDataPoint, number>
+          dataKey="value"
+          // @ts-expect-error the payload has no such property
+          shape={props => <rect name={props.payload?.nonexistent} />}
+        />
+      </BarChart>
+    );
+  });
+
+  it('should infer the payload type from the data prop of the Bar', () => {
+    return (
+      <BarChart>
+        <Bar data={data} dataKey="value" onClick={entry => entry.payload?.name.toUpperCase()} />
+        {/* @ts-expect-error the payload has no such property */}
+        <Bar data={data} dataKey="value" onClick={entry => entry.payload?.nonexistent} />
+      </BarChart>
+    );
+  });
+
+  it('should type the item payload in animationMatchBy', () => {
+    return (
+      <BarChart data={data}>
+        <Bar dataKey="value" animationMatchBy={item => item.payload.anything} />
+        <Bar<ExampleDataPoint, number>
+          dataKey="value"
+          animationMatchBy={item => {
+            expectTypeOf(item.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            return item.payload?.name ?? null;
+          }}
+        />
+        <Bar<ExampleDataPoint, number>
+          dataKey="value"
+          // @ts-expect-error the payload has no such property
+          animationMatchBy={item => item.payload?.nonexistent}
+        />
+        <Bar<ExampleDataPoint, number> dataKey="value" animationMatchBy={matchByDataKey('name')} />
+        <Bar<ExampleDataPoint, number> dataKey="value" animationMatchBy={matchAppend} />
+      </BarChart>
+    );
+  });
+});
+
+describe('Bar animationInterpolateFn item type', () => {
+  it('should default the item payload to any', () => {
+    return (
+      <BarChart>
+        <Bar
+          dataKey="value"
+          animationInterpolateFn={items => {
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toBeAny();
+            }
+            return [];
+          }}
+        />
+      </BarChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    return (
+      <BarChart>
+        <Bar<ExampleDataPoint, number>
+          dataKey="value"
+          animationInterpolateFn={(items, animationElapsedTime) => {
+            expectTypeOf(items).toEqualTypeOf<ReadonlyArray<
+              AnimationItem<BarRectangleItem<ExampleDataPoint>>
+            > | null>();
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            }
+            return (items ?? []).flatMap(item =>
+              item.status === 'removed' || animationElapsedTime < 1 ? [] : [item.next],
+            );
           }}
         />
       </BarChart>

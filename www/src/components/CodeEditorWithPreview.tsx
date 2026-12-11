@@ -25,6 +25,8 @@ type CodeEditorWithPreviewProps<ControlsType> = {
   Component: ComponentType<ControlsType>;
   defaultControlsState?: ControlsType;
   levers?: ReadonlyArray<Lever<ControlsType>>;
+  /** Convert previously saved controls state before rendering the controls and preview. */
+  migrateControlsState?: (state: ControlsType) => ControlsType;
   /**
    * The source code of the component.
    */
@@ -82,6 +84,7 @@ export function CodeEditorWithPreview<T>({
   Component,
   defaultControlsState,
   levers,
+  migrateControlsState,
   sourceCode,
   stackBlitzTitle,
   analyticsLabel,
@@ -94,7 +97,14 @@ export function CodeEditorWithPreview<T>({
   const [Runner, setRunner] = useState<any>(null);
   const [activeTool, setActiveTool] = useState<ToolType>(defaultTool);
   const controlsStorageKey = encodeURIComponent(`${stackBlitzTitle}:levers-v1`);
-  const [controlsState, setControlsState] = useSessionStorageState<T | null>(controlsStorageKey, null);
+  const [savedControlsState, setControlsState] = useSessionStorageState<T | null>(controlsStorageKey, null);
+  const controlsState = useMemo(
+    () =>
+      savedControlsState != null && migrateControlsState != null
+        ? migrateControlsState(savedControlsState)
+        : savedControlsState,
+    [savedControlsState, migrateControlsState],
+  );
 
   // Lazy load react-runner when entering edit mode
   useEffect(() => {

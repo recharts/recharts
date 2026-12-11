@@ -20,7 +20,7 @@ export type UpdatableChartOptions = {
   maxBarSize: number | undefined;
   stackOffset: StackOffsetType;
   /**
-   * Charts that share the same syncId will have their Tooltip and Brush synchronised.
+   * Charts that share the same syncId will have their Tooltip, Brush, and zoom viewport synchronised.
    */
   syncId: number | string | undefined;
   syncMethod: SyncMethod;

@@ -165,6 +165,7 @@ interface PieDef {
 }
 
 /**
+ * @since 3.11
  * @public
  */
 export type PieLabelLine =
@@ -189,6 +190,7 @@ export type PieLabelRenderProps = Omit<SVGPropsNoEvents<PieSvgAttributes>, 'offs
   Coordinate;
 
 /**
+ * @since 3.7
  * @public
  */
 export type LabelListPropsWithPosition = LabelListProps & { position: LabelListProps['position'] };
@@ -225,14 +227,17 @@ export type PieLabel =
    */
   | ReactElement<SVGElement>;
 
-export type PieSectorData = GeometrySector &
+export type PieSectorData<DataPointType> = GeometrySector &
   TooltipTriggerInfo & {
     dataKey?: DataKey<any>;
     midAngle?: number;
     middleRadius?: number;
     name?: string | number;
     paddingAngle?: number;
-    payload?: any;
+    /**
+     * The data point that this item represents.
+     */
+    payload?: DataPointType;
     percent?: number;
     value: number;
   };
@@ -246,15 +251,17 @@ export type PieSectorData = GeometrySector &
  *
  * https://github.com/recharts/recharts/issues/6380
  * https://github.com/recharts/recharts/discussions/6375
+ * @since 3.4
  * @public
  */
-export type PieSectorDataItem = PiePresentationProps &
+export type PieSectorDataItem<DataPointType = any> = PiePresentationProps &
   PieCoordinate &
-  PieSectorData & {
+  PieSectorData<DataPointType> & {
     cornerRadius: number | undefined;
   };
 
 /**
+ * @since 3.6
  * @public
  */
 export type PieSectorShapeProps = PieSectorDataItem &
@@ -265,6 +272,7 @@ export type PieSectorShapeProps = PieSectorDataItem &
     index: number;
   } & SVGProps<SVGPathElement>;
 /**
+ * @since 3.7
  * @public
  */
 export type PieShape = ActiveShape<PieSectorShapeProps, SVGPathElement>;
@@ -378,7 +386,7 @@ export interface PieProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<PieSectorDataItem, PolarLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<PieSectorDataItem<DataPointType>, PolarLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -397,7 +405,7 @@ export interface PieProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationMatchBy?: AnimationMatchByProp<PieSectorDataItem>;
+  animationMatchBy?: AnimationMatchByProp<PieSectorDataItem<DataPointType>>;
   className?: string;
   /**
    * Hides the whole graphical element when true.
@@ -1093,13 +1101,16 @@ export function computePieSectors({
   // natural angle falls below the minAngle threshold. Otherwise, minAngle
   // unnecessarily shifts all segments even when none need the boost.
   // See: https://github.com/recharts/recharts/issues/6814
+  // The minimums must also fit next to the padding, otherwise the remaining angle goes negative
+  // and the larger sectors would be drawn backwards.
   const needsMinAngleAdjustment =
     minAngle > 0 &&
     sum > 0 &&
+    notZeroItemCount * minAngle <= absDeltaAngle - totalPaddingAngle &&
     displayedData.some(entry => {
       const val = getValueByDataKey(entry, dataKey, 0);
       const percent = (isNumber(val) ? val : 0) / sum;
-      return isNonZeroNumber(val) && percent * absDeltaAngle < minAngle;
+      return isNonZeroNumber(val) && percent * (absDeltaAngle - totalPaddingAngle) < minAngle;
     });
   const effectiveMinAngle = needsMinAngleAdjustment ? minAngle : 0;
 

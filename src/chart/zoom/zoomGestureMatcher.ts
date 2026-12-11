@@ -1,0 +1,141 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useAppSelector } from '../../state/hooks';
+import { selectZoomGestureSettings } from '../../state/selectors/zoomSelectors';
+import { useZoomApi } from './useZoomApi';
+import { DEFAULT_MAX_ZOOM } from '../../util/zoom/zoomActions';
+import { ZoomGestureSettings } from './zoomGestureSettings';
+import { ZoomGestureGeometry, ZoomGestureMatch } from './zoomGestureStep';
+import { wheelGestureStep } from './wheelGesture';
+import { createPointerGestureMachine, PointerGestureState } from './pointerGesture';
+import { doubleClickGestureStep } from './doubleClickGesture';
+import { keyboardGestureStep } from './keyboardGesture';
+import { createTouchGestureMachine } from './touchGesture';
+import { doubleClickGestureConfig, pointerGestureConfig } from './zoomGestureConfigs';
+
+export type { ZoomGestureMatch };
+
+// Guards by shape rather than `instanceof`, which fails for events from other windows.
+function isWheelEvent(event: Event): event is WheelEvent {
+  return event.type === 'wheel' && 'deltaY' in event;
+}
+
+function isMouseEvent(event: Event): event is MouseEvent {
+  return 'button' in event && 'clientX' in event;
+}
+
+function isKeyboardEvent(event: Event): event is KeyboardEvent {
+  return 'key' in event;
+}
+
+type ZoomGestureMatcher = {
+  /** Returns the bindings `event` matches, and advances the gestures in progress. */
+  match: (
+    event: Event,
+    gestures: ZoomGestureSettings,
+    geometry: ZoomGestureGeometry,
+  ) => ReadonlyArray<ZoomGestureMatch>;
+  /**
+   * Forgets the gestures in progress of every gesture that is not installed, as uninstalling it
+   * does, so a gesture installed again starts fresh.
+   */
+  forgetUninstalled: (gestures: ZoomGestureSettings) => void;
+};
+
+/**
+ * Replays input events through the decisions of the zoom gestures, with state of its own, and
+ * returns the bindings each event matched. Changes nothing on the chart.
+ */
+export function createZoomGestureMatcher(): ZoomGestureMatcher {
+  let pointer = createPointerGestureMachine();
+  let touch = createTouchGestureMachine();
+  // Shared by the pointer and click decisions, like the installed gestures share theirs.
+  let pointerState: PointerGestureState = { lastPointer: null, dragged: false };
+
+  const forgetUninstalled = (gestures: ZoomGestureSettings): void => {
+    if (gestures.pointer == null) {
+      pointer = createPointerGestureMachine();
+      pointerState = { lastPointer: null, dragged: false };
+    }
+    if (gestures.touch == null) {
+      touch = createTouchGestureMachine();
+    }
+  };
+
+  const match = (
+    event: Event,
+    gestures: ZoomGestureSettings,
+    geometry: ZoomGestureGeometry,
+  ): ReadonlyArray<ZoomGestureMatch> => {
+    forgetUninstalled(gestures);
+    const matches: ZoomGestureMatch[] = [];
+    if (gestures.wheel != null && isWheelEvent(event)) {
+      matches.push(...wheelGestureStep(event, gestures.wheel, geometry).matches);
+    }
+    if (gestures.pointer != null) {
+      const config = pointerGestureConfig(gestures.pointer, pointerState);
+      matches.push(...pointer.step(event, config, geometry).matches);
+      if (isMouseEvent(event)) {
+        const clickConfig = doubleClickGestureConfig(gestures.pointer, pointerState);
+        matches.push(...doubleClickGestureStep(event, clickConfig, geometry).matches);
+      }
+    }
+    if (gestures.keyboard != null && isKeyboardEvent(event)) {
+      matches.push(...keyboardGestureStep(event, gestures.keyboard, geometry).matches);
+    }
+    if (gestures.touch != null) {
+      matches.push(...touch.step(event, gestures.touch, geometry).matches);
+    }
+    return matches;
+  };
+
+  return { match, forgetUninstalled };
+}
+
+const noSelection = () => {};
+const defaultMaxZoom = () => DEFAULT_MAX_ZOOM;
+
+/**
+ * Returns a function that tells which `ZoomAndPan` bindings an input event matches, such as
+ * `'wheel.zoom'` for Ctrl + wheel or `'touch.twoFingers.zoom'` for a pinch. It runs the same
+ * decisions as the installed gestures, with the chart's current gesture settings and geometry, and
+ * changes nothing on the chart. Use it in developer tools to explain what an input does.
+ *
+ * Gestures such as drags, pinches and double-taps span several events, so the returned function
+ * keeps state of its own: pass it every input event the chart receives, in order, including the
+ * pointer events of a drag that leaves the chart, and before the chart handles them (listen in the
+ * capture phase): the keyboard gesture ignores keys whose default is already prevented, and the
+ * chart prevents the default of the keys it handles.
+ *
+ * A match does not necessarily change the viewport: a zoom may already be at its limit, for
+ * example. Without `ZoomAndPan`, or before the chart is rendered, nothing matches.
+ *
+ * This hook must be used within a chart context (inside a `<LineChart>`, `<BarChart>`, etc.).
+ *
+ * The returned function changes when the gesture settings do. The state it keeps survives that,
+ * except that switching a gesture off forgets its gestures in progress, as the chart does.
+ *
+ * @returns A function from an input event to the bindings it matched.
+ * @experimental
+ * @public
+ */
+export function useZoomGestureMatcher(): (event: Event) => ReadonlyArray<ZoomGestureMatch> {
+  // The matcher only reads the geometry of the api and never zooms, so the limit is unused.
+  const api = useZoomApi(noSelection, defaultMaxZoom);
+  const gestures = useAppSelector(selectZoomGestureSettings);
+  // One matcher for the lifetime of the component, so a gesture in progress survives re-renders.
+  const [matcher] = useState(createZoomGestureMatcher);
+
+  // A gesture can be switched off and on again with no event in between: notice it here, so the
+  // reinstalled gesture starts fresh in the matcher too.
+  useEffect(() => {
+    if (gestures != null) {
+      matcher.forgetUninstalled(gestures);
+    }
+  }, [gestures, matcher]);
+
+  return useCallback(
+    (event: Event): ReadonlyArray<ZoomGestureMatch> =>
+      api == null || gestures == null ? [] : matcher.match(event, gestures, api),
+    [api, gestures, matcher],
+  );
+}

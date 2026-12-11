@@ -1,5 +1,5 @@
 import { createSelector } from 'reselect';
-import range from 'es-toolkit/compat/range';
+import { range } from 'es-toolkit';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import {
   getDomainOfStackGroups,
@@ -345,12 +345,31 @@ export const combineGraphicalItemsSettings = <T extends GraphicalItemSettings>(
     return !item.hide;
   });
 
+/**
+ * Graphical items inside a Brush panorama only affect the panorama, and the main chart items only affect the main chart.
+ */
+const selectCartesianItemsInSameChart = createSelector(
+  [
+    selectUnfilteredCartesianItems,
+    (_state: RechartsRootState, _axisType: AllAxisTypes, _axisId: AxisId, isPanorama?: boolean): boolean =>
+      isPanorama === true,
+  ],
+  (items, isPanorama): ReadonlyArray<CartesianGraphicalItemSettings> =>
+    items.filter(item => item.isPanorama === isPanorama),
+  {
+    memoizeOptions: {
+      resultEqualityCheck: emptyArraysAreEqualCheck,
+    },
+  },
+);
+
 export const selectCartesianItemsSettings: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
+  isPanorama?: boolean,
 ) => ReadonlyArray<CartesianGraphicalItemSettings> = createSelector(
-  [selectUnfilteredCartesianItems, selectBaseAxis, selectAxisPredicate],
+  [selectCartesianItemsInSameChart, selectBaseAxis, selectAxisPredicate],
   combineGraphicalItemsSettings,
   {
     memoizeOptions: {
@@ -1694,6 +1713,7 @@ export const selectXAxisRange: (
 );
 
 /**
+ * @since 3.7
  * @public
  */
 export type AxisRange = readonly [number, number];
@@ -1770,10 +1790,10 @@ export const selectCheckedAxisDomain: (
 
 const selectViewportForAxisType = (state: RechartsRootState, axisType: RenderableAxisType): AxisViewport => {
   if (axisType === 'xAxis') {
-    return state.zoom.x;
+    return state.zoom.viewport.x;
   }
   if (axisType === 'yAxis') {
-    return state.zoom.y;
+    return state.zoom.viewport.y;
   }
   // Only the cartesian x and y axes can be zoomed; everything else stays at the full viewport.
   return FULL_VIEWPORT;

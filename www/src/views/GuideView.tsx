@@ -25,6 +25,7 @@ import { ThemeColorTesting } from '../components/GuideView/ThemeColorTesting';
 import { DataStyles } from '../components/GuideView/DataStyles';
 import { LabelColors } from '../components/GuideView/LabelColors';
 import { Patterns } from '../components/GuideView/Patterns';
+import { ZoomAndPanGuide } from '../components/GuideView/ZoomAndPan';
 
 /**
  * Sections group guides in the navigation. They are displayed in this order.
@@ -74,6 +75,14 @@ const guideMap: Record<string, GuideDefinition> = {
 };
 
 /**
+ * Guides that are reachable by URL, but not linked from the navigation or listed in the sitemap.
+ * For features that are not released yet. Their routes are in `hiddenGuides.ts`.
+ */
+const hiddenGuideMap: Record<string, ComponentType<{ locale: SupportedLocale }>> = {
+  'zoom-and-pan': ZoomAndPanGuide,
+};
+
+/**
  * Guide names grouped by section, in navigation order.
  */
 export const guidesBySection: ReadonlyArray<{ section: GuideSection; guides: ReadonlyArray<string> }> =
@@ -88,6 +97,10 @@ function Guide({ locale, page }: { locale: SupportedLocale; page: string }) {
   const guide = guideMap[page];
   if (guide) {
     return <guide.Component locale={locale} />;
+  }
+  const HiddenGuide = hiddenGuideMap[page];
+  if (HiddenGuide) {
+    return <HiddenGuide locale={locale} />;
   }
   return null;
 }

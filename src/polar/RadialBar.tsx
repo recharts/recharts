@@ -1,5 +1,5 @@
 import * as React from 'react';
-import omit from 'es-toolkit/compat/omit';
+import { omit } from 'es-toolkit';
 import { MutableRefObject, PureComponent, ReactElement, ReactNode, useRef } from 'react';
 
 import { Series } from 'victory-vendor/d3-shape';
@@ -112,9 +112,10 @@ const STABLE_EMPTY_ARRAY: readonly RadialBarDataItem[] = [];
 const noLegendPayload: ReadonlyArray<LegendPayload> = [];
 
 /**
+ * @since 3.8
  * @public
  */
-export type RadialBarDataItem = Omit<SectorProps, 'fill'> &
+export type RadialBarDataItem<DataPointType = any> = Omit<SectorProps, 'fill'> &
   PolarViewBoxRequired &
   TooltipTriggerInfo & {
     /**
@@ -122,7 +123,10 @@ export type RadialBarDataItem = Omit<SectorProps, 'fill'> &
      */
     fill?: string;
     value?: any;
-    payload?: any;
+    /**
+     * The data point that this item represents.
+     */
+    payload?: DataPointType;
     background?: Omit<SectorProps, 'fill'> & { fill?: string };
   };
 
@@ -412,7 +416,7 @@ export interface InternalRadialBarProps<DataPointType = any, DataValueType = any
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<RadialBarDataItem, PolarLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<RadialBarDataItem<DataPointType>, PolarLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -428,7 +432,7 @@ export interface InternalRadialBarProps<DataPointType = any, DataValueType = any
    * @see matchByDataKey
    * @see matchAppend
    */
-  animationMatchBy?: AnimationMatchByProp<RadialBarDataItem>;
+  animationMatchBy?: AnimationMatchByProp<RadialBarDataItem<DataPointType>>;
   /**
    * Renders a background for each bar. Options:
    *  - `false`: no background;
@@ -618,10 +622,15 @@ function SetRadialBarPayloadLegend({
   stroke,
   unthemedColors,
   fillObject,
+  hide,
   children,
 }: Pick<StringFillProps<unknown, unknown>, 'legendType' | 'fill' | 'stroke' | 'children'> & {
   unthemedColors: UnthemedColors | undefined;
   fillObject: RechartsFill | undefined;
+  /**
+   * A hidden RadialBar keeps its legend entries, marked as inactive.
+   */
+  hide: boolean;
 }) {
   const cells = React.useMemo(() => findAllByType(children, Cell), [children]);
   const legendPayload = useAppSelector(state => selectRadialBarLegendPayload(state, legendType));
@@ -631,11 +640,12 @@ function SetRadialBarPayloadLegend({
         const payload = { ...entry.payload, ...cells[index]?.props };
         return {
           ...entry,
+          inactive: hide,
           color: getEntryColor(payload, fill, stroke, unthemedColors),
           fill: getEntryFillObject(payload, fillObject),
         };
       }) ?? noLegendPayload,
-    [legendPayload, cells, fill, stroke, unthemedColors, fillObject],
+    [legendPayload, cells, fill, stroke, unthemedColors, fillObject, hide],
   );
   return <SetPolarLegendPayload legendPayload={coloredLegendPayload} />;
 }
@@ -923,7 +933,7 @@ export function computeRadialBarDataItems({
      * `id` from a data entry is never spread on rendered elements to avoid duplicate DOM ids.
      * The raw entry, id included, stays available through `payload`.
      */
-    const entryWithoutId = entry != null && typeof entry === 'object' ? omit(entry, ['id']) : entry;
+    const entryWithoutId = entry != null && typeof entry === 'object' && 'id' in entry ? omit(entry, ['id']) : entry;
     let value,
       innerRadius: number | null | undefined,
       outerRadius: number | undefined,
@@ -1096,6 +1106,7 @@ export function RadialBar<DataPointType = any, DataValueType = any>(
             stroke={themedProps.stroke}
             unthemedColors={unthemedColors}
             fillObject={effectiveFillObject}
+            hide={props.hide ?? defaultRadialBarProps.hide}
           >
             {props.children}
           </SetRadialBarPayloadLegend>

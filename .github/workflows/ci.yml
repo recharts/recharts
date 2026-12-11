@@ -127,7 +127,7 @@ jobs:
       # Use the Playwright container to run tests, as recommended in https://storybook.js.org/docs/writing-tests/in-ci
       # Make sure to grab the latest version of the Playwright image
       # https://playwright.dev/docs/docker#pull-the-image
-      image: mcr.microsoft.com/playwright:v1.65.1-jammy
+      image: mcr.microsoft.com/playwright:v1.65.2-jammy
     env:
       ENCRYPTED_CHROMATIC_TOKEN: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
       # /root home is required to allow Firefox to run in the container
@@ -407,10 +407,72 @@ jobs:
           path: ${{ steps.pack_library.outputs.tgz_name }}
           retention-days: 14
 
-      - name: Upload bundle analysis report to Codecov
+  bundle_size:
+    name: Bundle size
+    needs: [build]
+    runs-on: ubuntu-latest
+    outputs:
+      # Lets Deploy bundle report publish the report even when the BundleWatch step after the upload fails.
+      report_uploaded: ${{ steps.upload_report.outcome == 'success' }}
+    steps:
+      - name: Checkout Recharts Repository
+        uses: actions/checkout@v7
+        with:
+          # On a pull request this checks out the PR merged into the base branch.
+          # The merge commit's first parent is the base branch, which the bundle report compares with.
+          fetch-depth: 2
+
+      - name: Use Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: 'package-lock.json'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Download build artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: build-output
+
+      - name: Measure bundle sizes
         env:
-          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-        run: node ./scripts/upload-bundle-analysis.js
+          IS_PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
+          # Pull requests from forks cannot deploy, so their summary must not link to a report.
+          CAN_DEPLOY: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+          REPORT_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'canary' }}/bundle-size/
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.base_ref }}
+          REF_NAME: ${{ github.ref_name }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+        run: |
+          REPORT_ARGS=(--skip-build)
+          if [ "$CAN_DEPLOY" = "true" ]; then
+            REPORT_ARGS+=(--report-url "$REPORT_URL")
+          fi
+          if [ "$IS_PULL_REQUEST" = "true" ]; then
+            REPORT_ARGS+=(--base HEAD^1 --base-label "$BASE_REF" --head-label "PR #$PR_NUMBER" --head-sha "$PR_HEAD_SHA" --source-url "$PR_URL")
+          else
+            # Nothing to compare main with: it would be compared with itself.
+            REPORT_ARGS+=(--no-base --head-label "$REF_NAME" --source-url "$COMMIT_URL")
+          fi
+          node scripts/bundle-report.ts "${REPORT_ARGS[@]}"
+          cat bundle-report/data/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build bundle report
+        run: npm run bundle-report:build
+
+      - name: Upload bundle report artifact
+        id: upload_report
+        uses: actions/upload-artifact@v7
+        with:
+          name: bundle-report
+          path: bundle-report/dist
+          retention-days: 14
 
       - name: BundleWatch
         env:
@@ -421,6 +483,90 @@ jobs:
           CI_REPO_OWNER: ${{ github.repository_owner }}
           CI_REPO_NAME: ${{ github.event.repository.name }}
         run: npm run bundlewatch
+
+  deploy_bundle_report:
+    name: Deploy bundle report
+    needs: [bundle_size]
+    # Publish whenever the report was uploaded, even if BundleWatch failed after it: that is when the report matters most.
+    # Pull requests from forks get no write token. bundle-report-fork-comment.yml comments on those instead.
+    if: >-
+      !cancelled() && needs.bundle_size.outputs.report_uploaded == 'true' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout gh-pages branch
+        uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+          path: gh-pages
+
+      - name: Download bundle report artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: bundle-report
+          path: bundle-report
+
+      - name: Deploy
+        working-directory: gh-pages
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            TARGET_DIR="pr-${{ github.event.pull_request.number }}"
+          else
+            TARGET_DIR="canary"
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Other jobs and runs push to gh-pages too. Each attempt starts again from the latest gh-pages and copies the
+          # report onto it, so a conflict (say, with a cleanup that deleted this folder) cannot leave a rebase behind.
+          for attempt in 1 2 3 4 5; do
+            git fetch --depth=1 origin gh-pages
+            git reset --hard FETCH_HEAD
+            # Replace only the bundle report: the other folders of $TARGET_DIR come from Deploy to Staging.
+            # This job does not apply Deploy to Staging's cap on PR folders. If staging does not deploy (say, the website
+            # build failed), this can add a folder past the cap. It holds only the report, about 1 MB, and the next
+            # staging deploy applies the cap again.
+            rm -rf "$TARGET_DIR/bundle-size"
+            mkdir -p "$TARGET_DIR"
+            cp -r ../bundle-report "$TARGET_DIR/bundle-size"
+            # A deployment too: Deploy to Staging's cleanup reads this to keep the most recently deployed folders.
+            date -u +%s > "$TARGET_DIR/.deployed-at"
+            # Keep Jekyll off, see Deploy to Staging.
+            touch .nojekyll
+            git add -A
+            git commit --allow-empty --no-verify -m "Deploy bundle report to $TARGET_DIR"
+            if git push --no-verify origin HEAD:gh-pages; then
+              echo "Bundle report deployed to URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/$TARGET_DIR/bundle-size/"
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          echo "Could not push to gh-pages." >&2
+          exit 1
+
+      - name: Comment on PR
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PR_NUMBER=${{ github.event.pull_request.number }}
+          # scripts/bundle-report.ts puts this marker in the summary, so later pushes update the comment.
+          MARKER="<!-- recharts-bundle-size-report -->"
+          BODY_FILE=bundle-report/summary.md
+
+          COMMENT_IDS=$(gh api --paginate "repos/${{ github.repository }}/issues/$PR_NUMBER/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$MARKER\"))) | .id")
+          COMMENT_ID="${COMMENT_IDS%%$'\n'*}"
+
+          if [ -n "$COMMENT_ID" ]; then
+            gh api --method PATCH "repos/${{ github.repository }}/issues/comments/$COMMENT_ID" -F body=@"$BODY_FILE" > /dev/null
+          else
+            gh pr comment "$PR_NUMBER" --repo ${{ github.repository }} --body-file "$BODY_FILE"
+          fi
 
   integration_tests:
     name: Test ${{ matrix.test_dir }}
@@ -470,7 +616,7 @@ jobs:
     needs: [build]
     container:
       # Run directly in the Playwright image — no Docker-in-Docker needed.
-      image: mcr.microsoft.com/playwright:v1.65.1-jammy
+      image: mcr.microsoft.com/playwright:v1.65.2-jammy
     env:
       HOME: /root
     strategy:
@@ -573,7 +719,7 @@ jobs:
     # even if the if condition doesn't explicitly check that job's result.
     # Since the merge_vr_reports job will fail when tests fail,
     # the deploy_staging job will be skipped. To achieve your intended behavior, you need to explicitly allow deploy_staging to run when merge_vr_reports fails.
-    if: always() && needs.website.result == 'success' && (needs.merge_vr_reports.result == 'success' || needs.merge_vr_reports.result == 'failure')
+    if: always() && needs.website.result == 'success' && (needs.merge_vr_reports.result == 'success' || needs.merge_vr_reports.result == 'failure') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -606,75 +752,19 @@ jobs:
           name: vr-gallery
           path: vr-gallery
 
-      - name: Cleanup old PR deployments
-        working-directory: gh-pages
-        run: |
-          # Directory mtimes are refreshed by checkout, so use last commit time instead.
-          if CUTOFF_TIMESTAMP="$(date -u -d '30 days ago' +%s 2>/dev/null)"; then
-            # GNU date available.
-            true
-          elif CUTOFF_TIMESTAMP="$(date -u -v-30d +%s 2>/dev/null)"; then
-            # BSD date available.
-            true
-          else
-            echo "Unable to compute 30-day cutoff timestamp" >&2
-            exit 1
-          fi
-          # If no deployment directories match, expand to an empty list instead of literal "pr-*".
-          shopt -s nullglob
-
-          CHECKED_DEPLOYMENTS=0
-          DELETED_DEPLOYMENTS=0
-          echo "Starting cleanup for PR deployments older than 30 days (cutoff epoch: $CUTOFF_TIMESTAMP)."
-
-          for dir in pr-*; do
-            # Guard in case a non-directory path matches the pattern.
-            if [ ! -d "$dir" ]; then
-              continue
-            fi
-            CHECKED_DEPLOYMENTS=$((CHECKED_DEPLOYMENTS + 1))
-
-            if ! LAST_DEPLOYMENT_TIMESTAMP="$(git log -1 --format=%ct -- "$dir" 2>/dev/null)"; then
-              echo "Skipping $dir: unable to read commit history" >&2
-              continue
-            fi
-            if [ -z "$LAST_DEPLOYMENT_TIMESTAMP" ]; then
-              # No commit touching this directory was found in history.
-              # We treat this conservatively: skip deletion rather than removing a
-              # directory whose age we cannot confirm, to avoid accidentally deleting
-              # a deployment that was just created or whose history is otherwise
-              # unavailable.
-              echo "Skipping $dir: no commit history found" >&2
-              continue
-            fi
-
-            if [ "$LAST_DEPLOYMENT_TIMESTAMP" -lt "$CUTOFF_TIMESTAMP" ]; then
-              echo "Deleting stale deployment: $dir (last deployment epoch: $LAST_DEPLOYMENT_TIMESTAMP)"
-              rm -rf "$dir"
-              DELETED_DEPLOYMENTS=$((DELETED_DEPLOYMENTS + 1))
-            else
-              echo "Keeping deployment: $dir (last deployment epoch: $LAST_DEPLOYMENT_TIMESTAMP)"
-            fi
-          done
-
-          echo "Cleanup summary: checked=$CHECKED_DEPLOYMENTS deleted=$DELETED_DEPLOYMENTS"
-
-          # Configure git
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-
-          if git diff --cached --quiet; then
-            echo "No stale deployment directories were deleted; no cleanup commit created."
-          else
-            git commit --no-verify -m "Cleanup old PR deployments"
-            echo "Created cleanup commit with deleted stale deployment directories."
-          fi
-
-      - name: Deploy
+      - name: Clean up old PR deployments and deploy
         id: deploy
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         working-directory: gh-pages
+        env:
+          # GitHub Pages refuses to publish a site whose archive is over 1 GB: the Pages build tars and compresses the
+          # gh-pages tree, and checks that size. A PR deployment is about 45 MB of files, which compress to under 10 MB.
+          # Measured in December 2026: 123 PR deployments made a 1.08 GB archive and failed to publish; 60 plus canary
+          # made 541 MB and published. Without the cap, 30 days of PRs grew the site past the limit.
+          MAX_PR_DEPLOYMENTS: 60
+          MAX_AGE_DAYS: 30
+          # The deployment this run is about to replace. It is kept, and counts towards the cap.
+          CURRENT_DEPLOYMENT: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || '' }}
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             TARGET_DIR="pr-${{ github.event.pull_request.number }}"
@@ -682,32 +772,134 @@ jobs:
             TARGET_DIR="canary"
           fi
 
-          # Remove existing directory if it exists
-          rm -rf $TARGET_DIR
-          mkdir -p $TARGET_DIR
+          # Deletes stale deployments, and the least recently deployed ones over the cap, from the working tree.
+          cleanup_deployments() {
+            # Directory mtimes are refreshed by checkout, so use last commit time instead.
+            if CUTOFF_TIMESTAMP="$(date -u -d "$MAX_AGE_DAYS days ago" +%s 2>/dev/null)"; then
+              # GNU date available.
+              true
+            elif CUTOFF_TIMESTAMP="$(date -u -v-"$MAX_AGE_DAYS"d +%s 2>/dev/null)"; then
+              # BSD date available.
+              true
+            else
+              echo "Unable to compute $MAX_AGE_DAYS-day cutoff timestamp" >&2
+              exit 1
+            fi
+            NOW_TIMESTAMP="$(date -u +%s)"
+            # If no deployment directories match, expand to an empty list instead of literal "pr-*".
+            shopt -s nullglob
 
-          # Move artifacts to target directory
-          mv ../website-build $TARGET_DIR/www
-          mv ../vr-report $TARGET_DIR/vr-tests
-          mv ../vr-gallery $TARGET_DIR/vr-gallery
+            CHECKED_DEPLOYMENTS=0
+            DELETED_DEPLOYMENTS=0
+            # "<last deployment epoch> <directory>" of each deployment that is young enough, to apply the cap to.
+            RECENT_DEPLOYMENTS=""
+            echo "Starting cleanup for PR deployments older than $MAX_AGE_DAYS days (cutoff epoch: $CUTOFF_TIMESTAMP), keeping at most $MAX_PR_DEPLOYMENTS."
 
-          # GitHub Pages runs Jekyll by default, which silently drops any file or
-          # directory whose name starts with an underscore (e.g. Vite's
-          # "_data-<hash>.js" chunks), causing 404s for otherwise-valid assets.
-          # Ensure this marker file is always present so Jekyll processing stays
-          # disabled, even if gh-pages is ever recreated from scratch.
-          touch .nojekyll
+            for dir in pr-*; do
+              # Guard in case a non-directory path matches the pattern.
+              if [ ! -d "$dir" ]; then
+                continue
+              fi
+              CHECKED_DEPLOYMENTS=$((CHECKED_DEPLOYMENTS + 1))
 
-          # Add and commit
-          git add .
-          git commit  --allow-empty --no-verify -m "Deploy to $TARGET_DIR"
-          # Just in case there were other PRs running at the same time, pull first
-          git pull --rebase
-          git push --no-verify
+              if [ "$dir" = "$CURRENT_DEPLOYMENT" ]; then
+                echo "Keeping deployment: $dir (deploying now)"
+                continue
+              fi
 
-          echo "Website deployed to URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/$TARGET_DIR/www/"
-          echo "VR report deployed to URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/$TARGET_DIR/vr-tests/"
-          echo "VR gallery deployed to URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/$TARGET_DIR/vr-gallery/preview.html"
+              # The Deploy step records when it deployed. Older deployments have no record, so fall back to the last
+              # commit that changed the directory; a redeploy of identical files makes no change, so it is not enough alone.
+              if LAST_DEPLOYMENT_TIMESTAMP="$(cat "$dir/.deployed-at" 2>/dev/null)" && [[ "$LAST_DEPLOYMENT_TIMESTAMP" =~ ^[0-9]+$ ]]; then
+                true
+              elif ! LAST_DEPLOYMENT_TIMESTAMP="$(git log -1 --format=%ct -- "$dir" 2>/dev/null)"; then
+                echo "Keeping $dir for now: unable to read commit history" >&2
+                LAST_DEPLOYMENT_TIMESTAMP="$NOW_TIMESTAMP"
+              elif [ -z "$LAST_DEPLOYMENT_TIMESTAMP" ]; then
+                # No commit touching this directory was found in history.
+                # We treat this conservatively: rather than removing a directory whose
+                # age we cannot confirm, we rank it as the newest deployment, so only
+                # the cap can remove it.
+                echo "Keeping $dir for now: no commit history found" >&2
+                LAST_DEPLOYMENT_TIMESTAMP="$NOW_TIMESTAMP"
+              fi
+
+              if [ "$LAST_DEPLOYMENT_TIMESTAMP" -lt "$CUTOFF_TIMESTAMP" ]; then
+                echo "Deleting stale deployment: $dir (last deployment epoch: $LAST_DEPLOYMENT_TIMESTAMP)"
+                rm -rf "$dir"
+                DELETED_DEPLOYMENTS=$((DELETED_DEPLOYMENTS + 1))
+              else
+                RECENT_DEPLOYMENTS+="$LAST_DEPLOYMENT_TIMESTAMP $dir"$'\n'
+              fi
+            done
+
+            # Keep only the most recently deployed ones, leaving a place for the deployment of this run.
+            KEEP=$MAX_PR_DEPLOYMENTS
+            if [ -n "$CURRENT_DEPLOYMENT" ]; then
+              KEEP=$((KEEP - 1))
+            fi
+            # Sort in a command substitution, not a process substitution, so that a failing sort stops the step
+            # (bash -e) instead of keeping every folder. No folders sorts to an empty string, which is fine.
+            SORTED_DEPLOYMENTS="$(printf '%s' "$RECENT_DEPLOYMENTS" | sort -rn)"
+            RANK=0
+            while read -r LAST_DEPLOYMENT_TIMESTAMP dir; do
+              [ -n "$dir" ] || continue
+              RANK=$((RANK + 1))
+              if [ "$RANK" -gt "$KEEP" ]; then
+                echo "Deleting deployment over the cap of $MAX_PR_DEPLOYMENTS: $dir (last deployment epoch: $LAST_DEPLOYMENT_TIMESTAMP)"
+                rm -rf "$dir"
+                DELETED_DEPLOYMENTS=$((DELETED_DEPLOYMENTS + 1))
+              else
+                echo "Keeping deployment: $dir (last deployment epoch: $LAST_DEPLOYMENT_TIMESTAMP)"
+              fi
+            done <<< "$SORTED_DEPLOYMENTS"
+
+            echo "Cleanup summary: checked=$CHECKED_DEPLOYMENTS deleted=$DELETED_DEPLOYMENTS"
+          }
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Other runs push to gh-pages too, and PRs do not wait for each other. Each attempt starts again from the
+          # latest gh-pages and decides the cleanup again from there: rebasing a cleanup decided on an older gh-pages
+          # could delete a folder that another run has just redeployed, or stop on that conflict.
+          for attempt in 1 2 3 4 5; do
+            if ! git fetch origin gh-pages; then
+              sleep $((attempt * 5))
+              continue
+            fi
+            git reset --hard FETCH_HEAD
+            git clean -fdq
+
+            cleanup_deployments
+
+            # Replace this job's folders. Leave the others, such as bundle-size from Deploy bundle report.
+            rm -rf "$TARGET_DIR/www" "$TARGET_DIR/vr-tests" "$TARGET_DIR/vr-gallery"
+            mkdir -p "$TARGET_DIR"
+            cp -r ../website-build "$TARGET_DIR/www"
+            cp -r ../vr-report "$TARGET_DIR/vr-tests"
+            cp -r ../vr-gallery "$TARGET_DIR/vr-gallery"
+            # Read by cleanup_deployments, which keeps the most recently deployed folders.
+            date -u +%s > "$TARGET_DIR/.deployed-at"
+
+            # GitHub Pages runs Jekyll by default, which silently drops any file or
+            # directory whose name starts with an underscore (e.g. Vite's
+            # "_data-<hash>.js" chunks), causing 404s for otherwise-valid assets.
+            # Ensure this marker file is always present so Jekyll processing stays
+            # disabled, even if gh-pages is ever recreated from scratch.
+            touch .nojekyll
+
+            git add -A
+            git commit --allow-empty --no-verify -m "Deploy to $TARGET_DIR"
+            if git push --no-verify origin HEAD:gh-pages; then
+              echo "Website deployed to URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/$TARGET_DIR/www/"
+              echo "VR report deployed to URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/$TARGET_DIR/vr-tests/"
+              echo "VR gallery deployed to URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/$TARGET_DIR/vr-gallery/preview.html"
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          echo "Could not push to gh-pages." >&2
+          exit 1
 
       - name: Comment on PR
         if: github.event_name == 'pull_request' && steps.deploy.outcome == 'success'
@@ -720,6 +912,17 @@ jobs:
           WEBSITE_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/www/"
           REPORT_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/vr-tests/"
           GALLERY_URL="https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/vr-gallery/preview.html"
+          # Deploy bundle report publishes this, and posts the size summary in a comment of its own. Link it only if the
+          # latest gh-pages has the report of this PR's current head: the report may have failed or not run, leaving none
+          # or one of an earlier push, or it may have been published since the Deploy step pushed.
+          BUNDLE_SIZE_LINE=""
+          BUNDLE_REPORT_SHA=""
+          if git -C gh-pages fetch -q --depth=1 origin gh-pages; then
+            BUNDLE_REPORT_SHA="$(git -C gh-pages show "FETCH_HEAD:pr-$PR_NUMBER/bundle-size/report.json" 2>/dev/null | jq -r '.head.sha // empty' 2>/dev/null || true)"
+          fi
+          if [ -n "$BUNDLE_REPORT_SHA" ] && [ "$BUNDLE_REPORT_SHA" = "${{ github.event.pull_request.head.sha }}" ]; then
+            BUNDLE_SIZE_LINE="- **Bundle Size:** https://$REPO_OWNER.github.io/$REPO_NAME/pr-$PR_NUMBER/bundle-size/"
+          fi
 
           # The hidden marker identifies this comment, so later pushes update it instead of adding a new one.
           MARKER="<!-- staging-deployment-details -->"
@@ -730,8 +933,9 @@ jobs:
           - **Website:** $WEBSITE_URL
           - **Test Report:** $REPORT_URL
           - **VR Gallery:** $GALLERY_URL
+          $BUNDLE_SIZE_LINE
 
-          *These deployments will remain available for 30 days.*
+          *Staging deployments remove previews that were last deployed more than 30 days ago, and remove the least recently deployed ones sooner to keep at most 60.*
           EOF
           )
 

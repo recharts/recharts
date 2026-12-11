@@ -27,7 +27,7 @@ import { selectChartDirection, selectTooltipAxisDataKey } from './selectors/axis
 import { combineActiveTooltipIndex } from './selectors/combiners/combineActiveTooltipIndex';
 import { selectTooltipEventType } from './selectors/selectTooltipEventType';
 import { selectAllUnfilteredGraphicalItems } from './selectors/graphicalItemSelectors';
-import { resetZoom, setAxisViewport, setZoom } from './zoomSlice';
+import { setAxisViewport, setZoom } from './zoomSlice';
 import {
   findNearestVisibleIndex,
   findNextVisibleIndex,
@@ -364,7 +364,7 @@ keyboardEventsMiddleware.startListening({
  * this also runs when those registrations change, and corrects a choice made from stale positions.
  */
 keyboardEventsMiddleware.startListening({
-  matcher: isAnyOf(setAxisViewport, setZoom, resetZoom, addTooltipEntrySettings, replaceTooltipEntrySettings),
+  matcher: isAnyOf(setAxisViewport, setZoom, addTooltipEntrySettings, replaceTooltipEntrySettings),
   effect: (_action, listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>) => {
     const state: RechartsRootState = listenerApi.getState();
     const accessibilityLayerIsActive = state.rootProps.accessibilityLayer !== false;

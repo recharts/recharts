@@ -191,6 +191,55 @@ describe('Tooltip in chart with multiple data arrays', () => {
     });
   });
 
+  describe('when series use separate Date objects for the same instant', () => {
+    const day = (date: number): number => Date.UTC(2025, 0, date);
+    const seriesA = [
+      { time: new Date(day(1)), value: 10 },
+      { time: new Date(day(2)), value: 20 },
+    ];
+    const seriesB = [
+      { time: new Date(day(2)), value: 40 },
+      { time: new Date(day(3)), value: 60 },
+    ];
+
+    it('should show both series at the same date on a time axis', () => {
+      const { container } = render(
+        <ComposedChart width={400} height={200}>
+          <XAxis dataKey="time" type="number" scale="time" domain={[day(1), day(3)]} />
+          <Tooltip />
+          <Line dataKey="value" name="A" data={seriesA} isAnimationActive={false} />
+          <Line dataKey="value" name="B" data={seriesB} isAnimationActive={false} />
+        </ComposedChart>,
+      );
+
+      showTooltipOnCoordinate(container, composedChartMouseHoverTooltipSelector, { clientX: 5, clientY: 50 });
+      expectTooltipPayload(container, String(new Date(day(1))), ['A : 10']);
+      expect(container.querySelectorAll('.recharts-active-dot')).toHaveLength(1);
+
+      showTooltipOnCoordinate(container, composedChartMouseHoverTooltipSelector, { clientX: 200, clientY: 50 });
+      expectTooltipPayload(container, String(new Date(day(2))), ['A : 20', 'B : 40']);
+      expect(container.querySelectorAll('.recharts-active-dot')).toHaveLength(2);
+    });
+
+    it('should draw both points at the same date on a category axis', () => {
+      const seriesBDot = { className: 'series-b-point' };
+      const { container } = render(
+        <ComposedChart width={400} height={200}>
+          <XAxis dataKey="time" allowDuplicatedCategory={false} />
+          <Tooltip />
+          <Line dataKey="value" name="A" data={seriesA} isAnimationActive={false} />
+          <Line dot={seriesBDot} dataKey="value" name="B" data={seriesB} isAnimationActive={false} />
+        </ComposedChart>,
+      );
+
+      expect.soft(container.querySelectorAll('.series-b-point[cx="200"]')).toHaveLength(1);
+
+      showTooltipOnCoordinate(container, composedChartMouseHoverTooltipSelector, { clientX: 200, clientY: 50 });
+      expectTooltipPayload(container, String(new Date(day(2))), ['A : 20', 'B : 40']);
+      expect(container.querySelectorAll('.recharts-active-dot')).toHaveLength(2);
+    });
+  });
+
   describe('when a series has no point at the hovered label', () => {
     // https://github.com/recharts/recharts/issues/7903
     it('should leave the series out of the tooltip and draw no active dot for it on a number axis', () => {

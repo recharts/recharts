@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { MutableRefObject, ReactElement, ReactNode, useMemo, useRef } from 'react';
-import omit from 'es-toolkit/compat/omit';
+import { omit } from 'es-toolkit';
 
 import { selectActiveTooltipIndex } from '../state/selectors/tooltipSelectors';
 import { useAppSelector } from '../state/hooks';
@@ -77,16 +77,37 @@ import {
 } from '../theme/labelTheme';
 
 /**
+ * The `payload` of a funnel trapezoid. It is not the data point itself, but a copy prepared for rendering:
+ * - the fields of the data point, with the presentation props and theme colors of the trapezoid;
+ * - `fill` is a color: a fill object in the data point is replaced by its color, or removed if it has none;
+ * - `payload` is the original data point.
+ *
+ * When the data point type is `any`, so is this.
+ *
+ * @inline
+ */
+export type FunnelTrapezoidPayload<DataPointType> = 0 extends 1 & DataPointType
+  ? DataPointType
+  : Omit<DataPointType, 'fill' | 'payload'> & {
+      fill?: string;
+      payload: DataPointType;
+    };
+
+/**
+ * @since 3.4
  * @public
  */
-export type FunnelTrapezoidItem = Omit<TrapezoidProps, 'fill'> &
+export type FunnelTrapezoidItem<DataPointType = any> = Omit<TrapezoidProps, 'fill'> &
   TrapezoidViewBox & {
     /**
      * The color of the entry. A fill object in the props paints the entry with its definition.
      */
     fill?: string;
     value?: number | string;
-    payload?: any;
+    /**
+     * The data point that this item represents, prepared for rendering: see {@link FunnelTrapezoidPayload}.
+     */
+    payload?: FunnelTrapezoidPayload<DataPointType>;
     tooltipPosition: Coordinate;
     name: string;
     labelViewBox: TrapezoidViewBox;
@@ -168,7 +189,7 @@ export interface FunnelProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<FunnelTrapezoidItem, CartesianLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<FunnelTrapezoidItem<DataPointType>, CartesianLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -187,7 +208,7 @@ export interface FunnelProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationMatchBy?: AnimationMatchByProp<FunnelTrapezoidItem>;
+  animationMatchBy?: AnimationMatchByProp<FunnelTrapezoidItem<DataPointType>>;
   className?: string;
   /**
    * Hides the whole graphical element when true.
@@ -388,8 +409,13 @@ const SetFunnelTooltipEntrySettings = React.memo(
 function SetFunnelPayloadLegend({
   funnelSettings,
   fillObjects,
+  hide,
 }: {
   funnelSettings: ResolvedFunnelSettings;
+  /**
+   * A hidden funnel keeps its legend entries, marked as inactive.
+   */
+  hide: boolean;
   /**
    * The fill object of each trapezoid, by index.
    */
@@ -401,7 +427,8 @@ function SetFunnelPayloadLegend({
   }
   const legendPayloadWithFills = legendPayload.map((entry, index) => {
     const fill = fillObjects[index];
-    return fill == null ? entry : { ...entry, fill };
+    const withInactive = { ...entry, inactive: hide };
+    return fill == null ? withInactive : { ...withInactive, fill };
   });
   return <SetLegendPayload legendPayload={legendPayloadWithFills} />;
 }
@@ -743,7 +770,16 @@ function FunnelImpl(
     ),
   );
 
-  if (hide || !trapezoids || !trapezoids.length || !plotArea) {
+  const legend = (
+    <SetFunnelPayloadLegend funnelSettings={funnelSettings} fillObjects={trapezoidFillObjects} hide={hide} />
+  );
+
+  if (hide) {
+    // hidden graphical elements are still visible in Legend
+    return legend;
+  }
+
+  if (!trapezoids || !trapezoids.length || !plotArea) {
     return null;
   }
   const { height, width } = plotArea;
@@ -752,7 +788,7 @@ function FunnelImpl(
 
   return (
     <>
-      <SetFunnelPayloadLegend funnelSettings={funnelSettings} fillObjects={trapezoidFillObjects} />
+      {legend}
       <SetFunnelTooltipEntrySettings
         dataKey={props.dataKey}
         nameKey={props.nameKey}
@@ -909,13 +945,16 @@ export function computeFunnelTrapezoids({
         height: rowHeight,
       };
 
+      const entryWithoutWidth =
+        entry != null && typeof entry === 'object' && 'width' in entry ? omit(entry, ['width']) : entry;
+
       return {
         ...trapezoidViewBox,
         name,
         val,
         tooltipPayload,
         tooltipPosition,
-        ...(entry != null && typeof entry === 'object' ? omit(entry, ['width']) : {}),
+        ...(entryWithoutWidth != null && typeof entryWithoutWidth === 'object' ? entryWithoutWidth : {}),
         payload: entry,
         parentViewBox,
         labelViewBox: trapezoidViewBox,

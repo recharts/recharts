@@ -9,8 +9,8 @@ import {
 } from '../../../src/util/zoom/viewportWindow';
 
 const zoom: ZoomState = {
-  x: { startRatio: 0.25, endRatio: 0.5 },
-  y: { startRatio: 0.1, endRatio: 0.6 },
+  x: { start: 0.25, end: 0.5 },
+  y: { start: 0.1, end: 0.6 },
 };
 
 describe('viewportWindow', () => {
@@ -25,15 +25,15 @@ describe('viewportWindow', () => {
 
   it('supports flipped axes when mapping pixels back to ratios', () => {
     expect(pixelWindowToAxisViewport(20, 60, 0, 100, true)).toEqual({
-      startRatio: 0.4,
-      endRatio: 0.8,
+      start: 0.4,
+      end: 0.8,
     });
   });
 
   it('pans by screen pixels while preserving viewport width', () => {
     const result = panZoomStateByPixels(zoom, { x: 0, y: 0, width: 200, height: 100 }, { x: false, y: false }, 20, 10);
-    expect(result.x).toEqual({ startRatio: 0.35, endRatio: 0.6 });
-    expect(result.y).toEqual({ startRatio: 0.2, endRatio: 0.7 });
+    expect(result.x).toEqual({ start: 0.35, end: 0.6 });
+    expect(result.y).toEqual({ start: 0.2, end: 0.7 });
   });
 
   it('resizes one edge of the viewport rectangle', () => {
@@ -45,7 +45,7 @@ describe('viewportWindow', () => {
       150,
       0,
     );
-    expect(result.x).toEqual({ startRatio: 0.25, endRatio: 0.75 });
+    expect(result.x).toEqual({ start: 0.25, end: 0.75 });
     expect(result.y).toEqual(zoom.y);
   });
 

@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { FunctionComponent, ReactElement, ReactNode, SVGProps, useEffect, useMemo } from 'react';
-import maxBy from 'es-toolkit/compat/maxBy';
-import minBy from 'es-toolkit/compat/minBy';
+import { maxBy, minBy } from 'es-toolkit';
 
 import { Text } from '../component/Text';
 import { PolarLabelContextProvider, PolarLabelFromLabelProp } from '../component/Label';
@@ -40,8 +39,10 @@ import { clsx } from '../util/clsx';
 import { getClassNameFromUnknown } from '../util/getClassNameFromUnknown';
 import { Styles1D } from '../theme/RechartsTheme';
 import { useBackwardsCompatibleTheme } from '../theme/useBackwardsCompatibleTheme';
+import { useIsPanorama } from '../context/PanoramaContext';
 
 /**
+ * @since 3.11
  * @public
  */
 export type TickOrientation = 'left' | 'right' | 'middle';
@@ -446,10 +447,14 @@ export const PolarRadiusAxisWrapper: FunctionComponent<PropsWithDefaults> = (def
 export function PolarRadiusAxis<DataPointType = any, DataValueType = any>(
   outsideProps: Props<DataPointType, DataValueType>,
 ) {
+  const isPanorama = useIsPanorama();
   const props: PropsWithDefaults<DataPointType, DataValueType> = resolveDefaultProps(
     outsideProps,
     defaultPolarRadiusAxisProps,
   );
+  if (isPanorama) {
+    return null;
+  }
   return (
     <>
       <SetRadiusAxisSettings
@@ -470,7 +475,8 @@ export function PolarRadiusAxis<DataPointType = any, DataValueType = any>(
         tickCount={props.tickCount}
         tick={props.tick}
       />
-      <PolarRadiusAxisWrapper {...props} />
+      {/* A hidden axis still sets up the scale of the chart, it only renders nothing */}
+      {props.hide ? null : <PolarRadiusAxisWrapper {...props} />}
     </>
   );
 }

@@ -5,7 +5,7 @@ import * as React from 'react';
 import { SVGProps, useState, useRef, useCallback, forwardRef, useImperativeHandle, useEffect } from 'react';
 
 import get from 'es-toolkit/compat/get';
-import isEqual from 'es-toolkit/compat/isEqual';
+import { isEqual } from 'es-toolkit';
 import { Layer } from '../container/Layer';
 import { Text, Props as TextProps, TextAnchor, TextVerticalAnchor, isValidTextAnchor } from '../component/Text';
 import { CartesianLabelContextProvider, ImplicitLabelType, CartesianLabelFromLabelProp } from '../component/Label';
@@ -41,12 +41,14 @@ import { useBackwardsCompatibleTheme } from '../theme/useBackwardsCompatibleThem
 /**
  * The orientation of the axis in correspondence to the chart
  *
+ * @since 3.11
  * @public
  */
 export type Orientation = XAxisOrientation | YAxisOrientation;
 /**
  * A unit to be appended to a value
  *
+ * @since 3.11
  * @public
  */
 export type Unit = string | number;
@@ -114,7 +116,7 @@ export const defaultCartesianAxisProps = {
   // The orientation of axis
   orientation: 'bottom',
   // The ticks
-  ticks: [] as CartesianAxisProps['ticks'],
+  ticks: [],
 
   tickLine: true,
   axisLine: true,

@@ -33,6 +33,7 @@ import { useTooltipEventType } from '../state/selectors/selectTooltipEventType';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
 
 /**
+ * @since 3.11
  * @public
  */
 export type ContentType<TValue extends ValueType = ValueType, TName extends NameType = NameType> =
@@ -43,6 +44,7 @@ function defaultUniqBy(entry: Payload<ValueType, NameType>) {
 }
 
 /**
+ * @since 3.0
  * @public
  */
 export type TooltipContentProps<TValue extends ValueType = ValueType, TName extends NameType = NameType> = TooltipProps<
@@ -392,9 +394,14 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
     finalPayload = emptyPayload;
   }
 
-  if (filterNull && finalPayload.length) {
+  if (!props.includeHidden) {
+    finalPayload = finalPayload.filter(entry => entry.hide !== true);
+  }
+
+  if (finalPayload.length) {
+    // `payloadUniqBy` applies whether or not the null values are filtered away
     finalPayload = getUniqPayload(
-      finalPayload.filter(entry => entry.value != null && (entry.hide !== true || props.includeHidden)),
+      filterNull ? finalPayload.filter(entry => entry.value != null) : finalPayload,
       payloadUniqBy,
       defaultUniqBy,
     );

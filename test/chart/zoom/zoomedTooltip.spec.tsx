@@ -6,6 +6,7 @@ import { useAppDispatch } from '../../../src/state/hooks';
 import { setAxisViewport } from '../../../src/state/zoomSlice';
 import { AxisViewport } from '../../../src/util/zoom/viewport';
 import { assertNotNull } from '../../helper/assertNotNull';
+import { ZoomViewportProbe } from '../../helper/splitZoomProps';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
 import { expectTooltipPayload, showTooltipOnCoordinate } from '../../component/Tooltip/tooltipTestHelpers';
 
@@ -52,7 +53,7 @@ describe('defaultIndex tooltip while zoomed', () => {
     expectTooltipPayload(container, 'B', ['value : 20']);
     const before = cursorPath(container);
 
-    zoom({ startRatio: 0, endRatio: 0.5 });
+    zoom({ start: 0, end: 0.5 });
     expectTooltipPayload(container, 'B', ['value : 20']);
     expect(cursorPath(container)).not.toEqual(before);
   });
@@ -60,13 +61,13 @@ describe('defaultIndex tooltip while zoomed', () => {
   it('hides while its point is out of view, and shows again when it is back', () => {
     const { container, zoom } = renderChart();
 
-    zoom({ startRatio: 0.5, endRatio: 1 });
+    zoom({ start: 0.5, end: 1 });
     expect(cursorPath(container)).toBeUndefined();
     const wrapper = container.querySelector<HTMLElement>('.recharts-tooltip-wrapper');
     assertNotNull(wrapper);
     expect(wrapper.style.visibility).toBe('hidden');
 
-    zoom({ startRatio: 0, endRatio: 1 });
+    zoom({ start: 0, end: 1 });
     expectTooltipPayload(container, 'B', ['value : 20']);
   });
 });
@@ -78,38 +79,36 @@ describe('synced tooltip while the receiving chart is zoomed', () => {
   });
 
   function renderCharts(content?: TooltipProps['content'], receiverMargin?: Margin) {
-    let zoom: Zoom = () => {};
-    const { container } = render(
+    const charts = (withSource: boolean) => (
       <>
-        <div id="source">
-          <LineChart width={320} height={240} data={data} syncId="zoomed">
-            <XAxis dataKey="name" />
-            <YAxis />
-            <Tooltip content={content} />
-            <Line dataKey="value" isAnimationActive={false} />
-          </LineChart>
-        </div>
+        {withSource && (
+          <div id="source">
+            <LineChart width={320} height={240} data={data} syncId="zoomed">
+              <XAxis dataKey="name" />
+              <YAxis />
+              <Tooltip content={content} />
+              <Line dataKey="value" isAnimationActive={false} />
+            </LineChart>
+          </div>
+        )}
         <div id="receiver">
           <LineChart width={320} height={240} data={data} syncId="zoomed" margin={receiverMargin}>
             <XAxis dataKey="name" />
             <YAxis />
             <Tooltip content={content} />
             <Line dataKey="value" isAnimationActive={false} />
-            <ZoomControl
-              onZoom={z => {
-                zoom = z;
-              }}
-            />
+            <ZoomViewportProbe initialViewport={{ x: { start: 1 / 3, end: 1 } }} />
           </LineChart>
         </div>
-      </>,
+      </>
     );
+    // The source mounts after the receiver zoomed in, so it keeps its full view until the next zoom change.
+    const { container, rerender } = render(charts(false));
+    rerender(charts(true));
     const source = container.querySelector('#source');
     const receiver = container.querySelector('#receiver');
     assertNotNull(source);
     assertNotNull(receiver);
-    // the receiver shows B to D, from 1/3 to 1 of its x axis
-    zoom({ startRatio: 1 / 3, endRatio: 1 });
     return { source, receiver };
   }
 
