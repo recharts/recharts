@@ -345,12 +345,31 @@ export const combineGraphicalItemsSettings = <T extends GraphicalItemSettings>(
     return !item.hide;
   });
 
+/**
+ * Graphical items inside a Brush panorama only affect the panorama, and the main chart items only affect the main chart.
+ */
+const selectCartesianItemsInSameChart = createSelector(
+  [
+    selectUnfilteredCartesianItems,
+    (_state: RechartsRootState, _axisType: AllAxisTypes, _axisId: AxisId, isPanorama?: boolean): boolean =>
+      isPanorama === true,
+  ],
+  (items, isPanorama): ReadonlyArray<CartesianGraphicalItemSettings> =>
+    items.filter(item => item.isPanorama === isPanorama),
+  {
+    memoizeOptions: {
+      resultEqualityCheck: emptyArraysAreEqualCheck,
+    },
+  },
+);
+
 export const selectCartesianItemsSettings: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
+  isPanorama?: boolean,
 ) => ReadonlyArray<CartesianGraphicalItemSettings> = createSelector(
-  [selectUnfilteredCartesianItems, selectBaseAxis, selectAxisPredicate],
+  [selectCartesianItemsInSameChart, selectBaseAxis, selectAxisPredicate],
   combineGraphicalItemsSettings,
   {
     memoizeOptions: {

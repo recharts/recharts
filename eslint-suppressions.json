@@ -70,7 +70,7 @@
       "count": 1
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 10
+      "count": 9
     },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 1
@@ -81,7 +81,7 @@
       "count": 2
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 7
+      "count": 5
     },
     "react-perf/jsx-no-new-function-as-prop": {
       "count": 5
@@ -1228,11 +1228,6 @@
   },
   "www/src/components/GuideView/ChartSizing/ResponsiveChart.tsx": {
     "react-perf/jsx-no-new-object-as-prop": {
-      "count": 1
-    }
-  },
-  "www/src/components/GuideView/ChartSizing/ResponsiveContainerResponsiveChart.tsx": {
-    "react-perf/jsx-no-new-array-as-prop": {
       "count": 1
     }
   },

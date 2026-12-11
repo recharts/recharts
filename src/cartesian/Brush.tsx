@@ -19,7 +19,7 @@ import { getValueByDataKey } from '../util/ChartUtils';
 import { isNumber, isNotNil } from '../util/DataUtils';
 import { clsx } from '../util/clsx';
 import { generatePrefixStyle } from '../util/CssPrefixUtils';
-import { DataConsumer, DataKey, Padding } from '../util/types';
+import { DataConsumer, Padding } from '../util/types';
 import { useChartData, useDataIndex } from '../context/chartDataContext';
 import { BrushStartEndIndex, BrushUpdateDispatchContext, OnBrushUpdate } from '../context/brushUpdateContext';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
@@ -54,10 +54,7 @@ type BrushStyleProps = Pick<ColorStyles2D, 'fill' | 'stroke'>;
  *
  * @internal
  */
-export interface BrushProps<DataPointType = any, DataValueType = any> extends DataConsumer<
-  DataPointType,
-  DataValueType
-> {
+export interface BrushProps<DataPointType, DataValueType> extends DataConsumer<DataPointType, DataValueType> {
   /**
    * The fill of the brush background: a color, or a {@link RechartsFill} object with an SVG definition,
    * such as a pattern or a gradient. The travellers use the plain color.
@@ -149,6 +146,13 @@ export interface BrushProps<DataPointType = any, DataValueType = any> extends Da
    * such as `{showPreview && <AreaChart />}` or `{null}` are allowed
    * alongside it.
    *
+   * The preview uses the main chart's data and layout,
+   * and its size comes from the Brush `height` and `padding`.
+   * The preview chart's own `data`, `width`, `height`, `margin` and `layout` props are ignored.
+   * Use the preview chart to choose what to draw, for example a `Line` or an `Area`.
+   * A graphical item inside the preview can still have its own `data` prop, like it can in the main chart.
+   * Nothing inside the preview changes the main chart: the preview items only affect the preview's own axes.
+   *
    * @example <Brush>{showPreview && <AreaChart />}</Brush>
    */
   children?: ReactNode;
@@ -181,12 +185,16 @@ export interface BrushProps<DataPointType = any, DataValueType = any> extends Da
 /**
  * @public
  */
-export type Props = Omit<SVGProps<SVGElement>, 'onChange' | 'onDragEnd' | 'ref' | 'fill'> & BrushProps;
+export type Props<DataPointType = any, DataValueType = any> = Omit<
+  SVGProps<SVGElement>,
+  'onChange' | 'onDragEnd' | 'ref' | 'fill'
+> &
+  BrushProps<DataPointType, DataValueType>;
 
 /**
  * Props after the fill is resolved: `fill` is a color or a `url(#…)`.
  */
-type StringFillBrushProps = Omit<BrushProps, 'fill'> & { fill?: string };
+type StringFillBrushProps = Omit<Props, 'fill'> & { fill?: string };
 
 type InternalProps = Omit<SVGProps<SVGElement>, 'onChange' | 'onDragEnd' | 'ref' | 'fill'> &
   RequiresDefaultProps<StringFillBrushProps, typeof defaultBrushProps>;
@@ -248,11 +256,7 @@ function getNameFromUnknown(value: unknown): string | undefined {
   return undefined;
 }
 
-function getAriaLabelText(
-  data: ReadonlyArray<unknown>,
-  index: number,
-  dataKey: DataKey<any, string | number> | undefined,
-): string | undefined {
+function getAriaLabelText(data: ReadonlyArray<unknown>, index: number, dataKey: Props['dataKey']): string | undefined {
   const name = getNameFromUnknown(data[index]);
   if (name != null) {
     return name;
@@ -268,7 +272,7 @@ function getAriaLabel(
   data: ReadonlyArray<unknown>,
   startIndex: number,
   endIndex: number,
-  dataKey: DataKey<any, string | number> | undefined,
+  dataKey: Props['dataKey'],
 ): string | undefined {
   const start = getAriaLabelText(data, startIndex, dataKey);
   const end = getAriaLabelText(data, endIndex, dataKey);
@@ -379,7 +383,7 @@ function TravellerLayer({
 type TextOfTickProps = {
   index: number;
   data: ChartData;
-  dataKey: DataKey<any, string | number> | undefined;
+  dataKey: Props['dataKey'];
   tickFormatter: BrushTickFormatter | undefined;
 };
 
@@ -476,7 +480,7 @@ function BrushText({
   travellerWidth: number;
   stroke: string | undefined;
   tickFormatter: BrushTickFormatter | undefined;
-  dataKey: DataKey<any> | undefined;
+  dataKey: Props['dataKey'];
   data: ChartData;
   startX: number;
   endX: number;
@@ -1187,7 +1191,9 @@ export const defaultBrushProps = {
  * @consumes CartesianChartContext
  * @public
  */
-export function Brush(propsWithFillObject: Props) {
+export function Brush<DataPointType = any, DataValueType = any>(
+  propsWithFillObject: Props<DataPointType, DataValueType>,
+) {
   // From here on, `fill` is the base color
   const outsideProps: Omit<Props, 'fill'> & { fill?: string } = {
     ...propsWithFillObject,
