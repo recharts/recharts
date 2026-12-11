@@ -1,0 +1,1 @@
+function*e(e){let t=2**16+1,n=e;for(n>0&&n<1&&(n=Math.round(n*1e3));n<0;)n+=t;for(;;)n=(75*n+74)%t,yield Math.round(n)}function t(e,t,n){return e.next().value%(n-t)+t}function n(n,r){let i=[],a=e(r);for(let e=0;e<n;e++)i.push({label:`Iter: ${e}`,x:t(a,100,300),y:t(a,400,800),z:t(a,1e3,2e3)});return i}export{t as n,e as r,n as t};

@@ -1,0 +1,1 @@
+import{Sn as e}from"./Text-Da9wEuC0.js";function t(e){let t=!1,n;return function(...r){return t||(t=!0,n=e.apply(this,r)),n}}function n(t){let n=e(t);if(n!=null){let{r:e,strokeWidth:t}=n,r=Number(e),i=Number(t);return(Number.isNaN(r)||r<0)&&(r=3),(Number.isNaN(i)||i<0)&&(i=2),{r,strokeWidth:i}}return{r:3,strokeWidth:2}}export{t as n,n as t};

@@ -1,0 +1,1 @@
+import{a as e,c as t,n,r,t as i,u as a}from"./entry-CRRs6loS.js";var o=a({ThemeVariants:()=>c});t();var s=i();function c(){let t=e(),i=`legacy`;return t===r?i=`dark`:t===n?i=`light`:t!==void 0&&(i=`unexpected`),(0,s.jsx)(`div`,{"data-recharts-theme":i,children:i})}export{c as ThemeVariants,o as t};
