@@ -84,7 +84,7 @@ const MainChartSurface = forwardRef<SVGSVGElement, RootSurfaceProps>((props: Roo
   );
 });
 
-const BrushPanoramaSurface = ({ children }: { children: ReactNode }) => {
+export const BrushPanoramaSurface = ({ children }: { children: ReactNode }) => {
   const brushDimensions = useAppSelector(selectBrushDimensions);
 
   if (!brushDimensions) {
@@ -95,7 +95,7 @@ const BrushPanoramaSurface = ({ children }: { children: ReactNode }) => {
 
   return (
     <Surface width={width} height={height} x={x} y={y}>
-      {children}
+      <AllZIndexPortals isPanorama>{children}</AllZIndexPortals>
     </Surface>
   );
 };
@@ -105,11 +105,8 @@ export const RootSurface = forwardRef<SVGSVGElement, RootSurfaceProps>(
     const isPanorama = useIsPanorama();
 
     if (isPanorama) {
-      return (
-        <BrushPanoramaSurface>
-          <AllZIndexPortals isPanorama>{children}</AllZIndexPortals>
-        </BrushPanoramaSurface>
-      );
+      // The Brush already provides the surface for everything in its panorama.
+      return children;
     }
     return (
       <MainChartSurface ref={ref} {...rest}>
