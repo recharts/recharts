@@ -49,7 +49,6 @@ import { ChartData } from '../state/chartDataSlice';
 import { AreaPointItem, ComputedArea, selectArea } from '../state/selectors/areaSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
 import { useCartesianChartLayout, useChartLayout } from '../context/chartLayoutContext';
-import { useChartName } from '../state/selectors/selectors';
 import { SetLegendPayload } from '../state/SetLegendPayload';
 import { useAppSelector } from '../state/hooks';
 import { AnimatedItems, AnimationInterpolateFn, useAnimationCallbacks } from '../animation/AnimatedItems';
@@ -1028,7 +1027,6 @@ function AreaImpl<DataPointType, ValueAxisType>(
     ...everythingElse
   } = props;
   const layout = useChartLayout();
-  const chartName = useChartName();
   const { needClip } = useNeedsClip(xAxisId, yAxisId);
   const isPanorama = useIsPanorama();
 
@@ -1037,11 +1035,6 @@ function AreaImpl<DataPointType, ValueAxisType>(
 
   if ((layout !== 'horizontal' && layout !== 'vertical') || plotArea == null) {
     // Can't render Area in an unsupported layout
-    return null;
-  }
-
-  if (chartName !== 'AreaChart' && chartName !== 'ComposedChart') {
-    // There is nothing stopping us from rendering Area in other charts, except for historical reasons. Do we want to allow that?
     return null;
   }
 
