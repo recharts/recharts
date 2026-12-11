@@ -575,6 +575,8 @@ interface State {
   prevWidth?: number;
   prevX?: number;
   prevTravellerWidth?: number;
+  prevStartIndex?: number;
+  prevEndIndex?: number;
 
   /**
    * Used to prevent re-setting of traveller position unless controlled via props.
@@ -679,6 +681,8 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
         prevTravellerWidth: travellerWidth,
         prevX: x,
         prevWidth: width,
+        prevStartIndex: startIndex,
+        prevEndIndex: endIndex,
         prevStartIndexControlledFromProps: startIndexControlledFromProps,
         prevEndIndexControlledFromProps: endIndexControlledFromProps,
         ...createScale({ data, width, x, travellerWidth, startIndex, endIndex }),
@@ -701,6 +705,8 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
         prevTravellerWidth: travellerWidth,
         prevX: x,
         prevWidth: width,
+        prevStartIndex: startIndex,
+        prevEndIndex: endIndex,
         startX: prevScale(nextProps.startIndex),
         endX: prevScale(nextProps.endIndex),
         scaleValues,
@@ -708,40 +714,51 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
     }
 
     if (
-      prevState.scale &&
-      !prevState.isSlideMoving &&
-      !prevState.isTravellerMoving &&
-      !prevState.isTravellerFocused &&
-      !prevState.isTextActive
+      !prevScale ||
+      prevState.isSlideMoving ||
+      prevState.isTravellerMoving ||
+      prevState.isTravellerFocused ||
+      prevState.isTextActive
     ) {
-      /*
-       * If the startIndex or endIndex are controlled from the outside,
-       * we need to keep the startX and end up to date.
-       * Also we do not want to do that while user is interacting in the brush,
-       * because this will trigger re-render and interrupt the drag&drop.
-       */
-      if (
-        startIndexControlledFromProps != null &&
-        prevState.prevStartIndexControlledFromProps !== startIndexControlledFromProps
-      ) {
-        return {
-          startX: prevState.scale(startIndexControlledFromProps),
-          prevStartIndexControlledFromProps: startIndexControlledFromProps,
-        };
-      }
+      // Leave index changes pending until the user finishes interacting with the handles.
+      return null;
+    }
 
-      if (
-        endIndexControlledFromProps != null &&
-        prevState.prevEndIndexControlledFromProps !== endIndexControlledFromProps
-      ) {
-        return {
-          endX: prevState.scale(endIndexControlledFromProps),
-          prevEndIndexControlledFromProps: endIndexControlledFromProps,
-        };
+    const indicesChanged = startIndex !== prevState.prevStartIndex || endIndex !== prevState.prevEndIndex;
+    const update: Partial<State> = indicesChanged ? { prevStartIndex: startIndex, prevEndIndex: endIndex } : {};
+
+    if (indicesChanged && prevState.scaleValues) {
+      // A synced chart can update the Redux range without controlling this Brush's props.
+      const currentRange = getIndex({
+        startX: prevState.startX,
+        endX: prevState.endX,
+        data,
+        gap: nextProps.gap,
+        scaleValues: prevState.scaleValues,
+      });
+      if (startIndex !== currentRange.startIndex || endIndex !== currentRange.endIndex) {
+        update.startX = prevScale(startIndex);
+        update.endX = prevScale(endIndex);
       }
     }
 
-    return null;
+    if (
+      startIndexControlledFromProps != null &&
+      prevState.prevStartIndexControlledFromProps !== startIndexControlledFromProps
+    ) {
+      update.startX = prevScale(startIndexControlledFromProps);
+      update.prevStartIndexControlledFromProps = startIndexControlledFromProps;
+    }
+
+    if (
+      endIndexControlledFromProps != null &&
+      prevState.prevEndIndexControlledFromProps !== endIndexControlledFromProps
+    ) {
+      update.endX = prevScale(endIndexControlledFromProps);
+      update.prevEndIndexControlledFromProps = endIndexControlledFromProps;
+    }
+
+    return Object.keys(update).length > 0 ? update : null;
   }
 
   componentWillUnmount() {
