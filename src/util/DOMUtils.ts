@@ -19,6 +19,7 @@ let currentConfig = { ...defaultConfig };
 
 let stringCache = new LRUCache<string, Size>(currentConfig.cacheSize);
 const SPAN_STYLE = {
+  fontSize: '',
   position: 'absolute',
   top: '-20000px',
   left: 0,
