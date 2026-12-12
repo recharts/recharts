@@ -7,6 +7,8 @@ import {
   WheelGestureConfig,
 } from '../../../src/chart/zoom/wheelGesture';
 import { Brush, Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
+import { ChartElementContext, createChartElementHost } from '../../../src/context/chartElementContext';
+import { TooltipPortalContext } from '../../../src/context/tooltipPortalContext';
 import { useAppDispatch, useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
 import { setAxisViewport, ZoomAxis } from '../../../src/state/zoomSlice';
@@ -376,6 +378,60 @@ describe('useZoomGesture', () => {
 
     expect(captured.readState()?.zoom.viewport.x).toEqual({ start: 0.25, end: 0.75 });
     expect(captured.readState()?.zoom.viewport.y).toEqual({ start: 0, end: 1 });
+  });
+
+  it('installs the gesture on the chart when the tooltip portal is elsewhere', () => {
+    const tooltipPortal = document.createElement('div');
+    const { container } = render(
+      <Chart captured={captured}>
+        <TooltipPortalContext.Provider value={tooltipPortal}>
+          <WheelGesture axis="x" />
+        </TooltipPortalContext.Provider>
+      </Chart>,
+    );
+    wheelOverPlot(container);
+
+    expect(captured.readState()?.zoom.viewport.x).toEqual({ start: 0.25, end: 0.75 });
+  });
+
+  it('reattaches when the chart element changes without re-rendering the gesture component', () => {
+    const host = createChartElementHost();
+    const firstElement = document.createElement('div');
+    const secondElement = document.createElement('div');
+    const attached: HTMLElement[] = [];
+    const cleanedUp: HTMLElement[] = [];
+    const installer = vi.fn((gestureApi: ZoomGestureApi) => {
+      attached.push(gestureApi.element);
+      return () => {
+        cleanedUp.push(gestureApi.element);
+      };
+    });
+    let renders = 0;
+
+    function CountingGesture(): null {
+      renders += 1;
+      useZoomGesture(installer, { maxZoom: 25 });
+      return null;
+    }
+
+    host.setElement(firstElement);
+    const { unmount } = render(
+      <ChartElementContext.Provider value={host}>
+        <CountingGesture />
+      </ChartElementContext.Provider>,
+    );
+
+    expect(renders).toBe(1);
+    expect(attached).toEqual([firstElement]);
+    expect(cleanedUp).toEqual([]);
+
+    host.setElement(secondElement);
+    expect(renders).toBe(1);
+    expect(attached).toEqual([firstElement, secondElement]);
+    expect(cleanedUp).toEqual([firstElement]);
+
+    unmount();
+    expect(cleanedUp).toEqual([firstElement, secondElement]);
   });
 
   it('uses the latest config without re-installing', () => {
