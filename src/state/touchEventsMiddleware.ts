@@ -7,11 +7,12 @@ import {
 } from '@reduxjs/toolkit';
 import * as React from 'react';
 import { AppDispatch, RechartsRootState } from './store';
-import { setActiveMouseOverItemIndex, setMouseOverAxisIndex } from './tooltipSlice';
+import { mouseLeaveItem, setActiveMouseOverItemIndex, setMouseOverAxisIndex } from './tooltipSlice';
 import { selectActivePropsFromChartPointer } from './selectors/selectActivePropsFromChartPointer';
 
 import { getRelativeCoordinate } from '../util/getRelativeCoordinate';
 import { selectTooltipEventType } from './selectors/selectTooltipEventType';
+import { selectClosestDataPoint } from './selectors/selectClosestDataPoint';
 import { DATA_ITEM_GRAPHICAL_ITEM_ID_ATTRIBUTE_NAME, DATA_ITEM_INDEX_ATTRIBUTE_NAME } from '../util/Constants';
 import { selectTooltipCoordinate } from './selectors/touchSelectors';
 import { selectAllGraphicalItemsSettings } from './selectors/tooltipSelectors';
@@ -116,7 +117,7 @@ export function createTouchEventMiddleware(): ListenerMiddlewareInstance<Rechart
           }
 
           const currentState = listenerApi.getState();
-          const tooltipEventType = selectTooltipEventType(currentState, currentState.tooltip.settings.shared);
+          const tooltipEventType = selectTooltipEventType(currentState, currentState.tooltip.settings);
           if (tooltipEventType === 'axis') {
             const latestTouchPointer = latestChartPointers?.[0];
             if (latestTouchPointer == null) {
@@ -132,6 +133,13 @@ export function createTouchEventMiddleware(): ListenerMiddlewareInstance<Rechart
                 }),
               );
             }
+          } else if (tooltipEventType === 'closest') {
+            const latestTouchPointer = latestChartPointers?.[0];
+            if (latestTouchPointer == null) {
+              return;
+            }
+            const closest = selectClosestDataPoint(currentState, latestTouchPointer);
+            listenerApi.dispatch(closest == null ? mouseLeaveItem() : setActiveMouseOverItemIndex(closest));
           } else if (tooltipEventType === 'item') {
             const touch = latestTouchEvent.touches[0];
             if (touch == null) {

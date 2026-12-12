@@ -2,7 +2,7 @@ import { createSlice, current, PayloadAction, prepareAutoBatched, Reducer } from
 import { castDraft } from './castDraft';
 import { TooltipTrigger } from '../chart/types';
 import type { NameType, Payload, ValueType } from '../component/DefaultTooltipContent';
-import { CartesianViewBoxRequired, Coordinate, DataKey, PolarCoordinate } from '../util/types';
+import { CartesianViewBoxRequired, Coordinate, DataKey, PolarCoordinate, TooltipEventType } from '../util/types';
 import { AxisId } from './cartesianAxisSlice';
 import { GraphicalItemId } from './graphicalItemsSlice';
 
@@ -88,6 +88,15 @@ export type TooltipPayloadConfiguration = {
    */
   getPosition: (tooltipIndex: NonNullable<TooltipIndex>) => Coordinate | undefined;
   /**
+   * Where the graphical item draws each of its data points, in pixels, at the position of its tooltip index.
+   * An `undefined` entry is a point that is not drawn, for example because its value is null.
+   *
+   * A Tooltip with the 'closest' event type activates the point closest to the pointer.
+   * Graphical items that do not draw individual data points leave this undefined,
+   * so they do not take part.
+   */
+  dataPointPositions?: ReadonlyArray<Coordinate | undefined>;
+  /**
    * Opportunity for the graphical item to report the color it renders the active data entry with,
    * for graphical items that read styles from the data entries and resolve them in their own way.
    *
@@ -118,6 +127,15 @@ export type SharedTooltipSettings = boolean | undefined;
 
 export type TooltipSettingsState = {
   shared: SharedTooltipSettings;
+  /**
+   * Explicit tooltip event type from the Tooltip `eventType` prop. Takes precedence over `shared`.
+   * Undefined means "decide based on `shared`".
+   */
+  eventType: TooltipEventType | undefined;
+  /**
+   * How far from a data point, in pixels, the pointer activates it with the 'closest' event type.
+   */
+  activationRadius: number;
   trigger: TooltipTrigger;
   axisId: AxisId;
   /**
@@ -287,6 +305,8 @@ export const initialState: TooltipState = {
   tooltipItemPayloads: [],
   settings: {
     shared: undefined,
+    eventType: undefined,
+    activationRadius: 24,
     trigger: 'hover',
     axisId: 0,
     active: false,

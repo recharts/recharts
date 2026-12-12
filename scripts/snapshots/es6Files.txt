@@ -215,6 +215,7 @@
   "es6/state/selectors/selectAllAxes.js",
   "es6/state/selectors/selectChartOffset.js",
   "es6/state/selectors/selectChartOffsetInternal.js",
+  "es6/state/selectors/selectClosestDataPoint.js",
   "es6/state/selectors/selectLegendArea.js",
   "es6/state/selectors/selectPlotArea.js",
   "es6/state/selectors/selectTooltipAxisId.js",

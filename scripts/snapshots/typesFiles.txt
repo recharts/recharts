@@ -215,6 +215,7 @@
   "types/state/selectors/selectAllAxes.d.ts",
   "types/state/selectors/selectChartOffset.d.ts",
   "types/state/selectors/selectChartOffsetInternal.d.ts",
+  "types/state/selectors/selectClosestDataPoint.d.ts",
   "types/state/selectors/selectLegendArea.d.ts",
   "types/state/selectors/selectPlotArea.d.ts",
   "types/state/selectors/selectTooltipAxisId.d.ts",

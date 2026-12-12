@@ -65,6 +65,7 @@ import { useChartLayout } from '../context/chartLayoutContext';
 import { BaseAxisWithScale } from '../state/selectors/axisSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
 import { selectLinePoints } from '../state/selectors/lineSelectors';
+import { selectIsClosestTooltipEventType } from '../state/selectors/selectTooltipEventType';
 import { useAppSelector } from '../state/hooks';
 import { AxisId } from '../state/cartesianAxisSlice';
 import { SetLegendPayload } from '../state/SetLegendPayload';
@@ -579,6 +580,8 @@ const SetLineTooltipEntrySettings = React.memo(
     formatter,
     tooltipType,
     id,
+    xAxisId,
+    yAxisId,
   }: Pick<
     InternalProps,
     | 'dataKey'
@@ -592,10 +595,22 @@ const SetLineTooltipEntrySettings = React.memo(
     | 'formatter'
     | 'tooltipType'
     | 'id'
+    | 'xAxisId'
+    | 'yAxisId'
   >) => {
+    const isPanorama = useIsPanorama();
+    // Only the 'closest' tooltip needs the point positions; other tooltips would re-render for nothing when they change.
+    const points = useAppSelector(state =>
+      selectIsClosestTooltipEventType(state) ? selectLinePoints(state, xAxisId, yAxisId, isPanorama, id) : undefined,
+    );
+    const dataPointPositions = useMemo(
+      () => points?.map(({ x, y }) => (x == null || y == null ? undefined : { x, y })),
+      [points],
+    );
     const tooltipEntrySettings: TooltipPayloadConfiguration = {
       dataDefinedOnItem: data,
       getPosition: noop,
+      dataPointPositions,
       settings: {
         stroke,
         strokeWidth,
@@ -955,6 +970,7 @@ class LineWithState extends Component<InternalProps> {
           points={points}
           mainColor={this.props.stroke}
           itemDataKey={this.props.dataKey}
+          graphicalItemId={this.props.id}
           clipPath={activePointsClipPath}
           themedActiveStyles={this.props.themedActiveStyles}
         />
@@ -1135,6 +1151,8 @@ function LineFn(propsWithFillObject: Props) {
             formatter={props.formatter}
             tooltipType={props.tooltipType}
             id={id}
+            xAxisId={props.xAxisId}
+            yAxisId={props.yAxisId}
           />
           <SetCartesianGraphicalItem
             type="line"

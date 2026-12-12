@@ -1551,6 +1551,8 @@ describe('Tooltip integration', () => {
           active: undefined,
           axisId: 0,
           shared: undefined,
+          eventType: undefined,
+          activationRadius: 24,
           trigger: 'hover',
           defaultIndex: '1',
         },
@@ -1755,6 +1757,14 @@ describe('Tooltip integration', () => {
               ['4', { x: 87.5, y: 41.552 }],
               ['5', { x: 92.5, y: 36.2 }],
             ]),
+            dataPointPositions: [
+              { x: 67.5, y: 50.6 },
+              { x: 72.5, y: 37.598 },
+              { x: 77.5, y: 56.611999999999995 },
+              { x: 82.5, y: 6.200000000000001 },
+              { x: 87.5, y: 41.552 },
+              { x: 92.5, y: 36.2 },
+            ],
             settings: {
               color: undefined,
               dataKey: undefined,
@@ -1969,6 +1979,14 @@ describe('Tooltip integration', () => {
             ['4', { x: 87.5, y: 41.552 }],
             ['5', { x: 92.5, y: 36.2 }],
           ]),
+          dataPointPositions: [
+            { x: 67.5, y: 50.6 },
+            { x: 72.5, y: 37.598 },
+            { x: 77.5, y: 56.611999999999995 },
+            { x: 82.5, y: 6.200000000000001 },
+            { x: 87.5, y: 41.552 },
+            { x: 92.5, y: 36.2 },
+          ],
           settings: {
             color: undefined,
             dataKey: undefined,
@@ -2006,6 +2024,14 @@ describe('Tooltip integration', () => {
             ['4', { x: 87.5, y: 41.552 }],
             ['5', { x: 92.5, y: 36.2 }],
           ]),
+          dataPointPositions: [
+            { x: 67.5, y: 50.6 },
+            { x: 72.5, y: 37.598 },
+            { x: 77.5, y: 56.611999999999995 },
+            { x: 82.5, y: 6.200000000000001 },
+            { x: 87.5, y: 41.552 },
+            { x: 92.5, y: 36.2 },
+          ],
           dataDefinedOnItem: [
             [
               {
@@ -2406,6 +2432,11 @@ describe('ScatterChart with allowDuplicateCategory=false', () => {
           ['1', { x: 280, y: 235 }],
           ['2', { x: 280, y: 81.66666666666667 }],
         ]),
+        dataPointPositions: [
+          { x: 280, y: 388.33333333333337 },
+          { x: 280, y: 235 },
+          { x: 280, y: 81.66666666666667 },
+        ],
         settings: {
           color: undefined,
           dataKey: undefined,

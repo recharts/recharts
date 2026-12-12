@@ -57,7 +57,7 @@ import { useAppSelector } from '../state/hooks';
 import { RechartsRootState } from '../state/store';
 import { BaseAxisWithScale, implicitZAxis, ZAxisWithScale } from '../state/selectors/axisSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
-import { selectActiveTooltipIndex } from '../state/selectors/tooltipSelectors';
+import { selectActiveTooltipIndex, selectIsGraphicalItemInActiveTooltip } from '../state/selectors/tooltipSelectors';
 import { SetLegendPayload } from '../state/SetLegendPayload';
 import { DATA_ITEM_GRAPHICAL_ITEM_ID_ATTRIBUTE_NAME } from '../util/Constants';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
@@ -544,6 +544,9 @@ const SetScatterTooltipEntrySettings = React.memo(
     const tooltipEntrySettings: TooltipPayloadConfiguration = {
       dataDefinedOnItem: points?.map((p: ScatterPointItem) => p.tooltipPayload),
       getPosition: index => points?.[Number(index)]?.tooltipPosition,
+      dataPointPositions: points?.map((p: ScatterPointItem) =>
+        p.cx == null || p.cy == null ? undefined : p.tooltipPosition,
+      ),
       settings: {
         stroke,
         strokeWidth,
@@ -781,8 +784,9 @@ function ScatterPoint({
   const hasActiveShape = activeShape != null && activeShape !== false;
   const selectIsActive = useMemo(() => {
     const strIndex = String(index);
-    return (state: RechartsRootState): boolean => hasActiveShape && selectActiveTooltipIndex(state) === strIndex;
-  }, [hasActiveShape, index]);
+    return (state: RechartsRootState): boolean =>
+      hasActiveShape && selectActiveTooltipIndex(state) === strIndex && selectIsGraphicalItemInActiveTooltip(state, id);
+  }, [hasActiveShape, index, id]);
   const isActive: boolean = useAppSelector(selectIsActive) ?? false;
 
   // isActive is only true when hasActiveShape is true, so activeShape is defined here

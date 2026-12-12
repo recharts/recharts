@@ -89,6 +89,13 @@ export type TooltipProps<TValue extends ValueType = ValueType, TName extends Nam
    */
   active?: boolean;
   /**
+   * With `eventType="closest"`, the furthest distance from the pointer, in pixels,
+   * at which a data point activates the tooltip.
+   * @since 3.12
+   * @defaultValue 24
+   */
+  activationRadius?: number;
+  /**
    * This option allows the tooltip to extend beyond the viewBox of the chart itself.
    * @defaultValue {"x":false,"y":false}
    */
@@ -140,6 +147,23 @@ export type TooltipProps<TValue extends ValueType = ValueType, TName extends Nam
    */
   cursor?: CursorDefinition;
   defaultIndex?: number | TooltipIndex;
+  /**
+   * Defines what the tooltip shows for the pointer position.
+   *
+   * - `axis`: all data points at the current axis coordinate.
+   * - `item`: the graphical item under the pointer.
+   * - `closest`: the data point closest to the pointer, if it is within `activationRadius`.
+   *   This makes small and overlapping points easier to hover and tap.
+   *   It works with the data points of Line, Area and Scatter, in LineChart, AreaChart, ComposedChart and ScatterChart.
+   *   Other graphical items, such as Bar, do not show a tooltip in this mode.
+   *
+   * Takes precedence over `shared`. Different chart types allow different modes,
+   * and a chart uses its default mode when this one is not allowed.
+   *
+   * @since 3.12
+   * @see {@link https://github.com/recharts/recharts/wiki/Tooltip-event-type-and-shared-prop Tooltip event type and shared prop wiki page}
+   */
+  eventType?: 'axis' | 'item' | 'closest';
   /**
    * When an item of the payload has value null or undefined, this item won't be displayed.
    * @defaultValue true
@@ -272,6 +296,7 @@ export type TooltipProps<TValue extends ValueType = ValueType, TName extends Nam
 const emptyPayload: TooltipPayload = [];
 
 export const defaultTooltipProps = {
+  activationRadius: 24,
   allowEscapeViewBox: { x: false, y: false },
   animationDuration: 400,
   animationEasing: 'ease',
@@ -310,6 +335,7 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
   const props = resolveDefaultProps(outsideProps, defaultTooltipProps);
   const {
     active: activeFromProps,
+    activationRadius,
     allowEscapeViewBox,
     animationDuration,
     animationEasing,
@@ -324,6 +350,7 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
     wrapperStyle,
     cursor,
     shared,
+    eventType,
     trigger,
     defaultIndex,
     portal: portalFromProps,
@@ -337,17 +364,19 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
     dispatch(
       setTooltipSettingsState({
         shared,
+        eventType,
+        activationRadius,
         trigger,
         axisId,
         active: activeFromProps,
         defaultIndex: defaultIndexAsString,
       }),
     );
-  }, [dispatch, shared, trigger, axisId, activeFromProps, defaultIndexAsString]);
+  }, [dispatch, shared, eventType, activationRadius, trigger, axisId, activeFromProps, defaultIndexAsString]);
 
   const viewBox = useViewBox();
   const accessibilityLayer = useAccessibilityLayer();
-  const tooltipEventType = useTooltipEventType(shared);
+  const tooltipEventType = useTooltipEventType(shared, eventType);
 
   const { activeIndex, isActive } =
     useAppSelector(state => selectIsTooltipActive(state, tooltipEventType, trigger, defaultIndexAsString)) ?? {};

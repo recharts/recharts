@@ -1259,13 +1259,16 @@ export const adaptEventsOfChild = (
  * 'item' means only the one graphical item being hovered will show in the tooltip.
  * Tooltip with 'item' will display when hovering over individual graphical items.
  *
+ * 'closest' means only the one data point closest to the pointer will show in the tooltip.
+ * Tooltip with 'closest' will display when the pointer is within `activationRadius` of a data point.
+ *
  * This is calculated internally;
  * charts have a `defaultTooltipEventType` and `validateTooltipEventTypes` options.
  *
- * Users then use <Tooltip shared={true} /> or <Tooltip shared={false} /> to control their preference,
- * and charts will then see what is allowed and what is not.
+ * Users then use <Tooltip shared={true} />, <Tooltip shared={false} /> or <Tooltip eventType="closest" />
+ * to control their preference, and charts will then see what is allowed and what is not.
  */
-export type TooltipEventType = 'axis' | 'item';
+export type TooltipEventType = 'axis' | 'item' | 'closest';
 
 /**
  * @since 3.7
