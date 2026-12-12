@@ -1,7 +1,15 @@
 import React from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { rechartsTestRender } from '../helper/createSelectorTestCase';
-import { InternalRadarProps, Radar, RadarChart, getRelativeCoordinate } from '../../src';
+import {
+  InternalRadarProps,
+  Radar,
+  RadarChart,
+  getRelativeCoordinate,
+  RadarPoint,
+  matchByDataKey,
+  AnimationItem,
+} from '../../src';
 
 type ExampleDataPoint = {
   value: number;
@@ -80,6 +88,78 @@ describe('Radar event handlers', () => {
           onTouchStart={e => getRelativeCoordinate(e)}
           onTouchMove={e => getRelativeCoordinate(e)}
           onTouchEnd={e => getRelativeCoordinate(e)}
+        />
+      </RadarChart>
+    );
+  });
+});
+
+describe('Radar animationMatchBy item type', () => {
+  it('should default the item payload to any', () => {
+    expectTypeOf<RadarPoint['payload']>().toBeAny();
+    return (
+      <RadarChart>
+        <Radar dataKey="value" animationMatchBy={item => item.payload.anything} />
+        <Radar dataKey="value" animationMatchBy={(item: RadarPoint) => item.payload.anything} />
+      </RadarChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    expectTypeOf<RadarPoint<ExampleDataPoint>['payload']>().toEqualTypeOf<ExampleDataPoint | undefined>();
+    return (
+      <RadarChart>
+        <Radar<ExampleDataPoint, number>
+          dataKey="value"
+          animationMatchBy={item => {
+            expectTypeOf(item.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            return item.payload?.name ?? null;
+          }}
+        />
+        <Radar<ExampleDataPoint, number>
+          dataKey="value"
+          // @ts-expect-error the payload has no such property
+          animationMatchBy={item => item.payload?.nonexistent}
+        />
+        <Radar<ExampleDataPoint, number> dataKey="value" animationMatchBy={matchByDataKey('name')} />
+      </RadarChart>
+    );
+  });
+});
+
+describe('Radar animationInterpolateFn item type', () => {
+  it('should default the item payload to any', () => {
+    return (
+      <RadarChart>
+        <Radar
+          dataKey="value"
+          animationInterpolateFn={items => {
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toBeAny();
+            }
+            return [];
+          }}
+        />
+      </RadarChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    return (
+      <RadarChart>
+        <Radar<ExampleDataPoint, number>
+          dataKey="value"
+          animationInterpolateFn={(items, animationElapsedTime) => {
+            expectTypeOf(items).toEqualTypeOf<ReadonlyArray<AnimationItem<RadarPoint<ExampleDataPoint>>> | null>();
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            }
+            return (items ?? []).flatMap(item =>
+              item.status === 'removed' || animationElapsedTime < 1 ? [] : [item.next],
+            );
+          }}
         />
       </RadarChart>
     );

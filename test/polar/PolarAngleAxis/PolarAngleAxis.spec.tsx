@@ -3074,4 +3074,29 @@ describe('<PolarAngleAxis />', () => {
       expect(onTouchEnd).toHaveBeenLastCalledWith(tickItem, 0, expect.any(Object));
     });
   });
+
+  describe('with hide', () => {
+    const renderTestCase = createSelectorTestCase(({ children }) => (
+      <RadialBarChart width={500} height={500} data={PageData}>
+        <RadialBar dataKey="uv" isAnimationActive={false} />
+        <PolarAngleAxis type="number" domain={[0, 1000]} hide />
+        {children}
+      </RadialBarChart>
+    ));
+
+    it('should not render the axis line, tick lines or tick labels', () => {
+      const { container } = renderTestCase();
+      expect(container.querySelector('.recharts-polar-angle-axis')).toBeNull();
+      expectAngleAxisTicks(container, []);
+      expectAngleAxisTickLabels(container, []);
+    });
+
+    it('should still apply its domain to the chart', () => {
+      const { spy } = renderTestCase(state => selectPolarAxisScale(state, 'angleAxis', 0));
+      expectLastCalledWithScale(spy, {
+        domain: [0, 1000],
+        range: [0, 360],
+      });
+    });
+  });
 });

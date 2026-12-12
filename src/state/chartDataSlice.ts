@@ -1,5 +1,5 @@
 import { PayloadAction, createSlice, Reducer } from '@reduxjs/toolkit';
-import { castDraft } from 'immer';
+import { castDraft } from './castDraft';
 import { BrushStartEndIndex } from '../context/brushUpdateContext';
 
 /**

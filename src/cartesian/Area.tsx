@@ -49,7 +49,6 @@ import { ChartData } from '../state/chartDataSlice';
 import { AreaPointItem, ComputedArea, selectArea } from '../state/selectors/areaSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
 import { useCartesianChartLayout, useChartLayout } from '../context/chartLayoutContext';
-import { useChartName } from '../state/selectors/selectors';
 import { SetLegendPayload } from '../state/SetLegendPayload';
 import { useAppSelector } from '../state/hooks';
 import { AnimatedItems, AnimationInterpolateFn, useAnimationCallbacks } from '../animation/AnimatedItems';
@@ -244,7 +243,7 @@ export interface AreaProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<AreaPointItem, CartesianLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<AreaPointItem<DataPointType>, CartesianLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -263,7 +262,7 @@ export interface AreaProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationMatchBy?: AnimationMatchByProp<AreaPointItem>;
+  animationMatchBy?: AnimationMatchByProp<AreaPointItem<DataPointType>>;
   /**
    * Configures the starting value used to build the internal baseline for non-ranged, non-stacked areas.
    *
@@ -498,7 +497,7 @@ export const defaultAreaProps = {
   xAxisId: 0,
   yAxisId: 0,
   zIndex: DefaultZIndexes.area,
-} as const satisfies Partial<Props<never, never>>;
+} as const satisfies Partial<Props<unknown, never>>;
 
 /**
  * Because of naming conflict, we are forced to ignore certain (valid) SVG attributes.
@@ -1028,7 +1027,6 @@ function AreaImpl<DataPointType, ValueAxisType>(
     ...everythingElse
   } = props;
   const layout = useChartLayout();
-  const chartName = useChartName();
   const { needClip } = useNeedsClip(xAxisId, yAxisId);
   const isPanorama = useIsPanorama();
 
@@ -1037,11 +1035,6 @@ function AreaImpl<DataPointType, ValueAxisType>(
 
   if ((layout !== 'horizontal' && layout !== 'vertical') || plotArea == null) {
     // Can't render Area in an unsupported layout
-    return null;
-  }
-
-  if (chartName !== 'AreaChart' && chartName !== 'ComposedChart') {
-    // There is nothing stopping us from rendering Area in other charts, except for historical reasons. Do we want to allow that?
     return null;
   }
 

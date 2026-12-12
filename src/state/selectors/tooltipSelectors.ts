@@ -103,9 +103,16 @@ export const selectTooltipAxisRealScaleType: (state: RechartsRootState) => Recha
 
 const selectTooltipAxisPredicate = createSelector([selectTooltipAxisType, selectTooltipAxisId], itemAxisPredicate);
 
+/**
+ * Tooltip never displays inside the Brush panorama, so the panorama graphical items are left out.
+ */
+const selectAllGraphicalItemsOutsidePanorama = createSelector([selectAllUnfilteredGraphicalItems], items =>
+  items.filter(item => !('isPanorama' in item && item.isPanorama)),
+);
+
 export const selectAllGraphicalItemsSettings: (state: RechartsRootState) => ReadonlyArray<GraphicalItemSettings> =
   createSelector(
-    [selectAllUnfilteredGraphicalItems, selectTooltipAxis, selectTooltipAxisPredicate],
+    [selectAllGraphicalItemsOutsidePanorama, selectTooltipAxis, selectTooltipAxisPredicate],
     combineGraphicalItemsSettings,
     {
       memoizeOptions: {

@@ -1334,8 +1334,10 @@ describe('<Legend />', () => {
 
       expect(container.querySelectorAll('.recharts-default-legend')).toHaveLength(0);
 
+      // The rerender first renders with the previous range, then again once the Legend size is removed from the store.
+      expect(yAxisRangeSpy).toHaveBeenNthCalledWith(3, [485, 5]);
       expect(yAxisRangeSpy).toHaveBeenLastCalledWith([495, 5]);
-      expect(yAxisRangeSpy).toHaveBeenCalledTimes(3);
+      expect(yAxisRangeSpy).toHaveBeenCalledTimes(4);
 
       expectBars(container, [
         {
@@ -3506,8 +3508,10 @@ describe('<Legend />', () => {
         height: 0,
         width: 0,
       };
+      // The rerender first renders with the previous size, then again once the Legend size is removed from the store.
+      expect(legendSpy).toHaveBeenNthCalledWith(3, expectedAfterFirstRender);
       expect(legendSpy).toHaveBeenLastCalledWith(expectedAfterSecondRender);
-      expect(legendSpy).toHaveBeenCalledTimes(3);
+      expect(legendSpy).toHaveBeenCalledTimes(4);
     });
   });
 });

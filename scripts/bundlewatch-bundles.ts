@@ -1,7 +1,6 @@
 /**
- * Writes tree-shaken groups of components to bundlewatch-bundles/, which BundleWatch checks against
- * the size limits in .bundlewatch.config.json. The groups are bundled without their dependencies
- * and are not minified.
+ * Writes component groups and production chart examples to bundlewatch-bundles/ for BundleWatch.
+ * The groups exclude dependencies and are not minified. The examples use the app bundle settings.
  *
  * Prerequisites: build the es6 output first:
  *   npm run build-es6
@@ -11,6 +10,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { buildExampleBundles, getTrackedExampleFiles, writeExampleBundles } from './example-bundles.ts';
 import {
   CARTESIAN_COMPONENT_NAMES,
   getCombinedChunkCode,
@@ -36,6 +36,13 @@ async function main(): Promise<void> {
     fs.writeFileSync(path.join(bundlewatchDirectory, `treeshaking-${name}.js`), code);
     console.log(`Generated tree-shaking bundle ${name} (${Buffer.byteLength(code, 'utf-8')} bytes)`);
   }
+
+  const examples = getTrackedExampleFiles([
+    'LineChart/TinyLineChart.tsx',
+    'LineChart/SimpleLineChart.tsx',
+    'RadarChart/SpecifiedDomainRadarChart.tsx',
+  ]);
+  writeExampleBundles(await buildExampleBundles(examples), bundlewatchDirectory);
 }
 
 main().catch(error => {

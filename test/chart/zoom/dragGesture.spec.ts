@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { getSelectionRect, panWithDrag } from '../../../src/chart/zoom/dragGesture';
+import { dimensionsToAxis, getSelectionRect, panWithDrag } from '../../../src/chart/zoom/dragGesture';
 import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi } from './zoomGestureTestHelpers';
 
 describe('dragGesture', () => {
@@ -11,6 +11,16 @@ describe('dragGesture', () => {
 
   afterEach(() => {
     cleanupMockZoomApi(api);
+  });
+
+  describe('dimensionsToAxis', () => {
+    it('maps selected dimensions to the matching ZoomAxis or null when empty', () => {
+      expect(dimensionsToAxis([])).toBeNull();
+      expect(dimensionsToAxis(['x'])).toBe('x');
+      expect(dimensionsToAxis(['y'])).toBe('y');
+      expect(dimensionsToAxis(['x', 'y'])).toBe('xy');
+      expect(dimensionsToAxis(['y', 'x'])).toBe('xy');
+    });
   });
 
   describe('panWithDrag', () => {

@@ -103,9 +103,12 @@ import {
  * @since 3.9
  * @public
  */
-export interface LinePointItem {
+export interface LinePointItem<DataPointType = any> {
   readonly value: number;
-  readonly payload?: any;
+  /**
+   * The data point that this item represents.
+   */
+  readonly payload?: DataPointType;
   /**
    * Line coordinates can have gaps in them. We have `connectNulls` prop that allows to connect those gaps anyway.
    * What it means is that some points can have `null` x or y coordinates.
@@ -228,7 +231,7 @@ export interface LineProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<LinePointItem, CartesianLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<LinePointItem<DataPointType>, CartesianLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -247,7 +250,7 @@ export interface LineProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationMatchBy?: AnimationMatchByProp<LinePointItem>;
+  animationMatchBy?: AnimationMatchByProp<LinePointItem<DataPointType>>;
   className?: string;
   /**
    * Whether to connect the line across null points.

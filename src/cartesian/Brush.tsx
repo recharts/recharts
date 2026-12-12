@@ -19,7 +19,7 @@ import { getValueByDataKey } from '../util/ChartUtils';
 import { isNumber, isNotNil } from '../util/DataUtils';
 import { clsx } from '../util/clsx';
 import { generatePrefixStyle } from '../util/CssPrefixUtils';
-import { DataConsumer, DataKey, Padding } from '../util/types';
+import { DataConsumer, Padding } from '../util/types';
 import { useChartData, useDataIndex } from '../context/chartDataContext';
 import { BrushStartEndIndex, BrushUpdateDispatchContext, OnBrushUpdate } from '../context/brushUpdateContext';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
@@ -27,6 +27,7 @@ import { ChartData, setDataStartEndIndexes } from '../state/chartDataSlice';
 import { BrushSettings, setBrushSettings } from '../state/brushSlice';
 import { useUniqueId } from '../util/useUniqueId';
 import { PanoramaContextProvider } from '../context/PanoramaContext';
+import { BrushPanoramaSurface } from '../container/RootSurface';
 import { selectBrushDimensions } from '../state/selectors/brushSelectors';
 import { useBrushChartSynchronisation } from '../synchronisation/useChartSynchronisation';
 import { ColorStyles2D, useThemeFillObject, withFillColor } from '../theme/themeFill';
@@ -54,10 +55,7 @@ type BrushStyleProps = Pick<ColorStyles2D, 'fill' | 'stroke'>;
  *
  * @internal
  */
-export interface BrushProps<DataPointType = any, DataValueType = any> extends DataConsumer<
-  DataPointType,
-  DataValueType
-> {
+export interface BrushProps<DataPointType, DataValueType> extends DataConsumer<DataPointType, DataValueType> {
   /**
    * The fill of the brush background: a color, or a {@link RechartsFill} object with an SVG definition,
    * such as a pattern or a gradient. The travellers use the plain color.
@@ -142,15 +140,24 @@ export interface BrushProps<DataPointType = any, DataValueType = any> extends Da
    */
   tickFormatter?: BrushTickFormatter;
   /**
-   * A single chart element (e.g. an AreaChart) rendered as a small preview
-   * inside the brush, showing an overview of the full dataset. If zero or
-   * more than one child is passed, nothing is rendered.
+   * A small preview rendered inside the brush, showing an overview of the full dataset.
+   * Add the graphical items to draw, for example a `Line` or an `Area`.
+   * They may be wrapped in a custom component or a fragment, and conditional children
+   * such as `{showPreview && <Area dataKey="value" />}` or `{null}` are allowed.
    *
-   * `false` and `null` are allowed, so that the preview can be conditional.
+   * The preview uses the main chart's data and layout,
+   * and its size comes from the Brush `height` and `padding`.
+   * A graphical item inside the preview can still have its own `data` prop, like it can in the main chart.
+   * Nothing inside the preview changes the main chart: the preview items only affect the preview's own axes.
+   * Axes inside the preview are ignored: they are not drawn and their props have no effect.
+   * The preview uses the settings of the main chart's axis with the same ID, or the default settings if there is none.
    *
-   * @example <Brush>{showPreview && <AreaChart />}</Brush>
+   * You can also wrap the items in a chart element such as `<AreaChart>`.
+   * It makes no difference: the wrapping chart's own `data`, `width`, `height`, `margin` and `layout` props are ignored.
+   *
+   * @example <Brush><Area dataKey="value" /></Brush>
    */
-  children?: ReactElement | false | null;
+  children?: ReactNode;
   /**
    * The handler of changing the active scope of brush.
    */
@@ -180,12 +187,16 @@ export interface BrushProps<DataPointType = any, DataValueType = any> extends Da
 /**
  * @public
  */
-export type Props = Omit<SVGProps<SVGElement>, 'onChange' | 'onDragEnd' | 'ref' | 'fill'> & BrushProps;
+export type Props<DataPointType = any, DataValueType = any> = Omit<
+  SVGProps<SVGElement>,
+  'onChange' | 'onDragEnd' | 'ref' | 'fill'
+> &
+  BrushProps<DataPointType, DataValueType>;
 
 /**
  * Props after the fill is resolved: `fill` is a color or a `url(#…)`.
  */
-type StringFillBrushProps = Omit<BrushProps, 'fill'> & { fill?: string };
+type StringFillBrushProps = Omit<Props, 'fill'> & { fill?: string };
 
 type InternalProps = Omit<SVGProps<SVGElement>, 'onChange' | 'onDragEnd' | 'ref' | 'fill'> &
   RequiresDefaultProps<StringFillBrushProps, typeof defaultBrushProps>;
@@ -247,11 +258,7 @@ function getNameFromUnknown(value: unknown): string | undefined {
   return undefined;
 }
 
-function getAriaLabelText(
-  data: ReadonlyArray<unknown>,
-  index: number,
-  dataKey: DataKey<any, string | number> | undefined,
-): string | undefined {
+function getAriaLabelText(data: ReadonlyArray<unknown>, index: number, dataKey: Props['dataKey']): string | undefined {
   const name = getNameFromUnknown(data[index]);
   if (name != null) {
     return name;
@@ -267,7 +274,7 @@ function getAriaLabel(
   data: ReadonlyArray<unknown>,
   startIndex: number,
   endIndex: number,
-  dataKey: DataKey<any, string | number> | undefined,
+  dataKey: Props['dataKey'],
 ): string | undefined {
   const start = getAriaLabelText(data, startIndex, dataKey);
   const end = getAriaLabelText(data, endIndex, dataKey);
@@ -378,7 +385,7 @@ function TravellerLayer({
 type TextOfTickProps = {
   index: number;
   data: ChartData;
-  dataKey: DataKey<any, string | number> | undefined;
+  dataKey: Props['dataKey'];
   tickFormatter: BrushTickFormatter | undefined;
 };
 
@@ -475,7 +482,7 @@ function BrushText({
   travellerWidth: number;
   stroke: string | undefined;
   tickFormatter: BrushTickFormatter | undefined;
-  dataKey: DataKey<any> | undefined;
+  dataKey: Props['dataKey'];
   data: ChartData;
   startX: number;
   endX: number;
@@ -547,38 +554,6 @@ function Slide({
       height={height}
     />
   );
-}
-
-function Panorama({
-  x,
-  y,
-  width,
-  height,
-  data,
-  children,
-  padding,
-}: {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  data: ChartData;
-  children: BrushProps['children'];
-  padding: Padding;
-}) {
-  if (!React.isValidElement<Record<string, unknown>>(children)) {
-    return null;
-  }
-
-  return React.cloneElement(children, {
-    x,
-    y,
-    width,
-    height,
-    margin: padding,
-    compact: true,
-    data,
-  });
 }
 
 interface State {
@@ -1018,7 +993,6 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
       travellerWidth,
       tickFormatter,
       dataKey,
-      padding,
     } = this.props;
     const { startX, endX, isTextActive, isSlideMoving, isTravellerMoving, isTravellerFocused } = this.state;
 
@@ -1050,11 +1024,11 @@ class BrushWithState extends PureComponent<BrushWithStateProps, State> {
       >
         {fillDefinition != null && <defs>{fillDefinition}</defs>}
         <Background x={x} y={calculatedY} width={width} height={height} fill={fill} stroke={stroke} />
-        <PanoramaContextProvider>
-          <Panorama x={x} y={calculatedY} width={width} height={height} data={data} padding={padding}>
-            {children}
-          </Panorama>
-        </PanoramaContextProvider>
+        {React.Children.toArray(children).length > 0 && (
+          <PanoramaContextProvider>
+            <BrushPanoramaSurface y={calculatedY}>{children}</BrushPanoramaSurface>
+          </PanoramaContextProvider>
+        )}
         <Slide
           y={calculatedY}
           height={height}
@@ -1223,7 +1197,9 @@ export const defaultBrushProps = {
  * @consumes CartesianChartContext
  * @public
  */
-export function Brush(propsWithFillObject: Props) {
+export function Brush<DataPointType = any, DataValueType = any>(
+  propsWithFillObject: Props<DataPointType, DataValueType>,
+) {
   // From here on, `fill` is the base color
   const outsideProps: Omit<Props, 'fill'> & { fill?: string } = {
     ...propsWithFillObject,
