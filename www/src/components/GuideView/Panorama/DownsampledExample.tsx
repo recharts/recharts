@@ -17,17 +17,7 @@ export default function DownsampledExample() {
       <Tooltip />
       <Line dataKey="x" dot={false} isAnimationActive={false} />
       <Brush dataKey="label" height={60} startIndex={100} endIndex={200}>
-        <LineChart>
-          {/* "data" goes on the Line, not on the LineChart, together with axis IDs of its own */}
-          <Line
-            xAxisId="preview"
-            yAxisId="preview"
-            data={downsampled}
-            dataKey="x"
-            dot={false}
-            isAnimationActive={false}
-          />
-        </LineChart>
+        <Line data={downsampled} dataKey="x" dot={false} isAnimationActive={false} />
       </Brush>
       <RechartsDevtools />
     </LineChart>
