@@ -70,7 +70,6 @@ const guideMap: Record<string, GuideDefinition> = {
   'theme-color-testing': { Component: ThemeColorTesting, section: 'theming' },
   coordinateSystems: { Component: CoordinateSystems, section: 'advanced' },
   zIndex: { Component: ZIndex, section: 'advanced' },
-  panorama: { Component: PanoramaGuide, section: 'advanced' },
   performance: { Component: Performance, section: 'advanced' },
   activeIndex: { Component: ActiveIndex, section: 'migration' },
   cell: { Component: CellDeprecationNotice, section: 'migration' },
@@ -82,6 +81,7 @@ const guideMap: Record<string, GuideDefinition> = {
  */
 const hiddenGuideMap: Record<string, ComponentType<{ locale: SupportedLocale }>> = {
   'zoom-and-pan': ZoomAndPanGuide,
+  panorama: PanoramaGuide,
 };
 
 /**
