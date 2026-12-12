@@ -331,7 +331,6 @@
   "types/util/useAnimationId.d.ts",
   "types/util/useCells.d.ts",
   "types/util/useEffectiveDataKey.d.ts",
-  "types/util/useElementOffset.d.ts",
   "types/util/useElementSize.d.ts",
   "types/util/useId.d.ts",
   "types/util/usePrefersReducedMotion.d.ts",
