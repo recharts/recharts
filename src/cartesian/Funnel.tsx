@@ -1066,9 +1066,9 @@ function FunnelFn(propsWithFillObject: Props) {
 /**
  * @public
  */
-export const Funnel = FunnelFn as {
+export const Funnel: {
   <DataPointType = any, DataValueType = any>(outsideProps: Props<DataPointType, DataValueType>): ReactElement;
   (outsideProps: Props<any, any>): ReactElement;
-};
+} = FunnelFn;
 // @ts-expect-error we need to set the displayName for debugging purposes
 Funnel.displayName = 'Funnel';
