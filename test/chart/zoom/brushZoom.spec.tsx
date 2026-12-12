@@ -3,7 +3,7 @@ import { ReactNode } from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { scaleLinear } from 'victory-vendor/d3-scale';
-import { Brush, Line, LineChart, useZoom, XAxis, YAxis, ZoomAndPan } from '../../../src';
+import { Bar, BarChart, Brush, Line, LineChart, useZoom, XAxis, YAxis, ZoomAndPan } from '../../../src';
 import type { UseZoomResult } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
 import type { RechartsRootState } from '../../../src/state/store';
@@ -468,6 +468,99 @@ describe('Brush in a chart with ZoomAndPan', () => {
       fireEvent.keyDown(end, { key: 'ArrowLeft' });
       expect(zoomApi.viewport.x.start).toBeCloseTo(0.01);
       expect(end.getAttribute('aria-valuenow')).toBe('1');
+    });
+  });
+
+  describe('bar chart, where each data point is a band', () => {
+    const last = data.length - 1;
+
+    function ZoomedBarChart({ reversed }: { reversed?: boolean }) {
+      return (
+        <BarChart width={400} height={300} data={data}>
+          <XAxis dataKey="name" reversed={reversed} />
+          <YAxis hide />
+          <Bar dataKey="uv" isAnimationActive={false} />
+          <ZoomAndPan />
+          <Brush dataKey="name" travellerWidth={TRAVELLER_WIDTH} />
+          <Probe />
+        </BarChart>
+      );
+    }
+
+    /** The viewport that shows the bars from `first` to `last`, both whole, and no others. */
+    const showBars = (firstBar: number, lastBar: number) =>
+      setViewport({ start: firstBar / data.length, end: (lastBar + 1) / data.length });
+
+    const sliderValues = (container: Element) =>
+      travellers(container).map(traveller => Number(traveller.getAttribute('aria-valuenow')));
+
+    it('reports the first and the last visible bar, for every range of whole bars', () => {
+      const { container } = render(<ZoomedBarChart />);
+      const expected: number[][] = [];
+      const actual: number[][] = [];
+
+      data.forEach((_, firstBar) => {
+        for (let lastBar = firstBar; lastBar <= last; lastBar++) {
+          showBars(firstBar, lastBar);
+          expected.push([firstBar, lastBar]);
+          actual.push(sliderValues(container));
+        }
+      });
+
+      expect(actual).toEqual(expected);
+    });
+
+    it('names the visible bars in the ARIA and edge labels', () => {
+      const { container } = render(<ZoomedBarChart />);
+      showBars(0, 0);
+
+      const [start, end] = travellers(container);
+      expect(start.getAttribute('aria-valuetext')).toBe('#0');
+      expect(end.getAttribute('aria-valuetext')).toBe('#0');
+      expect(start.getAttribute('aria-label')).toBe('Min value: #0, Max value: #0');
+
+      fireEvent.focus(start);
+      const labels = Array.from(container.querySelectorAll('.recharts-brush-texts text'));
+      expect(labels.map(label => label.textContent)).toEqual(['#0', '#0']);
+    });
+
+    it('reports the bar under each traveller when a bar is only partly visible', () => {
+      const { container } = render(<ZoomedBarChart />);
+
+      setViewport({ start: 2.9 / data.length, end: 7.1 / data.length });
+      expect(sliderValues(container)).toEqual([2, 7]);
+
+      // Both travellers are over the same bar.
+      setViewport({ start: 4.6 / data.length, end: 4.9 / data.length });
+      expect(sliderValues(container)).toEqual([4, 4]);
+    });
+
+    it('moves a traveller by one whole bar per arrow key', () => {
+      const { container } = render(<ZoomedBarChart />);
+      const [start, end] = travellers(container);
+
+      for (let bar = 1; bar <= 6; bar++) {
+        fireEvent.keyDown(start, { key: 'ArrowRight' });
+        expect(zoomApi.viewport.x.start).toBeCloseTo(bar / data.length);
+        expect(sliderValues(container)).toEqual([bar, last]);
+      }
+
+      fireEvent.keyDown(end, { key: 'ArrowLeft' });
+      expect(zoomApi.viewport.x.end).toBeCloseTo(last / data.length);
+      expect(sliderValues(container)).toEqual([6, last - 1]);
+    });
+
+    it('counts the bars the way a reversed axis shows them', () => {
+      const { container } = render(<ZoomedBarChart reversed />);
+      expect(sliderValues(container)).toEqual([last, 0]);
+
+      showBars(3, 7);
+      expect(sliderValues(container)).toEqual([7, 3]);
+
+      // The left traveller is over the end of the viewport.
+      fireEvent.keyDown(travellers(container)[0], { key: 'ArrowRight' });
+      expect(zoomApi.viewport.x.end).toBeCloseTo(7 / data.length);
+      expect(sliderValues(container)).toEqual([6, 3]);
     });
   });
 
