@@ -148,8 +148,10 @@ type RenderResult = {
   container: HTMLElement;
   debug: (baseElement?: HTMLElement | SVGElement | undefined, maxLength?: number | undefined) => void;
   /**
-   * Rerender the whole test case with a different component.
-   * @param NextComponent
+   * Re-render with new content, like testing-library's rerender.
+   * React reconciles `next` against the previous content: components and the chart store are kept, not remounted.
+   * To remount, change the `key` on the chart, or call `unmount()` and render again.
+   * @param next The new chart (or part of it) to render
    */
   rerender: (next: ReactNode) => void;
   unmount: () => void;
@@ -176,12 +178,18 @@ type RenderResult = {
  * @returns The render result, with additional methods for Recharts testing
  */
 export function rechartsTestRender(chart: ReactNode): RenderResult {
-  const Component = () => <>{chart}</>;
+  /*
+   * Keep one stable component type and swap only what it renders.
+   * Passing a new wrapper component on every rerender would make React unmount and remount the whole chart.
+   */
+  let currentChart = chart;
+  const Component = () => <>{currentChart}</>;
   const testBundle = createSelectorTestCase(Component)();
   return {
     ...testBundle,
     rerender: (nextChart: ReactNode) => {
-      testBundle.rerender(() => <>{nextChart}</>);
+      currentChart = nextChart;
+      testBundle.rerenderSameComponent();
     },
     rerenderSameComponent: () => {
       testBundle.rerenderSameComponent();
