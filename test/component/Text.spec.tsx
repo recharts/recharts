@@ -26,6 +26,31 @@ describe('<Text />', () => {
     expect(text).toHaveStyle({ fill: '#808080' });
   });
 
+  test.each(['1.2rem', 24, '24'])('uses the fontSize attribute %s to wrap text unless style overrides it', fontSize => {
+    vi.spyOn(DOMUtils, 'getStringSize').mockImplementation((_text, style) => ({
+      width: style?.fontSize === '1.2rem' || style?.fontSize === '24px' ? 30 : 12,
+      height: 17,
+    }));
+
+    const { container, rerender } = render(
+      <Surface width={300} height={300}>
+        <Text width={80} fontSize={fontSize}>
+          One two
+        </Text>
+      </Surface>,
+    );
+    expect(container.querySelectorAll('text > tspan')).toHaveLength(2);
+
+    rerender(
+      <Surface width={300} height={300}>
+        <Text width={80} fontSize={fontSize} style={{ fontSize: '12px' }}>
+          One two
+        </Text>
+      </Surface>,
+    );
+    expect(container.querySelectorAll('text > tspan')).toHaveLength(1);
+  });
+
   test('Does not wrap long text if enough width', () => {
     render(
       <Surface width={300} height={300}>
