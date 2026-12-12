@@ -10,19 +10,36 @@ export type VisibleKeyboardIndex = {
 };
 
 /**
+ * The position in the tooltip ticks that places the entry at an index. Every index places its own entry, except the
+ * entries of an `item` interaction: Line, Area and Bar place those by the tick of their category. A position below
+ * zero means that no tick places the entry.
+ */
+export type IndexPositionOf = (index: number) => number;
+
+const positionIsIndex: IndexPositionOf = index => index;
+
+/**
  * The keyboard tooltip target for `index`, or `undefined` when that point has been zoomed or panned
- * out of view. The rendered tooltip uses the same rule, see `selectPlaceTooltipIndex`.
+ * out of view. The rendered tooltip uses the same rule, see `selectPlaceTooltipIndex`: it places an
+ * interaction by its index, so the index is read as a position in the ticks here, whatever `positionOf`
+ * says. `positionOf` only chooses the coordinate, which the rendered tooltip keeps while the chart is not zoomed.
  */
 export function selectVisibleKeyboardIndex(
   state: RechartsRootState,
   tooltipEventType: TooltipEventType | undefined,
   index: number,
+  positionOf: IndexPositionOf = positionIsIndex,
 ): VisibleKeyboardIndex | undefined {
   const placement = selectPlaceTooltipIndex(state)(String(index));
   if (placement != null && !placement.inView) {
     return undefined;
   }
-  return { index, coordinate: selectCoordinateForDefaultIndex(state, tooltipEventType, 'hover', String(index)) };
+  const position = positionOf(index);
+  return {
+    index,
+    coordinate:
+      position < 0 ? undefined : selectCoordinateForDefaultIndex(state, tooltipEventType, 'hover', String(position)),
+  };
 }
 
 /**
@@ -34,9 +51,10 @@ export function findNextVisibleIndex(
   from: number,
   step: 1 | -1,
   count: number,
+  positionOf: IndexPositionOf = positionIsIndex,
 ): VisibleKeyboardIndex | undefined {
   for (let index = from + step; index >= 0 && index < count; index += step) {
-    const visible = selectVisibleKeyboardIndex(state, tooltipEventType, index);
+    const visible = selectVisibleKeyboardIndex(state, tooltipEventType, index, positionOf);
     if (visible != null) {
       return visible;
     }
@@ -53,13 +71,14 @@ export function findNearestVisibleIndex(
   tooltipEventType: TooltipEventType | undefined,
   from: number,
   count: number,
+  positionOf: IndexPositionOf = positionIsIndex,
 ): VisibleKeyboardIndex | undefined {
   const maxDistance = Math.max(from, count - 1 - from);
   for (let distance = 0; distance <= maxDistance; distance++) {
     const candidates = distance === 0 ? [from] : [from - distance, from + distance];
     for (const index of candidates) {
       if (index >= 0 && index < count) {
-        const visible = selectVisibleKeyboardIndex(state, tooltipEventType, index);
+        const visible = selectVisibleKeyboardIndex(state, tooltipEventType, index, positionOf);
         if (visible != null) {
           return visible;
         }
