@@ -1163,6 +1163,23 @@ describe('AreaChart vertical', () => {
 
     expectTooltipPayload(container, 'Page A', ['uv : 400']);
   });
+
+  test('Right arrow moves down to the next point and left arrow moves back up', () => {
+    const { container } = renderTestCase();
+    const svg = getMainSurface(container);
+
+    act(() => svg.focus());
+    expectTooltipPayload(container, 'Page A', ['uv : 400']);
+
+    arrowRight(svg);
+    expectTooltipPayload(container, 'Page B', ['uv : 300']);
+
+    arrowRight(svg);
+    expectTooltipPayload(container, 'Page C', ['uv : 300']);
+
+    arrowLeft(svg);
+    expectTooltipPayload(container, 'Page B', ['uv : 300']);
+  });
 });
 
 describe('Multiple charts navigation', () => {
