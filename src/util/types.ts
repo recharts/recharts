@@ -1816,6 +1816,14 @@ export interface CartesianChartProps<DataPointType = unknown>
    * which will also render a ranged Area, and that does work with your custom `animationInterpolateFn`.
    */
   baseValue?: BaseValue;
+  /**
+   * This is meant to be an internal prop, for Brush panorama.
+   * You do not need to set this directly, and since 3.12 you do not even need the chart element inside Brush.
+   * Just render your graphical items inside Brush and the panorama will work.
+   *
+   * @see {@link https://recharts.github.io/en-US/guide/panorama Brush panorama guide}
+   * @deprecated render graphical items inside Brush directly
+   */
   compact?: boolean;
   dataKey?: DataKey<any>;
   /**
