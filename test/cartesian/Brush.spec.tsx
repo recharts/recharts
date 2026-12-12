@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, it, test, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
+  Area,
   Bar,
   BarChart,
   Brush,
@@ -11,16 +12,24 @@ import {
   Line,
   LineChart,
   ReferenceLine,
+  XAxis,
   YAxis,
 } from '../../src';
 import { assertNotNull } from '../helper/assertNotNull';
+import * as brushSlice from '../../src/state/brushSlice';
 import { useAppSelector } from '../../src/state/hooks';
-import { selectAxisRangeWithReverse, selectDisplayedData } from '../../src/state/selectors/axisSelectors';
+import {
+  selectAxisDomain,
+  selectAxisRangeWithReverse,
+  selectDisplayedData,
+} from '../../src/state/selectors/axisSelectors';
+import { selectTooltipAxisTicks } from '../../src/state/selectors/tooltipSelectors';
 import { pageData } from '../../storybook/stories/data';
-import { useViewBox } from '../../src/context/chartLayoutContext';
+import { useChartLayout, useViewBox } from '../../src/context/chartLayoutContext';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
 import { selectChartDataWithIndexes } from '../../src/state/selectors/dataSelectors';
 import { useIsPanorama } from '../../src/context/PanoramaContext';
+import { RechartsRootState } from '../../src/state/store';
 import { expectBrush } from '../helper/expectBrush';
 import { expectYAxisTicks } from '../helper/expectAxisTicks';
 import { expectLastCalledWith } from '../helper/expectLastCalledWith';
@@ -44,6 +53,119 @@ describe('<Brush />', () => {
     { date: '2023-01-14', value: 10, name: 'N' },
   ];
 
+  it('only publishes changes to brush geometry and clears settings on unmount', () => {
+    const publish = vi.spyOn(brushSlice, 'setBrushSettings');
+    const chart = (chartWidth: number, startIndex: number, props?: BrushProps) => (
+      <LineChart width={chartWidth} height={200} data={data}>
+        <Brush startIndex={startIndex} padding={{ top: 1, right: 2, bottom: 3, left: 4 }} {...props} />
+      </LineChart>
+    );
+    const { container, rerender, unmount } = render(chart(400, 0));
+    const background = () => container.querySelector('.recharts-brush > rect');
+    expect(background()).toHaveAttribute('width', '390');
+    publish.mockClear();
+    rerender(chart(600, 2));
+    expect(background()).toHaveAttribute('width', '590');
+    expect(publish).not.toHaveBeenCalled();
+
+    const geometry = { x: 25, y: 30, width: 250, height: 45, padding: { top: 4, right: 3, bottom: 2, left: 1 } };
+    rerender(chart(600, 2, geometry));
+    expect(publish).toHaveBeenCalledExactlyOnceWith({ id: expect.any(String), settings: geometry });
+    expect(background()).toHaveAttribute('width', '250');
+    expect(background()).toHaveAttribute('x', '25');
+    unmount();
+    expect(publish).toHaveBeenCalledTimes(2);
+    expect(publish).toHaveBeenLastCalledWith({ id: publish.mock.calls[0][0].id, settings: null });
+  });
+
+  it('restores the remaining Brush geometry when a second Brush unmounts', () => {
+    const chart = (showSecond: boolean) => (
+      <LineChart width={400} height={200} data={data}>
+        <Brush x={10} width={280} />
+        {showSecond && <Brush x={20} width={300} dy={-70} />}
+      </LineChart>
+    );
+    const { container, rerender } = render(chart(true));
+    const backgrounds = () => container.querySelectorAll('.recharts-brush > rect:first-child');
+    expect(backgrounds()).toHaveLength(2);
+    rerender(chart(false));
+    expect(backgrounds()).toHaveLength(1);
+    expect(backgrounds()[0]).toHaveAttribute('x', '10');
+    expect(backgrounds()[0]).toHaveAttribute('width', '280');
+  });
+
+  describe('with a conditional panorama', () => {
+    it.each([false, true])('should render when showPreview is %s', showPreview => {
+      const { container } = render(
+        <LineChart width={400} height={200} data={data}>
+          <Brush>
+            {showPreview && (
+              <LineChart>
+                <Line dataKey="value" isAnimationActive={false} />
+              </LineChart>
+            )}
+          </Brush>
+        </LineChart>,
+      );
+
+      expect(container.querySelectorAll('.recharts-brush-traveller')).toHaveLength(2);
+      expect(container.querySelectorAll('.recharts-brush .recharts-line')).toHaveLength(showPreview ? 1 : 0);
+    });
+  });
+
+  describe('with panorama children that cloneElement cannot handle', () => {
+    it('should still render the panorama when a second null child is present', () => {
+      const { container } = render(
+        <LineChart width={400} height={200} data={data}>
+          <Brush>
+            <LineChart>
+              <Line dataKey="value" isAnimationActive={false} />
+            </LineChart>
+            {null}
+          </Brush>
+        </LineChart>,
+      );
+
+      expect(container.querySelectorAll('.recharts-brush .recharts-line')).toHaveLength(1);
+    });
+
+    it('should render the panorama when the chart is wrapped in a fragment', () => {
+      const { container } = render(
+        <LineChart width={400} height={200} data={data}>
+          <Brush>
+            <>
+              <LineChart>
+                <Line dataKey="value" isAnimationActive={false} />
+              </LineChart>
+            </>
+          </Brush>
+        </LineChart>,
+      );
+
+      expect(container.querySelectorAll('.recharts-brush .recharts-line')).toHaveLength(1);
+      expect(container.querySelectorAll('.recharts-brush div')).toHaveLength(0);
+    });
+
+    it('should render a panorama chart wrapped in a custom component without an HTML div', () => {
+      const PanoramaWrapper = () => (
+        <LineChart>
+          <Line dataKey="value" isAnimationActive={false} />
+        </LineChart>
+      );
+
+      const { container } = render(
+        <LineChart width={400} height={200} data={data}>
+          <Brush>
+            <PanoramaWrapper />
+          </Brush>
+        </LineChart>,
+      );
+
+      expect(container.querySelectorAll('.recharts-brush .recharts-line')).toHaveLength(1);
+      expect(container.querySelectorAll('.recharts-brush div')).toHaveLength(0);
+    });
+  });
+
   describe('with panorama', () => {
     const renderTestCase = createSelectorTestCase(({ children }) => (
       <LineChart width={400} height={100} data={data}>
@@ -64,6 +186,24 @@ describe('<Brush />', () => {
     function selectAllDotsInPanorama(container: Element) {
       return container.querySelectorAll('.recharts-brush .recharts-line-dot');
     }
+
+    it('moves the first panorama point when only left padding changes', () => {
+      const chart = (left: number) => (
+        <LineChart width={400} height={200} data={data}>
+          <Brush width={300} padding={{ top: 0, right: 7, bottom: 0, left }}>
+            <LineChart>
+              <Line dataKey="value" dot isAnimationActive={false} />
+            </LineChart>
+          </Brush>
+        </LineChart>
+      );
+      const { container, rerender } = render(chart(5));
+      expect(selectAllDotsInPanorama(container)[0]).toHaveAttribute('cx', '5');
+      rerender(chart(25));
+      const dots = selectAllDotsInPanorama(container);
+      expect(dots[0]).toHaveAttribute('cx', '25');
+      expect(dots[dots.length - 1]).toHaveAttribute('cx', '293');
+    });
 
     it('should render two lines, one for the big chart another in the panorama', () => {
       const { container } = renderTestCase();
@@ -129,7 +269,10 @@ describe('<Brush />', () => {
       'tabindex',
       'role',
       'aria-label',
+      'aria-valuemin',
+      'aria-valuemax',
       'aria-valuenow',
+      'aria-valuetext',
       'style',
     ]);
     expect(traveller1.getAttribute('class')).toBe('recharts-layer recharts-brush-traveller');
@@ -137,8 +280,10 @@ describe('<Brush />', () => {
     expect(traveller1.getAttribute('role')).toBe('slider');
     // sic! the label says "value" but it actually renders `name` property, not the dataKey, why?
     expect(traveller1.getAttribute('aria-label')).toBe('Min value: A, Max value: N');
-    // this is using X in pixels, not value, why? Doesn't sound very accessible
-    expect(traveller1.getAttribute('aria-valuenow')).toBe('100');
+    expect(traveller1.getAttribute('aria-valuemin')).toBe('0');
+    expect(traveller1.getAttribute('aria-valuemax')).toBe('13');
+    expect(traveller1.getAttribute('aria-valuenow')).toBe('0');
+    expect(traveller1.getAttribute('aria-valuetext')).toBe('A');
     expect(traveller1.getAttribute('style')).toBe('cursor: col-resize;');
     await expect(traveller1.innerHTML).toMatchFileSnapshot('snapshots/brush-traveller1.svg');
 
@@ -148,7 +293,10 @@ describe('<Brush />', () => {
       'tabindex',
       'role',
       'aria-label',
+      'aria-valuemin',
+      'aria-valuemax',
       'aria-valuenow',
+      'aria-valuetext',
       'style',
     ]);
     expect(traveller2.getAttribute('class')).toBe('recharts-layer recharts-brush-traveller');
@@ -156,8 +304,10 @@ describe('<Brush />', () => {
     expect(traveller2.getAttribute('role')).toBe('slider');
     // sic! the label says "value" but it actually renders `name` property, not the dataKey, why?
     expect(traveller2.getAttribute('aria-label')).toBe('Min value: A, Max value: N');
-    // this is using X in pixels, not value, why? Doesn't sound very accessible
-    expect(traveller2.getAttribute('aria-valuenow')).toBe('495');
+    expect(traveller2.getAttribute('aria-valuemin')).toBe('0');
+    expect(traveller2.getAttribute('aria-valuemax')).toBe('13');
+    expect(traveller2.getAttribute('aria-valuenow')).toBe('13');
+    expect(traveller2.getAttribute('aria-valuetext')).toBe('N');
     expect(traveller2.getAttribute('style')).toBe('cursor: col-resize;');
     await expect(traveller2.innerHTML).toMatchFileSnapshot('snapshots/brush-traveller2.svg');
   });
@@ -461,6 +611,35 @@ describe('<Brush />', () => {
       });
     });
 
+    test('Travellers should move by `gap` data points with the keyboard', () => {
+      const onChange = vi.fn();
+      const { container } = render(
+        <BarChart width={400} height={100} data={data}>
+          <Brush dataKey="value" x={100} y={50} width={400} height={40} gap={2} onChange={onChange} />
+        </BarChart>,
+      );
+
+      const [leftTraveller, rightTraveller] = Array.from(container.querySelectorAll('.recharts-brush-traveller'));
+      assertNotNull(leftTraveller);
+      assertNotNull(rightTraveller);
+
+      fireEvent.keyDown(leftTraveller, { key: 'ArrowRight' });
+      expectLastCalledWith(onChange, { startIndex: 2, endIndex: 13 });
+      fireEvent.keyDown(leftTraveller, { key: 'ArrowRight' });
+      expectLastCalledWith(onChange, { startIndex: 4, endIndex: 13 });
+      fireEvent.keyDown(leftTraveller, { key: 'ArrowLeft' });
+      expectLastCalledWith(onChange, { startIndex: 2, endIndex: 13 });
+
+      // the last index is not on the gap grid, but it stays reachable, as when dragging
+      fireEvent.keyDown(rightTraveller, { key: 'ArrowLeft' });
+      expectLastCalledWith(onChange, { startIndex: 2, endIndex: 12 });
+      fireEvent.keyDown(rightTraveller, { key: 'ArrowLeft' });
+      expectLastCalledWith(onChange, { startIndex: 2, endIndex: 10 });
+      fireEvent.keyDown(rightTraveller, { key: 'ArrowRight' });
+      fireEvent.keyDown(rightTraveller, { key: 'ArrowRight' });
+      expectLastCalledWith(onChange, { startIndex: 2, endIndex: 13 });
+    });
+
     test('Travellers should move when valid keyboard events are fired AFTER mouse interaction', async () => {
       const { container } = render(
         <BarChart width={400} height={100} data={data}>
@@ -496,6 +675,73 @@ describe('<Brush />', () => {
       await waitFor(() => {
         expect(text.textContent).toBe('10');
       });
+    });
+
+    test('Travellers should move by one step with the keyboard after being dragged past each other', () => {
+      const onChange = vi.fn();
+      const { container } = render(
+        <BarChart width={400} height={100} data={data}>
+          <Brush
+            dataKey="value"
+            x={100}
+            y={50}
+            width={400}
+            height={40}
+            startIndex={2}
+            endIndex={6}
+            onChange={onChange}
+          />
+        </BarChart>,
+      );
+
+      const [leftTraveller, rightTraveller] = Array.from(container.querySelectorAll('.recharts-brush-traveller'));
+      assertNotNull(leftTraveller);
+      assertNotNull(rightTraveller);
+
+      // drag the left traveller past the right one, so the dragged traveller now holds the end index
+      fireEvent.mouseDown(leftTraveller);
+      fireEvent.mouseMove(leftTraveller, { clientX: 250 });
+      fireEvent.mouseUp(leftTraveller);
+      expectLastCalledWith(onChange, { startIndex: 6, endIndex: 10 });
+
+      fireEvent.keyDown(leftTraveller, { key: 'ArrowLeft' });
+      expectLastCalledWith(onChange, { startIndex: 6, endIndex: 9 });
+
+      fireEvent.keyDown(leftTraveller, { key: 'ArrowRight' });
+      fireEvent.keyDown(leftTraveller, { key: 'ArrowRight' });
+      expectLastCalledWith(onChange, { startIndex: 6, endIndex: 11 });
+
+      // the other traveller now holds the start index
+      fireEvent.keyDown(rightTraveller, { key: 'ArrowLeft' });
+      expectLastCalledWith(onChange, { startIndex: 5, endIndex: 11 });
+    });
+
+    test('Travellers should report the data index they sit on as their slider value', () => {
+      const { container } = render(
+        <BarChart width={400} height={100} data={data}>
+          <Brush dataKey="value" x={100} y={50} width={400} height={40} startIndex={2} endIndex={6} />
+        </BarChart>,
+      );
+
+      const [leftTraveller, rightTraveller] = Array.from(container.querySelectorAll('.recharts-brush-traveller'));
+      assertNotNull(leftTraveller);
+      assertNotNull(rightTraveller);
+      const valuesOf = (traveller: Element) => [
+        traveller.getAttribute('aria-valuenow'),
+        traveller.getAttribute('aria-valuetext'),
+      ];
+      expect(valuesOf(leftTraveller)).toEqual(['2', 'C']);
+      expect(valuesOf(rightTraveller)).toEqual(['6', 'G']);
+
+      fireEvent.keyDown(leftTraveller, { key: 'ArrowRight' });
+      expect(valuesOf(leftTraveller)).toEqual(['3', 'D']);
+
+      // drag the left traveller past the right one, so the dragged traveller now holds the end index
+      fireEvent.mouseDown(leftTraveller);
+      fireEvent.mouseMove(leftTraveller, { clientX: 250 });
+      fireEvent.mouseUp(leftTraveller);
+      expect(valuesOf(leftTraveller)).toEqual(['11', 'L']);
+      expect(valuesOf(rightTraveller)).toEqual(['6', 'G']);
     });
 
     const ControlledPanoramicBrush = () => {
@@ -606,7 +852,7 @@ describe('<Brush />', () => {
       const slide = container.querySelector('.recharts-brush-slide') as SVGRectElement;
       const travellers = () => container.querySelectorAll('.recharts-brush-traveller');
       const positionsOf = (elements: NodeListOf<Element>) =>
-        Array.from(elements).map(el => el.getAttribute('aria-valuenow'));
+        Array.from(elements).map(el => el.querySelector('rect')?.getAttribute('x'));
 
       fireEvent.mouseDown(slide, { clientX: 200 });
       fireEvent.mouseMove(slide, { clientX: 220 });
@@ -619,7 +865,132 @@ describe('<Brush />', () => {
     });
   });
 
+  describe('dragging a traveller when start/endIndex are controlled with useState in onChange', () => {
+    // https://github.com/recharts/recharts/issues/2672
+    const ControlledBrush = () => {
+      const [range, setRange] = useState({ startIndex: 0, endIndex: data.length - 1 });
+
+      return (
+        <>
+          <BarChart width={400} height={100} data={data}>
+            <Bar dataKey="value" isAnimationActive={false} />
+            <Brush
+              dataKey="value"
+              x={100}
+              y={50}
+              width={400}
+              height={40}
+              startIndex={range.startIndex}
+              endIndex={range.endIndex}
+              onChange={({ startIndex, endIndex }) => setRange({ startIndex, endIndex })}
+            />
+          </BarChart>
+          <output aria-label="selected range">{`${range.startIndex}-${range.endIndex}`}</output>
+        </>
+      );
+    };
+
+    test('should keep following the mouse past several data points instead of resetting', () => {
+      const { container } = render(<ControlledBrush />);
+      const traveller = container.querySelector('.recharts-brush-traveller');
+      assertNotNull(traveller);
+      const selectedRange = screen.getByLabelText('selected range');
+      const selectedStartIndex = (): number => {
+        const match = /^(\d+)-\d+$/.exec(selectedRange.textContent ?? '');
+        if (!match) {
+          throw new Error(`Expected the selected range to be "start-end", got "${selectedRange.textContent}"`);
+        }
+        return Number(match[1]);
+      };
+
+      fireEvent.mouseDown(traveller);
+      const startIndexes: number[] = [];
+      for (const clientX of [50, 100, 150, 200]) {
+        fireEvent.mouseMove(traveller, { clientX });
+        startIndexes.push(selectedStartIndex());
+      }
+      fireEvent.mouseUp(traveller);
+
+      // Every move passes more data points, so the start index follows the mouse instead of
+      // snapping back to its initial value after the first onChange.
+      expect(startIndexes).toEqual([1, 3, 4, 6]);
+      // Same selection as the uncontrolled Brush dragged by the same distance (see 'with panorama').
+      expect(selectedRange).toHaveTextContent(`6-${data.length - 1}`);
+    });
+  });
+
   describe('panorama and state integration', () => {
+    describe('props of the main chart', () => {
+      const settingsOfMainChart = [
+        { name: 'barGap', selector: (state: RechartsRootState) => state.rootProps.barGap, expected: 17 },
+        {
+          name: 'stackOffset',
+          selector: (state: RechartsRootState) => state.rootProps.stackOffset,
+          expected: 'expand',
+        },
+        { name: 'syncId', selector: (state: RechartsRootState) => state.rootProps.syncId, expected: 'main' },
+        {
+          name: 'throttleDelay',
+          selector: (state: RechartsRootState) => state.eventSettings.throttleDelay,
+          expected: 50,
+        },
+      ];
+
+      describe('with a panorama chart that has default props', () => {
+        const renderTestCase = createSelectorTestCase(({ children }) => (
+          <BarChart
+            width={400}
+            height={300}
+            data={pageData}
+            barGap={17}
+            stackOffset="expand"
+            syncId="main"
+            throttleDelay={50}
+          >
+            <Bar dataKey="uv" />
+            <Brush>
+              <LineChart>
+                <Line dataKey="uv" />
+              </LineChart>
+            </Brush>
+            {children}
+          </BarChart>
+        ));
+
+        it.each(settingsOfMainChart)('should keep $name of the main chart', ({ selector, expected }) => {
+          const { spy } = renderTestCase(selector);
+          expectLastCalledWith(spy, expected);
+        });
+      });
+
+      describe('with a panorama chart that has props of its own', () => {
+        const renderTestCase = createSelectorTestCase(({ children }) => (
+          <BarChart
+            width={400}
+            height={300}
+            data={pageData}
+            barGap={17}
+            stackOffset="expand"
+            syncId="main"
+            throttleDelay={50}
+          >
+            <Bar dataKey="uv" />
+            <Brush>
+              <BarChart barGap={3} stackOffset="silhouette" syncId="panorama" throttleDelay={10}>
+                <Bar dataKey="uv" />
+              </BarChart>
+            </Brush>
+            {children}
+          </BarChart>
+        ));
+
+        it.each(settingsOfMainChart)('should keep $name of the main chart', ({ selector, expected }) => {
+          const { spy } = renderTestCase(selector);
+          expectLastCalledWith(spy, expected);
+        });
+      });
+    });
+
     it('should select data from the parent chart', () => {
       const rootDataSpy = vi.fn();
       const panoramaDataSpy = vi.fn();
@@ -656,6 +1027,39 @@ describe('<Brush />', () => {
 
       expect(rootDataSpy).toHaveBeenLastCalledWith(pageData);
       expect(panoramaDataSpy).toHaveBeenLastCalledWith(pageData);
+    });
+
+    it('should ignore the data, size, margin and layout props of the panorama chart', () => {
+      const panoramaDataSpy = vi.fn();
+      const panoramaViewBoxSpy = vi.fn();
+      const panoramaLayoutSpy = vi.fn();
+
+      const PanoramaComp = (): null => {
+        panoramaDataSpy(useAppSelector(state => selectDisplayedData(state, 'xAxis', 0, true)));
+        panoramaViewBoxSpy(useViewBox());
+        panoramaLayoutSpy(useChartLayout());
+        return null;
+      };
+
+      render(
+        <ComposedChart height={300} width={500} data={pageData} margin={{ top: 11, right: 22, left: 33, bottom: 44 }}>
+          <Brush>
+            <ComposedChart
+              data={pageData.slice(0, 2)}
+              width={50}
+              height={50}
+              margin={{ top: 5, right: 5, bottom: 5, left: 5 }}
+              layout="vertical"
+            >
+              <Customized component={<PanoramaComp />} />
+            </ComposedChart>
+          </Brush>
+        </ComposedChart>,
+      );
+
+      expect(panoramaDataSpy).toHaveBeenLastCalledWith(pageData);
+      expect(panoramaViewBoxSpy).toHaveBeenLastCalledWith({ height: 38, width: 443, x: 1, y: 1 });
+      expect(panoramaLayoutSpy).toHaveBeenLastCalledWith('horizontal');
     });
 
     it('should have its own viewBox, and its own YAxis range', () => {
@@ -709,6 +1113,87 @@ describe('<Brush />', () => {
 
       expect(rootYAxisRangeSpy).toHaveBeenLastCalledWith([216, 11]);
       expect(panoramaYAxisRangeSpy).toHaveBeenLastCalledWith([39, 1]);
+    });
+
+    it('should not let graphical items inside the panorama change the main chart', () => {
+      const panoramaItemData = [
+        { name: 'X', other: 1 },
+        { name: 'Y', other: 99999 },
+      ];
+      const rootXDomainSpy = vi.fn();
+      const rootYDomainSpy = vi.fn();
+      const tooltipTicksSpy = vi.fn();
+      const panoramaXDomainSpy = vi.fn();
+      const panoramaYDomainSpy = vi.fn();
+
+      const RootComp = (): null => {
+        rootXDomainSpy(useAppSelector(state => selectAxisDomain(state, 'xAxis', 0, false)));
+        rootYDomainSpy(useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, false)));
+        tooltipTicksSpy(useAppSelector(state => selectTooltipAxisTicks(state)?.map(tick => tick.value)));
+        return null;
+      };
+
+      const PanoramaComp = (): null => {
+        panoramaXDomainSpy(useAppSelector(state => selectAxisDomain(state, 'xAxis', 0, true)));
+        panoramaYDomainSpy(useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, true)));
+        return null;
+      };
+
+      render(
+        <ComposedChart height={300} width={500} data={pageData}>
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Line dataKey="uv" />
+          <Customized component={<RootComp />} />
+          <Brush>
+            <ComposedChart>
+              <Line data={panoramaItemData} dataKey="other" />
+              <Customized component={<PanoramaComp />} />
+            </ComposedChart>
+          </Brush>
+        </ComposedChart>,
+      );
+
+      const pageNames = pageData.map(entry => entry.name);
+      expect(rootXDomainSpy).toHaveBeenLastCalledWith(pageNames);
+      expect(rootYDomainSpy).toHaveBeenLastCalledWith([0, 1520]);
+      expect(tooltipTicksSpy).toHaveBeenLastCalledWith(pageNames);
+      expect(panoramaXDomainSpy).toHaveBeenLastCalledWith(['X', 'Y']);
+      expect(panoramaYDomainSpy).toHaveBeenLastCalledWith([0, 99999]);
+    });
+
+    it('should not stack the panorama areas on top of the main chart areas', () => {
+      const rootYDomainSpy = vi.fn();
+      const panoramaYDomainSpy = vi.fn();
+
+      const RootComp = (): null => {
+        rootYDomainSpy(useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, false)));
+        return null;
+      };
+
+      const PanoramaComp = (): null => {
+        panoramaYDomainSpy(useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, true)));
+        return null;
+      };
+
+      render(
+        <ComposedChart height={300} width={500} data={pageData}>
+          <YAxis />
+          <Area dataKey="uv" stackId="a" />
+          <Area dataKey="pv" stackId="a" />
+          <Customized component={<RootComp />} />
+          <Brush>
+            <ComposedChart>
+              <Area dataKey="uv" stackId="a" />
+              <Area dataKey="pv" stackId="a" />
+              <Customized component={<PanoramaComp />} />
+            </ComposedChart>
+          </Brush>
+        </ComposedChart>,
+      );
+
+      expect(rootYDomainSpy).toHaveBeenLastCalledWith([0, 2680]);
+      expect(panoramaYDomainSpy).toHaveBeenLastCalledWith([0, 2680]);
     });
   });
 
@@ -772,6 +1257,319 @@ describe('<Brush />', () => {
       );
       expect(brushAttributes.filter(value => value.includes('NaN'))).toEqual([]);
       expect(container.querySelectorAll('.recharts-line-dot')).toHaveLength(data.length);
+    });
+  });
+
+  describe('interactions', () => {
+    // 14 data points between x=100 and x=495 put the data points about 30px apart
+    function renderBrush(props: BrushProps = {}) {
+      const onChange = vi.fn();
+      const onDragEnd = vi.fn();
+      const result = render(
+        <BarChart width={400} height={100} data={data}>
+          <Brush
+            dataKey="value"
+            x={100}
+            y={50}
+            width={400}
+            height={40}
+            onChange={onChange}
+            onDragEnd={onDragEnd}
+            {...props}
+          />
+        </BarChart>,
+      );
+      const { container } = result;
+      const brush = container.querySelector('.recharts-brush');
+      const slide = container.querySelector('.recharts-brush-slide');
+      const [startTraveller, endTraveller] = Array.from(container.querySelectorAll('.recharts-brush-traveller'));
+      assertNotNull(brush);
+      assertNotNull(slide);
+      assertNotNull(startTraveller);
+      assertNotNull(endTraveller);
+      return { ...result, brush, slide, startTraveller, endTraveller, onChange, onDragEnd };
+    }
+
+    const brushTexts = (container: Element) => container.querySelector('.recharts-brush-texts');
+
+    describe('with the mouse', () => {
+      test('should move the selection when the slide is dragged in either direction', () => {
+        const { slide, onChange } = renderBrush({ startIndex: 3, endIndex: 6 });
+
+        fireEvent.mouseDown(slide, { clientX: 200 });
+        fireEvent.mouseMove(window, { clientX: 170 });
+        expectLastCalledWith(onChange, { startIndex: 2, endIndex: 5 });
+
+        fireEvent.mouseMove(window, { clientX: 231 });
+        expectLastCalledWith(onChange, { startIndex: 4, endIndex: 7 });
+      });
+
+      test('should stop the slide at both ends of the brush', () => {
+        const { slide, onChange } = renderBrush({ startIndex: 3, endIndex: 6 });
+
+        fireEvent.mouseDown(slide, { clientX: 200 });
+        fireEvent.mouseMove(window, { clientX: -1000 });
+        expectLastCalledWith(onChange, { startIndex: 0, endIndex: 3 });
+
+        fireEvent.mouseMove(window, { clientX: 1000 });
+        expectLastCalledWith(onChange, { startIndex: 10, endIndex: 13 });
+      });
+
+      test('should not call onChange when the mouse moves vertically', () => {
+        const { slide, onChange } = renderBrush({ startIndex: 3, endIndex: 6 });
+
+        fireEvent.mouseDown(slide, { clientX: 200, clientY: 60 });
+        fireEvent.mouseMove(window, { clientX: 200, clientY: 80 });
+
+        expect(onChange).not.toHaveBeenCalled();
+      });
+
+      test('should show the texts only while hovering over the slide', () => {
+        const { container, slide } = renderBrush();
+
+        fireEvent.mouseEnter(slide);
+        expect(brushTexts(container)).not.toBeNull();
+
+        fireEvent.mouseLeave(slide);
+        expect(brushTexts(container)).toBeNull();
+      });
+
+      test('should keep following a traveller that was dragged past the other one', () => {
+        const { startTraveller, onChange } = renderBrush({ startIndex: 2, endIndex: 6 });
+
+        fireEvent.mouseDown(startTraveller, { clientX: 0 });
+        fireEvent.mouseMove(window, { clientX: 250 });
+        expectLastCalledWith(onChange, { startIndex: 6, endIndex: 10 });
+
+        fireEvent.mouseMove(window, { clientX: 280 });
+        expectLastCalledWith(onChange, { startIndex: 6, endIndex: 11 });
+      });
+
+      test('should keep following the end traveller after it was dragged past the start one', () => {
+        const { endTraveller, onChange } = renderBrush({ startIndex: 6, endIndex: 10 });
+
+        fireEvent.mouseDown(endTraveller, { clientX: 300 });
+        fireEvent.mouseMove(window, { clientX: 100 });
+        expectLastCalledWith(onChange, { startIndex: 3, endIndex: 6 });
+
+        fireEvent.mouseMove(window, { clientX: 70 });
+        expectLastCalledWith(onChange, { startIndex: 2, endIndex: 6 });
+      });
+
+      test('should let the end traveller reach the last index when it is not on the gap grid', () => {
+        const { endTraveller, onChange } = renderBrush({ gap: 2, startIndex: 2, endIndex: 12 });
+
+        fireEvent.mouseDown(endTraveller, { clientX: 400 });
+        fireEvent.mouseMove(window, { clientX: 500 });
+
+        expectLastCalledWith(onChange, { startIndex: 2, endIndex: 13 });
+      });
+
+      test('should not call onChange while a traveller is between two steps of the gap', () => {
+        // both travellers sit on the last index, which is not a multiple of the gap
+        const { startTraveller, onChange } = renderBrush({ gap: 2, startIndex: 13, endIndex: 13 });
+
+        fireEvent.mouseDown(startTraveller, { clientX: 200 });
+        fireEvent.mouseMove(window, { clientX: 200 });
+
+        expect(onChange).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('with touch', () => {
+      test('should drag a traveller and end the drag on touchend', () => {
+        const { startTraveller, onChange, onDragEnd } = renderBrush();
+
+        fireEvent.touchStart(startTraveller, { changedTouches: [{ pageX: 100 }] });
+        fireEvent.touchMove(startTraveller, { changedTouches: [{ pageX: 161 }] });
+        expectLastCalledWith(onChange, { startIndex: 2, endIndex: 13 });
+
+        fireEvent.touchEnd(window);
+        expect(onDragEnd).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: 13 });
+      });
+
+      test('should drag the slide', () => {
+        const { slide, onChange } = renderBrush({ startIndex: 3, endIndex: 6 });
+
+        fireEvent.touchStart(slide, { changedTouches: [{ pageX: 200 }] });
+        fireEvent.touchMove(slide, { changedTouches: [{ pageX: 231 }] });
+
+        expectLastCalledWith(onChange, { startIndex: 4, endIndex: 7 });
+      });
+
+      test('should ignore a touchmove without any changed touches', () => {
+        const { startTraveller, onChange } = renderBrush();
+
+        fireEvent.touchStart(startTraveller, { changedTouches: [{ pageX: 100 }] });
+        fireEvent.touchMove(startTraveller, { changedTouches: [] });
+
+        expect(onChange).not.toHaveBeenCalled();
+      });
+
+      test('should ignore a touchmove that did not start on the slide or a traveller', () => {
+        const { brush, onChange } = renderBrush();
+
+        fireEvent.touchMove(brush, { changedTouches: [{ pageX: 161 }] });
+
+        expect(onChange).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('when the mouse leaves the brush', () => {
+      const wait = (ms: number) =>
+        act(
+          () =>
+            new Promise<void>(resolve => {
+              setTimeout(resolve, ms);
+            }),
+        );
+
+      test('should end the drag after leaveTimeOut', async () => {
+        const { brush, slide, onDragEnd } = renderBrush({ leaveTimeOut: 20 });
+
+        fireEvent.mouseDown(slide, { clientX: 200 });
+        fireEvent.mouseLeave(brush);
+        expect(onDragEnd).not.toHaveBeenCalled();
+
+        await waitFor(() => expect(onDragEnd).toHaveBeenCalledExactlyOnceWith({ startIndex: 0, endIndex: 13 }));
+      });
+
+      test('should keep dragging if the mouse moves again before leaveTimeOut', async () => {
+        const { brush, startTraveller, onDragEnd } = renderBrush({ leaveTimeOut: 20 });
+
+        fireEvent.mouseDown(startTraveller, { clientX: 100 });
+        fireEvent.mouseLeave(brush);
+        fireEvent.mouseMove(window, { clientX: 161 });
+        await wait(50);
+
+        expect(onDragEnd).not.toHaveBeenCalled();
+      });
+
+      test('should not end a drag when nothing is being dragged', async () => {
+        const { brush, onDragEnd } = renderBrush({ leaveTimeOut: 20 });
+
+        fireEvent.mouseLeave(brush);
+        await wait(50);
+
+        expect(onDragEnd).not.toHaveBeenCalled();
+      });
+
+      test('should clear the pending timer on unmount', () => {
+        const { brush, slide, unmount, onDragEnd } = renderBrush({ leaveTimeOut: 500 });
+        const setTimeoutSpy = vi.spyOn(window, 'setTimeout');
+        const clearTimeoutSpy = vi.spyOn(window, 'clearTimeout');
+
+        fireEvent.mouseDown(slide, { clientX: 200 });
+        fireEvent.mouseLeave(brush);
+        const timerIndex = setTimeoutSpy.mock.calls.findIndex(([, delay]) => delay === 500);
+        const timer = setTimeoutSpy.mock.results[timerIndex]?.value;
+        expect(timer).toBeDefined();
+        unmount();
+
+        expect(clearTimeoutSpy).toHaveBeenCalledWith(timer);
+        expect(onDragEnd).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('with the keyboard', () => {
+      test('should leave keys other than the left and right arrows to the browser', () => {
+        const { startTraveller, onChange } = renderBrush();
+
+        const notPrevented = fireEvent.keyDown(startTraveller, { key: 'Tab' });
+
+        expect(notPrevented).toBe(true);
+        expect(onChange).not.toHaveBeenCalled();
+      });
+
+      test('should not move the travellers outside of the data', () => {
+        const { startTraveller, endTraveller, onChange } = renderBrush();
+
+        fireEvent.keyDown(startTraveller, { key: 'ArrowLeft' });
+        fireEvent.keyDown(endTraveller, { key: 'ArrowRight' });
+
+        expect(onChange).not.toHaveBeenCalled();
+      });
+
+      test('should not move a traveller on top of the other one', () => {
+        const { startTraveller, endTraveller, onChange } = renderBrush({ startIndex: 3, endIndex: 4 });
+
+        fireEvent.keyDown(startTraveller, { key: 'ArrowRight' });
+        fireEvent.keyDown(endTraveller, { key: 'ArrowLeft' });
+
+        expect(onChange).not.toHaveBeenCalled();
+      });
+
+      test('should hide the texts when the end traveller loses focus', () => {
+        const { container, endTraveller } = renderBrush();
+
+        fireEvent.focus(endTraveller);
+        expect(brushTexts(container)).not.toBeNull();
+
+        fireEvent.blur(endTraveller);
+        expect(brushTexts(container)).toBeNull();
+      });
+    });
+
+    describe('when startIndex and endIndex props change', () => {
+      test.each([
+        { startIndex: 4, endIndex: 6 },
+        { startIndex: 3, endIndex: 9 },
+      ])('should move the travellers to $startIndex and $endIndex', ({ startIndex, endIndex }) => {
+        const chart = (props: BrushProps) => (
+          <BarChart width={400} height={100} data={data}>
+            <Brush dataKey="value" {...props} />
+          </BarChart>
+        );
+        const { container, rerender } = render(chart({ startIndex: 3, endIndex: 6 }));
+        const positions = () =>
+          Array.from(container.querySelectorAll('.recharts-brush-traveller rect'), rect => rect.getAttribute('x'));
+        const initialPositions = positions();
+
+        rerender(chart({ startIndex, endIndex }));
+        const { container: expected } = render(chart({ startIndex, endIndex }));
+
+        expect(positions()).not.toEqual(initialPositions);
+        expect(positions()).toEqual(
+          Array.from(expected.querySelectorAll('.recharts-brush-traveller rect'), rect => rect.getAttribute('x')),
+        );
+      });
+    });
+
+    describe('labels', () => {
+      test('should format the texts with tickFormatter', () => {
+        const { container } = renderBrush({
+          alwaysShowText: true,
+          tickFormatter: (value, index) => `${index}: ${value}`,
+        });
+
+        expect(brushTexts(container)?.children[0]).toHaveTextContent('0: 10');
+        expect(brushTexts(container)?.children[1]).toHaveTextContent('13: 10');
+      });
+
+      test('should label the travellers with the dataKey value when the data has no name', () => {
+        const { container } = render(
+          <BarChart width={400} height={100} data={[{ value: 1 }, { value: 2 }]}>
+            <Brush dataKey="value" />
+          </BarChart>,
+        );
+        const traveller = container.querySelector('.recharts-brush-traveller');
+
+        expect(traveller).toHaveAttribute('aria-label', 'Min value: 1, Max value: 2');
+        expect(traveller).toHaveAttribute('aria-valuetext', '1');
+      });
+
+      test('should omit the traveller labels when the data has no value for the dataKey', () => {
+        // `name` takes precedence over the dataKey, so this case needs data without it
+        const { container } = render(
+          <BarChart width={400} height={100} data={[{ value: 1 }, { value: 2 }]}>
+            <Brush dataKey="missing" />
+          </BarChart>,
+        );
+        const traveller = container.querySelector('.recharts-brush-traveller');
+
+        expect(traveller).not.toHaveAttribute('aria-label');
+        expect(traveller).not.toHaveAttribute('aria-valuetext');
+      });
     });
   });
 

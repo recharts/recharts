@@ -7,7 +7,6 @@ export const map = {
   },
   home: {
     slogan: '基于 React 的组合式图表',
-    install: '安装',
     composable: '组合',
     composableContent: '用解耦的、可重用的 React 组件快速构建你的图表。',
     reliable: '可靠',
@@ -55,6 +54,7 @@ export const map = {
     'theme-color-testing': '主题颜色测试',
     'label-colors': '标签颜色',
     patterns: '图案与渐变',
+    'zoom-and-pan': '缩放与平移',
   },
   guideSections: {
     'getting-started': '入门',

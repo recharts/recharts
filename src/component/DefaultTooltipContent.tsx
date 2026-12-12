@@ -5,7 +5,7 @@
 import * as React from 'react';
 import { CSSProperties, HTMLAttributes, ReactNode, SVGProps } from 'react';
 import sortBy from 'es-toolkit/compat/sortBy';
-import { clsx } from 'clsx';
+import { clsx } from '../util/clsx';
 import { isNullish, isNumOrStr } from '../util/DataUtils';
 import { DataKey } from '../util/types';
 import { TooltipPayload, TooltipPayloadEntry } from '../state/tooltipSlice';
@@ -18,6 +18,7 @@ function defaultFormatter(value: ValueType | undefined): React.ReactNode {
 
 export type TooltipType = 'none';
 /**
+ * @since 3.8
  * @public
  */
 export type ValueType = number | string | ReadonlyArray<number | string>;
@@ -31,6 +32,7 @@ export type Formatter<TValue extends ValueType = ValueType, TName extends NameTy
 ) => [React.ReactNode, TName] | React.ReactNode;
 
 /**
+ * @since 3.7
  * @public
  */
 export interface Payload<TValue extends ValueType = ValueType, TName extends NameType = NameType> extends Omit<
@@ -61,6 +63,7 @@ export interface Payload<TValue extends ValueType = ValueType, TName extends Nam
 
 /**
  * @inline
+ * @since 3.8
  * @public
  */
 export type TooltipItemSorter<TValue extends ValueType = ValueType, TName extends NameType = NameType> =
@@ -170,7 +173,7 @@ export const DefaultTooltipContent = (props: Props) => {
         let finalValue: React.ReactNode = value;
         let finalName: React.ReactNode = name;
         if (finalFormatter) {
-          const formatted = finalFormatter(value, name, entry, i, payload);
+          const formatted = finalFormatter(value, name, entry, i, sortedPayload);
           if (Array.isArray(formatted)) {
             [finalValue, finalName] = formatted;
           } else if (formatted != null) {

@@ -2,6 +2,7 @@ import { SyntheticEvent, MouseEvent, TouchEvent } from 'react';
 import { MouseHandlerDataParam } from '../synchronisation/types';
 
 /**
+ * @since 3.11
  * @public
  */
 export type TooltipTrigger = 'hover' | 'click';

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import omit from 'es-toolkit/compat/omit';
+import { omit } from 'es-toolkit';
 import {
   Key,
   MutableRefObject,
@@ -11,8 +11,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { clsx } from 'clsx';
 import { Series } from 'victory-vendor/d3-shape';
+import { clsx } from '../util/clsx';
 import { Props as RectangleProps, RectRadius } from '../shape/Rectangle';
 import { Layer } from '../container/Layer';
 import { ErrorBarDataItem, ErrorBarDataPointFormatter } from './ErrorBar';
@@ -105,6 +105,16 @@ import {
   useUnthemedColors,
 } from '../theme/dataEntryStyles';
 import { getActiveStyleOverrides, useThemedActiveStyles } from '../theme/activeStyles';
+import {
+  GeometryProjector,
+  ItemsProjector,
+  SameItems,
+  useZoomAwareAnimation,
+  useZoomAwareInterpolator,
+  useZoomProjection,
+} from '../animation/zoomAnimationRegistry';
+import { projectLength, projectNullablePosition, projectPosition, ZoomProjection } from '../util/zoom/projection';
+import { ZoomDimension } from '../state/zoomSlice';
 import { RechartsFill } from '../fill/RechartsFill';
 import {
   EntryFillDefinitions,
@@ -132,9 +142,10 @@ type BarRectangleType = {
 };
 
 /**
+ * @since 3.6
  * @public
  */
-export interface BarRectangleItem extends Omit<RectangleProps, 'fill'> {
+export interface BarRectangleItem<DataPointType = any> extends Omit<RectangleProps, 'fill'> {
   /**
    * The color of the entry. A fill object in the props paints the entry with its definition.
    */
@@ -143,7 +154,10 @@ export interface BarRectangleItem extends Omit<RectangleProps, 'fill'> {
   /** the coordinate of background rectangle */
   background?: BarRectangleType;
   tooltipPosition: Coordinate;
-  readonly payload?: any;
+  /**
+   * The data point that this bar represents.
+   */
+  readonly payload?: DataPointType;
   parentViewBox: CartesianViewBoxRequired;
   // These are inherited from RectangleProps, but we need to redefine them here and make non-nullable
   x: number;
@@ -162,9 +176,10 @@ export interface BarRectangleItem extends Omit<RectangleProps, 'fill'> {
 }
 
 /**
+ * @since 3.7
  * @public
  */
-export type BarShapeProps = BarRectangleItem &
+export type BarShapeProps<DataPointType = any> = BarRectangleItem<DataPointType> &
   ShapeAnimationProps & {
     isActive: boolean;
     index: number;
@@ -284,7 +299,7 @@ export interface BarProps<DataPointType, ValueAxisType>
    *
    * @see {@link https://recharts.github.io/en-US/examples/CustomShapeBarChart/ Custom shape bar chart example}
    */
-  shape?: ActiveShape<BarShapeProps, SVGPathElement>;
+  shape?: ActiveShape<BarShapeProps<DataPointType>, SVGPathElement>;
 
   /**
    * The active bar is shown when a user enters a bar chart and this chart has tooltip. Options:
@@ -301,7 +316,7 @@ export interface BarProps<DataPointType, ValueAxisType>
    * @example <Bar activeBar={{ fill: 'red' }} />
    * @example <Bar activeBar={CustomActiveBarFn} />
    */
-  activeBar?: ActiveShape<BarShapeProps, SVGPathElement>;
+  activeBar?: ActiveShape<BarShapeProps<DataPointType>, SVGPathElement>;
   /**
    * Renders a background for each bar. Options:
    *  - `false`: no background;
@@ -314,7 +329,7 @@ export interface BarProps<DataPointType, ValueAxisType>
    *
    * @see {@link https://recharts.github.io/en-US/examples/BarChartHasBackground/ BarChart with background example}
    */
-  background?: ActiveShape<BarShapeProps, SVGPathElement> & ZIndexable;
+  background?: ActiveShape<BarShapeProps<DataPointType>, SVGPathElement> & ZIndexable;
   /**
    * The radius of corners.
    *
@@ -369,7 +384,7 @@ export interface BarProps<DataPointType, ValueAxisType>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<BarRectangleItem, CartesianLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<BarRectangleItem<DataPointType>, CartesianLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -385,7 +400,7 @@ export interface BarProps<DataPointType, ValueAxisType>
    * @see matchByDataKey
    * @see matchAppend
    */
-  animationMatchBy?: AnimationMatchByProp<BarRectangleItem>;
+  animationMatchBy?: AnimationMatchByProp<BarRectangleItem<DataPointType>>;
   /**
    * The unique identifier of this component.
    * Used as an HTML attribute `id`, and also to identify this element internally.
@@ -422,8 +437,8 @@ export interface BarProps<DataPointType, ValueAxisType>
   zIndex?: number;
 }
 
-type BarMouseEvent = (
-  data: BarRectangleItem,
+type BarMouseEvent<DataPointType> = (
+  data: BarRectangleItem<DataPointType>,
   index: number,
   event: React.MouseEvent<SVGPathElement, MouseEvent>,
 ) => void;
@@ -434,41 +449,41 @@ type BarMouseEvent = (
  *
  * @internal
  */
-export interface BarEvents {
+export interface BarEvents<DataPointType = any> {
   /**
    * The customized event handler of click on the bars in this group
    *
    * @see {@link https://recharts.github.io/en-US/examples/BarChartWithCustomizedEvent/ Chart with customized event example}
    */
-  onClick: BarMouseEvent;
+  onClick: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mouseenter on the bars in this group
    */
-  onMouseEnter: BarMouseEvent;
+  onMouseEnter: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mouseleave on the bars in this group
    */
-  onMouseLeave: BarMouseEvent;
+  onMouseLeave: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mousemove on the bars in this group
    */
-  onMouseMove: BarMouseEvent;
+  onMouseMove: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mousedown on the bars in this group
    */
-  onMouseDown: BarMouseEvent;
+  onMouseDown: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mouseup on the bars in this group
    */
-  onMouseUp: BarMouseEvent;
+  onMouseUp: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mouseover on the bars in this group
    */
-  onMouseOver: BarMouseEvent;
+  onMouseOver: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mouseout on the bars in this group
    */
-  onMouseOut: BarMouseEvent;
+  onMouseOut: BarMouseEvent<DataPointType>;
 }
 
 type InternalBarProps = {
@@ -542,24 +557,24 @@ type InternalBarProps = {
   paintFill?: string;
 };
 
-type BarSvgProps = Omit<
-  PresentationAttributesAdaptChildEvent<BarRectangleItem, SVGPathElement>,
+type BarSvgProps<DataPointType> = Omit<
+  PresentationAttributesAdaptChildEvent<BarRectangleItem<DataPointType>, SVGPathElement>,
   'radius' | 'name' | 'ref'
 >;
 
 /**
  * @public
  */
-export type Props<DataPointType = any, ValueAxisType = any> = Partial<BarEvents> &
+export type Props<DataPointType = any, ValueAxisType = any> = Partial<BarEvents<DataPointType>> &
   BarProps<DataPointType, ValueAxisType> &
-  Omit<BarSvgProps, keyof BarEvents | 'fill'>;
+  Omit<BarSvgProps<DataPointType>, keyof BarEvents | 'fill'>;
 
 /**
  * Props with `fill` resolved to the base color string. Theme and color logic work with these.
  */
 type StringFillProps = Omit<Props, 'fill'> & { fill?: string };
 
-type InternalProps = BarSvgProps & InternalBarProps;
+type InternalProps = BarSvgProps<BarRectangleItem['payload']> & InternalBarProps;
 
 const computeLegendPayloadFromBarData = (
   props: StringFillProps,
@@ -622,7 +637,7 @@ const SetBarTooltipEntrySettings = React.memo(
 type BarBackgroundProps = {
   background?: ActiveShape<BarShapeProps, SVGPathElement>;
   data: ReadonlyArray<BarRectangleItem> | undefined;
-  dataKey: DataKey<any> | undefined;
+  dataKey: Props['dataKey'];
   allOtherBarProps: InternalProps;
 };
 
@@ -757,7 +772,7 @@ function BarRectangleWithActiveState(
     themedActiveStyles: ColorStyles2D | undefined;
     entry: BarRectangleItem;
     index: number;
-    dataKey: DataKey<any> | undefined;
+    dataKey: Props['dataKey'];
   },
 ) {
   const { shape, activeBar, baseProps, entryStyleOverrides, themedActiveStyles, entry, index, dataKey } = props;
@@ -880,7 +895,7 @@ function BarRectangleNeverActive(
     entryStyleOverrides: UnthemedColors | undefined;
     entry: BarRectangleItem;
     index: number;
-    dataKey: DataKey<any> | undefined;
+    dataKey: Props['dataKey'];
   },
 ) {
   const { shape, baseProps, entryStyleOverrides, entry, index, dataKey } = props;
@@ -1051,6 +1066,63 @@ const defaultBarAnimateItems: AnimationInterpolateFn<BarRectangleItem, Cartesian
   });
 };
 
+function projectBarRectangles(
+  rectangles: ReadonlyArray<BarRectangleItem> | undefined,
+  projection: ZoomProjection,
+  valueDimension: ZoomDimension,
+): ReadonlyArray<BarRectangleItem> | undefined {
+  return rectangles?.map(rect => ({
+    ...rect,
+    x: projectPosition(projection, 'x', rect.x),
+    y: projectPosition(projection, 'y', rect.y),
+    width: projectLength(projection, 'x', rect.width),
+    height: projectLength(projection, 'y', rect.height),
+    stackedBarStart: projectPosition(projection, valueDimension, rect.stackedBarStart),
+    tooltipPosition: {
+      x: projectPosition(projection, 'x', rect.tooltipPosition.x),
+      y: projectPosition(projection, 'y', rect.tooltipPosition.y),
+    },
+    background:
+      rect.background == null
+        ? rect.background
+        : {
+            ...rect.background,
+            x: projectNullablePosition(projection, 'x', rect.background.x),
+            y: projectNullablePosition(projection, 'y', rect.background.y),
+            width: projectLength(projection, 'x', rect.background.width),
+            height: projectLength(projection, 'y', rect.background.height),
+          },
+  }));
+}
+
+/*
+ * Moves bar rectangles with the zoom, see {@link useZoomAwareAnimation}. `stackedBarStart` lies on
+ * the value axis: y when the bars stand up (horizontal layout), x when they lie down.
+ */
+const projectVerticalBars: GeometryProjector<ReadonlyArray<BarRectangleItem> | undefined> = (rectangles, projection) =>
+  projectBarRectangles(rectangles, projection, 'y');
+const projectHorizontalBars: GeometryProjector<ReadonlyArray<BarRectangleItem> | undefined> = (
+  rectangles,
+  projection,
+) => projectBarRectangles(rectangles, projection, 'x');
+const projectVerticalBarItems: ItemsProjector<BarRectangleItem> = (rectangles, projection) =>
+  projectBarRectangles(rectangles, projection, 'y') ?? rectangles;
+const projectHorizontalBarItems: ItemsProjector<BarRectangleItem> = (rectangles, projection) =>
+  projectBarRectangles(rectangles, projection, 'x') ?? rectangles;
+
+/*
+ * Bars do not follow the zoom on their category axis: a fixed `barSize`, a `maxBarSize` and a `barGap`
+ * in pixels stay put while the band around them grows, and `minPointSize` clamps in pixels on the value
+ * axis. So a zoom can change bars in ways no projection undoes, and bars count as the same when their
+ * data is: the same values of the same data entries.
+ */
+const sameBars: SameItems<ReadonlyArray<BarRectangleItem> | undefined> = (previous, next, equal) =>
+  previous === next ||
+  (previous != null &&
+    next != null &&
+    previous.length === next.length &&
+    previous.every((rect, index) => rect.payload === next[index]?.payload && equal(rect.value, next[index]?.value)));
+
 function RectanglesWithAnimation({
   props,
   previousRectanglesRef,
@@ -1066,11 +1138,27 @@ function RectanglesWithAnimation({
     animationEasing,
     animationInterpolateFn,
     layout,
+    xAxisId,
+    yAxisId,
   } = props;
 
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks(
     props.onAnimationStart,
     props.onAnimationEnd,
+  );
+  const zoomProjection = useZoomProjection(xAxisId, yAxisId);
+  const zoomAware = useZoomAwareAnimation(
+    data,
+    data,
+    zoomProjection,
+    layout === 'vertical' ? projectHorizontalBars : projectVerticalBars,
+    sameBars,
+  );
+  const zoomAwareInterpolate = useZoomAwareInterpolator(
+    animationInterpolateFn,
+    defaultBarAnimateItems,
+    zoomProjection,
+    layout === 'vertical' ? projectHorizontalBarItems : projectVerticalBarItems,
   );
 
   return (
@@ -1082,9 +1170,9 @@ function RectanglesWithAnimation({
       unthemedColors={props.unthemedColors}
     >
       <AnimatedItems
-        animationInput={data}
+        animationInput={zoomAware.animationInput}
         animationIdPrefix="recharts-bar-"
-        items={data}
+        items={zoomAware.geometry}
         previousItemsRef={previousRectanglesRef}
         isAnimationActive={isAnimationActive}
         animationBegin={animationBegin}
@@ -1092,7 +1180,7 @@ function RectanglesWithAnimation({
         animationEasing={animationEasing}
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
-        animationInterpolateFn={animationInterpolateFn}
+        animationInterpolateFn={zoomAwareInterpolate}
         animationMatchBy={props.animationMatchBy}
         layout={layout}
       >
@@ -1100,7 +1188,7 @@ function RectanglesWithAnimation({
           <Layer>
             <BarRectangles
               props={props}
-              data={stepData}
+              data={zoomAware.toZoomed(stepData, animationElapsedTime) ?? stepData}
               animationElapsedTime={animationElapsedTime}
               isAnimating={isAnimating || animationElapsedTime < 1}
               isEntrance={isEntrance}
@@ -1351,7 +1439,7 @@ export function computeBarRectangles({
         }
       }
 
-      const minPointSize = minPointSizeCallback(minPointSizeProp, defaultMinPointSize)(value[1], index);
+      const minPointSize = minPointSizeCallback(minPointSizeProp)(value[1], index);
 
       if (layout === 'horizontal') {
         const baseValueScale = yAxis.scale.map(value[0]);
@@ -1432,7 +1520,7 @@ export function computeBarRectangles({
        * `id` from a data entry is never spread on rendered elements to avoid duplicate DOM ids.
        * The raw entry, id included, stays available through `payload`.
        */
-      const entryWithoutId = entry != null && typeof entry === 'object' ? omit(entry, ['id']) : entry;
+      const entryWithoutId = entry != null && typeof entry === 'object' && 'id' in entry ? omit(entry, ['id']) : entry;
       const barRectangleItem: BarRectangleItem = {
         // @ts-expect-error spread of unknown type
         ...entryWithoutId,

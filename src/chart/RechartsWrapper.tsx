@@ -11,22 +11,24 @@ import {
   useRef,
   useState,
 } from 'react';
-import { clsx } from 'clsx';
+import { clsx } from '../util/clsx';
 import { mouseLeaveChart } from '../state/tooltipSlice';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
+import { selectTooltipEventType } from '../state/selectors/selectTooltipEventType';
 import { mouseClickAction, mouseMoveAction } from '../state/mouseEventsMiddleware';
 import { useSynchronisedEventsFromOtherCharts } from '../synchronisation/useChartSynchronisation';
 import { focusAction, keyDownAction, blurAction } from '../state/keyboardEventsMiddleware';
 import { useReportScale } from '../util/useReportScale';
 import { ExternalMouseEvents } from './types';
 import { externalEventAction } from '../state/externalEventsMiddleware';
-import { touchEventAction } from '../state/touchEventsMiddleware';
+import { touchEventAction, touchStartAction } from '../state/touchEventsMiddleware';
 import { TooltipPortalContext } from '../context/tooltipPortalContext';
 import { LegendPortalContext } from '../context/legendPortalContext';
 import { ReportChartSize, selectChartLayout } from '../context/chartLayoutContext';
 import { useResponsiveContainerContext } from '../component/ResponsiveContainer';
 import { Percent } from '../util/types';
 import { useRechartsTheme } from '../theme/RechartsThemeContext';
+import { useElementSize } from '../util/useElementSize';
 
 export type RechartsWrapperProps = ExternalMouseEvents & {
   children: ReactNode;
@@ -74,122 +76,72 @@ type WrapperDivProps = HTMLAttributes<HTMLDivElement> & {
   height: number | string | undefined;
 };
 
-const ResponsiveDiv = forwardRef<HTMLDivElement, WrapperDivProps>((props: WrapperDivProps, ref): ReactNode => {
-  const observerRef: MutableRefObject<ResizeObserver | null> = useRef(null);
+type MeasuredDivProps = WrapperDivProps & {
+  /**
+   * If true, measures again whenever the div resizes. If false, measures once when the div mounts.
+   */
+  observe: boolean;
+  /**
+   * The width to report before the first measurement.
+   */
+  initialWidth: number;
+  /**
+   * The height to report before the first measurement.
+   */
+  initialHeight: number;
+};
 
-  const [sizes, setSizes] = useState<{
-    containerWidth: number;
-    containerHeight: number;
-  }>({
-    containerWidth: getNumberOrZero(props.style?.width),
-    containerHeight: getNumberOrZero(props.style?.height),
-  });
-
-  const setContainerSize = useCallback((newWidth: number, newHeight: number) => {
-    setSizes(prevState => {
-      const roundedWidth = Math.round(newWidth);
-      const roundedHeight = Math.round(newHeight);
-      if (prevState.containerWidth === roundedWidth && prevState.containerHeight === roundedHeight) {
-        return prevState;
-      }
-
-      return { containerWidth: roundedWidth, containerHeight: roundedHeight };
+/**
+ * Renders the wrapper div, measures its content box, and reports that as the chart size.
+ */
+const MeasuredDiv = forwardRef<HTMLDivElement, MeasuredDivProps>(
+  ({ observe, initialWidth, initialHeight, ...props }: MeasuredDivProps, ref): ReactNode => {
+    const [size, setMeasuredElement] = useElementSize({
+      box: 'content-box',
+      initialSize: { width: initialWidth, height: initialHeight },
+      observe,
+      // Without ResizeObserver (for example in jsdom) keep the size from props instead of measuring zero
+      measureWithoutResizeObserver: false,
     });
-  }, []);
 
-  const innerRef = useCallback(
-    (node: HTMLDivElement | null) => {
-      // 1. First, call the external ref if it was provided
-      if (typeof ref === 'function') {
-        ref(node);
-      }
+    const innerRef = useCallback(
+      (node: HTMLDivElement | null) => {
+        if (typeof ref === 'function') {
+          ref(node);
+        }
+        setMeasuredElement(node);
+      },
+      [ref, setMeasuredElement],
+    );
 
-      // 2. Disconnect any previously active ResizeObserver instance to prevent memory leaks
-      if (observerRef.current != null) {
-        observerRef.current.disconnect();
-        observerRef.current = null;
-      }
+    return (
+      <>
+        <ReportChartSize width={size.width} height={size.height} />
+        <div ref={innerRef} {...props} />
+      </>
+    );
+  },
+);
 
-      // 3. Initiate a new ResizeObserver on the valid DOM node
-      if (node != null && typeof ResizeObserver !== 'undefined') {
-        const { width: containerWidth, height: containerHeight } = node.getBoundingClientRect();
-        setContainerSize(containerWidth, containerHeight);
+const ResponsiveDiv = forwardRef<HTMLDivElement, WrapperDivProps>((props: WrapperDivProps, ref): ReactNode => (
+  <MeasuredDiv
+    {...props}
+    ref={ref}
+    observe
+    initialWidth={getNumberOrZero(props.style?.width)}
+    initialHeight={getNumberOrZero(props.style?.height)}
+  />
+));
 
-        const callback = (entries: ResizeObserverEntry[]) => {
-          const entry = entries[0];
-          if (entry == null) {
-            return;
-          }
-          const { width, height } = entry.contentRect;
-          setContainerSize(width, height);
-        };
-
-        const observer = new ResizeObserver(callback);
-        observer.observe(node);
-        observerRef.current = observer;
-      }
-    },
-    [ref, setContainerSize],
-  );
-
-  useEffect(() => {
-    return () => {
-      const observer = observerRef.current;
-      if (observer != null) {
-        observer.disconnect();
-      }
-    };
-  }, [setContainerSize]);
-
-  return (
-    <>
-      <ReportChartSize width={sizes.containerWidth} height={sizes.containerHeight} />
-      <div ref={innerRef} {...props} />
-    </>
-  );
-});
-
-const ReadSizeOnceDiv = forwardRef<HTMLDivElement, WrapperDivProps>((props: WrapperDivProps, ref): ReactNode => {
-  const { width, height } = props;
-  const [sizes, setSizes] = useState<{
-    containerWidth: number;
-    containerHeight: number;
-  }>({
-    containerWidth: getNumberOrZero(width),
-    containerHeight: getNumberOrZero(height),
-  });
-
-  const setContainerSize = useCallback((newWidth: number, newHeight: number) => {
-    setSizes(prevState => {
-      const roundedWidth = Math.round(newWidth);
-      const roundedHeight = Math.round(newHeight);
-      if (prevState.containerWidth === roundedWidth && prevState.containerHeight === roundedHeight) {
-        return prevState;
-      }
-
-      return { containerWidth: roundedWidth, containerHeight: roundedHeight };
-    });
-  }, []);
-
-  const innerRef = useCallback(
-    (node: HTMLDivElement | null) => {
-      if (typeof ref === 'function') {
-        ref(node);
-      }
-      if (node != null) {
-        const { width: containerWidth, height: containerHeight } = node.getBoundingClientRect();
-        setContainerSize(containerWidth, containerHeight);
-      }
-    },
-    [ref, setContainerSize],
-  );
-  return (
-    <>
-      <ReportChartSize width={sizes.containerWidth} height={sizes.containerHeight} />
-      <div ref={innerRef} {...props} />
-    </>
-  );
-});
+const ReadSizeOnceDiv = forwardRef<HTMLDivElement, WrapperDivProps>((props: WrapperDivProps, ref): ReactNode => (
+  <MeasuredDiv
+    {...props}
+    ref={ref}
+    observe={false}
+    initialWidth={getNumberOrZero(props.width)}
+    initialHeight={getNumberOrZero(props.height)}
+  />
+));
 
 type StaticDivProps = HTMLAttributes<HTMLDivElement> & {
   width: number;
@@ -269,6 +221,18 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
     } = props;
     const containerRef: MutableRefObject<HTMLDivElement | null> = useRef<HTMLDivElement>(null);
     const dispatch = useAppDispatch();
+    const usesAxisHover = useAppSelector(
+      state =>
+        state.tooltip.settings.trigger === 'hover' &&
+        selectTooltipEventType(state, state.tooltip.settings.shared) === 'axis',
+    );
+    const touchTap = useRef<AbortController | null>(null);
+    useEffect(() => {
+      return () => {
+        touchTap.current?.abort();
+        touchTap.current = null;
+      };
+    }, []);
     const accessibilityLayerIsEnabled = useAppSelector(state => state.rootProps.accessibilityLayer !== false);
     const isVerticalLayout = useAppSelector(state => selectChartLayout(state) === 'vertical');
     const [tooltipPortal, setTooltipPortal] = useState<HTMLElement | null>(null);
@@ -299,10 +263,29 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnClick = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
+        if (usesAxisHover && 'pointerType' in e.nativeEvent && e.nativeEvent.pointerType === 'touch') {
+          // A tap can generate a mouseleave as the browser restores the mouse cursor's hover target.
+          // Keep the tapped value until a pointer interaction outside the chart.
+          const chart = e.currentTarget;
+          touchTap.current?.abort();
+          const controller = new AbortController();
+          touchTap.current = controller;
+          const releaseTap = (event: PointerEvent) => {
+            if (event.composedPath().includes(chart)) {
+              return;
+            }
+            controller.abort();
+            touchTap.current = null;
+            dispatch(mouseLeaveChart());
+          };
+          const options = { capture: true, signal: controller.signal };
+          chart.ownerDocument.addEventListener('pointerdown', releaseTap, options);
+          chart.ownerDocument.addEventListener('pointermove', releaseTap, options);
+        }
         dispatch(mouseClickAction(e));
         dispatch(externalEventAction({ handler: onClick, reactEvent: e }));
       },
-      [dispatch, onClick],
+      [dispatch, onClick, usesAxisHover],
     );
 
     const myOnMouseEnter = useCallback(
@@ -315,7 +298,9 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnMouseLeave = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
-        dispatch(mouseLeaveChart());
+        if (!touchTap.current) {
+          dispatch(mouseLeaveChart());
+        }
         dispatch(externalEventAction({ handler: onMouseLeave, reactEvent: e }));
       },
       [dispatch, onMouseLeave],
@@ -323,7 +308,11 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnMouseMove = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
-        dispatch(mouseMoveAction(e));
+        // A move whose default is already prevented was handled closer to the target, such as by the
+        // zoom pointer gesture while it pans, so it is not a tooltip move.
+        if (!e.defaultPrevented) {
+          dispatch(mouseMoveAction(e));
+        }
         dispatch(externalEventAction({ handler: onMouseMove, reactEvent: e }));
       },
       [dispatch, onMouseMove],
@@ -348,6 +337,14 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
         // (a custom legend, a custom tooltip, <Customized>) whose buttons, links and inputs live
         // inside this same div; swallowing Enter there would stop a focused button from activating.
         //
+        // With Alt, Ctrl or Meta held the key is a browser or OS shortcut (Alt+ArrowLeft goes back,
+        // Cmd+ArrowLeft too on macOS), so leave it alone entirely: no preventDefault and no tooltip move.
+        //
+        // A key whose default is already prevented was handled by a listener closer to the target,
+        // such as the zoom keyboard gesture panning on Shift + arrow, so it is not a tooltip move.
+        if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) {
+          return;
+        }
         // ArrowUp and ArrowDown move the tooltip only in a vertical layout, so only there are they consumed.
         const isVerticalArrow = e.key === 'ArrowUp' || e.key === 'ArrowDown';
         if (
@@ -395,9 +392,12 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnTouchStart = useCallback(
       (e: React.TouchEvent<HTMLDivElement>) => {
+        if (dispatchTouchEvents) {
+          dispatch(touchStartAction(e.touches.length));
+        }
         dispatch(externalEventAction({ handler: onTouchStart, reactEvent: e }));
       },
-      [dispatch, onTouchStart],
+      [dispatch, dispatchTouchEvents, onTouchStart],
     );
 
     /*

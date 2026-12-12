@@ -71,6 +71,7 @@ import { combineTooltipInteractionState } from './combiners/combineTooltipIntera
 import { combineActiveTooltipIndex } from './combiners/combineActiveTooltipIndex';
 import { selectPolarViewBox } from './polarAxisSelectors';
 import { combineCoordinateForDefaultIndex } from './combiners/combineCoordinateForDefaultIndex';
+import { combinePlaceTooltipIndex, PlaceTooltipIndex } from './combiners/combinePlaceTooltipIndex';
 import { selectIsZoomed } from './zoomSelectors';
 import { selectChartHeight, selectChartWidth } from './containerSelectors';
 import { selectChartOffsetInternal } from './selectChartOffsetInternal';
@@ -93,7 +94,6 @@ import { isWellBehavedNumber } from '../../util/isWellBehavedNumber';
 import { combineRealScaleType } from './combiners/combineRealScaleType';
 import { combineConfiguredScale } from './combiners/combineConfiguredScale';
 import { CustomScaleDefinition } from '../../util/scale/CustomScaleDefinition';
-import { transformCoordinateByCameraZoom } from '../../util/zoom/transform';
 import { selectAllUnfilteredGraphicalItems } from './graphicalItemSelectors';
 
 export { selectAllUnfilteredGraphicalItems } from './graphicalItemSelectors';
@@ -103,9 +103,16 @@ export const selectTooltipAxisRealScaleType: (state: RechartsRootState) => Recha
 
 const selectTooltipAxisPredicate = createSelector([selectTooltipAxisType, selectTooltipAxisId], itemAxisPredicate);
 
+/**
+ * Tooltip never displays inside the Brush panorama, so the panorama graphical items are left out.
+ */
+const selectAllGraphicalItemsOutsidePanorama = createSelector([selectAllUnfilteredGraphicalItems], items =>
+  items.filter(item => !('isPanorama' in item && item.isPanorama)),
+);
+
 export const selectAllGraphicalItemsSettings: (state: RechartsRootState) => ReadonlyArray<GraphicalItemSettings> =
   createSelector(
-    [selectAllUnfilteredGraphicalItems, selectTooltipAxis, selectTooltipAxisPredicate],
+    [selectAllGraphicalItemsOutsidePanorama, selectTooltipAxis, selectTooltipAxisPredicate],
     combineGraphicalItemsSettings,
     {
       memoizeOptions: {
@@ -320,7 +327,7 @@ export const selectTooltipAxisRangeWithReverse: (state: RechartsRootState) => Ax
  * (index) axis is zoomed; the range is returned unchanged when not zoomed.
  */
 const selectTooltipZoomedAxisRangeWithReverse: (state: RechartsRootState) => AxisRange | undefined = createSelector(
-  [selectTooltipAxisRangeWithReverse, selectTooltipAxisType, (state: RechartsRootState) => state.zoom],
+  [selectTooltipAxisRangeWithReverse, selectTooltipAxisType, (state: RechartsRootState) => state.zoom.viewport],
   (range, axisType, zoom) => {
     if (range == null) {
       return range;
@@ -459,8 +466,31 @@ const selectTooltipTrigger = (state: RechartsRootState) => state.tooltip.setting
 const selectDefaultIndex: (state: RechartsRootState) => TooltipIndex | undefined = state =>
   state.tooltip.settings.defaultIndex;
 
-const selectTooltipInteractionState: (state: RechartsRootState) => TooltipInteractionState | undefined = createSelector(
+const selectTooltipPayloadConfigurations = createSelector(
   [selectTooltipState, selectTooltipEventType, selectTooltipTrigger, selectDefaultIndex],
+  combineTooltipPayloadConfigurations,
+);
+
+/**
+ * Places any tooltip index in the current zoom: where its tooltip sits and whether its point is in
+ * view. Returns `undefined` for every index while the chart is not zoomed.
+ */
+export const selectPlaceTooltipIndex: (state: RechartsRootState) => PlaceTooltipIndex = createSelector(
+  [
+    selectChartWidth,
+    selectChartHeight,
+    selectChartLayout,
+    selectChartOffsetInternal,
+    selectTooltipAxisTicks,
+    selectTooltipPayloadConfigurations,
+    selectPolarViewBox,
+    selectIsZoomed,
+  ],
+  combinePlaceTooltipIndex,
+);
+
+const selectTooltipInteractionState: (state: RechartsRootState) => TooltipInteractionState | undefined = createSelector(
+  [selectTooltipState, selectTooltipEventType, selectTooltipTrigger, selectDefaultIndex, selectPlaceTooltipIndex],
   combineTooltipInteractionState,
 );
 
@@ -494,11 +524,6 @@ export const selectActiveTooltipGraphicalItemId: (state: RechartsRootState) => s
 
     return tooltipInteraction.graphicalItemId;
   },
-);
-
-const selectTooltipPayloadConfigurations = createSelector(
-  [selectTooltipState, selectTooltipEventType, selectTooltipTrigger, selectDefaultIndex],
-  combineTooltipPayloadConfigurations,
 );
 
 const selectTooltipCoordinateForDefaultIndex: (state: RechartsRootState) => Coordinate | undefined = createSelector(
@@ -543,11 +568,7 @@ const selectActiveTooltipCoordinateFromIndex: (state: RechartsRootState) => Coor
     ),
 );
 
-/**
- * Coordinate used to synthesize chart-wrapper pointer moves. Camera transforms are deliberately not
- * applied because pointer hit-testing runs against the untransformed SVG geometry.
- */
-export const selectTooltipPointerCoordinate: (state: RechartsRootState) => Coordinate | undefined = createSelector(
+export const selectActiveTooltipCoordinate: (state: RechartsRootState) => Coordinate | undefined = createSelector(
   [
     selectTooltipInteractionState,
     selectTooltipCoordinateForDefaultIndex,
@@ -565,7 +586,7 @@ export const selectTooltipPointerCoordinate: (state: RechartsRootState) => Coord
     const stored = tooltipInteractionState?.coordinate;
     /*
      * While zoomed/panned, the stored pixel coordinate goes stale as the data moves under the chart -
-     * panning from an axis or scrollbar, or dragging off the chart, never refreshes it, so the cursor
+     * panning from an axis, or dragging off the chart, never refreshes it, so the cursor
      * would freeze. Follow the active data point along the zoomed axis using its live index
      * coordinate. Cartesian layouts keep the pointer's perpendicular position when available;
      * polar x/y components must remain paired as one point.
@@ -582,26 +603,6 @@ export const selectTooltipPointerCoordinate: (state: RechartsRootState) => Coord
       return stored;
     }
     return defaultIndexCoordinate;
-  },
-);
-
-export const selectActiveTooltipCoordinate: (state: RechartsRootState) => Coordinate | undefined = createSelector(
-  [
-    selectTooltipPointerCoordinate,
-    selectChartName,
-    selectChartOffsetInternal,
-    (state: RechartsRootState) => state.zoom,
-  ],
-  (coordinate, chartName, offset, zoom): Coordinate | undefined => {
-    if (coordinate == null || offset == null) {
-      return coordinate;
-    }
-    return transformCoordinateByCameraZoom(
-      coordinate,
-      { x: offset.left, y: offset.top, width: offset.width, height: offset.height },
-      chartName,
-      zoom,
-    );
   },
 );
 

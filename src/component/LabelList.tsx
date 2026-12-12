@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { createContext, PropsWithoutRef, ReactNode, SVGProps, useContext } from 'react';
+import { createContext, PropsWithoutRef, ReactNode, SVGProps, useContext, useMemo } from 'react';
 import {
   LabelContentType,
   isLabelContentAFunction,
@@ -32,6 +32,7 @@ import { useRechartsTheme } from '../theme/RechartsThemeContext';
 import { getEffectivePageBackground } from '../theme/pageBackground';
 
 /**
+ * @since 3.7
  * @public
  */
 export interface LabelListEntry<DataPointItem = any> {
@@ -237,6 +238,7 @@ export type Props = Omit<SvgTextProps, 'children'> & LabelListProps;
  *    the props to be passed to a LabelList component
  *
  * @inline
+ * @since 3.11
  * @public
  */
 export type ImplicitLabelListType = boolean | LabelContentType | Props;
@@ -249,7 +251,9 @@ const defaultAccessor = (entry: LabelListEntry): RenderableText => {
   return undefined;
 };
 
-const CartesianLabelListContext = createContext<ReadonlyArray<CartesianLabelListEntry> | undefined>(undefined);
+const CartesianLabelListContext = createContext<
+  ReadonlyArray<CartesianLabelListEntry> | (() => ReadonlyArray<CartesianLabelListEntry> | undefined) | undefined
+>(undefined);
 
 export const CartesianLabelListContextProvider = CartesianLabelListContext.Provider;
 
@@ -304,12 +308,28 @@ function isClippedAway(
   );
 }
 
+/** Resolves eager or lazy Cartesian label entries only when a LabelList consumes the context. */
 function useCartesianLabelListContext(): ReadonlyArray<CartesianLabelListEntry> | undefined {
-  return useContext(CartesianLabelListContext);
+  const value = useContext(CartesianLabelListContext);
+  return typeof value === 'function' ? value() : value;
 }
 
 function usePolarLabelListContext(): ReadonlyArray<PolarLabelListEntry> | undefined {
   return useContext(PolarLabelListContext);
+}
+
+/*
+ * The clockWise prop of LabelList overrides the direction of the polar view box,
+ * which sets the direction of the path that radial labels follow.
+ */
+function applyClockWise(
+  viewBox: TrapezoidViewBox | PolarViewBoxRequired,
+  clockWise: boolean | undefined,
+): TrapezoidViewBox | PolarViewBoxRequired {
+  if (isNullish(clockWise) || !isPolarViewBox(viewBox)) {
+    return viewBox;
+  }
+  return { ...viewBox, clockWise };
 }
 
 /**
@@ -330,6 +350,8 @@ export function LabelList({ valueAccessor = defaultAccessor, ...restProps }: Pro
   const data = cartesianData || polarData;
   const labelZIndex = zIndex ?? DefaultZIndexes.label;
   const backgroundZIndex = getLabelBackgroundZIndex(labelZIndex, others.background);
+  // Memoized so that each label keeps the same view box object while its entry and clockWise are unchanged
+  const viewBoxes = useMemo(() => data?.map(entry => applyClockWise(entry.viewBox, clockWise)), [data, clockWise]);
 
   if (!data || !data.length) {
     return null;
@@ -390,7 +412,7 @@ export function LabelList({ valueAccessor = defaultAccessor, ...restProps }: Pro
                     parentViewBox={entry.parentViewBox}
                     value={value}
                     textBreakAll={textBreakAll}
-                    viewBox={entry.viewBox}
+                    viewBox={viewBoxes?.[position] ?? entry.viewBox}
                     index={index}
                     /*
                      * Here we don't want to use the default Label zIndex,

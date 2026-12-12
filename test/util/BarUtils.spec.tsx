@@ -29,9 +29,18 @@ describe('BarUtils', () => {
       expect(minPointSize).toEqual(10);
     });
 
-    test('should throw an invariant when any other datatype is passed as value', () => {
+    test('should throw an error when any other datatype is passed as value', () => {
       const spy = vi.fn().mockReturnValue(10);
-      expect(() => minPointSizeCallback(spy, 1)('100', 0)).toThrow();
+      expect(() => minPointSizeCallback(spy)('100', 0)).toThrow(
+        new Error(
+          'minPointSize callback function received a value with type of string. Currently only numbers or null/undefined are supported.',
+        ),
+      );
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    test('should not call the function or throw when minPointSize is a number', () => {
+      expect(minPointSizeCallback(3)('100', 0)).toEqual(3);
     });
   });
 });

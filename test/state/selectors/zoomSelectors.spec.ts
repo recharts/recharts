@@ -1,12 +1,17 @@
 import { describe, it, expect } from 'vitest';
+import { defaultZoomWheelBindings } from '../../../src/chart/zoom/wheelGesture';
+import { defaultZoomKeyboardBindings } from '../../../src/chart/zoom/keyboardGesture';
 import { createRechartsStore } from '../../../src/state/store';
-import { setAxisViewport } from '../../../src/state/zoomSlice';
-import { setZoomAxis, setZoomLimits } from '../../../src/state/zoomSettingsSlice';
+import {
+  removeZoomGestureRegistration,
+  setAxisViewport,
+  setZoomGestureRegistration,
+} from '../../../src/state/zoomSlice';
 import {
   selectAxisViewport,
   selectIsZoomed,
-  selectSharedZoomAxis,
-  selectSharedZoomLimits,
+  selectAriaKeyShortcuts,
+  selectZoomGestureSettings,
   selectZoom,
 } from '../../../src/state/selectors/zoomSelectors';
 import { FULL_VIEWPORT } from '../../../src/util/zoom/viewport';
@@ -19,30 +24,107 @@ describe('zoom selectors', () => {
 
   it('selectAxisViewport returns the viewport for a single dimension', () => {
     const store = createRechartsStore();
-    store.dispatch(setAxisViewport({ dimension: 'x', viewport: { startRatio: 0.2, endRatio: 0.6 } }));
-    expect(selectAxisViewport(store.getState(), 'x')).toEqual({ startRatio: 0.2, endRatio: 0.6 });
+    store.dispatch(setAxisViewport({ dimension: 'x', viewport: { start: 0.2, end: 0.6 } }));
+    expect(selectAxisViewport(store.getState(), 'x')).toEqual({ start: 0.2, end: 0.6 });
     expect(selectAxisViewport(store.getState(), 'y')).toEqual(FULL_VIEWPORT);
   });
 
-  it('selectSharedZoomLimits returns the chart-level zoom limits', () => {
+  it('selectAriaKeyShortcuts returns the shortcuts of the installed keyboard gesture', () => {
     const store = createRechartsStore();
-    const limits = { minZoom: 2, maxZoom: 10 };
+    const keyboard = {
+      maxZoom: 25,
+      zoomFactor: 1.15,
+      panStep: 0.1,
+      ariaKeyShortcuts: 'Plus = - _ 0',
+      bindings: defaultZoomKeyboardBindings,
+    } as const;
 
-    expect(selectSharedZoomLimits(store.getState())).toBeNull();
+    expect(selectAriaKeyShortcuts(store.getState())).toBeNull();
 
-    store.dispatch(setZoomLimits(limits));
+    store.dispatch(setZoomGestureRegistration({ id: 'a', kind: 'keyboard', settings: keyboard }));
 
-    expect(selectSharedZoomLimits(store.getState())).toEqual(limits);
+    expect(selectAriaKeyShortcuts(store.getState())).toBe('Plus = - _ 0');
   });
 
-  it('selectSharedZoomAxis returns the chart-level zoom axis', () => {
+  it('selectAriaKeyShortcuts keeps the shortcuts while another keyboard gesture is installed', () => {
     const store = createRechartsStore();
+    const keyboard = {
+      maxZoom: 25,
+      zoomFactor: 1.15,
+      panStep: 0.1,
+      ariaKeyShortcuts: 'Plus = - _ 0',
+      bindings: defaultZoomKeyboardBindings,
+    } as const;
+    const otherKeyboard = { ...keyboard, ariaKeyShortcuts: 'z' };
 
-    expect(selectSharedZoomAxis(store.getState())).toBeNull();
+    store.dispatch(setZoomGestureRegistration({ id: 'a', kind: 'keyboard', settings: keyboard }));
+    store.dispatch(setZoomGestureRegistration({ id: 'b', kind: 'keyboard', settings: otherKeyboard }));
+    store.dispatch(removeZoomGestureRegistration('b'));
 
-    store.dispatch(setZoomAxis('x'));
+    expect(selectAriaKeyShortcuts(store.getState())).toBe('Plus = - _ 0');
 
-    expect(selectSharedZoomAxis(store.getState())).toBe('x');
+    store.dispatch(removeZoomGestureRegistration('a'));
+
+    expect(selectAriaKeyShortcuts(store.getState())).toBeNull();
+  });
+
+  it('selectZoomGestureSettings returns the registered gesture settings', () => {
+    const store = createRechartsStore();
+    const wheel = {
+      maxZoom: 25,
+      regions: ['plot'],
+      zoomFactor: 2,
+      panStep: 0.01,
+      bindings: defaultZoomWheelBindings,
+    } as const;
+
+    expect(selectZoomGestureSettings(store.getState())).toEqual({
+      wheel: null,
+      pointer: null,
+      keyboard: null,
+      touch: null,
+    });
+
+    store.dispatch(setZoomGestureRegistration({ id: 'a', kind: 'wheel', settings: wheel }));
+
+    expect(selectZoomGestureSettings(store.getState()).wheel).toEqual(wheel);
+  });
+
+  it('selectZoomGestureSettings merges the registrations of every component, the latest winning', () => {
+    const store = createRechartsStore();
+    const wheel = {
+      maxZoom: 25,
+      regions: ['plot'],
+      zoomFactor: 2,
+      panStep: 0.01,
+      bindings: defaultZoomWheelBindings,
+    } as const;
+    const otherWheel = {
+      maxZoom: 25,
+      regions: ['plot'],
+      zoomFactor: 3,
+      panStep: 0.02,
+      bindings: defaultZoomWheelBindings,
+    } as const;
+    const keyboard = {
+      maxZoom: 25,
+      zoomFactor: 1.15,
+      panStep: 0.1,
+      ariaKeyShortcuts: '',
+      bindings: defaultZoomKeyboardBindings,
+    } as const;
+
+    store.dispatch(setZoomGestureRegistration({ id: 'a', kind: 'wheel', settings: wheel }));
+    store.dispatch(setZoomGestureRegistration({ id: 'b', kind: 'wheel', settings: otherWheel }));
+    store.dispatch(setZoomGestureRegistration({ id: 'c', kind: 'keyboard', settings: keyboard }));
+    const merged = selectZoomGestureSettings(store.getState());
+
+    expect(merged).toEqual({ wheel: otherWheel, pointer: null, keyboard, touch: null });
+    expect(selectZoomGestureSettings(store.getState())).toBe(merged);
+
+    store.dispatch(removeZoomGestureRegistration('b'));
+
+    expect(selectZoomGestureSettings(store.getState()).wheel).toEqual(wheel);
   });
 
   describe('selectIsZoomed', () => {
@@ -53,13 +135,13 @@ describe('zoom selectors', () => {
 
     it('is true when the x dimension is zoomed', () => {
       const store = createRechartsStore();
-      store.dispatch(setAxisViewport({ dimension: 'x', viewport: { startRatio: 0.2, endRatio: 0.6 } }));
+      store.dispatch(setAxisViewport({ dimension: 'x', viewport: { start: 0.2, end: 0.6 } }));
       expect(selectIsZoomed(store.getState())).toBe(true);
     });
 
     it('is true when the y dimension is zoomed', () => {
       const store = createRechartsStore();
-      store.dispatch(setAxisViewport({ dimension: 'y', viewport: { startRatio: 0, endRatio: 0.5 } }));
+      store.dispatch(setAxisViewport({ dimension: 'y', viewport: { start: 0, end: 0.5 } }));
       expect(selectIsZoomed(store.getState())).toBe(true);
     });
   });
