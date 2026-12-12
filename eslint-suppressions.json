@@ -84,10 +84,10 @@
       "count": 5
     },
     "react-perf/jsx-no-new-function-as-prop": {
-      "count": 5
+      "count": 1
     },
     "react-perf/jsx-no-new-object-as-prop": {
-      "count": 5
+      "count": 3
     },
     "recharts/no-clone-element": {
       "count": 1
