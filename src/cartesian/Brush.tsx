@@ -28,6 +28,7 @@ import { ChartData, setDataStartEndIndexes } from '../state/chartDataSlice';
 import { BrushSettings, setBrushSettings } from '../state/brushSlice';
 import { useUniqueId } from '../util/useUniqueId';
 import { PanoramaContextProvider } from '../context/PanoramaContext';
+import { BrushPanoramaSurface } from '../container/RootSurface';
 import { selectBrushDimensions } from '../state/selectors/brushSelectors';
 import { useBrushChartSynchronisation } from '../synchronisation/useChartSynchronisation';
 import { ColorStyles2D, useThemeFillObject, withFillColor } from '../theme/themeFill';
@@ -146,23 +147,22 @@ export interface BrushProps<DataPointType, DataValueType> extends DataConsumer<D
    */
   tickFormatter?: BrushTickFormatter;
   /**
-   * A chart element (e.g. an AreaChart) rendered as a small preview
-   * inside the brush, showing an overview of the full dataset.
-   * The chart is rendered as-is inside the panorama context, so it may be
-   * wrapped in a custom component or a fragment, and conditional children
-   * such as `{showPreview && <AreaChart />}` or `{null}` are allowed
-   * alongside it.
+   * A small preview rendered inside the brush, showing an overview of the full dataset.
+   * Add the graphical items to draw, for example a `Line` or an `Area`.
+   * They may be wrapped in a custom component or a fragment, and conditional children
+   * such as `{showPreview && <Area dataKey="value" />}` or `{null}` are allowed.
    *
    * The preview uses the main chart's data and layout,
    * and its size comes from the Brush `height` and `padding`.
-   * The preview chart's own `data`, `width`, `height`, `margin` and `layout` props are ignored.
-   * Use the preview chart to choose what to draw, for example a `Line` or an `Area`.
    * A graphical item inside the preview can still have its own `data` prop, like it can in the main chart.
    * Nothing inside the preview changes the main chart: the preview items only affect the preview's own axes.
    * Axes inside the preview are ignored: they are not drawn and their props have no effect.
    * The preview uses the settings of the main chart's axis with the same ID, or the default settings if there is none.
    *
-   * @example <Brush>{showPreview && <AreaChart />}</Brush>
+   * You can also wrap the items in a chart element such as `<AreaChart>`.
+   * It makes no difference: the wrapping chart's own `data`, `width`, `height`, `margin` and `layout` props are ignored.
+   *
+   * @example <Brush><Area dataKey="value" /></Brush>
    */
   children?: ReactNode;
   /**
@@ -753,7 +753,11 @@ function BrushLayout({
     <Layer className={layerClass} onMouseLeave={onLeaveWrapper} onTouchMove={onTouchMove} style={style}>
       {fillDefinition != null && <defs>{fillDefinition}</defs>}
       <Background x={x} y={calculatedY} width={width} height={height} fill={fill} stroke={stroke} />
-      <PanoramaContextProvider>{children}</PanoramaContextProvider>
+      {React.Children.toArray(children).length > 0 && (
+        <PanoramaContextProvider>
+          <BrushPanoramaSurface y={calculatedY}>{children}</BrushPanoramaSurface>
+        </PanoramaContextProvider>
+      )}
       <Slide
         y={calculatedY}
         height={height}
