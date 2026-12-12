@@ -184,7 +184,6 @@ describe('Documentation Examples Coverage', () => {
     'useYAxisInverseDataSnapScale',
     'useYAxisInverseTickSnapScale',
     'ZIndexLayer',
-    'AnimationMatchByProp',
     'LineDrawShape',
     'LinePointItem',
     'matchAppend',
