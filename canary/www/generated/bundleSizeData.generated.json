@@ -4,11 +4,11 @@
     "totalSize": 992719,
     "totalSizeLabel": "969.45 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-12T19:58:56.394Z",
+    "generatedAt": "2026-12-12T21:07:19.322Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1875153,
+        "bytes": 1876415,
         "humanReadableSize": "1.79 MB",
         "reductionFromBaselinePercent": 0
       },
@@ -2562,11 +2562,11 @@
     "totalSize": 992719,
     "totalSizeLabel": "969.45 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-12T19:58:54.079Z",
+    "generatedAt": "2026-12-12T21:07:20.733Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1875153,
+        "bytes": 1876415,
         "humanReadableSize": "1.79 MB",
         "reductionFromBaselinePercent": 0
       },
