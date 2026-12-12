@@ -756,7 +756,7 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
     // The measurement span doesn't inherit the SVG font-size attribute.
     // Inline styles (including theme typography) take precedence over it.
     let measurementStyle = styleTemp;
-    if (styleTemp.fontSize == null && props.fontSize != null) {
+    if (styleTemp.fontSize == null && styleTemp.font == null && props.fontSize != null) {
       const fontSize = String(props.fontSize).replace(/^(\d+(?:\.\d+)?)$/, '$1px');
       measurementStyle = { ...styleTemp, fontSize };
     }

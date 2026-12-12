@@ -51,6 +51,22 @@ describe('<Text />', () => {
     expect(container.querySelectorAll('text > tspan')).toHaveLength(1);
   });
 
+  test('respects the font shorthand when measuring text with a fontSize attribute', () => {
+    vi.spyOn(DOMUtils, 'getStringSize').mockImplementation((_text, style) => ({
+      width: style?.font === '12px Arial' && style.fontSize == null ? 12 : 30,
+      height: 17,
+    }));
+
+    const { container } = render(
+      <Surface width={300} height={300}>
+        <Text width={80} fontSize={24} style={{ font: '12px Arial' }}>
+          One two
+        </Text>
+      </Surface>,
+    );
+    expect(container.querySelectorAll('text > tspan')).toHaveLength(1);
+  });
+
   test('Does not wrap long text if enough width', () => {
     render(
       <Surface width={300} height={300}>
