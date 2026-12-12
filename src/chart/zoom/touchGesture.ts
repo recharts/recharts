@@ -2,7 +2,7 @@ import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
 import {
   bindingAxis,
   chooseZoomBinding,
-  createZoomConflictWarner,
+  createZoomGestureOwner,
   isInteractiveZoomTarget,
   matchesZoomModifiers,
   sameBindingAxis,
@@ -670,7 +670,7 @@ export function createTouchGestureMachine(): TouchGestureMachine {
  */
 export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (api, getConfig) => {
   const machine = createTouchGestureMachine();
-  const warnConflict = createZoomConflictWarner();
+  const owner = createZoomGestureOwner();
   // Elements a touch started on, also listened to directly: see `trackTarget`.
   let targetListeners: AbortController | null = null;
   const trackedTargets = new Set<EventTarget>();
@@ -693,7 +693,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     if (event.type === 'touchcancel' || (event.type === 'touchend' && event.touches.length === 0)) {
       untrackTargets();
     }
-    applyZoomGestureEffects(api, event, step.effects, { warnConflict, onSelect: config.onSelect });
+    applyZoomGestureEffects(api, event, step, { owner, onSelect: config.onSelect });
   };
 
   /*
@@ -731,6 +731,6 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     api.element.removeEventListener('touchend', onEvent);
     api.element.removeEventListener('touchcancel', onEvent);
     untrackTargets();
-    applyZoomGestureEffects(api, new Event('touchcancel'), machine.end().effects, { warnConflict });
+    applyZoomGestureEffects(api, new Event('touchcancel'), machine.end(), { owner });
   };
 };

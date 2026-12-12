@@ -8,7 +8,7 @@
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
 import { ZoomViewport } from '../../util/zoom/viewport';
 import { commitSelection } from './dragGesture';
-import { SelectionRect, ZoomGestureApi } from './ZoomGestureApi';
+import { SelectionRect, ZoomGestureApi, ZoomGestureOwner } from './ZoomGestureApi';
 
 /** The read-only part of {@link ZoomGestureApi} that steps decide with. */
 export type ZoomGestureGeometry = Pick<
@@ -64,17 +64,66 @@ export function emptyZoomGestureStep(): ZoomGestureStep {
   return { matches: [], effects: [] };
 }
 
+/** Whether an effect changes the viewport or the selection, as opposed to only claiming the event. */
+function isAction(effect: ZoomGestureEffect): boolean {
+  switch (effect.type) {
+    case 'zoom':
+    case 'pan':
+    case 'reset':
+    case 'commitSelection':
+      return true;
+    case 'selection':
+      return effect.rect != null;
+    default:
+      return false;
+  }
+}
+
 /**
- * Applies the effects of a step to the chart. Returns whether a zoom or pan changed the viewport.
+ * The gesture that acts on each input event. The listeners of every installed gesture receive the
+ * event, and without this two gestures bound to the same input would both act on it: one wheel notch
+ * would zoom twice. Listeners run in the order they were added, so the gesture installed first wins,
+ * as in `selectZoomGestureSettings`.
+ */
+const eventOwners = new WeakMap<Event, ZoomGestureOwner>();
+
+/** Whether a zoom gesture other than `owner` already acted on `event`. */
+export function isClaimedByAnotherZoomGesture(event: Event, owner: ZoomGestureOwner): boolean {
+  const claimedBy = eventOwners.get(event);
+  return claimedBy != null && claimedBy !== owner;
+}
+
+/**
+ * Claims `event` for `owner` when the step acts on it. Returns false, after warning, when another
+ * gesture already acted on it.
+ */
+function claimEvent(event: Event, step: ZoomGestureStep, owner: ZoomGestureOwner): boolean {
+  if (step.matches.length === 0 && !step.effects.some(isAction)) {
+    return true;
+  }
+  if (isClaimedByAnotherZoomGesture(event, owner)) {
+    owner.warnDuplicate(step.matches.length > 0 ? step.matches.join(', ') : event.type);
+    return false;
+  }
+  eventOwners.set(event, owner);
+  return true;
+}
+
+/**
+ * Applies the effects of a step to the chart, unless another gesture already acted on the event.
+ * Returns whether a zoom or pan changed the viewport.
  */
 export function applyZoomGestureEffects(
   api: ZoomGestureApi,
   event: Event,
-  effects: ReadonlyArray<ZoomGestureEffect>,
-  { warnConflict, onSelect }: { warnConflict: (input: string) => void; onSelect?: (selection: ZoomViewport) => void },
+  step: ZoomGestureStep,
+  { owner, onSelect }: { owner: ZoomGestureOwner; onSelect?: (selection: ZoomViewport) => void },
 ): boolean {
+  if (!claimEvent(event, step, owner)) {
+    return false;
+  }
   let changed = false;
-  effects.forEach(effect => {
+  step.effects.forEach(effect => {
     switch (effect.type) {
       case 'preventDefault':
         if (event.cancelable) {
@@ -106,7 +155,7 @@ export function applyZoomGestureEffects(
         commitSelection(api, effect.dimensions, effect.from, effect.to, onSelect);
         break;
       case 'conflict':
-        warnConflict(effect.input);
+        owner.warnConflict(effect.input);
         break;
       default:
     }

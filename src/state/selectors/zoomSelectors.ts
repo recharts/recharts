@@ -39,7 +39,7 @@ function withGestureSettings<Kind extends ZoomGestureKind>(
   gestures: ZoomGestureSettings,
   { kind, settings }: ZoomGestureRegistration<Kind>,
 ): ZoomGestureSettings {
-  return { ...gestures, [kind]: settings };
+  return gestures[kind] == null ? { ...gestures, [kind]: settings } : gestures;
 }
 
 const selectZoomGestureRegistrations = (state: RechartsRootState) => state.zoom.gestures;
@@ -47,8 +47,8 @@ const selectZoomGestureRegistrations = (state: RechartsRootState) => state.zoom.
 /**
  * The settings of the zoom gestures installed on the chart; a gesture that is not installed is `null`.
  *
- * When more than one component installs the same gesture, which settings show here is not
- * defined: today the latest registration wins.
+ * When more than one component installs the same gesture, the one installed first handles its
+ * input, and its settings show here.
  */
 export const selectZoomGestureSettings: (state: RechartsRootState) => ZoomGestureSettings = createSelector(
   [selectZoomGestureRegistrations],

@@ -2,7 +2,7 @@ import { ZoomDimension } from '../../state/zoomSlice';
 import {
   bindingAxis,
   chooseZoomBinding,
-  createZoomConflictWarner,
+  createZoomGestureOwner,
   isInteractiveZoomTarget,
   matchesZoomModifiers,
   sameBindingAxis,
@@ -405,7 +405,7 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
   const machine = createPointerGestureMachine();
   let tracking: AbortController | null = null;
   let dragTracking: { drag: object; controller: AbortController } | null = null;
-  const warnConflict = createZoomConflictWarner();
+  const owner = createZoomGestureOwner();
 
   /*
    * Dragging across the chart would otherwise select the text it passes over, such as the axis tick
@@ -427,7 +427,7 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
   const onEvent = (event: Event) => {
     const config = getConfig();
     const step = machine.step(event, config, api);
-    applyZoomGestureEffects(api, event, step.effects, { warnConflict, onSelect: config.onSelect });
+    applyZoomGestureEffects(api, event, step, { owner, onSelect: config.onSelect });
     // eslint-disable-next-line @typescript-eslint/no-use-before-define
     syncListeners();
   };
@@ -464,7 +464,7 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
   return () => {
     api.element.removeEventListener('pointerdown', onEvent);
     // Only clears a selection in progress; the event is not read.
-    applyZoomGestureEffects(api, new Event('pointercancel'), machine.end(getConfig()).effects, { warnConflict });
+    applyZoomGestureEffects(api, new Event('pointercancel'), machine.end(getConfig()), { owner });
     syncListeners();
   };
 };

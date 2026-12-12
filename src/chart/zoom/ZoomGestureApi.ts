@@ -110,14 +110,34 @@ export function chooseZoomBinding<Action extends string, Binding>(
   return first;
 }
 
-/** Warn once per input for the lifetime of an installed gesture. */
-export function createZoomConflictWarner(): (input: string) => void {
+/**
+ * One installed gesture, as the effects it applies know it: input events are claimed in its name,
+ * and it warns once per input for its lifetime.
+ */
+export type ZoomGestureOwner = {
+  /** Its own bindings disagree for this input. */
+  warnConflict: (input: string) => void;
+  /** Another gesture already handled this input. */
+  warnDuplicate: (input: string) => void;
+};
+
+export function createZoomGestureOwner(): ZoomGestureOwner {
   const warned = new Set<string>();
-  return input => {
-    if (!warned.has(input)) {
-      warned.add(input);
-      warn(false, 'Conflicting zoom gesture bindings for %s; no action was performed.', input);
+  const warnOnce = (key: string, format: string, input: string): void => {
+    if (!warned.has(key)) {
+      warned.add(key);
+      warn(false, format, input);
     }
+  };
+  return {
+    warnConflict: input =>
+      warnOnce(`conflict ${input}`, 'Conflicting zoom gesture bindings for %s; no action was performed.', input),
+    warnDuplicate: input =>
+      warnOnce(
+        `duplicate ${input}`,
+        'Two zoom gestures handle %s; only the one installed first acts on it. Switch it off on the other.',
+        input,
+      ),
   };
 }
 
