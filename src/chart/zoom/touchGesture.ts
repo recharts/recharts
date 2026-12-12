@@ -1,3 +1,4 @@
+import { isPenPanTouch } from '../../state/touchEventsMiddleware';
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
 import {
   bindingAxis,
@@ -638,6 +639,13 @@ export function createTouchGestureMachine(): TouchGestureMachine {
       if (!isTouchEvent(event)) {
         return step;
       }
+      if (isPenPanTouch(event)) {
+        if (event.type === 'touchstart') {
+          tapCandidate = null;
+          clearState();
+        }
+        return step;
+      }
       switch (event.type) {
         case 'touchstart':
           onTouchStart(nextGeometry, event);
@@ -717,7 +725,9 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
   };
 
   const onTouchStart = (event: TouchEvent): void => {
-    trackTarget(event.target);
+    if (!isPenPanTouch(event)) {
+      trackTarget(event.target);
+    }
     onEvent(event);
   };
 

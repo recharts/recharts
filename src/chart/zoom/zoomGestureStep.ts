@@ -43,6 +43,7 @@ export type ZoomGestureEffect =
   | { type: 'reset'; axis: ZoomAxis }
   /** Move the tooltip to a position, or keep it on its data point without one. */
   | { type: 'refreshPointer'; clientX?: number; clientY?: number }
+  | { type: 'clearPointerTooltip' }
   | { type: 'selection'; rect: SelectionRect | null }
   /** Zoom into, or report, the selection between two plot fraction points. */
   | {
@@ -98,6 +99,9 @@ export function applyZoomGestureEffects(
         } else {
           api.refreshPointer(effect.clientX, effect.clientY);
         }
+        break;
+      case 'clearPointerTooltip':
+        api.clearPointerTooltip();
         break;
       case 'selection':
         api.setSelection(effect.rect);

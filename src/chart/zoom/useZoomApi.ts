@@ -23,6 +23,8 @@ import { selectAxisRangeWithReverse } from '../../state/selectors/axisSelectors'
 import { selectIsTooltipActive, selectActiveTooltipCoordinate } from '../../state/selectors/tooltipSelectors';
 import { selectAllXAxes, selectAllYAxes } from '../../state/selectors/selectAllAxes';
 import { mouseMoveAction } from '../../state/mouseEventsMiddleware';
+import { cancelPendingTouchTooltip } from '../../state/touchEventsMiddleware';
+import { mouseLeaveChart } from '../../state/tooltipSlice';
 import { TooltipPortalContext } from '../../context/tooltipPortalContext';
 import { useId } from '../../util/useId';
 import { useIsPanorama } from '../../context/PanoramaContext';
@@ -247,6 +249,10 @@ export function useZoomApi(
             currentTarget: element,
           }),
         );
+      },
+      clearPointerTooltip: () => {
+        dispatch(cancelPendingTouchTooltip());
+        dispatch(mouseLeaveChart());
       },
       setSelection,
     };
