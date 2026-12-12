@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 993154,
-    "totalSizeLabel": "969.88 KB",
+    "totalSize": 992719,
+    "totalSizeLabel": "969.45 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-11T22:26:23.523Z",
+    "generatedAt": "2026-12-12T17:04:22.922Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1874748,
+        "bytes": 1875153,
         "humanReadableSize": "1.79 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 996111,
-        "humanReadableSize": "972.76 KB",
+        "bytes": 995676,
+        "humanReadableSize": "972.34 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 317243,
-        "humanReadableSize": "309.81 KB",
-        "reductionFromBaselinePercent": 68.15
+        "bytes": 317057,
+        "humanReadableSize": "309.63 KB",
+        "reductionFromBaselinePercent": 68.16
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104372,
-        "humanReadableSize": "101.93 KB",
+        "bytes": 104344,
+        "humanReadableSize": "101.90 KB",
         "reductionFromBaselinePercent": 89.52
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 993154,
+      "value": 992719,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 645507,
+          "value": 645072,
           "children": [
             {
               "name": "state",
@@ -1164,12 +1164,12 @@
             {
               "name": "container",
               "fullPath": "src/container",
-              "value": 5699,
+              "value": 5264,
               "children": [
                 {
                   "name": "RootSurface.tsx",
                   "fullPath": "src/container/RootSurface.tsx",
-                  "value": 3009
+                  "value": 2574
                 },
                 {
                   "name": "ClipPathProvider.tsx",
@@ -2559,45 +2559,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 993154,
-    "totalSizeLabel": "969.88 KB",
+    "totalSize": 992719,
+    "totalSizeLabel": "969.45 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-11T22:26:21.956Z",
+    "generatedAt": "2026-12-12T17:04:25.173Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1874748,
+        "bytes": 1875153,
         "humanReadableSize": "1.79 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 996111,
-        "humanReadableSize": "972.76 KB",
+        "bytes": 995676,
+        "humanReadableSize": "972.34 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 317243,
-        "humanReadableSize": "309.81 KB",
-        "reductionFromBaselinePercent": 68.15
+        "bytes": 317057,
+        "humanReadableSize": "309.63 KB",
+        "reductionFromBaselinePercent": 68.16
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104372,
-        "humanReadableSize": "101.93 KB",
+        "bytes": 104344,
+        "humanReadableSize": "101.90 KB",
         "reductionFromBaselinePercent": 89.52
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 993154,
+      "value": 992719,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 645507,
+          "value": 645072,
           "children": [
             {
               "name": "state",
@@ -3722,12 +3722,12 @@
             {
               "name": "container",
               "fullPath": "src/container",
-              "value": 5699,
+              "value": 5264,
               "children": [
                 {
                   "name": "RootSurface.tsx",
                   "fullPath": "src/container/RootSurface.tsx",
-                  "value": 3009
+                  "value": 2574
                 },
                 {
                   "name": "ClipPathProvider.tsx",
