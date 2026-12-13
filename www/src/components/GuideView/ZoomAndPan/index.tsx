@@ -115,7 +115,7 @@ export function ZoomAndPanGuide() {
           </tr>
           <tr>
             <td>Double-click, double-tap</td>
-            <td>Resets the view.</td>
+            <td>Resets the view. Over an axis, resets only that axis.</td>
             <td>
               <code>pointer</code>, <code>touch</code>
             </td>

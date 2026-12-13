@@ -12,7 +12,14 @@ import {
 } from './ZoomGestureApi';
 import { ZoomViewport } from '../../util/zoom/viewport';
 import { DEFAULT_MAX_ZOOM, DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
-import { DragRegion, getSelectionRect, isDragRegion, panWithDrag, regionDimensions } from './dragGesture';
+import {
+  dimensionsToAxis,
+  DragRegion,
+  getSelectionRect,
+  isDragRegion,
+  panWithDrag,
+  regionDimensions,
+} from './dragGesture';
 import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
 
 const DOUBLE_TAP_MS = 300;
@@ -52,7 +59,7 @@ export type ZoomTouchOneFingerBinding = ZoomModifierBinding &
   };
 
 /**
- * A double-tap action on the plot.
+ * A double-tap action on the plot or an axis band.
  *
  * @experimental
  * @public
@@ -63,7 +70,7 @@ export type ZoomTouchDoubleTapBinding = ZoomModifierBinding &
   };
 
 /**
- * An action for dragging after a double-tap on the plot.
+ * An action for dragging after a double-tap on the plot or an axis band.
  *
  * @experimental
  * @public
@@ -208,29 +215,31 @@ export type TouchGestureMachine = {
  * - two fingers: pinch to zoom and drag to pan; over an axis band only that axis changes,
  * - one finger on an axis band: pan that axis,
  * - one finger on the plot: left to the tooltip and the page unless a pan binding is supplied,
- * - double-tap on the plot: reset, and double-tap then drag: zoom or select.
+ * - double-tap on the plot or an axis band: reset, and double-tap then drag: zoom or select.
  *
  * A touch is only claimed (its default prevented) once it starts a gesture the config enables, so
  * the page keeps scrolling everywhere else. Double-taps are timed by `event.timeStamp`.
  */
 export function createTouchGestureMachine(): TouchGestureMachine {
-  let mode: 'none' | 'axisPan' | 'plotTap' | 'plotPan' | 'pinch' | 'doubleTapPending' | 'doubleTapDrag' = 'none';
+  let mode: 'none' | 'axisPan' | 'tap' | 'plotPan' | 'pinch' | 'doubleTapPending' | 'doubleTapDrag' = 'none';
   // one-finger axis / plot pan
   let panDimensions: ReadonlyArray<ZoomDimension> = [];
   let lastPan: Pt | null = null;
   let tapStart: Pt | null = null;
+  let tapRegion: DragRegion | null = null;
   let plotPanEngaged = false;
+  let axisPanMoved = false;
   // double-tap / double-tap-drag
-  let tapCandidate: { endedAt: number; position: Pt } | null = null;
+  let tapCandidate: { endedAt: number; position: Pt; region: DragRegion } | null = null;
   let doubleTapStart: Pt | null = null;
   let anchor: { x: number; y: number } | null = null;
   let anchorPixels: { x: number; y: number } | null = null;
   let lastDragClient: Pt | null = null;
   let lastDragY = 0;
   let doubleTapAction: ZoomTouchDoubleTapBinding['action'] | null = null;
-  let doubleTapAxis: ZoomAxis = 'xy';
+  let doubleTapDimensions: ReadonlyArray<ZoomDimension> = [];
   let doubleTapDragAction: ZoomTouchDoubleTapDragBinding['action'] | null = null;
-  let doubleTapDragAxis: ZoomAxis = 'xy';
+  let doubleTapDragDimensions: ReadonlyArray<ZoomDimension> = [];
   // pinch
   let pinchZoomDimensions: ReadonlyArray<ZoomDimension> = [];
   let pinchPanDimensions: ReadonlyArray<ZoomDimension> = [];
@@ -262,13 +271,17 @@ export function createTouchGestureMachine(): TouchGestureMachine {
     panDimensions = [];
     lastPan = null;
     tapStart = null;
+    tapRegion = null;
     plotPanEngaged = false;
+    axisPanMoved = false;
     doubleTapStart = null;
     anchor = null;
     anchorPixels = null;
     lastDragClient = null;
     doubleTapAction = null;
+    doubleTapDimensions = [];
     doubleTapDragAction = null;
+    doubleTapDragDimensions = [];
     pinchZoomDimensions = [];
     pinchPanDimensions = [];
     lastMid = null;
@@ -284,9 +297,6 @@ export function createTouchGestureMachine(): TouchGestureMachine {
     const region = g.pointerRegion(at.clientX, at.clientY, target);
     return isDragRegion(region) && config.regions.includes(region) ? region : null;
   };
-
-  /** The dimensions a double-tap or double-tap-drag, which always start on the plot, may change. */
-  const plotDimensions = (axis: ZoomAxis): ReadonlyArray<ZoomDimension> => regionDimensions('plot', axis);
 
   /** Reports the gesture a touch is currently running, if any. */
   const matchActiveGesture = (): void => {
@@ -382,23 +392,6 @@ export function createTouchGestureMachine(): TouchGestureMachine {
       'one-finger drag',
       warnConflict,
     );
-    if (region !== 'plot') {
-      if (oneFinger == null) {
-        return;
-      }
-      panDimensions = regionDimensions(region, bindingAxis(oneFinger));
-      if (panDimensions.length > 0) {
-        mode = 'axisPan';
-        lastPan = position;
-        step.matches.push('touch.oneFingerDrag.pan');
-        claim();
-      }
-      return;
-    }
-
-    // On the plot a single finger stays with the tooltip/cursor, or pans when requested. In both
-    // modes a plain tap is left alone so it can update the tooltip/cursor at that position.
-    tapStart = position;
     const tap = touchBinding(
       event,
       config.bindings.doubleTap,
@@ -413,9 +406,12 @@ export function createTouchGestureMachine(): TouchGestureMachine {
       'double-tap drag',
       warnConflict,
     );
+    const tapDimensions = tap == null ? [] : regionDimensions(region, bindingAxis(tap));
+    const tapDragDimensions = tapDrag == null ? [] : regionDimensions(region, bindingAxis(tapDrag));
     const isDoubleTap =
-      (tap != null || tapDrag != null) &&
+      (tapDimensions.length > 0 || tapDragDimensions.length > 0) &&
       candidate != null &&
+      candidate.region === region &&
       event.timeStamp - candidate.endedAt <= DOUBLE_TAP_MS &&
       distance(candidate.position, position) <= DOUBLE_TAP_MAX_DISTANCE;
     if (isDoubleTap) {
@@ -425,20 +421,46 @@ export function createTouchGestureMachine(): TouchGestureMachine {
       doubleTapStart = position;
       lastDragClient = position;
       lastDragY = a.clientY;
-      doubleTapAction = tap?.action ?? null;
-      doubleTapAxis = tap == null ? 'xy' : bindingAxis(tap);
-      doubleTapDragAction = tapDrag?.action ?? null;
-      doubleTapDragAxis = tapDrag == null ? 'xy' : bindingAxis(tapDrag);
+      doubleTapAction = tap != null && tapDimensions.length > 0 ? tap.action : null;
+      doubleTapDimensions = tapDimensions;
+      doubleTapDragAction = tapDrag != null && tapDragDimensions.length > 0 ? tapDrag.action : null;
+      doubleTapDragDimensions = tapDragDimensions;
       claim();
       return;
     }
+    if (region !== 'plot') {
+      if (oneFinger != null) {
+        panDimensions = regionDimensions(region, bindingAxis(oneFinger));
+        if (panDimensions.length > 0) {
+          mode = 'axisPan';
+          lastPan = position;
+          tapStart = position;
+          tapRegion = region;
+          axisPanMoved = false;
+          step.matches.push('touch.oneFingerDrag.pan');
+          claim();
+          return;
+        }
+      }
+      if (tapDimensions.length > 0 || tapDragDimensions.length > 0) {
+        mode = 'tap';
+        tapStart = position;
+        tapRegion = region;
+      }
+      return;
+    }
+
+    // On the plot a single finger stays with the tooltip/cursor, or pans when requested. In both
+    // modes a plain tap is left alone so it can update the tooltip/cursor at that position.
+    tapStart = position;
+    tapRegion = region;
     if (oneFinger != null) {
       panDimensions = regionDimensions('plot', bindingAxis(oneFinger));
       mode = 'plotPan';
       lastPan = position;
       plotPanEngaged = false;
     } else {
-      mode = 'plotTap';
+      mode = 'tap';
     }
   };
 
@@ -499,13 +521,13 @@ export function createTouchGestureMachine(): TouchGestureMachine {
         rect:
           pixels == null || anchorPixels == null
             ? null
-            : getSelectionRect(g, plotDimensions(doubleTapDragAxis), anchorPixels, pixels),
+            : getSelectionRect(g, doubleTapDragDimensions, anchorPixels, pixels),
       });
       return;
     }
     if (action === 'pan') {
       if (previous != null) {
-        step.effects.push(...panWithDrag(g, plotDimensions(doubleTapDragAxis), previous, t), {
+        step.effects.push(...panWithDrag(g, doubleTapDragDimensions, previous, t), {
           type: 'refreshPointer',
         });
       }
@@ -517,7 +539,7 @@ export function createTouchGestureMachine(): TouchGestureMachine {
     const factor = 1 - dy * DRAG_ZOOM_SENSITIVITY;
     const focus = anchor;
     if (focus != null && factor > 0) {
-      plotDimensions(doubleTapDragAxis).forEach(dimension =>
+      doubleTapDragDimensions.forEach(dimension =>
         step.effects.push({ type: 'zoom', dimension, factor, at: focus[dimension] }),
       );
       step.effects.push({ type: 'refreshPointer', clientX: t.clientX, clientY: t.clientY });
@@ -543,11 +565,12 @@ export function createTouchGestureMachine(): TouchGestureMachine {
     if (a == null || touches.length !== 1) {
       return;
     }
-    if (mode === 'plotTap' && tapStart != null) {
+    if (mode === 'tap' && tapStart != null) {
       if (distance(tapStart, a) >= SINGLE_TOUCH_PAN_TOLERANCE) {
         // A drag, not a tap: leave it to the tooltip and the page.
         mode = 'none';
         tapStart = null;
+        tapRegion = null;
       }
       return;
     }
@@ -557,6 +580,11 @@ export function createTouchGestureMachine(): TouchGestureMachine {
           return;
         }
         plotPanEngaged = true;
+      }
+      if (mode === 'axisPan' && !axisPanMoved && tapStart != null) {
+        if (distance(tapStart, a) >= SINGLE_TOUCH_PAN_TOLERANCE) {
+          axisPanMoved = true;
+        }
       }
       claim();
       step.matches.push('touch.oneFingerDrag.pan');
@@ -575,15 +603,18 @@ export function createTouchGestureMachine(): TouchGestureMachine {
     const fingersLeft = event.touches.length;
     matchActiveGesture();
     const completedTap =
-      fingersLeft === 0 && tapStart != null && (mode === 'plotTap' || (mode === 'plotPan' && !plotPanEngaged))
-        ? tapStart
+      fingersLeft === 0 &&
+      tapStart != null &&
+      tapRegion != null &&
+      (mode === 'tap' || (mode === 'plotPan' && !plotPanEngaged) || (mode === 'axisPan' && !axisPanMoved))
+        ? { position: tapStart, region: tapRegion }
         : null;
     if (mode === 'doubleTapDrag' && lastDragClient != null && doubleTapDragAction === 'select') {
       const end = lastDragClient;
       const from = anchor;
       const to = g.plotFractions(end.clientX, end.clientY);
       if (from != null && to != null) {
-        step.effects.push({ type: 'commitSelection', dimensions: plotDimensions(doubleTapDragAxis), from, to });
+        step.effects.push({ type: 'commitSelection', dimensions: doubleTapDragDimensions, from, to });
         if (config.onSelect == null) {
           step.effects.push({ type: 'refreshPointer', clientX: end.clientX, clientY: end.clientY });
         }
@@ -591,14 +622,18 @@ export function createTouchGestureMachine(): TouchGestureMachine {
     }
     if (mode === 'doubleTapPending' && doubleTapAction != null) {
       // Released without dragging: a plain double-tap.
-      step.matches.push(`touch.doubleTap.${doubleTapAction}`);
       if (doubleTapAction === 'reset') {
-        step.effects.push({ type: 'reset', axis: doubleTapAxis });
-      } else if (anchor != null) {
+        const resetAxis = dimensionsToAxis(doubleTapDimensions);
+        if (resetAxis != null) {
+          step.matches.push('touch.doubleTap.reset');
+          step.effects.push({ type: 'reset', axis: resetAxis });
+        }
+      } else if (anchor != null && doubleTapDimensions.length > 0) {
+        step.matches.push(`touch.doubleTap.${doubleTapAction}`);
         const zoomFactor = config.zoomFactor ?? DEFAULT_ZOOM_FACTOR;
         const factor = doubleTapAction === 'zoomIn' ? zoomFactor : 1 / zoomFactor;
         const focus = anchor;
-        plotDimensions(doubleTapAxis).forEach(dimension =>
+        doubleTapDimensions.forEach(dimension =>
           step.effects.push({ type: 'zoom', dimension, factor, at: focus[dimension] }),
         );
       }
@@ -610,7 +645,7 @@ export function createTouchGestureMachine(): TouchGestureMachine {
     if (fingersLeft === 0) {
       clearState();
       if (completedTap != null) {
-        tapCandidate = { endedAt: event.timeStamp, position: completedTap };
+        tapCandidate = { endedAt: event.timeStamp, position: completedTap.position, region: completedTap.region };
       }
     } else if (mode === 'pinch') {
       const a = event.touches[0];

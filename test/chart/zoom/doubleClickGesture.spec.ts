@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clickPointerType, installDoubleClickGesture } from '../../../src/chart/zoom/doubleClickGesture';
+import {
+  clickPointerType,
+  doubleClickGestureStep,
+  installDoubleClickGesture,
+} from '../../../src/chart/zoom/doubleClickGesture';
 import {
   installPointerGesture,
   PointerGestureState,
@@ -56,12 +60,42 @@ describe('installDoubleClickGesture', () => {
     expect(api.reset).toHaveBeenCalledWith('x');
   });
 
-  it.each(['xAxis', 'yAxis'] as const)('resets when double-clicking the %s band', region => {
+  it.each([
+    ['x', 'xAxis'],
+    ['y', 'yAxis'],
+  ] as const)('resets only %s when double-clicking the %s band', (expectedAxis, region) => {
     api.pointerRegion.mockReturnValue(region);
     install();
     doubleClick(api.element);
 
     expect(api.reset).toHaveBeenCalledTimes(1);
+    expect(api.reset).toHaveBeenCalledWith(expectedAxis);
+  });
+
+  it('does nothing when an x-only reset double-clicks the y-axis band', () => {
+    api.pointerRegion.mockReturnValue('yAxis');
+    install('x');
+    doubleClick(api.element);
+
+    expect(api.reset).not.toHaveBeenCalled();
+    expect(api.refreshPointer).not.toHaveBeenCalled();
+  });
+
+  it('does not match pointer.reset for a disallowed axis band', () => {
+    api.pointerRegion.mockReturnValue('yAxis');
+    const event = new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 });
+    const step = doubleClickGestureStep(
+      event,
+      {
+        maxZoom: 25,
+        zoomFactor: DEFAULT_ZOOM_FACTOR,
+        bindings: pointerBindings({ reset: [{ kind: 'dblclick', axis: 'x' }] }),
+      },
+      api,
+    );
+
+    expect(step.matches).toEqual([]);
+    expect(step.effects).toEqual([]);
   });
 
   it('does nothing outside the chart', () => {
