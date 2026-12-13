@@ -140,9 +140,9 @@ function useTooltipSyncEventsListener() {
          * In 3.x we store things differently but let's try to keep the old shape for compatibility.
          */
         const syncMethodParam: MouseHandlerDataParam = {
-          activeTooltipIndex: action.payload.index == null ? undefined : Number(action.payload.index),
+          activeTooltipIndex: action.payload.index == null ? undefined : action.payload.index,
           isTooltipActive: action.payload.active,
-          activeIndex: action.payload.index == null ? undefined : Number(action.payload.index),
+          activeIndex: action.payload.index == null ? undefined : action.payload.index,
           activeLabel: action.payload.label,
           activeDataKey: action.payload.dataKey,
           activeCoordinate: action.payload.coordinate,
