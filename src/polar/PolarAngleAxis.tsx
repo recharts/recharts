@@ -388,14 +388,17 @@ const AxisLine = (props: InternalPolarAngleAxisProps) => {
     ...svgPropertiesNoEvents(axisLine),
   };
 
+  // the className of the axis belongs to the axis wrapper; the axis line keeps its own class name
+  const className = clsx('recharts-polar-angle-axis-line', getClassNameFromUnknown(axisLine));
+
   if (axisLineType === 'circle') {
     // @ts-expect-error wrong SVG element type
-    return <Dot className="recharts-polar-angle-axis-line" {...axisLineProps} cx={cx} cy={cy} r={radius} />;
+    return <Dot {...axisLineProps} className={className} cx={cx} cy={cy} r={radius} />;
   }
   const points = ticks.map(entry => polarToCartesian(cx, cy, radius, entry.coordinate));
 
   // @ts-expect-error wrong SVG element type
-  return <Polygon className="recharts-polar-angle-axis-line" {...axisLineProps} points={points} />;
+  return <Polygon {...axisLineProps} className={className} points={points} />;
 };
 
 type TickItemProps = {
@@ -457,7 +460,13 @@ const Ticks = (props: InternalPolarAngleAxisProps) => {
         key={`tick-${entry.coordinate}`}
         {...adaptEventsOfChild(props, entry, i)}
       >
-        {tickLine && <line className="recharts-polar-angle-axis-tick-line" {...tickLineProps} {...lineCoord} />}
+        {tickLine && (
+          <line
+            {...tickLineProps}
+            {...lineCoord}
+            className={clsx('recharts-polar-angle-axis-tick-line', getClassNameFromUnknown(tickLine))}
+          />
+        )}
         <TickItemText
           tick={tick}
           tickProps={tickProps}
