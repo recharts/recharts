@@ -34,7 +34,7 @@ const SynchronisationProps = {
     options: ['index', 'value', 'custom'],
     mapping: {
       custom: function customSyncMethod(tooltipTicks: ReadonlyArray<any>, data: any) {
-        return (data.activeTooltipIndex + 1) % tooltipTicks.length;
+        return (Number(data.activeTooltipIndex) + 1) % tooltipTicks.length;
       },
     },
   },
