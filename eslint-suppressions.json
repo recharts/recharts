@@ -1229,9 +1229,6 @@
     }
   },
   "www/src/components/GuideView/ChartSizing/SizeInStyleChart.tsx": {
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 1
     }
