@@ -409,12 +409,13 @@ export function ZoomAndPanGuide() {
       <p>
         For controls outside the chart, or to keep the zoom in the URL or across remounts, connect the viewport with
         your own state. A small component inside the chart applies your state when it changes and reports changes made
-        in the chart:
+        in the chart. This example keeps the x range in the <code>zoom</code> query parameter of the page address: zoom
+        or pan, then reload the page or share the link to get the same range.
       </p>
       <CodeEditorWithPreview
         Component={ViewportStateExample}
         sourceCode={viewportStateExampleSource}
-        stackBlitzTitle="Recharts zoom viewport in React state"
+        stackBlitzTitle="Recharts zoom viewport in the URL"
       />
 
       <h2>The viewport</h2>
