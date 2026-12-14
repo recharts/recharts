@@ -1,0 +1,146 @@
+import type { ComponentType, MouseEvent, ReactNode, TouchEvent } from 'react';
+import { useContext, useLayoutEffect } from 'react';
+import { useSyncExternalStore } from 'use-sync-external-store/shim';
+import { RechartsReduxContext } from '../state/RechartsReduxContext';
+
+/*
+ * A Brush edits the zoom viewport instead of slicing the data when the chart has `ZoomAndPan`. The
+ * code that edits the viewport is only needed by charts that can zoom, so the Brush does not import
+ * it. Instead every chart has a registry, which starts empty, and `ZoomAndPan` registers the
+ * viewport editor while it is mounted. The Brush draws the same parts in both modes; only where
+ * they are and what dragging them does comes from the editor.
+ */
+
+export type BrushTravellerId = 'startX' | 'endX';
+
+export type BrushPointerEvent = MouseEvent<SVGGElement> | TouchEvent<SVGGElement>;
+
+/**
+ * Where the Brush draws its window over the zoom viewport, and the handlers that change it. The
+ * `startX` traveller is always the one with the lower pixel position: in zoom mode the travellers
+ * cannot be dragged past each other.
+ */
+export type BrushZoomWindow = {
+  /** Pixel position of the left edge of the `startX` traveller. */
+  startX: number;
+  /** Pixel position of the left edge of the `endX` traveller. */
+  endX: number;
+  /** The data index nearest to the `startX` traveller. */
+  startIndex: number;
+  /** The data index nearest to the `endX` traveller. */
+  endIndex: number;
+  /** Whether a drag of the slide or of a traveller is in progress. */
+  isDragging: boolean;
+  onSlideDragStart: (event: BrushPointerEvent) => void;
+  travellerDragStartHandlers: Record<BrushTravellerId, (event: BrushPointerEvent) => void>;
+  onTravellerMoveKeyboard: (direction: -1 | 1, id: BrushTravellerId) => void;
+};
+
+export type BrushZoomEditorProps = {
+  /** Left edge of the Brush, in pixels. */
+  x: number;
+  /** Width of the Brush, in pixels. */
+  width: number;
+  travellerWidth: number;
+  /** Number of data points shown in the Brush. */
+  dataLength: number;
+  /** How far the Brush may zoom in, as a zoom factor. */
+  maxZoom: number;
+  children: (brushWindow: BrushZoomWindow) => ReactNode;
+};
+
+/** A registered viewport editor, and the zoom limit of the control that registered it. */
+export type BrushZoomRegistration = {
+  readonly Editor: ComponentType<BrushZoomEditorProps>;
+  readonly maxZoom: number;
+};
+
+/** The viewport editors of one chart. The one registered last is used. */
+export type BrushZoomRegistry = {
+  readonly get: () => BrushZoomRegistration | null;
+  readonly register: (id: string, registration: BrushZoomRegistration) => void;
+  readonly unregister: (id: string) => void;
+  readonly subscribe: (onChange: () => void) => () => void;
+};
+
+export function createBrushZoomRegistry(): BrushZoomRegistry {
+  const registrations = new Map<string, BrushZoomRegistration>();
+  let current: BrushZoomRegistration | null = null;
+  const listeners = new Set<() => void>();
+  const update = () => {
+    const all = Array.from(registrations.values());
+    const next = all[all.length - 1] ?? null;
+    if (next !== current) {
+      current = next;
+      listeners.forEach(listener => listener());
+    }
+  };
+  return {
+    get: () => current,
+    register: (id, registration) => {
+      // Re-inserting keeps a changed registration in its place, so the latest one still wins.
+      registrations.set(id, registration);
+      update();
+    },
+    unregister: id => {
+      registrations.delete(id);
+      update();
+    },
+    subscribe: onChange => {
+      listeners.add(onChange);
+      return () => {
+        listeners.delete(onChange);
+      };
+    },
+  };
+}
+
+/** Outside of a chart nothing zooms, and nothing can register. */
+const noRegistry: BrushZoomRegistry = {
+  get: () => null,
+  register: () => {},
+  unregister: () => {},
+  subscribe: () => () => {},
+};
+
+/*
+ * One registry per chart, kept with the chart's store rather than in a provider: a provider would be
+ * in every chart, while this module is only imported by `Brush` and `ZoomAndPan`. The Brush
+ * panorama shares the store, and so the registry, of the chart it previews.
+ */
+const registries = new WeakMap<object, BrushZoomRegistry>();
+
+function useBrushZoomRegistry(): BrushZoomRegistry {
+  const context = useContext(RechartsReduxContext);
+  if (context == null) {
+    return noRegistry;
+  }
+  let registry = registries.get(context.store);
+  if (registry == null) {
+    registry = createBrushZoomRegistry();
+    registries.set(context.store, registry);
+  }
+  return registry;
+}
+
+/** The viewport editor of the chart, or `null` when the Brush slices the data. */
+export function useBrushZoomRegistration(): BrushZoomRegistration | null {
+  const registry = useBrushZoomRegistry();
+  return useSyncExternalStore(registry.subscribe, registry.get, registry.get);
+}
+
+/**
+ * Makes the Brush of the chart edit the zoom viewport for as long as the calling component is
+ * mounted and not `inert`. Pass `inert` on the Brush panorama and on charts that cannot zoom.
+ */
+export function useRegisterBrushZoom(id: string, registration: BrushZoomRegistration, inert: boolean): void {
+  const registry = useBrushZoomRegistry();
+  const { Editor, maxZoom } = registration;
+  useLayoutEffect(() => {
+    if (inert) {
+      return undefined;
+    }
+    registry.register(id, { Editor, maxZoom });
+    return () => registry.unregister(id);
+  }, [registry, id, Editor, maxZoom, inert]);
+}

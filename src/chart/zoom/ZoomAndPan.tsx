@@ -35,6 +35,9 @@ import { defaultZoomTouchBindings, installTouchGesture, TouchGestureConfig, Zoom
 import { SelectionOverlay } from './SelectionOverlay';
 import { useRegisterZoomAnimation } from '../../animation/zoomAnimationRegistry';
 import { zoomAwareAnimation } from '../../animation/zoomAwareAnimation';
+import { useRegisterBrushZoom } from '../../cartesian/brushZoomRegistry';
+import { useId } from '../../util/useId';
+import { BrushZoomEditor } from './brushZoomEditor';
 
 /**
  * Props for {@link ZoomAndPan}: which gestures are on and how they behave. The viewport itself is
@@ -196,6 +199,9 @@ function dragRegions(axisInteractions: boolean): ReadonlyArray<DragRegion> {
  * and changes the viewport from your own code, for example to start zoomed in, to react to changes,
  * or to keep the viewport in your app's state.
  *
+ * A `Brush` in the same chart becomes an overview of the zoom viewport: it shows all the data, its
+ * window follows the viewport, and dragging the window or its travellers pans and zooms the x axis.
+ *
  * Polar charts, `FunnelChart`, `Sankey`, `SunburstChart` and `Treemap` cannot be zoomed yet: there
  * this component does nothing, and input such as the mouse wheel is left to the page.
  *
@@ -211,6 +217,12 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
   useRegisterZoomAnimation(zoomAwareAnimation);
   const isPanorama = useIsPanorama();
   const isZoomSupported = useAppSelector(selectIsZoomSupported);
+  const brushZoomId = useId();
+  useRegisterBrushZoom(
+    brushZoomId,
+    { Editor: BrushZoomEditor, maxZoom: props.maxZoom },
+    isPanorama || !isZoomSupported,
+  );
   const { maxZoom, axisInteractions, zoomFactor, wheelPanStep, keyboardPanStep, pinchThreshold, onSelect } = props;
   const wheelBindings = gestureBindings(props.wheel, defaultZoomWheelBindings);
   const keyboardBindings = gestureBindings(props.keyboard, defaultZoomKeyboardBindings);
