@@ -550,6 +550,52 @@ describe('Brush in a chart with ZoomAndPan', () => {
       expect(sliderValues(container)).toEqual([6, last - 1]);
     });
 
+    describe('when there are fewer bars than rows', () => {
+      const renderBars = (names: ReadonlyArray<string | null>, reversed = false) =>
+        render(
+          <BarChart width={400} height={300} data={names.map((name, index) => ({ name, uv: index + 1 }))}>
+            <XAxis dataKey="name" allowDuplicatedCategory={false} reversed={reversed} />
+            <YAxis hide />
+            <Bar dataKey="uv" isAnimationActive={false} />
+            <ZoomAndPan />
+            <Brush dataKey="name" travellerWidth={TRAVELLER_WIDTH} />
+            <Probe />
+          </BarChart>,
+        );
+
+      it('moves by one bar per arrow key when rows share a bar', () => {
+        const { container } = renderBars(['A', 'A', 'B', 'C', 'C']);
+        const [start, end] = travellers(container);
+        expect(sliderValues(container)).toEqual([0, 4]);
+
+        fireEvent.keyDown(start, { key: 'ArrowRight' });
+        expect(zoomApi.viewport.x.start).toBeCloseTo(1 / 3);
+        expect(sliderValues(container)).toEqual([2, 4]);
+
+        fireEvent.keyDown(end, { key: 'ArrowLeft' });
+        expect(zoomApi.viewport.x.end).toBeCloseTo(2 / 3);
+        expect(sliderValues(container)).toEqual([2, 2]);
+        expect(start.getAttribute('aria-label')).toBe('Min value: B, Max value: B');
+      });
+
+      it('counts the shared bars the way a reversed axis shows them', () => {
+        const { container } = renderBars(['A', 'A', 'B', 'C', 'C'], true);
+        expect(sliderValues(container)).toEqual([4, 0]);
+
+        fireEvent.keyDown(travellers(container)[0], { key: 'ArrowRight' });
+        expect(zoomApi.viewport.x.end).toBeCloseTo(2 / 3);
+        expect(sliderValues(container)).toEqual([2, 0]);
+      });
+
+      it('skips a row without a name, because it has no bar', () => {
+        const { container } = renderBars(['A', null, 'B']);
+
+        fireEvent.keyDown(travellers(container)[0], { key: 'ArrowRight' });
+        expect(zoomApi.viewport.x.start).toBeCloseTo(1 / 2);
+        expect(sliderValues(container)).toEqual([2, 2]);
+      });
+    });
+
     it('counts the bars the way a reversed axis shows them', () => {
       const { container } = render(<ZoomedBarChart reversed />);
       expect(sliderValues(container)).toEqual([last, 0]);
