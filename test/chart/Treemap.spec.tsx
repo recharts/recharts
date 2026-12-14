@@ -318,6 +318,30 @@ describe('<Treemap />', () => {
     expect(Math.max(gapX, gapY)).toBe(nodeGap);
   });
 
+  describe('with a zero value', () => {
+    const tiles = ['a', 'b', 'c', 'd', 'e', 'f'].map(name => ({ name, size: 100 }));
+    const zero = { name: 'zero', size: 0 };
+
+    const renderTileRects = (data: ReadonlyArray<{ name: string; size: number }>) => {
+      const { container, unmount } = render(
+        <Treemap width={600} height={400} data={[...data]} dataKey="size" isAnimationActive={false} />,
+      );
+      const rects = Array.from(container.querySelectorAll('.recharts-treemap-depth-1 .recharts-rectangle'))
+        .map(rect => ['x', 'y', 'width', 'height'].map(attr => Number(rect.getAttribute(attr))))
+        .filter(([, , width, height]) => width > 0 && height > 0);
+      unmount();
+      return rects;
+    };
+
+    it.each([
+      ['first', [zero, ...tiles]],
+      ['in the middle', [...tiles.slice(0, 2), zero, ...tiles.slice(2)]],
+      ['last', [...tiles, zero]],
+    ])('does not change the layout of the other tiles when the zero is %s', (_, data) => {
+      expect(renderTileRects(data)).toEqual(renderTileRects(tiles));
+    });
+  });
+
   test('navigates through nested nodes correctly', () => {
     const { container, getByText } = render(
       <Treemap
