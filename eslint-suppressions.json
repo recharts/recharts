@@ -527,9 +527,6 @@
     }
   },
   "src/state/selectors/axisSelectors.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    },
     "@typescript-eslint/no-explicit-any": {
       "count": 2
     }

@@ -648,6 +648,26 @@ describe('<YAxis />', () => {
     expect(tickValueMax).toBe(domainEnd);
   });
 
+  it('keeps an explicit upper domain bound when the lower bound is auto', () => {
+    const { container } = render(
+      <LineChart
+        width={600}
+        height={400}
+        data={[
+          { name: 'A', value: 6 },
+          { name: 'B', value: 95 },
+        ]}
+      >
+        <XAxis dataKey="name" />
+        <YAxis type="number" domain={['auto', 75]} allowDataOverflow />
+        <Line dataKey="value" isAnimationActive={false} />
+        <ReferenceDot x="B" y={75} />
+      </LineChart>,
+    );
+
+    expect(container.querySelector('.recharts-reference-dot circle')).toHaveAttribute('cy', '5');
+  });
+
   it('Render ticks reversed', () => {
     const { container } = render(
       <AreaChart width={600} height={400} data={data}>
