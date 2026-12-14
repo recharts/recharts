@@ -277,6 +277,7 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
   const prevHeight = prevHeightRef.current;
   const prevX = prevXRef.current;
   const prevY = prevYRef.current;
+  const hasGeometryChanged = prevWidth !== width || prevHeight !== height || prevX !== x || prevY !== y;
 
   const from = `0px ${totalLength === -1 ? 1 : totalLength}px`;
   const to = `${totalLength}px ${totalLength}px`;
@@ -293,7 +294,7 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
       canBegin={totalLength > 0}
       duration={animationDuration}
       easing={animationEasing}
-      isActive={isUpdateAnimationActive}
+      isActive={isAnimationActive || hasGeometryChanged}
       begin={animationBegin}
       onAnimationEnd={hasZeroDimension ? handleAnimationEnd : undefined}
     >

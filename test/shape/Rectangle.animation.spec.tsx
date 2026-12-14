@@ -208,15 +208,14 @@ describe('Rectangle animation', () => {
       const renderTestCase = rectangleTestCase(params);
 
       describe('initial render', () => {
-        // fails because the Rectangle does activate the animation manager but doesn't actually animate anything
-        it.fails('should render the rectangle without animation', () => {
+        it('should render the rectangle without animation', () => {
           const { animationManager } = renderTestCase();
           expect(animationManager.isAnimating()).toBe(false);
         });
 
-        it('should render rectangle path, and do not change the path during the animation', async () => {
-          const { container, animationManager } = renderTestCase();
-          return expectPathDoesNotAnimate(container, animationManager);
+        it('should render rectangle path without initial animation', () => {
+          const { container } = renderTestCase();
+          expect(getRectPath(container)).toBe(expectedPathBeforeWidthChange);
         });
 
         it('should not animate stroke-dasharray property', () => {
@@ -247,6 +246,47 @@ describe('Rectangle animation', () => {
         it('should not animate stroke-dasharray property', () => {
           const { container } = renderTestCase();
           expect(getStyle(container)).toEqual('stroke-dasharray: 1234px 1234px;');
+        });
+      });
+
+      describe('when only radius changes', () => {
+        function RadiusTestCase({ children }: { children: React.ReactNode }) {
+          const [radius, setRadius] = React.useState(4);
+          return (
+            <>
+              <button type="button" onClick={() => setRadius(r => (r === 4 ? 10 : 4))}>
+                Change radius
+              </button>
+              <Surface width={400} height={400}>
+                <Rectangle
+                  x={50}
+                  y={50}
+                  width={80}
+                  height={100}
+                  radius={radius}
+                  fill="#ff7300"
+                  isAnimationActive={false}
+                  isUpdateAnimationActive
+                />
+                {children}
+              </Surface>
+            </>
+          );
+        }
+
+        const renderRadiusTestCase = createSelectorTestCase(({ children }) => (
+          <RadiusTestCase>{children}</RadiusTestCase>
+        ));
+
+        it('should update the path immediately without starting an animation', async () => {
+          const { container, animationManager } = renderRadiusTestCase();
+          expect(animationManager.isAnimating()).toBe(false);
+
+          await prime(container);
+          expect(animationManager.isAnimating()).toBe(false);
+          expect(getRectPath(container)).toBe(
+            'M 50,60 A 10,10,0,0,1,60,50 L 120,50 A 10,10,0,0,1,130,60 L 130,140 A 10,10,0,0,1,120,150 L 60,150 A 10,10,0,0,1,50,140 Z',
+          );
         });
       });
     },
@@ -366,10 +406,12 @@ describe('Rectangle animation', () => {
   describe('when the height changes to zero', () => {
     function HeightTestCase({
       startHeight,
+      isAnimationActive = true,
       isUpdateAnimationActive,
       children,
     }: {
       startHeight: number;
+      isAnimationActive?: boolean;
       isUpdateAnimationActive: boolean;
       children: React.ReactNode;
     }) {
@@ -387,7 +429,7 @@ describe('Rectangle animation', () => {
               height={height}
               radius={0}
               fill="#ff7300"
-              isAnimationActive
+              isAnimationActive={isAnimationActive}
               isUpdateAnimationActive={isUpdateAnimationActive}
             />
             {children}
@@ -398,13 +440,19 @@ describe('Rectangle animation', () => {
 
     function heightTestCase({
       startHeight,
+      isAnimationActive = true,
       isUpdateAnimationActive,
     }: {
       startHeight: number;
+      isAnimationActive?: boolean;
       isUpdateAnimationActive: boolean;
     }) {
       return createSelectorTestCase(({ children }) => (
-        <HeightTestCase startHeight={startHeight} isUpdateAnimationActive={isUpdateAnimationActive}>
+        <HeightTestCase
+          startHeight={startHeight}
+          isAnimationActive={isAnimationActive}
+          isUpdateAnimationActive={isUpdateAnimationActive}
+        >
           {children}
         </HeightTestCase>
       ));
@@ -475,6 +523,26 @@ describe('Rectangle animation', () => {
     it('should render nothing when the height is zero on the initial render', () => {
       const renderTestCase = heightTestCase({ startHeight: 0, isUpdateAnimationActive: true });
       const { container } = renderTestCase();
+      expect(countRectangles(container)).toBe(0);
+    });
+
+    it('should shrink to zero and unmount when isAnimationActive is false and isUpdateAnimationActive is true', async () => {
+      const renderTestCase = heightTestCase({
+        startHeight: 100,
+        isAnimationActive: false,
+        isUpdateAnimationActive: true,
+      });
+      const { container, animationManager } = renderTestCase();
+      expect(animationManager.isAnimating()).toBe(false);
+      expect(getRectHeight(container)).toBe(100);
+
+      await prime(container);
+      expect(animationManager.isAnimating()).toBe(true);
+      await animationManager.setAnimationProgress(0.5);
+      expect(getRectHeight(container)).toBeLessThan(100);
+      expect(getRectHeight(container)).toBeGreaterThan(0);
+
+      await animationManager.completeAnimation();
       expect(countRectangles(container)).toBe(0);
     });
   });
