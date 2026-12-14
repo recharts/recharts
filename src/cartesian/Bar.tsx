@@ -1426,7 +1426,6 @@ export function computeBarRectangles({
   offset,
   cells,
   parentViewBox,
-  dataStartIndex,
 }: {
   layout: 'horizontal' | 'vertical';
   barSettings: BarSettings;
@@ -1448,7 +1447,6 @@ export function computeBarRectangles({
   displayedData: ChartData;
   cells: ReadonlyArray<ReactElement> | undefined;
   parentViewBox: CartesianViewBoxRequired;
-  dataStartIndex: number;
 }): ReadonlyArray<BarRectangleItem> | undefined {
   const numericAxis = layout === 'horizontal' ? yAxis : xAxis;
   // @ts-expect-error this assumes that the domain is always numeric, but doesn't check for it
@@ -1461,8 +1459,7 @@ export function computeBarRectangles({
       let value, x: number | null, y, width, height, background: BarRectangleType;
 
       if (stackedData) {
-        // Use dataStartIndex to access the correct element in the full stackedData array
-        const untruncatedValue = stackedData[index + dataStartIndex];
+        const untruncatedValue = stackedData[index];
         if (untruncatedValue == null) {
           return null;
         }
@@ -1498,7 +1495,7 @@ export function computeBarRectangles({
         background = { x, y: offset.top, width, height: offset.height };
 
         if (stackedData && y != null) {
-          y -= stackedMinPointSizeShift?.[index + dataStartIndex] ?? 0;
+          y -= stackedMinPointSizeShift?.[index] ?? 0;
         }
 
         if (Math.abs(minPointSize) > 0 && Math.abs(height) < Math.abs(minPointSize)) {
@@ -1527,7 +1524,7 @@ export function computeBarRectangles({
         background = { x: offset.left, y, width: offset.width, height };
 
         if (stackedData) {
-          x += stackedMinPointSizeShift?.[index + dataStartIndex] ?? 0;
+          x += stackedMinPointSizeShift?.[index] ?? 0;
         }
 
         if (Math.abs(minPointSize) > 0 && Math.abs(width) < Math.abs(minPointSize)) {

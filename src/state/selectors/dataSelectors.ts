@@ -2,99 +2,43 @@ import { createSelector } from 'reselect';
 import { RechartsRootState } from '../store';
 import { ChartData, ChartDataState } from '../chartDataSlice';
 
+/*
+ * Zoom never slices the data: a chart, its Brush panorama, its tooltip and its legend all see every
+ * data point, and the zoom viewport decides which part of it is visible. Only the domain of a value
+ * axis can follow the visible part, see `selectChartDataInAxisDomain`.
+ */
+
 /**
- * This selector always returns the data with the indexes set by a Brush.
- * Trouble is, that might or might not be what you want.
- *
- * In charts with Brush, you will sometimes want to select the full range of data, and sometimes the one decided by the Brush
- * - even if the Brush is active, the panorama inside the Brush should show the full range of data.
- *
- * So instead of this selector, consider using either selectChartDataAndAlwaysIgnoreIndexes or selectChartDataWithIndexesIfNotInPanorama
- *
  * @param state RechartsRootState
  * @returns data defined on the chart root element, such as BarChart or ScatterChart
  */
-export const selectChartDataWithIndexes = (state: RechartsRootState): ChartDataState => state.chartData;
+export const selectChartDataState = (state: RechartsRootState): ChartDataState => state.chartData;
+
+const emptyChartData: ChartData = [];
 
 /**
- * This selector will always return the full range of data, ignoring the indexes set by a Brush.
- * Useful for when you want to render the full range of data, even if a Brush is active.
- * For example: in the Brush panorama, in Legend, in Tooltip.
+ * Returns the chart-level data, or an empty array when the chart has none. Memoized by the data
+ * reference, so a spurious change elsewhere in the chart data state does not reach downstream selectors.
  */
-export const selectChartDataAndAlwaysIgnoreIndexes: (state: RechartsRootState) => ChartDataState = createSelector(
-  [
-    (state: RechartsRootState): ChartData | undefined => state.chartData.chartData,
-    (state: RechartsRootState): unknown => state.chartData.computedData,
-  ],
-  (chartData: ChartData | undefined, computedData: unknown): ChartDataState => {
-    const dataEndIndex = chartData != null ? chartData.length - 1 : 0;
-    return {
-      chartData,
-      computedData,
-      dataEndIndex,
-      dataStartIndex: 0,
-    };
-  },
+export const selectChartDataArray: (state: RechartsRootState) => ChartData = createSelector(
+  [(state: RechartsRootState): ChartData | undefined => state.chartData.chartData],
+  (chartData: ChartData | undefined): ChartData => chartData ?? emptyChartData,
 );
 
-export const selectChartDataWithIndexesIfNotInPanoramaPosition4 = (
-  state: RechartsRootState,
-  _unused1: unknown,
-  _unused2: unknown,
-  isPanorama: boolean,
-): ChartDataState => {
-  if (isPanorama) {
-    return selectChartDataAndAlwaysIgnoreIndexes(state);
-  }
-  return selectChartDataWithIndexes(state);
-};
-
-export const selectChartDataWithIndexesIfNotInPanoramaPosition3 = (
-  state: RechartsRootState,
-  _unused1: unknown,
-  isPanorama: boolean,
-): ChartDataState => {
-  if (isPanorama) {
-    return selectChartDataAndAlwaysIgnoreIndexes(state);
-  }
-  return selectChartDataWithIndexes(state);
+/**
+ * The chart-level data with the range of indexes that an axis domain covers, inclusive on both ends.
+ * The end can be `Infinity`, which means "until the end of the data".
+ */
+export type ChartDataInRange = {
+  chartData: ChartData | undefined;
+  dataStartIndex: number;
+  dataEndIndex: number;
 };
 
 /**
- * Returns the chart-level data slice (respecting Brush indexes), memoized by content so that
- * spurious Immer reference changes (e.g. dispatching `setChartData(undefined)` when data is
- * already `undefined`) do not propagate to downstream selectors.
- *
- * Used when a selector needs chart-level data but must avoid extra recomputes when the
- * data content has not actually changed.
+ * The chart-level data with the full range of indexes.
  */
-export const selectChartDataSliceIfNotInPanorama: (
-  state: RechartsRootState,
-  _unused1: unknown,
-  _unused2: unknown,
-  isPanorama: boolean,
-) => ChartData = createSelector(
-  [selectChartDataWithIndexesIfNotInPanoramaPosition4],
-  ({ chartData, dataStartIndex, dataEndIndex }: ChartDataState): ChartData =>
-    chartData != null ? chartData.slice(dataStartIndex, dataEndIndex + 1) : [],
-);
-
-/**
- * Returns the chart-level data slice (ignoring Brush indexes), memoized by content.
- * Used in tooltip and polar selectors that always need the full data range.
- */
-export const selectChartDataSliceIgnoringIndexes: (state: RechartsRootState) => ChartData = createSelector(
-  [selectChartDataAndAlwaysIgnoreIndexes],
-  ({ chartData, dataStartIndex, dataEndIndex }: ChartDataState): ChartData =>
-    chartData != null ? chartData.slice(dataStartIndex, dataEndIndex + 1) : [],
-);
-
-/**
- * Returns the chart-level data slice (with Brush indexes applied), memoized by content.
- * Used in tooltip selectors.
- */
-export const selectChartDataSliceWithIndexes: (state: RechartsRootState) => ChartData = createSelector(
-  [selectChartDataWithIndexes],
-  ({ chartData, dataStartIndex, dataEndIndex }: ChartDataState): ChartData =>
-    chartData != null ? chartData.slice(dataStartIndex, dataEndIndex + 1) : [],
+export const selectChartDataInFullRange: (state: RechartsRootState) => ChartDataInRange = createSelector(
+  [(state: RechartsRootState): ChartData | undefined => state.chartData.chartData],
+  (chartData: ChartData | undefined): ChartDataInRange => ({ chartData, dataStartIndex: 0, dataEndIndex: Infinity }),
 );

@@ -6,9 +6,9 @@ import type { AxisId } from '../state/cartesianAxisSlice';
 import type { OnBrushUpdate } from '../context/brushUpdateContext';
 
 /*
- * A Brush edits the zoom viewport instead of slicing the data when the chart has `ZoomAndPan`. The
- * code that edits the viewport is only needed by charts that can zoom, so the Brush does not import
- * it. Instead every chart has a registry, which starts empty, and `ZoomAndPan` registers the
+ * A Brush always edits the zoom viewport. Without `ZoomAndPan` it selects whole data points; with it,
+ * it moves smoothly between them. The code for the smooth editing is only needed by charts with
+ * `ZoomAndPan`, so the Brush does not import it. Instead every chart has a registry, which starts empty, and `ZoomAndPan` registers the
  * viewport editor while it is mounted. The Brush draws the same parts in both modes; only where
  * they are and what dragging them does comes from the editor.
  */
@@ -140,7 +140,7 @@ function useBrushZoomRegistry(): BrushZoomRegistry {
   return registry;
 }
 
-/** The viewport editor of the chart, or `null` when the Brush slices the data. */
+/** The viewport editor of the chart, or `null` when the Brush selects whole data points. */
 export function useBrushZoomRegistration(): BrushZoomRegistration | null {
   const registry = useBrushZoomRegistry();
   return useSyncExternalStore(registry.subscribe, registry.get, registry.get);

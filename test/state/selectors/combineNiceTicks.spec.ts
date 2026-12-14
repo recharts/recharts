@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { combineNiceTicks, implicitXAxis, RenderableAxisSettings } from '../../../src/state/selectors/axisSelectors';
+import {
+  combineNiceTicks,
+  combineNiceTicksInViewport,
+  implicitXAxis,
+  RenderableAxisSettings,
+} from '../../../src/state/selectors/axisSelectors';
+import { FULL_VIEWPORT } from '../../../src/util/zoom/viewport';
 
 const createAxisSettings = (partial: Partial<RenderableAxisSettings>): RenderableAxisSettings => ({
   ...implicitXAxis,
@@ -185,5 +191,37 @@ describe('combineNiceTicks', () => {
 
     const result = combineNiceTicks([0, 500], axisSettings, 'linear');
     expect(result).toBeUndefined();
+  });
+});
+
+describe('combineNiceTicksInViewport', () => {
+  const axisSettings = createAxisSettings({ type: 'number', tickCount: 5, allowDecimals: true });
+  const niceTicks = [0, 250, 500, 750, 1000];
+
+  it('keeps the ticks of an axis that is not zoomed, and of the panorama', () => {
+    expect(combineNiceTicksInViewport(niceTicks, axisSettings, [0, 1000], FULL_VIEWPORT, false)).toBe(niceTicks);
+    expect(combineNiceTicksInViewport(niceTicks, axisSettings, [0, 1000], { start: 0, end: 0.1 }, true)).toBe(
+      niceTicks,
+    );
+  });
+
+  it('keeps an axis without nice ticks without them', () => {
+    expect(combineNiceTicksInViewport(undefined, axisSettings, [0, 1000], { start: 0, end: 0.1 }, false)).toBe(
+      undefined,
+    );
+  });
+
+  it('makes round ticks for the visible part of the domain', () => {
+    expect(combineNiceTicksInViewport(niceTicks, axisSettings, [0, 1000], { start: 0.1, end: 0.2 }, false)).toEqual([
+      100, 125, 150, 175, 200,
+    ]);
+  });
+
+  it('keeps the same tick values while panning', () => {
+    const ticks = combineNiceTicksInViewport(niceTicks, axisSettings, [0, 1000], { start: 0.11, end: 0.21 }, false);
+    expect(ticks).toEqual([125, 150, 175, 200]);
+    expect(combineNiceTicksInViewport(niceTicks, axisSettings, [0, 1000], { start: 0.112, end: 0.212 }, false)).toEqual(
+      [125, 150, 175, 200],
+    );
   });
 });

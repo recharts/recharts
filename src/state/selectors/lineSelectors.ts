@@ -2,7 +2,7 @@ import { createSelector } from 'reselect';
 import { computeLinePoints, LinePointItem } from '../../cartesian/Line';
 import { RechartsRootState } from '../store';
 import { AxisId } from '../cartesianAxisSlice';
-import { selectChartDataWithIndexesIfNotInPanoramaPosition4 } from './dataSelectors';
+import { selectChartDataState } from './dataSelectors';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import { selectAxisWithScale, selectTicksOfGraphicalItem, selectUnfilteredCartesianItems } from './axisSelectors';
 import { getBandSizeOfAxis, isCategoricalAxis } from '../../util/ChartUtils';
@@ -79,7 +79,7 @@ export const selectLinePoints: (
     selectYAxisTicks,
     selectSynchronisedLineSettings,
     selectBandSize,
-    selectChartDataWithIndexesIfNotInPanoramaPosition4,
+    selectChartDataState,
   ],
   (
     layout,
@@ -89,7 +89,7 @@ export const selectLinePoints: (
     yAxisTicks,
     lineSettings,
     bandSize,
-    { chartData, dataStartIndex, dataEndIndex },
+    { chartData },
   ): ReadonlyArray<LinePointItem> | undefined => {
     if (
       lineSettings == null ||
@@ -111,7 +111,7 @@ export const selectLinePoints: (
     if (data != null && data.length > 0) {
       displayedData = data;
     } else {
-      displayedData = chartData?.slice(dataStartIndex, dataEndIndex + 1);
+      displayedData = chartData;
     }
 
     if (displayedData == null) {
