@@ -1426,11 +1426,13 @@ export const combineAxisDomainWithNiceTicks = (
     Array.isArray(niceTicks) &&
     niceTicks.length > 0
   ) {
-    const minFromDomain = domain[0];
-    const minFromTicks = niceTicks[0] ?? 0;
-    const maxFromDomain = domain[1];
-    const maxFromTicks = niceTicks[niceTicks.length - 1] ?? 0;
-    return [Math.min(minFromDomain, minFromTicks), Math.max(maxFromDomain, maxFromTicks)];
+    const [start, end] = domain;
+    const firstTick = niceTicks[0] ?? 0;
+    const lastTick = niceTicks[niceTicks.length - 1] ?? 0;
+    if (start > end) {
+      return [Math.max(start, firstTick), Math.min(end, lastTick)];
+    }
+    return [Math.min(start, firstTick), Math.max(end, lastTick)];
   }
   return domain;
 };

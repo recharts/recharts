@@ -33,7 +33,7 @@ import { getCalculatedYAxisWidth } from '../../../src/util/YAxisUtils';
 import { pageData, rangeData } from '../../../storybook/stories/data';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { createSelectorTestCase, rechartsTestRender } from '../../helper/createSelectorTestCase';
-import { expectYAxisTicks } from '../../helper/expectAxisTicks';
+import { ExpectAxisDomain, expectYAxisTicks } from '../../helper/expectAxisTicks';
 import { expectLastCalledWith } from '../../helper/expectLastCalledWith';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
 
@@ -667,6 +667,25 @@ describe('<YAxis />', () => {
 
     expect(container.querySelector('.recharts-reference-dot circle')).toHaveAttribute('cy', '5');
   });
+
+  it.each([
+    { domain: [95, 'auto'] as const, data: [{ value: 75 }, { value: 80 }], expectedDomain: [95, 80] },
+    { domain: ['auto', 77] as const, data: [{ value: 95 }, { value: 100 }], expectedDomain: [95, 77] },
+  ])(
+    'keeps the fixed endpoint of a descending Y-axis domain $domain',
+    ({ domain, data: chartData, expectedDomain }) => {
+      const assertDomain = vi.fn();
+      render(
+        <LineChart width={600} height={400} data={chartData}>
+          <YAxis type="number" domain={domain} allowDataOverflow />
+          <Line dataKey="value" isAnimationActive={false} />
+          <ExpectAxisDomain axisType="yAxis" assert={assertDomain} />
+        </LineChart>,
+      );
+
+      expectLastCalledWith(assertDomain, expectedDomain);
+    },
+  );
 
   it('Render ticks reversed', () => {
     const { container } = render(
