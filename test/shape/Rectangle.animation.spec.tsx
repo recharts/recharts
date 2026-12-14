@@ -250,7 +250,19 @@ describe('Rectangle animation', () => {
       });
 
       describe('when only radius changes', () => {
-        function RadiusTestCase({ children }: { children: React.ReactNode }) {
+        function RadiusTestCase({
+          children,
+          x = 50,
+          y = 50,
+          width = 80,
+          height = 100,
+        }: {
+          children: React.ReactNode;
+          x?: number;
+          y?: number;
+          width?: number;
+          height?: number;
+        }) {
           const [radius, setRadius] = React.useState(4);
           return (
             <>
@@ -259,10 +271,10 @@ describe('Rectangle animation', () => {
               </button>
               <Surface width={400} height={400}>
                 <Rectangle
-                  x={50}
-                  y={50}
-                  width={80}
-                  height={100}
+                  x={x}
+                  y={y}
+                  width={width}
+                  height={height}
                   radius={radius}
                   fill="#ff7300"
                   isAnimationActive={false}
@@ -287,6 +299,26 @@ describe('Rectangle animation', () => {
           expect(getRectPath(container)).toBe(
             'M 50,60 A 10,10,0,0,1,60,50 L 120,50 A 10,10,0,0,1,130,60 L 130,140 A 10,10,0,0,1,120,150 L 60,150 A 10,10,0,0,1,50,140 Z',
           );
+        });
+
+        it('should update the path immediately without starting an animation when the geometry is fractional', async () => {
+          const renderFractionalRadiusTestCase = createSelectorTestCase(({ children }) => (
+            <RadiusTestCase x={50.123456} y={50.654321} width={80.123456} height={100.987654}>
+              {children}
+            </RadiusTestCase>
+          ));
+          const { container, animationManager } = renderFractionalRadiusTestCase();
+          expect(animationManager.isAnimating()).toBe(false);
+
+          const initialPath = getRectPath(container);
+
+          await prime(container);
+          /*
+           * The animation frame values are rounded to four decimals, so a fractional geometry must not
+           * be mistaken for a geometry change - otherwise a radius-only update starts a no-op animation.
+           */
+          expect(animationManager.isAnimating()).toBe(false);
+          expect(getRectPath(container)).not.toBe(initialPath);
         });
       });
     },

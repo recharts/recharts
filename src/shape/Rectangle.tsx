@@ -227,6 +227,16 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
   const prevHeightRef = useRef<number>(height);
   const prevXRef = useRef<number>(x);
   const prevYRef = useRef<number>(y);
+  /*
+   * The refs above hold interpolated frame values, and interpolate() rounds those to four decimals.
+   * Comparing them against the raw props would report a geometry change for fractional geometry
+   * (e.g. width={80.123456} would be stored as 80.1235) and start a no-op animation, so track the
+   * raw target geometry separately and compare target against target instead.
+   */
+  const targetGeometryRef = useRef({ x, y, width, height });
+  useEffect(() => {
+    targetGeometryRef.current = { x, y, width, height };
+  });
   const animationIdInput = useMemo(() => ({ x, y, width, height, radius }), [x, y, width, height, radius]);
   const animationId = useAnimationId(animationIdInput, 'rectangle-');
 
@@ -277,7 +287,12 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
   const prevHeight = prevHeightRef.current;
   const prevX = prevXRef.current;
   const prevY = prevYRef.current;
-  const hasGeometryChanged = prevWidth !== width || prevHeight !== height || prevX !== x || prevY !== y;
+  const targetGeometry = targetGeometryRef.current;
+  const hasGeometryChanged =
+    targetGeometry.width !== width ||
+    targetGeometry.height !== height ||
+    targetGeometry.x !== x ||
+    targetGeometry.y !== y;
 
   const from = `0px ${totalLength === -1 ? 1 : totalLength}px`;
   const to = `${totalLength}px ${totalLength}px`;
