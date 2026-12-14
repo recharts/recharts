@@ -4,7 +4,7 @@
 
 import * as React from 'react';
 import { CSSProperties, HTMLAttributes, ReactNode, SVGProps } from 'react';
-import sortBy from 'es-toolkit/compat/sortBy';
+import { sortBy } from '../util/sortBy';
 import { clsx } from '../util/clsx';
 import { isNullish, isNumOrStr } from '../util/DataUtils';
 import { DataKey } from '../util/types';
@@ -111,12 +111,11 @@ export const defaultDefaultTooltipContentProps = {
   accessibilityLayer: false,
 } as const satisfies Partial<Props<any, any>>;
 
-function lodashLikeSortBy<T>(array: ReadonlyArray<T>, itemSorter: TooltipItemSorter | undefined): ReadonlyArray<T> {
+function sortTooltipPayload(payload: TooltipPayload, itemSorter: TooltipItemSorter | undefined): TooltipPayload {
   if (itemSorter == null) {
-    return array;
+    return payload;
   }
-  // @ts-expect-error sortBy types somehow are returning a number type.
-  return sortBy(array, itemSorter);
+  return sortBy(payload, itemSorter);
 }
 
 /**
@@ -162,7 +161,7 @@ export const DefaultTooltipContent = (props: Props) => {
     if (payload && payload.length) {
       const listStyle = { padding: 0, margin: 0 };
 
-      const sortedPayload: TooltipPayload = lodashLikeSortBy(payload, itemSorter);
+      const sortedPayload: TooltipPayload = sortTooltipPayload(payload, itemSorter);
       const items = sortedPayload.map((entry: TooltipPayloadEntry, i: number) => {
         if (!entry || entry.type === 'none') {
           return null;

@@ -1,5 +1,3 @@
-import get from 'es-toolkit/compat/get';
-
 import * as React from 'react';
 import { Children, ReactNode } from 'react';
 import { isFragment } from 'react-is';
@@ -71,6 +69,23 @@ export const toArray = <T extends ReactNode>(children: T | T[]): T[] => {
 };
 
 /**
+ * Reads `type.displayName`, or else `type.name`, of a React element.
+ * @param child anything that React can render
+ * @return the name, or undefined for text, `null` and other children without a named type
+ */
+function getElementTypeName(child: unknown): string | undefined {
+  if (child == null || typeof child !== 'object' || !('type' in child)) {
+    return undefined;
+  }
+  const { type } = child;
+  if (type == null || (typeof type !== 'object' && typeof type !== 'function')) {
+    return undefined;
+  }
+  const name = ('displayName' in type && type.displayName) || ('name' in type && type.name);
+  return typeof name === 'string' ? name : undefined;
+}
+
+/**
  * @deprecated instead find another approach that does not require reading React Elements from DOM.
  *
  * Find and return all matched children by type.
@@ -94,9 +109,8 @@ export function findAllByType<
   }
 
   toArray(children).forEach(child => {
-    // @ts-expect-error toArray and lodash.get are not compatible. Let's get rid of the whole findAllByType function
-    const childType: string = get(child, 'type.displayName') || get(child, 'type.name');
-    if (childType && types.indexOf(childType) !== -1) {
+    const childType = getElementTypeName(child);
+    if (childType && types.includes(childType)) {
       result.push(child as DetailedElement);
     }
   });

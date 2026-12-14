@@ -1,4 +1,3 @@
-import sortBy from 'es-toolkit/compat/sortBy';
 import get from 'es-toolkit/compat/get';
 
 import {
@@ -11,6 +10,7 @@ import {
   stackOffsetWiggle,
   stackOrderNone,
 } from 'victory-vendor/d3-shape';
+import { sortBy } from './sortBy';
 
 import { findEntryInArray, isNan, isNotNil, isNullish, isNumber, isNumOrStr } from './DataUtils';
 

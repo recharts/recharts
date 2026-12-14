@@ -1,5 +1,5 @@
 import { createSelector } from 'reselect';
-import sortBy from 'es-toolkit/compat/sortBy';
+import { sortBy } from '../../util/sortBy';
 import type { RechartsRootState } from '../store';
 import type { LegendSettings } from '../legendSlice';
 import type { LegendPayload } from '../../component/DefaultLegendContent';

@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { MutableRefObject, ReactElement, ReactNode, SVGProps, useMemo, useRef } from 'react';
-import get from 'es-toolkit/compat/get';
 
 import { selectPieLegend, selectPieSectors } from '../state/selectors/pieSelectors';
 import { useAppSelector } from '../state/hooks';
@@ -1256,9 +1255,7 @@ const defaultPieAnimateItems: AnimationInterpolateFn<PieSectorDataItem, PolarLay
        * throwing off every angle computed afterwards, including the closing gap of the last sector.
        */
       const paddingAngle =
-        index > 0
-          ? interpolate(get(item.prev, 'paddingAngle', 0), get(item.next, 'paddingAngle', 0), animationElapsedTime)
-          : 0;
+        index > 0 ? interpolate(item.prev.paddingAngle ?? 0, item.next.paddingAngle ?? 0, animationElapsedTime) : 0;
       const angle = interpolate(
         item.prev.endAngle - item.prev.startAngle,
         item.next.endAngle - item.next.startAngle,
@@ -1269,7 +1266,7 @@ const defaultPieAnimateItems: AnimationInterpolateFn<PieSectorDataItem, PolarLay
       curAngle = latest.endAngle;
     } else {
       // added
-      const paddingAngle = index > 0 ? get(item.next, 'paddingAngle', 0) : 0;
+      const paddingAngle = index > 0 ? (item.next.paddingAngle ?? 0) : 0;
       const deltaAngle = interpolate(0, item.next.endAngle - item.next.startAngle, animationElapsedTime);
       const latest = {
         ...item.next,

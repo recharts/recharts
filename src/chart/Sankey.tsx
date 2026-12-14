@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { ComponentType, MouseEvent, ReactElement, ReactNode, SVGProps, useCallback, useMemo, useState } from 'react';
 import { maxBy, sumBy } from 'es-toolkit';
-import get from 'es-toolkit/compat/get';
 import { clsx } from '../util/clsx';
 import { Surface } from '../container/Surface';
 import { AllZIndexPortals } from '../zIndex/ZIndexPortal';
@@ -764,7 +763,8 @@ export const sankeyPayloadSearcher: TooltipPayloadSearcher = (
   }
   const splitIndex = activeIndex.split('-');
   const [targetType, index] = splitIndex;
-  const item = get(computedData, `${targetType}s[${index}]`);
+  const items: unknown = Reflect.get(computedData, `${targetType}s`);
+  const item: unknown = items != null && typeof items === 'object' ? Reflect.get(items, String(index)) : undefined;
   if (item) {
     // @ts-expect-error nameKey type does not match SankeyElementType
     const payload = getPayloadOfTooltip(item, targetType as SankeyElementType, nameKey);

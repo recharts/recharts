@@ -4,7 +4,6 @@
 import * as React from 'react';
 import { SVGProps, useState, useRef, useCallback, forwardRef, useImperativeHandle, useEffect } from 'react';
 
-import get from 'es-toolkit/compat/get';
 import { isEqual } from 'es-toolkit';
 import { Layer } from '../container/Layer';
 import { Text, Props as TextProps, TextAnchor, TextVerticalAnchor, isValidTextAnchor } from '../component/Text';
@@ -150,6 +149,10 @@ export type Props = Omit<PresentationAttributesAdaptChildEvent<any, SVGElement>,
 
 type InternalProps = RequiresDefaultProps<Props, typeof defaultCartesianAxisProps>;
 
+function getLineClassName(line: boolean | SVGProps<SVGLineElement> | undefined): string | undefined {
+  return typeof line === 'object' && line != null ? line.className : undefined;
+}
+
 function AxisLine(axisLineProps: {
   x: number;
   y: number;
@@ -192,7 +195,7 @@ function AxisLine(axisLineProps: {
     };
   }
 
-  return <line {...props} className={clsx('recharts-cartesian-axis-line', get(axisLine, 'className'))} />;
+  return <line {...props} className={clsx('recharts-cartesian-axis-line', getLineClassName(axisLine))} />;
 }
 
 /**
@@ -478,7 +481,7 @@ const Ticks = forwardRef<SVGGElement, TicksProps>((props: TicksProps, ref) => {
           <line
             {...tickLineProps}
             {...lineCoord}
-            className={clsx('recharts-cartesian-axis-tick-line', get(tickLine, 'className'))}
+            className={clsx('recharts-cartesian-axis-tick-line', getLineClassName(tickLine))}
           />
         )}
       </Layer>

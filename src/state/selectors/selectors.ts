@@ -1,5 +1,5 @@
 import { createSelector } from 'reselect';
-import sortBy from 'es-toolkit/compat/sortBy';
+import { sortBy } from '../../util/sortBy';
 import { useAppSelector } from '../hooks';
 import { RechartsRootState } from '../store';
 import {
