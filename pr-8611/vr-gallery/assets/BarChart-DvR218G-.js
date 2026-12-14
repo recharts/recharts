@@ -1,0 +1,1 @@
+import{r as a}from"./entry-p1FJ_Rv2.js";import{a0 as o}from"./RechartsWrapper-B-yeZvfB.js";import{C as e}from"./CartesianChart-Dgc1LVV8.js";const i=["axis","item"],c=a.forwardRef((r,t)=>a.createElement(e,{chartName:"BarChart",defaultTooltipEventType:"axis",validateTooltipEventTypes:i,tooltipPayloadSearcher:o,categoricalChartProps:r,ref:t}));export{c as B};
