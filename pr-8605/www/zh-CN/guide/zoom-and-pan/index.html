@@ -29,7 +29,7 @@
       rel="stylesheet"
       type="text/css"
     />
-    <script type="module" crossorigin src="/recharts/pr-8605/www/assets/index-X6mKRUeh.js"></script>
+    <script type="module" crossorigin src="/recharts/pr-8605/www/assets/index-aZHZmsUC.js"></script>
     <link rel="stylesheet" crossorigin href="/recharts/pr-8605/www/assets/index-CuDuxXOS.css">
     <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
   </head>
@@ -297,7 +297,7 @@ export default function BrushOverviewExample() {
             L 15,13
             A 2,2,0,0,1,13,15
             L 7,15
-            A 2,2,0,0,1,5,13 Z" style="stroke-dasharray:0px 1px"></path></svg><span class="codemirror-toolbar-label">Copy to clipboard</span></button><button type="button" class="codemirror-toolbar-item"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg><span>Edit</span></button><button type="button" class="codemirror-toolbar-item"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"></line><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"></line></svg><span>Open in StackBlitz</span></button></div><div style="height:100%;display:block;overflow:hidden"><div class="codemirror-example-editor  tsx" style="height:100%;overflow:auto"><pre>import { useState } from &#x27;react&#x27;;
+            A 2,2,0,0,1,5,13 Z" style="stroke-dasharray:0px 1px"></path></svg><span class="codemirror-toolbar-label">Copy to clipboard</span></button><button type="button" class="codemirror-toolbar-item"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg><span>Edit</span></button><button type="button" class="codemirror-toolbar-item"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"></line><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"></line></svg><span>Open in StackBlitz</span></button></div><div style="height:100%;display:block;overflow:hidden"><div class="codemirror-example-editor  tsx" style="height:100%;overflow:auto"><pre>import { useState, type SyntheticEvent } from &#x27;react&#x27;;
 import { createPortal } from &#x27;react-dom&#x27;;
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis, useZoom } from &#x27;recharts&#x27;;
 import { generateMockData, RechartsDevtools } from &#x27;@recharts/devtools&#x27;;
@@ -306,6 +306,12 @@ const data = generateMockData(60, 11);
 const chartStyle = { width: &#x27;100%&#x27;, maxWidth: 700, aspectRatio: 2 };
 const controlsStyle = { display: &#x27;flex&#x27;, flexWrap: &#x27;wrap&#x27;, alignItems: &#x27;center&#x27;, gap: 8, padding: &#x27;8px 0&#x27; } as const;
 const buttonStyle = { minWidth: 60, padding: &#x27;4px 12px&#x27;, cursor: &#x27;pointer&#x27; };
+// A portal&#x27;s events still bubble to the chart: focus and Enter on a button would open its tooltip
+const buttonProps = {
+  style: buttonStyle,
+  onFocus: (event: SyntheticEvent) =&gt; event.stopPropagation(),
+  onKeyDown: (event: SyntheticEvent) =&gt; event.stopPropagation(),
+};
 
 /*
  * useZoom works only inside the chart, and the chart draws SVG. A portal lets this component
@@ -317,15 +323,14 @@ function ZoomButtons({ container }: { container: HTMLElement | null }) {
     return null;
   }
   return createPortal(
-    // A portal&#x27;s events still bubble to the chart, which would open the tooltip when a button gets focus
-    &lt;div style={controlsStyle} onFocus={event =&gt; event.stopPropagation()}&gt;
-      &lt;button type=&quot;button&quot; style={buttonStyle} aria-label=&quot;Zoom in&quot; onClick={() =&gt; zoomIn()}&gt;
+    &lt;div style={controlsStyle}&gt;
+      &lt;button type=&quot;button&quot; {...buttonProps} aria-label=&quot;Zoom in&quot; onClick={() =&gt; zoomIn()}&gt;
         +
       &lt;/button&gt;
-      &lt;button type=&quot;button&quot; style={buttonStyle} aria-label=&quot;Zoom out&quot; onClick={() =&gt; zoomOut()}&gt;
+      &lt;button type=&quot;button&quot; {...buttonProps} aria-label=&quot;Zoom out&quot; onClick={() =&gt; zoomOut()}&gt;
         −
       &lt;/button&gt;
-      &lt;button type=&quot;button&quot; style={buttonStyle} aria-label=&quot;Reset zoom&quot; onClick={() =&gt; reset()}&gt;
+      &lt;button type=&quot;button&quot; {...buttonProps} aria-label=&quot;Reset zoom&quot; onClick={() =&gt; reset()}&gt;
         Reset
       &lt;/button&gt;
       &lt;span aria-live=&quot;polite&quot;&gt;
@@ -541,6 +546,6 @@ type ZoomViewport = { x?: AxisViewport; y?: AxisViewport };
 { x: { start: 0, end: 1 }, y: { start: 0, end: 1 } }
 
 // the last third of the x axis; y is not zoomed
-{ x: { start: 0.66, end: 1 } }</pre><p><code>maxZoom</code> is not a fraction but a zoom factor: with <code>maxZoom=<!-- -->{4}</code> the narrowest window is <code>1 / 4</code> of an axis, so <code>end - start</code> is at least <code>0.25</code>.</p><p>Fractions, rather than pixels or data values, stay correct when the chart resizes, and work the same for numerical, time and categorical axes. A fraction can show two and a half categories, and pan smoothly between them.</p><h2>How it renders</h2><p>Each axis maps data to pixels with a scale, from its <strong>domain</strong> to its <strong>range</strong>. Zooming stretches the range so that the visible window fills the plot area, and leaves the domain alone. Lines, bars, grid, ticks and reference elements all use the same scales, so they all follow the zoom, and the plot clip path hides what falls outside. The tooltip uses the same scales too, so it stays on the right data point.</p><p>This is different from a <a href="/zh-CN/api/Brush" data-discover="true">Brush</a> without <code>ZoomAndPan</code>, which filters the data to an index range. That Brush moves by whole data points; zoom moves smoothly, also between categories.</p></article></div></div></main><footer><p><span>Released under the </span><a href="https://opensource.org/licenses/MIT" target="_blank" rel="noreferrer">MIT License</a></p><p>Copyright (c) 2016-<!-- -->2026<!-- --> Recharts Group</p><p>Commit: <code title="cd8a4f4a5b7b574947851e2b3e8bb94291cab51d">cd8a4f4a</code></p></footer></div></div>
+{ x: { start: 0.66, end: 1 } }</pre><p><code>maxZoom</code> is not a fraction but a zoom factor: with <code>maxZoom=<!-- -->{4}</code> the narrowest window is <code>1 / 4</code> of an axis, so <code>end - start</code> is at least <code>0.25</code>.</p><p>Fractions, rather than pixels or data values, stay correct when the chart resizes, and work the same for numerical, time and categorical axes. A fraction can show two and a half categories, and pan smoothly between them.</p><h2>How it renders</h2><p>Each axis maps data to pixels with a scale, from its <strong>domain</strong> to its <strong>range</strong>. Zooming stretches the range so that the visible window fills the plot area, and leaves the domain alone. Lines, bars, grid, ticks and reference elements all use the same scales, so they all follow the zoom, and the plot clip path hides what falls outside. The tooltip uses the same scales too, so it stays on the right data point.</p><p>This is different from a <a href="/zh-CN/api/Brush" data-discover="true">Brush</a> without <code>ZoomAndPan</code>, which filters the data to an index range. That Brush moves by whole data points; zoom moves smoothly, also between categories.</p></article></div></div></main><footer><p><span>Released under the </span><a href="https://opensource.org/licenses/MIT" target="_blank" rel="noreferrer">MIT License</a></p><p>Copyright (c) 2016-<!-- -->2026<!-- --> Recharts Group</p><p>Commit: <code title="b7c1cb5be073d4967f88e15bba855089ab0fbe8c">b7c1cb5b</code></p></footer></div></div>
   </body>
 </html>
