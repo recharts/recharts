@@ -738,18 +738,18 @@ describe('<LineChart />', () => {
     fireEvent.mouseMove(window, { clientX: 340, clientY: 0, bubbles: true, cancelable: true });
     fireEvent.mouseUp(window);
 
-    // we should only have three dots now
+    // The Brush zooms the chart: it keeps all six dots, and three of them are in the plot now
     const newLineDots = container.querySelectorAll('.recharts-line-dots');
     expect(newLineDots).toHaveLength(1);
-    expect(newLineDots[0].children).toHaveLength(3);
+    expect(newLineDots[0].children).toHaveLength(6);
 
-    // make sure the new first dot is the same as the old 2 dot, just in a new place
-    expect(newLineDots[0].children[0]).toHaveAttribute('cx', margin.left.toString());
-    expect(newLineDots[0].children[0]).toHaveAttribute('cy', '20');
+    // the old 3rd dot is the first one in the plot, in a new place, and the y axis fits the visible data
+    expect(newLineDots[0].children[2]).toHaveAttribute('cx', margin.left.toString());
+    expect(newLineDots[0].children[2]).toHaveAttribute('cy', '20');
 
     // verify one of the dots that we expect to move when the brush happens
-    expect(newLineDots[0].children[1]).toHaveAttribute('cx', '200');
-    expect(newLineDots[0].children[1]).toHaveAttribute('cy', '126.66666666666667');
+    expect(newLineDots[0].children[3]).toHaveAttribute('cx', '200');
+    expect(newLineDots[0].children[3]).toHaveAttribute('cy', '126.66666666666667');
   });
 
   describe('Tooltip integration', () => {

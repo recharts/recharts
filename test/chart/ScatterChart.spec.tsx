@@ -49,7 +49,7 @@ import {
 import { mockGetBoundingClientRect } from '../helper/mockGetBoundingClientRect';
 import { TooltipPayloadConfiguration, TooltipState } from '../../src/state/tooltipSlice';
 import { selectTooltipState } from '../../src/state/selectors/selectTooltipState';
-import { selectChartDataWithIndexes } from '../../src/state/selectors/dataSelectors';
+import { selectChartDataState } from '../../src/state/selectors/dataSelectors';
 import { useChartHeight, useChartWidth, useViewBox } from '../../src/context/chartLayoutContext';
 import { expectLastCalledWith } from '../helper/expectLastCalledWith';
 import { useClipPathId } from '../../src/container/ClipPathProvider';
@@ -2227,8 +2227,9 @@ describe('Tooltip integration', () => {
           <Brush startIndex={3} endIndex={7} />
         </ScatterChart>,
       );
-      expect(container.querySelectorAll(scatterChartMouseHoverTooltipSelector)).toHaveLength(5);
-      showTooltip(container, `${scatterChartMouseHoverTooltipSelector}:nth-child(${point})`);
+      // The Brush zooms the chart, so all the points are drawn, and d0..d2 are left of the plot.
+      expect(container.querySelectorAll(scatterChartMouseHoverTooltipSelector)).toHaveLength(10);
+      showTooltip(container, `${scatterChartMouseHoverTooltipSelector}:nth-child(${point + 3})`);
       expectTooltipPayload(container, '', expected);
     });
 
@@ -2424,12 +2425,10 @@ describe('ScatterChart with allowDuplicateCategory=false', () => {
   });
 
   it('should select chartDataWithIndexes', () => {
-    const { spy } = renderTestCase(selectChartDataWithIndexes);
+    const { spy } = renderTestCase(selectChartDataState);
     expectLastCalledWith(spy, {
       chartData: undefined,
       computedData: undefined,
-      dataEndIndex: 0,
-      dataStartIndex: 0,
     });
   });
 

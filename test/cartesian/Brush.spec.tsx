@@ -23,11 +23,11 @@ import {
   selectAxisRangeWithReverse,
   selectDisplayedData,
 } from '../../src/state/selectors/axisSelectors';
+import { selectVisibleDataIndexes } from '../../src/state/selectors/visibleDataSelectors';
 import { selectTooltipAxisTicks } from '../../src/state/selectors/tooltipSelectors';
 import { pageData } from '../../storybook/stories/data';
 import { useChartLayout, useViewBox } from '../../src/context/chartLayoutContext';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
-import { selectChartDataWithIndexes } from '../../src/state/selectors/dataSelectors';
 import { useIsPanorama } from '../../src/context/PanoramaContext';
 import { RechartsRootState } from '../../src/state/store';
 import { expectBrush } from '../helper/expectBrush';
@@ -215,33 +215,27 @@ describe('<Brush />', () => {
       expect(dotsInMainChart).toHaveLength(data.length);
     });
 
-    it('should hide dots in the main chart after moving the slider, but keep all dots in the panorama visible', () => {
-      const { container, spy } = renderTestCase(selectChartDataWithIndexes);
+    it('should move the dots before the selection out of the main chart after moving the slider, but keep all dots in the panorama visible', () => {
+      const { container, spy } = renderTestCase(selectVisibleDataIndexes);
 
-      expectLastCalledWith(spy, {
-        chartData: data,
-        dataStartIndex: 0,
-        dataEndIndex: data.length - 1,
-        computedData: undefined,
-      });
+      expectLastCalledWith(spy, { startIndex: 0, endIndex: data.length - 1 });
 
       const slider = container.querySelector('.recharts-brush-traveller') as SVGRectElement;
       fireEvent.mouseDown(slider);
       fireEvent.mouseMove(slider, { clientX: 200 });
       fireEvent.mouseUp(slider);
 
-      expectLastCalledWith(spy, {
-        chartData: data,
-        dataStartIndex: 6,
-        dataEndIndex: data.length - 1,
-        computedData: undefined,
-      });
+      expectLastCalledWith(spy, { startIndex: 6, endIndex: data.length - 1 });
 
       const dotsInPanorama = selectAllDotsInPanorama(container);
       expect(dotsInPanorama).toHaveLength(data.length);
 
+      // The main chart keeps all of its dots, and its clip path hides the ones outside of the plot area.
       const dotsInMainChart = selectAllDotsInMainChart(container);
-      expect(dotsInMainChart).toHaveLength(data.length - 6);
+      expect(dotsInMainChart).toHaveLength(data.length);
+      const plotLeft = 5;
+      const visibleDots = Array.from(dotsInMainChart).filter(dot => Number(dot.getAttribute('cx')) >= plotLeft - 0.5);
+      expect(visibleDots).toHaveLength(data.length - 6);
     });
   });
 
@@ -1286,14 +1280,9 @@ describe('<Brush />', () => {
 
     it('should preserve the controlled startIndex and endIndex when the data array identity changes but the length stays the same', () => {
       const renderTestCase = createSelectorTestCase(ControlledBrushWithChangingData);
-      const { spy, container } = renderTestCase(selectChartDataWithIndexes);
+      const { spy, container } = renderTestCase(selectVisibleDataIndexes);
 
-      expectLastCalledWith(spy, {
-        chartData: data,
-        dataStartIndex: 2,
-        dataEndIndex: 5,
-        computedData: undefined,
-      });
+      expectLastCalledWith(spy, { startIndex: 2, endIndex: 5 });
 
       // Simulate a parent re-render that creates a brand new array instance
       // (e.g. a fresh fetch or a non-memoized map) with the same length.
@@ -1303,10 +1292,7 @@ describe('<Brush />', () => {
         vi.runOnlyPendingTimers();
       });
 
-      const lastCall = spy.mock.calls[spy.mock.calls.length - 1][0];
-      expect(lastCall.chartData).not.toBe(data);
-      expect(lastCall.dataStartIndex).toBe(2);
-      expect(lastCall.dataEndIndex).toBe(5);
+      expectLastCalledWith(spy, { startIndex: 2, endIndex: 5 });
     });
 
     it('should keep controlled traveller handle positions and keyboard step after data refresh', () => {

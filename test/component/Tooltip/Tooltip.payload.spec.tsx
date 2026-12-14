@@ -63,7 +63,7 @@ import {
   selectTooltipPayload,
   selectTooltipPayloadConfigurations,
 } from '../../../src/state/selectors/selectors';
-import { selectChartDataWithIndexes } from '../../../src/state/selectors/dataSelectors';
+import { selectChartDataState } from '../../../src/state/selectors/dataSelectors';
 import {
   selectAllGraphicalItemsSettings,
   selectAllUnfilteredGraphicalItems,
@@ -958,12 +958,10 @@ describe('Tooltip payload', () => {
       ]);
     });
 
-    it('should select dataStartIndex and dataEndIndex', () => {
-      const { spy } = renderTestCase(selectChartDataWithIndexes);
+    it('should select the chart data', () => {
+      const { spy } = renderTestCase(selectChartDataState);
       expectLastCalledWith(spy, {
         chartData: undefined,
-        dataEndIndex: 0,
-        dataStartIndex: 0,
         computedData: undefined,
       });
     });
@@ -1297,8 +1295,8 @@ describe('Tooltip payload', () => {
       expectLastCalledWith(spy, 0);
     });
 
-    it('should select dataStartIndex and dataEndIndex', () => {
-      const { spy } = renderTestCase(selectChartDataWithIndexes);
+    it('should select the chart data', () => {
+      const { spy } = renderTestCase(selectChartDataState);
       expectLastCalledWith(spy, {
         chartData: [
           {
@@ -1339,8 +1337,6 @@ describe('Tooltip payload', () => {
           },
         ],
         computedData: undefined,
-        dataEndIndex: 5,
-        dataStartIndex: 0,
       });
     });
 

@@ -22,16 +22,20 @@ import { isNumber, isNotNil } from '../util/DataUtils';
 import { clsx } from '../util/clsx';
 import { generatePrefixStyle } from '../util/CssPrefixUtils';
 import { DataConsumer, Padding } from '../util/types';
-import { useChartData, useDataIndex } from '../context/chartDataContext';
+import { useChartData } from '../context/chartDataContext';
 import { BrushStartEndIndex, BrushUpdateDispatchContext, OnBrushUpdate } from '../context/brushUpdateContext';
-import { useAppDispatch, useAppSelector } from '../state/hooks';
-import { ChartData, setDataStartEndIndexes } from '../state/chartDataSlice';
+import { useAppDispatch, useAppSelector, useAppStateReader } from '../state/hooks';
+import { ChartData } from '../state/chartDataSlice';
+import { setAxisViewport, setValueAxisFit } from '../state/zoomSlice';
+import { selectCategoricalDimension } from '../state/selectors/axisSelectors';
+import { selectDataPlacement, selectVisibleDataIndexes, valueAxisFit } from '../state/selectors/visibleDataSelectors';
+import { viewportOfDataIndexes } from '../util/zoom/dataIndexViewport';
+import { viewportsEqual } from '../util/zoom/viewport';
 import { BrushSettings, setBrushSettings } from '../state/brushSlice';
 import { useUniqueId } from '../util/useUniqueId';
 import { PanoramaContextProvider } from '../context/PanoramaContext';
 import { BrushPanoramaSurface } from '../container/RootSurface';
 import { selectBrushDimensions } from '../state/selectors/brushSelectors';
-import { useBrushChartSynchronisation } from '../synchronisation/useChartSynchronisation';
 import { ColorStyles2D, useThemeFillObject, withFillColor } from '../theme/themeFill';
 import { useBackwardsCompatibleTheme } from '../theme/useBackwardsCompatibleTheme';
 import { useRechartsTheme } from '../theme/RechartsThemeContext';
@@ -479,6 +483,10 @@ function getIndex({
   };
 }
 
+function isSameIndexes(a: BrushStartEndIndex, b: BrushStartEndIndex): boolean {
+  return a.startIndex === b.startIndex && a.endIndex === b.endIndex;
+}
+
 function Background({
   x,
   y,
@@ -632,7 +640,7 @@ type BrushWithStateProps = BrushInternalProps &
 
 /**
  * Draws the Brush: the background, the panorama, the slide between the travellers, the travellers
- * and the text next to them. The slicing Brush and the zoom mode Brush both draw with it; they differ
+ * and the text next to them. The Brush with and without `ZoomAndPan` both draw with it; they differ
  * in where the travellers are and in what dragging them does.
  */
 function BrushLayout({
@@ -1052,8 +1060,34 @@ function BrushWithState(props: BrushWithStateProps) {
     const controlledX = controlledIndex == null ? undefined : scale(controlledIndex);
     return controlledX == null ? undefined : { x: controlledX, scale, controlledIndex };
   };
-  const savedStart = resolveSavedPosition(userPositions.startX, props.startIndexControlledFromProps);
-  const savedEnd = resolveSavedPosition(userPositions.endX, props.endIndexControlledFromProps);
+  const resolvedStart = resolveSavedPosition(userPositions.startX, props.startIndexControlledFromProps);
+  const resolvedEnd = resolveSavedPosition(userPositions.endX, props.endIndexControlledFromProps);
+  /*
+   * The selected indexes follow the zoom viewport, which can change from outside of the Brush: from
+   * `useZoom`, or from a chart with the same `syncId`. When they change while nothing is dragged, and
+   * the travellers no longer show them, the travellers go back to the selected indexes.
+   */
+  const [prevSelection, setPrevSelection] = useState<BrushStartEndIndex>({ startIndex, endIndex });
+  const isSelectionChanged = !isSameIndexes(prevSelection, { startIndex, endIndex });
+  if (isSelectionChanged) {
+    setPrevSelection({ startIndex, endIndex });
+  }
+  const isSavedSelectionShown =
+    !isSelectionChanged ||
+    drag != null ||
+    (resolvedStart == null && resolvedEnd == null) ||
+    isSameIndexes(
+      getIndex({
+        startX: resolvedStart?.x ?? scale(startIndex) ?? 0,
+        endX: resolvedEnd?.x ?? scale(endIndex) ?? 0,
+        scaleValues,
+        gap: props.gap,
+        data,
+      }),
+      { startIndex, endIndex },
+    );
+  const savedStart = isSavedSelectionShown ? resolvedStart : undefined;
+  const savedEnd = isSavedSelectionShown ? resolvedEnd : undefined;
   if (savedStart !== userPositions.startX || savedEnd !== userPositions.endX) {
     // Store the result, so an old position does not come back when the controlled index returns to its old value.
     setUserPositions({ startX: savedStart, endX: savedEnd });
@@ -1186,39 +1220,99 @@ function BrushWithState(props: BrushWithStateProps) {
   );
 }
 
-function BrushInternal(props: BrushInternalProps) {
+/**
+ * Shows the data from `startIndex` to `endIndex` by moving the zoom viewport of the categorical axis.
+ * The viewport is the only zoom state; the indexes are read back from it.
+ */
+function useShowDataIndexes(): (indexes: BrushStartEndIndex) => void {
   const dispatch = useAppDispatch();
+  const readState = useAppStateReader();
+  return useCallback(
+    (indexes: BrushStartEndIndex) => {
+      const state = readState();
+      if (state == null) {
+        return;
+      }
+      const placement = selectDataPlacement(state);
+      const dimension = selectCategoricalDimension(state);
+      if (placement == null || dimension == null) {
+        return;
+      }
+      const viewport = viewportOfDataIndexes(placement, indexes);
+      if (!viewportsEqual(state.zoom.viewport[dimension], viewport)) {
+        dispatch(setAxisViewport({ dimension, viewport }));
+      }
+    },
+    [dispatch, readState],
+  );
+}
+
+/**
+ * The Brush of a chart without `ZoomAndPan`. It selects whole data points, like it always has: its
+ * travellers stop on data points, `gap` applies, and `onChange` reports the indexes. What it selects
+ * is the zoom viewport of the categorical axis, so the Brush follows that viewport however it changes.
+ */
+const noDataIndexes: BrushStartEndIndex = { startIndex: 0, endIndex: 0 };
+
+function BrushInternal(props: BrushInternalProps) {
   const chartData = useChartData();
-  const dataIndexes = useDataIndex();
+  const dataIndexes = useAppSelector(selectVisibleDataIndexes) ?? noDataIndexes;
+  const isPlacementKnown = useAppSelector(state => selectDataPlacement(state) != null);
+  const showDataIndexes = useShowDataIndexes();
   const onChangeFromContext = useContext(BrushUpdateDispatchContext);
   const onChangeFromProps = props.onChange;
   const { startIndex: startIndexFromProps, endIndex: endIndexFromProps } = props;
+  const previousData = useRef<ChartData | undefined>(undefined);
+  const previousStartIndex = useRef(0);
+  const dispatch = useAppDispatch();
+  const hasValueAxisFit = useAppSelector(state => state.zoom.valueAxisFit != null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // The value axis fits the selected data, as it did when the Brush sliced the data.
+    if (!hasValueAxisFit) {
+      dispatch(setValueAxisFit(valueAxisFit));
+    }
+  }, [dispatch, hasValueAxisFit]);
+
+  useLayoutEffect(() => {
+    if (!isPlacementKnown || chartData == null || chartData.length === 0) {
+      return;
+    }
     /*
-     * start and end index can be controlled from props, and we need them to stay up-to-date in the Redux state too.
-     * `chartData` is also a dependency here: whenever the chart data changes, `chartDataSlice` may reset
-     * `dataStartIndex` / `dataEndIndex` back to the full range. If the indices are controlled from props,
-     * this effect re-applies them so a controlled Brush selection is never silently clobbered by a data update.
+     * When the data changes, the selection keeps its start index and ends at the last data point, as
+     * it always has. Start and end index can be controlled from props, and they win.
      */
-    dispatch(setDataStartEndIndexes({ startIndex: startIndexFromProps, endIndex: endIndexFromProps }));
-  }, [dispatch, endIndexFromProps, startIndexFromProps, chartData]);
+    const isDataChanged = previousData.current != null && previousData.current !== chartData;
+    previousData.current = chartData;
+    if (startIndexFromProps == null && endIndexFromProps == null && !isDataChanged) {
+      return;
+    }
+    const current = isDataChanged
+      ? { startIndex: previousStartIndex.current, endIndex: chartData.length - 1 }
+      : undefined;
+    showDataIndexes({
+      startIndex: startIndexFromProps ?? current?.startIndex ?? previousStartIndex.current,
+      endIndex: endIndexFromProps ?? current?.endIndex ?? chartData.length - 1,
+    });
+  }, [chartData, startIndexFromProps, endIndexFromProps, isPlacementKnown, showDataIndexes]);
 
-  useBrushChartSynchronisation();
+  useLayoutEffect(() => {
+    previousStartIndex.current = dataIndexes.startIndex;
+  });
 
   const onChange = useCallback(
     (nextState: BrushStartEndIndex) => {
-      if (nextState.startIndex !== dataIndexes?.startIndex || nextState.endIndex !== dataIndexes.endIndex) {
+      if (nextState.startIndex !== dataIndexes.startIndex || nextState.endIndex !== dataIndexes.endIndex) {
         onChangeFromContext?.(nextState);
         onChangeFromProps?.(nextState);
-        dispatch(setDataStartEndIndexes(nextState));
+        showDataIndexes(nextState);
       }
     },
-    [onChangeFromProps, onChangeFromContext, dispatch, dataIndexes],
+    [onChangeFromProps, onChangeFromContext, showDataIndexes, dataIndexes],
   );
 
   const brushDimensions = useAppSelector(selectBrushDimensions);
-  if (brushDimensions == null || dataIndexes == null || chartData == null || !chartData.length) {
+  if (brushDimensions == null || chartData == null || !chartData.length) {
     return null;
   }
 
@@ -1247,11 +1341,10 @@ function BrushInternal(props: BrushInternalProps) {
 /**
  * The Brush of a chart with `ZoomAndPan`: an overview of all the data with a window over the zoom
  * viewport. It follows the viewport however it changes, and dragging it changes the viewport, which
- * moves smoothly between data points instead of slicing the data.
+ * moves smoothly between data points instead of stopping on them.
  */
 function BrushZoomMode(props: BrushInternalProps & { registration: BrushZoomRegistration }) {
   const { registration, travellerWidth, startIndex, endIndex, gap, onChange, onDragEnd } = props;
-  const dispatch = useAppDispatch();
   const chartData = useChartData();
   const brushDimensions = useAppSelector(selectBrushDimensions);
   const [isTextActive, setIsTextActive] = useState(false);
@@ -1259,18 +1352,6 @@ function BrushZoomMode(props: BrushInternalProps & { registration: BrushZoomRegi
   const onEnterSlideOrTraveller = useCallback(() => setIsTextActive(true), []);
   const onLeaveSlideOrTraveller = useCallback(() => setIsTextActive(false), []);
   const dataLength = chartData?.length ?? 0;
-  const dataStartIndex = useAppSelector(state => state.chartData.dataStartIndex);
-  const dataEndIndex = useAppSelector(state => state.chartData.dataEndIndex);
-
-  useEffect(() => {
-    /*
-     * The viewport decides what the chart shows, so the chart keeps all of its data. This runs again
-     * when something else slices it, such as a slicing Brush in a chart with the same `syncId`.
-     */
-    if (dataLength > 0 && (dataStartIndex !== 0 || dataEndIndex !== dataLength - 1)) {
-      dispatch(setDataStartEndIndexes({ startIndex: 0, endIndex: dataLength - 1 }));
-    }
-  }, [dispatch, dataLength, dataStartIndex, dataEndIndex]);
 
   if (brushDimensions == null || chartData == null || dataLength === 0) {
     return null;
@@ -1356,11 +1437,18 @@ export const defaultBrushProps = {
  * If a chart is synchronized with other charts using the `syncId` prop on the chart,
  * the brush will also synchronize the zooming and panning between all synchronized charts.
  *
- * In a chart with `ZoomAndPan`, the Brush edits the zoom viewport of the x axis instead of slicing the
- * data: its window follows the viewport however it changes, and dragging the window or its travellers
- * pans and zooms smoothly between data points, up to `maxZoom` of `ZoomAndPan`. The data stays whole:
- * `startIndex` and `endIndex` set the viewport, and `onChange` and `onDragEnd` report the first and
- * the last visible data index. Read the exact viewport with `useZoom`.
+ * The Brush zooms the chart: what it selects is the zoom viewport of the categorical axis, and the chart
+ * keeps all of its data. Its window follows the viewport however it changes, including from `useZoom`
+ * and from charts with the same `syncId`.
+ *
+ * Without `ZoomAndPan`, the Brush selects whole data points: its travellers stop on them, `gap`
+ * applies, `startIndex` and `endIndex` set the selection, and `onChange` reports it. The value axis
+ * fits the data in the selection.
+ *
+ * In a chart with `ZoomAndPan`, dragging the window or its travellers pans and zooms smoothly between
+ * data points along the x axis, up to `maxZoom` of `ZoomAndPan`, and the value axis keeps the domain
+ * of all the data. `startIndex` and `endIndex` set the viewport, and `onChange` and `onDragEnd` report
+ * the first and the last visible data index. Read the exact viewport with `useZoom`.
  *
  * @see {@link https://recharts.github.io/en-US/examples/BrushBarChart/ BarChart with Brush}
  * @see {@link https://recharts.github.io/en-US/examples/SynchronizedLineChart/ Synchronized Brush}
