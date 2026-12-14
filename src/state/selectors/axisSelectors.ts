@@ -1429,8 +1429,14 @@ export const combineAxisDomainWithNiceTicks = (
     const [start, end] = domain;
     const firstTick = niceTicks[0] ?? 0;
     const lastTick = niceTicks[niceTicks.length - 1] ?? 0;
-    if (start > end) {
-      return [Math.max(start, firstTick), Math.min(end, lastTick)];
+    if (start > end && axisSettings.allowDataOverflow) {
+      const domainDefinition = axisSettings.domain ?? defaultNumericDomain;
+      if (Array.isArray(domainDefinition) && (domainDefinition[0] === 'auto' || domainDefinition[1] === 'auto')) {
+        return [
+          domainDefinition[0] === 'auto' ? Math.max(start, firstTick) : start,
+          domainDefinition[1] === 'auto' ? Math.min(end, lastTick) : end,
+        ];
+      }
     }
     return [Math.min(start, firstTick), Math.max(end, lastTick)];
   }

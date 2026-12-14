@@ -669,15 +669,16 @@ describe('<YAxis />', () => {
   });
 
   it.each([
-    { domain: [95, 'auto'] as const, data: [{ value: 75 }, { value: 80 }], expectedDomain: [95, 80] },
-    { domain: ['auto', 77] as const, data: [{ value: 95 }, { value: 100 }], expectedDomain: [95, 77] },
+    { domain: [95, 'auto'] as const, values: [75, 80], allowDecimals: true, expectedDomain: [95, 80] },
+    { domain: ['auto', 77] as const, values: [95, 100], allowDecimals: true, expectedDomain: [95, 77] },
+    { domain: [95, 80.4] as const, values: [75, 90], allowDecimals: false, expectedDomain: [95, 80.4] },
   ])(
     'keeps the fixed endpoint of a descending Y-axis domain $domain',
-    ({ domain, data: chartData, expectedDomain }) => {
+    ({ domain, values, allowDecimals, expectedDomain }) => {
       const assertDomain = vi.fn();
       render(
-        <LineChart width={600} height={400} data={chartData}>
-          <YAxis type="number" domain={domain} allowDataOverflow />
+        <LineChart width={600} height={400} data={values.map(value => ({ value }))}>
+          <YAxis type="number" domain={domain} allowDataOverflow allowDecimals={allowDecimals} />
           <Line dataKey="value" isAnimationActive={false} />
           <ExpectAxisDomain axisType="yAxis" assert={assertDomain} />
         </LineChart>,
