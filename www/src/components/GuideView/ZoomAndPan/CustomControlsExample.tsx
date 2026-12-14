@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis, useZoom } from 'recharts';
 import { generateMockData, RechartsDevtools } from '@recharts/devtools';
@@ -7,6 +7,12 @@ const data = generateMockData(60, 11);
 const chartStyle = { width: '100%', maxWidth: 700, aspectRatio: 2 };
 const controlsStyle = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '8px 0' } as const;
 const buttonStyle = { minWidth: 60, padding: '4px 12px', cursor: 'pointer' };
+// A portal's events still bubble to the chart: focus and Enter on a button would open its tooltip
+const buttonProps = {
+  style: buttonStyle,
+  onFocus: (event: SyntheticEvent) => event.stopPropagation(),
+  onKeyDown: (event: SyntheticEvent) => event.stopPropagation(),
+};
 
 /*
  * useZoom works only inside the chart, and the chart draws SVG. A portal lets this component
@@ -18,15 +24,14 @@ function ZoomButtons({ container }: { container: HTMLElement | null }) {
     return null;
   }
   return createPortal(
-    // A portal's events still bubble to the chart, which would open the tooltip when a button gets focus
-    <div style={controlsStyle} onFocus={event => event.stopPropagation()}>
-      <button type="button" style={buttonStyle} aria-label="Zoom in" onClick={() => zoomIn()}>
+    <div style={controlsStyle}>
+      <button type="button" {...buttonProps} aria-label="Zoom in" onClick={() => zoomIn()}>
         +
       </button>
-      <button type="button" style={buttonStyle} aria-label="Zoom out" onClick={() => zoomOut()}>
+      <button type="button" {...buttonProps} aria-label="Zoom out" onClick={() => zoomOut()}>
         −
       </button>
-      <button type="button" style={buttonStyle} aria-label="Reset zoom" onClick={() => reset()}>
+      <button type="button" {...buttonProps} aria-label="Reset zoom" onClick={() => reset()}>
         Reset
       </button>
       <span aria-live="polite">
