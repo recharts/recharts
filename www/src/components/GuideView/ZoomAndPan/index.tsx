@@ -14,6 +14,8 @@ import customControlsExampleSource from './CustomControlsExample.tsx?raw';
 import ConfiguredExample, { configuredExampleDefaultState } from './ConfiguredExample.tsx';
 import configuredExampleSource from './ConfiguredExample.tsx?raw';
 import configuredExampleLevers, { migrateConfiguredExampleState } from './ConfiguredExampleLevers.tsx';
+import SingleGesturesExample from './SingleGesturesExample.tsx';
+import singleGesturesExampleSource from './SingleGesturesExample.tsx?raw';
 
 /**
  * Guide for the experimental cartesian zoom and pan.
@@ -344,6 +346,26 @@ export function ZoomAndPanGuide() {
         The chart keeps its own viewport. To start zoomed in, react to changes, or keep the viewport in your own state,
         use the <code>useZoom()</code> hook described below.
       </p>
+
+      <h2>Only the gestures you use</h2>
+      <p>
+        <LinkToApi>ZoomAndPan</LinkToApi> bundles the code of every gesture, also of those you switch off with props. To
+        keep your bundle smaller, render only the gestures you need: <code>&lt;ZoomWheel /&gt;</code>,{' '}
+        <code>&lt;ZoomPointer /&gt;</code>, <code>&lt;ZoomKeyboard /&gt;</code> and <code>&lt;ZoomTouch /&gt;</code>.
+        Each is one gesture of <code>ZoomAndPan</code> on its own, with the same defaults. It takes the binding object
+        of its gesture as <code>bindings</code>, so the presets still apply:{' '}
+        <code>{`<ZoomWheel bindings={zoomBindingsX.wheel} />`}</code>. Touch is the largest gesture, so a chart for
+        desktop only saves the most by leaving it out.
+      </p>
+      <p>
+        Only <code>ZoomAndPan</code> turns a <LinkToApi>Brush</LinkToApi> into an overview of the viewport, described
+        below.
+      </p>
+      <CodeEditorWithPreview
+        Component={SingleGesturesExample}
+        sourceCode={singleGesturesExampleSource}
+        stackBlitzTitle="Recharts zoom with only wheel and mouse gestures"
+      />
 
       <h2>Synced charts</h2>
       <p>

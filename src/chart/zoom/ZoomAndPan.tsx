@@ -1,43 +1,24 @@
 import * as React from 'react';
-import { CSSProperties, useMemo, useRef } from 'react';
+import type { CSSProperties } from 'react';
 import { useIsPanorama } from '../../context/PanoramaContext';
 import { useAppSelector } from '../../state/hooks';
 import { selectIsZoomSupported } from '../../state/selectors/zoomSelectors';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
 import { ZoomViewport } from '../../util/zoom/viewport';
 import { DEFAULT_MAX_ZOOM, DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
-import type { ZoomGestureKind } from '../../state/zoomSlice';
-import { ZoomGestureInstaller } from './ZoomGestureApi';
-import { useZoomGesture, useZoomGestureRegistration } from './useZoomApi';
-import { defaultZoomWheelBindings, installWheelGesture, ZoomWheelBindings } from './wheelGesture';
-import {
-  defaultZoomPointerBindings,
-  DragRegion,
-  installPointerGesture,
-  PointerGestureState,
-  ZoomPointerBindings,
-} from './pointerGesture';
-import { DoubleClickGestureConfig, installDoubleClickGesture } from './doubleClickGesture';
-import { doubleClickGestureConfig, pointerGestureConfig } from './zoomGestureConfigs';
-import {
-  ZoomGestureSettings,
-  ZoomPointerGestureSettings,
-  ZoomTouchGestureSettings,
-  ZoomWheelGestureSettings,
-} from './zoomGestureSettings';
-import {
-  defaultZoomKeyboardBindings,
-  KeyboardGestureConfig,
-  useKeyboardGesture,
-  ZoomKeyboardBindings,
-} from './keyboardGesture';
-import { defaultZoomTouchBindings, installTouchGesture, TouchGestureConfig, ZoomTouchBindings } from './touchGesture';
-import { SelectionOverlay } from './SelectionOverlay';
+import { defaultZoomWheelBindings, ZoomWheelBindings } from './wheelGesture';
+import { defaultZoomPointerBindings, ZoomPointerBindings } from './pointerGesture';
+import { defaultZoomKeyboardBindings, ZoomKeyboardBindings } from './keyboardGesture';
+import { defaultZoomTouchBindings, ZoomTouchBindings } from './touchGesture';
+import { useRegisterBrushZoom } from '../../cartesian/brushZoomRegistry';
 import { useRegisterZoomAnimation } from '../../animation/zoomAnimationRegistry';
 import { zoomAwareAnimation } from '../../animation/zoomAwareAnimation';
-import { useRegisterBrushZoom } from '../../cartesian/brushZoomRegistry';
 import { useId } from '../../util/useId';
 import { BrushZoomEditor } from './brushZoomEditor';
+import { ZoomWheel } from './ZoomWheel';
+import { ZoomPointer } from './ZoomPointer';
+import { ZoomKeyboard } from './ZoomKeyboard';
+import { ZoomTouch } from './ZoomTouch';
 
 /**
  * Props for {@link ZoomAndPan}: which gestures are on and how they behave. The viewport itself is
@@ -131,61 +112,9 @@ export const zoomAndPanDefaultProps = {
   pinchThreshold: 12,
 } as const satisfies Partial<ZoomAndPanProps>;
 
-function Gesture<Config extends { maxZoom: number }, Kind extends ZoomGestureKind>({
-  installer,
-  config,
-  kind,
-  settings,
-}: {
-  installer: ZoomGestureInstaller<Config>;
-  config: Config;
-  kind: Kind;
-  settings: NonNullable<ZoomGestureSettings[Kind]>;
-}): null {
-  useZoomGesture(installer, config);
-  useZoomGestureRegistration(kind, settings);
-  return null;
-}
-
-/** Part of the pointer gesture, whose settings the pointer drag registers. */
-function DoubleClickGesture({ config }: { config: DoubleClickGestureConfig }): null {
-  useZoomGesture(installDoubleClickGesture, config);
-  return null;
-}
-
-function KeyboardGesture({ config }: { config: KeyboardGestureConfig }): null {
-  useKeyboardGesture(config);
-  return null;
-}
-
-function GestureWithSelection<Config extends { maxZoom: number }, Kind extends ZoomGestureKind>({
-  installer,
-  config,
-  kind,
-  settings,
-  className,
-  style,
-}: {
-  installer: ZoomGestureInstaller<Config>;
-  config: Config;
-  kind: Kind;
-  settings: NonNullable<ZoomGestureSettings[Kind]>;
-  className: string | undefined;
-  style: CSSProperties | undefined;
-}) {
-  const selection = useZoomGesture(installer, config);
-  useZoomGestureRegistration(kind, settings);
-  return <SelectionOverlay selection={selection} className={className} style={style} />;
-}
-
 /** The bindings a gesture prop selects: the passed object, or the defaults for `true` and `false`. */
 function gestureBindings<Bindings extends object>(prop: boolean | Bindings, defaults: Bindings): Bindings {
   return typeof prop === 'object' ? prop : defaults;
-}
-
-/** Where a drag may start: on the plot, and on the axis bands when axis interactions are on. */
-function dragRegions(axisInteractions: boolean): ReadonlyArray<DragRegion> {
-  return axisInteractions ? ['plot', 'xAxis', 'yAxis'] : ['plot'];
 }
 
 /**
@@ -209,106 +138,63 @@ function dragRegions(axisInteractions: boolean): ReadonlyArray<DragRegion> {
  * keyboard, as long as each installs different gestures: switch the others off with props. When two
  * instances install the same gesture, how they behave is not defined.
  *
+ * `ZoomAndPan` bundles the code of every gesture, also of those switched off with props. To bundle
+ * only the gestures a chart uses, render `ZoomWheel`, `ZoomPointer`, `ZoomKeyboard` or `ZoomTouch`
+ * instead: each is one gesture of `ZoomAndPan` on its own, with the same defaults.
+ *
  * @experimental
  * @public
  */
 export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
   const props = resolveDefaultProps(outsideProps, zoomAndPanDefaultProps);
+  // the Brush editor changes the viewport too, also with every gesture switched off
   useRegisterZoomAnimation(zoomAwareAnimation);
+  const { maxZoom, axisInteractions, zoomFactor, onSelect, selectionClassName, selectionStyle } = props;
   const isPanorama = useIsPanorama();
   const isZoomSupported = useAppSelector(selectIsZoomSupported);
   const brushZoomId = useId();
-  useRegisterBrushZoom(
-    brushZoomId,
-    { Editor: BrushZoomEditor, maxZoom: props.maxZoom },
-    isPanorama || !isZoomSupported,
-  );
-  const { maxZoom, axisInteractions, zoomFactor, wheelPanStep, keyboardPanStep, pinchThreshold, onSelect } = props;
-  const wheelBindings = gestureBindings(props.wheel, defaultZoomWheelBindings);
-  const keyboardBindings = gestureBindings(props.keyboard, defaultZoomKeyboardBindings);
-  const pointerBindings = gestureBindings(props.pointer, defaultZoomPointerBindings);
-  const touchBindings = gestureBindings(props.touch, defaultZoomTouchBindings);
-  const pointerState = useRef<PointerGestureState>({ lastPointer: null, dragged: false }).current;
-
-  const wheelSettings = useMemo(
-    (): ZoomWheelGestureSettings => ({
-      maxZoom,
-      regions: dragRegions(axisInteractions),
-      zoomFactor,
-      panStep: wheelPanStep,
-      bindings: wheelBindings,
-    }),
-    [maxZoom, axisInteractions, zoomFactor, wheelPanStep, wheelBindings],
-  );
-  const pointerSettings = useMemo(
-    (): ZoomPointerGestureSettings => ({
-      maxZoom,
-      regions: dragRegions(axisInteractions),
-      zoomFactor,
-      bindings: pointerBindings,
-    }),
-    [maxZoom, axisInteractions, zoomFactor, pointerBindings],
-  );
-  const pointerConfig = useMemo(
-    () => pointerGestureConfig(pointerSettings, pointerState, onSelect),
-    [pointerSettings, pointerState, onSelect],
-  );
-  const doubleClickConfig = useMemo(
-    () => doubleClickGestureConfig(pointerSettings, pointerState),
-    [pointerSettings, pointerState],
-  );
-  const keyboard = useMemo(
-    (): KeyboardGestureConfig => ({
-      maxZoom,
-      zoomFactor,
-      panStep: keyboardPanStep,
-      bindings: keyboardBindings,
-    }),
-    [maxZoom, zoomFactor, keyboardPanStep, keyboardBindings],
-  );
-  const touchSettings = useMemo(
-    (): ZoomTouchGestureSettings => ({
-      maxZoom,
-      regions: dragRegions(axisInteractions),
-      pinchThreshold,
-      zoomFactor,
-      bindings: touchBindings,
-    }),
-    [maxZoom, axisInteractions, pinchThreshold, touchBindings, zoomFactor],
-  );
-  const touchConfig = useMemo((): TouchGestureConfig => ({ ...touchSettings, onSelect }), [touchSettings, onSelect]);
-
-  if (isPanorama || !isZoomSupported) {
-    return null;
-  }
+  useRegisterBrushZoom(brushZoomId, { Editor: BrushZoomEditor, maxZoom }, isPanorama || !isZoomSupported);
 
   return (
     <>
       {props.wheel && (
-        <Gesture installer={installWheelGesture} config={wheelSettings} kind="wheel" settings={wheelSettings} />
+        <ZoomWheel
+          maxZoom={maxZoom}
+          zoomFactor={zoomFactor}
+          panStep={props.wheelPanStep}
+          axisInteractions={axisInteractions}
+          bindings={gestureBindings(props.wheel, defaultZoomWheelBindings)}
+        />
       )}
       {props.pointer && (
-        <>
-          <GestureWithSelection
-            installer={installPointerGesture}
-            config={pointerConfig}
-            kind="pointer"
-            settings={pointerSettings}
-            className={props.selectionClassName}
-            style={props.selectionStyle}
-          />
-          <DoubleClickGesture config={doubleClickConfig} />
-        </>
+        <ZoomPointer
+          maxZoom={maxZoom}
+          zoomFactor={zoomFactor}
+          axisInteractions={axisInteractions}
+          bindings={gestureBindings(props.pointer, defaultZoomPointerBindings)}
+          onSelect={onSelect}
+          selectionClassName={selectionClassName}
+          selectionStyle={selectionStyle}
+        />
       )}
-      {props.keyboard && <KeyboardGesture config={keyboard} />}
+      {props.keyboard && (
+        <ZoomKeyboard
+          maxZoom={maxZoom}
+          zoomFactor={zoomFactor}
+          panStep={props.keyboardPanStep}
+          bindings={gestureBindings(props.keyboard, defaultZoomKeyboardBindings)}
+        />
+      )}
       {props.touch && (
-        <GestureWithSelection
-          installer={installTouchGesture}
-          config={touchConfig}
-          kind="touch"
-          settings={touchSettings}
-          className={props.selectionClassName}
-          style={props.selectionStyle}
+        <ZoomTouch
+          maxZoom={maxZoom}
+          zoomFactor={zoomFactor}
+          axisInteractions={axisInteractions}
+          pinchThreshold={props.pinchThreshold}
+          bindings={gestureBindings(props.touch, defaultZoomTouchBindings)}
+          onSelect={onSelect}
+          selectionClassName={selectionClassName}
+          selectionStyle={selectionStyle}
         />
       )}
     </>

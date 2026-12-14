@@ -93,6 +93,14 @@ export { Brush } from './cartesian/Brush';
 export type { Props as BrushProps, BrushTravellerType } from './cartesian/Brush';
 export { ZoomAndPan } from './chart/zoom/ZoomAndPan';
 export type { ZoomAndPanProps } from './chart/zoom/ZoomAndPan';
+export { ZoomWheel } from './chart/zoom/ZoomWheel';
+export type { ZoomWheelProps } from './chart/zoom/ZoomWheel';
+export { ZoomPointer } from './chart/zoom/ZoomPointer';
+export type { ZoomPointerProps } from './chart/zoom/ZoomPointer';
+export { ZoomKeyboard } from './chart/zoom/ZoomKeyboard';
+export type { ZoomKeyboardProps } from './chart/zoom/ZoomKeyboard';
+export { ZoomTouch } from './chart/zoom/ZoomTouch';
+export type { ZoomTouchProps } from './chart/zoom/ZoomTouch';
 export { defaultZoomKeyboardBindings } from './chart/zoom/keyboardGesture';
 export type {
   ZoomKeyAxisBinding,
