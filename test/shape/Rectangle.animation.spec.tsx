@@ -457,6 +457,62 @@ describe('Rectangle animation', () => {
     },
   );
 
+  describe('when update animations are disabled during a geometry animation', () => {
+    function ToggleUpdateAnimationTestCase({ children }: { children: React.ReactNode }) {
+      const [width, setWidth] = React.useState(80);
+      const [isUpdateAnimationActive, setIsUpdateAnimationActive] = React.useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setWidth(w => (w === 100 ? 80 : 100))}>
+            Change width
+          </button>
+          <button type="button" onClick={() => setIsUpdateAnimationActive(active => !active)}>
+            Toggle update animation
+          </button>
+          <Surface width={400} height={400}>
+            <Rectangle
+              x={50}
+              y={50}
+              width={width}
+              height={100}
+              radius={4}
+              fill="#ff7300"
+              isAnimationActive={false}
+              isUpdateAnimationActive={isUpdateAnimationActive}
+            />
+            {children}
+          </Surface>
+        </>
+      );
+    }
+
+    const renderToggleUpdateAnimationTestCase = createSelectorTestCase(({ children }) => (
+      <ToggleUpdateAnimationTestCase>{children}</ToggleUpdateAnimationTestCase>
+    ));
+
+    it('should not replay the transition from a stale frame when update animations come back', async () => {
+      const { container, animationManager } = renderToggleUpdateAnimationTestCase();
+      await prime(container);
+      expect(animationManager.isAnimating()).toBe(true);
+      await animationManager.setAnimationProgress(0.5);
+      expect(getRectPath(container)).not.toBe(expectedPathAfterWidthChange);
+
+      const toggleButton = container.querySelectorAll('button')[1];
+      assertNotNull(toggleButton);
+      act(() => toggleButton.click());
+
+      // update animations are off, so the target geometry is painted directly
+      expect(animationManager.isAnimating()).toBe(false);
+      expect(getRectPath(container)).toBe(expectedPathAfterWidthChange);
+
+      act(() => toggleButton.click());
+
+      // and turning them back on must not resume from the stale intermediate frame
+      expect(animationManager.isAnimating()).toBe(false);
+      expect(getRectPath(container)).toBe(expectedPathAfterWidthChange);
+    });
+  });
+
   describe.each([{ isAnimationActive: true, isUpdateAnimationActive: false }])(
     'isAnimationActive=$isAnimationActive, isUpdateAnimationActive=$isUpdateAnimationActive',
     params => {

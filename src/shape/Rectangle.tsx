@@ -261,6 +261,7 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
   }, []);
 
   if (x !== +x || y !== +y || width !== +width || height !== +height) {
+    isGeometryTransitionActiveRef.current = false;
     return null;
   }
 
@@ -273,11 +274,18 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
   const hasZeroDimension = width === 0 || height === 0;
   const wasVisibleBefore = prevWidthRef.current !== 0 && prevHeightRef.current !== 0;
   if (hasZeroDimension && !(isUpdateAnimationActive && wasVisibleBefore)) {
+    isGeometryTransitionActiveRef.current = false;
     return null;
   }
 
   const layerClass = clsx('recharts-rectangle', className);
   if (!isUpdateAnimationActive) {
+    /*
+     * No animation is running on this path, and the animation controller does not report the end of
+     * an animation that got unmounted. Release the latch so that turning update animations back on
+     * does not resume a transition from a stale intermediate geometry.
+     */
+    isGeometryTransitionActiveRef.current = false;
     const { radius: _, ...otherPathProps } = svgPropertiesAndEvents(props);
     return (
       <path
