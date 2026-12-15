@@ -38,6 +38,10 @@ import { defaultSunburstChartProps } from '../src/chart/SunburstChart';
 import { defaultDefaultTooltipContentProps } from '../src/component/DefaultTooltipContent';
 import { defaultLegendContentDefaultProps } from '../src/component/DefaultLegendContent';
 import { zoomAndPanDefaultProps } from '../src/chart/zoom/ZoomAndPan';
+import { zoomWheelDefaultProps } from '../src/chart/zoom/ZoomWheel';
+import { zoomPointerDefaultProps } from '../src/chart/zoom/ZoomPointer';
+import { zoomKeyboardDefaultProps } from '../src/chart/zoom/ZoomKeyboard';
+import { zoomTouchDefaultProps } from '../src/chart/zoom/ZoomTouch';
 
 type ComponentMeta = {
   defaultProps: Record<string, unknown> | undefined;
@@ -90,4 +94,8 @@ export const componentMetaMap: Record<string, ComponentMeta> = {
   YAxis: { defaultProps: yAxisDefaultProps },
   ZAxis: { defaultProps: zAxisDefaultProps },
   ZoomAndPan: { defaultProps: zoomAndPanDefaultProps },
+  ZoomKeyboard: { defaultProps: zoomKeyboardDefaultProps },
+  ZoomPointer: { defaultProps: zoomPointerDefaultProps },
+  ZoomTouch: { defaultProps: zoomTouchDefaultProps },
+  ZoomWheel: { defaultProps: zoomWheelDefaultProps },
 };
