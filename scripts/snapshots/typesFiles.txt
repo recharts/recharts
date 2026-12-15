@@ -302,6 +302,7 @@
   "types/util/cursor/getCursorPoints.d.ts",
   "types/util/cursor/getCursorRectangle.d.ts",
   "types/util/cursor/getRadialCursorPoints.d.ts",
+  "types/util/dataSlicing.d.ts",
   "types/util/excludeEventProps.d.ts",
   "types/util/getActiveCoordinate.d.ts",
   "types/util/getAxisTypeBasedOnLayout.d.ts",

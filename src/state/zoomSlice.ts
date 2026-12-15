@@ -1,6 +1,9 @@
 import { createSlice, PayloadAction, Reducer } from '@reduxjs/toolkit';
 import type { ZoomGestureSettings } from '../chart/zoom/zoomGestureSettings';
 import { AxisViewport, FULL_VIEWPORT, ZoomViewport } from '../util/zoom/viewport';
+import { dataIndexesOfViewport, viewportOfDataIndexes } from '../util/dataSlicing';
+import type { BrushStartEndIndex } from '../context/brushUpdateContext';
+import { setChartData } from './chartDataSlice';
 
 /**
  * The two spatial dimensions a cartesian chart can be zoomed along.
@@ -56,6 +59,15 @@ export type ZoomSliceState = {
    * `selectZoomGestureSettings`.
    */
   gestures: Record<string, ZoomGestureRegistration>;
+  /**
+   * The dimension whose viewport slices the chart data, or `null` when the viewport stretches the
+   * axes instead. A Brush without `ZoomAndPan` slices the data: the chart then renders only the
+   * selected data points, and the value axis fits them. The viewport of that dimension is then a
+   * selection of data indexes, see `dataIndexesOfViewport`.
+   */
+  slicedDimension: ZoomDimension | null;
+  /** The length of the chart data, for turning data indexes into a viewport and back. */
+  dataLength: number;
 };
 
 const initialState: ZoomSliceState = {
@@ -64,6 +76,16 @@ const initialState: ZoomSliceState = {
     y: FULL_VIEWPORT,
   },
   gestures: {},
+  slicedDimension: null,
+  dataLength: 0,
+};
+
+type SliceDataPayload = Partial<BrushStartEndIndex> & {
+  /**
+   * The dimension to slice when the chart does not slice its data yet: the categorical axis, `x` in a
+   * horizontal chart and `y` in a vertical one.
+   */
+  dimension: ZoomDimension;
 };
 
 /**
@@ -97,6 +119,45 @@ const zoomSlice = createSlice({
     removeZoomGestureRegistration(state: ZoomSliceState, action: PayloadAction<string>) {
       delete state.gestures[action.payload];
     },
+    /** Makes the viewport of this dimension slice the chart data, or stops slicing with `null`. */
+    setSlicedDimension(state: ZoomSliceState, action: PayloadAction<ZoomDimension | null>) {
+      state.slicedDimension = action.payload;
+    },
+    /**
+     * Slices the chart data from `startIndex` to `endIndex`, inclusive, by setting the viewport of the
+     * sliced dimension. An index that is left out keeps its current value; indexes outside the data
+     * are clamped into it.
+     */
+    setDataStartEndIndexes(state: ZoomSliceState, action: PayloadAction<SliceDataPayload>) {
+      const { startIndex, endIndex, dimension } = action.payload;
+      state.slicedDimension ??= dimension;
+      const sliced = state.slicedDimension;
+      const current = dataIndexesOfViewport(state.viewport[sliced], state.dataLength);
+      const next = viewportOfDataIndexes(
+        { startIndex: startIndex ?? current.startIndex, endIndex: endIndex ?? current.endIndex },
+        state.dataLength,
+      );
+      // Keep the stored viewport when it already selects these data points, so selectors see no change.
+      const selected = dataIndexesOfViewport(next, state.dataLength);
+      if (selected.startIndex !== current.startIndex || selected.endIndex !== current.endIndex) {
+        state.viewport[sliced] = next;
+      }
+    },
+  },
+  extraReducers: builder => {
+    builder.addCase(setChartData, (state, action) => {
+      const dataLength = action.payload?.length ?? 0;
+      const sliced = state.slicedDimension;
+      if (sliced != null) {
+        // New data keeps the start of the selection and extends it to the last data point.
+        const { startIndex } = dataIndexesOfViewport(state.viewport[sliced], state.dataLength);
+        state.viewport[sliced] =
+          action.payload == null
+            ? FULL_VIEWPORT
+            : viewportOfDataIndexes({ startIndex, endIndex: dataLength - 1 }, dataLength);
+      }
+      state.dataLength = dataLength;
+    });
   },
 });
 
@@ -104,6 +165,8 @@ export const {
   setAxisViewport,
   setZoom,
   removeZoomGestureRegistration,
+  setSlicedDimension,
+  setDataStartEndIndexes,
   setZoomGestureRegistration: setAnyZoomGestureRegistration,
 } = zoomSlice.actions;
 export const setZoomGestureRegistration: SetZoomGestureRegistration = setAnyZoomGestureRegistration;

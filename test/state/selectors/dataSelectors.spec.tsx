@@ -2,6 +2,7 @@ import React from 'react';
 import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createSelector } from 'reselect';
+import { setDataStartEndIndexes } from '../../../src/state/zoomSlice';
 import {
   selectChartDataAndAlwaysIgnoreIndexes,
   selectChartDataSliceIgnoringIndexes,
@@ -12,12 +13,7 @@ import {
 } from '../../../src/state/selectors/dataSelectors';
 import { Area, BarChart, Brush, ComposedChart, Line, Scatter } from '../../../src';
 import { PageData } from '../../_data';
-import {
-  ChartDataState,
-  setChartData,
-  setComputedData,
-  setDataStartEndIndexes,
-} from '../../../src/state/chartDataSlice';
+import { ChartDataState, setChartData, setComputedData } from '../../../src/state/chartDataSlice';
 import { createRechartsStore } from '../../../src/state/store';
 import { pageData } from '../../../storybook/stories/data';
 import {
@@ -40,15 +36,17 @@ describe('selectChartDataAndAlwaysIgnoreIndexes', () => {
     downstream(store.getState());
 
     for (let startIndex = 1; startIndex <= 20; startIndex++) {
-      store.dispatch(setDataStartEndIndexes({ startIndex, endIndex: 28 }));
+      store.dispatch(setDataStartEndIndexes({ startIndex, endIndex: 28, dimension: 'x' }));
       downstream(store.getState());
     }
 
     const state = store.getState();
     expect(selectChartDataSliceWithIndexes(state)).toEqual(data.slice(20, 29));
-    expect(selectChartDataWithIndexesIfNotInPanoramaPosition3(state, undefined, false)).toBe(state.chartData);
+    expect(selectChartDataWithIndexesIfNotInPanoramaPosition3(state, undefined, false)).toBe(
+      selectChartDataWithIndexes(state),
+    );
     expect(selectChartDataWithIndexesIfNotInPanoramaPosition4(state, undefined, undefined, false)).toBe(
-      state.chartData,
+      selectChartDataWithIndexes(state),
     );
     expect(downstream.recomputations()).toBe(1);
     expect(selectChartDataAndAlwaysIgnoreIndexes(state)).toBe(initial);

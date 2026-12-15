@@ -1,7 +1,7 @@
 import { createSelector } from 'reselect';
 import { RechartsRootState } from '../store';
 import type { ZoomGestureSettings } from '../../chart/zoom/zoomGestureSettings';
-import { AxisViewport, isFullViewport } from '../../util/zoom/viewport';
+import { AxisViewport, FULL_VIEWPORT, isFullViewport } from '../../util/zoom/viewport';
 import type { ZoomDimension, ZoomGestureKind, ZoomGestureRegistration, ZoomState } from '../zoomSlice';
 import { isZoomSupported } from '../../util/zoom/zoomSupport';
 
@@ -17,11 +17,33 @@ export const selectAxisViewport = (state: RechartsRootState, dimension: ZoomDime
   state.zoom.viewport[dimension];
 
 /**
- * Returns `true` when the chart is zoomed on either dimension, `false` when fully zoomed out.
+ * Returns `true` when the viewport is zoomed on either dimension, `false` when fully zoomed out. This
+ * includes a Brush that slices the data; see {@link selectIsZoomed} for whether the axes are stretched.
+ */
+export const selectHasZoomedViewport = (state: RechartsRootState): boolean =>
+  !isFullViewport(state.zoom.viewport.x) || !isFullViewport(state.zoom.viewport.y);
+
+/**
+ * The viewport that stretches the axes. A Brush without `ZoomAndPan` zooms by slicing the data
+ * instead, so the dimension that it slices stays at the full viewport here.
+ */
+export const selectStretchingZoom: (state: RechartsRootState) => ZoomState = createSelector(
+  [selectZoom, (state: RechartsRootState) => state.zoom.slicedDimension],
+  (viewport, slicedDimension): ZoomState =>
+    slicedDimension == null || isFullViewport(viewport[slicedDimension])
+      ? viewport
+      : { ...viewport, [slicedDimension]: FULL_VIEWPORT },
+);
+
+/**
+ * Returns `true` when the axes are stretched by zoom on either dimension, `false` when not. Data
+ * then reaches past the plot area, and needs clipping.
  * Useful as a cheap gate before doing any zoom-related work.
  */
-export const selectIsZoomed = (state: RechartsRootState): boolean =>
-  !isFullViewport(state.zoom.viewport.x) || !isFullViewport(state.zoom.viewport.y);
+export const selectIsZoomed = (state: RechartsRootState): boolean => {
+  const viewport = selectStretchingZoom(state);
+  return !isFullViewport(viewport.x) || !isFullViewport(viewport.y);
+};
 
 /**
  * Returns `false` on charts whose drawing cannot follow the viewport. Zoom must stay inert there.

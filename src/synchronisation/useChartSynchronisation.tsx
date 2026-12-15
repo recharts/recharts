@@ -12,10 +12,11 @@ import { selectActiveTooltipGraphicalItemId, selectTooltipAxisTicks } from '../s
 import { selectSynchronisedTooltipState } from './syncSelectors';
 import { useChartLayout, useViewBox } from '../context/chartLayoutContext';
 import { BrushStartEndIndex } from '../context/brushUpdateContext';
-import { setDataStartEndIndexes } from '../state/chartDataSlice';
 import { ActiveLabel, MouseHandlerDataParam } from './types';
 import { noop } from '../util/DataUtils';
-import { setZoom } from '../state/zoomSlice';
+import { setDataStartEndIndexes, setZoom } from '../state/zoomSlice';
+import { slicedDimensionOfLayout } from '../util/dataSlicing';
+import { selectSlicedDataIndexes } from '../state/selectors/dataSelectors';
 import type { ZoomState } from '../state/zoomSlice';
 import { changedZoomViewport, viewportsEqual } from '../util/zoom/viewport';
 import { selectIsZoomSupported, selectZoom } from '../state/selectors/zoomSelectors';
@@ -233,6 +234,7 @@ function useTooltipSyncEventsListener() {
 function useBrushSyncEventsListener() {
   const mySyncId = useAppSelector(selectSyncId);
   const myEventEmitter = useAppSelector(selectEventEmitter);
+  const dimension = slicedDimensionOfLayout(useChartLayout());
   const dispatch = useAppDispatch();
   useEffect(() => {
     if (mySyncId == null) {
@@ -246,7 +248,8 @@ function useBrushSyncEventsListener() {
         return;
       }
       if (mySyncId === incomingSyncId) {
-        dispatch(setDataStartEndIndexes(action));
+        // The receiving chart slices its data too, as if it had the Brush.
+        dispatch(setDataStartEndIndexes({ ...action, dimension }));
       }
     };
     eventCenter.on(BRUSH_SYNC_EVENT, listener);
@@ -254,7 +257,7 @@ function useBrushSyncEventsListener() {
     return () => {
       eventCenter.off(BRUSH_SYNC_EVENT, listener);
     };
-  }, [dispatch, myEventEmitter, mySyncId]);
+  }, [dispatch, myEventEmitter, mySyncId, dimension]);
 }
 
 /**
@@ -389,8 +392,8 @@ export function useTooltipChartSynchronisation(
 export function useBrushChartSynchronisation() {
   const syncId = useAppSelector(selectSyncId);
   const eventEmitterSymbol = useAppSelector(selectEventEmitter);
-  const brushStartIndex = useAppSelector(state => state.chartData.dataStartIndex);
-  const brushEndIndex = useAppSelector(state => state.chartData.dataEndIndex);
+  const brushStartIndex = useAppSelector(state => selectSlicedDataIndexes(state).startIndex);
+  const brushEndIndex = useAppSelector(state => selectSlicedDataIndexes(state).endIndex);
 
   useEffect(() => {
     if (syncId == null || brushStartIndex == null || brushEndIndex == null || eventEmitterSymbol == null) {
@@ -447,7 +450,14 @@ function useZoomChartSynchronisation(): void {
         return;
       }
       // The sending chart's controls already clamped the viewport: follow both dimensions as sent.
-      const next = changedZoomViewport(selectZoom(state), incomingZoom);
+      const current = selectZoom(state);
+      const sliced = state.zoom.slicedDimension;
+      /*
+       * A dimension that slices the data selects data indexes, which the Brush sync event sends:
+       * charts of different lengths would select different data with the same viewport.
+       */
+      const incoming = sliced == null ? incomingZoom : { ...incomingZoom, [sliced]: current[sliced] };
+      const next = changedZoomViewport(current, incoming);
       if (next == null) {
         return;
       }

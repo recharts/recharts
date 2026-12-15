@@ -14,7 +14,7 @@ import { useAppDispatch, useAppSelector, useAppStateReader } from './state/hooks
 import { useIsPanorama } from './context/PanoramaContext';
 import {
   selectZoom,
-  selectIsZoomed,
+  selectHasZoomedViewport,
   selectIsZoomSupported,
   selectZoomGestureSettings,
 } from './state/selectors/zoomSelectors';
@@ -530,7 +530,7 @@ export const useZoom = (options?: UseZoomOptions): UseZoomResult => {
   const readState = useAppStateReader();
   const rawZoom = useAppSelector(selectZoom);
   const zoom = useMemo(() => rawZoom ?? { x: FULL_VIEWPORT, y: FULL_VIEWPORT }, [rawZoom]);
-  const isZoomed = useAppSelector(selectIsZoomed) ?? false;
+  const isZoomed = useAppSelector(selectHasZoomedViewport) ?? false;
   // Read at call time, so the returned functions stay stable when the option changes.
   const maxZoomRef = useRef(DEFAULT_MAX_ZOOM);
   maxZoomRef.current = options?.maxZoom ?? DEFAULT_MAX_ZOOM;

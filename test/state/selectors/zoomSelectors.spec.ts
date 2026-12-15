@@ -5,6 +5,7 @@ import { createRechartsStore } from '../../../src/state/store';
 import {
   removeZoomGestureRegistration,
   setAxisViewport,
+  setSlicedDimension,
   setZoomGestureRegistration,
 } from '../../../src/state/zoomSlice';
 import {
@@ -13,6 +14,8 @@ import {
   selectAriaKeyShortcuts,
   selectZoomGestureSettings,
   selectZoom,
+  selectHasZoomedViewport,
+  selectStretchingZoom,
 } from '../../../src/state/selectors/zoomSelectors';
 import { FULL_VIEWPORT } from '../../../src/util/zoom/viewport';
 
@@ -20,6 +23,25 @@ describe('zoom selectors', () => {
   it('selectZoom returns the full viewport by default', () => {
     const store = createRechartsStore();
     expect(selectZoom(store.getState())).toEqual({ x: FULL_VIEWPORT, y: FULL_VIEWPORT });
+  });
+
+  it('selectStretchingZoom leaves out the dimension that a Brush slices', () => {
+    const store = createRechartsStore();
+    store.dispatch(setAxisViewport({ dimension: 'x', viewport: { start: 0.2, end: 0.6 } }));
+    store.dispatch(setAxisViewport({ dimension: 'y', viewport: { start: 0.1, end: 0.5 } }));
+    store.dispatch(setSlicedDimension('x'));
+    expect(selectStretchingZoom(store.getState())).toEqual({ x: FULL_VIEWPORT, y: { start: 0.1, end: 0.5 } });
+    expect(selectZoom(store.getState()).x).toEqual({ start: 0.2, end: 0.6 });
+  });
+
+  it('selectIsZoomed is false while only the sliced dimension is zoomed, selectHasZoomedViewport is true', () => {
+    const store = createRechartsStore();
+    store.dispatch(setAxisViewport({ dimension: 'x', viewport: { start: 0.2, end: 0.6 } }));
+    store.dispatch(setSlicedDimension('x'));
+    expect(selectIsZoomed(store.getState())).toBe(false);
+    expect(selectHasZoomedViewport(store.getState())).toBe(true);
+    store.dispatch(setSlicedDimension(null));
+    expect(selectIsZoomed(store.getState())).toBe(true);
   });
 
   it('selectAxisViewport returns the viewport for a single dimension', () => {

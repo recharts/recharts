@@ -8,6 +8,7 @@ import type { UseZoomResult } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
 import type { RechartsRootState } from '../../../src/state/store';
 import { assertNotNull } from '../../helper/assertNotNull';
+import { selectChartDataWithIndexes } from '../../../src/state/selectors/dataSelectors';
 
 const data = Array.from({ length: 11 }, (_, i) => ({ name: `#${i}`, uv: 100 + i * 10 }));
 
@@ -25,6 +26,13 @@ function Probe(): null {
   zoomApi = useZoom();
   readState = useAppStateReader();
   return null;
+}
+
+/** The chart data with the indexes that the Brush selects, as the series read it. */
+function slicedData() {
+  const state = readState();
+  assertNotNull(state);
+  return selectChartDataWithIndexes(state);
 }
 
 function ZoomedChart({
@@ -108,7 +116,7 @@ describe('Brush in a chart with ZoomAndPan', () => {
 
     setViewport({ start: 0.2, end: 0.5 });
 
-    expect(readState()?.chartData).toMatchObject({ dataStartIndex: 0, dataEndIndex: data.length - 1 });
+    expect(slicedData()).toMatchObject({ dataStartIndex: 0, dataEndIndex: data.length - 1 });
   });
 
   it('shows all the data in the panorama however far the chart is zoomed', () => {
@@ -713,7 +721,7 @@ describe('Brush in a chart with ZoomAndPan', () => {
 
     fireEvent.keyDown(slicingTraveller, { key: 'ArrowRight' });
 
-    expect(readState()?.chartData).toMatchObject({ dataStartIndex: 0, dataEndIndex: data.length - 1 });
+    expect(slicedData()).toMatchObject({ dataStartIndex: 0, dataEndIndex: data.length - 1 });
     expect(container.querySelectorAll('.recharts-line-curve').length).toBeGreaterThan(0);
   });
 
@@ -753,26 +761,28 @@ describe('Brush without ZoomAndPan', () => {
     expect(container.querySelectorAll('.recharts-brush')).toHaveLength(0);
   });
 
-  it('slices the data and ignores the zoom viewport', () => {
+  it('slices the data that the zoom viewport selects, and the Brush follows it', () => {
     const { container } = render(<ZoomedChart zoom={null} brush={<Brush startIndex={2} endIndex={5} />} />);
+    expect(slicedData()).toMatchObject({ dataStartIndex: 2, dataEndIndex: 5 });
 
     setViewport({ start: 0.5, end: 1 });
 
-    expect(readState()?.chartData).toMatchObject({ dataStartIndex: 2, dataEndIndex: 5 });
+    expect(slicedData()).toMatchObject({ dataStartIndex: 5, dataEndIndex: 10 });
     const [start, end] = travellers(container);
-    expect(start.getAttribute('aria-valuenow')).toBe('2');
-    expect(end.getAttribute('aria-valuenow')).toBe('5');
+    expect(start.getAttribute('aria-valuenow')).toBe('5');
+    expect(end.getAttribute('aria-valuenow')).toBe('10');
   });
 
-  it('slices the data again once ZoomAndPan unmounts', () => {
+  it('slices the data of the zoomed window once ZoomAndPan unmounts', () => {
     const { container, rerender } = render(<ZoomedChart />);
     setViewport({ start: 0.2, end: 0.6 });
     expect(travellers(container)[0].getAttribute('aria-valuenow')).toBe('2');
 
     rerender(<ZoomedChart zoom={null} />);
 
-    expect(travellers(container)[0].getAttribute('aria-valuenow')).toBe('0');
-    expect(travellers(container)[1].getAttribute('aria-valuenow')).toBe(String(data.length - 1));
+    expect(slicedData()).toMatchObject({ dataStartIndex: 2, dataEndIndex: 6 });
+    expect(travellers(container)[0].getAttribute('aria-valuenow')).toBe('2');
+    expect(travellers(container)[1].getAttribute('aria-valuenow')).toBe('6');
   });
 
   it('stays a slicing Brush when a ZoomAndPan is only inside its panorama', () => {
@@ -790,6 +800,6 @@ describe('Brush without ZoomAndPan', () => {
       />,
     );
 
-    expect(readState()?.chartData).toMatchObject({ dataStartIndex: 1, dataEndIndex: 3 });
+    expect(slicedData()).toMatchObject({ dataStartIndex: 1, dataEndIndex: 3 });
   });
 });

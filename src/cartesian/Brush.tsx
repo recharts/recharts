@@ -9,6 +9,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
 } from 'react';
@@ -24,7 +25,11 @@ import { DataConsumer, Padding } from '../util/types';
 import { useChartData, useDataIndex } from '../context/chartDataContext';
 import { BrushStartEndIndex, BrushUpdateDispatchContext, OnBrushUpdate } from '../context/brushUpdateContext';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
-import { ChartData, setDataStartEndIndexes } from '../state/chartDataSlice';
+import { RechartsReduxContext } from '../state/RechartsReduxContext';
+import { ChartData } from '../state/chartDataSlice';
+import { setDataStartEndIndexes, setSlicedDimension } from '../state/zoomSlice';
+import { slicedDimensionOfLayout } from '../util/dataSlicing';
+import { useChartLayout } from '../context/chartLayoutContext';
 import { BrushSettings, setBrushSettings } from '../state/brushSlice';
 import { useUniqueId } from '../util/useUniqueId';
 import { PanoramaContextProvider } from '../context/PanoramaContext';
@@ -1205,6 +1210,15 @@ function BrushInternal(props: BrushInternalProps) {
   const onChangeFromContext = useContext(BrushUpdateDispatchContext);
   const onChangeFromProps = props.onChange;
   const { startIndex: startIndexFromProps, endIndex: endIndexFromProps } = props;
+  const dimension = slicedDimensionOfLayout(useChartLayout());
+
+  useLayoutEffect(() => {
+    // This Brush zooms by slicing the data: the viewport of this dimension selects data indexes.
+    dispatch(setSlicedDimension(dimension));
+    return () => {
+      dispatch(setSlicedDimension(null));
+    };
+  }, [dispatch, dimension]);
 
   useEffect(() => {
     /*
@@ -1213,8 +1227,8 @@ function BrushInternal(props: BrushInternalProps) {
      * `dataStartIndex` / `dataEndIndex` back to the full range. If the indices are controlled from props,
      * this effect re-applies them so a controlled Brush selection is never silently clobbered by a data update.
      */
-    dispatch(setDataStartEndIndexes({ startIndex: startIndexFromProps, endIndex: endIndexFromProps }));
-  }, [dispatch, endIndexFromProps, startIndexFromProps, chartData]);
+    dispatch(setDataStartEndIndexes({ startIndex: startIndexFromProps, endIndex: endIndexFromProps, dimension }));
+  }, [dispatch, endIndexFromProps, startIndexFromProps, chartData, dimension]);
 
   useBrushChartSynchronisation();
 
@@ -1223,10 +1237,10 @@ function BrushInternal(props: BrushInternalProps) {
       if (nextState.startIndex !== dataIndexes?.startIndex || nextState.endIndex !== dataIndexes.endIndex) {
         onChangeFromContext?.(nextState);
         onChangeFromProps?.(nextState);
-        dispatch(setDataStartEndIndexes(nextState));
+        dispatch(setDataStartEndIndexes({ ...nextState, dimension }));
       }
     },
-    [onChangeFromProps, onChangeFromContext, dispatch, dataIndexes],
+    [onChangeFromProps, onChangeFromContext, dispatch, dataIndexes, dimension],
   );
 
   const brushDimensions = useAppSelector(selectBrushDimensions);
@@ -1263,7 +1277,6 @@ function BrushInternal(props: BrushInternalProps) {
  */
 function BrushZoomMode(props: BrushInternalProps & { registration: BrushZoomRegistration }) {
   const { registration, travellerWidth } = props;
-  const dispatch = useAppDispatch();
   const chartData = useChartData();
   const brushDimensions = useAppSelector(selectBrushDimensions);
   const [isTextActive, setIsTextActive] = useState(false);
@@ -1271,18 +1284,25 @@ function BrushZoomMode(props: BrushInternalProps & { registration: BrushZoomRegi
   const onEnterSlideOrTraveller = useCallback(() => setIsTextActive(true), []);
   const onLeaveSlideOrTraveller = useCallback(() => setIsTextActive(false), []);
   const dataLength = chartData?.length ?? 0;
-  const dataStartIndex = useAppSelector(state => state.chartData.dataStartIndex);
-  const dataEndIndex = useAppSelector(state => state.chartData.dataEndIndex);
+  const store = useContext(RechartsReduxContext)?.store;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     /*
-     * The viewport decides what the chart shows, so the chart keeps all of its data. This runs again
-     * when something else slices it, such as a slicing Brush in a chart with the same `syncId`.
+     * The viewport stretches the axes, so the chart keeps all of its data, also when something else
+     * slices it, such as a slicing Brush in a chart with the same `syncId`. This listens to the store
+     * rather than renders: a slice that comes and goes within one render must still be undone.
      */
-    if (dataLength > 0 && (dataStartIndex !== 0 || dataEndIndex !== dataLength - 1)) {
-      dispatch(setDataStartEndIndexes({ startIndex: 0, endIndex: dataLength - 1 }));
+    if (store == null) {
+      return undefined;
     }
-  }, [dispatch, dataLength, dataStartIndex, dataEndIndex]);
+    const keepAllData = () => {
+      if (store.getState().zoom.slicedDimension != null) {
+        store.dispatch(setSlicedDimension(null));
+      }
+    };
+    keepAllData();
+    return store.subscribe(keepAllData);
+  }, [store]);
 
   if (brushDimensions == null || chartData == null || dataLength === 0) {
     return null;

@@ -2,6 +2,7 @@ import React from 'react';
 import { beforeEach, describe, expect, it, test, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { Store } from '@reduxjs/toolkit';
+import { setDataStartEndIndexes } from '../../../src/state/zoomSlice';
 import {
   selectActiveCoordinate,
   selectActiveIndex,
@@ -26,12 +27,7 @@ import {
   TooltipPayloadConfiguration,
   TooltipPayloadEntry,
 } from '../../../src/state/tooltipSlice';
-import {
-  ChartDataState,
-  initialChartDataState,
-  setChartData,
-  setDataStartEndIndexes,
-} from '../../../src/state/chartDataSlice';
+import { ChartDataState, initialChartDataState, setChartData } from '../../../src/state/chartDataSlice';
 import { TooltipTrigger } from '../../../src/chart/types';
 import { produceState } from '../../helper/produceState';
 import { arrayTooltipSearcher } from '../../../src/state/optionsSlice';
@@ -443,7 +439,7 @@ describe('selectTooltipPayload', () => {
         activeGraphicalItemId: tooltipSettings.settings.graphicalItemId,
       }),
     );
-    store.dispatch(setDataStartEndIndexes({ startIndex: 1, endIndex: 10 }));
+    store.dispatch(setDataStartEndIndexes({ startIndex: 1, endIndex: 10, dimension: 'x' }));
     /*
      * Brush start and end indexes address the chart-level data array.
      * The item's own data is used as given, so index 0 is its first entry.
@@ -462,7 +458,7 @@ describe('selectTooltipPayload', () => {
   });
 
   it('should return array of payloads for Scatter because Scatter naturally does its own special thing', () => {
-    const chartDataState: ChartDataState = initialChartDataState;
+    const chartDataState: ChartDataState = { ...initialChartDataState, dataStartIndex: 0, dataEndIndex: 0 };
     const activeLabel: string | undefined = undefined;
     const actual: TooltipPayload | undefined = combineTooltipPayload(
       [exampleTooltipPayloadConfiguration1],
@@ -513,7 +509,7 @@ describe('selectTooltipPayload', () => {
       dataDefinedOnItem: [],
       getPosition: noop,
     };
-    const chartDataState: ChartDataState = initialChartDataState;
+    const chartDataState: ChartDataState = { ...initialChartDataState, dataStartIndex: 0, dataEndIndex: 0 };
     const activeLabel: string | undefined = undefined;
     const actual: TooltipPayload | undefined = combineTooltipPayload(
       [tooltipPayloadConfiguration],
