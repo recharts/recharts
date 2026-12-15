@@ -2,6 +2,7 @@ import type { ComponentType, MouseEvent, ReactNode, TouchEvent } from 'react';
 import { useContext, useLayoutEffect } from 'react';
 import { useSyncExternalStore } from 'use-sync-external-store/shim';
 import { RechartsReduxContext } from '../state/RechartsReduxContext';
+import type { AxisId } from '../state/cartesianAxisSlice';
 
 /*
  * A Brush edits the zoom viewport instead of slicing the data when the chart has `ZoomAndPan`. The
@@ -46,13 +47,16 @@ export type BrushZoomEditorProps = {
   dataLength: number;
   /** How far the Brush may zoom in, as a zoom factor. */
   maxZoom: number;
+  /** The XAxis whose data and direction the Brush follows. */
+  xAxisId: AxisId;
   children: (brushWindow: BrushZoomWindow) => ReactNode;
 };
 
-/** A registered viewport editor, and the zoom limit of the control that registered it. */
+/** A registered viewport editor, and the zoom limit and the XAxis of the control that registered it. */
 export type BrushZoomRegistration = {
   readonly Editor: ComponentType<BrushZoomEditorProps>;
   readonly maxZoom: number;
+  readonly xAxisId: AxisId;
 };
 
 /** The viewport editors of one chart. The one registered last is used. */
@@ -135,12 +139,12 @@ export function useBrushZoomRegistration(): BrushZoomRegistration | null {
  */
 export function useRegisterBrushZoom(id: string, registration: BrushZoomRegistration, inert: boolean): void {
   const registry = useBrushZoomRegistry();
-  const { Editor, maxZoom } = registration;
+  const { Editor, maxZoom, xAxisId } = registration;
   useLayoutEffect(() => {
     if (inert) {
       return undefined;
     }
-    registry.register(id, { Editor, maxZoom });
+    registry.register(id, { Editor, maxZoom, xAxisId });
     return () => registry.unregister(id);
-  }, [registry, id, Editor, maxZoom, inert]);
+  }, [registry, id, Editor, maxZoom, xAxisId, inert]);
 }

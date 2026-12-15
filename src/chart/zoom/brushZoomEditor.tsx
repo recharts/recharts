@@ -10,11 +10,11 @@ import type {
   BrushZoomEditorProps,
   BrushZoomWindow,
 } from '../../cartesian/brushZoomRegistry';
-import { isDimensionFlipped, primaryAxisId } from './useZoomApi';
+import { isDimensionFlipped } from './useZoomApi';
 import { useChartData } from '../../context/chartDataContext';
 import { selectChartLayout } from '../../context/chartLayoutContext';
-import { selectAxisScale } from '../../state/selectors/axisSelectors';
-import { selectAllXAxes } from '../../state/selectors/selectAllAxes';
+import { selectAxisScale, selectXAxisSettingsNoDefaults } from '../../state/selectors/axisSelectors';
+import type { AxisId } from '../../state/cartesianAxisSlice';
 import { getValueByDataKey } from '../../util/ChartUtils';
 import { isNumber } from '../../util/DataUtils';
 import type { ChartData } from '../../state/chartDataSlice';
@@ -122,15 +122,13 @@ function dataBands(
   return domain.map((category, index) => bands.get(category) ?? { first: index, last: index });
 }
 
-function useDataLayout(): DataLayout {
+function useDataLayout(xAxisId: AxisId): DataLayout {
   const data = useChartData();
   // The Brush edits the x viewport. Data points are along it only when the chart is horizontal.
   const isHorizontal = useAppSelector(selectChartLayout) === 'horizontal';
   // The same x axis whose direction decides which way the Brush moves the viewport.
-  const xAxes = useAppSelector(selectAllXAxes) ?? [];
-  const axisId = primaryAxisId(xAxes);
-  const axis = xAxes.find(xAxis => xAxis.id === axisId);
-  const scale = useAppSelector(state => (axisId == null ? undefined : selectAxisScale(state, 'xAxis', axisId, false)));
+  const axis = useAppSelector(state => selectXAxisSettingsNoDefaults(state, xAxisId));
+  const scale = useAppSelector(state => selectAxisScale(state, 'xAxis', xAxisId, false));
   const isNumberAxis = isHorizontal && axis?.type === 'number';
   return useMemo(
     () => ({
@@ -245,14 +243,22 @@ function moveTraveller(
  * Lets a Brush edit the zoom viewport: dragging the slide pans, dragging a traveller or moving it
  * with the arrow keys zooms. Registered by `ZoomAndPan`, so only charts that zoom bundle it.
  */
-export function BrushZoomEditor({ x, width, travellerWidth, dataLength, maxZoom, children }: BrushZoomEditorProps) {
+export function BrushZoomEditor({
+  x,
+  width,
+  travellerWidth,
+  dataLength,
+  maxZoom,
+  xAxisId,
+  children,
+}: BrushZoomEditorProps) {
   const dispatch = useAppDispatch();
   const readState = useAppStateReader();
   const viewport = useAppSelector(state => state.zoom.viewport[DIMENSION]) ?? FULL_VIEWPORT;
-  const flipped = useAppSelector(state => isDimensionFlipped(state, DIMENSION)) ?? false;
+  const flipped = useAppSelector(state => isDimensionFlipped(state, DIMENSION, xAxisId)) ?? false;
   const rail: Rail = { start: x, length: Math.max(width - travellerWidth, 0), flipped };
   // Read at event time, so the window listeners need not be attached again when these change.
-  const layout = useDataLayout();
+  const layout = useDataLayout(xAxisId);
   const latest = useRef({ rail, maxZoom, layout });
   latest.current = { rail, maxZoom, layout };
   const dragRef = useRef<Drag | null>(null);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAppSelector } from '../../state/hooks';
 import { selectZoomGestureSettings } from '../../state/selectors/zoomSelectors';
 import { useZoomApi } from './useZoomApi';
+import type { AxisId } from '../../state/cartesianAxisSlice';
 import { DEFAULT_MAX_ZOOM } from '../../util/zoom/zoomActions';
 import { ZoomGestureSettings } from './zoomGestureSettings';
 import { ZoomGestureGeometry, ZoomGestureMatch } from './zoomGestureStep';
@@ -114,13 +115,17 @@ const defaultMaxZoom = () => DEFAULT_MAX_ZOOM;
  * The returned function changes when the gesture settings do. The state it keeps survives that,
  * except that switching a gesture off forgets its gestures in progress, as the chart does.
  *
+ * @param options.xAxisId The id of the XAxis the gestures follow, as passed to `ZoomAndPan`. Defaults to `0`.
+ * @param options.yAxisId The id of the YAxis the gestures follow, as passed to `ZoomAndPan`. Defaults to `0`.
  * @returns A function from an input event to the bindings it matched.
  * @experimental
  * @public
  */
-export function useZoomGestureMatcher(): (event: Event) => ReadonlyArray<ZoomGestureMatch> {
+export function useZoomGestureMatcher({ xAxisId = 0, yAxisId = 0 }: { xAxisId?: AxisId; yAxisId?: AxisId } = {}): (
+  event: Event,
+) => ReadonlyArray<ZoomGestureMatch> {
   // The matcher only reads the geometry of the api and never zooms, so the limit is unused.
-  const api = useZoomApi(noSelection, defaultMaxZoom);
+  const api = useZoomApi(noSelection, defaultMaxZoom, { xAxisId, yAxisId });
   const gestures = useAppSelector(selectZoomGestureSettings);
   // One matcher for the lifetime of the component, so a gesture in progress survives re-renders.
   const [matcher] = useState(createZoomGestureMatcher);

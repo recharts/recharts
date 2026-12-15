@@ -3,7 +3,8 @@ import { CSSProperties, useMemo } from 'react';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
 import { DEFAULT_MAX_ZOOM, DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
 import type { ZoomViewport } from '../../util/zoom/viewport';
-import { useZoomGesture, useZoomGestureRegistration } from './useZoomApi';
+import { useZoomGesture, useZoomGestureRegistration, ZoomAxisIds } from './useZoomApi';
+import type { AxisId } from '../../state/cartesianAxisSlice';
 import { defaultZoomTouchBindings, installTouchGesture, TouchGestureConfig, ZoomTouchBindings } from './touchGesture';
 import type { ZoomTouchGestureSettings } from './zoomGestureSettings';
 import { SelectionOverlay } from './SelectionOverlay';
@@ -50,6 +51,18 @@ export type ZoomTouchProps = {
   selectionClassName?: string;
   /** Inline style of the selection rectangle. It wins over the theme. */
   selectionStyle?: CSSProperties;
+  /**
+   * The id of the XAxis whose direction these gestures follow: on a reversed axis, panning to the
+   * right moves toward the start of the data. Required when the chart has more than one XAxis.
+   * @defaultValue 0
+   */
+  xAxisId?: AxisId;
+  /**
+   * The id of the YAxis whose direction these gestures follow. Required when the chart has more
+   * than one YAxis.
+   * @defaultValue 0
+   */
+  yAxisId?: AxisId;
 };
 
 /**
@@ -61,11 +74,15 @@ export const zoomTouchDefaultProps = {
   axisInteractions: true,
   pinchThreshold: 12,
   bindings: defaultZoomTouchBindings,
+  xAxisId: 0,
+  yAxisId: 0,
 } as const satisfies Partial<ZoomTouchProps>;
 
 function TouchGesture({
   settings,
   config,
+  xAxisId,
+  yAxisId,
   className,
   style,
 }: {
@@ -73,8 +90,8 @@ function TouchGesture({
   config: TouchGestureConfig;
   className: string | undefined;
   style: CSSProperties | undefined;
-}) {
-  const selection = useZoomGesture(installTouchGesture, config);
+} & ZoomAxisIds) {
+  const selection = useZoomGesture(installTouchGesture, config, { xAxisId, yAxisId });
   useZoomGestureRegistration('touch', settings);
   return <SelectionOverlay selection={selection} className={className} style={style} />;
 }
@@ -95,7 +112,7 @@ function TouchGesture({
  */
 export function ZoomTouch(outsideProps: ZoomTouchProps) {
   const props = resolveDefaultProps(outsideProps, zoomTouchDefaultProps);
-  const { maxZoom, zoomFactor, axisInteractions, pinchThreshold, bindings, onSelect } = props;
+  const { maxZoom, zoomFactor, axisInteractions, pinchThreshold, bindings, onSelect, xAxisId, yAxisId } = props;
   const enabled = useZoomGestureEnabled();
   const settings = useMemo(
     (): ZoomTouchGestureSettings => ({
@@ -115,6 +132,8 @@ export function ZoomTouch(outsideProps: ZoomTouchProps) {
     <TouchGesture
       settings={settings}
       config={config}
+      xAxisId={xAxisId}
+      yAxisId={yAxisId}
       className={props.selectionClassName}
       style={props.selectionStyle}
     />

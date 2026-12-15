@@ -11,7 +11,7 @@ import {
   ZoomGestureKind,
 } from '../../state/zoomSlice';
 import type { ZoomGestureSettings } from './zoomGestureSettings';
-import { AxisId, defaultAxisId } from '../../state/cartesianAxisSlice';
+import type { AxisId } from '../../state/cartesianAxisSlice';
 import {
   selectBottomAxesOffset,
   selectChartOffsetInternal,
@@ -31,18 +31,22 @@ import { clampRatio, clampViewport, isRangeFlipped } from '../../util/zoom/viewp
 import { panDimension, selectDimension, zoomDimension } from '../../util/zoom/zoomActions';
 import { axisIncludes, SelectionRect, ZoomGestureApi, ZoomGestureInstaller } from './ZoomGestureApi';
 
-export function primaryAxisId(axes: ReadonlyArray<{ id: AxisId }>): AxisId | undefined {
-  return axes.some(axis => axis.id === defaultAxisId) ? defaultAxisId : axes[0]?.id;
-}
+/**
+ * The axes whose direction the zoom gestures follow: one XAxis for the x dimension and one YAxis
+ * for the y dimension.
+ */
+export type ZoomAxisIds = {
+  readonly xAxisId: AxisId;
+  readonly yAxisId: AxisId;
+};
 
 /**
- * Whether a dimension's primary axis is "flipped": its pixel range runs from high to low, i.e. the
+ * Whether the axis `axisId` of a dimension is "flipped": its pixel range runs from high to low, i.e. the
  * domain grows toward the top / left of the screen. See {@link isRangeFlipped}.
  */
-export function isDimensionFlipped(state: RechartsRootState, dimension: ZoomDimension): boolean {
+export function isDimensionFlipped(state: RechartsRootState, dimension: ZoomDimension, axisId: AxisId): boolean {
   const axisType = dimension === 'x' ? 'xAxis' : 'yAxis';
-  const id = primaryAxisId(dimension === 'x' ? selectAllXAxes(state) : selectAllYAxes(state));
-  return id != null && isRangeFlipped(selectAxisRangeWithReverse(state, axisType, id, false));
+  return isRangeFlipped(selectAxisRangeWithReverse(state, axisType, axisId, false));
 }
 
 function hasAxis(state: RechartsRootState, dimension: ZoomDimension): boolean {
@@ -71,10 +75,12 @@ function axisDimension(target: EventTarget | null | undefined): ZoomDimension | 
  * gesture that changes the viewport twice in one event sees its own first change.
  *
  * `getMaxZoom` is read whenever a gesture zooms, so the api stays stable when the limit changes.
+ * `axisIds` name the axes whose direction decides which way the gestures move each dimension.
  */
 export function useZoomApi(
   setSelection: (rect: SelectionRect | null) => void,
   getMaxZoom: () => number,
+  { xAxisId, yAxisId }: ZoomAxisIds,
 ): ZoomGestureApi | null {
   const element = useContext(TooltipPortalContext);
   const readState = useAppStateReader();
@@ -84,6 +90,8 @@ export function useZoomApi(
     if (element == null) {
       return null;
     }
+    const isFlipped = (state: RechartsRootState, dimension: ZoomDimension): boolean =>
+      isDimensionFlipped(state, dimension, dimension === 'x' ? xAxisId : yAxisId);
     const offset = () => {
       const state = readState();
       return state == null ? undefined : selectChartOffsetInternal(state);
@@ -114,8 +122,8 @@ export function useZoomApi(
         const fx = (clientX - rect.left - o.left) / o.width;
         const fy = (clientY - rect.top - o.top) / o.height;
         return {
-          x: clampRatio(isDimensionFlipped(state, 'x') ? 1 - fx : fx),
-          y: clampRatio(isDimensionFlipped(state, 'y') ? 1 - fy : fy),
+          x: clampRatio(isFlipped(state, 'x') ? 1 - fx : fx),
+          y: clampRatio(isFlipped(state, 'y') ? 1 - fy : fy),
         };
       },
       plotPixels: (clientX, clientY) => {
@@ -193,7 +201,7 @@ export function useZoomApi(
           return false;
         }
         // Screen right / down is positive; on a flipped axis that is toward the domain start.
-        const sign = isDimensionFlipped(state, dimension) ? -1 : 1;
+        const sign = isFlipped(state, dimension) ? -1 : 1;
         return moveViewport(state, dimension, panDimension(state.zoom.viewport[dimension], sign * delta));
       },
       selectionToViewport: (dimension, from, to) => {
@@ -250,7 +258,7 @@ export function useZoomApi(
       },
       setSelection,
     };
-  }, [element, readState, dispatch, setSelection, getMaxZoom]);
+  }, [element, readState, dispatch, setSelection, getMaxZoom, xAxisId, yAxisId]);
 }
 
 /**
@@ -258,17 +266,19 @@ export function useZoomApi(
  * drag selection rectangle the gesture currently shows (or `null`). Inert on the Brush panorama.
  *
  * `config` may change on every render: the gesture reads the latest value at event time, so a new
- * config object never re-installs the listeners or interrupts a gesture in progress.
+ * config object never re-installs the listeners or interrupts a gesture in progress. `axisIds` may be
+ * a new object on every render too: the listeners are installed again only when the ids change.
  */
 export function useZoomGesture<Config extends { maxZoom: number }>(
   installer: ZoomGestureInstaller<Config>,
   config: Config,
+  axisIds: ZoomAxisIds,
 ): SelectionRect | null {
   const [selection, setSelection] = useState<SelectionRect | null>(null);
   const configRef = useRef(config);
   configRef.current = config;
   const getMaxZoom = useCallback(() => configRef.current.maxZoom, []);
-  const api = useZoomApi(setSelection, getMaxZoom);
+  const api = useZoomApi(setSelection, getMaxZoom, axisIds);
   const isPanorama = useIsPanorama();
 
   useEffect(() => {

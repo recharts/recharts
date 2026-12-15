@@ -358,7 +358,7 @@ describe('Brush in a chart with ZoomAndPan', () => {
           <XAxis dataKey="x" type="number" domain={[0, 100]} reversed={reversed} xAxisId={xAxisId} />
           <YAxis hide />
           <Line dataKey="uv" isAnimationActive={false} xAxisId={xAxisId} />
-          <ZoomAndPan maxZoom={1000} />
+          <ZoomAndPan maxZoom={1000} xAxisId={xAxisId} />
           <Brush dataKey="x" travellerWidth={TRAVELLER_WIDTH} />
           <Probe />
         </LineChart>

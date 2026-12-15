@@ -1288,10 +1288,17 @@ function BrushZoomMode(props: BrushInternalProps & { registration: BrushZoomRegi
     return null;
   }
 
-  const { Editor, maxZoom } = registration;
+  const { Editor, maxZoom, xAxisId } = registration;
   const { x, y, width } = brushDimensions;
   return (
-    <Editor x={x} width={width} travellerWidth={travellerWidth} dataLength={dataLength} maxZoom={maxZoom}>
+    <Editor
+      x={x}
+      width={width}
+      travellerWidth={travellerWidth}
+      dataLength={dataLength}
+      maxZoom={maxZoom}
+      xAxisId={xAxisId}
+    >
       {brushWindow => (
         <BrushLayout
           props={props}

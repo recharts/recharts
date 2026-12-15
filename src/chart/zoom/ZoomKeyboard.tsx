@@ -9,6 +9,8 @@ import {
   ZoomKeyboardBindings,
 } from './keyboardGesture';
 import { useZoomGestureEnabled } from './zoomGestureComponent';
+import type { ZoomAxisIds } from './useZoomApi';
+import type { AxisId } from '../../state/cartesianAxisSlice';
 
 /**
  * Props for {@link ZoomKeyboard}.
@@ -36,6 +38,18 @@ export type ZoomKeyboardProps = {
    * `defaultZoomKeyboardBindings`.
    */
   bindings?: ZoomKeyboardBindings;
+  /**
+   * The id of the XAxis whose direction these gestures follow: on a reversed axis, panning to the
+   * right moves toward the start of the data. Required when the chart has more than one XAxis.
+   * @defaultValue 0
+   */
+  xAxisId?: AxisId;
+  /**
+   * The id of the YAxis whose direction these gestures follow. Required when the chart has more
+   * than one YAxis.
+   * @defaultValue 0
+   */
+  yAxisId?: AxisId;
 };
 
 /**
@@ -46,10 +60,12 @@ export const zoomKeyboardDefaultProps = {
   zoomFactor: DEFAULT_ZOOM_FACTOR,
   panStep: 0.1,
   bindings: defaultZoomKeyboardBindings,
+  xAxisId: 0,
+  yAxisId: 0,
 } as const satisfies Partial<ZoomKeyboardProps>;
 
-function KeyboardGesture({ config }: { config: KeyboardGestureConfig }): null {
-  useKeyboardGesture(config);
+function KeyboardGesture({ config, xAxisId, yAxisId }: { config: KeyboardGestureConfig } & ZoomAxisIds): null {
+  useKeyboardGesture(config, { xAxisId, yAxisId });
   return null;
 }
 
@@ -69,7 +85,10 @@ function KeyboardGesture({ config }: { config: KeyboardGestureConfig }): null {
  * @public
  */
 export function ZoomKeyboard(outsideProps: ZoomKeyboardProps) {
-  const { maxZoom, zoomFactor, panStep, bindings } = resolveDefaultProps(outsideProps, zoomKeyboardDefaultProps);
+  const { maxZoom, zoomFactor, panStep, bindings, xAxisId, yAxisId } = resolveDefaultProps(
+    outsideProps,
+    zoomKeyboardDefaultProps,
+  );
   const enabled = useZoomGestureEnabled();
   const config = useMemo(
     (): KeyboardGestureConfig => ({ maxZoom, zoomFactor, panStep, bindings }),
@@ -78,5 +97,5 @@ export function ZoomKeyboard(outsideProps: ZoomKeyboardProps) {
   if (!enabled) {
     return null;
   }
-  return <KeyboardGesture config={config} />;
+  return <KeyboardGesture config={config} xAxisId={xAxisId} yAxisId={yAxisId} />;
 }
