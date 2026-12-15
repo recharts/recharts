@@ -321,6 +321,78 @@ describe('Rectangle animation', () => {
           expect(getRectPath(container)).not.toBe(initialPath);
         });
       });
+
+      describe('when an unrelated prop changes during a geometry animation', () => {
+        function UnrelatedPropTestCase({ children }: { children: React.ReactNode }) {
+          const [width, setWidth] = React.useState(80);
+          const [fill, setFill] = React.useState('#ff7300');
+          return (
+            <>
+              <button type="button" onClick={() => setWidth(w => (w === 100 ? 80 : 100))}>
+                Change width
+              </button>
+              <button type="button" onClick={() => setFill(f => (f === '#ff7300' ? '#0000ff' : '#ff7300'))}>
+                Change fill
+              </button>
+              <Surface width={400} height={400}>
+                <Rectangle
+                  x={50}
+                  y={50}
+                  width={width}
+                  height={100}
+                  radius={4}
+                  fill={fill}
+                  isAnimationActive={false}
+                  isUpdateAnimationActive
+                />
+                {children}
+              </Surface>
+            </>
+          );
+        }
+
+        const renderUnrelatedPropTestCase = createSelectorTestCase(({ children }) => (
+          <UnrelatedPropTestCase>{children}</UnrelatedPropTestCase>
+        ));
+
+        it('should keep animating instead of jumping to the target', async () => {
+          const { container, animationManager } = renderUnrelatedPropTestCase();
+          await prime(container);
+          expect(animationManager.isAnimating()).toBe(true);
+
+          await animationManager.setAnimationProgress(0.5);
+          const pathBeforeUnrelatedRender = getRectPath(container);
+          expect(pathBeforeUnrelatedRender).not.toBe(expectedPathAfterWidthChange);
+
+          const changeFillButton = container.querySelectorAll('button')[1];
+          assertNotNull(changeFillButton);
+          act(() => changeFillButton.click());
+
+          // the unrelated render must not switch the animation off
+          expect(animationManager.isAnimating()).toBe(true);
+          expect(getRectPath(container)).not.toBe(expectedPathAfterWidthChange);
+
+          await animationManager.setAnimationProgress(0.75);
+          expect(getRectPath(container)).not.toBe(expectedPathAfterWidthChange);
+
+          await animationManager.completeAnimation();
+          expect(getRectPath(container)).toBe(expectedPathAfterWidthChange);
+        });
+
+        it('should stop animating unrelated renders once the geometry animation is over', async () => {
+          const { container, animationManager } = renderUnrelatedPropTestCase();
+          await prime(container);
+          await animationManager.completeAnimation();
+          expect(getRectPath(container)).toBe(expectedPathAfterWidthChange);
+
+          const changeFillButton = container.querySelectorAll('button')[1];
+          assertNotNull(changeFillButton);
+          act(() => changeFillButton.click());
+
+          expect(animationManager.isAnimating()).toBe(false);
+          expect(getRectPath(container)).toBe(expectedPathAfterWidthChange);
+        });
+      });
     },
   );
 

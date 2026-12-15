@@ -239,14 +239,23 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
   });
   const animationIdInput = useMemo(() => ({ x, y, width, height, radius }), [x, y, width, height, radius]);
   const animationId = useAnimationId(animationIdInput, 'rectangle-');
+  /*
+   * The animation id of a geometry transition that is currently in flight. The target geometry ref
+   * is updated after every render, so once a transition has started an unrelated re-render - a
+   * `fill` change, for example - would look like "no geometry change" and switch JavascriptAnimate
+   * off halfway through, which snaps the rectangle to its target instead of finishing the animation.
+   * Latching the transition until it completes keeps it running.
+   */
+  const animatingGeometryIdRef = useRef<string | null>(null);
 
   /*
-   * Re-render once the shrink-to-zero animation is over. By then the tracked previous size is zero
-   * too, so the zero-dimension check below unmounts the rectangle instead of leaving an invisible
-   * zero-size path behind.
+   * Re-render once an animation is over. By then the tracked previous size is zero too, so the
+   * zero-dimension check below unmounts the rectangle instead of leaving an invisible zero-size
+   * path behind. The same callback releases the geometry transition latch above.
    */
   const [, setAnimationEndTick] = useState(0);
   const handleAnimationEnd = useCallback(() => {
+    animatingGeometryIdRef.current = null;
     setAnimationEndTick(tick => tick + 1);
   }, []);
 
@@ -294,6 +303,16 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
     targetGeometry.x !== x ||
     targetGeometry.y !== y;
 
+  const canBegin = totalLength > 0;
+  if (hasGeometryChanged && canBegin) {
+    animatingGeometryIdRef.current = animationId;
+  }
+  /*
+   * A geometry change that has not started its timeline yet still activates the animation; the latch
+   * takes over as soon as the target geometry ref catches up, and is released in onAnimationEnd.
+   */
+  const isGeometryTransitionActive = hasGeometryChanged || animatingGeometryIdRef.current === animationId;
+
   const from = `0px ${totalLength === -1 ? 1 : totalLength}px`;
   const to = `${totalLength}px ${totalLength}px`;
   const transition = getTransitionVal(
@@ -306,12 +325,12 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
     <JavascriptAnimate
       animationId={animationId}
       key={animationId}
-      canBegin={totalLength > 0}
+      canBegin={canBegin}
       duration={animationDuration}
       easing={animationEasing}
-      isActive={isAnimationActive || hasGeometryChanged}
+      isActive={isAnimationActive || isGeometryTransitionActive}
       begin={animationBegin}
-      onAnimationEnd={hasZeroDimension ? handleAnimationEnd : undefined}
+      onAnimationEnd={handleAnimationEnd}
     >
       {(animationElapsedTime: number) => {
         const currWidth = interpolate(prevWidth, width, animationElapsedTime);
