@@ -234,9 +234,6 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
    * raw target geometry separately and compare target against target instead.
    */
   const targetGeometryRef = useRef({ x, y, width, height });
-  useEffect(() => {
-    targetGeometryRef.current = { x, y, width, height };
-  });
   const animationIdInput = useMemo(() => ({ x, y, width, height, radius }), [x, y, width, height, radius]);
   const animationId = useAnimationId(animationIdInput, 'rectangle-');
   /*
@@ -260,8 +257,40 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
     setAnimationEndTick(tick => tick + 1);
   }, []);
 
-  if (x !== +x || y !== +y || width !== +width || height !== +height) {
-    isGeometryTransitionActiveRef.current = false;
+  const hasInvalidGeometry = x !== +x || y !== +y || width !== +width || height !== +height;
+  const hasZeroDimension = width === 0 || height === 0;
+  const wasVisibleBefore = prevWidthRef.current !== 0 && prevHeightRef.current !== 0;
+  const targetGeometry = targetGeometryRef.current;
+  const hasGeometryChanged =
+    !hasInvalidGeometry &&
+    (targetGeometry.width !== width ||
+      targetGeometry.height !== height ||
+      targetGeometry.x !== x ||
+      targetGeometry.y !== y);
+  const canBegin = totalLength > 0;
+  /*
+   * These renders never mount JavascriptAnimate, so no animation-end event can release the latch.
+   * `wasVisibleBefore` lets a rectangle that is animating down to zero stay on the animated path.
+   */
+  const skipsAnimation =
+    hasInvalidGeometry ||
+    !isUpdateAnimationActive ||
+    (hasZeroDimension && !(isUpdateAnimationActive && wasVisibleBefore));
+
+  /*
+   * Both refs are written after the render commits, never during render, so React may replay or
+   * discard a render without leaking a latch or a target geometry out of it.
+   */
+  useEffect(() => {
+    targetGeometryRef.current = { x, y, width, height };
+    if (skipsAnimation) {
+      isGeometryTransitionActiveRef.current = false;
+    } else if (hasGeometryChanged && canBegin) {
+      isGeometryTransitionActiveRef.current = true;
+    }
+  });
+
+  if (hasInvalidGeometry) {
     return null;
   }
 
@@ -271,21 +300,12 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
    * immediately and the shrinking animation would never run - which is why rectangles used to animate
    * away from zero but not towards it.
    */
-  const hasZeroDimension = width === 0 || height === 0;
-  const wasVisibleBefore = prevWidthRef.current !== 0 && prevHeightRef.current !== 0;
   if (hasZeroDimension && !(isUpdateAnimationActive && wasVisibleBefore)) {
-    isGeometryTransitionActiveRef.current = false;
     return null;
   }
 
   const layerClass = clsx('recharts-rectangle', className);
   if (!isUpdateAnimationActive) {
-    /*
-     * No animation is running on this path, and the animation controller does not report the end of
-     * an animation that got unmounted. Release the latch so that turning update animations back on
-     * does not resume a transition from a stale intermediate geometry.
-     */
-    isGeometryTransitionActiveRef.current = false;
     const { radius: _, ...otherPathProps } = svgPropertiesAndEvents(props);
     return (
       <path
@@ -305,20 +325,9 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
   const prevHeight = prevHeightRef.current;
   const prevX = prevXRef.current;
   const prevY = prevYRef.current;
-  const targetGeometry = targetGeometryRef.current;
-  const hasGeometryChanged =
-    targetGeometry.width !== width ||
-    targetGeometry.height !== height ||
-    targetGeometry.x !== x ||
-    targetGeometry.y !== y;
-
-  const canBegin = totalLength > 0;
-  if (hasGeometryChanged && canBegin) {
-    isGeometryTransitionActiveRef.current = true;
-  }
   /*
-   * A geometry change that has not started its timeline yet still activates the animation; the latch
-   * takes over as soon as the target geometry ref catches up, and is released in onAnimationEnd.
+   * A brand new geometry change activates the animation on the render that sees it; the latch keeps
+   * it active once the target geometry ref has caught up, and onAnimationEnd releases it.
    */
   const isGeometryTransitionActive = hasGeometryChanged || isGeometryTransitionActiveRef.current;
 
