@@ -772,17 +772,17 @@ function BrushLayout({
 }
 
 /**
- * Where the travellers were last put by the user, by dragging or with the keyboard.
- * It is only valid for the scale and the controlled indexes it was made for: when the data, the size
- * or the controlled indexes change, the travellers go back to the selected indexes.
+ * Where a traveller was last put by the user, by dragging or with the keyboard.
+ * It is only valid for the scale and the controlled index it was made for: when the data, the size
+ * or the controlled index of that traveller change, it goes back to its selected index.
  */
-type TravellerPositions = {
-  startX: number;
-  endX: number;
+type SavedTravellerPosition = {
+  x: number;
   scale: ScalePoint<number>;
-  startIndexControlledFromProps: number | undefined;
-  endIndexControlledFromProps: number | undefined;
+  controlledIndex: number | undefined;
 };
+
+type UserPositions = Partial<Record<BrushTravellerId, SavedTravellerPosition>>;
 
 /**
  * What the user is dragging, and where the travellers are while they drag.
@@ -808,7 +808,7 @@ function BrushWithState(props: BrushWithStateProps) {
   );
 
   const [drag, setDrag] = useState<DragState | null>(null);
-  const [userPositions, setUserPositions] = useState<TravellerPositions | null>(null);
+  const [userPositions, setUserPositions] = useState<UserPositions>({});
   const [isTextActive, setIsTextActive] = useState(false);
   const [isTravellerFocused, setIsTravellerFocused] = useState(false);
 
@@ -818,27 +818,41 @@ function BrushWithState(props: BrushWithStateProps) {
    */
   const dragRef = useRef<DragState | null>(null);
   const propsRef = useRef(props);
-  propsRef.current = props;
   const scaleValuesRef = useRef(scaleValues);
-  scaleValuesRef.current = scaleValues;
   const scaleRef = useRef(scale);
-  scaleRef.current = scale;
   const leaveTimerRef = useRef<number | null>(null);
 
-  const updateDrag = useCallback((next: DragState | null): void => {
-    dragRef.current = next;
-    setDrag(next);
-    if (next != null) {
-      // the travellers stay where the user left them when the drag ends
-      setUserPositions({
-        startX: next.startX,
-        endX: next.endX,
-        scale: scaleRef.current,
-        startIndexControlledFromProps: propsRef.current.startIndexControlledFromProps,
-        endIndexControlledFromProps: propsRef.current.endIndexControlledFromProps,
-      });
-    }
+  // The travellers stay where the user left them. Each one is saved for the controlled index it had then.
+  const savePositions = useCallback((values: Partial<Record<BrushTravellerId, number>>, keepValid = false): void => {
+    const { startIndexControlledFromProps, endIndexControlledFromProps } = propsRef.current;
+    const save = (
+      px: number | undefined,
+      controlledIndex: number | undefined,
+      prev: SavedTravellerPosition | undefined,
+    ): SavedTravellerPosition | undefined => {
+      if (keepValid && prev?.scale === scaleRef.current && prev.controlledIndex === controlledIndex) {
+        return prev;
+      }
+      return px == null ? prev : { x: px, scale: scaleRef.current, controlledIndex };
+    };
+    setUserPositions(prev => ({
+      startX: save(values.startX, startIndexControlledFromProps, prev.startX),
+      endX: save(values.endX, endIndexControlledFromProps, prev.endX),
+    }));
   }, []);
+
+  const updateDrag = useCallback(
+    (next: DragState | null): void => {
+      dragRef.current = next;
+      setDrag(next);
+      if (next?.kind === 'slide') {
+        savePositions({ startX: next.startX, endX: next.endX });
+      } else if (next != null) {
+        savePositions({ [next.travellerId]: next[next.travellerId] });
+      }
+    },
+    [savePositions],
+  );
 
   const clearLeaveTimer = useCallback(() => {
     if (leaveTimerRef.current) {
@@ -938,6 +952,7 @@ function BrushWithState(props: BrushWithStateProps) {
           startX: scaleRef.current(si) ?? 0,
           endX: scaleRef.current(ei) ?? 0,
         };
+        dragRef.current = current;
       }
       if (current?.kind === 'traveller') {
         handleTravellerMove(current, e);
@@ -1002,22 +1017,30 @@ function BrushWithState(props: BrushWithStateProps) {
   const handleEnterSlideOrTraveller = useCallback(() => setIsTextActive(true), []);
   const handleLeaveSlideOrTraveller = useCallback(() => setIsTextActive(false), []);
 
-  const arePositionsStale =
-    userPositions != null &&
-    (userPositions.scale !== scale ||
-      userPositions.startIndexControlledFromProps !== props.startIndexControlledFromProps ||
-      userPositions.endIndexControlledFromProps !== props.endIndexControlledFromProps);
-  if (arePositionsStale) {
-    // Forget them for good, so they do not come back when the controlled indexes return to their old values.
-    setUserPositions(null);
+  const isSaved = (saved: SavedTravellerPosition | undefined, controlledIndex: number | undefined): boolean =>
+    saved != null && saved.scale === scale && saved.controlledIndex === controlledIndex;
+  const isStartSaved = isSaved(userPositions.startX, props.startIndexControlledFromProps);
+  const isEndSaved = isSaved(userPositions.endX, props.endIndexControlledFromProps);
+  if ((userPositions.startX != null && !isStartSaved) || (userPositions.endX != null && !isEndSaved)) {
+    // Forget them for good, so they do not come back when the controlled index returns to its old value.
+    setUserPositions({
+      startX: isStartSaved ? userPositions.startX : undefined,
+      endX: isEndSaved ? userPositions.endX : undefined,
+    });
   }
-  const positions = arePositionsStale ? null : userPositions;
   // a drag started on another scale has its pixels rebased on its next move
   const activeDrag = drag != null && drag.scale === scale ? drag : null;
-  const startX = activeDrag?.startX ?? positions?.startX ?? scale(startIndex) ?? 0;
-  const endX = activeDrag?.endX ?? positions?.endX ?? scale(endIndex) ?? 0;
+  const startX = activeDrag?.startX ?? (isStartSaved ? userPositions.startX?.x : undefined) ?? scale(startIndex) ?? 0;
+  const endX = activeDrag?.endX ?? (isEndSaved ? userPositions.endX?.x : undefined) ?? scale(endIndex) ?? 0;
   const positionsRef = useRef({ startX, endX });
-  positionsRef.current = { startX, endX };
+
+  // Commit the render values here, so handlers and listeners never read values of a render that did not commit.
+  useLayoutEffect(() => {
+    propsRef.current = props;
+    scaleValuesRef.current = scaleValues;
+    scaleRef.current = scale;
+    positionsRef.current = { startX, endX };
+  });
 
   const handleSlideDragStart = useCallback(
     (e: MouseOrTouchEvent): void => {
@@ -1025,6 +1048,8 @@ function BrushWithState(props: BrushWithStateProps) {
       if (event == null) {
         return;
       }
+      // Both travellers stay where they are when the drag ends, each for the controlled index it has now.
+      savePositions(positionsRef.current, true);
       updateDrag({
         kind: 'slide',
         travellerId: 'startX',
@@ -1033,7 +1058,7 @@ function BrushWithState(props: BrushWithStateProps) {
         ...positionsRef.current,
       });
     },
-    [updateDrag],
+    [updateDrag, savePositions],
   );
 
   const travellerDragStartHandlers = useMemo(() => {
@@ -1044,6 +1069,7 @@ function BrushWithState(props: BrushWithStateProps) {
         if (event == null) {
           return;
         }
+        savePositions(positionsRef.current, true);
         updateDrag({
           kind: 'traveller',
           travellerId,
@@ -1053,7 +1079,7 @@ function BrushWithState(props: BrushWithStateProps) {
         });
       };
     return { startX: create('startX'), endX: create('endX') };
-  }, [updateDrag]);
+  }, [updateDrag, savePositions]);
 
   const handleTravellerMoveKeyboard = useCallback(
     (direction: 1 | -1, id: BrushTravellerId): void => {
@@ -1090,15 +1116,10 @@ function BrushWithState(props: BrushWithStateProps) {
         // the next pointer move continues from the accepted position
         updateDrag({ ...activeDragNow, ...nextPositions });
       }
-      setUserPositions({
-        ...nextPositions,
-        scale: scaleRef.current,
-        startIndexControlledFromProps: propsRef.current.startIndexControlledFromProps,
-        endIndexControlledFromProps: propsRef.current.endIndexControlledFromProps,
-      });
+      savePositions({ [id]: newScaleValue });
       onChange(getIndex({ ...nextPositions, data: d, gap, scaleValues: values }));
     },
-    [updateDrag],
+    [updateDrag, savePositions],
   );
 
   // The travellers can be dragged past each other, so the left one holds startIndex whatever its id.
