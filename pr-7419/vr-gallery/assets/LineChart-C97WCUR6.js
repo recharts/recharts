@@ -1,0 +1,1 @@
+import{c as e,d as t}from"./entry-B4pBtD48.js";import{U as n}from"./RechartsWrapper-D2McstkI.js";import{t as r}from"./CartesianChart-DujFscrY.js";var i=t(e()),a=[`axis`],o=(0,i.forwardRef)((e,t)=>i.createElement(r,{chartName:`LineChart`,defaultTooltipEventType:`axis`,validateTooltipEventTypes:a,tooltipPayloadSearcher:n,categoricalChartProps:e,ref:t}));export{o as t};
