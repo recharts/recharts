@@ -1233,11 +1233,6 @@
       "count": 1
     }
   },
-  "www/src/components/GuideView/ChartSizing/StaticDimensionChart.tsx": {
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    }
-  },
   "www/src/components/GuideView/CoordinateSystems/DataCoordinatesExample.tsx": {
     "react-perf/jsx-no-new-array-as-prop": {
       "count": 1
