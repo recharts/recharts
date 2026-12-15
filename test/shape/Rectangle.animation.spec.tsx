@@ -392,6 +392,67 @@ describe('Rectangle animation', () => {
           expect(animationManager.isAnimating()).toBe(false);
           expect(getRectPath(container)).toBe(expectedPathAfterWidthChange);
         });
+
+        /*
+         * `radius` is part of the animation id, so changing it mid-animation remounts JavascriptAnimate.
+         * The geometry transition must survive that remount instead of snapping to its target.
+         */
+        const expectedPathAfterWidthAndRadiusChange =
+          'M 50,60 A 10,10,0,0,1,60,50 L 140,50 A 10,10,0,0,1,150,60 L 150,140 A 10,10,0,0,1,140,150 L 60,150 A 10,10,0,0,1,50,140 Z';
+
+        function RadiusWhileAnimatingTestCase({ children }: { children: React.ReactNode }) {
+          const [width, setWidth] = React.useState(80);
+          const [radius, setRadius] = React.useState(4);
+          return (
+            <>
+              <button type="button" onClick={() => setWidth(w => (w === 100 ? 80 : 100))}>
+                Change width
+              </button>
+              <button type="button" onClick={() => setRadius(r => (r === 4 ? 10 : 4))}>
+                Change radius
+              </button>
+              <Surface width={400} height={400}>
+                <Rectangle
+                  x={50}
+                  y={50}
+                  width={width}
+                  height={100}
+                  radius={radius}
+                  fill="#ff7300"
+                  isAnimationActive={false}
+                  isUpdateAnimationActive
+                />
+                {children}
+              </Surface>
+            </>
+          );
+        }
+
+        const renderRadiusWhileAnimatingTestCase = createSelectorTestCase(({ children }) => (
+          <RadiusWhileAnimatingTestCase>{children}</RadiusWhileAnimatingTestCase>
+        ));
+
+        it('should keep animating the geometry when radius changes mid-animation', async () => {
+          const { container, animationManager } = renderRadiusWhileAnimatingTestCase();
+          await prime(container);
+          expect(animationManager.isAnimating()).toBe(true);
+          await animationManager.setAnimationProgress(0.5);
+
+          const changeRadiusButton = container.querySelectorAll('button')[1];
+          assertNotNull(changeRadiusButton);
+          act(() => changeRadiusButton.click());
+
+          expect(animationManager.isAnimating()).toBe(true);
+          expect(getRectPath(container)).not.toBe(expectedPathAfterWidthAndRadiusChange);
+
+          await animationManager.completeAnimation();
+          expect(getRectPath(container)).toBe(expectedPathAfterWidthAndRadiusChange);
+
+          // and a radius-only update once everything is settled stays inactive
+          act(() => changeRadiusButton.click());
+          expect(animationManager.isAnimating()).toBe(false);
+          expect(getRectPath(container)).toBe(expectedPathAfterWidthChange);
+        });
       });
     },
   );

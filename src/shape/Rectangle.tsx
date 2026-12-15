@@ -240,13 +240,14 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
   const animationIdInput = useMemo(() => ({ x, y, width, height, radius }), [x, y, width, height, radius]);
   const animationId = useAnimationId(animationIdInput, 'rectangle-');
   /*
-   * The animation id of a geometry transition that is currently in flight. The target geometry ref
-   * is updated after every render, so once a transition has started an unrelated re-render - a
-   * `fill` change, for example - would look like "no geometry change" and switch JavascriptAnimate
-   * off halfway through, which snaps the rectangle to its target instead of finishing the animation.
-   * Latching the transition until it completes keeps it running.
+   * True while a geometry transition is in flight. The target geometry ref is updated after every
+   * render, so once a transition has started an unrelated re-render - a `fill` change, for example -
+   * would look like "no geometry change" and switch JavascriptAnimate off halfway through, which
+   * snaps the rectangle to its target instead of finishing the animation. The latch is deliberately
+   * not tied to the animation id: `radius` is part of that id, and a radius change during a geometry
+   * transition remounts the animation, which must keep animating rather than snap.
    */
-  const animatingGeometryIdRef = useRef<string | null>(null);
+  const isGeometryTransitionActiveRef = useRef(false);
 
   /*
    * Re-render once an animation is over. By then the tracked previous size is zero too, so the
@@ -255,7 +256,7 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
    */
   const [, setAnimationEndTick] = useState(0);
   const handleAnimationEnd = useCallback(() => {
-    animatingGeometryIdRef.current = null;
+    isGeometryTransitionActiveRef.current = false;
     setAnimationEndTick(tick => tick + 1);
   }, []);
 
@@ -305,13 +306,13 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
 
   const canBegin = totalLength > 0;
   if (hasGeometryChanged && canBegin) {
-    animatingGeometryIdRef.current = animationId;
+    isGeometryTransitionActiveRef.current = true;
   }
   /*
    * A geometry change that has not started its timeline yet still activates the animation; the latch
    * takes over as soon as the target geometry ref catches up, and is released in onAnimationEnd.
    */
-  const isGeometryTransitionActive = hasGeometryChanged || animatingGeometryIdRef.current === animationId;
+  const isGeometryTransitionActive = hasGeometryChanged || isGeometryTransitionActiveRef.current;
 
   const from = `0px ${totalLength === -1 ? 1 : totalLength}px`;
   const to = `${totalLength}px ${totalLength}px`;
