@@ -11,7 +11,12 @@ import { useAppDispatch, useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
 import { setAxisViewport, ZoomAxis } from '../../../src/state/zoomSlice';
 import { mouseLeaveChart } from '../../../src/state/tooltipSlice';
-import { useZoomApi, useZoomGesture, useZoomGestureRegistration } from '../../../src/chart/zoom/useZoomApi';
+import {
+  useZoomApi,
+  useZoomGesture,
+  useZoomGestureRegistration,
+  ZoomAxisIds,
+} from '../../../src/chart/zoom/useZoomApi';
 import { defaultZoomKeyboardBindings } from '../../../src/chart/zoom/keyboardGesture';
 import type { ZoomKeyboardGestureSettings } from '../../../src/chart/zoom/zoomGestureSettings';
 import { SelectionRect, ZoomGestureApi } from '../../../src/chart/zoom/ZoomGestureApi';
@@ -35,9 +40,11 @@ type Captured = {
   maxZoom: number;
 };
 
-function Probe({ captured }: { captured: Captured }): null {
+const defaultAxisIds: ZoomAxisIds = { xAxisId: 0, yAxisId: 0 };
+
+function Probe({ captured, axisIds = defaultAxisIds }: { captured: Captured; axisIds?: ZoomAxisIds }): null {
   const getMaxZoom = useCallback(() => captured.maxZoom, [captured]);
-  captured.apis.push(useZoomApi(noopSelection, getMaxZoom));
+  captured.apis.push(useZoomApi(noopSelection, getMaxZoom, axisIds));
   captured.readState = useAppStateReader();
   captured.dispatch = useAppDispatch();
   return null;
@@ -51,7 +58,7 @@ function WheelGesture({ axis }: { axis: ZoomAxis }): null {
     zoomFactor: 2,
     panStep: 0.001,
   };
-  useZoomGesture(installWheelGesture, config);
+  useZoomGesture(installWheelGesture, config, defaultAxisIds);
   return null;
 }
 
@@ -184,6 +191,33 @@ describe('useZoomApi', () => {
       act(() => api().panBy('x', 1));
 
       expect(zoom()?.x).toEqual({ start: 0, end: 0.25 });
+    });
+
+    it('follows the direction of the x axis it is given, not of the other x axes', () => {
+      const renderWith = (xAxisId: string) =>
+        render(
+          <LineChart width={320} height={240} data={data}>
+            <XAxis xAxisId="normal" dataKey="name" />
+            <XAxis xAxisId="reversed" dataKey="name" reversed />
+            <YAxis />
+            <Line xAxisId="normal" dataKey="value" isAnimationActive={false} />
+            <Probe captured={captured} axisIds={{ xAxisId, yAxisId: 0 }} />
+          </LineChart>,
+        );
+      const panFromQuarter = () => {
+        act(() => {
+          captured.dispatch(setAxisViewport({ dimension: 'x', viewport: { start: 0.25, end: 0.5 } }));
+        });
+        act(() => api().panBy('x', 1));
+        return zoom()?.x;
+      };
+
+      const reversed = renderWith('reversed');
+      expect(panFromQuarter()).toEqual({ start: 0, end: 0.25 });
+      reversed.unmount();
+
+      renderWith('normal');
+      expect(panFromQuarter()).toEqual({ start: 0.5, end: 0.75 });
     });
 
     it('moves a value y axis toward lower values (the screen bottom) for a positive delta', () => {

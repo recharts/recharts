@@ -19,6 +19,7 @@ import { ZoomWheel } from './ZoomWheel';
 import { ZoomPointer } from './ZoomPointer';
 import { ZoomKeyboard } from './ZoomKeyboard';
 import { ZoomTouch } from './ZoomTouch';
+import type { AxisId } from '../../state/cartesianAxisSlice';
 
 /**
  * Props for {@link ZoomAndPan}: which gestures are on and how they behave. The viewport itself is
@@ -94,6 +95,19 @@ export type ZoomAndPanProps = {
   selectionClassName?: string;
   /** Inline style of the drag selection rectangle. It wins over the theme. */
   selectionStyle?: CSSProperties;
+  /**
+   * The id of the XAxis whose direction these gestures follow: on a reversed axis, panning to the
+   * right moves toward the start of the data. A `Brush` follows this axis too. Required when the
+   * chart has more than one XAxis.
+   * @defaultValue 0
+   */
+  xAxisId?: AxisId;
+  /**
+   * The id of the YAxis whose direction these gestures follow. Required when the chart has more
+   * than one YAxis.
+   * @defaultValue 0
+   */
+  yAxisId?: AxisId;
 };
 
 /**
@@ -110,6 +124,8 @@ export const zoomAndPanDefaultProps = {
   keyboardPanStep: 0.1,
   touch: true,
   pinchThreshold: 12,
+  xAxisId: 0,
+  yAxisId: 0,
 } as const satisfies Partial<ZoomAndPanProps>;
 
 /** The bindings a gesture prop selects: the passed object, or the defaults for `true` and `false`. */
@@ -149,17 +165,20 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
   const props = resolveDefaultProps(outsideProps, zoomAndPanDefaultProps);
   // the Brush editor changes the viewport too, also with every gesture switched off
   useRegisterZoomAnimation(zoomAwareAnimation);
-  const { maxZoom, axisInteractions, zoomFactor, onSelect, selectionClassName, selectionStyle } = props;
+  const { maxZoom, axisInteractions, zoomFactor, onSelect, selectionClassName, selectionStyle, xAxisId, yAxisId } =
+    props;
   const isPanorama = useIsPanorama();
   const isZoomSupported = useAppSelector(selectIsZoomSupported);
   const brushZoomId = useId();
-  useRegisterBrushZoom(brushZoomId, { Editor: BrushZoomEditor, maxZoom }, isPanorama || !isZoomSupported);
+  useRegisterBrushZoom(brushZoomId, { Editor: BrushZoomEditor, maxZoom, xAxisId }, isPanorama || !isZoomSupported);
 
   return (
     <>
       {props.wheel && (
         <ZoomWheel
           maxZoom={maxZoom}
+          xAxisId={xAxisId}
+          yAxisId={yAxisId}
           zoomFactor={zoomFactor}
           panStep={props.wheelPanStep}
           axisInteractions={axisInteractions}
@@ -169,6 +188,8 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
       {props.pointer && (
         <ZoomPointer
           maxZoom={maxZoom}
+          xAxisId={xAxisId}
+          yAxisId={yAxisId}
           zoomFactor={zoomFactor}
           axisInteractions={axisInteractions}
           bindings={gestureBindings(props.pointer, defaultZoomPointerBindings)}
@@ -180,6 +201,8 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
       {props.keyboard && (
         <ZoomKeyboard
           maxZoom={maxZoom}
+          xAxisId={xAxisId}
+          yAxisId={yAxisId}
           zoomFactor={zoomFactor}
           panStep={props.keyboardPanStep}
           bindings={gestureBindings(props.keyboard, defaultZoomKeyboardBindings)}
@@ -188,6 +211,8 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
       {props.touch && (
         <ZoomTouch
           maxZoom={maxZoom}
+          xAxisId={xAxisId}
+          yAxisId={yAxisId}
           zoomFactor={zoomFactor}
           axisInteractions={axisInteractions}
           pinchThreshold={props.pinchThreshold}

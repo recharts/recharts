@@ -19,7 +19,7 @@ const pan: PointerGestureConfig = {
 };
 
 function PointerGesture({ onState }: { onState: (read: () => RechartsRootState | undefined) => void }): null {
-  useZoomGesture(installPointerGesture, pan);
+  useZoomGesture(installPointerGesture, pan, { xAxisId: 0, yAxisId: 0 });
   onState(useAppStateReader());
   return null;
 }
