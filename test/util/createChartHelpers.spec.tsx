@@ -204,7 +204,7 @@ describe('Chart Helpers', () => {
       expect(invalidChart).toBeDefined();
     });
 
-    it('should type Tooltip formatter with TNumerical value and TData key name', () => {
+    it('should type Tooltip formatter with TNumerical value and any name', () => {
       const Typed = createHorizontalChart<ExampleDataPoint, string, number>()({
         Area,
         XAxis,
@@ -213,13 +213,12 @@ describe('Chart Helpers', () => {
 
       expect(Typed.Tooltip).toBe(Tooltip);
 
-      // formatter receives (value: number, name: 'value' | 'name', ...) — correct types compile without errors
       const validChart = (
         <Typed.AreaChart data={data} width={400} height={400}>
           <Typed.XAxis dataKey="name" />
-          <Typed.Area dataKey="value" isAnimationActive={false} />
+          <Typed.Area dataKey="value" name="Revenue" isAnimationActive={false} />
           <Typed.Tooltip
-            formatter={(value: number | undefined, name: 'value' | 'name' | undefined) => `${name}: ${value}`}
+            formatter={(value: number | undefined, name: string | number | undefined) => `${name}: ${value}`}
           />
         </Typed.AreaChart>
       );
@@ -231,6 +230,10 @@ describe('Chart Helpers', () => {
           <Typed.Tooltip
             // @ts-expect-error value should be number, not string
             formatter={(value: string) => value}
+          />
+          <Typed.Tooltip
+            // @ts-expect-error name can be a series name, not only a key of ExampleDataPoint
+            formatter={(value: number | undefined, name: keyof ExampleDataPoint | undefined) => `${name}: ${value}`}
           />
         </Typed.AreaChart>
       );
