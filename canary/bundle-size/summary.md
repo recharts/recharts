@@ -1,7 +1,7 @@
 <!-- recharts-bundle-size-report -->
 ### Bundle size
 
-Minified and gzipped sizes of 23 example bundles at `77b47cb`. [Open the full report](https://recharts.github.io/recharts/canary/bundle-size/).
+Minified and gzipped sizes of 23 example bundles at `625b3cf`. [Open the full report](https://recharts.github.io/recharts/canary/bundle-size/).
 
 | Bundle | Size |
 | --- | ---: |
@@ -13,7 +13,7 @@ Minified and gzipped sizes of 23 example bundles at `77b47cb`. [Open the full re
 | ComposedChart-LineBarAreaComposedChart | 127.27 KB |
 | FunnelChart-FunnelChartExample | 97.11 KB |
 | LineChart-SimpleLineChart | 113.26 KB |
-| LineChart-SynchronizedLineChart | 130.89 KB |
+| LineChart-SynchronizedLineChart | 130.98 KB |
 | LineChart-TinyLineChart | 93.04 KB |
 | PieChart-NightingaleChart | 102.30 KB |
 | PieChart-PieChartWithPaddingAngle | 91.66 KB |
