@@ -10,6 +10,7 @@ import {
   selectYAxisSettings,
 } from '../state/selectors/axisSelectors';
 import { usePlotArea } from '../hooks';
+import { selectStretchingZoom } from '../state/selectors/zoomSelectors';
 import { isFullViewport } from '../util/zoom/viewport';
 import { CartesianViewBoxRequired } from '../util/types';
 
@@ -27,8 +28,8 @@ export function useNeedsClip(xAxisId: AxisId, yAxisId: AxisId) {
    * When a dimension is zoomed, the data is drawn into a stretched range that extends past the
    * plotting area, so it must always be clipped - regardless of the axis `allowDataOverflow` prop.
    */
-  const zoomedX = useAppSelector(state => !isFullViewport(state.zoom.viewport.x)) ?? false;
-  const zoomedY = useAppSelector(state => !isFullViewport(state.zoom.viewport.y)) ?? false;
+  const zoomedX = useAppSelector(state => !isFullViewport(selectStretchingZoom(state).x)) ?? false;
+  const zoomedY = useAppSelector(state => !isFullViewport(selectStretchingZoom(state).y)) ?? false;
 
   const needClipX: boolean = (xAxis?.allowDataOverflow ?? implicitXAxis.allowDataOverflow) || zoomedX;
   const needClipY: boolean = (yAxis?.allowDataOverflow ?? implicitYAxis.allowDataOverflow) || zoomedY;

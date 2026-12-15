@@ -1,6 +1,33 @@
 import { createSelector } from 'reselect';
 import { RechartsRootState } from '../store';
 import { ChartData, ChartDataState } from '../chartDataSlice';
+import type { BrushStartEndIndex } from '../../context/brushUpdateContext';
+import type { AxisViewport } from '../../util/zoom/viewport';
+import { dataIndexesOfViewport } from '../../util/dataSlicing';
+
+const selectSlicedViewport = (state: RechartsRootState): AxisViewport | undefined => {
+  const dimension = state.zoom.slicedDimension;
+  return dimension == null ? undefined : state.zoom.viewport[dimension];
+};
+
+/**
+ * The indexes of the first and the last data point that a Brush selects. A Brush stores its selection
+ * as the zoom viewport, so the indexes come from there. All the data when nothing slices it.
+ */
+export const selectSlicedDataIndexes: (state: RechartsRootState) => BrushStartEndIndex = createSelector(
+  [selectSlicedViewport, (state: RechartsRootState) => state.chartData.chartData?.length ?? 0],
+  (viewport, dataLength): BrushStartEndIndex =>
+    viewport == null
+      ? { startIndex: 0, endIndex: Math.max(dataLength - 1, 0) }
+      : dataIndexesOfViewport(viewport, dataLength),
+  {
+    memoizeOptions: {
+      // A viewport change within the same data points selects the same data.
+      resultEqualityCheck: (a: BrushStartEndIndex, b: BrushStartEndIndex) =>
+        a.startIndex === b.startIndex && a.endIndex === b.endIndex,
+    },
+  },
+);
 
 /**
  * This selector always returns the data with the indexes set by a Brush.
@@ -14,7 +41,19 @@ import { ChartData, ChartDataState } from '../chartDataSlice';
  * @param state RechartsRootState
  * @returns data defined on the chart root element, such as BarChart or ScatterChart
  */
-export const selectChartDataWithIndexes = (state: RechartsRootState): ChartDataState => state.chartData;
+export const selectChartDataWithIndexes: (state: RechartsRootState) => ChartDataState = createSelector(
+  [
+    (state: RechartsRootState): ChartData | undefined => state.chartData.chartData,
+    (state: RechartsRootState): unknown => state.chartData.computedData,
+    selectSlicedDataIndexes,
+  ],
+  (chartData, computedData, { startIndex, endIndex }): ChartDataState => ({
+    chartData,
+    computedData,
+    dataStartIndex: startIndex,
+    dataEndIndex: endIndex,
+  }),
+);
 
 /**
  * This selector will always return the full range of data, ignoring the indexes set by a Brush.

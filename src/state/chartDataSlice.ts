@@ -1,6 +1,5 @@
 import { PayloadAction, createSlice, Reducer } from '@reduxjs/toolkit';
 import { castDraft } from './castDraft';
-import { BrushStartEndIndex } from '../context/brushUpdateContext';
 
 /**
  * This is the data that's coming through main chart `data` prop
@@ -23,13 +22,23 @@ export type ChartData<DataPointType = unknown> = ReadonlyArray<DataPointType>;
  */
 export type AppliedChartData = ReadonlyArray<{ value: unknown }>;
 
-export type ChartDataState = {
+/**
+ * What the `chartData` slice of the store holds.
+ */
+export type ChartDataStoreState = {
   chartData: ChartData | undefined;
   /**
    * store a copy of chart data after it has been processed by each chart's specific
    * compute functions. TODO: add other charts besides Sankey
    */
   computedData: unknown | undefined;
+};
+
+/**
+ * The chart data with the indexes of the data that a Brush selects. The indexes are not stored: they
+ * come from the zoom viewport, see `selectChartDataWithIndexes`.
+ */
+export type ChartDataState = ChartDataStoreState & {
   /**
    * Using Brush, users can choose where they want to zoom in.
    * This is zero-based index of the starting data point.
@@ -42,11 +51,9 @@ export type ChartDataState = {
   dataEndIndex: number;
 };
 
-export const initialChartDataState: ChartDataState = {
+export const initialChartDataState: ChartDataStoreState = {
   chartData: undefined,
   computedData: undefined,
-  dataStartIndex: 0,
-  dataEndIndex: 0,
 };
 
 /**
@@ -70,50 +77,19 @@ export function getBrushSliceIndexes({
   return [dataStartIndex, dataEndIndex];
 }
 
-type BrushStartEndIndexActionPayload = Partial<BrushStartEndIndex>;
-
 const chartDataSlice = createSlice({
   name: 'chartData',
   initialState: initialChartDataState,
   reducers: {
     setChartData(state, action: PayloadAction<ChartData | undefined>) {
       state.chartData = castDraft(action.payload);
-      if (action.payload == null) {
-        state.dataStartIndex = 0;
-        state.dataEndIndex = 0;
-        return;
-      }
-      if (action.payload.length > 0 && state.dataEndIndex !== action.payload.length - 1) {
-        state.dataEndIndex = action.payload.length - 1;
-      }
-      // A start index from the previous data can point outside the new data.
-      if (action.payload.length > 0) {
-        state.dataStartIndex = Math.min(Math.max(state.dataStartIndex, 0), action.payload.length - 1);
-      }
     },
     setComputedData(state, action: PayloadAction<unknown | undefined>) {
       state.computedData = action.payload;
     },
-    setDataStartEndIndexes(state, action: PayloadAction<BrushStartEndIndexActionPayload>) {
-      const { startIndex, endIndex } = action.payload;
-      // Keep both indexes inside the data, so a brush range that is out of bounds cannot produce NaN positions.
-      const lastIndex = state.chartData != null && state.chartData.length > 0 ? state.chartData.length - 1 : undefined;
-      const clamp = (index: number): number => {
-        if (lastIndex == null) {
-          return index;
-        }
-        return Math.min(Math.max(index, 0), lastIndex);
-      };
-      if (startIndex != null) {
-        state.dataStartIndex = clamp(startIndex);
-      }
-      if (endIndex != null) {
-        state.dataEndIndex = clamp(endIndex);
-      }
-    },
   },
 });
 
-export const { setChartData, setDataStartEndIndexes, setComputedData } = chartDataSlice.actions;
+export const { setChartData, setComputedData } = chartDataSlice.actions;
 
-export const chartDataReducer: Reducer<ChartDataState> = chartDataSlice.reducer;
+export const chartDataReducer: Reducer<ChartDataStoreState> = chartDataSlice.reducer;

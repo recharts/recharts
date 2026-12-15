@@ -72,7 +72,7 @@ import { combineActiveTooltipIndex } from './combiners/combineActiveTooltipIndex
 import { selectPolarViewBox } from './polarAxisSelectors';
 import { combineCoordinateForDefaultIndex } from './combiners/combineCoordinateForDefaultIndex';
 import { combinePlaceTooltipIndex, PlaceTooltipIndex } from './combiners/combinePlaceTooltipIndex';
-import { selectIsZoomed } from './zoomSelectors';
+import { selectIsZoomed, selectStretchingZoom } from './zoomSelectors';
 import { selectChartHeight, selectChartWidth } from './containerSelectors';
 import { selectChartOffsetInternal } from './selectChartOffsetInternal';
 import { combineTooltipPayloadConfigurations } from './combiners/combineTooltipPayloadConfigurations';
@@ -327,7 +327,7 @@ export const selectTooltipAxisRangeWithReverse: (state: RechartsRootState) => Ax
  * (index) axis is zoomed; the range is returned unchanged when not zoomed.
  */
 const selectTooltipZoomedAxisRangeWithReverse: (state: RechartsRootState) => AxisRange | undefined = createSelector(
-  [selectTooltipAxisRangeWithReverse, selectTooltipAxisType, (state: RechartsRootState) => state.zoom.viewport],
+  [selectTooltipAxisRangeWithReverse, selectTooltipAxisType, selectStretchingZoom],
   (range, axisType, zoom) => {
     if (range == null) {
       return range;

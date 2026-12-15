@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { ChartData, setChartData, setComputedData } from '../state/chartDataSlice';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { RechartsRootState } from '../state/store';
-import { BrushStartEndIndex } from './brushUpdateContext';
+import { selectSlicedDataIndexes } from '../state/selectors/dataSelectors';
 import { useIsPanorama } from './PanoramaContext';
 
 export const ChartDataContextProvider = (props: { chartData: ChartData | undefined }): null => {
@@ -59,16 +59,11 @@ const selectChartData = (state: RechartsRootState): ChartData | undefined => sta
  */
 export const useChartData = (): ChartData | undefined => useAppSelector(selectChartData);
 
-const selectDataIndex = (state: RechartsRootState): BrushStartEndIndex => {
-  const { dataStartIndex, dataEndIndex } = state.chartData;
-  return { startIndex: dataStartIndex, endIndex: dataEndIndex };
-};
-
 /**
  * startIndex and endIndex are data boundaries, set through Brush.
  *
  * @return object with startIndex and endIndex
  */
 export const useDataIndex = () => {
-  return useAppSelector(selectDataIndex);
+  return useAppSelector(selectSlicedDataIndexes);
 };

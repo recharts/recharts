@@ -90,6 +90,7 @@ import { AllAxisTypes, RenderableAxisType, selectTooltipAxisType } from './selec
 import { getDataKeyOnAxis, isValueAxis } from './effectiveDataKeySelectors';
 import { selectTooltipAxisId } from './selectTooltipAxisId';
 import { RechartsScale, rechartsScaleFactory } from '../../util/scale/RechartsScale';
+import { selectStretchingZoom } from './zoomSelectors';
 import { applyViewportToRange, AxisViewport, FULL_VIEWPORT, isFullViewport } from '../../util/zoom/viewport';
 import { combineCheckedDomain } from './combiners/combineCheckedDomain';
 import { CustomScaleDefinition } from '../../util/scale/CustomScaleDefinition';
@@ -1720,10 +1721,10 @@ export const selectCheckedAxisDomain: (
 
 const selectViewportForAxisType = (state: RechartsRootState, axisType: RenderableAxisType): AxisViewport => {
   if (axisType === 'xAxis') {
-    return state.zoom.viewport.x;
+    return selectStretchingZoom(state).x;
   }
   if (axisType === 'yAxis') {
-    return state.zoom.viewport.y;
+    return selectStretchingZoom(state).y;
   }
   // Only the cartesian x and y axes can be zoomed; everything else stays at the full viewport.
   return FULL_VIEWPORT;
