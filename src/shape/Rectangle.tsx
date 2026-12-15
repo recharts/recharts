@@ -223,70 +223,64 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
   const { x, y, width, height, radius, className } = props;
   const { animationEasing, animationDuration, animationBegin, isAnimationActive, isUpdateAnimationActive } = props;
 
-  const prevWidthRef = useRef<number>(width);
-  const prevHeightRef = useRef<number>(height);
-  const prevXRef = useRef<number>(x);
-  const prevYRef = useRef<number>(y);
   /*
-   * The refs above hold interpolated frame values, and interpolate() rounds those to four decimals.
-   * Comparing them against the raw props would report a geometry change for fractional geometry
-   * (e.g. width={80.123456} would be stored as 80.1235) and start a no-op animation, so track the
-   * raw target geometry separately and compare target against target instead.
+   * These refs track the last rendered frame. The animation render prop rounds its interpolated
+   * values to four decimals, so the raw props are rounded the same way before comparing: otherwise
+   * fractional geometry (e.g. width={80.123456}, stored as 80.1235) would look like a geometry
+   * change on every unrelated render and start a no-op animation.
    */
-  const targetGeometryRef = useRef({ x, y, width, height });
+  const prevWidthRef = useRef<number>(round(width));
+  const prevHeightRef = useRef<number>(round(height));
+  const prevXRef = useRef<number>(round(x));
+  const prevYRef = useRef<number>(round(y));
   const animationIdInput = useMemo(() => ({ x, y, width, height, radius }), [x, y, width, height, radius]);
   const animationId = useAnimationId(animationIdInput, 'rectangle-');
-  /*
-   * True while a geometry transition is in flight. The target geometry ref is updated after every
-   * render, so once a transition has started an unrelated re-render - a `fill` change, for example -
-   * would look like "no geometry change" and switch JavascriptAnimate off halfway through, which
-   * snaps the rectangle to its target instead of finishing the animation. The latch is deliberately
-   * not tied to the animation id: `radius` is part of that id, and a radius change during a geometry
-   * transition remounts the animation, which must keep animating rather than snap.
-   */
-  const isGeometryTransitionActiveRef = useRef(false);
 
   /*
-   * Re-render once an animation is over. By then the tracked previous size is zero too, so the
-   * zero-dimension check below unmounts the rectangle instead of leaving an invisible zero-size
-   * path behind. The same callback releases the geometry transition latch above.
+   * Re-render once the shrink-to-zero animation is over. By then the tracked previous size is zero
+   * too, so the zero-dimension check below unmounts the rectangle instead of leaving an invisible
+   * zero-size path behind.
    */
   const [, setAnimationEndTick] = useState(0);
   const handleAnimationEnd = useCallback(() => {
-    isGeometryTransitionActiveRef.current = false;
     setAnimationEndTick(tick => tick + 1);
   }, []);
 
   const hasInvalidGeometry = x !== +x || y !== +y || width !== +width || height !== +height;
   const hasZeroDimension = width === 0 || height === 0;
   const wasVisibleBefore = prevWidthRef.current !== 0 && prevHeightRef.current !== 0;
-  const targetGeometry = targetGeometryRef.current;
+  const roundedX = round(x);
+  const roundedY = round(y);
+  const roundedWidth = round(width);
+  const roundedHeight = round(height);
+  /*
+   * The tracked frame is behind the target while a transition is in flight, so comparing the rounded
+   * props against it both starts the animation on a geometry change and keeps it running across
+   * unrelated re-renders until the last frame reaches the target.
+   */
   const hasGeometryChanged =
     !hasInvalidGeometry &&
-    (targetGeometry.width !== width ||
-      targetGeometry.height !== height ||
-      targetGeometry.x !== x ||
-      targetGeometry.y !== y);
+    (prevWidthRef.current !== roundedWidth ||
+      prevHeightRef.current !== roundedHeight ||
+      prevXRef.current !== roundedX ||
+      prevYRef.current !== roundedY);
   const canBegin = totalLength > 0;
   /*
-   * These renders never mount JavascriptAnimate, so no animation-end event can release the latch.
-   * `wasVisibleBefore` lets a rectangle that is animating down to zero stay on the animated path.
+   * Renders that do not reach the animation render prop do not update the tracked frame, and an
+   * interrupted animation never reports its end. Sync the refs to what is painted instead, so that
+   * animations coming back on a later render do not resume from a stale frame. Invalid geometry is
+   * excluded so that a NaN can never poison the tracked frame.
    */
-  const skipsAnimation =
-    hasInvalidGeometry ||
-    !isUpdateAnimationActive ||
-    (hasZeroDimension && !(isUpdateAnimationActive && wasVisibleBefore));
+  const syncTrackedFrame =
+    !hasInvalidGeometry &&
+    (!isUpdateAnimationActive || !canBegin || (hasZeroDimension && !(isUpdateAnimationActive && wasVisibleBefore)));
 
-  /*
-   * Both refs are written after the render commits, never during render, so React may replay or
-   * discard a render without leaking a latch or a target geometry out of it.
-   */
   useEffect(() => {
-    targetGeometryRef.current = { x, y, width, height };
-    if (skipsAnimation) {
-      isGeometryTransitionActiveRef.current = false;
-    } else if (hasGeometryChanged && canBegin) {
-      isGeometryTransitionActiveRef.current = true;
+    if (syncTrackedFrame) {
+      prevWidthRef.current = roundedWidth;
+      prevHeightRef.current = roundedHeight;
+      prevXRef.current = roundedX;
+      prevYRef.current = roundedY;
     }
   });
 
@@ -325,11 +319,6 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
   const prevHeight = prevHeightRef.current;
   const prevX = prevXRef.current;
   const prevY = prevYRef.current;
-  /*
-   * A brand new geometry change activates the animation on the render that sees it; the latch keeps
-   * it active once the target geometry ref has caught up, and onAnimationEnd releases it.
-   */
-  const isGeometryTransitionActive = hasGeometryChanged || isGeometryTransitionActiveRef.current;
 
   const from = `0px ${totalLength === -1 ? 1 : totalLength}px`;
   const to = `${totalLength}px ${totalLength}px`;
@@ -346,9 +335,9 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
       canBegin={canBegin}
       duration={animationDuration}
       easing={animationEasing}
-      isActive={isAnimationActive || isGeometryTransitionActive}
+      isActive={isAnimationActive || (hasGeometryChanged && canBegin)}
       begin={animationBegin}
-      onAnimationEnd={handleAnimationEnd}
+      onAnimationEnd={hasZeroDimension ? handleAnimationEnd : undefined}
     >
       {(animationElapsedTime: number) => {
         const currWidth = interpolate(prevWidth, width, animationElapsedTime);
