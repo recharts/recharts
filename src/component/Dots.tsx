@@ -89,6 +89,11 @@ interface DotsProps extends ZIndexable {
    */
   needClip?: boolean;
   /**
+   * A dimension is clipped only because it is zoomed, so the dots have a clip path of their own that
+   * keeps a dot inside the viewport whole.
+   */
+  zoomPadsDots?: boolean;
+  /**
    * Clip path ID (cartesian only)
    */
   clipPathId?: string;
@@ -103,6 +108,7 @@ export function Dots({
   baseProps,
   unthemedColors,
   needClip,
+  zoomPadsDots = false,
   clipPathId,
   zIndex = DefaultZIndexes.scatter,
 }: DotsProps) {
@@ -140,7 +146,7 @@ export function Dots({
 
   const layerProps: { clipPath?: string } = {};
   if (needClip && clipPathId != null) {
-    layerProps.clipPath = `url(#clipPath-${clipDot ? '' : 'dots-'}${clipPathId})`;
+    layerProps.clipPath = `url(#clipPath-${clipDot && !zoomPadsDots ? '' : 'dots-'}${clipPathId})`;
   }
 
   return (

@@ -151,6 +151,8 @@ interface InternalAreaProps extends ZIndexable {
   legendType: LegendType;
   name?: string | number;
   needClip: boolean;
+  /** A dimension is clipped only because it is zoomed: the dots then have a clip path of their own. */
+  zoomPadsDots: boolean;
   onAnimationEnd?: () => void;
   onAnimationStart?: () => void;
 
@@ -624,7 +626,7 @@ function AreaDotsWrapper({
   points: ReadonlyArray<AreaPointItem>;
   props: WithoutId<InternalProps>;
 }) {
-  const { needClip, dot, dataKey, dotFill, unthemedColors, ...propsWithoutDotFill } = props;
+  const { needClip, zoomPadsDots, dot, dataKey, dotFill, unthemedColors, ...propsWithoutDotFill } = props;
   const areaProps: DotsDotProps = svgPropertiesNoEvents(propsWithoutDotFill);
 
   return (
@@ -637,6 +639,7 @@ function AreaDotsWrapper({
       baseProps={{ ...areaProps, fill: dotFill ?? areaProps.fill }}
       unthemedColors={unthemedColors}
       needClip={needClip}
+      zoomPadsDots={zoomPadsDots}
       clipPathId={clipPathId}
     />
   );
@@ -952,7 +955,9 @@ class AreaWithState extends PureComponent<InternalProps> {
     const { r, strokeWidth } = getRadiusAndStrokeWidthFromDot(dot);
     const clipDot = isClipDot(dot);
     const dotSize = r * 2 + strokeWidth;
-    const activePointsClipPath = needClip ? `url(#clipPath-${clipDot ? '' : 'dots-'}${clipPathId})` : undefined;
+    const activePointsClipPath = needClip
+      ? `url(#clipPath-${clipDot && !this.props.zoomPadsDots ? '' : 'dots-'}${clipPathId})`
+      : undefined;
     const { fillObject, fill } = this.props;
 
     return (
@@ -965,7 +970,12 @@ class AreaWithState extends PureComponent<InternalProps> {
           )}
           {needClip && (
             <defs>
-              <GraphicalItemClipPath clipPathId={clipPathId} xAxisId={xAxisId} yAxisId={yAxisId} />
+              <GraphicalItemClipPath
+                clipPathId={clipPathId}
+                xAxisId={xAxisId}
+                yAxisId={yAxisId}
+                dotSize={clipDot ? dotSize : undefined}
+              />
               {!clipDot && (
                 <clipPath id={`clipPath-dots-${clipPathId}`}>
                   <rect
@@ -1027,7 +1037,7 @@ function AreaImpl<DataPointType, ValueAxisType>(
     ...everythingElse
   } = props;
   const layout = useChartLayout();
-  const { needClip } = useNeedsClip(xAxisId, yAxisId);
+  const { needClip, isXClippedByZoomOnly, isYClippedByZoomOnly } = useNeedsClip(xAxisId, yAxisId);
   const isPanorama = useIsPanorama();
 
   const { points, isRange, baseLine } = useAppSelector(state => selectArea(state, props.id, isPanorama)) ?? {};
@@ -1063,6 +1073,7 @@ function AreaImpl<DataPointType, ValueAxisType>(
       isRange={isRange}
       legendType={legendType}
       needClip={needClip}
+      zoomPadsDots={isXClippedByZoomOnly || isYClippedByZoomOnly}
       points={points}
       stroke={stroke}
       width={width}
