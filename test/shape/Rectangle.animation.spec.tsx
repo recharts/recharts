@@ -457,6 +457,64 @@ describe('Rectangle animation', () => {
     },
   );
 
+  describe('when the geometry changes by less than the rendered precision during a geometry animation', () => {
+    function SubPrecisionWidthTestCase({ children }: { children: React.ReactNode }) {
+      const [width, setWidth] = React.useState(80);
+      return (
+        <>
+          <button type="button" onClick={() => setWidth(w => (w === 100 ? 80 : 100))}>
+            Change width
+          </button>
+          <button type="button" onClick={() => setWidth(w => (w === 100 ? 100.000001 : 80.000001))}>
+            Jitter width
+          </button>
+          <Surface width={400} height={400}>
+            <Rectangle
+              x={50}
+              y={50}
+              width={width}
+              height={100}
+              radius={4}
+              fill="#ff7300"
+              isAnimationActive={false}
+              isUpdateAnimationActive
+            />
+            {children}
+          </Surface>
+        </>
+      );
+    }
+
+    const renderSubPrecisionWidthTestCase = createSelectorTestCase(({ children }) => (
+      <SubPrecisionWidthTestCase>{children}</SubPrecisionWidthTestCase>
+    ));
+
+    it('should not remount the animation', async () => {
+      const { container, animationManager } = renderSubPrecisionWidthTestCase();
+      await prime(container);
+      expect(animationManager.isAnimating()).toBe(true);
+      await animationManager.setAnimationProgress(0.5);
+      expect(getRectPath(container)).not.toBe(expectedPathBeforeWidthChange);
+      const pathHalfway = getFirstRect(container);
+      pathHalfway.setAttribute('data-halfway', 'true');
+
+      const jitterButton = container.querySelectorAll('button')[1];
+      assertNotNull(jitterButton);
+      act(() => jitterButton.click());
+
+      /*
+       * The new width differs in the seventh decimal only, so it rounds to the same four decimals and
+       * must not produce a new animation id - that would remount JavascriptAnimate and restart the
+       * timeline. Keeping the same path element proves the animation was not remounted.
+       */
+      expect(container.querySelector('[data-halfway]')).not.toBeNull();
+      expect(animationManager.isAnimating()).toBe(true);
+
+      await animationManager.completeAnimation();
+      expect(getRectPath(container)).toBe(expectedPathAfterWidthChange);
+    });
+  });
+
   describe('when update animations are disabled during a geometry animation', () => {
     function ToggleUpdateAnimationTestCase({ children }: { children: React.ReactNode }) {
       const [width, setWidth] = React.useState(80);

@@ -227,7 +227,7 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
   const roundedY = round(y);
   const roundedWidth = round(width);
   const roundedHeight = round(height);
-  const roundedRadius = Array.isArray(radius) ? radius.map(round) : round(radius);
+  const roundedRadius = Array.isArray(radius) ? radius.map(r => round(r ?? 0)) : round(radius);
 
   /*
    * These refs track the last rendered frame. The props are rounded to the same four decimals that
@@ -242,10 +242,11 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
 
   /*
    * The animation id decides when the timeline restarts, so derive it from the rounded values too:
-   * a change smaller than the rendered precision must not restart an animation.
+   * a change smaller than the rendered precision must not restart an animation. Serializing the
+   * values, including the radius tuple, makes the id compare by value.
    */
   const animationId = useAnimationId(
-    JSON.stringify([roundedX, roundedY, roundedWidth, roundedHeight, roundedRadius]),
+    `${roundedX},${roundedY},${roundedWidth},${roundedHeight},${roundedRadius}`,
     'rectangle-',
   );
 
