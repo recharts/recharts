@@ -149,6 +149,8 @@ interface InternalLineProps extends ZIndexable {
 
   name?: string | number;
   needClip?: boolean;
+  /** A dimension is clipped only because it is zoomed: the dots then have a clip path of their own. */
+  zoomPadsDots?: boolean;
 
   onAnimationEnd?: () => void;
   onAnimationStart?: () => void;
@@ -625,7 +627,7 @@ function LineDotsWrapper({
   clipPathId: string;
   props: InternalProps;
 }) {
-  const { dot, dataKey, dotFill, needClip } = props;
+  const { dot, dataKey, dotFill, needClip, zoomPadsDots } = props;
   const { unthemedColors } = props;
 
   /*
@@ -646,6 +648,7 @@ function LineDotsWrapper({
       baseProps={{ ...lineProps, fill: dotFill ?? lineProps.fill }}
       unthemedColors={unthemedColors}
       needClip={needClip}
+      zoomPadsDots={zoomPadsDots}
       clipPathId={clipPathId}
     />
   );
@@ -917,14 +920,21 @@ class LineWithState extends Component<InternalProps> {
     const { r, strokeWidth } = getRadiusAndStrokeWidthFromDot(dot);
     const clipDot = isClipDot(dot);
     const dotSize = r * 2 + strokeWidth;
-    const activePointsClipPath = needClip ? `url(#clipPath-${clipDot ? '' : 'dots-'}${clipPathId})` : undefined;
+    const activePointsClipPath = needClip
+      ? `url(#clipPath-${clipDot && !this.props.zoomPadsDots ? '' : 'dots-'}${clipPathId})`
+      : undefined;
 
     return (
       <ZIndexLayer zIndex={zIndex}>
         <Layer className={layerClass}>
           {needClip && (
             <defs>
-              <GraphicalItemClipPath clipPathId={clipPathId} xAxisId={xAxisId} yAxisId={yAxisId} />
+              <GraphicalItemClipPath
+                clipPathId={clipPathId}
+                xAxisId={xAxisId}
+                yAxisId={yAxisId}
+                dotSize={clipDot ? dotSize : undefined}
+              />
               {!clipDot && (
                 <clipPath id={`clipPath-dots-${clipPathId}`}>
                   <rect
@@ -984,7 +994,7 @@ function LineImpl(
     ...everythingElse
   } = resolveDefaultProps(props, defaultLineProps);
 
-  const { needClip } = useNeedsClip(xAxisId, yAxisId);
+  const { needClip, isXClippedByZoomOnly, isYClippedByZoomOnly } = useNeedsClip(xAxisId, yAxisId);
   const plotArea = usePlotArea();
   const layout = useChartLayout();
   const isPanorama = useIsPanorama();
@@ -1021,6 +1031,7 @@ function LineImpl(
       left={left}
       top={top}
       needClip={needClip}
+      zoomPadsDots={isXClippedByZoomOnly || isYClippedByZoomOnly}
     />
   );
 }
