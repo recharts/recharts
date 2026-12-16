@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 994476,
-    "totalSizeLabel": "971.17 KB",
+    "totalSize": 993454,
+    "totalSizeLabel": "970.17 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-16T15:28:16.252Z",
+    "generatedAt": "2026-12-16T18:04:57.201Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1918348,
+        "bytes": 1916365,
         "humanReadableSize": "1.83 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 997433,
-        "humanReadableSize": "974.06 KB",
+        "bytes": 996411,
+        "humanReadableSize": "973.06 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 317619,
-        "humanReadableSize": "310.17 KB",
-        "reductionFromBaselinePercent": 68.16
+        "bytes": 317184,
+        "humanReadableSize": "309.75 KB",
+        "reductionFromBaselinePercent": 68.17
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104530,
-        "humanReadableSize": "102.08 KB",
-        "reductionFromBaselinePercent": 89.52
+        "bytes": 104369,
+        "humanReadableSize": "101.92 KB",
+        "reductionFromBaselinePercent": 89.53
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 994476,
+      "value": 993454,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 646829,
+          "value": 645807,
           "children": [
             {
               "name": "state",
@@ -462,7 +462,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 125739,
+              "value": 125740,
               "children": [
                 {
                   "name": "scale",
@@ -752,19 +752,19 @@
                 {
                   "name": "ReactUtils.ts",
                   "fullPath": "src/util/ReactUtils.ts",
-                  "value": 141
+                  "value": 142
                 }
               ]
             },
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 100188,
+              "value": 99206,
               "children": [
                 {
                   "name": "Line.tsx",
                   "fullPath": "src/cartesian/Line.tsx",
-                  "value": 20819
+                  "value": 20254
                 },
                 {
                   "name": "CartesianGrid.tsx",
@@ -809,7 +809,7 @@
                 {
                   "name": "GraphicalItemClipPath.tsx",
                   "fullPath": "src/cartesian/GraphicalItemClipPath.tsx",
-                  "value": 4118
+                  "value": 3701
                 },
                 {
                   "name": "useAnimatedLineLength.ts",
@@ -836,7 +836,7 @@
             {
               "name": "component",
               "fullPath": "src/component",
-              "value": 67512,
+              "value": 67471,
               "children": [
                 {
                   "name": "Text.tsx",
@@ -871,7 +871,7 @@
                 {
                   "name": "Dots.tsx",
                   "fullPath": "src/component/Dots.tsx",
-                  "value": 2513
+                  "value": 2472
                 },
                 {
                   "name": "ResponsiveContainer.tsx",
@@ -2559,45 +2559,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 994476,
-    "totalSizeLabel": "971.17 KB",
+    "totalSize": 993454,
+    "totalSizeLabel": "970.17 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-16T15:28:18.169Z",
+    "generatedAt": "2026-12-16T18:04:54.814Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1918348,
+        "bytes": 1916365,
         "humanReadableSize": "1.83 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 997433,
-        "humanReadableSize": "974.06 KB",
+        "bytes": 996411,
+        "humanReadableSize": "973.06 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 317619,
-        "humanReadableSize": "310.17 KB",
-        "reductionFromBaselinePercent": 68.16
+        "bytes": 317184,
+        "humanReadableSize": "309.75 KB",
+        "reductionFromBaselinePercent": 68.17
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104530,
-        "humanReadableSize": "102.08 KB",
-        "reductionFromBaselinePercent": 89.52
+        "bytes": 104369,
+        "humanReadableSize": "101.92 KB",
+        "reductionFromBaselinePercent": 89.53
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 994476,
+      "value": 993454,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 646829,
+          "value": 645807,
           "children": [
             {
               "name": "state",
@@ -3020,7 +3020,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 125739,
+              "value": 125740,
               "children": [
                 {
                   "name": "scale",
@@ -3310,19 +3310,19 @@
                 {
                   "name": "ReactUtils.ts",
                   "fullPath": "src/util/ReactUtils.ts",
-                  "value": 141
+                  "value": 142
                 }
               ]
             },
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 100188,
+              "value": 99206,
               "children": [
                 {
                   "name": "Line.tsx",
                   "fullPath": "src/cartesian/Line.tsx",
-                  "value": 20819
+                  "value": 20254
                 },
                 {
                   "name": "CartesianGrid.tsx",
@@ -3367,7 +3367,7 @@
                 {
                   "name": "GraphicalItemClipPath.tsx",
                   "fullPath": "src/cartesian/GraphicalItemClipPath.tsx",
-                  "value": 4118
+                  "value": 3701
                 },
                 {
                   "name": "useAnimatedLineLength.ts",
@@ -3394,7 +3394,7 @@
             {
               "name": "component",
               "fullPath": "src/component",
-              "value": 67512,
+              "value": 67471,
               "children": [
                 {
                   "name": "Text.tsx",
@@ -3429,7 +3429,7 @@
                 {
                   "name": "Dots.tsx",
                   "fullPath": "src/component/Dots.tsx",
-                  "value": 2513
+                  "value": 2472
                 },
                 {
                   "name": "ResponsiveContainer.tsx",
