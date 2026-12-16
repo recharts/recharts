@@ -230,6 +230,70 @@ describe('useZoomGestureMatcher', () => {
     },
   );
 
+  it.each(['pointerdown', 'pointermove', 'pointerup'])('accepts a reused %s after the first gesture unmounts', type => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const { wrapper, matched, cleanup, rerender } = renderChart({ onSelect: first }, { onSelect: second });
+    const down = () => pointerEvent('pointerdown', { clientX: 100, clientY: 50, shiftKey: true });
+    const move = () => pointerEvent('pointermove', { clientX: 300, clientY: 200, shiftKey: true });
+    const up = () => pointerEvent('pointerup', { clientX: 300, clientY: 200, shiftKey: true, buttons: 0 });
+    const press = down();
+    const drag = move();
+    const release = up();
+    dispatchOn(wrapper, press);
+    dispatchOn(window, drag);
+    dispatchOn(window, release);
+    rerender(null);
+    dispatchOn(wrapper, type === 'pointerdown' ? press : down());
+    dispatchOn(window, type === 'pointermove' ? drag : move());
+    dispatchOn(window, type === 'pointerup' ? release : up());
+    cleanup();
+
+    expect(matched).toEqual(Array(6).fill(['pointer.select']));
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([false, true])('respects defaultPrevented on a reused keydown (cancelable: %s)', cancelable => {
+    const { wrapper, matched, cleanup, rerender } = renderChart({ zoomFactor: 2 }, { zoomFactor: 4 });
+    const key = new KeyboardEvent('keydown', { key: '+', bubbles: true, cancelable });
+    dispatchOn(wrapper, key);
+    const before = viewport.x;
+    rerender(null);
+    dispatchOn(wrapper, key);
+    cleanup();
+
+    expect(before.end - before.start).toBeCloseTo(1 / 2);
+    expect(key.defaultPrevented).toBe(cancelable);
+    expect(matched).toEqual([['keyboard.zoomIn'], cancelable ? [] : ['keyboard.zoomIn']]);
+    expect(viewport.x.end - viewport.x.start).toBeCloseTo(cancelable ? 1 / 2 : 1 / 8);
+  });
+
+  it('handles a reused pinch once per dispatch on a tracked child and its wrapper', () => {
+    const { wrapper, cleanup, rerender } = renderChart({ pinchThreshold: 0 }, { pinchThreshold: 0 });
+    const target = wrapper.querySelector('svg');
+    assertNotNull(target);
+    const pinch = [
+      touchEvent('touchstart', [
+        { clientX: 150, clientY: 100 },
+        { clientX: 250, clientY: 100 },
+      ]),
+      touchEvent('touchmove', [
+        { clientX: 100, clientY: 100 },
+        { clientX: 300, clientY: 100 },
+      ]),
+      touchEvent('touchend', []),
+    ];
+    pinch.forEach(event => dispatchOn(target, event));
+    const before = viewport.x;
+    rerender(null);
+    pinch.forEach(event => dispatchOn(target, event));
+    cleanup();
+
+    expect(before.end - before.start).toBeCloseTo(1 / 2);
+    expect(viewport.x.end - viewport.x.start).toBeCloseTo(1 / 4);
+  });
+
   it('follows listener order when an axis changes but keeps the order on a settings update', () => {
     const { wrapper, matched, cleanup, rerender } = renderChart(
       { maxZoom: 10 },
