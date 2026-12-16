@@ -91,8 +91,9 @@ function TouchGesture({
   className: string | undefined;
   style: CSSProperties | undefined;
 } & ZoomAxisIds) {
-  const selection = useZoomGesture(installTouchGesture, config, { xAxisId, yAxisId });
-  useZoomGestureRegistration('touch', settings);
+  const axisIds = { xAxisId, yAxisId };
+  const selection = useZoomGesture(installTouchGesture, config, axisIds);
+  useZoomGestureRegistration('touch', settings, axisIds);
   return <SelectionOverlay selection={selection} className={className} style={style} />;
 }
 

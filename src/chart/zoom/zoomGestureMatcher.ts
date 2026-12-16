@@ -34,6 +34,7 @@ type ZoomGestureMatcher = {
     event: Event,
     gestures: ZoomGestureSettings,
     geometry: ZoomGestureGeometry,
+    claimed?: boolean,
   ) => ReadonlyArray<ZoomGestureMatch>;
   /**
    * Forgets the gestures in progress of every gesture that is not installed, as uninstalling it
@@ -66,6 +67,7 @@ export function createZoomGestureMatcher(): ZoomGestureMatcher {
     event: Event,
     gestures: ZoomGestureSettings,
     geometry: ZoomGestureGeometry,
+    claimed = false,
   ): ReadonlyArray<ZoomGestureMatch> => {
     forgetUninstalled(gestures);
     const matches: ZoomGestureMatch[] = [];
@@ -74,7 +76,11 @@ export function createZoomGestureMatcher(): ZoomGestureMatcher {
     }
     if (gestures.pointer != null) {
       const config = pointerGestureConfig(gestures.pointer, pointerState);
-      matches.push(...pointer.step(event, config, geometry).matches);
+      const step = pointer.step(event, config, geometry);
+      if (claimed && step.matches.length > 0) {
+        pointer.rejectDrag();
+      }
+      matches.push(...step.matches);
       if (isMouseEvent(event)) {
         const clickConfig = doubleClickGestureConfig(gestures.pointer, pointerState);
         matches.push(...doubleClickGestureStep(event, clickConfig, geometry).matches);
@@ -144,14 +150,14 @@ export function useZoomGestureMatcher({ xAxisId = 0, yAxisId = 0 }: { xAxisId?: 
         return [];
       }
       let first: ReadonlyArray<ZoomGestureMatch> = [];
-      // Advance every installed gesture, including drags that did not win this event.
+      // Even a rejected drag must track the press so the following click is ignored.
       for (const { id, gestures } of registrations) {
         let matcher = matchers.get(id);
         if (matcher == null) {
           matcher = createZoomGestureMatcher();
           matchers.set(id, matcher);
         }
-        const matches = matcher.match(event, gestures, api);
+        const matches = matcher.match(event, gestures, api, first.length > 0);
         if (first.length === 0) {
           first = matches;
         }

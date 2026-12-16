@@ -67,8 +67,9 @@ export const zoomWheelDefaultProps = {
 } as const satisfies Partial<ZoomWheelProps>;
 
 function WheelGesture({ settings, xAxisId, yAxisId }: { settings: ZoomWheelGestureSettings } & ZoomAxisIds): null {
-  useZoomGesture(installWheelGesture, settings, { xAxisId, yAxisId });
-  useZoomGestureRegistration('wheel', settings);
+  const axisIds = { xAxisId, yAxisId };
+  useZoomGesture(installWheelGesture, settings, axisIds);
+  useZoomGestureRegistration('wheel', settings, axisIds);
   return null;
 }
 

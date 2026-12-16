@@ -618,7 +618,7 @@ export const useZoom = (options?: UseZoomOptions): UseZoomResult => {
  * every gesture of a chart without `ZoomAndPan`, or one that cannot be zoomed.
  *
  * With more than one `ZoomAndPan`, this merges the gestures of all of them. When two instances
- * install the same gesture, which of their settings this returns is not defined.
+ * install the same gesture, this returns the settings of the listener installed first.
  *
  * Use it to document the active gestures next to a chart, or in developer tools.
  *

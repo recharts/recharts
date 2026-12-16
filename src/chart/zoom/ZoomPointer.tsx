@@ -100,7 +100,7 @@ function PointerGesture({
 } & ZoomAxisIds) {
   const axisIds = { xAxisId, yAxisId };
   const selection = useZoomGesture(installPointerGesture, config, axisIds);
-  useZoomGestureRegistration('pointer', settings);
+  useZoomGestureRegistration('pointer', settings, axisIds);
   useZoomGesture(installDoubleClickGesture, doubleClickConfig, axisIds);
   return <SelectionOverlay selection={selection} className={className} style={style} />;
 }

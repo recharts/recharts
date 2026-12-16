@@ -306,6 +306,6 @@ export function useKeyboardGesture(config: KeyboardGestureConfig, axisIds: ZoomA
     }),
     [config],
   );
-  useZoomGestureRegistration('keyboard', settings);
+  useZoomGestureRegistration('keyboard', settings, axisIds);
   return selection;
 }
