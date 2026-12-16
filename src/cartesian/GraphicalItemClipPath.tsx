@@ -11,6 +11,7 @@ import {
 } from '../state/selectors/axisSelectors';
 import { usePlotArea } from '../hooks';
 import { isFullViewport } from '../util/zoom/viewport';
+import { useIsPanorama } from '../context/PanoramaContext';
 import { CartesianViewBoxRequired } from '../util/types';
 
 type GraphicalItemClipPathProps = {
@@ -26,9 +27,11 @@ export function useNeedsClip(xAxisId: AxisId, yAxisId: AxisId) {
   /*
    * When a dimension is zoomed, the data is drawn into a stretched range that extends past the
    * plotting area, so it must always be clipped - regardless of the axis `allowDataOverflow` prop.
+   * The Brush panorama shares the store with its chart but is never zoomed: it shows all the data.
    */
-  const zoomedX = useAppSelector(state => !isFullViewport(state.zoom.viewport.x)) ?? false;
-  const zoomedY = useAppSelector(state => !isFullViewport(state.zoom.viewport.y)) ?? false;
+  const isPanorama = useIsPanorama();
+  const zoomedX = useAppSelector(state => !isPanorama && !isFullViewport(state.zoom.viewport.x)) ?? false;
+  const zoomedY = useAppSelector(state => !isPanorama && !isFullViewport(state.zoom.viewport.y)) ?? false;
 
   const needClipX: boolean = (xAxis?.allowDataOverflow ?? implicitXAxis.allowDataOverflow) || zoomedX;
   const needClipY: boolean = (yAxis?.allowDataOverflow ?? implicitYAxis.allowDataOverflow) || zoomedY;
