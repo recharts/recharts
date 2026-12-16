@@ -325,7 +325,6 @@ export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (ap
     }
   };
 
-  // All capture listeners run before any wheel gesture claims the event during bubbling.
   api.element.addEventListener('wheel', owner.resetClaim, { capture: true, passive: true });
   api.element.addEventListener('wheel', onWheel, { passive: false });
   return () => {

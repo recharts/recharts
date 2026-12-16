@@ -453,10 +453,10 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     } else if (machine.isPressed() && tracking == null) {
       tracking = new AbortController();
       const { signal } = tracking;
-      window.addEventListener('pointermove', onEvent, { signal });
-      window.addEventListener('pointerup', onEvent, { signal });
-      window.addEventListener('pointercancel', onEvent, { signal });
-      window.addEventListener('blur', onEvent, { signal });
+      for (const type of ['pointermove', 'pointerup', 'pointercancel', 'blur']) {
+        window.addEventListener(type, owner.resetClaim, { capture: true, signal });
+        window.addEventListener(type, onEvent, { signal });
+      }
     }
     if (drag != null && dragTracking == null) {
       dragTracking = { drag, controller: new AbortController() };
@@ -468,8 +468,10 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     }
   };
 
+  api.element.addEventListener('pointerdown', owner.resetClaim, true);
   api.element.addEventListener('pointerdown', onEvent);
   return () => {
+    api.element.removeEventListener('pointerdown', owner.resetClaim, true);
     api.element.removeEventListener('pointerdown', onEvent);
     // Only clears a selection in progress; the event is not read.
     applyZoomGestureEffects(api, new Event('pointercancel'), machine.end(getConfig()), { owner });

@@ -117,6 +117,7 @@ export function chooseZoomBinding<Action extends string, Binding>(
 export type ZoomGestureOwner = {
   claim: (event: Event) => void;
   isClaimedByAnother: (event: Event) => boolean;
+  /** Run in capture before the gesture listeners compete during bubbling, including on redispatch. */
   resetClaim: (event: Event) => void;
   /** Its own bindings disagree for this input. */
   warnConflict: (input: string) => void;

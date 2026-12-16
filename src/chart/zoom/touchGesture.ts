@@ -716,6 +716,11 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
   // A touch event reaches both a tracked target and, by bubbling, the chart element. Handle it once.
   const handledEvents = new WeakSet<Event>();
 
+  const onCapture = (event: Event): void => {
+    owner.resetClaim(event);
+    handledEvents.delete(event);
+  };
+
   const untrackTargets = (): void => {
     targetListeners?.abort();
     targetListeners = null;
@@ -735,6 +740,13 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     applyZoomGestureEffects(api, event, step, { owner, onSelect: config.onSelect });
   };
 
+  const listenForUpdates = (target: EventTarget, signal: AbortSignal): void => {
+    for (const type of ['touchmove', 'touchend', 'touchcancel']) {
+      target.addEventListener(type, onCapture, { capture: true, passive: true, signal });
+      target.addEventListener(type, onEvent, { passive: false, signal });
+    }
+  };
+
   /*
    * Touch events keep going to the element a touch started on, even after it leaves the document.
    * Zooming re-renders axis ticks, so a touch that starts on a tick label can lose its target mid
@@ -749,10 +761,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
       targetListeners = new AbortController();
     }
     trackedTargets.add(target);
-    const { signal } = targetListeners;
-    target.addEventListener('touchmove', onEvent, { passive: false, signal });
-    target.addEventListener('touchend', onEvent, { signal });
-    target.addEventListener('touchcancel', onEvent, { signal });
+    listenForUpdates(target, targetListeners.signal);
   };
 
   const onTouchStart = (event: TouchEvent): void => {
@@ -760,15 +769,13 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     onEvent(event);
   };
 
-  api.element.addEventListener('touchstart', onTouchStart, { passive: false });
-  api.element.addEventListener('touchmove', onEvent, { passive: false });
-  api.element.addEventListener('touchend', onEvent);
-  api.element.addEventListener('touchcancel', onEvent);
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  api.element.addEventListener('touchstart', onCapture, { capture: true, passive: true, signal });
+  api.element.addEventListener('touchstart', onTouchStart, { passive: false, signal });
+  listenForUpdates(api.element, signal);
   return () => {
-    api.element.removeEventListener('touchstart', onTouchStart);
-    api.element.removeEventListener('touchmove', onEvent);
-    api.element.removeEventListener('touchend', onEvent);
-    api.element.removeEventListener('touchcancel', onEvent);
+    listeners.abort();
     untrackTargets();
     applyZoomGestureEffects(api, new Event('touchcancel'), machine.end(), { owner });
   };

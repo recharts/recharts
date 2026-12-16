@@ -273,8 +273,12 @@ export const installKeyboardGesture: ZoomGestureInstaller<KeyboardGestureConfig>
     applyZoomGestureEffects(api, event, keyboardGestureStep(event, config, api), { owner });
   };
 
+  api.element.addEventListener('keydown', owner.resetClaim, true);
   api.element.addEventListener('keydown', onKeyDown);
-  return () => api.element.removeEventListener('keydown', onKeyDown);
+  return () => {
+    api.element.removeEventListener('keydown', owner.resetClaim, true);
+    api.element.removeEventListener('keydown', onKeyDown);
+  };
 };
 
 /**
