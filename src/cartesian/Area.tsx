@@ -949,7 +949,10 @@ class AreaWithState extends PureComponent<InternalProps> {
     const layerClass = clsx('recharts-area', className);
     const clipPathId = id;
     const clipDot = isClipDot(dot);
-    const dotSize = needClip && !clipDot ? getMaxDotSize(dot, this.props.strokeWidth, points) : undefined;
+    const dotSize =
+      needClip && !clipDot
+        ? getMaxDotSize({ dot, activeDot: this.props.activeDot, seriesStrokeWidth: this.props.strokeWidth, points })
+        : undefined;
     const activePointsClipPath = needClip ? `url(#clipPath-${clipDot ? '' : 'dots-'}${clipPathId})` : undefined;
     const { fillObject, fill } = this.props;
 

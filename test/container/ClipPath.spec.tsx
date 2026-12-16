@@ -138,10 +138,10 @@ describe('clip paths', () => {
       const allClipPaths = selectAllClipPaths(line);
       expect(allClipPaths).toHaveLength(2);
       expectClipPathDimensions(allClipPaths[1], {
-        height: '452',
+        height: '455',
         width: '638',
         x: '-0.5',
-        y: '7.5',
+        y: '6',
       });
     });
 
@@ -196,6 +196,58 @@ describe('clip paths', () => {
         width: '638',
         x: '-0.5',
         y: '3',
+      });
+    });
+
+    it('should size the dots clipPath with the active dot, which shares it', () => {
+      const { container } = render(
+        <LineChart width={500} height={500} margin={{ top: 11, right: 22, bottom: 44, left: 99 }} data={pageData}>
+          <Line dataKey="uv" strokeWidth={0} dot={{ clipDot: false }} activeDot={{ r: 3, strokeWidth: 2 }} />
+          <YAxis allowDataOverflow />
+        </LineChart>,
+      );
+      const allClipPaths = selectAllClipPaths(container.querySelector('.recharts-line'));
+      // the dots are 6 px across, the active dot 8 px
+      expectClipPathDimensions(allClipPaths[1], {
+        height: '453',
+        width: '638',
+        x: '-0.5',
+        y: '7',
+      });
+    });
+
+    it('should size the dots clipPath without the active dot when activeDot is false', () => {
+      const { container } = render(
+        <LineChart width={500} height={500} margin={{ top: 11, right: 22, bottom: 44, left: 99 }} data={pageData}>
+          <Line dataKey="uv" strokeWidth={0} dot={{ clipDot: false }} activeDot={false} />
+          <YAxis allowDataOverflow />
+        </LineChart>,
+      );
+      const allClipPaths = selectAllClipPaths(container.querySelector('.recharts-line'));
+      // r=3 and strokeWidth=0: the dots are 6 px across
+      expectClipPathDimensions(allClipPaths[1], {
+        height: '451',
+        width: '638',
+        x: '-0.5',
+        y: '8',
+      });
+    });
+
+    it('should ignore a size that a data entry sets when it is not finite', () => {
+      const data = pageData.map((entry, i) => (i === 2 ? { ...entry, r: '1e309', strokeWidth: Infinity } : entry));
+      const { container } = render(
+        <LineChart width={500} height={500} margin={{ top: 11, right: 22, bottom: 44, left: 99 }} data={data}>
+          <Line dataKey="uv" dot={{ clipDot: false }} activeDot={false} />
+          <YAxis allowDataOverflow />
+        </LineChart>,
+      );
+      const allClipPaths = selectAllClipPaths(container.querySelector('.recharts-line'));
+      // r=3 and strokeWidth=1: the dots are 7 px across
+      expectClipPathDimensions(allClipPaths[1], {
+        height: '452',
+        width: '638',
+        x: '-0.5',
+        y: '7.5',
       });
     });
 
@@ -453,10 +505,10 @@ describe('clip paths', () => {
       const allClipPaths = selectAllClipPaths(area);
       expect(allClipPaths).toHaveLength(3);
       expectClipPathDimensions(allClipPaths[1], {
-        height: '452',
+        height: '455',
         width: '638',
         x: '-0.5',
-        y: '7.5',
+        y: '6',
       });
     });
 
