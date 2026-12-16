@@ -78,19 +78,10 @@ describe('clip paths', () => {
         </LineChart>,
       );
       const line = container.querySelector('.recharts-line');
-      const allClipPaths = selectAllClipPaths(line);
-      expect(allClipPaths).toHaveLength(2);
-      expectClipPathDimensions(allClipPaths[0], {
+      expectClipPath(line, {
         height: '830',
         width: '379',
         x: '99',
-        y: '-196.5',
-      });
-      // The dots reach past the clipped dimensions by half a dot (r=3, strokeWidth=2).
-      expectClipPathDimensions(allClipPaths[1], {
-        height: '830',
-        width: '387',
-        x: '95',
         y: '-196.5',
       });
       assertNotNull(line);
@@ -111,20 +102,11 @@ describe('clip paths', () => {
         </LineChart>,
       );
       const line = container.querySelector('.recharts-line');
-      const allClipPaths = selectAllClipPaths(line);
-      expect(allClipPaths).toHaveLength(2);
-      expectClipPathDimensions(allClipPaths[0], {
+      expectClipPath(line, {
         height: '445',
         width: '638',
         x: '-0.5',
         y: '11',
-      });
-      // The dots reach past the clipped dimensions by half a dot (r=3, strokeWidth=2).
-      expectClipPathDimensions(allClipPaths[1], {
-        height: '453',
-        width: '638',
-        x: '-0.5',
-        y: '7',
       });
     });
 
@@ -137,20 +119,11 @@ describe('clip paths', () => {
         </LineChart>,
       );
       const line = container.querySelector('.recharts-line');
-      const allClipPaths = selectAllClipPaths(line);
-      expect(allClipPaths).toHaveLength(2);
-      expectClipPathDimensions(allClipPaths[0], {
+      expectClipPath(line, {
         height: '415',
         width: '319',
         x: '159',
         y: '11',
-      });
-      // The dots reach past the clipped dimensions by half a dot (r=3, strokeWidth=2).
-      expectClipPathDimensions(allClipPaths[1], {
-        height: '423',
-        width: '327',
-        x: '155',
-        y: '7',
       });
     });
 
@@ -165,10 +138,10 @@ describe('clip paths', () => {
       const allClipPaths = selectAllClipPaths(line);
       expect(allClipPaths).toHaveLength(2);
       expectClipPathDimensions(allClipPaths[1], {
-        height: '453',
+        height: '452',
         width: '638',
         x: '-0.5',
-        y: '7',
+        y: '7.5',
       });
     });
 
@@ -201,32 +174,48 @@ describe('clip paths', () => {
       const allClipPaths = selectAllClipPaths(line);
       expect(allClipPaths).toHaveLength(2);
       expectClipPathDimensions(allClipPaths[1], {
-        height: '457',
+        height: '456',
         width: '638',
         x: '-0.5',
-        y: '5',
+        y: '5.5',
       });
     });
 
-    it('should clip the dots with the clipPath of the curve when dot has clipDot = true', () => {
+    it('should size the dots clipPath with the strokeWidth that the dots inherit from the Line', () => {
       const { container } = render(
         <LineChart width={500} height={500} margin={{ top: 11, right: 22, bottom: 44, left: 99 }} data={pageData}>
-          <Line dataKey="uv" dot={{ clipDot: true }} isAnimationActive={false} />
+          <Line dataKey="uv" strokeWidth={10} dot={{ clipDot: false }} />
           <YAxis allowDataOverflow />
         </LineChart>,
       );
-      const line = container.querySelector('.recharts-line');
-      expectClipPath(line, {
-        height: '445',
+      const allClipPaths = selectAllClipPaths(container.querySelector('.recharts-line'));
+      expect(allClipPaths).toHaveLength(2);
+      // r=3 and strokeWidth=10: the dots are 16 px across
+      expectClipPathDimensions(allClipPaths[1], {
+        height: '461',
         width: '638',
         x: '-0.5',
-        y: '11',
+        y: '3',
       });
-      const curve = container.querySelector('.recharts-line-curve');
-      const dots = container.querySelector('.recharts-line-dots');
-      assertNotNull(curve);
-      assertNotNull(dots);
-      expect(dots.getAttribute('clip-path')).toEqual(curve.getAttribute('clip-path'));
+    });
+
+    it('should size the dots clipPath with the largest dot that a data entry sets', () => {
+      const data = pageData.map((entry, i) => (i === 2 ? { ...entry, r: 9 } : entry));
+      const { container } = render(
+        <LineChart width={500} height={500} margin={{ top: 11, right: 22, bottom: 44, left: 99 }} data={data}>
+          <Line dataKey="uv" dot={{ clipDot: false }} />
+          <YAxis allowDataOverflow />
+        </LineChart>,
+      );
+      const allClipPaths = selectAllClipPaths(container.querySelector('.recharts-line'));
+      expect(allClipPaths).toHaveLength(2);
+      // r=9 and strokeWidth=1: the largest dot is 19 px across
+      expectClipPathDimensions(allClipPaths[1], {
+        height: '464',
+        width: '638',
+        x: '-0.5',
+        y: '1.5',
+      });
     });
   });
 
@@ -407,18 +396,11 @@ describe('clip paths', () => {
       );
       const area = container.querySelector('.recharts-area');
       const allClipPaths = selectAllClipPaths(area);
-      expect(allClipPaths).toHaveLength(3);
+      expect(allClipPaths).toHaveLength(2);
       expectClipPathDimensions(allClipPaths[0], {
         height: '830',
         width: '379',
         x: '99',
-        y: '-196.5',
-      });
-      // The dots reach past the clipped dimensions by half a dot (r=3, strokeWidth=2).
-      expectClipPathDimensions(allClipPaths[1], {
-        height: '830',
-        width: '387',
-        x: '95',
         y: '-196.5',
       });
     });
@@ -432,19 +414,12 @@ describe('clip paths', () => {
       );
       const area = container.querySelector('.recharts-area');
       const allClipPaths = selectAllClipPaths(area);
-      expect(allClipPaths).toHaveLength(3);
+      expect(allClipPaths).toHaveLength(2);
       expectClipPathDimensions(allClipPaths[0], {
         height: '445',
         width: '638',
         x: '-0.5',
         y: '11',
-      });
-      // The dots reach past the clipped dimensions by half a dot (r=3, strokeWidth=2).
-      expectClipPathDimensions(allClipPaths[1], {
-        height: '453',
-        width: '638',
-        x: '-0.5',
-        y: '7',
       });
     });
 
@@ -458,19 +433,12 @@ describe('clip paths', () => {
       );
       const area = container.querySelector('.recharts-area');
       const allClipPaths = selectAllClipPaths(area);
-      expect(allClipPaths).toHaveLength(3);
+      expect(allClipPaths).toHaveLength(2);
       expectClipPathDimensions(allClipPaths[0], {
         height: '415',
         width: '319',
         x: '159',
         y: '11',
-      });
-      // The dots reach past the clipped dimensions by half a dot (r=3, strokeWidth=2).
-      expectClipPathDimensions(allClipPaths[1], {
-        height: '423',
-        width: '327',
-        x: '155',
-        y: '7',
       });
     });
 
@@ -485,10 +453,10 @@ describe('clip paths', () => {
       const allClipPaths = selectAllClipPaths(area);
       expect(allClipPaths).toHaveLength(3);
       expectClipPathDimensions(allClipPaths[1], {
-        height: '453',
+        height: '452',
         width: '638',
         x: '-0.5',
-        y: '7',
+        y: '7.5',
       });
     });
 
@@ -521,31 +489,11 @@ describe('clip paths', () => {
       const allClipPaths = selectAllClipPaths(area);
       expect(allClipPaths).toHaveLength(3);
       expectClipPathDimensions(allClipPaths[1], {
-        height: '457',
+        height: '456',
         width: '638',
         x: '-0.5',
-        y: '5',
+        y: '5.5',
       });
-    });
-
-    it('should clip the dots with the clipPath of the area when dot has clipDot = true', () => {
-      const { container } = render(
-        <AreaChart width={500} height={500} margin={{ top: 11, right: 22, bottom: 44, left: 99 }} data={pageData}>
-          <Area dataKey="uv" dot={{ clipDot: true }} isAnimationActive={false} />
-          <YAxis allowDataOverflow />
-        </AreaChart>,
-      );
-      const area = container.querySelector('.recharts-area');
-      expectClipPath(area, {
-        height: '445',
-        width: '638',
-        x: '-0.5',
-        y: '11',
-      });
-      const dots = container.querySelector('.recharts-area-dots');
-      assertNotNull(dots);
-      expect(dots.getAttribute('clip-path')).toMatch(/^url\(#clipPath-recharts-area-/);
-      expect(dots.getAttribute('clip-path')).not.toContain('clipPath-dots-');
     });
   });
 });

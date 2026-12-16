@@ -61,7 +61,7 @@ import { RegisterGraphicalItemId } from '../context/RegisterGraphicalItemId';
 import { AreaSettings } from '../state/types/AreaSettings';
 import { SetCartesianGraphicalItem } from '../state/SetGraphicalItem';
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
-import { getRadiusAndStrokeWidthFromDot } from '../util/getRadiusAndStrokeWidthFromDot';
+import { getMaxDotSize } from '../util/getMaxDotSize';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
 import { Shape } from '../util/ActiveShapeUtils';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
@@ -948,9 +948,8 @@ class AreaWithState extends PureComponent<InternalProps> {
 
     const layerClass = clsx('recharts-area', className);
     const clipPathId = id;
-    const { r, strokeWidth } = getRadiusAndStrokeWidthFromDot(dot);
     const clipDot = isClipDot(dot);
-    const dotSize = r * 2 + strokeWidth;
+    const dotSize = needClip && !clipDot ? getMaxDotSize(dot, this.props.strokeWidth, points) : undefined;
     const activePointsClipPath = needClip ? `url(#clipPath-${clipDot ? '' : 'dots-'}${clipPathId})` : undefined;
     const { fillObject, fill } = this.props;
 
@@ -964,12 +963,7 @@ class AreaWithState extends PureComponent<InternalProps> {
           )}
           {needClip && (
             <defs>
-              <GraphicalItemClipPath
-                clipPathId={clipPathId}
-                xAxisId={xAxisId}
-                yAxisId={yAxisId}
-                dotSize={clipDot ? undefined : dotSize}
-              />
+              <GraphicalItemClipPath clipPathId={clipPathId} xAxisId={xAxisId} yAxisId={yAxisId} dotSize={dotSize} />
             </defs>
           )}
           <SetLabelListClipArea xAxisId={xAxisId} yAxisId={yAxisId}>
