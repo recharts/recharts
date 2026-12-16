@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { defaultZoomWheelBindings, wheelGestureStep } from '../../../src/chart/zoom/wheelGesture';
 import { defaultZoomKeyboardBindings, keyboardGestureStep } from '../../../src/chart/zoom/keyboardGesture';
 import { applyZoomGestureEffects } from '../../../src/chart/zoom/zoomGestureStep';
+import { createZoomGestureOwner } from '../../../src/chart/zoom/ZoomGestureApi';
 import { createPointerGestureMachine } from '../../../src/chart/zoom/pointerGesture';
 import { doubleClickGestureStep } from '../../../src/chart/zoom/doubleClickGesture';
 import { createTouchGestureMachine, defaultZoomTouchBindings } from '../../../src/chart/zoom/touchGesture';
@@ -226,15 +227,18 @@ describe('zoom gesture steps', () => {
 
   describe('applyZoomGestureEffects', () => {
     it('applies an ifChanged pan only after an earlier change', () => {
-      const options = { warnConflict: () => {} };
+      const options = { owner: createZoomGestureOwner() };
       api.panBy.mockReturnValueOnce(false);
       const changed = applyZoomGestureEffects(
         api,
         new Event('wheel'),
-        [
-          { type: 'pan', dimension: 'y', delta: 0.1 },
-          { type: 'pan', dimension: 'x', delta: 0.1, ifChanged: true },
-        ],
+        {
+          matches: [],
+          effects: [
+            { type: 'pan', dimension: 'y', delta: 0.1 },
+            { type: 'pan', dimension: 'x', delta: 0.1, ifChanged: true },
+          ],
+        },
         options,
       );
 
@@ -243,11 +247,11 @@ describe('zoom gesture steps', () => {
     });
 
     it('prevents the default of a cancelable event only', () => {
-      const options = { warnConflict: () => {} };
+      const options = { owner: createZoomGestureOwner() };
       const cancelable = new Event('touchmove', { cancelable: true });
       const notCancelable = new Event('touchmove');
-      applyZoomGestureEffects(api, cancelable, [{ type: 'preventDefault' }], options);
-      applyZoomGestureEffects(api, notCancelable, [{ type: 'preventDefault' }], options);
+      applyZoomGestureEffects(api, cancelable, { matches: [], effects: [{ type: 'preventDefault' }] }, options);
+      applyZoomGestureEffects(api, notCancelable, { matches: [], effects: [{ type: 'preventDefault' }] }, options);
 
       expect(cancelable.defaultPrevented).toBe(true);
       expect(notCancelable.defaultPrevented).toBe(false);

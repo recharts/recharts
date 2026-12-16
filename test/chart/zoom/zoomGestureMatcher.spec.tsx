@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultZoomWheelBindings } from '../../../src/chart/zoom/wheelGesture';
 import { defaultZoomPointerBindings } from '../../../src/chart/zoom/pointerGesture';
 import {
+  defaultZoomKeyboardBindings,
   Line,
   LineChart,
   XAxis,
@@ -87,6 +88,27 @@ function dispatchOn(target: EventTarget, event: Event, timeStamp?: number): Even
 describe('useZoomGestureMatcher', () => {
   beforeEach(() => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it('matches and advertises distinct keys on a later keyboard gesture', () => {
+    const { container } = render(
+      <LineChart width={400} height={300} data={data}>
+        <ZoomAndPan
+          keyboard={{ ...defaultZoomKeyboardBindings, zoomIn: [{ key: 'z', ariaKey: 'z', modifiers: ['Alt'] }] }}
+        />
+        <ZoomAndPan />
+        <Capture />
+      </LineChart>,
+    );
+    const wrapper = container.querySelector<HTMLElement>('.recharts-wrapper');
+    assertNotNull(wrapper);
+    const shortcuts = container.querySelector('[aria-keyshortcuts]')?.getAttribute('aria-keyshortcuts')?.split(' ');
+    expect(shortcuts).toContain('Alt+z');
+    expect(shortcuts).toContain('Plus');
+    const matched: ZoomGestureMatch[] = [];
+    wrapper.addEventListener('keydown', event => matched.push(...match(event)), { capture: true, once: true });
+    dispatchOn(wrapper, new KeyboardEvent('keydown', { key: '+', cancelable: true, bubbles: true }));
+    expect(matched).toEqual(['keyboard.zoomIn']);
   });
 
   it('matches Ctrl + wheel as a zoom, and a plain wheel as nothing', () => {

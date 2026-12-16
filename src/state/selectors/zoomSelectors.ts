@@ -39,16 +39,23 @@ function withGestureSettings<Kind extends ZoomGestureKind>(
   gestures: ZoomGestureSettings,
   { kind, settings }: ZoomGestureRegistration<Kind>,
 ): ZoomGestureSettings {
-  return { ...gestures, [kind]: settings };
+  return gestures[kind] == null ? { ...gestures, [kind]: settings } : gestures;
 }
 
 const selectZoomGestureRegistrations = (state: RechartsRootState) => state.zoom.gestures;
 
+export const selectInstalledZoomGestures = createSelector([selectZoomGestureRegistrations], registrations =>
+  Object.values(registrations).map(registration => ({
+    id: registration.id,
+    gestures: withGestureSettings(noGestures, registration),
+  })),
+);
+
 /**
  * The settings of the zoom gestures installed on the chart; a gesture that is not installed is `null`.
  *
- * When more than one component installs the same gesture, which settings show here is not
- * defined: today the latest registration wins.
+ * When more than one component installs the same gesture, the one installed first handles its
+ * input, and its settings show here.
  */
 export const selectZoomGestureSettings: (state: RechartsRootState) => ZoomGestureSettings = createSelector(
   [selectZoomGestureRegistrations],
@@ -59,5 +66,17 @@ export const selectZoomGestureSettings: (state: RechartsRootState) => ZoomGestur
  * The `aria-keyshortcuts` value for the installed keyboard zoom gesture, or `null` when that
  * gesture is not installed. A `null` here means the chart surface must not carry the attribute.
  */
-export const selectAriaKeyShortcuts = (state: RechartsRootState): string | null =>
-  selectZoomGestureSettings(state).keyboard?.ariaKeyShortcuts ?? null;
+export const selectAriaKeyShortcuts = createSelector([selectInstalledZoomGestures], registrations => {
+  const shortcuts = new Set<string>();
+  let installed = false;
+  for (const { gestures } of registrations) {
+    if (gestures.keyboard != null) {
+      installed = true;
+      gestures.keyboard.ariaKeyShortcuts
+        .split(' ')
+        .filter(Boolean)
+        .forEach(key => shortcuts.add(key));
+    }
+  }
+  return installed ? Array.from(shortcuts).join(' ') : null;
+});

@@ -3,7 +3,7 @@ import {
   axisIncludes,
   bindingAxis,
   chooseZoomBinding,
-  createZoomConflictWarner,
+  createZoomGestureOwner,
   isInteractiveZoomTarget,
   matchesZoomModifiers,
   PointerRegion,
@@ -12,7 +12,13 @@ import {
   ZoomGestureInstaller,
   ZoomModifierBinding,
 } from './ZoomGestureApi';
-import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
+import {
+  applyZoomGestureEffects,
+  isClaimedByAnotherZoomGesture,
+  emptyZoomGestureStep,
+  ZoomGestureGeometry,
+  ZoomGestureStep,
+} from './zoomGestureStep';
 
 export type WheelRegion = Exclude<PointerRegion, 'outside'>;
 
@@ -305,12 +311,12 @@ export function wheelGestureStep(
  */
 export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (api, getConfig) => {
   let lastCaptured = -Infinity;
-  const warnConflict = createZoomConflictWarner();
+  const owner = createZoomGestureOwner();
 
   const onWheel = (event: WheelEvent) => {
     const step = wheelGestureStep(event, getConfig(), api);
-    const changed = applyZoomGestureEffects(api, event, step.effects, { warnConflict });
-    if (!step.capture) {
+    const changed = applyZoomGestureEffects(api, event, step, { owner });
+    if (!step.capture || isClaimedByAnotherZoomGesture(event, owner)) {
       return;
     }
     const zoomKey = event.ctrlKey || event.metaKey;

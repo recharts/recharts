@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAppSelector } from '../../state/hooks';
-import { selectZoomGestureSettings } from '../../state/selectors/zoomSelectors';
+import { selectInstalledZoomGestures } from '../../state/selectors/zoomSelectors';
 import { useZoomApi } from './useZoomApi';
 import type { AxisId } from '../../state/cartesianAxisSlice';
 import { DEFAULT_MAX_ZOOM } from '../../util/zoom/zoomActions';
@@ -126,21 +126,38 @@ export function useZoomGestureMatcher({ xAxisId = 0, yAxisId = 0 }: { xAxisId?: 
 ) => ReadonlyArray<ZoomGestureMatch> {
   // The matcher only reads the geometry of the api and never zooms, so the limit is unused.
   const api = useZoomApi(noSelection, defaultMaxZoom, { xAxisId, yAxisId });
-  const gestures = useAppSelector(selectZoomGestureSettings);
-  // One matcher for the lifetime of the component, so a gesture in progress survives re-renders.
-  const [matcher] = useState(createZoomGestureMatcher);
+  const registrations = useAppSelector(selectInstalledZoomGestures);
+  const [matchers] = useState(() => new Map<string, ZoomGestureMatcher>());
 
-  // A gesture can be switched off and on again with no event in between: notice it here, so the
-  // reinstalled gesture starts fresh in the matcher too.
   useEffect(() => {
-    if (gestures != null) {
-      matcher.forgetUninstalled(gestures);
-    }
-  }, [gestures, matcher]);
+    const installed = new Set(registrations?.map(({ id }) => id));
+    matchers.forEach((_, id) => {
+      if (!installed.has(id)) {
+        matchers.delete(id);
+      }
+    });
+  }, [registrations, matchers]);
 
   return useCallback(
-    (event: Event): ReadonlyArray<ZoomGestureMatch> =>
-      api == null || gestures == null ? [] : matcher.match(event, gestures, api),
-    [api, gestures, matcher],
+    (event: Event): ReadonlyArray<ZoomGestureMatch> => {
+      if (api == null || registrations == null) {
+        return [];
+      }
+      let first: ReadonlyArray<ZoomGestureMatch> = [];
+      // Advance every installed gesture, including drags that did not win this event.
+      for (const { id, gestures } of registrations) {
+        let matcher = matchers.get(id);
+        if (matcher == null) {
+          matcher = createZoomGestureMatcher();
+          matchers.set(id, matcher);
+        }
+        const matches = matcher.match(event, gestures, api);
+        if (first.length === 0) {
+          first = matches;
+        }
+      }
+      return first;
+    },
+    [api, registrations, matchers],
   );
 }
