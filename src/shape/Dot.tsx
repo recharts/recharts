@@ -34,9 +34,9 @@ interface DotProps {
    * Applies to the dots of a Line or an Area that is clipped: when the chart is zoomed, or when an axis
    * has `allowDataOverflow`.
    *
-   * By default, dots on the data points at the edge of the plot area are drawn whole: they reach past
-   * the plot area by half a dot. Set `clipDot` to `true` to clip the dots exactly at the plot area,
-   * like the line or area itself.
+   * By default, the dots are clipped exactly at the plot area, like the line or area itself, so a dot on
+   * a data point at the edge is cut in half. Set `clipDot` to `false` to draw such dots whole: they reach
+   * past the plot area by half a dot, along the clipped dimensions only.
    */
   clipDot?: boolean;
 }

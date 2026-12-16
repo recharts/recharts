@@ -7,8 +7,8 @@ import { assertNotNull } from '../../helper/assertNotNull';
 
 const data = Array.from({ length: 11 }, (_, i) => ({ name: `#${i}`, uv: 100 + i * 10 }));
 
-// The default dot has a radius of 3 and a stroke width of 2: 8 px across.
-const DOT_SIZE = 8;
+// The default dot has a radius of 3 and the stroke width of its series, 1: 7 px across.
+const DOT_SIZE = 7;
 
 let zoomApi: UseZoomResult;
 
@@ -43,12 +43,15 @@ function clipId(element: Element | null): string {
   return id;
 }
 
-function renderLineChart({ allowDataOverflow = false }: { allowDataOverflow?: boolean } = {}) {
+function renderLineChart({
+  allowDataOverflow = false,
+  clipDot = false,
+}: { allowDataOverflow?: boolean; clipDot?: boolean } = {}) {
   return render(
     <LineChart width={400} height={300} data={data}>
       <XAxis dataKey="name" allowDataOverflow={allowDataOverflow} />
       <YAxis />
-      <Line dataKey="uv" isAnimationActive={false} />
+      <Line dataKey="uv" dot={{ clipDot }} isAnimationActive={false} />
       <ZoomAndPan />
       <Probe />
     </LineChart>,
@@ -96,12 +99,12 @@ describe('dots in a zoomed chart', () => {
     expect(dots.width).toBeCloseTo(line.width + DOT_SIZE);
   });
 
-  it('share the clip path of the line with clipDot', () => {
+  it('share the clip path of the line by default', () => {
     const { container } = render(
       <LineChart width={400} height={300} data={data}>
         <XAxis dataKey="name" />
         <YAxis />
-        <Line dataKey="uv" dot={{ clipDot: true }} isAnimationActive={false} />
+        <Line dataKey="uv" isAnimationActive={false} />
         <ZoomAndPan />
         <Probe />
       </LineChart>,
@@ -118,7 +121,7 @@ describe('dots in a zoomed chart', () => {
       <AreaChart width={400} height={300} data={data} margin={{ top: 10, right: 20, bottom: 30, left: 40 }}>
         <XAxis dataKey="name" hide />
         <YAxis hide />
-        <Area dataKey="uv" dot isAnimationActive={false} />
+        <Area dataKey="uv" dot={{ clipDot: false }} isAnimationActive={false} />
         <ZoomAndPan />
         <Probe />
       </AreaChart>,

@@ -77,7 +77,7 @@ import { RegisterGraphicalItemId } from '../context/RegisterGraphicalItemId';
 import { SetCartesianGraphicalItem } from '../state/SetGraphicalItem';
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
-import { getRadiusAndStrokeWidthFromDot } from '../util/getRadiusAndStrokeWidthFromDot';
+import { getMaxDotSize } from '../util/getMaxDotSize';
 import { Shape } from '../util/ActiveShapeUtils';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
 import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
@@ -913,9 +913,8 @@ class LineWithState extends Component<InternalProps> {
 
     const layerClass = clsx('recharts-line', className);
     const clipPathId = id;
-    const { r, strokeWidth } = getRadiusAndStrokeWidthFromDot(dot);
     const clipDot = isClipDot(dot);
-    const dotSize = r * 2 + strokeWidth;
+    const dotSize = needClip && !clipDot ? getMaxDotSize(dot, this.props.strokeWidth, points) : undefined;
     const activePointsClipPath = needClip ? `url(#clipPath-${clipDot ? '' : 'dots-'}${clipPathId})` : undefined;
 
     return (
@@ -923,12 +922,7 @@ class LineWithState extends Component<InternalProps> {
         <Layer className={layerClass}>
           {needClip && (
             <defs>
-              <GraphicalItemClipPath
-                clipPathId={clipPathId}
-                xAxisId={xAxisId}
-                yAxisId={yAxisId}
-                dotSize={clipDot ? undefined : dotSize}
-              />
+              <GraphicalItemClipPath clipPathId={clipPathId} xAxisId={xAxisId} yAxisId={yAxisId} dotSize={dotSize} />
             </defs>
           )}
           <SetErrorBarContext
