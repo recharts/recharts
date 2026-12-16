@@ -35,6 +35,7 @@ import {
   showTooltipOnCoordinate,
 } from '../../component/Tooltip/tooltipTestHelpers';
 import { selectActiveTooltipIndex, selectTooltipAxisTicks } from '../../../src/state/selectors/tooltipSelectors';
+import { selectBarRectangles } from '../../../src/state/selectors/barSelectors';
 import { barChartMouseHoverTooltipSelector } from '../../component/Tooltip/tooltipMouseHoverSelectors';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
 import { noInteraction, TooltipState } from '../../../src/state/tooltipSlice';
@@ -2374,5 +2375,79 @@ describe('activeBar with missing data', () => {
     expect(activeBars).toHaveLength(1);
 
     expectTooltipPayload(container, 'Page C', ['uv : 9800']);
+  });
+});
+
+describe('stacked Bar overflowing axis domain: https://github.com/recharts/recharts/issues/2934', () => {
+  it('should not truncate stacked bars above the YAxis domain when allowDataOverflow is true', () => {
+    const overflowData = [{ name: 'A', uv: 80, pv: 60, amt: 30 }];
+
+    const renderTestCase = createSelectorTestCase(({ children }) => (
+      <BarChart width={300} height={300} data={overflowData}>
+        <XAxis dataKey="name" />
+        <YAxis domain={[0, 100]} allowDataOverflow />
+        <Bar id="bar-uv" dataKey="uv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-pv" dataKey="pv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-amt" dataKey="amt" stackId="a" isAnimationActive={false} />
+        {children}
+      </BarChart>
+    ));
+
+    const { spy: pvSpy } = renderTestCase(state => selectBarRectangles(state, 'bar-pv', false, undefined));
+    const pvRects = pvSpy.mock.lastCall?.[0];
+    assertNotNull(pvRects);
+    expect(pvRects).toHaveLength(1);
+    expect(pvRects[0].value).toEqual([80, 140]);
+
+    const { container, spy: amtSpy } = renderTestCase(state => selectBarRectangles(state, 'bar-amt', false, undefined));
+    const amtRects = amtSpy.mock.lastCall?.[0];
+    assertNotNull(amtRects);
+    expect(amtRects).toHaveLength(1);
+    expect(amtRects[0].value).toEqual([140, 170]);
+
+    // All three stacked bars are rendered in the DOM (not dropped due to truncation to [100, 100]),
+    // while each bar-rectangles layer keeps its clipPath to visually clip at the plot area.
+    const paths = getAllBarPaths(container);
+    expect(paths).toHaveLength(3);
+    const [uvPath, pvPath, amtPath] = Array.from(paths);
+    expect(Number(pvPath.getAttribute('y'))).toBeLessThan(Number(uvPath.getAttribute('y')));
+    expect(Number(amtPath.getAttribute('y'))).toBeLessThan(Number(pvPath.getAttribute('y')));
+    expect(Number(amtPath.getAttribute('height'))).toBeGreaterThan(0);
+
+    const clippedLayers = container.querySelectorAll('.recharts-bar-rectangles[clip-path]');
+    expect(clippedLayers).toHaveLength(3);
+  });
+
+  it('should not truncate stacked bars above the XAxis domain in vertical layout when allowDataOverflow is true', () => {
+    const overflowData = [{ name: 'A', uv: 80, pv: 60, amt: 30 }];
+
+    const renderTestCase = createSelectorTestCase(({ children }) => (
+      <BarChart layout="vertical" width={300} height={300} data={overflowData}>
+        <XAxis type="number" domain={[0, 100]} allowDataOverflow />
+        <YAxis type="category" dataKey="name" />
+        <Bar id="bar-uv" dataKey="uv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-pv" dataKey="pv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-amt" dataKey="amt" stackId="a" isAnimationActive={false} />
+        {children}
+      </BarChart>
+    ));
+
+    const { spy: pvSpy } = renderTestCase(state => selectBarRectangles(state, 'bar-pv', false, undefined));
+    const pvRects = pvSpy.mock.lastCall?.[0];
+    assertNotNull(pvRects);
+    expect(pvRects).toHaveLength(1);
+    expect(pvRects[0].value).toEqual([80, 140]);
+
+    const { container, spy: amtSpy } = renderTestCase(state => selectBarRectangles(state, 'bar-amt', false, undefined));
+    const amtRects = amtSpy.mock.lastCall?.[0];
+    assertNotNull(amtRects);
+    expect(amtRects).toHaveLength(1);
+    expect(amtRects[0].value).toEqual([140, 170]);
+
+    const paths = getAllBarPaths(container);
+    expect(paths).toHaveLength(3);
+    const [, pvPath, amtPath] = Array.from(paths);
+    expect(Number(amtPath.getAttribute('x'))).toBeGreaterThan(Number(pvPath.getAttribute('x')));
+    expect(Number(amtPath.getAttribute('width'))).toBeGreaterThan(0);
   });
 });

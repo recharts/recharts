@@ -31,7 +31,6 @@ import {
   getTooltipNameProp,
   getValueByDataKey,
   StackId,
-  truncateByDomain,
 } from '../util/ChartUtils';
 import {
   ActiveShape,
@@ -1415,8 +1414,6 @@ export function computeBarRectangles({
   dataStartIndex: number;
 }): ReadonlyArray<BarRectangleItem> | undefined {
   const numericAxis = layout === 'horizontal' ? yAxis : xAxis;
-  // @ts-expect-error this assumes that the domain is always numeric, but doesn't check for it
-  const stackedDomain: ReadonlyArray<number> = stackedData ? numericAxis.scale.domain() : null;
   const baseValue = getBaseValueOfBar({ numericAxis });
   const stackedBarStart: number | undefined = numericAxis.scale.map(baseValue);
 
@@ -1430,7 +1427,7 @@ export function computeBarRectangles({
         if (untruncatedValue == null) {
           return null;
         }
-        value = truncateByDomain(untruncatedValue, stackedDomain);
+        value = [untruncatedValue[0], untruncatedValue[1]];
       } else {
         value = getValueByDataKey(entry, dataKey);
 
