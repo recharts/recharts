@@ -293,6 +293,15 @@ describe('getNiceTickValues', () => {
       expect(getNiceTickValues([-Infinity, 100], 1)).toEqual([-Infinity, 100]);
     });
 
+    it('should always return at least two ticks for a single-value domain', () => {
+      // `count` is clamped to a minimum of 2, so the single-value branch must use it too.
+      // Passing the raw tickCount returned zero or one tick instead.
+      expect(getNiceTickValues([5, 5], 0)).toEqual([5, 6]);
+      expect(getNiceTickValues([5, 5], 1)).toEqual([5, 6]);
+      expect(getNiceTickValues([0, 0], 0)).toEqual([0, 1]);
+      expect(getNiceTickValues([0, 0], 1)).toEqual([0, 1]);
+    });
+
     it('should return correct ticks with very small values [0, 0.000013202017268238587, 5]', () => {
       const scales = getNiceTickValues([0, 0.000013202017268238587], 5);
       expect(scales).toEqual([0, 0.0000035, 0.000007, 0.0000105, 0.000014]);
