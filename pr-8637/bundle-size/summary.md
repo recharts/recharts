@@ -1,7 +1,7 @@
 <!-- recharts-bundle-size-report -->
 ### Bundle size
 
-From `fa97fb9` (main) (before) to `cb601da` (PR #8637) (after): 23 unchanged. Sizes are minified and gzipped. [Open the full report](https://recharts.github.io/recharts/pr-8637/bundle-size/).
+From `1e79e56` (main) (before) to `cc2ddca` (PR #8637) (after): 23 unchanged. Sizes are minified and gzipped. [Open the full report](https://recharts.github.io/recharts/pr-8637/bundle-size/).
 
 No bundle changed size.
 
@@ -9,20 +9,20 @@ No bundle changed size.
 
 | Bundle | main (before) | PR #8637 (after) | Change |
 | --- | ---: | ---: | ---: |
-| AreaChart-AreaChartNavExample | 93.85 KB | 93.85 KB | — |
-| AreaChart-SimpleAreaChart | 110.53 KB | 110.53 KB | — |
+| AreaChart-AreaChartNavExample | 93.95 KB | 93.95 KB | — |
+| AreaChart-SimpleAreaChart | 110.63 KB | 110.63 KB | — |
 | BarChart-SimpleBarChart | 114.54 KB | 114.54 KB | — |
 | BarChart-TinyBarChart | 91.42 KB | 91.42 KB | — |
-| ComposedChart-ComposedChartNavExample | 101.60 KB | 101.60 KB | — |
-| ComposedChart-LineBarAreaComposedChart | 127.30 KB | 127.30 KB | — |
+| ComposedChart-ComposedChartNavExample | 101.72 KB | 101.72 KB | — |
+| ComposedChart-LineBarAreaComposedChart | 127.44 KB | 127.44 KB | — |
 | FunnelChart-FunnelChartExample | 97.11 KB | 97.11 KB | — |
-| LineChart-SimpleLineChart | 113.34 KB | 113.34 KB | — |
-| LineChart-SynchronizedLineChart | 131.01 KB | 131.01 KB | — |
-| LineChart-TinyLineChart | 93.12 KB | 93.12 KB | — |
+| LineChart-SimpleLineChart | 113.47 KB | 113.47 KB | — |
+| LineChart-SynchronizedLineChart | 131.12 KB | 131.12 KB | — |
+| LineChart-TinyLineChart | 93.22 KB | 93.22 KB | — |
 | PieChart-NightingaleChart | 102.30 KB | 102.30 KB | — |
 | PieChart-PieChartWithPaddingAngle | 91.66 KB | 91.66 KB | — |
-| RadarChart-RadarChartNavExample | 90.61 KB | 90.61 KB | — |
-| RadarChart-SpecifiedDomainRadarChart | 96.42 KB | 96.42 KB | — |
+| RadarChart-RadarChartNavExample | 90.60 KB | 90.60 KB | — |
+| RadarChart-SpecifiedDomainRadarChart | 96.41 KB | 96.41 KB | — |
 | RadialBarChart-RadialBarChartNavExample | 92.05 KB | 92.05 KB | — |
 | RadialBarChart-WindRoseChart | 108.40 KB | 108.40 KB | — |
 | Sankey-SankeyCustomNodeExample | 96.14 KB | 96.14 KB | — |
