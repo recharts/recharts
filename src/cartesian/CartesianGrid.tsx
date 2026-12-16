@@ -579,13 +579,6 @@ const defaultLegacyGridThemeProps: ColorStyles2D = {
   stroke: '#ccc',
 };
 
-function ClipGroup({ clipPathId, children }: { clipPathId: string | undefined; children: React.ReactNode }) {
-  if (clipPathId == null) {
-    return children;
-  }
-  return <g clipPath={`url(#${clipPathId})`}>{children}</g>;
-}
-
 /**
  * One dimension of the clip area of the grid lines: the plot area when the dimension is zoomed, otherwise
  * the plot area and the grid together, padded by half their size on both sides.
@@ -764,6 +757,8 @@ export function CartesianGrid(propsWithFillObjects: Props) {
    * The background and the stripes are clipped to the plot area, as everything else in a zoomed chart.
    * The grid lines are clipped to the plot area only along the zoomed dimensions: the lines along the
    * plot edges of a dimension that is not zoomed keep their whole stroke, as they do without zoom.
+   * Both groups render with or without zoom, so zooming changes only their clip path and does not
+   * remount the lines or stripes, including any custom elements that render them.
    */
   const linesClipX = linesClipSpan(zoomedX, offset.left, offset.width, x, width);
   const linesClipY = linesClipSpan(zoomedY, offset.top, offset.height, y, height);
@@ -787,7 +782,7 @@ export function CartesianGrid(propsWithFillObjects: Props) {
             {verticalStripes.definitions}
           </defs>
         )}
-        <ClipGroup clipPathId={isZoomed ? plotClipPathId : undefined}>
+        <g clipPath={isZoomed && plotClipPathId != null ? `url(#${plotClipPathId})` : undefined}>
           <Background
             fill={background.paint}
             fillOpacity={themeProps.fillOpacity}
@@ -800,9 +795,9 @@ export function CartesianGrid(propsWithFillObjects: Props) {
 
           <HorizontalStripes {...propsIncludingDefaults} horizontalPoints={horizontalPoints} />
           <VerticalStripes {...propsIncludingDefaults} verticalPoints={verticalPoints} />
-        </ClipGroup>
+        </g>
 
-        <ClipGroup clipPathId={isZoomed ? gridLinesClipPathId : undefined}>
+        <g clipPath={isZoomed ? `url(#${gridLinesClipPathId})` : undefined}>
           <HorizontalGridLines
             {...propsIncludingDefaults}
             {...themeProps}
@@ -820,7 +815,7 @@ export function CartesianGrid(propsWithFillObjects: Props) {
             xAxis={xAxis}
             yAxis={yAxis}
           />
-        </ClipGroup>
+        </g>
       </g>
     </ZIndexLayer>
   );

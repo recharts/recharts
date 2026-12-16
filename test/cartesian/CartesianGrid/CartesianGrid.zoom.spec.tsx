@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ReactNode } from 'react';
+import { ReactNode, useEffect } from 'react';
 import { act, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { CartesianGrid, Line, LineChart, useZoom, XAxis, YAxis, ZoomAndPan } from '../../../src';
@@ -118,5 +118,25 @@ describe('CartesianGrid in a zoomed chart', () => {
     setViewport({ x: { start: 0.2, end: 0.6 } });
     expect(clipRectOf(container, '.recharts-cartesian-gridstripes-horizontal')).toEqual(plot);
     expect(clipRectOf(container, '.recharts-cartesian-gridstripes-vertical')).toEqual(plot);
+  });
+
+  it('keeps custom grid lines mounted when the zoom starts and ends', () => {
+    let mounts = 0;
+    function CountingLine(props: React.SVGProps<SVGLineElement>) {
+      useEffect(() => {
+        mounts++;
+      }, []);
+      return <line x1={props.x1} y1={props.y1} x2={props.x2} y2={props.y2} />;
+    }
+    renderZoomableChart(<CartesianGrid horizontal={<CountingLine />} horizontalPoints={[100]} vertical={false} />);
+    expect(mounts).toBe(1);
+
+    setViewport({ x: { start: 0.2, end: 0.6 } });
+    expect(mounts).toBe(1);
+
+    act(() => {
+      zoomApi.reset();
+    });
+    expect(mounts).toBe(1);
   });
 });
