@@ -227,7 +227,7 @@ describe('zoom gesture steps', () => {
 
   describe('applyZoomGestureEffects', () => {
     it('applies an ifChanged pan only after an earlier change', () => {
-      const options = { owner: createZoomGestureOwner() };
+      const options = { owner: createZoomGestureOwner(api.element) };
       api.panBy.mockReturnValueOnce(false);
       const changed = applyZoomGestureEffects(
         api,
@@ -247,7 +247,7 @@ describe('zoom gesture steps', () => {
     });
 
     it('prevents the default of a cancelable event only', () => {
-      const options = { owner: createZoomGestureOwner() };
+      const options = { owner: createZoomGestureOwner(api.element) };
       const cancelable = new Event('touchmove', { cancelable: true });
       const notCancelable = new Event('touchmove');
       applyZoomGestureEffects(api, cancelable, { matches: [], effects: [{ type: 'preventDefault' }] }, options);

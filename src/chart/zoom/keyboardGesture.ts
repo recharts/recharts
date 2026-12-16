@@ -18,13 +18,7 @@ import {
 } from './ZoomGestureApi';
 import { useZoomGesture, useZoomGestureRegistration, ZoomAxisIds } from './useZoomApi';
 import type { ZoomKeyboardGestureSettings } from './zoomGestureSettings';
-import {
-  applyZoomGestureEffects,
-  emptyZoomGestureStep,
-  isClaimedByAnotherZoomGesture,
-  ZoomGestureGeometry,
-  ZoomGestureStep,
-} from './zoomGestureStep';
+import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
 
 /**
  * A keyboard input matched against `KeyboardEvent.key`.
@@ -262,14 +256,14 @@ export function keyboardGestureStep(
  * shortcuts are left alone by default.
  */
 export const installKeyboardGesture: ZoomGestureInstaller<KeyboardGestureConfig> = (api, getConfig) => {
-  const owner = createZoomGestureOwner();
+  const owner = createZoomGestureOwner(api.element);
   const onKeyDown = (event: KeyboardEvent) => {
     const config = getConfig();
     /*
      * The step leaves keys whose default is already prevented alone, so a key that another zoom
      * gesture handled never reaches the claim in `applyZoomGestureEffects`. Warn about it here.
      */
-    if (isClaimedByAnotherZoomGesture(event, owner)) {
+    if (owner.isClaimedByAnother(event)) {
       const selected = keyboardBinding(event, config.bindings);
       if (selected != null && selected !== 'conflict') {
         owner.warnDuplicate(`keyboard.${selected.action}`);

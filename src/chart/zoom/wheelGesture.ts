@@ -12,14 +12,7 @@ import {
   ZoomGestureInstaller,
   ZoomModifierBinding,
 } from './ZoomGestureApi';
-import {
-  applyZoomGestureEffects,
-  emptyZoomGestureStep,
-  isClaimedByAnotherZoomGesture,
-  resetZoomGestureClaim,
-  ZoomGestureGeometry,
-  ZoomGestureStep,
-} from './zoomGestureStep';
+import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
 
 export type WheelRegion = Exclude<PointerRegion, 'outside'>;
 
@@ -312,12 +305,12 @@ export function wheelGestureStep(
  */
 export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (api, getConfig) => {
   let lastCaptured = -Infinity;
-  const owner = createZoomGestureOwner();
+  const owner = createZoomGestureOwner(api.element);
 
   const onWheel = (event: WheelEvent) => {
     const step = wheelGestureStep(event, getConfig(), api);
     const changed = applyZoomGestureEffects(api, event, step, { owner });
-    if (!step.capture || isClaimedByAnotherZoomGesture(event, owner)) {
+    if (!step.capture || owner.isClaimedByAnother(event)) {
       return;
     }
     const zoomKey = event.ctrlKey || event.metaKey;
@@ -333,11 +326,10 @@ export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (ap
   };
 
   // All capture listeners run before any wheel gesture claims the event during bubbling.
-  const onWheelCapture = (event: WheelEvent) => resetZoomGestureClaim(event);
-  api.element.addEventListener('wheel', onWheelCapture, { capture: true, passive: true });
+  api.element.addEventListener('wheel', owner.resetClaim, { capture: true, passive: true });
   api.element.addEventListener('wheel', onWheel, { passive: false });
   return () => {
-    api.element.removeEventListener('wheel', onWheelCapture, true);
+    api.element.removeEventListener('wheel', owner.resetClaim, true);
     api.element.removeEventListener('wheel', onWheel);
   };
 };

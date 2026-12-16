@@ -79,38 +79,16 @@ function isAction(effect: ZoomGestureEffect): boolean {
   }
 }
 
-/**
- * The gesture that acts on each input event. The listeners of every installed gesture receive the
- * event, and without this two gestures bound to the same input would both act on it: one wheel notch
- * would zoom twice. Listeners run in the order they were added, so the gesture installed first wins,
- * as in `selectZoomGestureSettings`.
- */
-const eventOwners = new WeakMap<Event, ZoomGestureOwner>();
-
-/** Start a new dispatch, even if the caller reused the same Event object. */
-export function resetZoomGestureClaim(event: Event): void {
-  eventOwners.delete(event);
-}
-
-/** Whether a zoom gesture other than `owner` already acted on `event`. */
-export function isClaimedByAnotherZoomGesture(event: Event, owner: ZoomGestureOwner): boolean {
-  const claimedBy = eventOwners.get(event);
-  return claimedBy != null && claimedBy !== owner;
-}
-
-/**
- * Claims `event` for `owner` when the step acts on it. Returns false, after warning, when another
- * gesture already acted on it.
- */
+/** The first matching listener installed on this chart wins, as in selectZoomGestureSettings. */
 function claimEvent(event: Event, step: ZoomGestureStep, owner: ZoomGestureOwner): boolean {
   if (step.matches.length === 0 && !step.effects.some(isAction)) {
     return true;
   }
-  if (isClaimedByAnotherZoomGesture(event, owner)) {
+  if (owner.isClaimedByAnother(event)) {
     owner.warnDuplicate(step.matches.length > 0 ? step.matches.join(', ') : event.type);
     return false;
   }
-  eventOwners.set(event, owner);
+  owner.claim(event);
   return true;
 }
 

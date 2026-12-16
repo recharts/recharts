@@ -115,13 +115,24 @@ export function chooseZoomBinding<Action extends string, Binding>(
  * and it warns once per input for its lifetime.
  */
 export type ZoomGestureOwner = {
+  claim: (event: Event) => void;
+  isClaimedByAnother: (event: Event) => boolean;
+  resetClaim: (event: Event) => void;
   /** Its own bindings disagree for this input. */
   warnConflict: (input: string) => void;
   /** Another gesture already handled this input. */
   warnDuplicate: (input: string) => void;
 };
 
-export function createZoomGestureOwner(): ZoomGestureOwner {
+// A bubbling event can reach multiple charts. Only gestures on the same wrapper compete.
+const ownersByChart = new WeakMap<HTMLElement, WeakMap<Event, ZoomGestureOwner>>();
+
+export function createZoomGestureOwner(element: HTMLElement): ZoomGestureOwner {
+  let claims = ownersByChart.get(element);
+  if (claims == null) {
+    claims = new WeakMap();
+    ownersByChart.set(element, claims);
+  }
   const warned = new Set<string>();
   const warnOnce = (key: string, format: string, input: string): void => {
     if (!warned.has(key)) {
@@ -129,7 +140,13 @@ export function createZoomGestureOwner(): ZoomGestureOwner {
       warn(false, format, input);
     }
   };
-  return {
+  const owner: ZoomGestureOwner = {
+    claim: event => claims.set(event, owner),
+    isClaimedByAnother: event => {
+      const claimedBy = claims.get(event);
+      return claimedBy != null && claimedBy !== owner;
+    },
+    resetClaim: event => claims.delete(event),
     warnConflict: input =>
       warnOnce(`conflict ${input}`, 'Conflicting zoom gesture bindings for %s; no action was performed.', input),
     warnDuplicate: input =>
@@ -139,6 +156,7 @@ export function createZoomGestureOwner(): ZoomGestureOwner {
         input,
       ),
   };
+  return owner;
 }
 
 /**

@@ -14,13 +14,7 @@ import {
 import { ZoomViewport } from '../../util/zoom/viewport';
 import { DragRegion, getSelectionRect, isDragRegion, panWithDrag, regionDimensions } from './dragGesture';
 import { DEFAULT_MAX_ZOOM } from '../../util/zoom/zoomActions';
-import {
-  applyZoomGestureEffects,
-  isClaimedByAnotherZoomGesture,
-  emptyZoomGestureStep,
-  ZoomGestureGeometry,
-  ZoomGestureStep,
-} from './zoomGestureStep';
+import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
 
 export type { DragRegion };
 
@@ -416,7 +410,7 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
   const machine = createPointerGestureMachine();
   let tracking: AbortController | null = null;
   let dragTracking: { drag: object; controller: AbortController } | null = null;
-  const owner = createZoomGestureOwner();
+  const owner = createZoomGestureOwner(api.element);
 
   /*
    * Dragging across the chart would otherwise select the text it passes over, such as the axis tick
@@ -439,7 +433,7 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     const config = getConfig();
     const step = machine.step(event, config, api);
     applyZoomGestureEffects(api, event, step, { owner, onSelect: config.onSelect });
-    if (step.matches.length > 0 && isClaimedByAnotherZoomGesture(event, owner)) {
+    if (step.matches.length > 0 && owner.isClaimedByAnother(event)) {
       machine.rejectDrag();
     }
     // eslint-disable-next-line @typescript-eslint/no-use-before-define

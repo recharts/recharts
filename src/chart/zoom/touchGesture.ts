@@ -20,13 +20,7 @@ import {
   panWithDrag,
   regionDimensions,
 } from './dragGesture';
-import {
-  applyZoomGestureEffects,
-  emptyZoomGestureStep,
-  isClaimedByAnotherZoomGesture,
-  ZoomGestureGeometry,
-  ZoomGestureStep,
-} from './zoomGestureStep';
+import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
 
 const DOUBLE_TAP_MS = 300;
 /** Maximum distance (px) between the two tap positions in a double-tap. */
@@ -715,7 +709,7 @@ export function createTouchGestureMachine(): TouchGestureMachine {
  */
 export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (api, getConfig) => {
   const machine = createTouchGestureMachine();
-  const owner = createZoomGestureOwner();
+  const owner = createZoomGestureOwner(api.element);
   // Elements a touch started on, also listened to directly: see `trackTarget`.
   let targetListeners: AbortController | null = null;
   const trackedTargets = new Set<EventTarget>();
@@ -734,7 +728,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     }
     handledEvents.add(event);
     const config = getConfig();
-    const step = machine.step(event, config, api, isClaimedByAnotherZoomGesture(event, owner));
+    const step = machine.step(event, config, api, owner.isClaimedByAnother(event));
     if (event.type === 'touchcancel' || (event.type === 'touchend' && event.touches.length === 0)) {
       untrackTargets();
     }
