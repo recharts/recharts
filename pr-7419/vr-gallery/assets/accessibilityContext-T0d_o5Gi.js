@@ -1,0 +1,1 @@
+import{zt as e}from"./Text-Bhq63ilC.js";var t=()=>e(e=>e.rootProps.accessibilityLayer)??!0;export{t};
