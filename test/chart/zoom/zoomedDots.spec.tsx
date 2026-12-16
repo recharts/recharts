@@ -56,13 +56,6 @@ function renderLineChart({ allowDataOverflow = false }: { allowDataOverflow?: bo
 }
 
 describe('dots in a zoomed chart', () => {
-  it('share the clip path of the line while the chart is not zoomed', () => {
-    const { container } = renderLineChart({ allowDataOverflow: true });
-    expect(clipId(container.querySelector('.recharts-line-dots'))).toBe(
-      clipId(container.querySelector('.recharts-line-curve')),
-    );
-  });
-
   it('reach half a dot past the plot along the zoomed dimension only', () => {
     const { container } = renderLineChart();
     setViewport({ x: { start: 0.2, end: 0.6 } });
@@ -93,8 +86,26 @@ describe('dots in a zoomed chart', () => {
     });
   });
 
-  it('are clipped exactly where the axis lets data overflow', () => {
+  it('are padded the same way when the axis also lets data overflow', () => {
     const { container } = renderLineChart({ allowDataOverflow: true });
+    setViewport({ x: { start: 0.2, end: 0.6 } });
+
+    const line = clipRect(container, clipId(container.querySelector('.recharts-line-curve')));
+    const dots = clipRect(container, clipId(container.querySelector('.recharts-line-dots')));
+    expect(dots.x).toBeCloseTo(line.x - DOT_SIZE / 2);
+    expect(dots.width).toBeCloseTo(line.width + DOT_SIZE);
+  });
+
+  it('share the clip path of the line with clipDot', () => {
+    const { container } = render(
+      <LineChart width={400} height={300} data={data}>
+        <XAxis dataKey="name" />
+        <YAxis />
+        <Line dataKey="uv" dot={{ clipDot: true }} isAnimationActive={false} />
+        <ZoomAndPan />
+        <Probe />
+      </LineChart>,
+    );
     setViewport({ x: { start: 0.2, end: 0.6 } });
 
     expect(clipId(container.querySelector('.recharts-line-dots'))).toBe(
@@ -102,11 +113,11 @@ describe('dots in a zoomed chart', () => {
     );
   });
 
-  it('of an Area reach half a dot past the plot along the zoomed dimension', () => {
+  it('of an Area reach past the plot, while the area itself stays clipped to the plot', () => {
     const { container } = render(
-      <AreaChart width={400} height={300} data={data}>
-        <XAxis dataKey="name" />
-        <YAxis />
+      <AreaChart width={400} height={300} data={data} margin={{ top: 10, right: 20, bottom: 30, left: 40 }}>
+        <XAxis dataKey="name" hide />
+        <YAxis hide />
         <Area dataKey="uv" dot isAnimationActive={false} />
         <ZoomAndPan />
         <Probe />
@@ -119,7 +130,10 @@ describe('dots in a zoomed chart', () => {
       clipId(container.querySelector('.recharts-area-area')?.closest('[clip-path]') ?? null),
     );
     const dots = clipRect(container, clipId(container.querySelector('.recharts-area-dots')));
-    expect(dots.x).toBeCloseTo(area.x - DOT_SIZE / 2);
-    expect(dots.width).toBeCloseTo(area.width + DOT_SIZE);
+    // The plot area: 400x300 minus the margins. y is not zoomed, so it is not clipped.
+    expect(area.x).toBe(40);
+    expect(area.width).toBe(340);
+    expect(dots.x).toBe(40 - DOT_SIZE / 2);
+    expect(dots.width).toBe(340 + DOT_SIZE);
   });
 });

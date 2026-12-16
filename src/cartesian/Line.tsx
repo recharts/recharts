@@ -149,8 +149,6 @@ interface InternalLineProps extends ZIndexable {
 
   name?: string | number;
   needClip?: boolean;
-  /** A dimension is clipped only because it is zoomed: the dots then have a clip path of their own. */
-  zoomPadsDots?: boolean;
 
   onAnimationEnd?: () => void;
   onAnimationStart?: () => void;
@@ -627,7 +625,7 @@ function LineDotsWrapper({
   clipPathId: string;
   props: InternalProps;
 }) {
-  const { dot, dataKey, dotFill, needClip, zoomPadsDots } = props;
+  const { dot, dataKey, dotFill, needClip } = props;
   const { unthemedColors } = props;
 
   /*
@@ -648,7 +646,6 @@ function LineDotsWrapper({
       baseProps={{ ...lineProps, fill: dotFill ?? lineProps.fill }}
       unthemedColors={unthemedColors}
       needClip={needClip}
-      zoomPadsDots={zoomPadsDots}
       clipPathId={clipPathId}
     />
   );
@@ -908,8 +905,7 @@ const errorBarDataPointFormatter: ErrorBarDataPointFormatter<LinePointItem> = (
 // eslint-disable-next-line react/prefer-stateless-function
 class LineWithState extends Component<InternalProps> {
   render() {
-    const { hide, dot, points, className, xAxisId, yAxisId, top, left, width, height, id, needClip, zIndex } =
-      this.props;
+    const { hide, dot, points, className, xAxisId, yAxisId, id, needClip, zIndex } = this.props;
 
     if (hide) {
       return null;
@@ -920,9 +916,7 @@ class LineWithState extends Component<InternalProps> {
     const { r, strokeWidth } = getRadiusAndStrokeWidthFromDot(dot);
     const clipDot = isClipDot(dot);
     const dotSize = r * 2 + strokeWidth;
-    const activePointsClipPath = needClip
-      ? `url(#clipPath-${clipDot && !this.props.zoomPadsDots ? '' : 'dots-'}${clipPathId})`
-      : undefined;
+    const activePointsClipPath = needClip ? `url(#clipPath-${clipDot ? '' : 'dots-'}${clipPathId})` : undefined;
 
     return (
       <ZIndexLayer zIndex={zIndex}>
@@ -933,18 +927,8 @@ class LineWithState extends Component<InternalProps> {
                 clipPathId={clipPathId}
                 xAxisId={xAxisId}
                 yAxisId={yAxisId}
-                dotSize={clipDot ? dotSize : undefined}
+                dotSize={clipDot ? undefined : dotSize}
               />
-              {!clipDot && (
-                <clipPath id={`clipPath-dots-${clipPathId}`}>
-                  <rect
-                    x={left - dotSize / 2}
-                    y={top - dotSize / 2}
-                    width={width + dotSize}
-                    height={height + dotSize}
-                  />
-                </clipPath>
-              )}
             </defs>
           )}
           <SetErrorBarContext
@@ -994,7 +978,7 @@ function LineImpl(
     ...everythingElse
   } = resolveDefaultProps(props, defaultLineProps);
 
-  const { needClip, isXClippedByZoomOnly, isYClippedByZoomOnly } = useNeedsClip(xAxisId, yAxisId);
+  const { needClip } = useNeedsClip(xAxisId, yAxisId);
   const plotArea = usePlotArea();
   const layout = useChartLayout();
   const isPanorama = useIsPanorama();
@@ -1031,7 +1015,6 @@ function LineImpl(
       left={left}
       top={top}
       needClip={needClip}
-      zoomPadsDots={isXClippedByZoomOnly || isYClippedByZoomOnly}
     />
   );
 }
