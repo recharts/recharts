@@ -307,7 +307,7 @@
   "lib/util/getAxisTypeBasedOnLayout.js",
   "lib/util/getClassNameFromUnknown.js",
   "lib/util/getEveryNth.js",
-  "lib/util/getRadiusAndStrokeWidthFromDot.js",
+  "lib/util/getMaxDotSize.js",
   "lib/util/getRelativeCoordinate.js",
   "lib/util/getSliced.js",
   "lib/util/isDomainSpecifiedByUser.js",

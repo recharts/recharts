@@ -307,7 +307,7 @@
   "types/util/getAxisTypeBasedOnLayout.d.ts",
   "types/util/getClassNameFromUnknown.d.ts",
   "types/util/getEveryNth.d.ts",
-  "types/util/getRadiusAndStrokeWidthFromDot.d.ts",
+  "types/util/getMaxDotSize.d.ts",
   "types/util/getRelativeCoordinate.d.ts",
   "types/util/getSliced.d.ts",
   "types/util/isDomainSpecifiedByUser.d.ts",
