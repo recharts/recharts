@@ -7,8 +7,9 @@ import { assertNotNull } from '../../helper/assertNotNull';
 
 const data = Array.from({ length: 11 }, (_, i) => ({ name: `#${i}`, uv: 100 + i * 10 }));
 
-// The default dot has a radius of 3 and the stroke width of its series, 1: 7 px across.
-const DOT_SIZE = 7;
+// The dots and the active dot share a clip path, sized by the largest of them: the default active dot
+// has a radius of 4 and a stroke width of 2, so it is 10 px across.
+const DOT_SIZE = 10;
 
 let zoomApi: UseZoomResult;
 
