@@ -212,6 +212,7 @@ type RectangleTimeline = {
   easing: EasingInput;
   isActive: boolean;
   canBegin: boolean;
+  hasZeroDimension: boolean;
 };
 
 function isSameTimeline(a: RectangleTimeline | null, b: RectangleTimeline): boolean {
@@ -222,7 +223,8 @@ function isSameTimeline(a: RectangleTimeline | null, b: RectangleTimeline): bool
     a.begin === b.begin &&
     a.easing === b.easing &&
     a.isActive === b.isActive &&
-    a.canBegin === b.canBegin
+    a.canBegin === b.canBegin &&
+    a.hasZeroDimension === b.hasZeroDimension
   );
 }
 
@@ -280,8 +282,8 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
    * into the prev*Ref trackers, so a parent render in the middle of a retained timeline would
    * otherwise rebase the interpolation start to that painted frame while JavascriptAnimate keeps its
    * progress - and the rectangle would jump forward. Capture the start once per timeline instead,
-   * and let it go whenever the controller restarts (a new duration, easing, begin or active flag),
-   * because then progress starts over from zero and has to begin at the painted frame.
+   * and let it go whenever the controller restarts (a new duration, easing, begin, active flag or
+   * end handler), because then progress starts over from zero and has to begin at the painted frame.
    */
   const timelineStartRef = useRef<(RectangleTimeline & { x: number; y: number; width: number; height: number }) | null>(
     null,
@@ -320,8 +322,8 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
     easing: animationEasing,
     isActive,
     canBegin,
+    hasZeroDimension,
   };
-  const timelineStart = isSameTimeline(timelineStartRef.current, timeline) ? timelineStartRef.current : null;
   /*
    * Renders that do not reach the animation render prop do not update the tracked frame, and an
    * interrupted animation never reports its end. Sync the refs to what is painted instead, so that
@@ -383,20 +385,6 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
     );
   }
 
-  const prevWidth = prevWidthRef.current;
-  const prevHeight = prevHeightRef.current;
-  const prevX = prevXRef.current;
-  const prevY = prevYRef.current;
-
-  /*
-   * A new timeline starts from the last painted frame; a retained one keeps its original start so
-   * that a parent render cannot rebase it mid-flight.
-   */
-  const startWidth = timelineStart?.width ?? prevWidth;
-  const startHeight = timelineStart?.height ?? prevHeight;
-  const startX = timelineStart?.x ?? prevX;
-  const startY = timelineStart?.y ?? prevY;
-
   const from = `0px ${totalLength === -1 ? 1 : totalLength}px`;
   const to = `${totalLength}px ${totalLength}px`;
   const transition = getTransitionVal(
@@ -417,6 +405,19 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
       onAnimationEnd={hasZeroDimension ? handleAnimationEnd : undefined}
     >
       {(animationElapsedTime: number) => {
+        /*
+         * Read the start here rather than in RectangleImpl's render: when the controller restarts,
+         * JavascriptAnimate re-renders itself at progress 0 without re-rendering RectangleImpl, and
+         * has to see the start refreshed by the effect above. A new animation id remounts
+         * JavascriptAnimate and paints progress 0 immediately, so it starts from the last painted
+         * frame instead. A retained timeline keeps its original start so that a parent render cannot
+         * rebase it mid-flight.
+         */
+        const timelineStart = timelineStartRef.current?.animationId === animationId ? timelineStartRef.current : null;
+        const startWidth = timelineStart?.width ?? prevWidthRef.current;
+        const startHeight = timelineStart?.height ?? prevHeightRef.current;
+        const startX = timelineStart?.x ?? prevXRef.current;
+        const startY = timelineStart?.y ?? prevYRef.current;
         const currWidth = interpolate(startWidth, width, animationElapsedTime);
         const currHeight = interpolate(startHeight, height, animationElapsedTime);
         const currX = interpolate(startX, x, animationElapsedTime);

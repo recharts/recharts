@@ -572,6 +572,91 @@ describe('Rectangle animation', () => {
       await animationManager.completeAnimation();
       expect(getRectPath(container)).toBe(expectedPathAfterWidthChange);
     });
+
+    it('should continue from the painted frame when the duration changes mid-transition', async () => {
+      const { container, animationManager } = renderDurationChangeTestCase();
+      await prime(container);
+      await animationManager.setAnimationProgress(0.5);
+      const pathHalfway = getRectPath(container);
+      expect(pathHalfway).not.toBe(expectedPathBeforeWidthChange);
+      expect(pathHalfway).not.toBe(expectedPathAfterWidthChange);
+
+      const changeDurationButton = container.querySelectorAll('button')[1];
+      assertNotNull(changeDurationButton);
+      act(() => changeDurationButton.click());
+
+      /*
+       * JavascriptAnimate still renders its retained progress on the render that changes the
+       * duration, then restarts the controller at progress 0. Both frames must paint the frame that
+       * was visible before the change, without jumping to an interpolated width in between.
+       */
+      expect(getRectPath(container)).toBe(pathHalfway);
+      await animationManager.setAnimationProgress(0);
+      expect(getRectPath(container)).toBe(pathHalfway);
+
+      await animationManager.completeAnimation();
+      expect(getRectPath(container)).toBe(expectedPathAfterWidthChange);
+    });
+  });
+
+  describe('when a height transition to zero stops being exactly zero mid-animation', () => {
+    function ShrinkNudgeTestCase({ children }: { children: React.ReactNode }) {
+      const [height, setHeight] = React.useState(50);
+      return (
+        <>
+          <button type="button" onClick={() => setHeight(h => (h === 50 ? 0 : 50))}>
+            Shrink height
+          </button>
+          <button type="button" onClick={() => setHeight(0.00001)}>
+            Nudge height
+          </button>
+          <Surface width={400} height={400}>
+            <Rectangle
+              x={50}
+              y={50}
+              width={80}
+              height={height}
+              radius={4}
+              fill="#ff7300"
+              isAnimationActive={false}
+              isUpdateAnimationActive
+            />
+            {children}
+          </Surface>
+        </>
+      );
+    }
+
+    const renderShrinkNudgeTestCase = createSelectorTestCase(({ children }) => (
+      <ShrinkNudgeTestCase>{children}</ShrinkNudgeTestCase>
+    ));
+
+    it('should not jump back to the original height when the end handler is removed', async () => {
+      const { container, animationManager } = renderShrinkNudgeTestCase();
+      const initialPath = getRectPath(container);
+      await prime(container);
+      expect(animationManager.isAnimating()).toBe(true);
+      await animationManager.setAnimationProgress(0.5);
+      const pathHalfway = getRectPath(container);
+      expect(pathHalfway).not.toBe(initialPath);
+
+      const nudgeButton = container.querySelectorAll('button')[1];
+      assertNotNull(nudgeButton);
+      act(() => nudgeButton.click());
+
+      /*
+       * `height={0.00001}` rounds to zero for the animation id but no longer counts as a zero
+       * dimension, so the onAnimationEnd prop changes and JavascriptAnimate restarts its controller.
+       * The progress-zero frame must start from the painted frame, not from the original height 50.
+       */
+      expect(getRectPath(container)).toBe(pathHalfway);
+      await animationManager.setAnimationProgress(0);
+      expect(getRectPath(container)).toBe(pathHalfway);
+
+      await animationManager.completeAnimation();
+      expect(getRectPath(container)).not.toBe(initialPath);
+      expect(animationManager.isAnimating()).toBe(false);
+    });
   });
 
   describe('when update animations are disabled during a geometry animation', () => {
