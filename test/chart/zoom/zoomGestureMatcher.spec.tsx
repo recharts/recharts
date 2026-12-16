@@ -13,6 +13,7 @@ import {
   ZoomAndPanProps,
   useZoom,
   useZoomGestureMatcher,
+  useZoomGestures,
 } from '../../../src';
 import type { ZoomGestureMatch } from '../../../src';
 import { assertNotNull } from '../../helper/assertNotNull';
@@ -22,11 +23,15 @@ const data = Array.from({ length: 10 }, (_, i) => ({ name: `#${i}`, value: i * 1
 
 type Match = (event: Event) => ReadonlyArray<ZoomGestureMatch>;
 
-let match: Match, isZoomed: boolean;
+let match: Match,
+  isZoomed: boolean,
+  gestures: ReturnType<typeof useZoomGestures>,
+  viewport: ReturnType<typeof useZoom>['viewport'];
 
 function Capture() {
   match = useZoomGestureMatcher();
-  isZoomed = useZoom().isZoomed;
+  gestures = useZoomGestures();
+  ({ isZoomed, viewport } = useZoom());
   return null;
 }
 
@@ -34,13 +39,14 @@ function Capture() {
  * jsdom lays nothing out, so client coordinates are chart-wrapper pixels. With a 60px YAxis, a 30px
  * XAxis and the default 5px margin, the 400x300 chart has a 330x260 plot area from (65, 5).
  */
-function renderChart(zoom: ZoomAndPanProps | null = {}) {
+function renderChart(zoom: ZoomAndPanProps | null = {}, second?: ZoomAndPanProps) {
   const chart = (props: ZoomAndPanProps | null) => (
     <LineChart width={400} height={300} data={data}>
       <XAxis dataKey="name" />
       <YAxis />
       <Line dataKey="value" isAnimationActive={false} />
       {props != null && <ZoomAndPan {...props} />}
+      {second != null && <ZoomAndPan {...second} />}
       <Capture />
     </LineChart>
   );
@@ -109,6 +115,59 @@ describe('useZoomGestureMatcher', () => {
     wrapper.addEventListener('keydown', event => matched.push(...match(event)), { capture: true, once: true });
     dispatchOn(wrapper, new KeyboardEvent('keydown', { key: '+', cancelable: true, bubbles: true }));
     expect(matched).toEqual(['keyboard.zoomIn']);
+  });
+
+  it('does not resume a rejected pan when the winning selection is removed mid-drag', () => {
+    const { wrapper, matched, cleanup, rerender } = renderChart(
+      { pointer: { ...defaultZoomPointerBindings, pan: [], select: [{ kind: 'drag' }] } },
+      { pointer: { ...defaultZoomPointerBindings, zoomIn: [{ kind: 'click' }] } },
+    );
+    dispatchOn(wrapper, pointerEvent('pointerdown', { clientX: 200, clientY: 100 }));
+    rerender(null);
+    dispatchOn(window, pointerEvent('pointermove', { clientX: 150, clientY: 100 }));
+    dispatchOn(window, pointerEvent('pointerup', { clientX: 150, clientY: 100, buttons: 0 }));
+    dispatchOn(wrapper, new MouseEvent('click', { clientX: 150, clientY: 100, bubbles: true }));
+    cleanup();
+
+    expect(isZoomed).toBe(false);
+    expect(matched).toEqual([['pointer.select'], [], [], []]);
+  });
+
+  it('follows listener order when an axis changes but keeps the order on a settings update', () => {
+    const { wrapper, matched, cleanup, rerender } = renderChart(
+      { maxZoom: 10 },
+      { maxZoom: 20, wheel: { zoom: [], pan: [{ modifiers: ['Control'], axis: 'x' }] } },
+    );
+    const wheel = () => wheelEvent({ deltaY: -100, clientX: 230, clientY: 135, ctrlKey: true });
+    rerender({ maxZoom: 12, zoomFactor: 2 });
+    dispatchOn(wrapper, wheel());
+    const before = viewport.x;
+    const firstMaxZoom = gestures?.wheel?.maxZoom;
+
+    rerender({ maxZoom: 12, zoomFactor: 2, xAxisId: 'other' });
+    dispatchOn(wrapper, wheel());
+    cleanup();
+
+    expect(firstMaxZoom).toBe(12);
+    expect(before.end - before.start).toBeCloseTo(0.5);
+    expect(viewport.x.start).not.toBeCloseTo(before.start);
+    expect(viewport.x.end - viewport.x.start).toBeCloseTo(0.5);
+    expect(matched).toEqual([['wheel.zoom'], ['wheel.pan']]);
+    expect(gestures?.wheel?.maxZoom).toBe(20);
+    expect(gestures?.keyboard?.maxZoom).toBe(20);
+    expect(gestures?.pointer?.maxZoom).toBe(20);
+    expect(gestures?.touch?.maxZoom).toBe(20);
+  });
+
+  it('forgets a drag when changing the axis reinstalls the pointer gesture', () => {
+    const { wrapper, matched, cleanup, rerender } = renderChart();
+    dispatchOn(wrapper, pointerEvent('pointerdown', { clientX: 200, clientY: 100 }));
+    rerender({ yAxisId: 'other' });
+    dispatchOn(window, pointerEvent('pointermove', { clientX: 150, clientY: 100 }));
+    dispatchOn(window, pointerEvent('pointerup', { clientX: 150, clientY: 100, buttons: 0 }));
+    cleanup();
+
+    expect(matched).toEqual([['pointer.pan'], [], []]);
   });
 
   it('matches Ctrl + wheel as a zoom, and a plain wheel as nothing', () => {
