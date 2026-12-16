@@ -37,7 +37,6 @@ import { getLegendPayloadDot, getNoDotsLegendType } from '../shape/DotSymbol';
 import { ErrorBarDataItem, ErrorBarDataPointFormatter } from './ErrorBar';
 import { interpolate, isNullish, noop } from '../util/DataUtils';
 import { clsx } from '../util/clsx';
-import { isClipDot } from '../util/ReactUtils';
 import { getCateCoordinateOfLine, getTooltipNameProp, getValueByDataKey } from '../util/ChartUtils';
 import {
   ActiveDotType,
@@ -913,12 +912,9 @@ class LineWithState extends Component<InternalProps> {
 
     const layerClass = clsx('recharts-line', className);
     const clipPathId = id;
-    const clipDot = isClipDot(dot);
-    const dotSize =
-      needClip && !clipDot
-        ? getMaxDotSize({ dot, activeDot: this.props.activeDot, seriesStrokeWidth: this.props.strokeWidth, points })
-        : undefined;
-    const activePointsClipPath = needClip ? `url(#clipPath-${clipDot ? '' : 'dots-'}${clipPathId})` : undefined;
+    const dotSize = needClip
+      ? getMaxDotSize({ dot, activeDot: this.props.activeDot, seriesStrokeWidth: this.props.strokeWidth, points })
+      : undefined;
 
     return (
       <ZIndexLayer zIndex={zIndex}>
@@ -946,7 +942,8 @@ class LineWithState extends Component<InternalProps> {
           points={points}
           mainColor={this.props.stroke}
           itemDataKey={this.props.dataKey}
-          clipPath={activePointsClipPath}
+          needClip={needClip}
+          clipPathId={clipPathId}
           themedActiveStyles={this.props.themedActiveStyles}
         />
       </ZIndexLayer>

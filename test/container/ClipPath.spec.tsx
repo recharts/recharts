@@ -78,10 +78,19 @@ describe('clip paths', () => {
         </LineChart>,
       );
       const line = container.querySelector('.recharts-line');
-      expectClipPath(line, {
+      const allClipPaths = selectAllClipPaths(line);
+      expect(allClipPaths).toHaveLength(2);
+      expectClipPathDimensions(allClipPaths[0], {
         height: '830',
         width: '379',
         x: '99',
+        y: '-196.5',
+      });
+      // The dots clipPath is always there; the dots use it only with clipDot = false. It is sized for the active dot (r=4, strokeWidth=2).
+      expectClipPathDimensions(allClipPaths[1], {
+        height: '830',
+        width: '389',
+        x: '94',
         y: '-196.5',
       });
       assertNotNull(line);
@@ -102,11 +111,20 @@ describe('clip paths', () => {
         </LineChart>,
       );
       const line = container.querySelector('.recharts-line');
-      expectClipPath(line, {
+      const allClipPaths = selectAllClipPaths(line);
+      expect(allClipPaths).toHaveLength(2);
+      expectClipPathDimensions(allClipPaths[0], {
         height: '445',
         width: '638',
         x: '-0.5',
         y: '11',
+      });
+      // The dots clipPath is always there; the dots use it only with clipDot = false. It is sized for the active dot (r=4, strokeWidth=2).
+      expectClipPathDimensions(allClipPaths[1], {
+        height: '455',
+        width: '638',
+        x: '-0.5',
+        y: '6',
       });
     });
 
@@ -119,11 +137,20 @@ describe('clip paths', () => {
         </LineChart>,
       );
       const line = container.querySelector('.recharts-line');
-      expectClipPath(line, {
+      const allClipPaths = selectAllClipPaths(line);
+      expect(allClipPaths).toHaveLength(2);
+      expectClipPathDimensions(allClipPaths[0], {
         height: '415',
         width: '319',
         x: '159',
         y: '11',
+      });
+      // The dots clipPath is always there; the dots use it only with clipDot = false. It is sized for the active dot (r=4, strokeWidth=2).
+      expectClipPathDimensions(allClipPaths[1], {
+        height: '425',
+        width: '329',
+        x: '154',
+        y: '6',
       });
     });
 
@@ -448,11 +475,18 @@ describe('clip paths', () => {
       );
       const area = container.querySelector('.recharts-area');
       const allClipPaths = selectAllClipPaths(area);
-      expect(allClipPaths).toHaveLength(2);
+      expect(allClipPaths).toHaveLength(3);
       expectClipPathDimensions(allClipPaths[0], {
         height: '830',
         width: '379',
         x: '99',
+        y: '-196.5',
+      });
+      // The dots clipPath is always there; the dots use it only with clipDot = false. It is sized for the active dot (r=4, strokeWidth=2).
+      expectClipPathDimensions(allClipPaths[1], {
+        height: '830',
+        width: '389',
+        x: '94',
         y: '-196.5',
       });
     });
@@ -466,12 +500,19 @@ describe('clip paths', () => {
       );
       const area = container.querySelector('.recharts-area');
       const allClipPaths = selectAllClipPaths(area);
-      expect(allClipPaths).toHaveLength(2);
+      expect(allClipPaths).toHaveLength(3);
       expectClipPathDimensions(allClipPaths[0], {
         height: '445',
         width: '638',
         x: '-0.5',
         y: '11',
+      });
+      // The dots clipPath is always there; the dots use it only with clipDot = false. It is sized for the active dot (r=4, strokeWidth=2).
+      expectClipPathDimensions(allClipPaths[1], {
+        height: '455',
+        width: '638',
+        x: '-0.5',
+        y: '6',
       });
     });
 
@@ -485,12 +526,19 @@ describe('clip paths', () => {
       );
       const area = container.querySelector('.recharts-area');
       const allClipPaths = selectAllClipPaths(area);
-      expect(allClipPaths).toHaveLength(2);
+      expect(allClipPaths).toHaveLength(3);
       expectClipPathDimensions(allClipPaths[0], {
         height: '415',
         width: '319',
         x: '159',
         y: '11',
+      });
+      // The dots clipPath is always there; the dots use it only with clipDot = false. It is sized for the active dot (r=4, strokeWidth=2).
+      expectClipPathDimensions(allClipPaths[1], {
+        height: '425',
+        width: '329',
+        x: '154',
+        y: '6',
       });
     });
 
