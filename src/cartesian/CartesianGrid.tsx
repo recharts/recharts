@@ -15,7 +15,8 @@ import { selectIsZoomed } from '../state/selectors/zoomSelectors';
 import { useAppSelector } from '../state/hooks';
 import { RechartsRootState } from '../state/store';
 import { useIsPanorama } from '../context/PanoramaContext';
-import { useClipPathId } from '../container/ClipPathProvider';
+import { useUniqueId } from '../util/useUniqueId';
+import { isFullViewport } from '../util/zoom/viewport';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
 import { isPositiveNumber } from '../util/isWellBehavedNumber';
@@ -612,7 +613,9 @@ export function CartesianGrid(propsWithFillObjects: Props) {
 
   const isPanorama = useIsPanorama();
   const isZoomed = useAppSelector(selectIsZoomed);
-  const clipPathId = useClipPathId();
+  const zoomedX = useAppSelector(state => !isFullViewport(state.zoom.viewport.x)) ?? false;
+  const zoomedY = useAppSelector(state => !isFullViewport(state.zoom.viewport.y)) ?? false;
+  const gridClipPathId = useUniqueId('recharts-grid-clip');
   const selectXAxis = React.useCallback(
     (state: RechartsRootState) =>
       selectAxisPropsNeededForCartesianGridTicksGenerator(state, 'xAxis', xAxisId, isPanorama),
@@ -731,10 +734,23 @@ export function CartesianGrid(propsWithFillObjects: Props) {
 
   return (
     <ZIndexLayer zIndex={propsIncludingDefaults.zIndex}>
-      <g
-        className="recharts-cartesian-grid"
-        clipPath={isZoomed && clipPathId != null ? `url(#${clipPathId})` : undefined}
-      >
+      <g className="recharts-cartesian-grid" clipPath={isZoomed ? `url(#${gridClipPathId})` : undefined}>
+        {isZoomed && (
+          <defs>
+            {/*
+             * Clips only the zoomed dimensions: lines along the plot edges of a dimension that is not
+             * zoomed keep their whole stroke, as they do without zoom.
+             */}
+            <clipPath id={gridClipPathId}>
+              <rect
+                x={zoomedX ? x : x - width / 2}
+                y={zoomedY ? y : y - height / 2}
+                width={zoomedX ? width : width * 2}
+                height={zoomedY ? height : height * 2}
+              />
+            </clipPath>
+          </defs>
+        )}
         {(background.definition != null ||
           horizontalStripes.definitions != null ||
           verticalStripes.definitions != null) && (
