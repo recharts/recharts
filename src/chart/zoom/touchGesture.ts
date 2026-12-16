@@ -20,7 +20,13 @@ import {
   panWithDrag,
   regionDimensions,
 } from './dragGesture';
-import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
+import {
+  applyZoomGestureEffects,
+  emptyZoomGestureStep,
+  isClaimedByAnotherZoomGesture,
+  ZoomGestureGeometry,
+  ZoomGestureStep,
+} from './zoomGestureStep';
 
 const DOUBLE_TAP_MS = 300;
 /** Maximum distance (px) between the two tap positions in a double-tap. */
@@ -205,7 +211,7 @@ type TouchGeometry = Pick<ZoomGestureGeometry, 'getOffset' | 'plotFractions' | '
  * does; `end` forgets any touch in progress, as when the gesture is uninstalled.
  */
 export type TouchGestureMachine = {
-  step: (event: Event, config: TouchGestureConfig, geometry: TouchGeometry) => ZoomGestureStep;
+  step: (event: Event, config: TouchGestureConfig, geometry: TouchGeometry, claimed?: boolean) => ZoomGestureStep;
   end: () => ZoomGestureStep;
 };
 
@@ -667,7 +673,7 @@ export function createTouchGestureMachine(): TouchGestureMachine {
   };
 
   return {
-    step: (event, nextConfig, nextGeometry) => {
+    step: (event, nextConfig, nextGeometry, claimed = false) => {
       step = emptyZoomGestureStep();
       config = nextConfig;
       if (!isTouchEvent(event)) {
@@ -679,6 +685,10 @@ export function createTouchGestureMachine(): TouchGestureMachine {
           break;
         case 'touchmove':
           onTouchMove(nextGeometry, event);
+          // A selection that lost its preview cannot commit on release, even if the winner unmounts.
+          if (claimed && step.matches.includes('touch.doubleTapDrag.select')) {
+            clearState();
+          }
           break;
         case 'touchend':
           onTouchEnd(nextGeometry, event);
@@ -724,7 +734,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     }
     handledEvents.add(event);
     const config = getConfig();
-    const step = machine.step(event, config, api);
+    const step = machine.step(event, config, api, isClaimedByAnotherZoomGesture(event, owner));
     if (event.type === 'touchcancel' || (event.type === 'touchend' && event.touches.length === 0)) {
       untrackTargets();
     }

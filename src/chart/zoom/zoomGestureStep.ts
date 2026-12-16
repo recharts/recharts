@@ -110,7 +110,8 @@ function claimEvent(event: Event, step: ZoomGestureStep, owner: ZoomGestureOwner
 }
 
 /**
- * Applies the effects of a step to the chart, unless another gesture already acted on the event.
+ * Applies the effects of a step to the chart. If another gesture claimed the event, this gesture
+ * can still clear its own selection overlay.
  * Returns whether a zoom or pan changed the viewport.
  */
 export function applyZoomGestureEffects(
@@ -120,6 +121,9 @@ export function applyZoomGestureEffects(
   { owner, onSelect }: { owner: ZoomGestureOwner; onSelect?: (selection: ZoomViewport) => void },
 ): boolean {
   if (!claimEvent(event, step, owner)) {
+    if (step.effects.some(effect => effect.type === 'selection' && effect.rect == null)) {
+      api.setSelection(null);
+    }
     return false;
   }
   let changed = false;

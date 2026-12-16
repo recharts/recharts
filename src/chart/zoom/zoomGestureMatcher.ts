@@ -90,7 +90,7 @@ export function createZoomGestureMatcher(): ZoomGestureMatcher {
       matches.push(...keyboardGestureStep(event, gestures.keyboard, geometry).matches);
     }
     if (gestures.touch != null) {
-      matches.push(...touch.step(event, gestures.touch, geometry).matches);
+      matches.push(...touch.step(event, gestures.touch, geometry, claimed).matches);
     }
     return matches;
   };
