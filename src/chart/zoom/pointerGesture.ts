@@ -173,6 +173,8 @@ export type PointerGestureMachine = {
    * and updates the pointer state shared with the click gesture. Touch is left to the touch gesture.
    */
   step: (event: Event, config: PointerGestureConfig, geometry: PointerGeometry) => ZoomGestureStep;
+  /** Drop a rejected drag while tracking the press for the click gesture. */
+  rejectDrag: () => void;
   /** Ends every press, as when the gesture is uninstalled, and forgets the shared pointer state. */
   end: (config: PointerGestureConfig) => ZoomGestureStep;
   /** Whether a press is tracked, so pointer events off the chart matter. */
@@ -384,6 +386,9 @@ export function createPointerGestureMachine(): PointerGestureMachine {
       }
       return step;
     },
+    rejectDrag: () => {
+      drag = null;
+    },
     end: nextConfig => {
       step = emptyZoomGestureStep();
       config = nextConfig;
@@ -434,8 +439,8 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     const config = getConfig();
     const step = machine.step(event, config, api);
     applyZoomGestureEffects(api, event, step, { owner, onSelect: config.onSelect });
-    if (machine.activeDrag() != null && isClaimedByAnotherZoomGesture(event, owner)) {
-      machine.end(config);
+    if (step.matches.length > 0 && isClaimedByAnotherZoomGesture(event, owner)) {
+      machine.rejectDrag();
     }
     // eslint-disable-next-line @typescript-eslint/no-use-before-define
     syncListeners();
