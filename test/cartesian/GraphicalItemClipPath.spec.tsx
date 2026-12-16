@@ -42,13 +42,7 @@ describe('GraphicalItemClipPath', () => {
         const { spy } = renderTestCase(function useNeedsClipDefault() {
           return useNeedsClip(0, 0);
         });
-        expectLastCalledWith(spy, {
-          needClip: false,
-          needClipX: false,
-          needClipY: false,
-          isXClippedByZoomOnly: false,
-          isYClippedByZoomOnly: false,
-        });
+        expectLastCalledWith(spy, { needClip: false, needClipX: false, needClipY: false });
       });
     });
 
@@ -66,13 +60,7 @@ describe('GraphicalItemClipPath', () => {
         const { spy } = renderTestCase(function useNeedsClipCategorical() {
           return useNeedsClip(0, 0);
         });
-        expectLastCalledWith(spy, {
-          needClip: false,
-          needClipX: false,
-          needClipY: false,
-          isXClippedByZoomOnly: false,
-          isYClippedByZoomOnly: false,
-        });
+        expectLastCalledWith(spy, { needClip: false, needClipX: false, needClipY: false });
       });
 
       it('should have allowDataOverflow=false in XAxis settings', () => {
@@ -108,13 +96,7 @@ describe('GraphicalItemClipPath', () => {
         const { spy } = renderTestCase(function useNeedsClipNumerical() {
           return useNeedsClip(0, 0);
         });
-        expectLastCalledWith(spy, {
-          needClip: false,
-          needClipX: false,
-          needClipY: false,
-          isXClippedByZoomOnly: false,
-          isYClippedByZoomOnly: false,
-        });
+        expectLastCalledWith(spy, { needClip: false, needClipX: false, needClipY: false });
       });
 
       it('should have allowDataOverflow=false in XAxis settings even with type="number"', () => {
@@ -147,13 +129,7 @@ describe('GraphicalItemClipPath', () => {
         const { spy } = renderTestCase(function useNeedsClipWithOverflow() {
           return useNeedsClip(0, 0);
         });
-        expectLastCalledWith(spy, {
-          needClip: true,
-          needClipX: true,
-          needClipY: false,
-          isXClippedByZoomOnly: false,
-          isYClippedByZoomOnly: false,
-        });
+        expectLastCalledWith(spy, { needClip: true, needClipX: true, needClipY: false });
       });
 
       it('should have allowDataOverflow=true in XAxis settings', () => {
@@ -187,13 +163,7 @@ describe('GraphicalItemClipPath', () => {
         const { spy } = renderTestCase(function useNeedsClipYOverflow() {
           return useNeedsClip(0, 0);
         });
-        expectLastCalledWith(spy, {
-          needClip: true,
-          needClipX: false,
-          needClipY: true,
-          isXClippedByZoomOnly: false,
-          isYClippedByZoomOnly: false,
-        });
+        expectLastCalledWith(spy, { needClip: true, needClipX: false, needClipY: true });
       });
     });
 
@@ -211,13 +181,7 @@ describe('GraphicalItemClipPath', () => {
         const { spy } = renderTestCase(function useNeedsClipBothOverflow() {
           return useNeedsClip(0, 0);
         });
-        expectLastCalledWith(spy, {
-          needClip: true,
-          needClipX: true,
-          needClipY: true,
-          isXClippedByZoomOnly: false,
-          isYClippedByZoomOnly: false,
-        });
+        expectLastCalledWith(spy, { needClip: true, needClipX: true, needClipY: true });
       });
     });
 
@@ -235,13 +199,7 @@ describe('GraphicalItemClipPath', () => {
         const { spy } = renderTestCase(function useNeedsClipNumericalOverflow() {
           return useNeedsClip(0, 0);
         });
-        expectLastCalledWith(spy, {
-          needClip: true,
-          needClipX: true,
-          needClipY: false,
-          isXClippedByZoomOnly: false,
-          isYClippedByZoomOnly: false,
-        });
+        expectLastCalledWith(spy, { needClip: true, needClipX: true, needClipY: false });
       });
 
       it('should render a GraphicalItemClipPath element', () => {
@@ -377,13 +335,7 @@ describe('GraphicalItemClipPath', () => {
       const { spy: catSpy } = renderCategorical(function useNeedsClipCat() {
         return useNeedsClip(0, 0);
       });
-      expect(catSpy.mock.lastCall?.[0]).toEqual({
-        needClip: false,
-        needClipX: false,
-        needClipY: false,
-        isXClippedByZoomOnly: false,
-        isYClippedByZoomOnly: false,
-      });
+      expect(catSpy.mock.lastCall?.[0]).toEqual({ needClip: false, needClipX: false, needClipY: false });
 
       // Numerical axis - also no clip
       const renderNumerical = createSelectorTestCase(({ children }) => (
@@ -396,13 +348,7 @@ describe('GraphicalItemClipPath', () => {
       const { spy: numSpy } = renderNumerical(function useNeedsClipNum() {
         return useNeedsClip(0, 0);
       });
-      expect(numSpy.mock.lastCall?.[0]).toEqual({
-        needClip: false,
-        needClipX: false,
-        needClipY: false,
-        isXClippedByZoomOnly: false,
-        isYClippedByZoomOnly: false,
-      });
+      expect(numSpy.mock.lastCall?.[0]).toEqual({ needClip: false, needClipX: false, needClipY: false });
 
       // Only explicit allowDataOverflow enables clip
       const renderWithOverflow = createSelectorTestCase(({ children }) => (
@@ -415,13 +361,7 @@ describe('GraphicalItemClipPath', () => {
       const { spy: overflowSpy } = renderWithOverflow(function useNeedsClipOverflow() {
         return useNeedsClip(0, 0);
       });
-      expect(overflowSpy.mock.lastCall?.[0]).toEqual({
-        needClip: true,
-        needClipX: true,
-        needClipY: false,
-        isXClippedByZoomOnly: false,
-        isYClippedByZoomOnly: false,
-      });
+      expect(overflowSpy.mock.lastCall?.[0]).toEqual({ needClip: true, needClipX: true, needClipY: false });
     });
 
     it('YAxis settings also have allowDataOverflow=false by default', () => {

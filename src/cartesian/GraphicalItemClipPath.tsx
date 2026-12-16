@@ -33,20 +33,11 @@ export function useNeedsClip(xAxisId: AxisId, yAxisId: AxisId) {
   const zoomedX = useAppSelector(state => !isPanorama && !isFullViewport(state.zoom.viewport.x)) ?? false;
   const zoomedY = useAppSelector(state => !isPanorama && !isFullViewport(state.zoom.viewport.y)) ?? false;
 
-  const overflowX: boolean = xAxis?.allowDataOverflow ?? implicitXAxis.allowDataOverflow;
-  const overflowY: boolean = yAxis?.allowDataOverflow ?? implicitYAxis.allowDataOverflow;
-  const needClipX = overflowX || zoomedX;
-  const needClipY = overflowY || zoomedY;
+  const needClipX: boolean = (xAxis?.allowDataOverflow ?? implicitXAxis.allowDataOverflow) || zoomedX;
+  const needClipY: boolean = (yAxis?.allowDataOverflow ?? implicitYAxis.allowDataOverflow) || zoomedY;
   const needClip = needClipX || needClipY;
 
-  return {
-    needClip,
-    needClipX,
-    needClipY,
-    /** Clipped only because the dimension is zoomed, not because the axis lets data overflow. */
-    isXClippedByZoomOnly: zoomedX && !overflowX,
-    isYClippedByZoomOnly: zoomedY && !overflowY,
-  };
+  return { needClip, needClipX, needClipY };
 }
 
 /**
@@ -57,8 +48,6 @@ export function useNeedsClip(xAxisId: AxisId, yAxisId: AxisId) {
 export type GraphicalItemClipArea = CartesianViewBoxRequired & {
   isXClipped: boolean;
   isYClipped: boolean;
-  isXClippedByZoomOnly: boolean;
-  isYClippedByZoomOnly: boolean;
 };
 
 /**
@@ -67,7 +56,7 @@ export type GraphicalItemClipArea = CartesianViewBoxRequired & {
 export function useGraphicalItemClipArea(xAxisId: AxisId, yAxisId: AxisId): GraphicalItemClipArea | undefined {
   const plotArea = usePlotArea();
 
-  const { needClipX, needClipY, needClip, isXClippedByZoomOnly, isYClippedByZoomOnly } = useNeedsClip(xAxisId, yAxisId);
+  const { needClipX, needClipY, needClip } = useNeedsClip(xAxisId, yAxisId);
   const xAxisRange = useAppSelector(state => selectXAxisRange(state, xAxisId, false));
   const yAxisRange = useAppSelector(state => selectYAxisRange(state, yAxisId, false));
 
@@ -89,19 +78,15 @@ export function useGraphicalItemClipArea(xAxisId: AxisId, yAxisId: AxisId): Grap
     height: clipHeight,
     isXClipped: needClipX && xAxisRange != null,
     isYClipped: needClipY && yAxisRange != null,
-    isXClippedByZoomOnly,
-    isYClippedByZoomOnly,
   };
 }
 
 /**
  * The clip path of a graphical item, `clipPath-${clipPathId}`.
  *
- * With `dotSize`, the diameter of a dot including its stroke, also the clip path of its dots,
- * `clipPath-dots-${clipPathId}`, while a dimension is clipped only because it is zoomed. A zoomed
- * chart clips the data outside the viewport, but a data point inside it keeps its whole dot, as it
- * does without zoom: along such a dimension the dots reach past the clip area by half their size.
- * Otherwise the dots use the clip path of the item, and no clip path of their own is rendered.
+ * With `dotSize`, the diameter of a dot including its stroke, it also renders the clip path of the
+ * item's dots, `clipPath-dots-${clipPathId}`. It reaches past the clip area of the item by half a
+ * dot along each clipped dimension, so a dot on a data point at the edge is drawn whole.
  */
 export function GraphicalItemClipPath({
   xAxisId,
@@ -115,15 +100,15 @@ export function GraphicalItemClipPath({
     return null;
   }
 
-  const padX = dotSize != null && clipArea.isXClippedByZoomOnly ? dotSize / 2 : 0;
-  const padY = dotSize != null && clipArea.isYClippedByZoomOnly ? dotSize / 2 : 0;
+  const padX = dotSize != null && clipArea.isXClipped ? dotSize / 2 : 0;
+  const padY = dotSize != null && clipArea.isYClipped ? dotSize / 2 : 0;
 
   return (
     <>
       <clipPath id={`clipPath-${clipPathId}`}>
         <rect x={clipArea.x} y={clipArea.y} width={clipArea.width} height={clipArea.height} />
       </clipPath>
-      {(padX > 0 || padY > 0) && (
+      {dotSize != null && (
         <clipPath id={`clipPath-dots-${clipPathId}`}>
           <rect
             x={clipArea.x - padX}

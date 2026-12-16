@@ -30,6 +30,14 @@ interface DotProps {
    * The radius of dot.
    */
   r?: number | string;
+  /**
+   * Applies to the dots of a Line or an Area that is clipped: when the chart is zoomed, or when an axis
+   * has `allowDataOverflow`.
+   *
+   * By default, dots on the data points at the edge of the plot area are drawn whole: they reach past
+   * the plot area by half a dot. Set `clipDot` to `true` to clip the dots exactly at the plot area,
+   * like the line or area itself.
+   */
   clipDot?: boolean;
 }
 
