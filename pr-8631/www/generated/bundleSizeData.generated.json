@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 994874,
-    "totalSizeLabel": "971.56 KB",
+    "totalSize": 994883,
+    "totalSizeLabel": "971.57 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-16T20:50:05.523Z",
+    "generatedAt": "2026-12-16T21:18:13.388Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1918398,
+        "bytes": 1918370,
         "humanReadableSize": "1.83 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 997831,
-        "humanReadableSize": "974.44 KB",
+        "bytes": 997840,
+        "humanReadableSize": "974.45 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 317582,
-        "humanReadableSize": "310.14 KB",
-        "reductionFromBaselinePercent": 68.17
+        "bytes": 317513,
+        "humanReadableSize": "310.07 KB",
+        "reductionFromBaselinePercent": 68.18
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104505,
-        "humanReadableSize": "102.06 KB",
+        "bytes": 104485,
+        "humanReadableSize": "102.04 KB",
         "reductionFromBaselinePercent": 89.53
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 994874,
+      "value": 994883,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 647227,
+          "value": 647236,
           "children": [
             {
               "name": "state",
@@ -759,7 +759,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 100627,
+              "value": 100636,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -769,7 +769,7 @@
                 {
                   "name": "CartesianGrid.tsx",
                   "fullPath": "src/cartesian/CartesianGrid.tsx",
-                  "value": 17619
+                  "value": 17628
                 },
                 {
                   "name": "CartesianAxis.tsx",
@@ -2559,45 +2559,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 994874,
-    "totalSizeLabel": "971.56 KB",
+    "totalSize": 994883,
+    "totalSizeLabel": "971.57 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-16T20:50:03.325Z",
+    "generatedAt": "2026-12-16T21:18:11.303Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1918398,
+        "bytes": 1918370,
         "humanReadableSize": "1.83 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 997831,
-        "humanReadableSize": "974.44 KB",
+        "bytes": 997840,
+        "humanReadableSize": "974.45 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 317582,
-        "humanReadableSize": "310.14 KB",
-        "reductionFromBaselinePercent": 68.17
+        "bytes": 317513,
+        "humanReadableSize": "310.07 KB",
+        "reductionFromBaselinePercent": 68.18
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104505,
-        "humanReadableSize": "102.06 KB",
+        "bytes": 104485,
+        "humanReadableSize": "102.04 KB",
         "reductionFromBaselinePercent": 89.53
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 994874,
+      "value": 994883,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 647227,
+          "value": 647236,
           "children": [
             {
               "name": "state",
@@ -3317,7 +3317,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 100627,
+              "value": 100636,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -3327,7 +3327,7 @@
                 {
                   "name": "CartesianGrid.tsx",
                   "fullPath": "src/cartesian/CartesianGrid.tsx",
-                  "value": 17619
+                  "value": 17628
                 },
                 {
                   "name": "CartesianAxis.tsx",
