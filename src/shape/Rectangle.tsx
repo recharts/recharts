@@ -2,7 +2,7 @@
  * @fileOverview Rectangle
  */
 import * as React from 'react';
-import { SVGProps, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SVGProps, useCallback, useEffect, useRef, useState } from 'react';
 import { clsx } from '../util/clsx';
 import { RechartsFill } from '../fill/RechartsFill';
 import { FillObjectPaint, getShapeBounds } from '../fill/fillDefinitions';
@@ -223,18 +223,31 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
   const { x, y, width, height, radius, className } = props;
   const { animationEasing, animationDuration, animationBegin, isAnimationActive, isUpdateAnimationActive } = props;
 
+  const roundedX = round(x);
+  const roundedY = round(y);
+  const roundedWidth = round(width);
+  const roundedHeight = round(height);
+  const roundedRadius = Array.isArray(radius) ? radius.map(round) : round(radius);
+
   /*
-   * These refs track the last rendered frame. The animation render prop rounds its interpolated
-   * values to four decimals, so the raw props are rounded the same way before comparing: otherwise
-   * fractional geometry (e.g. width={80.123456}, stored as 80.1235) would look like a geometry
-   * change on every unrelated render and start a no-op animation.
+   * These refs track the last rendered frame. The props are rounded to the same four decimals that
+   * the animation render prop interpolates and the path renders, so fractional geometry (e.g.
+   * width={80.123456}, stored as 80.1235) does not look like a geometry change on every unrelated
+   * render and does not start a no-op animation.
    */
-  const prevWidthRef = useRef<number>(round(width));
-  const prevHeightRef = useRef<number>(round(height));
-  const prevXRef = useRef<number>(round(x));
-  const prevYRef = useRef<number>(round(y));
-  const animationIdInput = useMemo(() => ({ x, y, width, height, radius }), [x, y, width, height, radius]);
-  const animationId = useAnimationId(animationIdInput, 'rectangle-');
+  const prevWidthRef = useRef<number>(roundedWidth);
+  const prevHeightRef = useRef<number>(roundedHeight);
+  const prevXRef = useRef<number>(roundedX);
+  const prevYRef = useRef<number>(roundedY);
+
+  /*
+   * The animation id decides when the timeline restarts, so derive it from the rounded values too:
+   * a change smaller than the rendered precision must not restart an animation.
+   */
+  const animationId = useAnimationId(
+    JSON.stringify([roundedX, roundedY, roundedWidth, roundedHeight, roundedRadius]),
+    'rectangle-',
+  );
 
   /*
    * Re-render once the shrink-to-zero animation is over. By then the tracked previous size is zero
@@ -249,10 +262,6 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
   const hasInvalidGeometry = x !== +x || y !== +y || width !== +width || height !== +height;
   const hasZeroDimension = width === 0 || height === 0;
   const wasVisibleBefore = prevWidthRef.current !== 0 && prevHeightRef.current !== 0;
-  const roundedX = round(x);
-  const roundedY = round(y);
-  const roundedWidth = round(width);
-  const roundedHeight = round(height);
   /*
    * The tracked frame is behind the target while a transition is in flight, so comparing the rounded
    * props against it both starts the animation on a geometry change and keeps it running across
