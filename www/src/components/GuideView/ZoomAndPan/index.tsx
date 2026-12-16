@@ -474,6 +474,23 @@ type ZoomViewport = { x?: AxisViewport; y?: AxisViewport };
         This is different from a <LinkToApi>Brush</LinkToApi> without <code>ZoomAndPan</code>, which filters the data to
         an index range. That Brush moves by whole data points; zoom moves smoothly, also between categories.
       </p>
+
+      <h3>Dots at the edge</h3>
+      <p>
+        The dots of a <LinkToApi>Line</LinkToApi> or an <LinkToApi>Area</LinkToApi> are clipped like the line itself, so
+        a dot on a data point at the edge of the plot area is cut in half. Set <code>clipDot</code> to{' '}
+        <code>false</code> to draw such dots whole. They then reach past the plot area by half a dot, along the zoomed
+        axes only. The active dot has its own <code>clipDot</code> option.
+      </p>
+      <pre>{`<Line
+  dataKey="uv"
+  dot={{ clipDot: false }}
+  activeDot={{ clipDot: false }}
+/>`}</pre>
+      <p>
+        Set it in the object form of <code>dot</code> and <code>activeDot</code>. The same option applies when an axis
+        has <code>allowDataOverflow</code>.
+      </p>
     </article>
   );
 }
