@@ -32,7 +32,7 @@ interface CrossProps {
    * The x-coordinate of the top left point in the boundary box of the cross.
    */
   left?: number;
-  className?: number;
+  className?: string;
 }
 
 /**
