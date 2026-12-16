@@ -2507,6 +2507,56 @@ describe('stacked Bar overflowing axis domain: https://github.com/recharts/recha
     expect(Number(vPaths[0].getAttribute('width'))).toBeGreaterThan(0);
   });
 
+  it('should preserve the visible log-axis segment when its end cannot map to a log scale', () => {
+    const logNegativeEndData = [{ name: 'A', uv: 10, pv: -20 }];
+
+    const renderHorizontal = createSelectorTestCase(({ children }) => (
+      <BarChart width={300} height={300} data={logNegativeEndData}>
+        <XAxis dataKey="name" />
+        <YAxis scale="log" domain={[1, 100]} allowDataOverflow />
+        <Bar id="bar-uv" dataKey="uv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-pv" dataKey="pv" stackId="a" isAnimationActive={false} />
+        {children}
+      </BarChart>
+    ));
+
+    const { container: hContainer, spy: hPvSpy } = renderHorizontal(state =>
+      selectBarRectangles(state, 'bar-pv', false, undefined),
+    );
+    const hPvRects = hPvSpy.mock.lastCall?.[0];
+    assertNotNull(hPvRects);
+    expect(hPvRects).toHaveLength(1);
+    expect(hPvRects[0].value).toEqual([10, -10]);
+    expect(Number.isFinite(hPvRects[0].height)).toBe(true);
+    expect(Math.abs(hPvRects[0].height)).toBeGreaterThan(0);
+
+    const hPaths = getAllBarPaths(hContainer);
+    expect(hPaths).toHaveLength(2);
+
+    const renderVertical = createSelectorTestCase(({ children }) => (
+      <BarChart layout="vertical" width={300} height={300} data={logNegativeEndData}>
+        <XAxis type="number" scale="log" domain={[1, 100]} allowDataOverflow />
+        <YAxis type="category" dataKey="name" />
+        <Bar id="bar-uv" dataKey="uv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-pv" dataKey="pv" stackId="a" isAnimationActive={false} />
+        {children}
+      </BarChart>
+    ));
+
+    const { container: vContainer, spy: vPvSpy } = renderVertical(state =>
+      selectBarRectangles(state, 'bar-pv', false, undefined),
+    );
+    const vPvRects = vPvSpy.mock.lastCall?.[0];
+    assertNotNull(vPvRects);
+    expect(vPvRects).toHaveLength(1);
+    expect(vPvRects[0].value).toEqual([10, -10]);
+    expect(Number.isFinite(vPvRects[0].width)).toBe(true);
+    expect(Math.abs(vPvRects[0].width)).toBeGreaterThan(0);
+
+    const vPaths = getAllBarPaths(vContainer);
+    expect(vPaths).toHaveLength(2);
+  });
+
   it('should preserve the plot clip when an overflowing bar becomes active', () => {
     mockGetBoundingClientRect({ width: 300, height: 300 });
     const overflowData = [{ name: 'A', uv: 80, pv: 60 }];

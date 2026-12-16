@@ -1384,15 +1384,27 @@ function mapBarValueRange(
   value: ReadonlyArray<unknown>,
   stackedBarStart: number | undefined,
 ): [number, number] | null {
-  let baseValueScale = scale.map(value[0]);
-  if (baseValueScale == null || isNan(baseValueScale)) {
-    baseValueScale = isNumber(value[0]) ? stackedBarStart : undefined;
-  }
-  const currentValueScale = scale.map(value[1]);
-  if (baseValueScale == null || isNan(baseValueScale) || currentValueScale == null || isNan(currentValueScale)) {
+  const rawBaseValueScale = scale.map(value[0]);
+  const rawCurrentValueScale = scale.map(value[1]);
+  const isBaseValid = rawBaseValueScale != null && !isNan(rawBaseValueScale);
+  const isCurrentValid = rawCurrentValueScale != null && !isNan(rawCurrentValueScale);
+  if (!isBaseValid && !isCurrentValid) {
     return null;
   }
-  return [baseValueScale, currentValueScale];
+  const baseValueScale = isBaseValid ? rawBaseValueScale : undefined;
+  const resolvedBaseValueScale = baseValueScale == null && isNumber(value[0]) ? stackedBarStart : baseValueScale;
+  const currentValueScale = isCurrentValid ? rawCurrentValueScale : undefined;
+  const resolvedCurrentValueScale =
+    currentValueScale == null && isNumber(value[1]) ? stackedBarStart : currentValueScale;
+  if (
+    resolvedBaseValueScale == null ||
+    isNan(resolvedBaseValueScale) ||
+    resolvedCurrentValueScale == null ||
+    isNan(resolvedCurrentValueScale)
+  ) {
+    return null;
+  }
+  return [resolvedBaseValueScale, resolvedCurrentValueScale];
 }
 
 export function computeBarRectangles({
