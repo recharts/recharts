@@ -368,9 +368,9 @@ describe('Rectangle animation', () => {
           assertNotNull(changeFillButton);
           act(() => changeFillButton.click());
 
-          // the unrelated render must not switch the animation off
+          // the unrelated render must not switch the animation off, nor rebase its start
           expect(animationManager.isAnimating()).toBe(true);
-          expect(getRectPath(container)).not.toBe(expectedPathAfterWidthChange);
+          expect(getRectPath(container)).toBe(pathBeforeUnrelatedRender);
 
           await animationManager.setAnimationProgress(0.75);
           expect(getRectPath(container)).not.toBe(expectedPathAfterWidthChange);
@@ -489,14 +489,15 @@ describe('Rectangle animation', () => {
       <SubPrecisionWidthTestCase>{children}</SubPrecisionWidthTestCase>
     ));
 
-    it('should not remount the animation', async () => {
+    it('should not remount or jump the animation', async () => {
       const { container, animationManager } = renderSubPrecisionWidthTestCase();
       await prime(container);
       expect(animationManager.isAnimating()).toBe(true);
       await animationManager.setAnimationProgress(0.5);
-      expect(getRectPath(container)).not.toBe(expectedPathBeforeWidthChange);
-      const pathHalfway = getFirstRect(container);
-      pathHalfway.setAttribute('data-halfway', 'true');
+      const pathHalfway = getRectPath(container);
+      expect(pathHalfway).not.toBe(expectedPathBeforeWidthChange);
+      const halfwayElement = getFirstRect(container);
+      halfwayElement.setAttribute('data-halfway', 'true');
 
       const jitterButton = container.querySelectorAll('button')[1];
       assertNotNull(jitterButton);
@@ -505,9 +506,11 @@ describe('Rectangle animation', () => {
       /*
        * The new width differs in the seventh decimal only, so it rounds to the same four decimals and
        * must not produce a new animation id - that would remount JavascriptAnimate and restart the
-       * timeline. Keeping the same path element proves the animation was not remounted.
+       * timeline. Keeping the same path element proves the animation was not remounted, and keeping
+       * the same path proves the start geometry was not rebased to the painted frame.
        */
       expect(container.querySelector('[data-halfway]')).not.toBeNull();
+      expect(getRectPath(container)).toBe(pathHalfway);
       expect(animationManager.isAnimating()).toBe(true);
 
       await animationManager.completeAnimation();

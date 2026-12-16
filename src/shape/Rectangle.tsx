@@ -251,6 +251,22 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
   );
 
   /*
+   * The geometry the current timeline started from. The render prop below writes every painted frame
+   * into the prev*Ref trackers, so a parent render in the middle of a retained timeline (same
+   * animation id) would otherwise rebase the interpolation start to that painted frame while
+   * JavascriptAnimate keeps its progress - and the rectangle would jump forward. Capture the start
+   * once per timeline instead.
+   */
+  const timelineStartRef = useRef<{
+    animationId: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const timelineStart = timelineStartRef.current?.animationId === animationId ? timelineStartRef.current : null;
+
+  /*
    * Re-render once the shrink-to-zero animation is over. By then the tracked previous size is zero
    * too, so the zero-dimension check below unmounts the rectangle instead of leaving an invisible
    * zero-size path behind.
@@ -291,6 +307,17 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
       prevHeightRef.current = roundedHeight;
       prevXRef.current = roundedX;
       prevYRef.current = roundedY;
+      // This render painted the props, so the next timeline has to start from them too.
+      timelineStartRef.current = null;
+    }
+    if (timelineStartRef.current?.animationId !== animationId) {
+      timelineStartRef.current = {
+        animationId,
+        x: prevXRef.current,
+        y: prevYRef.current,
+        width: prevWidthRef.current,
+        height: prevHeightRef.current,
+      };
     }
   });
 
@@ -330,6 +357,15 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
   const prevX = prevXRef.current;
   const prevY = prevYRef.current;
 
+  /*
+   * A new timeline starts from the last painted frame; a retained one keeps its original start so
+   * that a parent render cannot rebase it mid-flight.
+   */
+  const startWidth = timelineStart?.width ?? prevWidth;
+  const startHeight = timelineStart?.height ?? prevHeight;
+  const startX = timelineStart?.x ?? prevX;
+  const startY = timelineStart?.y ?? prevY;
+
   const from = `0px ${totalLength === -1 ? 1 : totalLength}px`;
   const to = `${totalLength}px ${totalLength}px`;
   const transition = getTransitionVal(
@@ -350,10 +386,10 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
       onAnimationEnd={hasZeroDimension ? handleAnimationEnd : undefined}
     >
       {(animationElapsedTime: number) => {
-        const currWidth = interpolate(prevWidth, width, animationElapsedTime);
-        const currHeight = interpolate(prevHeight, height, animationElapsedTime);
-        const currX = interpolate(prevX, x, animationElapsedTime);
-        const currY = interpolate(prevY, y, animationElapsedTime);
+        const currWidth = interpolate(startWidth, width, animationElapsedTime);
+        const currHeight = interpolate(startHeight, height, animationElapsedTime);
+        const currX = interpolate(startX, x, animationElapsedTime);
+        const currY = interpolate(startY, y, animationElapsedTime);
         if (pathRef.current) {
           prevWidthRef.current = currWidth;
           prevHeightRef.current = currHeight;
