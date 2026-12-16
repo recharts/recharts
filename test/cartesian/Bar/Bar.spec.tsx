@@ -1,12 +1,14 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, test, vi } from 'vitest';
 import { act, fireEvent } from '@testing-library/react';
+import { scaleLinear } from 'victory-vendor/d3-scale';
 import { renderWithStrictMode } from '../../helper/renderWithStrictMode';
 import {
   Bar,
   BarChart,
   BarProps,
   Brush,
+  CustomScaleDefinition,
   DefaultZIndexes,
   Legend,
   LegendType,
@@ -2584,5 +2586,91 @@ describe('stacked Bar overflowing axis domain: https://github.com/recharts/recha
     const pvActiveClipped = activeBars[1].closest('[clip-path="url(#clipPath-bar-pv)"]');
     expect(uvActiveClipped).not.toBeNull();
     expect(pvActiveClipped).not.toBeNull();
+  });
+
+  it('should resolve unmappable endpoints against the appropriate domain boundary for bounded custom scales', () => {
+    const createBoundedScale = (
+      domainTuple: ReadonlyArray<number> = [0, 100],
+      rangeTuple: ReadonlyArray<number> = [0, 100],
+    ): CustomScaleDefinition<number> => {
+      const inner = scaleLinear().domain(domainTuple).range(rangeTuple);
+      function bounded(input: number): number | undefined {
+        const [min, max] = inner.domain();
+        const lo = Math.min(min, max);
+        const hi = Math.max(min, max);
+        if (input < lo || input > hi) {
+          return undefined;
+        }
+        return inner(input);
+      }
+      function domain(): ReadonlyArray<number>;
+      function domain(newDomain: ReadonlyArray<number>): CustomScaleDefinition<number>;
+      function domain(newDomain?: ReadonlyArray<number>): ReadonlyArray<number> | CustomScaleDefinition<number> {
+        if (newDomain == null) {
+          return inner.domain();
+        }
+        return createBoundedScale(newDomain, inner.range());
+      }
+      function range(): ReadonlyArray<number>;
+      function range(newRange: ReadonlyArray<number>): CustomScaleDefinition<number>;
+      function range(newRange?: ReadonlyArray<number>): ReadonlyArray<number> | CustomScaleDefinition<number> {
+        if (newRange == null) {
+          return inner.range();
+        }
+        return createBoundedScale(inner.domain(), newRange);
+      }
+      return Object.assign(bounded, {
+        domain,
+        range,
+        copy: () => createBoundedScale(inner.domain(), inner.range()),
+        ticks: (count: number | undefined) => inner.ticks(count),
+      });
+    };
+
+    const boundedData = [{ name: 'A', uv: 50, pv: 150 }];
+
+    const renderHorizontal = createSelectorTestCase(({ children }) => (
+      <BarChart width={300} height={300} data={boundedData}>
+        <XAxis dataKey="name" />
+        <YAxis scale={createBoundedScale()} domain={[0, 100]} allowDataOverflow />
+        <Bar id="bar-uv" dataKey="uv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-pv" dataKey="pv" stackId="a" isAnimationActive={false} />
+        {children}
+      </BarChart>
+    ));
+
+    const { spy: hUvSpy } = renderHorizontal(state => selectBarRectangles(state, 'bar-uv', false, undefined));
+    const hUv = hUvSpy.mock.lastCall?.[0];
+    assertNotNull(hUv);
+
+    const { spy: hPvSpy } = renderHorizontal(state => selectBarRectangles(state, 'bar-pv', false, undefined));
+    const hPv = hPvSpy.mock.lastCall?.[0];
+    assertNotNull(hPv);
+    expect(hPv[0].value).toEqual([50, 200]);
+    // pv spans [50, 100] above uv [0, 50], not [50, 0] overlapping uv
+    expect(hPv[0].y + hPv[0].height).toBeCloseTo(hUv[0].y, 5);
+    expect(hPv[0].y).toBeLessThan(hUv[0].y);
+
+    const renderVertical = createSelectorTestCase(({ children }) => (
+      <BarChart layout="vertical" width={300} height={300} data={boundedData}>
+        <XAxis type="number" scale={createBoundedScale()} domain={[0, 100]} allowDataOverflow />
+        <YAxis type="category" dataKey="name" />
+        <Bar id="bar-uv" dataKey="uv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-pv" dataKey="pv" stackId="a" isAnimationActive={false} />
+        {children}
+      </BarChart>
+    ));
+
+    const { spy: vUvSpy } = renderVertical(state => selectBarRectangles(state, 'bar-uv', false, undefined));
+    const vUv = vUvSpy.mock.lastCall?.[0];
+    assertNotNull(vUv);
+
+    const { spy: vPvSpy } = renderVertical(state => selectBarRectangles(state, 'bar-pv', false, undefined));
+    const vPv = vPvSpy.mock.lastCall?.[0];
+    assertNotNull(vPv);
+    expect(vPv[0].value).toEqual([50, 200]);
+    // pv spans [50, 100] to the right of uv [0, 50], not [50, 0] overlapping uv
+    expect(vPv[0].x).toBeCloseTo(vUv[0].x + vUv[0].width, 5);
+    expect(vPv[0].width).toBeGreaterThan(0);
   });
 });

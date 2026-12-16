@@ -1379,32 +1379,49 @@ function BarImpl(props: BarImplProps) {
   );
 }
 
-function mapBarValueRange(
+function resolveEndpointScale(
   scale: BaseAxisWithScale['scale'],
-  value: ReadonlyArray<unknown>,
-  stackedBarStart: number | undefined,
-): [number, number] | null {
+  rawEndpoint: unknown,
+  mappedValue: number | undefined,
+): number | undefined {
+  if (mappedValue != null && !isNan(mappedValue)) {
+    return mappedValue;
+  }
+  if (!isNumber(rawEndpoint)) {
+    return undefined;
+  }
+  const domain = scale.domain();
+  if (domain.length !== 2 || !isNumber(domain[0]) || !isNumber(domain[1])) {
+    return undefined;
+  }
+  const minDomain = Math.min(domain[0], domain[1]);
+  const maxDomain = Math.max(domain[0], domain[1]);
+  if (rawEndpoint < minDomain) {
+    return scale.map(minDomain);
+  }
+  if (rawEndpoint > maxDomain) {
+    return scale.map(maxDomain);
+  }
+  return undefined;
+}
+
+function mapBarValueRange(scale: BaseAxisWithScale['scale'], value: ReadonlyArray<unknown>): [number, number] | null {
   const rawBaseValueScale = scale.map(value[0]);
   const rawCurrentValueScale = scale.map(value[1]);
   const isBaseValid = rawBaseValueScale != null && !isNan(rawBaseValueScale);
   const isCurrentValid = rawCurrentValueScale != null && !isNan(rawCurrentValueScale);
-  if (!isBaseValid && !isCurrentValid) {
-    return null;
-  }
-  const baseValueScale = isBaseValid ? rawBaseValueScale : undefined;
-  const resolvedBaseValueScale = baseValueScale == null && isNumber(value[0]) ? stackedBarStart : baseValueScale;
-  const currentValueScale = isCurrentValid ? rawCurrentValueScale : undefined;
-  const resolvedCurrentValueScale =
-    currentValueScale == null && isNumber(value[1]) ? stackedBarStart : currentValueScale;
+  const baseValueScale = resolveEndpointScale(scale, value[0], rawBaseValueScale);
+  const currentValueScale = resolveEndpointScale(scale, value[1], rawCurrentValueScale);
   if (
-    resolvedBaseValueScale == null ||
-    isNan(resolvedBaseValueScale) ||
-    resolvedCurrentValueScale == null ||
-    isNan(resolvedCurrentValueScale)
+    baseValueScale == null ||
+    isNan(baseValueScale) ||
+    currentValueScale == null ||
+    isNan(currentValueScale) ||
+    (!isBaseValid && !isCurrentValid && baseValueScale === currentValueScale)
   ) {
     return null;
   }
-  return [resolvedBaseValueScale, resolvedCurrentValueScale];
+  return [baseValueScale, currentValueScale];
 }
 
 export function computeBarRectangles({
@@ -1472,7 +1489,7 @@ export function computeBarRectangles({
       const minPointSize = minPointSizeCallback(minPointSizeProp)(value[1], index);
 
       if (layout === 'horizontal') {
-        const mapped = mapBarValueRange(yAxis.scale, value, stackedBarStart);
+        const mapped = mapBarValueRange(yAxis.scale, value);
         if (mapped == null) {
           return null;
         }
@@ -1502,7 +1519,7 @@ export function computeBarRectangles({
           height += delta;
         }
       } else {
-        const mapped = mapBarValueRange(xAxis.scale, value, stackedBarStart);
+        const mapped = mapBarValueRange(xAxis.scale, value);
         if (mapped == null) {
           return null;
         }
