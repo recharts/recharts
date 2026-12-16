@@ -16,6 +16,7 @@ import { useAppSelector } from '../state/hooks';
 import { RechartsRootState } from '../state/store';
 import { useIsPanorama } from '../context/PanoramaContext';
 import { useUniqueId } from '../util/useUniqueId';
+import { useClipPathId } from '../container/ClipPathProvider';
 import { isFullViewport } from '../util/zoom/viewport';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
@@ -578,6 +579,32 @@ const defaultLegacyGridThemeProps: ColorStyles2D = {
   stroke: '#ccc',
 };
 
+function ClipGroup({ clipPathId, children }: { clipPathId: string | undefined; children: React.ReactNode }) {
+  if (clipPathId == null) {
+    return children;
+  }
+  return <g clipPath={`url(#${clipPathId})`}>{children}</g>;
+}
+
+/**
+ * One dimension of the clip area of the grid lines: the plot area when the dimension is zoomed, otherwise
+ * the plot area and the grid together, padded by half their size on both sides.
+ */
+function linesClipSpan(
+  zoomed: boolean,
+  plotStart: number,
+  plotSize: number,
+  gridStart: number,
+  gridSize: number,
+): [start: number, size: number] {
+  if (zoomed) {
+    return [plotStart, plotSize];
+  }
+  const start = Math.min(plotStart, gridStart);
+  const size = Math.max(plotStart + plotSize, gridStart + gridSize) - start;
+  return [start - size / 2, size * 2];
+}
+
 /**
  * Renders background grid with lines and fill colors in a Cartesian chart.
  *
@@ -615,7 +642,8 @@ export function CartesianGrid(propsWithFillObjects: Props) {
   const isZoomed = useAppSelector(selectIsZoomed);
   const zoomedX = useAppSelector(state => !isFullViewport(state.zoom.viewport.x)) ?? false;
   const zoomedY = useAppSelector(state => !isFullViewport(state.zoom.viewport.y)) ?? false;
-  const gridClipPathId = useUniqueId('recharts-grid-clip');
+  const plotClipPathId = useClipPathId();
+  const gridLinesClipPathId = useUniqueId('recharts-grid-lines-clip');
   const selectXAxis = React.useCallback(
     (state: RechartsRootState) =>
       selectAxisPropsNeededForCartesianGridTicksGenerator(state, 'xAxis', xAxisId, isPanorama),
@@ -732,22 +760,21 @@ export function CartesianGrid(propsWithFillObjects: Props) {
     verticalPoints = verticalPoints?.filter(p => p >= x - 0.5 && p <= x + width + 0.5);
   }
 
+  /*
+   * The background and the stripes are clipped to the plot area, as everything else in a zoomed chart.
+   * The grid lines are clipped to the plot area only along the zoomed dimensions: the lines along the
+   * plot edges of a dimension that is not zoomed keep their whole stroke, as they do without zoom.
+   */
+  const linesClipX = linesClipSpan(zoomedX, offset.left, offset.width, x, width);
+  const linesClipY = linesClipSpan(zoomedY, offset.top, offset.height, y, height);
+
   return (
     <ZIndexLayer zIndex={propsIncludingDefaults.zIndex}>
-      <g className="recharts-cartesian-grid" clipPath={isZoomed ? `url(#${gridClipPathId})` : undefined}>
+      <g className="recharts-cartesian-grid">
         {isZoomed && (
           <defs>
-            {/*
-             * Clips only the zoomed dimensions: lines along the plot edges of a dimension that is not
-             * zoomed keep their whole stroke, as they do without zoom.
-             */}
-            <clipPath id={gridClipPathId}>
-              <rect
-                x={zoomedX ? x : x - width / 2}
-                y={zoomedY ? y : y - height / 2}
-                width={zoomedX ? width : width * 2}
-                height={zoomedY ? height : height * 2}
-              />
+            <clipPath id={gridLinesClipPathId}>
+              <rect x={linesClipX[0]} y={linesClipY[0]} width={linesClipX[1]} height={linesClipY[1]} />
             </clipPath>
           </defs>
         )}
@@ -760,36 +787,40 @@ export function CartesianGrid(propsWithFillObjects: Props) {
             {verticalStripes.definitions}
           </defs>
         )}
-        <Background
-          fill={background.paint}
-          fillOpacity={themeProps.fillOpacity}
-          x={propsIncludingDefaults.x}
-          y={propsIncludingDefaults.y}
-          width={propsIncludingDefaults.width}
-          height={propsIncludingDefaults.height}
-          ry={propsIncludingDefaults.ry}
-        />
+        <ClipGroup clipPathId={isZoomed ? plotClipPathId : undefined}>
+          <Background
+            fill={background.paint}
+            fillOpacity={themeProps.fillOpacity}
+            x={propsIncludingDefaults.x}
+            y={propsIncludingDefaults.y}
+            width={propsIncludingDefaults.width}
+            height={propsIncludingDefaults.height}
+            ry={propsIncludingDefaults.ry}
+          />
 
-        <HorizontalStripes {...propsIncludingDefaults} horizontalPoints={horizontalPoints} />
-        <VerticalStripes {...propsIncludingDefaults} verticalPoints={verticalPoints} />
+          <HorizontalStripes {...propsIncludingDefaults} horizontalPoints={horizontalPoints} />
+          <VerticalStripes {...propsIncludingDefaults} verticalPoints={verticalPoints} />
+        </ClipGroup>
 
-        <HorizontalGridLines
-          {...propsIncludingDefaults}
-          {...themeProps}
-          offset={offset}
-          horizontalPoints={horizontalPoints}
-          xAxis={xAxis}
-          yAxis={yAxis}
-        />
+        <ClipGroup clipPathId={isZoomed ? gridLinesClipPathId : undefined}>
+          <HorizontalGridLines
+            {...propsIncludingDefaults}
+            {...themeProps}
+            offset={offset}
+            horizontalPoints={horizontalPoints}
+            xAxis={xAxis}
+            yAxis={yAxis}
+          />
 
-        <VerticalGridLines
-          {...propsIncludingDefaults}
-          {...themeProps}
-          offset={offset}
-          verticalPoints={verticalPoints}
-          xAxis={xAxis}
-          yAxis={yAxis}
-        />
+          <VerticalGridLines
+            {...propsIncludingDefaults}
+            {...themeProps}
+            offset={offset}
+            verticalPoints={verticalPoints}
+            xAxis={xAxis}
+            yAxis={yAxis}
+          />
+        </ClipGroup>
       </g>
     </ZIndexLayer>
   );
