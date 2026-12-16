@@ -5,6 +5,7 @@ import { defaultZoomWheelBindings } from '../../../src/chart/zoom/wheelGesture';
 import { defaultZoomPointerBindings } from '../../../src/chart/zoom/pointerGesture';
 import {
   defaultZoomKeyboardBindings,
+  defaultZoomTouchBindings,
   Line,
   LineChart,
   XAxis,
@@ -115,6 +116,63 @@ describe('useZoomGestureMatcher', () => {
     wrapper.addEventListener('keydown', event => matched.push(...match(event)), { capture: true, once: true });
     dispatchOn(wrapper, new KeyboardEvent('keydown', { key: '+', cancelable: true, bubbles: true }));
     expect(matched).toEqual(['keyboard.zoomIn']);
+  });
+
+  const touchSelect = { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'select' }] } as const;
+
+  function startTouchSelection(wrapper: HTMLElement, start = 1000) {
+    const finger = [{ clientX: 120, clientY: 80 }];
+    dispatchOn(wrapper, touchEvent('touchstart', finger), start);
+    dispatchOn(wrapper, touchEvent('touchend', []), start + 50);
+    dispatchOn(wrapper, touchEvent('touchstart', finger), start + 200);
+    dispatchOn(wrapper, touchEvent('touchmove', [{ clientX: 250, clientY: 180 }]), start + 250);
+  }
+
+  it('does not commit a hidden touch selection when the winning gesture unmounts before release', () => {
+    const onSelect = vi.fn();
+    const { wrapper, matched, rerender, cleanup } = renderChart(
+      { touch: touchSelect, selectionClassName: 'winner' },
+      { touch: touchSelect, onSelect },
+    );
+    startTouchSelection(wrapper);
+    const preview = wrapper.querySelectorAll('.recharts-zoom-selection');
+    rerender(null);
+    dispatchOn(wrapper, touchEvent('touchend', []), 1300);
+    const release = matched.at(-1);
+    const hiddenSelections = onSelect.mock.calls.length;
+    startTouchSelection(wrapper, 2000);
+    dispatchOn(wrapper, touchEvent('touchend', []), 2300);
+    cleanup();
+
+    expect(preview).toHaveLength(1);
+    expect(preview[0]).toHaveClass('winner');
+    expect(hiddenSelections).toBe(0);
+    expect(release).toEqual([]);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(matched.at(-1)).toEqual(['touch.doubleTapDrag.select']);
+  });
+
+  it('clears the selection when a different touch gesture wins the pinch', () => {
+    const { wrapper, cleanup } = renderChart(
+      { touch: { ...defaultZoomTouchBindings, doubleTapDrag: [] } },
+      { touch: touchSelect },
+    );
+    startTouchSelection(wrapper);
+    const preview = wrapper.querySelector('.recharts-zoom-selection');
+    dispatchOn(
+      wrapper,
+      touchEvent('touchstart', [
+        { clientX: 250, clientY: 180 },
+        { clientX: 150, clientY: 180 },
+      ]),
+    );
+    const duringPinch = wrapper.querySelector('.recharts-zoom-selection');
+    dispatchOn(wrapper, touchEvent('touchcancel', []));
+    cleanup();
+
+    expect(preview).not.toBeNull();
+    expect(duringPinch).toBeNull();
+    expect(wrapper.querySelector('.recharts-zoom-selection')).toBeNull();
   });
 
   it('does not resume a rejected pan when the winning selection is removed mid-drag', () => {
