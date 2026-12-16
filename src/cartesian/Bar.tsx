@@ -23,7 +23,7 @@ import {
   LabelListFromLabelProp,
   SetLabelListClipArea,
 } from '../component/LabelList';
-import { interpolate, isNan, mathSign, noop } from '../util/DataUtils';
+import { interpolate, isNan, isNumber, mathSign, noop } from '../util/DataUtils';
 import {
   BarPositionPosition,
   getBaseValueOfBar,
@@ -772,9 +772,11 @@ function BarRectangleWithActiveState(
     entry: BarRectangleItem;
     index: number;
     dataKey: Props['dataKey'];
+    plotClipPath: string | undefined;
   },
 ) {
-  const { shape, activeBar, baseProps, entryStyleOverrides, themedActiveStyles, entry, index, dataKey } = props;
+  const { shape, activeBar, baseProps, entryStyleOverrides, themedActiveStyles, entry, index, dataKey, plotClipPath } =
+    props;
   const activeIndex = useAppSelector(selectActiveTooltipIndex);
   const activeDataKey = useAppSelector(selectActiveTooltipDataKey);
   /*
@@ -878,9 +880,10 @@ function BarRectangleWithActiveState(
   );
 
   if (shouldRenderInLayer) {
+    const clippedContent = <BarStackClipLayer index={entry.originalDataIndex}>{content}</BarStackClipLayer>;
     return (
       <ZIndexLayer zIndex={DefaultZIndexes.activeBar}>
-        <BarStackClipLayer index={entry.originalDataIndex}>{content}</BarStackClipLayer>
+        {plotClipPath ? <Layer clipPath={plotClipPath}>{clippedContent}</Layer> : clippedContent}
       </ZIndexLayer>
     );
   }
@@ -926,7 +929,8 @@ function BarRectangles({
   props: BarRectanglesProps;
 }) {
   const { id, ...svgProps } = svgPropertiesNoEvents(props) ?? {};
-  const { shape, dataKey, activeBar, unthemedColors, themedActiveStyles, paintFill } = props;
+  const { shape, dataKey, activeBar, unthemedColors, themedActiveStyles, paintFill, needClip } = props;
+  const plotClipPath = needClip ? `url(#clipPath-${id})` : undefined;
   // `fill` is the base color, for labels, Legend and Tooltip. The shapes paint with the pattern or gradient.
   const baseProps = paintFill == null ? svgProps : { ...svgProps, fill: paintFill };
 
@@ -977,6 +981,7 @@ function BarRectangles({
                 entry={paintedEntry}
                 index={i}
                 dataKey={dataKey}
+                plotClipPath={plotClipPath}
                 animationElapsedTime={animationElapsedTime}
                 isAnimating={isAnimating}
                 isEntrance={isEntrance}
@@ -1374,6 +1379,22 @@ function BarImpl(props: BarImplProps) {
   );
 }
 
+function mapBarValueRange(
+  scale: BaseAxisWithScale['scale'],
+  value: ReadonlyArray<unknown>,
+  stackedBarStart: number | undefined,
+): [number, number] | null {
+  let baseValueScale = scale.map(value[0]);
+  if (baseValueScale == null || isNan(baseValueScale)) {
+    baseValueScale = isNumber(value[0]) ? stackedBarStart : undefined;
+  }
+  const currentValueScale = scale.map(value[1]);
+  if (baseValueScale == null || isNan(baseValueScale) || currentValueScale == null || isNan(currentValueScale)) {
+    return null;
+  }
+  return [baseValueScale, currentValueScale];
+}
+
 export function computeBarRectangles({
   layout,
   barSettings: { dataKey, minPointSize: minPointSizeProp, hasCustomShape },
@@ -1439,11 +1460,11 @@ export function computeBarRectangles({
       const minPointSize = minPointSizeCallback(minPointSizeProp)(value[1], index);
 
       if (layout === 'horizontal') {
-        const baseValueScale = yAxis.scale.map(value[0]);
-        const currentValueScale = yAxis.scale.map(value[1]);
-        if (baseValueScale == null || currentValueScale == null) {
+        const mapped = mapBarValueRange(yAxis.scale, value, stackedBarStart);
+        if (mapped == null) {
           return null;
         }
+        const [baseValueScale, currentValueScale] = mapped;
         x = getCateCoordinateOfBar({
           axis: xAxis,
           ticks: xAxisTicks,
@@ -1469,11 +1490,11 @@ export function computeBarRectangles({
           height += delta;
         }
       } else {
-        const baseValueScale = xAxis.scale.map(value[0]);
-        const currentValueScale = xAxis.scale.map(value[1]);
-        if (baseValueScale == null || currentValueScale == null) {
+        const mapped = mapBarValueRange(xAxis.scale, value, stackedBarStart);
+        if (mapped == null) {
           return null;
         }
+        const [baseValueScale, currentValueScale] = mapped;
         x = baseValueScale;
         y = getCateCoordinateOfBar({
           axis: yAxis,

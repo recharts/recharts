@@ -2450,4 +2450,89 @@ describe('stacked Bar overflowing axis domain: https://github.com/recharts/recha
     expect(Number(amtPath.getAttribute('x'))).toBeGreaterThan(Number(pvPath.getAttribute('x')));
     expect(Number(amtPath.getAttribute('width'))).toBeGreaterThan(0);
   });
+
+  it('should keep log-axis baseline valid when preserving raw stacked values in horizontal and vertical layouts', () => {
+    const logData = [{ name: 'A', uv: 10, pv: 20 }];
+
+    const renderHorizontal = createSelectorTestCase(({ children }) => (
+      <BarChart width={300} height={300} data={logData}>
+        <XAxis dataKey="name" />
+        <YAxis scale="log" domain={[1, 100]} allowDataOverflow />
+        <Bar id="bar-uv" dataKey="uv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-pv" dataKey="pv" stackId="a" isAnimationActive={false} />
+        {children}
+      </BarChart>
+    ));
+
+    const { spy: hUvSpy } = renderHorizontal(state => selectBarRectangles(state, 'bar-uv', false, undefined));
+    const hUvRects = hUvSpy.mock.lastCall?.[0];
+    assertNotNull(hUvRects);
+    expect(hUvRects).toHaveLength(1);
+    expect(hUvRects[0].value).toEqual([0, 10]);
+
+    const { container: hContainer, spy: hPvSpy } = renderHorizontal(state =>
+      selectBarRectangles(state, 'bar-pv', false, undefined),
+    );
+    const hPvRects = hPvSpy.mock.lastCall?.[0];
+    assertNotNull(hPvRects);
+    expect(hPvRects).toHaveLength(1);
+    expect(hPvRects[0].value).toEqual([10, 30]);
+
+    const hPaths = getAllBarPaths(hContainer);
+    expect(hPaths).toHaveLength(2);
+    expect(Number(hPaths[0].getAttribute('height'))).toBeGreaterThan(0);
+
+    const renderVertical = createSelectorTestCase(({ children }) => (
+      <BarChart layout="vertical" width={300} height={300} data={logData}>
+        <XAxis type="number" scale="log" domain={[1, 100]} allowDataOverflow />
+        <YAxis type="category" dataKey="name" />
+        <Bar id="bar-uv" dataKey="uv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-pv" dataKey="pv" stackId="a" isAnimationActive={false} />
+        {children}
+      </BarChart>
+    ));
+
+    const { container: vContainer, spy: vUvSpy } = renderVertical(state =>
+      selectBarRectangles(state, 'bar-uv', false, undefined),
+    );
+    const vUvRects = vUvSpy.mock.lastCall?.[0];
+    assertNotNull(vUvRects);
+    expect(vUvRects).toHaveLength(1);
+    expect(vUvRects[0].value).toEqual([0, 10]);
+    expect(Number.isFinite(vUvRects[0].width)).toBe(true);
+    expect(vUvRects[0].width).toBeGreaterThan(0);
+
+    const vPaths = getAllBarPaths(vContainer);
+    expect(vPaths).toHaveLength(2);
+    expect(Number(vPaths[0].getAttribute('width'))).toBeGreaterThan(0);
+  });
+
+  it('should preserve the plot clip when an overflowing bar becomes active', () => {
+    mockGetBoundingClientRect({ width: 300, height: 300 });
+    const overflowData = [{ name: 'A', uv: 80, pv: 60 }];
+
+    const { container } = renderWithStrictMode(
+      <BarChart width={300} height={300} margin={{ top: 80 }} data={overflowData}>
+        <XAxis dataKey="name" />
+        <YAxis domain={[0, 100]} allowDataOverflow />
+        <Tooltip isAnimationActive={false} />
+        <Bar id="bar-uv" dataKey="uv" stackId="a" activeBar={{ fill: 'red' }} isAnimationActive={false} />
+        <Bar id="bar-pv" dataKey="pv" stackId="a" activeBar={{ fill: 'blue' }} isAnimationActive={false} />
+      </BarChart>,
+    );
+
+    showTooltipOnCoordinate(container, barChartMouseHoverTooltipSelector, { clientX: 150, clientY: 150 });
+
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    const activeBars = container.querySelectorAll('.recharts-active-bar');
+    expect(activeBars).toHaveLength(2);
+
+    const uvActiveClipped = activeBars[0].closest('[clip-path="url(#clipPath-bar-uv)"]');
+    const pvActiveClipped = activeBars[1].closest('[clip-path="url(#clipPath-bar-pv)"]');
+    expect(uvActiveClipped).not.toBeNull();
+    expect(pvActiveClipped).not.toBeNull();
+  });
 });
