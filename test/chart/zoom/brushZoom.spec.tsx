@@ -742,6 +742,38 @@ describe('Brush in a chart with ZoomAndPan', () => {
   });
 });
 
+describe('Brush panorama', () => {
+  function clipPaths(container: Element, selector: string): (string | null)[] {
+    return Array.from(container.querySelectorAll(selector), curve => curve.getAttribute('clip-path'));
+  }
+
+  it.each([
+    ['without ZoomAndPan', null],
+    ['with ZoomAndPan', <ZoomAndPan key="zoom" />],
+  ])('does not clip the series of the panorama while the chart is zoomed, %s', (_name, zoom) => {
+    const { container } = render(
+      <ZoomedChart
+        zoom={zoom}
+        brush={
+          <Brush startIndex={2} endIndex={5}>
+            <LineChart>
+              <Line dataKey="uv" isAnimationActive={false} />
+            </LineChart>
+          </Brush>
+        }
+      />,
+    );
+    setViewport({ start: 0.2, end: 0.6 });
+
+    const [chartCurve] = Array.from(container.querySelectorAll('.recharts-line-curve')).filter(
+      curve => curve.closest('.recharts-brush') == null,
+    );
+    assertNotNull(chartCurve);
+    expect(chartCurve.getAttribute('clip-path')).toMatch(/^url\(#clipPath-/);
+    expect(clipPaths(container, '.recharts-brush .recharts-line-curve')).toEqual([null]);
+  });
+});
+
 describe('Brush without ZoomAndPan', () => {
   it('renders nothing outside of a chart', () => {
     const { container } = render(
