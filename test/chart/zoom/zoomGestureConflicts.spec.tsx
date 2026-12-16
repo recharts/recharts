@@ -256,6 +256,30 @@ describe('two gestures that handle the same input', () => {
       expect(consoleWarn.mock.calls[0][0]).toContain('pointer.select');
     });
 
+    it('ignores a click after a rejected pan but zooms on the next plain click', () => {
+      const { wrapper, container, viewport } = renderChart(
+        [
+          select(vi.fn()),
+          {
+            ...pan,
+            pointer: { pan: [{ kind: 'drag' }], select: [], zoomIn: [{ kind: 'click' }], zoomOut: [], reset: [] },
+          },
+        ],
+        { initialViewport: zoomedIn },
+      );
+
+      expect(drag(wrapper, container)).toBe(1);
+      fireEvent.click(wrapper, { clientX: 300, clientY: 200 });
+      expect(viewport()).toEqual(zoomedIn);
+
+      act(() => {
+        wrapper.dispatchEvent(pointerEvent('pointerdown', { clientX: 300, clientY: 200 }));
+        window.dispatchEvent(pointerEvent('pointerup', { clientX: 300, clientY: 200, buttons: 0 }));
+      });
+      fireEvent.click(wrapper, { clientX: 300, clientY: 200 });
+      expect(width(viewport()?.x)).toBeLessThan(0.5);
+    });
+
     it('does not suppress tooltip motion for a rejected pan', () => {
       const { wrapper } = renderChart([select(vi.fn()), pan], { initialViewport: zoomedIn });
       act(() => {
