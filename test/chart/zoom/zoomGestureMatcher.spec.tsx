@@ -191,6 +191,24 @@ describe('useZoomGestureMatcher', () => {
     expect(matched).toEqual([['pointer.select'], [], [], []]);
   });
 
+  it.each([
+    ['unmounts', null],
+    ['changes axes', { xAxisId: 'other', zoomFactor: 2 }],
+    ['stops matching', { wheel: { zoom: [], pan: [] } }],
+  ] as const)('handles a redispatched wheel event once after the first gesture %s', (_, next) => {
+    const { wrapper, matched, cleanup, rerender } = renderChart({ zoomFactor: 2 }, { zoomFactor: 4 });
+    const event = wheelEvent({ deltaY: -100, clientX: 230, clientY: 135, ctrlKey: true });
+    dispatchOn(wrapper, event);
+    const before = viewport.x;
+    rerender(next);
+    dispatchOn(wrapper, event);
+    cleanup();
+
+    expect(matched).toEqual([['wheel.zoom'], ['wheel.zoom']]);
+    expect(before.end - before.start).toBeCloseTo(1 / 2);
+    expect(viewport.x.end - viewport.x.start).toBeCloseTo(1 / 8);
+  });
+
   it('follows listener order when an axis changes but keeps the order on a settings update', () => {
     const { wrapper, matched, cleanup, rerender } = renderChart(
       { maxZoom: 10 },
