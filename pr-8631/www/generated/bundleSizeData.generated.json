@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 993220,
-    "totalSizeLabel": "969.94 KB",
+    "totalSize": 994874,
+    "totalSizeLabel": "971.56 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-16T15:28:14.490Z",
+    "generatedAt": "2026-12-16T20:50:05.523Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1916739,
+        "bytes": 1918398,
         "humanReadableSize": "1.83 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 996177,
-        "humanReadableSize": "972.83 KB",
+        "bytes": 997831,
+        "humanReadableSize": "974.44 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 317258,
-        "humanReadableSize": "309.82 KB",
-        "reductionFromBaselinePercent": 68.15
+        "bytes": 317582,
+        "humanReadableSize": "310.14 KB",
+        "reductionFromBaselinePercent": 68.17
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104380,
-        "humanReadableSize": "101.93 KB",
-        "reductionFromBaselinePercent": 89.52
+        "bytes": 104505,
+        "humanReadableSize": "102.06 KB",
+        "reductionFromBaselinePercent": 89.53
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 993220,
+      "value": 994874,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 645573,
+          "value": 647227,
           "children": [
             {
               "name": "state",
@@ -759,7 +759,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 99046,
+              "value": 100627,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -769,7 +769,7 @@
                 {
                   "name": "CartesianGrid.tsx",
                   "fullPath": "src/cartesian/CartesianGrid.tsx",
-                  "value": 16206
+                  "value": 17619
                 },
                 {
                   "name": "CartesianAxis.tsx",
@@ -809,7 +809,7 @@
                 {
                   "name": "GraphicalItemClipPath.tsx",
                   "fullPath": "src/cartesian/GraphicalItemClipPath.tsx",
-                  "value": 2648
+                  "value": 2816
                 },
                 {
                   "name": "useAnimatedLineLength.ts",
@@ -1164,7 +1164,7 @@
             {
               "name": "container",
               "fullPath": "src/container",
-              "value": 5191,
+              "value": 5264,
               "children": [
                 {
                   "name": "RootSurface.tsx",
@@ -1174,7 +1174,7 @@
                 {
                   "name": "ClipPathProvider.tsx",
                   "fullPath": "src/container/ClipPathProvider.tsx",
-                  "value": 1055
+                  "value": 1128
                 },
                 {
                   "name": "Surface.tsx",
@@ -2559,45 +2559,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 993220,
-    "totalSizeLabel": "969.94 KB",
+    "totalSize": 994874,
+    "totalSizeLabel": "971.56 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-16T15:28:12.133Z",
+    "generatedAt": "2026-12-16T20:50:03.325Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1916739,
+        "bytes": 1918398,
         "humanReadableSize": "1.83 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 996177,
-        "humanReadableSize": "972.83 KB",
+        "bytes": 997831,
+        "humanReadableSize": "974.44 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 317258,
-        "humanReadableSize": "309.82 KB",
-        "reductionFromBaselinePercent": 68.15
+        "bytes": 317582,
+        "humanReadableSize": "310.14 KB",
+        "reductionFromBaselinePercent": 68.17
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104380,
-        "humanReadableSize": "101.93 KB",
-        "reductionFromBaselinePercent": 89.52
+        "bytes": 104505,
+        "humanReadableSize": "102.06 KB",
+        "reductionFromBaselinePercent": 89.53
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 993220,
+      "value": 994874,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 645573,
+          "value": 647227,
           "children": [
             {
               "name": "state",
@@ -3317,7 +3317,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 99046,
+              "value": 100627,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -3327,7 +3327,7 @@
                 {
                   "name": "CartesianGrid.tsx",
                   "fullPath": "src/cartesian/CartesianGrid.tsx",
-                  "value": 16206
+                  "value": 17619
                 },
                 {
                   "name": "CartesianAxis.tsx",
@@ -3367,7 +3367,7 @@
                 {
                   "name": "GraphicalItemClipPath.tsx",
                   "fullPath": "src/cartesian/GraphicalItemClipPath.tsx",
-                  "value": 2648
+                  "value": 2816
                 },
                 {
                   "name": "useAnimatedLineLength.ts",
@@ -3722,7 +3722,7 @@
             {
               "name": "container",
               "fullPath": "src/container",
-              "value": 5191,
+              "value": 5264,
               "children": [
                 {
                   "name": "RootSurface.tsx",
@@ -3732,7 +3732,7 @@
                 {
                   "name": "ClipPathProvider.tsx",
                   "fullPath": "src/container/ClipPathProvider.tsx",
-                  "value": 1055
+                  "value": 1128
                 },
                 {
                   "name": "Surface.tsx",
