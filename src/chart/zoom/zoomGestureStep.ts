@@ -87,6 +87,11 @@ function isAction(effect: ZoomGestureEffect): boolean {
  */
 const eventOwners = new WeakMap<Event, ZoomGestureOwner>();
 
+/** Start a new dispatch, even if the caller reused the same Event object. */
+export function resetZoomGestureClaim(event: Event): void {
+  eventOwners.delete(event);
+}
+
 /** Whether a zoom gesture other than `owner` already acted on `event`. */
 export function isClaimedByAnotherZoomGesture(event: Event, owner: ZoomGestureOwner): boolean {
   const claimedBy = eventOwners.get(event);
