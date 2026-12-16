@@ -209,6 +209,27 @@ describe('useZoomGestureMatcher', () => {
     expect(viewport.x.end - viewport.x.start).toBeCloseTo(1 / 8);
   });
 
+  it.each(['click', 'dblclick'] as const)(
+    'handles a redispatched %s once after the first gesture changes axes',
+    kind => {
+      const pointer = { ...defaultZoomPointerBindings, reset: [], zoomIn: [{ kind }] };
+      const { wrapper, matched, cleanup, rerender } = renderChart(
+        { pointer, zoomFactor: 2 },
+        { pointer, zoomFactor: 4 },
+      );
+      const event = new MouseEvent(kind, { bubbles: true, clientX: 230, clientY: 135 });
+      dispatchOn(wrapper, event);
+      const before = viewport.x;
+      rerender({ pointer, zoomFactor: 2, xAxisId: 'other' });
+      dispatchOn(wrapper, event);
+      cleanup();
+
+      expect(matched).toEqual([['pointer.zoomIn'], ['pointer.zoomIn']]);
+      expect(before.end - before.start).toBeCloseTo(1 / 2);
+      expect(viewport.x.end - viewport.x.start).toBeCloseTo(1 / 8);
+    },
+  );
+
   it('follows listener order when an axis changes but keeps the order on a settings update', () => {
     const { wrapper, matched, cleanup, rerender } = renderChart(
       { maxZoom: 10 },

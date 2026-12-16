@@ -93,6 +93,18 @@ describe('two gestures that handle the same input', () => {
     expect(consoleWarn.mock.calls[0][0]).toContain('wheel.zoom');
   });
 
+  it('lets nested charts handle the same bubbling wheel event independently', () => {
+    const outer = renderChart([{ ...onlyWheel, zoomFactor: 2 }]);
+    const inner = renderChart([{ ...onlyWheel, zoomFactor: 4 }]);
+    outer.wrapper.appendChild(inner.container);
+
+    ctrlWheel(inner.wrapper);
+
+    expect(width(inner.viewport()?.x)).toBeCloseTo(1 / 4);
+    expect(width(outer.viewport()?.x)).toBeCloseTo(1 / 2);
+    expect(consoleWarn).not.toHaveBeenCalled();
+  });
+
   it('warns once per input, not on every event', () => {
     const { wrapper, viewport } = renderChart([onlyWheel, onlyWheel]);
 
