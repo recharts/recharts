@@ -518,6 +518,62 @@ describe('Rectangle animation', () => {
     });
   });
 
+  describe('when the animation duration changes after a transition', () => {
+    function DurationChangeTestCase({ children }: { children: React.ReactNode }) {
+      const [width, setWidth] = React.useState(80);
+      const [duration, setDuration] = React.useState(1000);
+      return (
+        <>
+          <button type="button" onClick={() => setWidth(w => (w === 100 ? 80 : 100))}>
+            Change width
+          </button>
+          <button type="button" onClick={() => setDuration(d => (d === 1000 ? 500 : 1000))}>
+            Change duration
+          </button>
+          <Surface width={400} height={400}>
+            <Rectangle
+              x={50}
+              y={50}
+              width={width}
+              height={100}
+              radius={4}
+              fill="#ff7300"
+              animationDuration={duration}
+              isAnimationActive
+              isUpdateAnimationActive
+            />
+            {children}
+          </Surface>
+        </>
+      );
+    }
+
+    const renderDurationChangeTestCase = createSelectorTestCase(({ children }) => (
+      <DurationChangeTestCase>{children}</DurationChangeTestCase>
+    ));
+
+    it('should keep painting the target instead of replaying the transition', async () => {
+      const { container, animationManager } = renderDurationChangeTestCase();
+      await prime(container);
+      await animationManager.completeAnimation();
+      expect(getRectPath(container)).toBe(expectedPathAfterWidthChange);
+
+      const changeDurationButton = container.querySelectorAll('button')[1];
+      assertNotNull(changeDurationButton);
+      act(() => changeDurationButton.click());
+
+      /*
+       * A new duration restarts the JavascriptAnimate controller, which publishes progress 0. The
+       * timeline must then start from the frame painted at that point, not from the origin captured
+       * when the transition began.
+       */
+      await animationManager.setAnimationProgress(0);
+      expect(getRectPath(container)).toBe(expectedPathAfterWidthChange);
+      await animationManager.completeAnimation();
+      expect(getRectPath(container)).toBe(expectedPathAfterWidthChange);
+    });
+  });
+
   describe('when update animations are disabled during a geometry animation', () => {
     function ToggleUpdateAnimationTestCase({ children }: { children: React.ReactNode }) {
       const [width, setWidth] = React.useState(80);

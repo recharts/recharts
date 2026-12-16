@@ -201,6 +201,31 @@ export const defaultRectangleProps = {
   animationEasing: 'ease',
 } as const satisfies Partial<Props>;
 
+/**
+ * Everything that makes JavascriptAnimate restart its controller, except the controller itself and
+ * the callbacks - which Rectangle never changes. A timeline is only retained while this is unchanged.
+ */
+type RectangleTimeline = {
+  animationId: string;
+  duration: number;
+  begin: number;
+  easing: EasingInput;
+  isActive: boolean;
+  canBegin: boolean;
+};
+
+function isSameTimeline(a: RectangleTimeline | null, b: RectangleTimeline): boolean {
+  return (
+    a != null &&
+    a.animationId === b.animationId &&
+    a.duration === b.duration &&
+    a.begin === b.begin &&
+    a.easing === b.easing &&
+    a.isActive === b.isActive &&
+    a.canBegin === b.canBegin
+  );
+}
+
 const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
   const props = resolveDefaultProps(rectangleProps, defaultRectangleProps);
   const pathRef = useRef<SVGPathElement>(null);
@@ -252,19 +277,15 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
 
   /*
    * The geometry the current timeline started from. The render prop below writes every painted frame
-   * into the prev*Ref trackers, so a parent render in the middle of a retained timeline (same
-   * animation id) would otherwise rebase the interpolation start to that painted frame while
-   * JavascriptAnimate keeps its progress - and the rectangle would jump forward. Capture the start
-   * once per timeline instead.
+   * into the prev*Ref trackers, so a parent render in the middle of a retained timeline would
+   * otherwise rebase the interpolation start to that painted frame while JavascriptAnimate keeps its
+   * progress - and the rectangle would jump forward. Capture the start once per timeline instead,
+   * and let it go whenever the controller restarts (a new duration, easing, begin or active flag),
+   * because then progress starts over from zero and has to begin at the painted frame.
    */
-  const timelineStartRef = useRef<{
-    animationId: string;
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  } | null>(null);
-  const timelineStart = timelineStartRef.current?.animationId === animationId ? timelineStartRef.current : null;
+  const timelineStartRef = useRef<(RectangleTimeline & { x: number; y: number; width: number; height: number }) | null>(
+    null,
+  );
 
   /*
    * Re-render once the shrink-to-zero animation is over. By then the tracked previous size is zero
@@ -291,6 +312,16 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
       prevXRef.current !== roundedX ||
       prevYRef.current !== roundedY);
   const canBegin = totalLength > 0;
+  const isActive = isAnimationActive || (hasGeometryChanged && canBegin);
+  const timeline: RectangleTimeline = {
+    animationId,
+    duration: animationDuration,
+    begin: animationBegin,
+    easing: animationEasing,
+    isActive,
+    canBegin,
+  };
+  const timelineStart = isSameTimeline(timelineStartRef.current, timeline) ? timelineStartRef.current : null;
   /*
    * Renders that do not reach the animation render prop do not update the tracked frame, and an
    * interrupted animation never reports its end. Sync the refs to what is painted instead, so that
@@ -310,9 +341,9 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
       // This render painted the props, so the next timeline has to start from them too.
       timelineStartRef.current = null;
     }
-    if (timelineStartRef.current?.animationId !== animationId) {
+    if (!isSameTimeline(timelineStartRef.current, timeline)) {
       timelineStartRef.current = {
-        animationId,
+        ...timeline,
         x: prevXRef.current,
         y: prevYRef.current,
         width: prevWidthRef.current,
@@ -381,7 +412,7 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
       canBegin={canBegin}
       duration={animationDuration}
       easing={animationEasing}
-      isActive={isAnimationActive || (hasGeometryChanged && canBegin)}
+      isActive={isActive}
       begin={animationBegin}
       onAnimationEnd={hasZeroDimension ? handleAnimationEnd : undefined}
     >
