@@ -1,6 +1,5 @@
 import * as React from 'react';
 import {
-  PureComponent,
   ReactElement,
   ReactNode,
   SVGAttributes,
@@ -9,7 +8,9 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { scalePoint, ScalePoint } from 'victory-vendor/d3-scale';
@@ -573,37 +574,6 @@ function Slide({
   );
 }
 
-interface State {
-  isTravellerMoving?: boolean;
-  isTravellerFocused?: boolean;
-  isSlideMoving?: boolean;
-  startX: number;
-  endX: number;
-  slideMoveStartX: number;
-  /**
-   * The traveller being dragged. Only meaningful while `isTravellerMoving`.
-   */
-  movingTravellerId: BrushTravellerId;
-  isTextActive?: boolean;
-  brushMoveStartX: number;
-
-  scale?: ScalePoint<number>;
-  scaleValues: number[];
-
-  prevData?: ChartData;
-  prevWidth?: number;
-  prevX?: number;
-  prevTravellerWidth?: number;
-
-  /**
-   * Used to prevent re-setting of traveller position unless controlled via props.
-   * This is not perfect as mouseout events will still cause the traveller to move position
-   * but only when start/endIndex are controlled via props.
-   * */
-  prevStartIndexControlledFromProps?: number;
-  prevEndIndexControlledFromProps?: number;
-}
-
 type TravellerProps = {
   x: number;
   y: number;
@@ -615,38 +585,24 @@ type TravellerProps = {
 
 const createScale = ({
   data,
-  startIndex,
-  endIndex,
   x,
   width,
   travellerWidth,
 }: {
   data: ChartData;
-  startIndex: number;
-  endIndex: number;
   x: number;
   width: number;
   travellerWidth: number;
 }) => {
-  const len = data.length;
   const scale = scalePoint<number>()
-    .domain(range(0, len))
+    .domain(range(0, data.length))
     .range([x, x + width - travellerWidth]);
   const scaleValues = scale
     .domain()
     .map(entry => scale(entry))
     .filter(isNotNil);
 
-  return {
-    isTextActive: false,
-    isSlideMoving: false,
-    isTravellerMoving: false,
-    isTravellerFocused: false,
-    startX: scale(startIndex),
-    endX: scale(endIndex),
-    scale,
-    scaleValues,
-  };
+  return { scale, scaleValues };
 };
 
 const isTouch = (e: TouchEvent<SVGElement> | React.MouseEvent<SVGElement>): e is TouchEvent<SVGElement> =>
@@ -815,387 +771,402 @@ function BrushLayout({
   );
 }
 
-class BrushWithState extends PureComponent<BrushWithStateProps, State> {
-  constructor(props: BrushWithStateProps) {
-    super(props);
+/**
+ * Where a traveller was last put by the user, by dragging or with the keyboard.
+ * It is only valid for the scale and the controlled index it was made for: when the data, the size
+ * or the controlled index of that traveller change, it goes back to its selected index.
+ */
+type SavedTravellerPosition = {
+  x: number;
+  scale: ScalePoint<number>;
+  controlledIndex: number | undefined;
+};
 
-    this.travellerDragStartHandlers = {
-      startX: this.handleTravellerDragStart.bind(this, 'startX'),
-      endX: this.handleTravellerDragStart.bind(this, 'endX'),
-    };
+type UserPositions = Partial<Record<BrushTravellerId, SavedTravellerPosition>>;
 
-    this.state = {
-      brushMoveStartX: 0,
-      movingTravellerId: 'startX',
-      endX: 0,
-      startX: 0,
-      slideMoveStartX: 0,
-      scaleValues: [],
-    };
-  }
+/**
+ * What the user is dragging, and where the travellers are while they drag.
+ */
+type DragState = {
+  kind: 'slide' | 'traveller';
+  /** The traveller being dragged. Only meaningful when `kind` is `traveller`. */
+  travellerId: BrushTravellerId;
+  /** Where the pointer was at the previous move, in page coordinates. */
+  originX: number;
+  startX: number;
+  endX: number;
+  /** The scale `startX` and `endX` are pixels of. */
+  scale: ScalePoint<number>;
+};
 
-  leaveTimer: number | null | undefined;
+function BrushWithState(props: BrushWithStateProps) {
+  const { x, y, width, data, startIndex, endIndex, travellerWidth } = props;
 
-  travellerDragStartHandlers: Record<BrushTravellerId, (event: MouseOrTouchEvent) => void>;
+  const { scale, scaleValues } = useMemo(
+    () => createScale({ data, x, width, travellerWidth }),
+    [data, x, width, travellerWidth],
+  );
 
-  static getDerivedStateFromProps(nextProps: BrushWithStateProps, prevState: State): Partial<State> | null {
-    const {
-      data,
-      width,
-      x,
-      travellerWidth,
-      startIndex,
-      endIndex,
-      startIndexControlledFromProps,
-      endIndexControlledFromProps,
-    } = nextProps;
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const [userPositions, setUserPositions] = useState<UserPositions>({});
+  const [isTextActive, setIsTextActive] = useState(false);
+  const [isTravellerFocused, setIsTravellerFocused] = useState(false);
 
-    if (data !== prevState.prevData) {
-      const clampIndex = (index: number) => (data.length > 0 ? Math.max(0, Math.min(index, data.length - 1)) : 0);
-      const effectiveStartIndex =
-        startIndexControlledFromProps != null ? clampIndex(startIndexControlledFromProps) : startIndex;
-      const effectiveEndIndex =
-        endIndexControlledFromProps != null ? clampIndex(endIndexControlledFromProps) : endIndex;
-      return {
-        prevData: data,
-        prevTravellerWidth: travellerWidth,
-        prevX: x,
-        prevWidth: width,
-        prevStartIndexControlledFromProps: startIndexControlledFromProps,
-        prevEndIndexControlledFromProps: endIndexControlledFromProps,
-        ...createScale({
-          data,
-          width,
-          x,
-          travellerWidth,
-          startIndex: effectiveStartIndex,
-          endIndex: effectiveEndIndex,
-        }),
-      };
-    }
-    const prevScale = prevState.scale;
-    if (
-      prevScale &&
-      (width !== prevState.prevWidth || x !== prevState.prevX || travellerWidth !== prevState.prevTravellerWidth)
-    ) {
-      prevScale.range([x, x + width - travellerWidth]);
+  /*
+   * The drag handlers run from window listeners and timers, so they read the latest values from refs
+   * instead of closing over the render they were created in.
+   */
+  const dragRef = useRef<DragState | null>(null);
+  const propsRef = useRef(props);
+  const scaleValuesRef = useRef(scaleValues);
+  const scaleRef = useRef(scale);
+  const leaveTimerRef = useRef<number | null>(null);
 
-      const scaleValues = prevScale
-        .domain()
-        .map(entry => prevScale(entry))
-        .filter(value => value != null);
-
-      return {
-        prevData: data,
-        prevTravellerWidth: travellerWidth,
-        prevX: x,
-        prevWidth: width,
-        startX: prevScale(nextProps.startIndex),
-        endX: prevScale(nextProps.endIndex),
-        scaleValues,
-      };
-    }
-
-    if (
-      prevState.scale &&
-      !prevState.isSlideMoving &&
-      !prevState.isTravellerMoving &&
-      !prevState.isTravellerFocused &&
-      !prevState.isTextActive
-    ) {
-      /*
-       * If the startIndex or endIndex are controlled from the outside,
-       * we need to keep the startX and end up to date.
-       * Also we do not want to do that while user is interacting in the brush,
-       * because this will trigger re-render and interrupt the drag&drop.
-       */
-      if (
-        startIndexControlledFromProps != null &&
-        prevState.prevStartIndexControlledFromProps !== startIndexControlledFromProps
-      ) {
-        return {
-          startX: prevState.scale(startIndexControlledFromProps),
-          prevStartIndexControlledFromProps: startIndexControlledFromProps,
-        };
+  // The travellers stay where the user left them. Each one is saved for the controlled index it had then.
+  const savePositions = useCallback((values: Partial<Record<BrushTravellerId, number>>, keepValid = false): void => {
+    const { startIndexControlledFromProps, endIndexControlledFromProps } = propsRef.current;
+    // React may run the state updater after another scale has committed, so the ref is read now
+    const scaleOfValues = scaleRef.current;
+    const save = (
+      px: number | undefined,
+      controlledIndex: number | undefined,
+      prev: SavedTravellerPosition | undefined,
+    ): SavedTravellerPosition | undefined => {
+      if (keepValid && prev?.scale === scaleOfValues && prev.controlledIndex === controlledIndex) {
+        return prev;
       }
-
-      if (
-        endIndexControlledFromProps != null &&
-        prevState.prevEndIndexControlledFromProps !== endIndexControlledFromProps
-      ) {
-        return {
-          endX: prevState.scale(endIndexControlledFromProps),
-          prevEndIndexControlledFromProps: endIndexControlledFromProps,
-        };
-      }
-    }
-
-    return null;
-  }
-
-  componentWillUnmount() {
-    if (this.leaveTimer) {
-      clearTimeout(this.leaveTimer);
-      this.leaveTimer = null;
-    }
-
-    this.detachDragEndListener();
-  }
-
-  handleDrag = (e: React.Touch | React.MouseEvent<SVGGElement> | MouseEvent) => {
-    if (this.leaveTimer) {
-      clearTimeout(this.leaveTimer);
-      this.leaveTimer = null;
-    }
-
-    if (this.state.isTravellerMoving) {
-      this.handleTravellerMove(e);
-    } else if (this.state.isSlideMoving) {
-      this.handleSlideDrag(e);
-    }
-  };
-
-  handleTouchMove = (e: TouchEvent<SVGGElement>) => {
-    const touch = e.changedTouches?.[0];
-    if (touch != null) {
-      this.handleDrag(touch);
-    }
-  };
-
-  attachDragEndListener() {
-    window.addEventListener('mouseup', this.handleDragEnd, true);
-    window.addEventListener('touchend', this.handleDragEnd, true);
-    window.addEventListener('mousemove', this.handleDrag, true);
-  }
-
-  detachDragEndListener() {
-    window.removeEventListener('mouseup', this.handleDragEnd, true);
-    window.removeEventListener('touchend', this.handleDragEnd, true);
-    window.removeEventListener('mousemove', this.handleDrag, true);
-  }
-
-  handleDragEnd = () => {
-    this.setState(
-      {
-        isTravellerMoving: false,
-        isSlideMoving: false,
-      },
-      () => {
-        const { endIndex, onDragEnd, startIndex } = this.props;
-        onDragEnd?.({
-          endIndex,
-          startIndex,
-        });
-      },
-    );
-    this.detachDragEndListener();
-  };
-
-  handleLeaveWrapper = () => {
-    if (this.state.isTravellerMoving || this.state.isSlideMoving) {
-      this.leaveTimer = window.setTimeout(this.handleDragEnd, this.props.leaveTimeOut);
-    }
-  };
-
-  handleEnterSlideOrTraveller = () => {
-    this.setState({
-      isTextActive: true,
-    });
-  };
-
-  handleLeaveSlideOrTraveller = () => {
-    this.setState({
-      isTextActive: false,
-    });
-  };
-
-  handleSlideDragStart = (e: MouseOrTouchEvent) => {
-    const event = isTouch(e) ? e.changedTouches[0] : e;
-    if (event == null) {
-      return;
-    }
-
-    this.setState({
-      isTravellerMoving: false,
-      isSlideMoving: true,
-      slideMoveStartX: event.pageX,
-    });
-
-    this.attachDragEndListener();
-  };
-
-  handleSlideDrag(e: React.Touch | React.MouseEvent<SVGGElement> | MouseEvent) {
-    const { slideMoveStartX, startX, endX, scaleValues } = this.state;
-    const { x, width, travellerWidth, startIndex, endIndex, onChange, data, gap } = this.props;
-    let delta = e.pageX - slideMoveStartX;
-
-    if (delta > 0) {
-      delta = Math.min(delta, x + width - travellerWidth - endX, x + width - travellerWidth - startX);
-    } else if (delta < 0) {
-      delta = Math.max(delta, x - startX, x - endX);
-    }
-    const newIndex = getIndex({
-      startX: startX + delta,
-      endX: endX + delta,
-      data,
-      gap,
-      scaleValues,
-    });
-
-    if (newIndex.startIndex !== startIndex || newIndex.endIndex !== endIndex) {
-      onChange(newIndex);
-    }
-
-    this.setState({
-      startX: startX + delta,
-      endX: endX + delta,
-      slideMoveStartX: e.pageX,
-    });
-  }
-
-  handleTravellerDragStart(id: BrushTravellerId, e: MouseOrTouchEvent) {
-    const event = isTouch(e) ? e.changedTouches[0] : e;
-    if (event == null) {
-      return;
-    }
-
-    this.setState({
-      isSlideMoving: false,
-      isTravellerMoving: true,
-      movingTravellerId: id,
-      brushMoveStartX: event.pageX,
-    });
-
-    this.attachDragEndListener();
-  }
-
-  handleTravellerMove(e: React.Touch | React.MouseEvent<SVGGElement> | MouseEvent) {
-    const { brushMoveStartX, movingTravellerId, endX, startX, scaleValues } = this.state;
-    const prevValue = this.state[movingTravellerId];
-
-    const { x, width, travellerWidth, onChange, gap, data } = this.props;
-    const params = { startX: this.state.startX, endX: this.state.endX, data, gap, scaleValues };
-
-    let delta = e.pageX - brushMoveStartX;
-    if (delta > 0) {
-      delta = Math.min(delta, x + width - travellerWidth - prevValue);
-    } else if (delta < 0) {
-      delta = Math.max(delta, x - prevValue);
-    }
-
-    params[movingTravellerId] = prevValue + delta;
-
-    const newIndex = getIndex(params);
-    const { startIndex, endIndex } = newIndex;
-    const isFullGap = () => {
-      const lastIndex = data.length - 1;
-      if (
-        (movingTravellerId === 'startX' && (endX > startX ? startIndex % gap === 0 : endIndex % gap === 0)) ||
-        (endX < startX && endIndex === lastIndex) ||
-        (movingTravellerId === 'endX' && (endX > startX ? endIndex % gap === 0 : startIndex % gap === 0)) ||
-        (endX > startX && endIndex === lastIndex)
-      ) {
-        return true;
-      }
-      return false;
+      return px == null ? prev : { x: px, scale: scaleOfValues, controlledIndex };
     };
+    setUserPositions(prev => ({
+      startX: save(values.startX, startIndexControlledFromProps, prev.startX),
+      endX: save(values.endX, endIndexControlledFromProps, prev.endX),
+    }));
+  }, []);
 
-    this.setState(
-      // @ts-expect-error not sure why typescript is not happy with this, partial update is fine in React
-      {
-        [movingTravellerId]: prevValue + delta,
-        brushMoveStartX: e.pageX,
-      },
-      () => {
-        if (isFullGap()) {
-          onChange(newIndex);
+  const updateDrag = useCallback(
+    (next: DragState | null): void => {
+      dragRef.current = next;
+      setDrag(next);
+      if (next?.kind === 'slide') {
+        savePositions({ startX: next.startX, endX: next.endX });
+      } else if (next != null) {
+        savePositions({ [next.travellerId]: next[next.travellerId] });
+      }
+    },
+    [savePositions],
+  );
+
+  const clearLeaveTimer = useCallback(() => {
+    if (leaveTimerRef.current) {
+      clearTimeout(leaveTimerRef.current);
+      leaveTimerRef.current = null;
+    }
+  }, []);
+
+  const handleSlideDrag = useCallback(
+    (current: DragState, e: React.Touch | React.MouseEvent<SVGGElement> | MouseEvent): void => {
+      const {
+        x: bx,
+        width: bwidth,
+        travellerWidth: tw,
+        startIndex: si,
+        endIndex: ei,
+        onChange,
+        data: d,
+        gap,
+      } = propsRef.current;
+      const { startX, endX } = current;
+      let delta = e.pageX - current.originX;
+
+      if (delta > 0) {
+        delta = Math.min(delta, bx + bwidth - tw - endX, bx + bwidth - tw - startX);
+      } else if (delta < 0) {
+        delta = Math.max(delta, bx - startX, bx - endX);
+      }
+      const newIndex = getIndex({
+        startX: startX + delta,
+        endX: endX + delta,
+        data: d,
+        gap,
+        scaleValues: scaleValuesRef.current,
+      });
+
+      if (newIndex.startIndex !== si || newIndex.endIndex !== ei) {
+        onChange(newIndex);
+        // onChange may have ended the drag, which must not be restored
+        if (dragRef.current !== current) {
+          return;
         }
-      },
-    );
-  }
+      }
 
-  handleTravellerMoveKeyboard = (direction: 1 | -1, id: BrushTravellerId) => {
-    const { data, gap, startIndex, endIndex } = this.props;
-    // scaleValues are a list of coordinates. For example: [65, 250, 435, 620, 805, 990].
-    const { scaleValues, startX, endX } = this.state;
-    // unless we search for the closest scaleValue to the current coordinate
-    // we need to move travelers via index when using the keyboard.
-    // The travellers can be dragged past each other, so the left one holds startIndex whatever its id.
-    const otherX = id === 'startX' ? endX : startX;
-    const isLeftTraveller = id === 'startX' ? startX <= endX : endX < startX;
-    const currentIndex = isLeftTraveller ? startIndex : endIndex;
+      updateDrag({ ...current, startX: startX + delta, endX: endX + delta, originX: e.pageX });
+    },
+    [updateDrag],
+  );
 
-    // Step to the next index on the `gap` grid, as dragging does. The last index stays reachable.
-    const steppedIndex = currentIndex + direction;
-    const newIndex = Math.min(
-      (direction > 0 ? Math.ceil(steppedIndex / gap) : Math.floor(steppedIndex / gap)) * gap,
-      data.length - 1,
-    );
-    // undefined when the new index is outside of the data
-    const newScaleValue = scaleValues[newIndex];
-    if (newScaleValue == null || newIndex === currentIndex) {
-      return;
+  const handleTravellerMove = useCallback(
+    (current: DragState, e: React.Touch | React.MouseEvent<SVGGElement> | MouseEvent): void => {
+      const { travellerId, startX, endX } = current;
+      const prevValue = current[travellerId];
+      const { x: bx, width: bwidth, travellerWidth: tw, onChange, gap, data: d } = propsRef.current;
+
+      let delta = e.pageX - current.originX;
+      if (delta > 0) {
+        delta = Math.min(delta, bx + bwidth - tw - prevValue);
+      } else if (delta < 0) {
+        delta = Math.max(delta, bx - prevValue);
+      }
+
+      const newIndex = getIndex({
+        startX,
+        endX,
+        data: d,
+        gap,
+        scaleValues: scaleValuesRef.current,
+        [travellerId]: prevValue + delta,
+      });
+      const { startIndex: newStartIndex, endIndex: newEndIndex } = newIndex;
+      const lastIndex = d.length - 1;
+      const isFullGap =
+        (travellerId === 'startX' && (endX > startX ? newStartIndex % gap === 0 : newEndIndex % gap === 0)) ||
+        (endX < startX && newEndIndex === lastIndex) ||
+        (travellerId === 'endX' && (endX > startX ? newEndIndex % gap === 0 : newStartIndex % gap === 0)) ||
+        (endX > startX && newEndIndex === lastIndex);
+
+      updateDrag({ ...current, [travellerId]: prevValue + delta, originX: e.pageX });
+      if (isFullGap) {
+        onChange(newIndex);
+      }
+    },
+    [updateDrag],
+  );
+
+  const handleDrag = useCallback(
+    (e: React.Touch | React.MouseEvent<SVGGElement> | MouseEvent): void => {
+      clearLeaveTimer();
+      let { current } = dragRef;
+      if (current != null && current.scale !== scaleRef.current) {
+        // the data or the size changed during the drag: the pixels belong to the old scale
+        const { startIndex: si, endIndex: ei } = propsRef.current;
+        current = {
+          ...current,
+          scale: scaleRef.current,
+          startX: scaleRef.current(si) ?? 0,
+          endX: scaleRef.current(ei) ?? 0,
+        };
+        dragRef.current = current;
+        // the saved positions belonged to the old scale too, including the one of the traveller that is not moving
+        savePositions({ startX: current.startX, endX: current.endX });
+      }
+      if (current?.kind === 'traveller') {
+        handleTravellerMove(current, e);
+      } else if (current?.kind === 'slide') {
+        handleSlideDrag(current, e);
+      }
+    },
+    [clearLeaveTimer, savePositions, handleSlideDrag, handleTravellerMove],
+  );
+
+  const handleTouchMove = useCallback(
+    (e: TouchEvent<SVGGElement>) => {
+      const touch = e.changedTouches?.[0];
+      if (touch != null) {
+        handleDrag(touch);
+      }
+    },
+    [handleDrag],
+  );
+
+  const handleDragEnd = useCallback(() => updateDrag(null), [updateDrag]);
+
+  const isDragging = drag != null;
+
+  // A layout effect, so the listeners exist before a quick release can happen.
+  useLayoutEffect(() => {
+    if (!isDragging) {
+      return undefined;
     }
+    window.addEventListener('mouseup', handleDragEnd, true);
+    window.addEventListener('touchend', handleDragEnd, true);
+    window.addEventListener('mousemove', handleDrag, true);
+    return () => {
+      window.removeEventListener('mouseup', handleDragEnd, true);
+      window.removeEventListener('touchend', handleDragEnd, true);
+      window.removeEventListener('mousemove', handleDrag, true);
+    };
+  }, [isDragging, handleDrag, handleDragEnd]);
 
-    // Prevent travellers from being on top of each other or overlapping
-    if (isLeftTraveller ? newScaleValue >= otherX : newScaleValue <= otherX) {
-      return;
+  // Report the end of a drag once the final indexes have rendered.
+  const wasDraggingRef = useRef(false);
+  useEffect(() => {
+    if (isDragging) {
+      wasDraggingRef.current = true;
+    } else if (wasDraggingRef.current) {
+      wasDraggingRef.current = false;
+      propsRef.current.onDragEnd?.({
+        endIndex: propsRef.current.endIndex,
+        startIndex: propsRef.current.startIndex,
+      });
     }
+  }, [isDragging]);
 
-    this.setState(
-      // @ts-expect-error not sure why typescript is not happy with this, partial update is fine in React
-      {
-        [id]: newScaleValue,
-      },
-      () => {
-        this.props.onChange(
-          getIndex({
-            startX: this.state.startX,
-            endX: this.state.endX,
-            data,
-            gap,
-            scaleValues,
-          }),
-        );
-      },
-    );
+  useEffect(() => clearLeaveTimer, [clearLeaveTimer]);
+
+  const handleLeaveWrapper = useCallback(() => {
+    if (dragRef.current != null) {
+      leaveTimerRef.current = window.setTimeout(handleDragEnd, propsRef.current.leaveTimeOut);
+    }
+  }, [handleDragEnd]);
+
+  const handleEnterSlideOrTraveller = useCallback(() => setIsTextActive(true), []);
+  const handleLeaveSlideOrTraveller = useCallback(() => setIsTextActive(false), []);
+
+  const resolveSavedPosition = (
+    saved: SavedTravellerPosition | undefined,
+    controlledIndex: number | undefined,
+  ): SavedTravellerPosition | undefined => {
+    if (saved == null || saved.scale !== scale) {
+      return undefined;
+    }
+    if (saved.controlledIndex === controlledIndex) {
+      return saved;
+    }
+    // The controlled index changed. A drag may have reported other indexes since, so go to the controlled one.
+    const controlledX = controlledIndex == null ? undefined : scale(controlledIndex);
+    return controlledX == null ? undefined : { x: controlledX, scale, controlledIndex };
   };
-
-  render() {
-    const { x, y, width, data, startIndex, endIndex } = this.props;
-    const { startX, endX, isTextActive, isSlideMoving, isTravellerMoving, isTravellerFocused } = this.state;
-    // The travellers can be dragged past each other, so the left one holds startIndex whatever its id.
-    const isStartTravellerLeft = startX <= endX;
-
-    return (
-      <BrushLayout
-        props={this.props}
-        x={x}
-        y={y}
-        width={width}
-        data={data}
-        startIndex={startIndex}
-        endIndex={endIndex}
-        startX={startX}
-        endX={endX}
-        startTravellerIndex={isStartTravellerLeft ? startIndex : endIndex}
-        endTravellerIndex={isStartTravellerLeft ? endIndex : startIndex}
-        isActive={isTextActive || isSlideMoving || isTravellerMoving || isTravellerFocused}
-        onLeaveWrapper={this.handleLeaveWrapper}
-        onTouchMove={this.handleTouchMove}
-        onEnterSlideOrTraveller={this.handleEnterSlideOrTraveller}
-        onLeaveSlideOrTraveller={this.handleLeaveSlideOrTraveller}
-        onSlideDragStart={this.handleSlideDragStart}
-        travellerDragStartHandlers={this.travellerDragStartHandlers}
-        onTravellerMoveKeyboard={this.handleTravellerMoveKeyboard}
-        onTravellerFocusChange={this.handleTravellerFocusChange}
-      />
-    );
+  const savedStart = resolveSavedPosition(userPositions.startX, props.startIndexControlledFromProps);
+  const savedEnd = resolveSavedPosition(userPositions.endX, props.endIndexControlledFromProps);
+  if (savedStart !== userPositions.startX || savedEnd !== userPositions.endX) {
+    // Store the result, so an old position does not come back when the controlled index returns to its old value.
+    setUserPositions({ startX: savedStart, endX: savedEnd });
   }
+  // a drag started on another scale has its pixels rebased on its next move
+  const activeDrag = drag != null && drag.scale === scale ? drag : null;
+  const startX = activeDrag?.startX ?? savedStart?.x ?? scale(startIndex) ?? 0;
+  const endX = activeDrag?.endX ?? savedEnd?.x ?? scale(endIndex) ?? 0;
+  const positionsRef = useRef({ startX, endX });
 
-  handleTravellerFocusChange = (isTravellerFocused: boolean) => {
-    this.setState({ isTravellerFocused });
-  };
+  // Commit the render values here, so handlers and listeners never read values of a render that did not commit.
+  useLayoutEffect(() => {
+    propsRef.current = props;
+    scaleValuesRef.current = scaleValues;
+    scaleRef.current = scale;
+    positionsRef.current = { startX, endX };
+  });
+
+  const handleSlideDragStart = useCallback(
+    (e: MouseOrTouchEvent): void => {
+      const event = isTouch(e) ? e.changedTouches[0] : e;
+      if (event == null) {
+        return;
+      }
+      // Both travellers stay where they are when the drag ends, each for the controlled index it has now.
+      savePositions(positionsRef.current, true);
+      updateDrag({
+        kind: 'slide',
+        travellerId: 'startX',
+        originX: event.pageX,
+        scale: scaleRef.current,
+        ...positionsRef.current,
+      });
+    },
+    [updateDrag, savePositions],
+  );
+
+  const travellerDragStartHandlers = useMemo(() => {
+    const create =
+      (travellerId: BrushTravellerId): ((e: MouseOrTouchEvent) => void) =>
+      (e: MouseOrTouchEvent): void => {
+        const event = isTouch(e) ? e.changedTouches[0] : e;
+        if (event == null) {
+          return;
+        }
+        savePositions(positionsRef.current, true);
+        updateDrag({
+          kind: 'traveller',
+          travellerId,
+          originX: event.pageX,
+          scale: scaleRef.current,
+          ...positionsRef.current,
+        });
+      };
+    return { startX: create('startX'), endX: create('endX') };
+  }, [updateDrag, savePositions]);
+
+  const handleTravellerMoveKeyboard = useCallback(
+    (direction: 1 | -1, id: BrushTravellerId): void => {
+      const { data: d, gap, startIndex: si, endIndex: ei, onChange } = propsRef.current;
+      const values = scaleValuesRef.current;
+      const { startX: sx, endX: ex } = positionsRef.current;
+      // unless we search for the closest scaleValue to the current coordinate
+      // we need to move travelers via index when using the keyboard.
+      // The travellers can be dragged past each other, so the left one holds startIndex whatever its id.
+      const otherX = id === 'startX' ? ex : sx;
+      const isLeftTraveller = id === 'startX' ? sx <= ex : ex < sx;
+      const currentIndex = isLeftTraveller ? si : ei;
+
+      // Step to the next index on the `gap` grid, as dragging does. The last index stays reachable.
+      const steppedIndex = currentIndex + direction;
+      const newIndex = Math.min(
+        (direction > 0 ? Math.ceil(steppedIndex / gap) : Math.floor(steppedIndex / gap)) * gap,
+        d.length - 1,
+      );
+      // undefined when the new index is outside of the data
+      const newScaleValue = values[newIndex];
+      if (newScaleValue == null || newIndex === currentIndex) {
+        return;
+      }
+
+      // Prevent travellers from being on top of each other or overlapping
+      if (isLeftTraveller ? newScaleValue >= otherX : newScaleValue <= otherX) {
+        return;
+      }
+
+      const nextPositions = { startX: sx, endX: ex, [id]: newScaleValue };
+      const activeDragNow = dragRef.current;
+      if (activeDragNow != null) {
+        // the next pointer move continues from the accepted position
+        updateDrag({ ...activeDragNow, ...nextPositions, scale: scaleRef.current });
+      }
+      if (activeDragNow == null || activeDragNow.scale !== scaleRef.current) {
+        // The other traveller stays where it is rendered, not on the index that this move reports for it.
+        // During a drag it is saved already, and its rendered position may predate a controlled index change.
+        savePositions(positionsRef.current, true);
+      }
+      savePositions({ [id]: newScaleValue });
+      onChange(getIndex({ ...nextPositions, data: d, gap, scaleValues: values }));
+    },
+    [updateDrag, savePositions],
+  );
+
+  // The travellers can be dragged past each other, so the left one holds startIndex whatever its id.
+  const isStartTravellerLeft = startX <= endX;
+
+  return (
+    <BrushLayout
+      props={props}
+      x={x}
+      y={y}
+      width={width}
+      data={data}
+      startIndex={startIndex}
+      endIndex={endIndex}
+      startX={startX}
+      endX={endX}
+      startTravellerIndex={isStartTravellerLeft ? startIndex : endIndex}
+      endTravellerIndex={isStartTravellerLeft ? endIndex : startIndex}
+      isActive={isTextActive || isDragging || isTravellerFocused}
+      onLeaveWrapper={handleLeaveWrapper}
+      onTouchMove={handleTouchMove}
+      onEnterSlideOrTraveller={handleEnterSlideOrTraveller}
+      onLeaveSlideOrTraveller={handleLeaveSlideOrTraveller}
+      onSlideDragStart={handleSlideDragStart}
+      travellerDragStartHandlers={travellerDragStartHandlers}
+      onTravellerMoveKeyboard={handleTravellerMoveKeyboard}
+      onTravellerFocusChange={setIsTravellerFocused}
+    />
+  );
 }
 
 function BrushInternal(props: BrushInternalProps) {

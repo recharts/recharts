@@ -865,6 +865,73 @@ describe('<Brush />', () => {
     });
   });
 
+  describe('the traveller that the user is not moving', () => {
+    // 11 points on a 100px range: one index every 10px, starting at x=100
+    const elevenPoints = Array.from({ length: 11 }, (_, value) => ({ value }));
+    // With gap=2 the index 3 is off the gap grid, so reading the start traveller back from the reported indexes moves it
+    const chart = (width: number, startIndex = 3) => (
+      <BarChart width={400} height={100} data={elevenPoints}>
+        <Brush x={100} y={50} width={width} height={40} gap={2} startIndex={startIndex} endIndex={8} />
+      </BarChart>
+    );
+    const runTimers = () =>
+      act(() => {
+        vi.runOnlyPendingTimers();
+      });
+    const travellerPositions = (container: Element) =>
+      Array.from(container.querySelectorAll('.recharts-brush-traveller rect')).map(rect =>
+        Number(rect.getAttribute('x')),
+      );
+    const getEndTraveller = (container: Element) => {
+      const traveller = container.querySelectorAll('.recharts-brush-traveller')[1];
+      assertNotNull(traveller);
+      return traveller;
+    };
+
+    test('should stay in place when the other one is moved with the keyboard', () => {
+      const { container } = render(chart(105));
+      runTimers();
+      expect(travellerPositions(container)).toEqual([130, 180]);
+
+      fireEvent.keyDown(getEndTraveller(container), { key: 'ArrowRight' });
+      runTimers();
+      expect(travellerPositions(container)).toEqual([130, 200]);
+    });
+
+    test('should stay in place after the other one is dragged, when the Brush resized during the drag', () => {
+      const { container, rerender } = render(chart(105));
+      runTimers();
+
+      fireEvent.mouseDown(getEndTraveller(container));
+      rerender(chart(205));
+      runTimers();
+      expect(travellerPositions(container)).toEqual([160, 260]);
+
+      fireEvent.mouseMove(window, { clientX: -1 });
+      runTimers();
+      expect(travellerPositions(container)).toEqual([160, 259]);
+
+      fireEvent.mouseUp(window);
+      runTimers();
+      expect(travellerPositions(container)).toEqual([160, 259]);
+    });
+
+    test('should move to its new controlled index when that changed during the drag', () => {
+      const { container, rerender } = render(chart(105));
+      runTimers();
+
+      fireEvent.mouseDown(getEndTraveller(container));
+      rerender(chart(105, 5));
+      runTimers();
+
+      fireEvent.mouseMove(window, { clientX: -1 });
+      runTimers();
+      fireEvent.mouseUp(window);
+      runTimers();
+      expect(travellerPositions(container)[0]).toBe(150);
+    });
+  });
+
   describe('dragging a traveller when start/endIndex are controlled with useState in onChange', () => {
     // https://github.com/recharts/recharts/issues/2672
     const ControlledBrush = () => {
