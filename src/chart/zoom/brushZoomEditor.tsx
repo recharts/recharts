@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector, useAppStateReader } from '../../state/hooks';
 import { setAxisViewport } from '../../state/zoomSlice';
 import { AxisViewport, FULL_VIEWPORT, getViewportWidth, viewportsEqual } from '../../util/zoom/viewport';
 import { MIN_VIEWPORT_WIDTH, panViewport } from '../../util/zoom/viewportMath';
-import { axisViewportToPixelWindow } from '../../util/zoom/viewportWindow';
+import { axisViewportToPixelWindow, pixelWindowToAxisViewport } from '../../util/zoom/viewportWindow';
+import { clampDimensionToMaxZoom } from '../../util/zoom/zoomActions';
+import type { BrushStartEndIndex } from '../../context/brushUpdateContext';
 import type {
   BrushPointerEvent,
   BrushTravellerId,
@@ -44,6 +46,11 @@ type DataLayout = {
    * without bands have one at each end of the rail, so there are only `n - 1` steps between them.
    */
   bands: ReadonlyArray<Band> | null;
+  /**
+   * Whether the x axis has its scale yet. Until then neither the layout of the data nor the direction
+   * of the axis are known, so no data index can be turned into a viewport.
+   */
+  ready: boolean;
 };
 
 /** The first and the last data index in a band. Data points with the same category can share one. */
@@ -122,6 +129,43 @@ function dataBands(
   return domain.map((category, index) => bands.get(category) ?? { first: index, last: index });
 }
 
+/** Positions are fractions of the axis; this is far below a pixel and far above rounding errors. */
+const POSITION_TOLERANCE = 1e-9;
+
+function samePositions(a: ReadonlyArray<number> | null, b: ReadonlyArray<number> | null): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (a == null || b == null || a.length !== b.length) {
+    return false;
+  }
+  /*
+   * The positions come from the zoomed scale, so each zoom step can change their last bits. Only a
+   * difference larger than rounding is a change of the data. Two gaps (`NaN`) are equal.
+   */
+  return a.every((position, index) => {
+    const other = b[index];
+    if (other == null || Number.isNaN(position) || Number.isNaN(other)) {
+      return Number.isNaN(position) && other != null && Number.isNaN(other);
+    }
+    return Math.abs(position - other) <= POSITION_TOLERANCE;
+  });
+}
+
+function sameBands(a: ReadonlyArray<Band> | null, b: ReadonlyArray<Band> | null): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (a == null || b == null || a.length !== b.length) {
+    return false;
+  }
+  return a.every((band, index) => band.first === b[index]?.first && band.last === b[index]?.last);
+}
+
+function sameLayout(a: DataLayout, b: DataLayout): boolean {
+  return a.ready === b.ready && samePositions(a.positions, b.positions) && sameBands(a.bands, b.bands);
+}
+
 function useDataLayout(xAxisId: AxisId): DataLayout {
   const data = useChartData();
   // The Brush edits the x viewport. Data points are along it only when the chart is horizontal.
@@ -130,13 +174,23 @@ function useDataLayout(xAxisId: AxisId): DataLayout {
   const axis = useAppSelector(state => selectXAxisSettingsNoDefaults(state, xAxisId));
   const scale = useAppSelector(state => selectAxisScale(state, 'xAxis', xAxisId, false));
   const isNumberAxis = isHorizontal && axis?.type === 'number';
-  return useMemo(
-    () => ({
+  const computed = useMemo(
+    (): DataLayout => ({
       positions: isNumberAxis ? dataPositions(data, axis?.dataKey, scale) : null,
       bands: isHorizontal && !isNumberAxis ? dataBands(data, axis?.dataKey, scale) : null,
+      ready: scale != null,
     }),
     [isHorizontal, isNumberAxis, data, axis?.dataKey, scale],
   );
+  /*
+   * The scale changes with every zoom step, but the layout only changes with the data or the axis
+   * domain. Keeping the same object while it is equal lets the layout tell when the data moved.
+   */
+  const stable = useRef(computed);
+  if (!sameLayout(stable.current, computed)) {
+    stable.current = computed;
+  }
+  return stable.current;
 }
 
 /** Where data point `index` is along the rail, in pixels. */
@@ -189,6 +243,107 @@ function indexAt(
     }
   });
   return nearest;
+}
+
+/** A rail one unit long, to work in fractions of the axis rather than in pixels. */
+function unitRail(flipped: boolean): Rail {
+  return { start: 0, length: 1, flipped };
+}
+
+/** The lowest and the highest data index under the edges of the viewport, counted as the travellers count them. */
+function indexesOfViewport(
+  viewport: AxisViewport,
+  flipped: boolean,
+  dataLength: number,
+  layout: DataLayout,
+): BrushStartEndIndex {
+  const rail = unitRail(flipped);
+  const pixels = axisViewportToPixelWindow(viewport, 0, 1, flipped);
+  const a = indexAt(pixels.start, 'startX', rail, dataLength, layout);
+  const b = indexAt(pixels.end, 'endX', rail, dataLength, layout);
+  return { startIndex: Math.min(a, b), endIndex: Math.max(a, b) };
+}
+
+/**
+ * Where data point `index` is along the rail, in pixels: from the start to the end of its band on an
+ * axis with bands, or one pixel for a data point. `null` when it has no position.
+ */
+function pixelSpanOfIndex(
+  index: number,
+  rail: Rail,
+  dataLength: number,
+  { positions, bands }: DataLayout,
+): [number, number] | null {
+  if (bands != null) {
+    const bandIndex = bands.findIndex(band => band.first <= index && index <= band.last);
+    if (bandIndex < 0) {
+      return null;
+    }
+    // On a flipped axis the bands are drawn from the end of the rail.
+    const shown = rail.flipped ? bands.length - 1 - bandIndex : bandIndex;
+    return [rail.start + (shown / bands.length) * rail.length, rail.start + ((shown + 1) / bands.length) * rail.length];
+  }
+  const pixel = pixelOfIndex(index, rail, dataLength, positions);
+  return Number.isFinite(pixel) ? [pixel, pixel] : null;
+}
+
+/** The viewport over data points `startIndex` to `endIndex`, or `null` if either has no position. */
+function viewportOfIndexes(
+  { startIndex, endIndex }: BrushStartEndIndex,
+  flipped: boolean,
+  dataLength: number,
+  layout: DataLayout,
+): AxisViewport | null {
+  const rail = unitRail(flipped);
+  const start = pixelSpanOfIndex(startIndex, rail, dataLength, layout);
+  const end = pixelSpanOfIndex(endIndex, rail, dataLength, layout);
+  if (start == null || end == null) {
+    return null;
+  }
+  return pixelWindowToAxisViewport(Math.min(start[0], end[0]), Math.max(start[1], end[1]), 0, 1, flipped);
+}
+
+function clampIndex(index: number, dataLength: number): number {
+  return Math.min(Math.max(Math.round(index), 0), Math.max(dataLength - 1, 0));
+}
+
+function sameIndexes(a: BrushStartEndIndex, b: BrushStartEndIndex): boolean {
+  return a.startIndex === b.startIndex && a.endIndex === b.endIndex;
+}
+
+/**
+ * How far traveller `id` at `pixel` moves with a `gap`: to the next place in `direction` where it is
+ * over a data index that is a multiple of `gap`, or over the last one.
+ */
+function gapStep(
+  pixel: number,
+  direction: -1 | 1,
+  id: BrushTravellerId,
+  rail: Rail,
+  dataLength: number,
+  layout: DataLayout,
+  gap: number,
+): number {
+  const lastIndex = dataLength - 1;
+  // The places a traveller stops at: the edges of the bands, or the data points.
+  const bandCount = layout.bands?.length;
+  const stops =
+    bandCount != null
+      ? Array.from({ length: bandCount + 1 }, (_, edge) => rail.start + (edge / bandCount) * rail.length)
+      : Array.from({ length: dataLength }, (_, index) => pixelOfIndex(index, rail, dataLength, layout.positions));
+  let step: number | null = null;
+  stops.forEach(stop => {
+    const delta = stop - pixel;
+    if (!(direction * delta > TOLERANCE) || (step != null && Math.abs(delta) >= Math.abs(step))) {
+      return;
+    }
+    const index = indexAt(stop, id, rail, dataLength, layout);
+    if (index % gap === 0 || index === lastIndex) {
+      step = delta;
+    }
+  });
+  // Past the last stop the traveller goes to the end of the rail.
+  return step ?? direction * rail.length;
 }
 
 /** How far a traveller at `pixel` moves to reach the next data point in `direction`, in pixels. */
@@ -250,6 +405,11 @@ export function BrushZoomEditor({
   dataLength,
   maxZoom,
   xAxisId,
+  startIndex,
+  endIndex,
+  gap,
+  onChange,
+  onDragEnd,
   children,
 }: BrushZoomEditorProps) {
   const dispatch = useAppDispatch();
@@ -259,8 +419,8 @@ export function BrushZoomEditor({
   const rail: Rail = { start: x, length: Math.max(width - travellerWidth, 0), flipped };
   // Read at event time, so the window listeners need not be attached again when these change.
   const layout = useDataLayout(xAxisId);
-  const latest = useRef({ rail, maxZoom, layout });
-  latest.current = { rail, maxZoom, layout };
+  const latest = useRef({ rail, maxZoom, layout, dataLength, gap, onChange, onDragEnd });
+  latest.current = { rail, maxZoom, layout, dataLength, gap, onChange, onDragEnd };
   const dragRef = useRef<Drag | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -297,6 +457,7 @@ export function BrushZoomEditor({
   );
 
   const onEnd = useCallback(() => {
+    const wasDragging = dragRef.current != null;
     dragRef.current = null;
     setIsDragging(false);
     window.removeEventListener('mousemove', onMove, true);
@@ -305,7 +466,12 @@ export function BrushZoomEditor({
     window.removeEventListener('mouseup', onEnd, true);
     window.removeEventListener('touchend', onEnd, true);
     window.removeEventListener('touchcancel', onEnd, true);
-  }, [onMove]);
+    const current = readState()?.zoom.viewport[DIMENSION];
+    const { rail: currentRail, dataLength: currentLength, layout: currentLayout } = latest.current;
+    if (wasDragging && current != null) {
+      latest.current.onDragEnd?.(indexesOfViewport(current, currentRail.flipped, currentLength, currentLayout));
+    }
+  }, [onMove, readState]);
 
   const startDrag = useCallback(
     (target: Drag['target'], event: BrushPointerEvent) => {
@@ -334,23 +500,113 @@ export function BrushZoomEditor({
     [startDrag],
   );
 
-  // Stop listening when the Brush unmounts in the middle of a drag.
-  useEffect(() => onEnd, [onEnd]);
+  // Stop listening when the Brush unmounts in the middle of a drag. The drag did not end, so `onDragEnd` is not called.
+  useEffect(
+    () => () => {
+      dragRef.current = null;
+      onEnd();
+    },
+    [onEnd],
+  );
 
   const onTravellerMoveKeyboard = useCallback(
     (direction: -1 | 1, id: BrushTravellerId) => {
       const current = readState()?.zoom.viewport[DIMENSION];
-      const { rail: currentRail, maxZoom: currentMaxZoom, layout: currentLayout } = latest.current;
+      const { rail: currentRail, maxZoom: currentMaxZoom, layout: currentLayout, gap: currentGap } = latest.current;
       if (current == null || currentRail.length <= 0) {
         return;
       }
       const pixels = axisViewportToPixelWindow(current, currentRail.start, currentRail.length, currentRail.flipped);
       const pixel = id === 'startX' ? pixels.start : pixels.end;
-      const step = keyboardStep(pixel, direction, currentRail, dataLength, currentLayout);
+      const step =
+        currentGap > 1
+          ? gapStep(pixel, direction, id, currentRail, dataLength, currentLayout, currentGap)
+          : keyboardStep(pixel, direction, currentRail, dataLength, currentLayout);
       write(moveTraveller(current, id, step, currentRail, currentMaxZoom));
     },
     [readState, write, dataLength],
   );
+
+  /*
+   * The indexes last told to the app, through `onChange` or the `startIndex` and `endIndex` props.
+   * `null` until the axis is ready, so that learning its direction does not count as a change.
+   */
+  const reported = useRef<BrushStartEndIndex | null>(null);
+  const shown = indexesOfViewport(viewport, flipped, dataLength, layout);
+  const { startIndex: shownStart, endIndex: shownEnd } = shown;
+
+  /*
+   * What the `startIndex` and `endIndex` props were last applied to. When the props or the data change,
+   * the props are applied again, and the indexes the change moves the travellers to are not reported.
+   */
+  const applied = useRef<{
+    startIndex: number | undefined;
+    endIndex: number | undefined;
+    dataLength: number;
+    layout: DataLayout;
+    flipped: boolean;
+  } | null>(null);
+
+  /*
+   * One effect, so that applying the props always comes before reporting:
+   * - When the props or the data change, the viewport moves to `startIndex` and `endIndex`, but only
+   *   if the Brush shows other indexes. An app that passes back what `onChange` reported therefore
+   *   does not snap a smooth drag or a wheel zoom to the nearest data points.
+   * - Otherwise `onChange` reports the indexes whenever they change, whatever changed the viewport:
+   *   the Brush, a gesture, `useZoom` or a chart with the same `syncId`.
+   * Data can arrive a render after the props that go with it. Its layout then changes, and the
+   * props are applied again to the data they were meant for.
+   */
+  useLayoutEffect(() => {
+    if (!layout.ready) {
+      reported.current = null;
+      applied.current = null;
+      return;
+    }
+    /*
+     * The indexes of the viewport in the store, not of this render: an earlier child may already have
+     * changed it in its own layout effect, and the render that shows it comes later.
+     */
+    const current = readState()?.zoom.viewport[DIMENSION] ?? FULL_VIEWPORT;
+    const next = indexesOfViewport(current, flipped, dataLength, layout);
+    if (reported.current == null) {
+      reported.current = next;
+    }
+    const appliedTo = { startIndex, endIndex, dataLength, layout, flipped };
+    const previous = applied.current;
+    const layoutChanged =
+      previous == null ||
+      previous.startIndex !== startIndex ||
+      previous.endIndex !== endIndex ||
+      previous.dataLength !== dataLength ||
+      previous.layout !== layout ||
+      previous.flipped !== flipped;
+    applied.current = appliedTo;
+    if (layoutChanged && dataLength > 0 && (startIndex != null || endIndex != null)) {
+      const a = clampIndex(startIndex ?? 0, dataLength);
+      const b = clampIndex(endIndex ?? dataLength - 1, dataLength);
+      const requested = { startIndex: Math.min(a, b), endIndex: Math.max(a, b) };
+      // The app already knows these indexes: they are its own props.
+      reported.current = requested;
+      const target = sameIndexes(next, requested) ? null : viewportOfIndexes(requested, flipped, dataLength, layout);
+      if (target != null) {
+        const clamped = clampDimensionToMaxZoom(target, latest.current.maxZoom);
+        if (!viewportsEqual(current, clamped)) {
+          write(clamped);
+          return;
+        }
+        /*
+         * The viewport is already there, so nothing renders again. If `maxZoom` widened it, the indexes
+         * it shows differ from the props: report them below.
+         */
+      }
+    }
+    if (!sameIndexes(reported.current, next)) {
+      reported.current = next;
+      latest.current.onChange?.(next);
+    }
+    // `shownStart` and `shownEnd` are not read: they run the effect again when the viewport moves.
+  }, [layout.ready, shownStart, shownEnd, startIndex, endIndex, dataLength, layout, flipped, readState, write]);
 
   const pixels = axisViewportToPixelWindow(viewport, rail.start, rail.length, rail.flipped);
   const brushWindow: BrushZoomWindow = {

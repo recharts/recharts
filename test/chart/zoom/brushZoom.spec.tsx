@@ -1,10 +1,11 @@
 import * as React from 'react';
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { scaleLinear } from 'victory-vendor/d3-scale';
 import { Bar, BarChart, Brush, Line, LineChart, useZoom, XAxis, YAxis, ZoomAndPan } from '../../../src';
 import type { UseZoomResult } from '../../../src';
+import type { BrushStartEndIndex } from '../../../src/context/brushUpdateContext';
 import { useAppStateReader } from '../../../src/state/hooks';
 import type { RechartsRootState } from '../../../src/state/store';
 import { assertNotNull } from '../../helper/assertNotNull';
@@ -771,6 +772,437 @@ describe('Brush panorama', () => {
     assertNotNull(chartCurve);
     expect(chartCurve.getAttribute('clip-path')).toMatch(/^url\(#clipPath-/);
     expect(clipPaths(container, '.recharts-brush .recharts-line-curve')).toEqual([null]);
+  });
+});
+
+describe('Brush props in a chart with ZoomAndPan', () => {
+  describe('startIndex and endIndex', () => {
+    it('start the viewport at the data indexes', () => {
+      const { container } = render(
+        <ZoomedChart brush={<Brush dataKey="name" travellerWidth={TRAVELLER_WIDTH} startIndex={2} endIndex={5} />} />,
+      );
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.2);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.5);
+      const [start, end] = travellers(container);
+      expect(start.getAttribute('aria-valuenow')).toBe('2');
+      expect(end.getAttribute('aria-valuenow')).toBe('5');
+      expect(readState()?.chartData).toMatchObject({ dataStartIndex: 0, dataEndIndex: data.length - 1 });
+    });
+
+    it('end the viewport at the last data point when only startIndex is set', () => {
+      render(<ZoomedChart brush={<Brush startIndex={4} />} />);
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.4);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(1);
+    });
+
+    it('leave the viewport alone when neither is set', () => {
+      function ZoomOnMount(): null {
+        const { setViewport: set } = useZoom();
+        React.useLayoutEffect(() => set({ x: { start: 0.3, end: 0.6 } }), [set]);
+        return null;
+      }
+      render(
+        <ZoomedChart>
+          <ZoomOnMount />
+        </ZoomedChart>,
+      );
+
+      expect(zoomApi.viewport.x).toEqual({ start: 0.3, end: 0.6 });
+    });
+
+    it('move the viewport when they change', () => {
+      const { rerender } = render(<ZoomedChart brush={<Brush startIndex={2} endIndex={5} />} />);
+
+      rerender(<ZoomedChart brush={<Brush startIndex={6} endIndex={9} />} />);
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.6);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.9);
+    });
+
+    it('cover the same data on a reversed axis', () => {
+      const { container } = render(
+        <ZoomedChart reversed brush={<Brush travellerWidth={TRAVELLER_WIDTH} startIndex={2} endIndex={5} />} />,
+      );
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.2);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.5);
+      const [start, end] = travellers(container);
+      expect(start.getAttribute('aria-valuenow')).toBe('5');
+      expect(end.getAttribute('aria-valuenow')).toBe('2');
+    });
+
+    it('use where the data points are on a number axis', () => {
+      const unevenData = [0, 1, 2, 3, 100].map(value => ({ x: value, uv: 100 + value }));
+      render(
+        <LineChart width={400} height={300} data={unevenData}>
+          <XAxis dataKey="x" type="number" domain={[0, 100]} />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <ZoomAndPan maxZoom={1000} />
+          <Brush dataKey="x" startIndex={1} endIndex={3} />
+          <Probe />
+        </LineChart>,
+      );
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.01);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.03);
+    });
+
+    it('keep a controlled range on its data points when data is appended, without reporting the moved indexes', () => {
+      const onChange = vi.fn();
+      function Controlled({ length }: { length: number }) {
+        const [range, setRange] = useState<BrushStartEndIndex>({ startIndex: 2, endIndex: 5 });
+        const longerData = Array.from({ length }, (_, i) => ({ name: `#${i}`, uv: 100 + i }));
+        return (
+          <LineChart width={400} height={300} data={longerData}>
+            <XAxis dataKey="name" />
+            <Line dataKey="uv" isAnimationActive={false} />
+            <ZoomAndPan />
+            <Brush
+              startIndex={range.startIndex}
+              endIndex={range.endIndex}
+              onChange={next => {
+                onChange(next);
+                setRange(next);
+              }}
+            />
+            <Probe />
+          </LineChart>
+        );
+      }
+      const { rerender } = render(<Controlled length={11} />);
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.2);
+
+      rerender(<Controlled length={21} />);
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.1);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.25);
+    });
+
+    it('apply to the new data when the data and the indexes change together', () => {
+      function NumberChart({
+        values,
+        startIndex,
+        endIndex,
+      }: {
+        values: number[];
+        startIndex: number;
+        endIndex: number;
+      }) {
+        return (
+          <LineChart width={400} height={300} data={values.map(value => ({ x: value, uv: 100 + value }))}>
+            <XAxis dataKey="x" type="number" domain={[0, 100]} />
+            <Line dataKey="uv" isAnimationActive={false} />
+            <ZoomAndPan maxZoom={1000} />
+            <Brush dataKey="x" startIndex={startIndex} endIndex={endIndex} />
+            <Probe />
+          </LineChart>
+        );
+      }
+      const { rerender } = render(<NumberChart values={[0, 1, 2, 3, 100]} startIndex={0} endIndex={4} />);
+
+      rerender(<NumberChart values={[0, 10, 20, 30, 100]} startIndex={1} endIndex={3} />);
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.1);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.3);
+    });
+
+    it('stay where a wheel zoom moved them while the data stays the same', () => {
+      const onChange = vi.fn();
+      const { rerender } = render(<ZoomedChart brush={<Brush startIndex={2} endIndex={5} onChange={onChange} />} />);
+
+      setViewport({ start: 0.31, end: 0.7 });
+      rerender(<ZoomedChart brush={<Brush startIndex={2} endIndex={5} onChange={onChange} />} />);
+
+      expect(zoomApi.viewport.x).toEqual({ start: 0.31, end: 0.7 });
+      expect(onChange).toHaveBeenLastCalledWith({ startIndex: 3, endIndex: 7 });
+    });
+
+    it('widen a range narrower than maxZoom allows, and report the indexes it shows', () => {
+      const onChange = vi.fn();
+      render(
+        <ZoomedChart
+          zoom={<ZoomAndPan maxZoom={4} />}
+          brush={<Brush startIndex={3} endIndex={3} onChange={onChange} />}
+        />,
+      );
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.175);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.425);
+      expect(onChange).toHaveBeenLastCalledWith({ startIndex: 2, endIndex: 4 });
+    });
+
+    it('report the indexes maxZoom widens a range to, also when the viewport stays where it is', () => {
+      const onChange = vi.fn();
+      const { rerender } = render(
+        <ZoomedChart
+          zoom={<ZoomAndPan maxZoom={2} />}
+          brush={<Brush startIndex={2} endIndex={7} onChange={onChange} />}
+        />,
+      );
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.2);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.7);
+
+      rerender(
+        <ZoomedChart
+          zoom={<ZoomAndPan maxZoom={2} />}
+          brush={<Brush startIndex={4} endIndex={5} onChange={onChange} />}
+        />,
+      );
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.2);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.7);
+      expect(onChange.mock.calls).toEqual([[{ startIndex: 2, endIndex: 7 }]]);
+    });
+
+    it('leave a zoom from outside alone on a number axis while they stay the same', () => {
+      const values = [0, 1, 2, 3, 100, 7.3, 13.1, 0.7, 41.9, 66.6];
+      render(
+        <LineChart width={433} height={300} data={values.map(value => ({ x: value, uv: value }))}>
+          <XAxis dataKey="x" type="number" domain={[0, 100]} />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <ZoomAndPan maxZoom={1000} />
+          <Brush dataKey="x" startIndex={1} endIndex={3} />
+          <Probe />
+        </LineChart>,
+      );
+
+      for (let step = 0; step < 50; step++) {
+        const start = 0.013 + step * 0.0137;
+        setViewport({ start, end: start + 0.137 + (step % 7) * 0.011 });
+        expect(zoomApi.viewport.x.start).toBeCloseTo(start, 9);
+      }
+    });
+
+    it('do not report the old indexes when an earlier child moves the viewport to the new ones first', () => {
+      const onChange = vi.fn();
+      function MoveViewport({ to }: { to: { start: number; end: number } }): null {
+        const { setViewport: set } = useZoom();
+        React.useLayoutEffect(() => set({ x: to }), [set, to]);
+        return null;
+      }
+      function Chart({
+        to,
+        startIndex,
+        endIndex,
+      }: {
+        to: { start: number; end: number };
+        startIndex: number;
+        endIndex: number;
+      }) {
+        return (
+          <LineChart width={400} height={300} data={data}>
+            <XAxis dataKey="name" />
+            <Line dataKey="uv" isAnimationActive={false} />
+            <ZoomAndPan maxZoom={10} />
+            <MoveViewport to={to} />
+            <Brush startIndex={startIndex} endIndex={endIndex} onChange={onChange} />
+            <Probe />
+          </LineChart>
+        );
+      }
+      const { rerender } = render(<Chart to={{ start: 0.2, end: 0.5 }} startIndex={2} endIndex={5} />);
+      onChange.mockClear();
+
+      rerender(<Chart to={{ start: 0.6, end: 0.9 }} startIndex={6} endIndex={9} />);
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.6);
+    });
+  });
+
+  describe('onChange', () => {
+    it('is not called on mount, also when startIndex and endIndex move the viewport', () => {
+      const onChange = vi.fn();
+      render(<ZoomedChart brush={<Brush startIndex={2} endIndex={5} onChange={onChange} />} />);
+
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('reports the data indexes nearest to the travellers when a drag changes them', () => {
+      const onChange = vi.fn();
+      const { container } = render(
+        <ZoomedChart brush={<Brush travellerWidth={TRAVELLER_WIDTH} onChange={onChange} />} />,
+      );
+
+      fireEvent.mouseDown(travellers(container)[0], { clientX: 0 });
+      fireEvent.mouseMove(window, { clientX: 0.04 * RAIL_LENGTH });
+      expect(onChange).not.toHaveBeenCalled();
+      fireEvent.mouseMove(window, { clientX: 0.26 * RAIL_LENGTH });
+      fireEvent.mouseUp(window);
+
+      expect(onChange.mock.calls).toEqual([[{ startIndex: 3, endIndex: 10 }]]);
+    });
+
+    it('reports changes that come from outside of the Brush', () => {
+      const onChange = vi.fn();
+      render(<ZoomedChart brush={<Brush onChange={onChange} />} />);
+
+      setViewport({ start: 0.3, end: 0.72 });
+
+      expect(onChange).toHaveBeenLastCalledWith({ startIndex: 3, endIndex: 7 });
+    });
+
+    it('reports the lower index first on a reversed axis', () => {
+      const onChange = vi.fn();
+      render(<ZoomedChart reversed brush={<Brush onChange={onChange} />} />);
+
+      setViewport({ start: 0.3, end: 0.72 });
+
+      expect(onChange.mock.calls).toEqual([[{ startIndex: 3, endIndex: 7 }]]);
+    });
+
+    it('does not snap the viewport to data points when the app passes the indexes back', () => {
+      function Controlled() {
+        const [range, setRange] = useState<BrushStartEndIndex>({ startIndex: 1, endIndex: 9 });
+        return (
+          <ZoomedChart
+            brush={
+              <Brush
+                travellerWidth={TRAVELLER_WIDTH}
+                startIndex={range.startIndex}
+                endIndex={range.endIndex}
+                onChange={setRange}
+              />
+            }
+          />
+        );
+      }
+      const { container } = render(<Controlled />);
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.1);
+
+      setViewport({ start: 0.16, end: 0.84 });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.16);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.84);
+
+      fireEvent.mouseDown(slide(container), { clientX: 0 });
+      fireEvent.mouseMove(window, { clientX: 0.13 * RAIL_LENGTH });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.29);
+      fireEvent.mouseUp(window);
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.29);
+    });
+  });
+
+  describe('onDragEnd', () => {
+    it('reports the data indexes nearest to the travellers once, when a drag ends', () => {
+      const onDragEnd = vi.fn();
+      const { container } = render(
+        <ZoomedChart brush={<Brush travellerWidth={TRAVELLER_WIDTH} onDragEnd={onDragEnd} />} />,
+      );
+
+      fireEvent.mouseDown(travellers(container)[1], { clientX: 0 });
+      fireEvent.mouseMove(window, { clientX: -0.3 * RAIL_LENGTH });
+      fireEvent.mouseMove(window, { clientX: -0.42 * RAIL_LENGTH });
+      expect(onDragEnd).not.toHaveBeenCalled();
+      fireEvent.mouseUp(window);
+
+      expect(onDragEnd.mock.calls).toEqual([[{ startIndex: 0, endIndex: 6 }]]);
+    });
+
+    it('is called when a slide drag ends', () => {
+      const onDragEnd = vi.fn();
+      const { container } = render(
+        <ZoomedChart
+          brush={<Brush travellerWidth={TRAVELLER_WIDTH} startIndex={2} endIndex={4} onDragEnd={onDragEnd} />}
+        />,
+      );
+
+      drag(slide(container), 0, 0.3 * RAIL_LENGTH);
+
+      expect(onDragEnd.mock.calls).toEqual([[{ startIndex: 5, endIndex: 7 }]]);
+    });
+
+    it('is not called for the keyboard, nor when the Brush unmounts during a drag', () => {
+      const onDragEnd = vi.fn();
+      const { container, rerender } = render(
+        <ZoomedChart brush={<Brush travellerWidth={TRAVELLER_WIDTH} onDragEnd={onDragEnd} />} />,
+      );
+
+      fireEvent.keyDown(travellers(container)[0], { key: 'ArrowRight' });
+      fireEvent.mouseDown(slide(container), { clientX: 0 });
+      rerender(<ZoomedChart brush={null} />);
+
+      expect(onDragEnd).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('on a bar chart, where each data point is a band', () => {
+    function BarChartWithBrush({ brush, reversed }: { brush: ReactNode; reversed?: boolean }) {
+      return (
+        <BarChart width={400} height={300} data={data}>
+          <XAxis dataKey="name" reversed={reversed} />
+          <Bar dataKey="uv" isAnimationActive={false} />
+          <ZoomAndPan />
+          {brush}
+          <Probe />
+        </BarChart>
+      );
+    }
+
+    it.each([false, true])('startIndex and endIndex show those bars whole and no others, reversed: %s', reversed => {
+      const { container } = render(
+        <BarChartWithBrush
+          reversed={reversed}
+          brush={<Brush travellerWidth={TRAVELLER_WIDTH} startIndex={2} endIndex={5} />}
+        />,
+      );
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(2 / data.length);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(6 / data.length);
+      const values = travellers(container).map(traveller => Number(traveller.getAttribute('aria-valuenow')));
+      expect([...values].sort((a, b) => a - b)).toEqual([2, 5]);
+    });
+
+    it('onChange reports the first and the last visible bar', () => {
+      const onChange = vi.fn();
+      render(<BarChartWithBrush brush={<Brush onChange={onChange} />} />);
+
+      setViewport({ start: 3 / data.length, end: 8 / data.length });
+
+      expect(onChange.mock.calls).toEqual([[{ startIndex: 3, endIndex: 7 }]]);
+    });
+
+    it('gap moves a traveller to the next bar that is a multiple of gap', () => {
+      const { container } = render(<BarChartWithBrush brush={<Brush travellerWidth={TRAVELLER_WIDTH} gap={3} />} />);
+      const [start, end] = travellers(container);
+
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(3 / data.length);
+      expect(start.getAttribute('aria-valuenow')).toBe('3');
+
+      fireEvent.keyDown(end, { key: 'ArrowLeft' });
+      expect(zoomApi.viewport.x.end).toBeCloseTo(10 / data.length);
+      expect(end.getAttribute('aria-valuenow')).toBe('9');
+    });
+  });
+
+  describe('gap', () => {
+    it('moves a traveller to the next data index that is a multiple of gap per arrow key', () => {
+      const { container } = render(<ZoomedChart brush={<Brush travellerWidth={TRAVELLER_WIDTH} gap={3} />} />);
+      const [start, end] = travellers(container);
+
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.3);
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.6);
+      fireEvent.keyDown(start, { key: 'ArrowLeft' });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.3);
+
+      fireEvent.keyDown(end, { key: 'ArrowLeft' });
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.9);
+      fireEvent.keyDown(end, { key: 'ArrowRight' });
+      expect(zoomApi.viewport.x.end).toBeCloseTo(1);
+    });
+
+    it('leaves dragging smooth', () => {
+      const { container } = render(<ZoomedChart brush={<Brush travellerWidth={TRAVELLER_WIDTH} gap={3} />} />);
+
+      drag(travellers(container)[0], 0, 0.25 * RAIL_LENGTH);
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.25);
+    });
   });
 });
 
