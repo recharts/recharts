@@ -652,11 +652,6 @@
       "count": 6
     }
   },
-  "src/util/DataUtils.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "src/util/LRUCache.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
