@@ -672,11 +672,6 @@
       "count": 2
     }
   },
-  "src/util/ReduceCSSCalc.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "src/util/ScatterUtils.tsx": {
     "react-perf/jsx-no-jsx-as-prop": {
       "count": 1
