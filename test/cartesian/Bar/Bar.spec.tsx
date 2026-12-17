@@ -1769,6 +1769,8 @@ describe('mouse interactions in stacked bar: https://github.com/recharts/rechart
           axisId: 0,
           defaultIndex: undefined,
           shared: false,
+          eventType: undefined,
+          activationRadius: 24,
           trigger: 'hover',
         },
         syncInteraction: {
@@ -1844,6 +1846,8 @@ describe('mouse interactions in stacked bar: https://github.com/recharts/rechart
           axisId: 0,
           defaultIndex: undefined,
           shared: false,
+          eventType: undefined,
+          activationRadius: 24,
           trigger: 'hover',
         },
         syncInteraction: {

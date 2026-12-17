@@ -18,7 +18,13 @@ describe('ActivePoints', () => {
 
       const { container } = render(
         <svg>
-          <ActivePoints points={points} mainColor="red" itemDataKey="value" activeDot={activeDot} />
+          <ActivePoints
+            points={points}
+            mainColor="red"
+            itemDataKey="value"
+            graphicalItemId="line"
+            activeDot={activeDot}
+          />
         </svg>,
       );
 
@@ -38,7 +44,13 @@ describe('ActivePoints', () => {
     const activePayload = vi.spyOn(hooks, 'useActiveTooltipDataPoints').mockReturnValue([first]);
     const chart = (activeDot: boolean) => (
       <svg>
-        <ActivePoints points={points} mainColor="red" itemDataKey="value" activeDot={activeDot} />
+        <ActivePoints
+          points={points}
+          mainColor="red"
+          itemDataKey="value"
+          graphicalItemId="line"
+          activeDot={activeDot}
+        />
       </svg>
     );
     const { container, rerender } = render(chart(false));
@@ -64,7 +76,13 @@ describe('ActivePoints', () => {
     const activeDot = vi.fn(() => <circle data-testid="custom-dot" />);
     const chart = () => (
       <svg>
-        <ActivePoints points={points} mainColor="red" itemDataKey="value" activeDot={activeDot} />
+        <ActivePoints
+          points={points}
+          mainColor="red"
+          itemDataKey="value"
+          graphicalItemId="line"
+          activeDot={activeDot}
+        />
       </svg>
     );
     const { container, rerender } = render(chart());

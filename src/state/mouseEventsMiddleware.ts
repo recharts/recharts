@@ -8,9 +8,17 @@ import {
   ThunkDispatch,
 } from '@reduxjs/toolkit';
 import { AppDispatch, RechartsRootState } from './store';
-import { mouseLeaveChart, setMouseClickAxisIndex, setMouseOverAxisIndex } from './tooltipSlice';
+import {
+  mouseLeaveChart,
+  mouseLeaveItem,
+  setActiveClickItemIndex,
+  setActiveMouseOverItemIndex,
+  setMouseClickAxisIndex,
+  setMouseOverAxisIndex,
+} from './tooltipSlice';
 import { selectActivePropsFromChartPointer } from './selectors/selectActivePropsFromChartPointer';
 import { selectTooltipEventType } from './selectors/selectTooltipEventType';
+import { selectClosestDataPoint } from './selectors/selectClosestDataPoint';
 
 import { getRelativeCoordinate } from '../util/getRelativeCoordinate';
 import { RelativePointer, HTMLMousePointer } from '../util/types';
@@ -28,7 +36,16 @@ mouseClickMiddleware.startListening({
   actionCreator: mouseClickAction,
   effect: (action: PayloadAction<HTMLMousePointer>, listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>) => {
     const mousePointer = action.payload;
-    const activeProps = selectActivePropsFromChartPointer(listenerApi.getState(), getRelativeCoordinate(mousePointer));
+    const state = listenerApi.getState();
+    const chartPointer = getRelativeCoordinate(mousePointer);
+    if (selectTooltipEventType(state, state.tooltip.settings) === 'closest') {
+      const closest = selectClosestDataPoint(state, chartPointer);
+      if (closest != null) {
+        listenerApi.dispatch(setActiveClickItemIndex(closest));
+      }
+      return;
+    }
+    const activeProps = selectActivePropsFromChartPointer(state, chartPointer);
     if (activeProps?.activeIndex != null) {
       listenerApi.dispatch(
         setMouseClickAxisIndex({
@@ -119,7 +136,7 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
          * after any potential actions that may have been dispatched between the original event and this callback.
          */
         const currentState = listenerApi.getState();
-        const tooltipEventType = selectTooltipEventType(currentState, currentState.tooltip.settings.shared);
+        const tooltipEventType = selectTooltipEventType(currentState, currentState.tooltip.settings);
         if (!latestChartPointer) {
           rafId = null;
           timeoutId = null;
@@ -144,6 +161,9 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
             // this is needed to clear tooltip state when the mouse moves out of the inRange (svg - offset) function, but not yet out of the svg
             listenerApi.dispatch(mouseLeaveChart());
           }
+        } else if (tooltipEventType === 'closest') {
+          const closest = selectClosestDataPoint(currentState, latestChartPointer);
+          listenerApi.dispatch(closest == null ? mouseLeaveItem() : setActiveMouseOverItemIndex(closest));
         }
         rafId = null;
         timeoutId = null;

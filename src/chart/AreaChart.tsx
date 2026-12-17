@@ -4,7 +4,7 @@ import { arrayTooltipSearcher } from '../state/optionsSlice';
 import { CartesianChart } from './CartesianChart';
 import { CartesianChartProps, TooltipEventType } from '../util/types';
 
-const allowedTooltipTypes: ReadonlyArray<TooltipEventType> = ['axis'];
+const allowedTooltipTypes: ReadonlyArray<TooltipEventType> = ['axis', 'closest'];
 
 /**
  * @consumes ResponsiveContainerContext

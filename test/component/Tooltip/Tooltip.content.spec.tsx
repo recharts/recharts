@@ -40,6 +40,7 @@ describe('Tooltip.content', () => {
       {
         accessibilityLayer: true,
         active: false,
+        activationRadius: 24,
         activeIndex: null,
         allowEscapeViewBox: {
           x: false,
@@ -83,6 +84,7 @@ describe('Tooltip.content', () => {
       {
         accessibilityLayer: true,
         active: true,
+        activationRadius: 24,
         activeIndex: '2',
         allowEscapeViewBox: {
           x: false,

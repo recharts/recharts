@@ -221,11 +221,12 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
     } = props;
     const containerRef: MutableRefObject<HTMLDivElement | null> = useRef<HTMLDivElement>(null);
     const dispatch = useAppDispatch();
-    const usesAxisHover = useAppSelector(
-      state =>
-        state.tooltip.settings.trigger === 'hover' &&
-        selectTooltipEventType(state, state.tooltip.settings.shared) === 'axis',
-    );
+    const hoverFollowsPointer = useAppSelector(state => {
+      const tooltipEventType = selectTooltipEventType(state, state.tooltip.settings);
+      return (
+        state.tooltip.settings.trigger === 'hover' && (tooltipEventType === 'axis' || tooltipEventType === 'closest')
+      );
+    });
     const touchTap = useRef<AbortController | null>(null);
     useEffect(() => {
       return () => {
@@ -262,7 +263,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnClick = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
-        if (usesAxisHover && 'pointerType' in e.nativeEvent && e.nativeEvent.pointerType === 'touch') {
+        if (hoverFollowsPointer && 'pointerType' in e.nativeEvent && e.nativeEvent.pointerType === 'touch') {
           // A tap can generate a mouseleave as the browser restores the mouse cursor's hover target.
           // Keep the tapped value until a pointer interaction outside the chart.
           const chart = e.currentTarget;
@@ -284,7 +285,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
         dispatch(mouseClickAction(e));
         dispatch(externalEventAction({ handler: onClick, reactEvent: e }));
       },
-      [dispatch, onClick, usesAxisHover],
+      [dispatch, onClick, hoverFollowsPointer],
     );
 
     const myOnMouseEnter = useCallback(

@@ -96,7 +96,7 @@ keyboardEventsMiddleware.startListening({
         const isOutsideDomain = !Number.isFinite(currentIndex) || currentIndex < 0;
         const tooltipTicks = selectTooltipAxisTicks(currentState);
         const displayedData = selectTooltipDisplayedData(currentState);
-        const tooltipEventType = selectTooltipEventType(currentState, currentState.tooltip.settings.shared);
+        const tooltipEventType = selectTooltipEventType(currentState, currentState.tooltip.settings);
         if (key === 'Enter') {
           if (isOutsideDomain) {
             return;
@@ -213,7 +213,7 @@ keyboardEventsMiddleware.startListening({
       return;
     }
     if (keyboardInteraction.index == null) {
-      const tooltipEventType = selectTooltipEventType(state, state.tooltip.settings.shared);
+      const tooltipEventType = selectTooltipEventType(state, state.tooltip.settings);
       const dataLength = selectTooltipAxisTicks(state)?.length || selectTooltipDisplayedData(state).length;
       // Start at the first visible point. While every point is zoomed out of view, start at the first
       // point anyway: the tooltip stays hidden until that point comes back into view.
@@ -271,7 +271,7 @@ keyboardEventsMiddleware.startListening({
     if (!Number.isInteger(currentIndex) || currentIndex < 0) {
       return;
     }
-    const tooltipEventType = selectTooltipEventType(state, state.tooltip.settings.shared);
+    const tooltipEventType = selectTooltipEventType(state, state.tooltip.settings);
     const dataLength = selectTooltipAxisTicks(state)?.length || selectTooltipDisplayedData(state).length;
     const nearest = findNearestVisibleIndex(state, tooltipEventType, currentIndex, dataLength);
     const index = nearest?.index ?? currentIndex;

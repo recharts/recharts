@@ -8,7 +8,15 @@ describe('Tooltip state integration', () => {
   describe('with explicit settings', () => {
     const renderTestCase = createSelectorTestCase(({ children }) => (
       <LineChart width={1} height={1}>
-        <Tooltip shared trigger="click" axisId="my-axis-id" active defaultIndex={4} />
+        <Tooltip
+          shared
+          eventType="closest"
+          activationRadius={40}
+          trigger="click"
+          axisId="my-axis-id"
+          active
+          defaultIndex={4}
+        />
         {children}
       </LineChart>
     ));
@@ -18,6 +26,8 @@ describe('Tooltip state integration', () => {
       const expected: TooltipSettingsState = {
         axisId: 'my-axis-id',
         shared: true,
+        eventType: 'closest',
+        activationRadius: 40,
         trigger: 'click',
         active: true,
         defaultIndex: '4',
@@ -41,6 +51,8 @@ describe('Tooltip state integration', () => {
         axisId: 0,
         defaultIndex: undefined,
         shared: undefined,
+        eventType: undefined,
+        activationRadius: 24,
         trigger: 'hover',
       };
       expectLastCalledWith(spy, expected);
@@ -61,6 +73,8 @@ describe('Tooltip state integration', () => {
         axisId: 0,
         defaultIndex: undefined,
         shared: undefined,
+        eventType: undefined,
+        activationRadius: 24,
         trigger: 'hover',
       };
       expectLastCalledWith(spy, expected);

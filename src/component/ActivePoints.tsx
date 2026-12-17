@@ -5,7 +5,7 @@ import { Dot } from '../shape/Dot';
 import { DotSymbol, getDotSymbol } from '../shape/DotSymbol';
 import { Layer } from '../container/Layer';
 import { useAppSelector } from '../state/hooks';
-import { selectActiveTooltipIndex } from '../state/selectors/tooltipSelectors';
+import { selectActiveTooltipIndex, selectIsGraphicalItemInActiveTooltip } from '../state/selectors/tooltipSelectors';
 import { useActiveTooltipDataPoints } from '../hooks';
 import { isNullish } from '../util/DataUtils';
 import { svgPropertiesNoEventsFromUnknown } from '../util/svgPropertiesNoEvents';
@@ -14,6 +14,7 @@ import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
 import { getOwnStyles } from '../theme/dataEntryStyles';
 import { getActiveStyleOverrides } from '../theme/activeStyles';
 import { ColorStyles2D } from '../theme/themeFill';
+import { GraphicalItemId } from '../state/graphicalItemsSlice';
 
 export interface PointType {
   readonly x: number | null;
@@ -99,6 +100,7 @@ interface ActivePointsProps extends ZIndexable {
    */
   mainColor: string | undefined;
   itemDataKey: DataKey<any> | undefined;
+  graphicalItemId: GraphicalItemId;
   activeDot: ActiveDotType;
   themedActiveStyles?: ColorStyles2D;
   clipPath?: string;
@@ -106,7 +108,8 @@ interface ActivePointsProps extends ZIndexable {
 
 /**
  * Renders the first series point matching the active tooltip payload.
- * Skips the point search when active dots are disabled or the active payload is empty.
+ * Skips the point search when active dots are disabled, the active payload is empty,
+ * or the active tooltip does not show this series.
  * @returns The active dot in its z-index layer, or null when there is no point to render.
  */
 export function ActivePoints({
@@ -115,12 +118,20 @@ export function ActivePoints({
   activeDot,
   themedActiveStyles,
   itemDataKey,
+  graphicalItemId,
   clipPath,
   zIndex = DefaultZIndexes.activeDot,
 }: ActivePointsProps) {
   const activeTooltipIndex = useAppSelector(selectActiveTooltipIndex);
   const activeDataPoints = useActiveTooltipDataPoints();
-  if (activeDot === false || points == null || activeDataPoints == null || activeDataPoints.length === 0) {
+  const isInActiveTooltip = useAppSelector(state => selectIsGraphicalItemInActiveTooltip(state, graphicalItemId));
+  if (
+    activeDot === false ||
+    points == null ||
+    activeDataPoints == null ||
+    activeDataPoints.length === 0 ||
+    isInActiveTooltip === false
+  ) {
     return null;
   }
 
