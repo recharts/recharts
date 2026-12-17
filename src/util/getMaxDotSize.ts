@@ -8,10 +8,13 @@ const DEFAULT_ACTIVE_DOT_R = 4;
 const DEFAULT_ACTIVE_DOT_STROKE_WIDTH = 2;
 
 /**
+ * Reads a size from a number or a numeric string. Other values, such as a symbol or an object,
+ * are ignored without converting them, because the conversion could throw.
+ *
  * @returns the value as a size in pixels, or undefined if it is not a finite, non-negative number
  */
 function readSize(value: unknown): number | undefined {
-  if (value == null) {
+  if (typeof value !== 'number' && typeof value !== 'string') {
     return undefined;
   }
   const size = Number(value);

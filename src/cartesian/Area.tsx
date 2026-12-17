@@ -37,7 +37,6 @@ import {
   TrapezoidViewBox,
 } from '../util/types';
 import { clsx } from '../util/clsx';
-import { isClipDot } from '../util/ReactUtils';
 import type { LegendPayload } from '../component/DefaultLegendContent';
 import { Formatter } from '../component/DefaultTooltipContent';
 import { ActivePoints } from '../component/ActivePoints';
@@ -948,12 +947,9 @@ class AreaWithState extends PureComponent<InternalProps> {
 
     const layerClass = clsx('recharts-area', className);
     const clipPathId = id;
-    const clipDot = isClipDot(dot);
-    const dotSize =
-      needClip && !clipDot
-        ? getMaxDotSize({ dot, activeDot: this.props.activeDot, seriesStrokeWidth: this.props.strokeWidth, points })
-        : undefined;
-    const activePointsClipPath = needClip ? `url(#clipPath-${clipDot ? '' : 'dots-'}${clipPathId})` : undefined;
+    const dotSize = needClip
+      ? getMaxDotSize({ dot, activeDot: this.props.activeDot, seriesStrokeWidth: this.props.strokeWidth, points })
+      : undefined;
     const { fillObject, fill } = this.props;
 
     return (
@@ -978,7 +974,8 @@ class AreaWithState extends PureComponent<InternalProps> {
           mainColor={getLegendItemColor(this.props.stroke, this.props.fill)}
           itemDataKey={this.props.dataKey}
           activeDot={this.props.activeDot}
-          clipPath={activePointsClipPath}
+          needClip={needClip}
+          clipPathId={clipPathId}
           themedActiveStyles={this.props.themedActiveStyles}
         />
         {this.props.isRange && Array.isArray(baseLine) && (
@@ -987,7 +984,8 @@ class AreaWithState extends PureComponent<InternalProps> {
             mainColor={getLegendItemColor(this.props.stroke, this.props.fill)}
             itemDataKey={this.props.dataKey}
             activeDot={this.props.activeDot}
-            clipPath={activePointsClipPath}
+            needClip={needClip}
+            clipPathId={clipPathId}
             themedActiveStyles={this.props.themedActiveStyles}
           />
         )}
