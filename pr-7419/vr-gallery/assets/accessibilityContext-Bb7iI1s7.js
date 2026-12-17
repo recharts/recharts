@@ -1,0 +1,1 @@
+import{zt as e}from"./Text-DNMv8kd8.js";var t=()=>e(e=>e.rootProps.accessibilityLayer)??!0;export{t};

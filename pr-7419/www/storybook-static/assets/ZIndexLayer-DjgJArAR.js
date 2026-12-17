@@ -1,0 +1,13 @@
+import{n as e}from"./rolldown-runtime-Dxh6kD9_.js";import{t}from"./react-Cy3i2hGB.js";import{o as n,r,s as i,t as a}from"./resolveDefaultProps-lcFbuyET.js";import{Bt as o,R as s,T as c,Vt as l,i as u,l as d,n as f,s as p,t as m,v as h,z as g,zt as _}from"./zIndexSlice-CJbRlVJ1.js";import{r as v}from"./react-dom-DofTGN-1.js";var y;function b(){return(b=e((()=>{a(),n(),y=(e,t,n)=>{let a=i();if(a==null)return n==null?t:r(t,n);let o=e(a);return o==null?t:r(t,o)}})))()}function x({zIndex:e,children:t}){let n=c()&&e!==void 0&&e!==0,r=g(),i=(0,S.useRef)(void 0),a=(0,S.useRef)(new Set),s=o(),p=l(t=>d(t,e,r));if((0,S.useLayoutEffect)(()=>{if(!n){let e=a.current;e.forEach(e=>{s(u({zIndex:e}))}),e.clear(),i.current=void 0}else if(a.current.has(e)||(s(f({zIndex:e})),a.current.add(e)),p){i.current=p;let t=a.current;t.forEach(n=>{n!==e&&(s(u({zIndex:n})),t.delete(n))})}},[s,e,n,p]),(0,S.useLayoutEffect)(()=>{let e=a.current;return()=>{e.forEach(e=>{s(u({zIndex:e}))}),e.clear()}},[s]),!n)return t;let m=p??i.current;return m?(0,C.createPortal)(t,m):null}var S,C;function w(){return(w=e((()=>{S=t(),C=v(),_(),p(),m(),h(),s();try{x.displayName=`ZIndexLayer`,x.__docgenInfo={description:`A layer that renders its children into a portal corresponding to the given zIndex.
+We can't use regular CSS \`z-index\` because SVG does not support it.
+So instead, we create separate DOM nodes for each zIndex layer
+and render the children into the corresponding DOM node using React portals.
+
+This component must be used inside a Chart component.`,displayName:`ZIndexLayer`,filePath:`/__w/recharts/recharts/src/zIndex/ZIndexLayer.tsx`,methods:[],props:{zIndex:{defaultValue:null,declarations:[{fileName:`recharts/src/zIndex/ZIndexLayer.tsx`,name:`TypeLiteral`}],description:`Z-Index of this component and its children.
+
+The higher the value, the more on top it will be rendered.
+Components with higher zIndex will appear in front of components with lower zIndex.
+
+If \`undefined\` or \`0\`, the content is rendered in the default layer without portals.`,name:`zIndex`,required:!0,tags:{},type:{name:`number | undefined`}},children:{defaultValue:null,declarations:[{fileName:`recharts/src/zIndex/ZIndexLayer.tsx`,name:`TypeLiteral`}],description:`The content to render inside this zIndex layer.
+Undefined children are allowed and will render nothing and will still report the zIndex to the portal system.`,name:`children`,required:!1,tags:{},type:{name:`ReactNode`}}},tags:{param:`zIndex numeric zIndex value, higher values are rendered on top of lower values
+children the content to render inside this zIndex layer`,since:`3.4`,public:``}}}catch{}})))()}export{y as i,w as n,b as r,x as t};
