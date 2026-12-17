@@ -1,6 +1,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, test, expect, it, vi } from 'vitest';
 import { render, fireEvent, within } from '@testing-library/react';
+import { getValueByDataKey } from '../../src/util/ChartUtils';
 import { LabelList, RechartsThemeProvider, Tooltip, Treemap, XAxis, YAxis } from '../../src';
 import { exampleTreemapData } from '../_data';
 import {
@@ -566,6 +567,33 @@ describe('<Treemap />', () => {
   });
 
   describe('with Tooltip trigger=hover', () => {
+    it('should show the summed value of a parent node in nest mode with a custom dataKey', () => {
+      const { container } = render(
+        <Treemap
+          width={500}
+          height={250}
+          type="nest"
+          dataKey="size"
+          isAnimationActive={false}
+          data={[
+            {
+              name: 'A',
+              children: [
+                { name: 'a1', size: 10 },
+                { name: 'a2', size: 20 },
+              ],
+            },
+          ]}
+        >
+          <Tooltip trigger="hover" />
+        </Treemap>,
+      );
+
+      showTooltip(container, '.recharts-treemap-depth-1 .recharts-rectangle');
+
+      expect(getTooltip(container)).toHaveTextContent('A : 30');
+    });
+
     it('should display Tooltip on mouse enter on a Node and hide it on mouse leave', () => {
       const { container } = render(
         <Treemap width={1000} height={500} data={exampleTreemapData}>
@@ -825,6 +853,28 @@ describe('addToTreemapNodeIndex + treemapPayloadSearcher tandem', () => {
   });
 });
 
+describe('computeNode parent value under dataKey', () => {
+  it('keeps the nested value of a parent node with a dotted dataKey', () => {
+    const children = [
+      { name: 'a1', size: 10 },
+      { name: 'a2', size: 20 },
+    ];
+    const parent = { name: 'A', stats: { size: 99 }, children, value: 0, depth: 0, index: 0 };
+    const computed = computeNode({
+      depth: 0,
+      index: 0,
+      // @ts-expect-error Treemap types are a mess
+      node: parent,
+      dataKey: 'stats.size',
+      nameKey: 'name',
+      nestedActiveTooltipIndex: undefined,
+    });
+
+    expect(getValueByDataKey(computed, 'stats.size')).toBe(99);
+    expect(computed).not.toHaveProperty(['stats.size']);
+  });
+});
+
 describe('<Treemap /> mouse events', () => {
   const data = [
     { name: 'A', size: 24593 },
@@ -961,6 +1011,7 @@ describe('<Treemap /> mouse events', () => {
         width: 500,
         height: 250,
         name: '',
+        size: 33886,
         value: 33886,
         depth: 0,
         index: 0,
@@ -1106,6 +1157,7 @@ describe('<Treemap /> mouse events', () => {
         width: 500,
         height: 250,
         name: '',
+        size: 33886,
         value: 33886,
         depth: 0,
         index: 0,
@@ -1227,6 +1279,7 @@ describe('<Treemap /> mouse events', () => {
         height: 250,
         index: 0,
         name: '',
+        size: 33886,
         tooltipIndex: '',
         value: 33886,
         width: 500,
