@@ -1,32 +1,32 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 995901,
-    "totalSizeLabel": "972.56 KB",
+    "totalSize": 996117,
+    "totalSizeLabel": "972.77 KB",
     "moduleCount": 371,
-    "generatedAt": "2026-12-16T21:20:18.537Z",
+    "generatedAt": "2026-12-17T11:21:08.027Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1919276,
+        "bytes": 1919492,
         "humanReadableSize": "1.83 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 998858,
-        "humanReadableSize": "975.45 KB",
+        "bytes": 999074,
+        "humanReadableSize": "975.66 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 317626,
-        "humanReadableSize": "310.18 KB",
+        "bytes": 317657,
+        "humanReadableSize": "310.21 KB",
         "reductionFromBaselinePercent": 68.2
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104484,
+        "bytes": 104494,
         "humanReadableSize": "102.04 KB",
         "reductionFromBaselinePercent": 89.54
       }
@@ -34,12 +34,12 @@
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 995901,
+      "value": 996117,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 648254,
+          "value": 648470,
           "children": [
             {
               "name": "state",
@@ -462,7 +462,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 127515,
+              "value": 127731,
               "children": [
                 {
                   "name": "scale",
@@ -588,7 +588,7 @@
                 {
                   "name": "getMaxDotSize.ts",
                   "fullPath": "src/util/getMaxDotSize.ts",
-                  "value": 2557
+                  "value": 2773
                 },
                 {
                   "name": "ActiveShapeUtils.tsx",
@@ -2554,32 +2554,32 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 995901,
-    "totalSizeLabel": "972.56 KB",
+    "totalSize": 996117,
+    "totalSizeLabel": "972.77 KB",
     "moduleCount": 371,
-    "generatedAt": "2026-12-16T21:20:17.032Z",
+    "generatedAt": "2026-12-17T11:21:09.605Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1919276,
+        "bytes": 1919492,
         "humanReadableSize": "1.83 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 998858,
-        "humanReadableSize": "975.45 KB",
+        "bytes": 999074,
+        "humanReadableSize": "975.66 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 317626,
-        "humanReadableSize": "310.18 KB",
+        "bytes": 317657,
+        "humanReadableSize": "310.21 KB",
         "reductionFromBaselinePercent": 68.2
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104484,
+        "bytes": 104494,
         "humanReadableSize": "102.04 KB",
         "reductionFromBaselinePercent": 89.54
       }
@@ -2587,12 +2587,12 @@
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 995901,
+      "value": 996117,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 648254,
+          "value": 648470,
           "children": [
             {
               "name": "state",
@@ -3015,7 +3015,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 127515,
+              "value": 127731,
               "children": [
                 {
                   "name": "scale",
@@ -3141,7 +3141,7 @@
                 {
                   "name": "getMaxDotSize.ts",
                   "fullPath": "src/util/getMaxDotSize.ts",
-                  "value": 2557
+                  "value": 2773
                 },
                 {
                   "name": "ActiveShapeUtils.tsx",
