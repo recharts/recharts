@@ -278,6 +278,26 @@ describe('clip paths', () => {
       });
     });
 
+    it('should ignore a size that a data entry sets when it cannot be read as a number', () => {
+      const data = pageData.map((entry, i) =>
+        i === 2 ? { ...entry, r: Symbol('metadata'), strokeWidth: Object.create(null) } : entry,
+      );
+      const { container } = render(
+        <LineChart width={500} height={500} margin={{ top: 11, right: 22, bottom: 44, left: 99 }} data={data}>
+          <Line dataKey="uv" dot={false} activeDot={false} />
+          <YAxis allowDataOverflow />
+        </LineChart>,
+      );
+      const allClipPaths = selectAllClipPaths(container.querySelector('.recharts-line'));
+      // r=3 and strokeWidth=1: the dots are 7 px across
+      expectClipPathDimensions(allClipPaths[1], {
+        height: '452',
+        width: '638',
+        x: '-0.5',
+        y: '7.5',
+      });
+    });
+
     it('should size the dots clipPath with the largest dot that a data entry sets', () => {
       const data = pageData.map((entry, i) => (i === 2 ? { ...entry, r: 9 } : entry));
       const { container } = render(
