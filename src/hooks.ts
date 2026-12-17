@@ -12,12 +12,8 @@ import {
 } from './state/selectors/axisSelectors';
 import { useAppDispatch, useAppSelector, useAppStateReader } from './state/hooks';
 import { useIsPanorama } from './context/PanoramaContext';
-import {
-  selectZoom,
-  selectIsZoomed,
-  selectIsZoomSupported,
-  selectZoomGestureSettings,
-} from './state/selectors/zoomSelectors';
+import { selectZoom, selectIsZoomed, selectIsZoomSupported } from './state/selectors/zoomSelectors';
+import { selectZoomGestureSettings } from './chart/zoom/zoomGestureSelectors';
 import type { ZoomGestureSettings } from './chart/zoom/zoomGestureSettings';
 import { setZoom, ZoomAxis, ZoomState } from './state/zoomSlice';
 import type { RechartsRootState } from './state/store';

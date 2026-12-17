@@ -19,7 +19,7 @@ import {
 } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
-import { selectZoomGestureSettings } from '../../../src/state/selectors/zoomSelectors';
+import { selectZoomGestureSettings } from '../../../src/chart/zoom/zoomGestureSelectors';
 import { assertNotNull } from '../../helper/assertNotNull';
 
 const data = Array.from({ length: 10 }, (_, i) => ({ name: `#${i}`, value: i * 10 }));
