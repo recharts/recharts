@@ -24,7 +24,7 @@ export const ChartDataContextProvider = (props: { chartData: ChartData | undefin
   return null;
 };
 
-export const SetComputedData = (props: { computedData: any }): null => {
+export const SetComputedData = (props: { computedData: unknown }): null => {
   const { computedData } = props;
   const dispatch = useAppDispatch();
   useEffect(() => {
