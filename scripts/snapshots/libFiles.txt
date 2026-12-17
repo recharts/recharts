@@ -81,6 +81,7 @@
   "lib/chart/zoom/zoomGestureComponent.js",
   "lib/chart/zoom/zoomGestureConfigs.js",
   "lib/chart/zoom/zoomGestureMatcher.js",
+  "lib/chart/zoom/zoomGestureSelectors.js",
   "lib/chart/zoom/zoomGestureSettings.js",
   "lib/chart/zoom/zoomGestureStep.js",
   "lib/component",

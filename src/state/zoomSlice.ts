@@ -53,7 +53,7 @@ export type ZoomSliceState = {
   /**
    * The settings of the installed zoom gestures, registered by the gestures themselves and keyed by
    * the id of the registering component, in the order they were registered. Read them merged, with
-   * `selectZoomGestureSettings`.
+   * `selectZoomGestureSettings` in `chart/zoom/zoomGestureSelectors.ts`.
    */
   gestures: Record<string, ZoomGestureRegistration>;
 };
