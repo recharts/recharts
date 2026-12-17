@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 992719,
-    "totalSizeLabel": "969.45 KB",
-    "moduleCount": 372,
-    "generatedAt": "2026-12-14T18:33:04.494Z",
+    "totalSize": 998152,
+    "totalSizeLabel": "974.76 KB",
+    "moduleCount": 371,
+    "generatedAt": "2026-12-17T21:10:12.644Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1910008,
-        "humanReadableSize": "1.82 MB",
+        "bytes": 1935928,
+        "humanReadableSize": "1.85 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 995676,
-        "humanReadableSize": "972.34 KB",
+        "bytes": 1001109,
+        "humanReadableSize": "977.65 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 317057,
-        "humanReadableSize": "309.63 KB",
-        "reductionFromBaselinePercent": 68.16
+        "bytes": 318109,
+        "humanReadableSize": "310.65 KB",
+        "reductionFromBaselinePercent": 68.22
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104344,
-        "humanReadableSize": "101.90 KB",
-        "reductionFromBaselinePercent": 89.52
+        "bytes": 104643,
+        "humanReadableSize": "102.19 KB",
+        "reductionFromBaselinePercent": 89.55
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 992719,
+      "value": 998152,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 645072,
+          "value": 650505,
           "children": [
             {
               "name": "state",
@@ -462,7 +462,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 125739,
+              "value": 127770,
               "children": [
                 {
                   "name": "scale",
@@ -541,14 +541,14 @@
                   ]
                 },
                 {
+                  "name": "ReduceCSSCalc.ts",
+                  "fullPath": "src/util/ReduceCSSCalc.ts",
+                  "value": 5638
+                },
+                {
                   "name": "getActiveCoordinate.ts",
                   "fullPath": "src/util/getActiveCoordinate.ts",
                   "value": 5637
-                },
-                {
-                  "name": "ReduceCSSCalc.ts",
-                  "fullPath": "src/util/ReduceCSSCalc.ts",
-                  "value": 5607
                 },
                 {
                   "name": "DataUtils.ts",
@@ -584,6 +584,11 @@
                   "name": "PolarUtils.ts",
                   "fullPath": "src/util/PolarUtils.ts",
                   "value": 2795
+                },
+                {
+                  "name": "getMaxDotSize.ts",
+                  "fullPath": "src/util/getMaxDotSize.ts",
+                  "value": 2773
                 },
                 {
                   "name": "ActiveShapeUtils.tsx",
@@ -661,14 +666,9 @@
                   "value": 651
                 },
                 {
-                  "name": "getRadiusAndStrokeWidthFromDot.tsx",
-                  "fullPath": "src/util/getRadiusAndStrokeWidthFromDot.tsx",
-                  "value": 640
-                },
-                {
                   "name": "LogUtils.ts",
                   "fullPath": "src/util/LogUtils.ts",
-                  "value": 639
+                  "value": 647
                 },
                 {
                   "name": "Constants.ts",
@@ -748,28 +748,23 @@
                   "name": "getSliced.ts",
                   "fullPath": "src/util/getSliced.ts",
                   "value": 144
-                },
-                {
-                  "name": "ReactUtils.ts",
-                  "fullPath": "src/util/ReactUtils.ts",
-                  "value": 141
                 }
               ]
             },
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 98472,
+              "value": 101105,
               "children": [
                 {
                   "name": "Line.tsx",
                   "fullPath": "src/cartesian/Line.tsx",
-                  "value": 20573
+                  "value": 20157
                 },
                 {
                   "name": "CartesianGrid.tsx",
                   "fullPath": "src/cartesian/CartesianGrid.tsx",
-                  "value": 15632
+                  "value": 17628
                 },
                 {
                   "name": "CartesianAxis.tsx",
@@ -809,7 +804,7 @@
                 {
                   "name": "GraphicalItemClipPath.tsx",
                   "fullPath": "src/cartesian/GraphicalItemClipPath.tsx",
-                  "value": 2648
+                  "value": 3701
                 },
                 {
                   "name": "useAnimatedLineLength.ts",
@@ -836,7 +831,7 @@
             {
               "name": "component",
               "fullPath": "src/component",
-              "value": 67471,
+              "value": 67596,
               "children": [
                 {
                   "name": "Text.tsx",
@@ -866,12 +861,12 @@
                 {
                   "name": "ActivePoints.tsx",
                   "fullPath": "src/component/ActivePoints.tsx",
-                  "value": 2673
+                  "value": 2823
                 },
                 {
                   "name": "Dots.tsx",
                   "fullPath": "src/component/Dots.tsx",
-                  "value": 2472
+                  "value": 2447
                 },
                 {
                   "name": "ResponsiveContainer.tsx",
@@ -1029,7 +1024,7 @@
             {
               "name": "shape",
               "fullPath": "src/shape",
-              "value": 15004,
+              "value": 15648,
               "children": [
                 {
                   "name": "Curve.tsx",
@@ -1049,7 +1044,7 @@
                 {
                   "name": "Dot.tsx",
                   "fullPath": "src/shape/Dot.tsx",
-                  "value": 1424
+                  "value": 2068
                 }
               ]
             },
@@ -2559,45 +2554,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 992719,
-    "totalSizeLabel": "969.45 KB",
-    "moduleCount": 372,
-    "generatedAt": "2026-12-14T18:33:06.157Z",
+    "totalSize": 998152,
+    "totalSizeLabel": "974.76 KB",
+    "moduleCount": 371,
+    "generatedAt": "2026-12-17T21:10:14.549Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1910008,
-        "humanReadableSize": "1.82 MB",
+        "bytes": 1935928,
+        "humanReadableSize": "1.85 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 995676,
-        "humanReadableSize": "972.34 KB",
+        "bytes": 1001109,
+        "humanReadableSize": "977.65 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 317057,
-        "humanReadableSize": "309.63 KB",
-        "reductionFromBaselinePercent": 68.16
+        "bytes": 318109,
+        "humanReadableSize": "310.65 KB",
+        "reductionFromBaselinePercent": 68.22
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104344,
-        "humanReadableSize": "101.90 KB",
-        "reductionFromBaselinePercent": 89.52
+        "bytes": 104643,
+        "humanReadableSize": "102.19 KB",
+        "reductionFromBaselinePercent": 89.55
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 992719,
+      "value": 998152,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 645072,
+          "value": 650505,
           "children": [
             {
               "name": "state",
@@ -3020,7 +3015,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 125739,
+              "value": 127770,
               "children": [
                 {
                   "name": "scale",
@@ -3099,14 +3094,14 @@
                   ]
                 },
                 {
+                  "name": "ReduceCSSCalc.ts",
+                  "fullPath": "src/util/ReduceCSSCalc.ts",
+                  "value": 5638
+                },
+                {
                   "name": "getActiveCoordinate.ts",
                   "fullPath": "src/util/getActiveCoordinate.ts",
                   "value": 5637
-                },
-                {
-                  "name": "ReduceCSSCalc.ts",
-                  "fullPath": "src/util/ReduceCSSCalc.ts",
-                  "value": 5607
                 },
                 {
                   "name": "DataUtils.ts",
@@ -3142,6 +3137,11 @@
                   "name": "PolarUtils.ts",
                   "fullPath": "src/util/PolarUtils.ts",
                   "value": 2795
+                },
+                {
+                  "name": "getMaxDotSize.ts",
+                  "fullPath": "src/util/getMaxDotSize.ts",
+                  "value": 2773
                 },
                 {
                   "name": "ActiveShapeUtils.tsx",
@@ -3219,14 +3219,9 @@
                   "value": 651
                 },
                 {
-                  "name": "getRadiusAndStrokeWidthFromDot.tsx",
-                  "fullPath": "src/util/getRadiusAndStrokeWidthFromDot.tsx",
-                  "value": 640
-                },
-                {
                   "name": "LogUtils.ts",
                   "fullPath": "src/util/LogUtils.ts",
-                  "value": 639
+                  "value": 647
                 },
                 {
                   "name": "Constants.ts",
@@ -3306,28 +3301,23 @@
                   "name": "getSliced.ts",
                   "fullPath": "src/util/getSliced.ts",
                   "value": 144
-                },
-                {
-                  "name": "ReactUtils.ts",
-                  "fullPath": "src/util/ReactUtils.ts",
-                  "value": 141
                 }
               ]
             },
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 98472,
+              "value": 101105,
               "children": [
                 {
                   "name": "Line.tsx",
                   "fullPath": "src/cartesian/Line.tsx",
-                  "value": 20573
+                  "value": 20157
                 },
                 {
                   "name": "CartesianGrid.tsx",
                   "fullPath": "src/cartesian/CartesianGrid.tsx",
-                  "value": 15632
+                  "value": 17628
                 },
                 {
                   "name": "CartesianAxis.tsx",
@@ -3367,7 +3357,7 @@
                 {
                   "name": "GraphicalItemClipPath.tsx",
                   "fullPath": "src/cartesian/GraphicalItemClipPath.tsx",
-                  "value": 2648
+                  "value": 3701
                 },
                 {
                   "name": "useAnimatedLineLength.ts",
@@ -3394,7 +3384,7 @@
             {
               "name": "component",
               "fullPath": "src/component",
-              "value": 67471,
+              "value": 67596,
               "children": [
                 {
                   "name": "Text.tsx",
@@ -3424,12 +3414,12 @@
                 {
                   "name": "ActivePoints.tsx",
                   "fullPath": "src/component/ActivePoints.tsx",
-                  "value": 2673
+                  "value": 2823
                 },
                 {
                   "name": "Dots.tsx",
                   "fullPath": "src/component/Dots.tsx",
-                  "value": 2472
+                  "value": 2447
                 },
                 {
                   "name": "ResponsiveContainer.tsx",
@@ -3587,7 +3577,7 @@
             {
               "name": "shape",
               "fullPath": "src/shape",
-              "value": 15004,
+              "value": 15648,
               "children": [
                 {
                   "name": "Curve.tsx",
@@ -3607,7 +3597,7 @@
                 {
                   "name": "Dot.tsx",
                   "fullPath": "src/shape/Dot.tsx",
-                  "value": 1424
+                  "value": 2068
                 }
               ]
             },
