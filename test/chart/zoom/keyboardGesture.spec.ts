@@ -146,7 +146,7 @@ describe('installKeyboardGesture', () => {
       install();
       press('0', { shiftKey: true });
 
-      expect(api.reset).toHaveBeenCalledWith('xy');
+      expect(api.reset).toHaveBeenCalledWith(['x', 'y']);
     });
 
     it('leaves Escape alone', () => {

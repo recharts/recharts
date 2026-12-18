@@ -123,7 +123,7 @@ describe('zoom gesture steps', () => {
     expect(doubleClickGestureStep(event, config, api)).toEqual({
       matches: ['pointer.reset'],
       effects: [
-        { type: 'reset', axis: 'xy' },
+        { type: 'reset', axis: ['x', 'y'] },
         { type: 'refreshPointer', clientX: 10, clientY: 10 },
       ],
     });

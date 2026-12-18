@@ -130,7 +130,9 @@ function keyboardCandidates(
   bindings: ZoomKeyboardBindings,
 ): ReadonlyArray<ZoomBindingMatch<ZoomKeyboardAction, ZoomKeyAxisBinding>> {
   return KEYBOARD_ACTIONS.flatMap(action =>
-    bindings[action].map((binding: ZoomKeyAxisBinding) => ({ action, binding })),
+    bindings[action]
+      .map((binding: ZoomKeyAxisBinding) => ({ action, binding }))
+      .filter(({ binding }) => typeof binding.axis === 'string' || binding.axis?.length !== 0),
   );
 }
 

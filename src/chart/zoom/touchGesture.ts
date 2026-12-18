@@ -180,10 +180,12 @@ function twoFingerBinding(
     const axis = bindingAxis(binding);
     const { scale, translate } = result;
     if (
-      (scale != null && binding.scale != null && (scale.action !== binding.scale || scale.axis !== axis)) ||
+      (scale != null &&
+        binding.scale != null &&
+        (scale.action !== binding.scale || !sameBindingAxis(scale, binding))) ||
       (translate != null &&
         binding.translate != null &&
-        (translate.action !== binding.translate || translate.axis !== axis))
+        (translate.action !== binding.translate || !sameBindingAxis(translate, binding)))
     ) {
       warnConflict('two-finger touch');
       return null;

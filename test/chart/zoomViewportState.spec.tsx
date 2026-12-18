@@ -54,6 +54,17 @@ describe('the zoom viewport through useZoom', () => {
     expect(onViewportChange).toHaveBeenLastCalledWith({ x: { start: 0.2, end: 0.6 }, y: { start: 0, end: 1 } });
   });
 
+  it('zooms a list of axes and resets only the selected axes', () => {
+    render(<HeadlessChart />);
+    act(() => zoomApi.zoomIn(2, ['y', 'x']));
+    expect(zoomApi.viewport).toEqual({ x: { start: 0.25, end: 0.75 }, y: { start: 0.25, end: 0.75 } });
+
+    act(() => zoomApi.reset(['x']));
+    expect(zoomApi.viewport).toEqual({ x: { start: 0, end: 1 }, y: { start: 0.25, end: 0.75 } });
+    act(() => zoomApi.reset([]));
+    expect(zoomApi.viewport.y).toEqual({ start: 0.25, end: 0.75 });
+  });
+
   it('reports nothing while the chart is left at its full view', () => {
     const onViewportChange = vi.fn();
     render(<HeadlessChart onViewportChange={onViewportChange} />);

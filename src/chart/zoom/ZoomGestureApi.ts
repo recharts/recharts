@@ -71,18 +71,27 @@ export function sameZoomModifiers(
  * @public
  */
 export type ZoomAxisBinding = {
-  /** @defaultValue 'xy' */
+  /** @defaultValue ['x', 'y'] */
   axis?: ZoomAxis;
 };
 
+export const BOTH_CARTESIAN_ZOOM_DIMENSIONS: ReadonlyArray<ZoomDimension> = Object.freeze(['x', 'y']);
+
 /** The axis of a binding, with its default applied. */
 export function bindingAxis(binding: ZoomAxisBinding): ZoomAxis {
-  return binding.axis ?? 'xy';
+  return binding.axis ?? BOTH_CARTESIAN_ZOOM_DIMENSIONS;
 }
 
 /** Whether two bindings change the same dimensions. */
 export function sameBindingAxis(first: ZoomAxisBinding, second: ZoomAxisBinding): boolean {
-  return bindingAxis(first) === bindingAxis(second);
+  const firstAxis = bindingAxis(first);
+  const secondAxis = bindingAxis(second);
+  const firstDimensions = typeof firstAxis === 'string' ? [firstAxis] : firstAxis;
+  const secondDimensions = typeof secondAxis === 'string' ? [secondAxis] : secondAxis;
+  return (
+    firstDimensions.every(dimension => secondDimensions.includes(dimension)) &&
+    secondDimensions.every(dimension => firstDimensions.includes(dimension))
+  );
 }
 
 export type ZoomBindingMatch<Action extends string, Binding> = {
@@ -193,7 +202,7 @@ export type ZoomGestureInstaller<Config> = (api: ZoomGestureApi, getConfig: () =
 
 /** Whether a binding with `axis` may change `dimension`. */
 export function axisIncludes(axis: ZoomAxis, dimension: ZoomDimension): boolean {
-  return axis === 'xy' || axis === dimension;
+  return typeof axis === 'string' ? axis === dimension : axis.includes(dimension);
 }
 
 const INTERACTIVE_ZOOM_TARGET_SELECTOR = [

@@ -12,12 +12,13 @@ import { AxisViewport, FULL_VIEWPORT, ZoomViewport } from '../util/zoom/viewport
 export type ZoomDimension = 'x' | 'y';
 
 /**
- * Which dimensions a zoom interaction acts on.
+ * Which dimensions a zoom interaction acts on. Pass one dimension or a list.
+ * Handle returned dimensions without assuming the set of axis types is exhaustive.
  *
  * @experimental
  * @public
  */
-export type ZoomAxis = ZoomDimension | 'xy';
+export type ZoomAxis = ZoomDimension | ReadonlyArray<ZoomDimension>;
 
 /**
  * The zoom viewport of a cartesian chart: a normalized {@link AxisViewport} per dimension.

@@ -26,7 +26,7 @@ const doubleClick = (target: Element, clientX = 50, clientY = 50): void => {
 describe('installDoubleClickGesture', () => {
   let api: MockZoomApi, uninstall: () => void;
 
-  const install = (axis: ZoomAxis = 'xy'): void => {
+  const install = (axis: ZoomAxis = ['x', 'y']): void => {
     uninstall = installDoubleClickGesture(api, () => ({
       maxZoom: 25,
       zoomFactor: DEFAULT_ZOOM_FACTOR,
@@ -48,7 +48,7 @@ describe('installDoubleClickGesture', () => {
     doubleClick(api.element, 25, 75);
 
     expect(api.reset).toHaveBeenCalledTimes(1);
-    expect(api.reset).toHaveBeenCalledWith('xy');
+    expect(api.reset).toHaveBeenCalledWith(['x', 'y']);
     expect(api.refreshPointer).toHaveBeenCalledWith(25, 75);
   });
 
@@ -142,7 +142,7 @@ describe('installDoubleClickGesture', () => {
     expect(api.zoomBy).toHaveBeenCalledWith('x', 2, 0.25);
     expect(api.zoomBy).toHaveBeenCalledWith('y', 2, 0.25);
     doubleClick(api.element);
-    expect(api.reset).toHaveBeenCalledWith('xy');
+    expect(api.reset).toHaveBeenCalledWith(['x', 'y']);
   });
 
   it('does not guess the pointer type for a synthetic MouseEvent double-click', () => {
@@ -291,7 +291,7 @@ describe('installDoubleClickGesture', () => {
       window.dispatchEvent(pointerEvent('pointerup', { clientX: 50 + distance, clientY: 50 }));
       doubleClick(api.element, 50 + distance, 50);
 
-      expect(api.reset).toHaveBeenCalledWith('xy');
+      expect(api.reset).toHaveBeenCalledWith(['x', 'y']);
     });
 
     it('suppresses a click after an unbound drag that returns to its starting point', () => {

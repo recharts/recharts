@@ -7,6 +7,7 @@ import {
   isInteractiveZoomTarget,
   matchesZoomModifiers,
   PointerRegion,
+  sameBindingAxis,
   ZoomAxisBinding,
   ZoomBindingMatch,
   ZoomGestureInstaller,
@@ -153,7 +154,7 @@ function wheelAction(
   const candidates = bindings.filter(binding => matchesZoomModifiers(event, binding.modifiers));
   const selected = chooseZoomBinding(
     candidates,
-    (first, second) => first.reverse === second.reverse && first.axis === second.axis,
+    (first, second) => first.reverse === second.reverse && sameBindingAxis(first, second),
   );
   if (selected == null || selected === 'conflict') {
     return selected;

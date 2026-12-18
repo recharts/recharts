@@ -16,7 +16,8 @@
  * band and point scales.
  *
  * The type does not guarantee a valid window. The zoom controls clamp what they write, so the
- * viewports the chart stores and returns are within `[0, 1]`, ordered, and not empty.
+ * cartesian x and y windows the chart stores and returns are within `[0, 1]`, ordered, and not empty.
+ * Other axis types may have different ordering rules.
  *
  * @experimental
  * @public
@@ -27,7 +28,8 @@ export type AxisViewport = {
 };
 
 /**
- * The zoom viewport: the visible window of each axis. Omitting a dimension means it is not zoomed.
+ * The zoom viewport: the visible window of each axis type. Omitting a dimension means it is not zoomed.
+ * All axes of a type share that dimension's window. The set of axis types can grow.
  *
  * @experimental
  * @public
