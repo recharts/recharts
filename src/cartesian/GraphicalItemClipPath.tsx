@@ -81,16 +81,43 @@ export function useGraphicalItemClipArea(xAxisId: AxisId, yAxisId: AxisId): Grap
   };
 }
 
-export function GraphicalItemClipPath({ xAxisId, yAxisId, clipPathId }: GraphicalItemClipPathProps) {
+/**
+ * The clip path of a graphical item, `clipPath-${clipPathId}`.
+ *
+ * With `dotSize`, the diameter of a dot including its stroke, it also renders the clip path of the
+ * item's dots, `clipPath-dots-${clipPathId}`. It reaches past the clip area of the item by half a
+ * dot along each clipped dimension, so a dot on a data point at the edge is drawn whole.
+ */
+export function GraphicalItemClipPath({
+  xAxisId,
+  yAxisId,
+  clipPathId,
+  dotSize,
+}: GraphicalItemClipPathProps & { dotSize?: number }) {
   const clipArea = useGraphicalItemClipArea(xAxisId, yAxisId);
 
   if (clipArea == null) {
     return null;
   }
 
+  const padX = dotSize != null && clipArea.isXClipped ? dotSize / 2 : 0;
+  const padY = dotSize != null && clipArea.isYClipped ? dotSize / 2 : 0;
+
   return (
-    <clipPath id={`clipPath-${clipPathId}`}>
-      <rect x={clipArea.x} y={clipArea.y} width={clipArea.width} height={clipArea.height} />
-    </clipPath>
+    <>
+      <clipPath id={`clipPath-${clipPathId}`}>
+        <rect x={clipArea.x} y={clipArea.y} width={clipArea.width} height={clipArea.height} />
+      </clipPath>
+      {dotSize != null && (
+        <clipPath id={`clipPath-dots-${clipPathId}`}>
+          <rect
+            x={clipArea.x - padX}
+            y={clipArea.y - padY}
+            width={clipArea.width + 2 * padX}
+            height={clipArea.height + 2 * padY}
+          />
+        </clipPath>
+      )}
+    </>
   );
 }

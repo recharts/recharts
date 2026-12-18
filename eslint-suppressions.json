@@ -433,11 +433,6 @@
       "count": 2
     }
   },
-  "src/context/chartDataContext.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/context/tooltipContext.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
@@ -657,19 +652,9 @@
       "count": 1
     }
   },
-  "src/util/LogUtils.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/util/ReactUtils.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
-    }
-  },
-  "src/util/ReduceCSSCalc.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
     }
   },
   "src/util/ScatterUtils.tsx": {

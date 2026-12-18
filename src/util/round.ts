@@ -3,7 +3,17 @@ const defaultRoundPrecision = 4;
 
 export function round(num: number, roundPrecision: number = defaultRoundPrecision): number {
   const factor = 10 ** roundPrecision;
-  const rounded = Math.round(num * factor) / factor;
+  const scaled = num * factor;
+  /*
+   * Above this range the product is no longer an exact integer, so dividing it
+   * back out invents digits instead of removing them: 1e21 comes back as
+   * 1.0000000000000001e+21, the opposite of what this function is for.
+   * There is no fractional part to round at that size, so return the value as is.
+   */
+  if (Math.abs(scaled) > Number.MAX_SAFE_INTEGER) {
+    return num;
+  }
+  const rounded = Math.round(scaled) / factor;
   if (Object.is(rounded, -0)) {
     return 0;
   }
