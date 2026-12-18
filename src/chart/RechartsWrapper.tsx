@@ -21,7 +21,7 @@ import { focusAction, keyDownAction, blurAction } from '../state/keyboardEventsM
 import { useReportScale } from '../util/useReportScale';
 import { ExternalMouseEvents } from './types';
 import { externalEventAction } from '../state/externalEventsMiddleware';
-import { touchEventAction, touchStartAction } from '../state/touchEventsMiddleware';
+import { isPenPanTouch, touchEventAction, touchStartAction } from '../state/touchEventsMiddleware';
 import { TooltipPortalContext } from '../context/tooltipPortalContext';
 import { LegendPortalContext } from '../context/legendPortalContext';
 import { ReportChartSize } from '../context/chartLayoutContext';
@@ -386,7 +386,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnTouchStart = useCallback(
       (e: React.TouchEvent<HTMLDivElement>) => {
-        if (dispatchTouchEvents) {
+        if (dispatchTouchEvents && !isPenPanTouch(e.nativeEvent)) {
           dispatch(touchStartAction(e.touches.length));
         }
         dispatch(externalEventAction({ handler: onTouchStart, reactEvent: e }));
@@ -405,7 +405,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
      */
     const myOnTouchMove = useCallback(
       (e: React.TouchEvent<HTMLDivElement>) => {
-        if (dispatchTouchEvents) {
+        if (dispatchTouchEvents && !isPenPanTouch(e.nativeEvent)) {
           dispatch(touchEventAction(e));
         }
         dispatch(externalEventAction({ handler: onTouchMove, reactEvent: e }));
