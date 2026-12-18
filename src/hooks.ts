@@ -30,7 +30,7 @@ import {
   panDimension,
   zoomDimension,
 } from './util/zoom/zoomActions';
-import { axisIncludes } from './chart/zoom/ZoomGestureApi';
+import { axisIncludes, BOTH_CARTESIAN_ZOOM_DIMENSIONS } from './chart/zoom/ZoomGestureApi';
 import { useRegisterZoomAnimation } from './animation/zoomAnimationRegistry';
 import { zoomAwareAnimation } from './animation/zoomAwareAnimation';
 import {
@@ -578,11 +578,11 @@ export const useZoom = (options?: UseZoomOptions): UseZoomResult => {
   );
 
   const zoomIn = useCallback(
-    (factor = DEFAULT_ZOOM_FACTOR, axis: ZoomAxis = 'xy') => zoomByFactor(factor, axis),
+    (factor = DEFAULT_ZOOM_FACTOR, axis: ZoomAxis = BOTH_CARTESIAN_ZOOM_DIMENSIONS) => zoomByFactor(factor, axis),
     [zoomByFactor],
   );
   const zoomOut = useCallback(
-    (factor = DEFAULT_ZOOM_FACTOR, axis: ZoomAxis = 'xy') => zoomByFactor(1 / factor, axis),
+    (factor = DEFAULT_ZOOM_FACTOR, axis: ZoomAxis = BOTH_CARTESIAN_ZOOM_DIMENSIONS) => zoomByFactor(1 / factor, axis),
     [zoomByFactor],
   );
 
@@ -596,7 +596,7 @@ export const useZoom = (options?: UseZoomOptions): UseZoomResult => {
   );
 
   const reset = useCallback(
-    (axis: ZoomAxis = 'xy') =>
+    (axis: ZoomAxis = BOTH_CARTESIAN_ZOOM_DIMENSIONS) =>
       update(latest => ({
         x: axisIncludes(axis, 'x') ? FULL_VIEWPORT : latest.x,
         y: axisIncludes(axis, 'y') ? FULL_VIEWPORT : latest.y,

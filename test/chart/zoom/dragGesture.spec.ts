@@ -18,8 +18,8 @@ describe('dragGesture', () => {
       expect(dimensionsToAxis([])).toBeNull();
       expect(dimensionsToAxis(['x'])).toBe('x');
       expect(dimensionsToAxis(['y'])).toBe('y');
-      expect(dimensionsToAxis(['x', 'y'])).toBe('xy');
-      expect(dimensionsToAxis(['y', 'x'])).toBe('xy');
+      expect(dimensionsToAxis(['x', 'y'])).toEqual(['x', 'y']);
+      expect(dimensionsToAxis(['y', 'x'])).toEqual(['x', 'y']);
     });
   });
 

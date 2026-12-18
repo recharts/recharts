@@ -80,6 +80,22 @@ describe('installTouchGesture', () => {
       expect(api.refreshPointer).toHaveBeenCalledWith();
     });
 
+    it('does not conflict when two-finger bindings use equivalent axis lists', () => {
+      install({
+        bindings: {
+          ...defaultZoomTouchBindings,
+          twoFingers: [
+            { scale: 'zoom', axis: ['x', 'y'] },
+            { scale: 'zoom', axis: ['y', 'x'] },
+          ],
+        },
+      });
+      start(at(40, 50), at(60, 50));
+      move(at(40, 40), at(80, 40));
+      expect(api.zoomBy).toHaveBeenCalledWith('x', 2, 0.6);
+      expect(api.zoomBy).toHaveBeenCalledWith('y', 2, 0.6);
+    });
+
     it('can pan with two fingers without zooming', () => {
       install({ bindings: { ...defaultZoomTouchBindings, twoFingers: [{ translate: 'pan' }] } });
       start(at(40, 50), at(60, 50));
@@ -407,7 +423,7 @@ describe('installTouchGesture', () => {
       tap(at(50, 50));
 
       expect(api.reset).toHaveBeenCalledTimes(1);
-      expect(api.reset).toHaveBeenCalledWith('xy');
+      expect(api.reset).toHaveBeenCalledWith(['x', 'y']);
     });
 
     it.each([

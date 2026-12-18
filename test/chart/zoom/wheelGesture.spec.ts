@@ -512,6 +512,17 @@ describe('installWheelGesture', () => {
           warn.mockRestore();
         });
 
+        it('treats matching axis lists as the same zoom binding', () => {
+          install({ bindings: { zoom: [{ axis: ['x', 'y'] }, { axis: ['y', 'x'] }], pan: [] } });
+          const event = wheelEvent({ deltaY: -100, clientX: 50, clientY: 50 });
+          api.element.dispatchEvent(event);
+
+          expect(event.defaultPrevented).toBe(true);
+          expect(api.zoomBy).toHaveBeenCalledTimes(2);
+          expect(api.zoomBy).toHaveBeenCalledWith('x', WHEEL_STEP, 0.5);
+          expect(api.zoomBy).toHaveBeenCalledWith('y', WHEEL_STEP, 0.5);
+        });
+
         it('zooms with Shift once the pan bindings no longer use it', () => {
           install({ bindings: { zoom: [{ modifiers: ['Shift'] }], pan: [] } });
           api.element.dispatchEvent(wheelEvent({ deltaY: -100, clientX: 50, clientY: 50, shiftKey: true }));

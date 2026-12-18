@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { axisIncludes, isInteractiveZoomTarget } from '../../../src/chart/zoom/ZoomGestureApi';
+import { axisIncludes, isInteractiveZoomTarget, sameBindingAxis } from '../../../src/chart/zoom/ZoomGestureApi';
 
 function createWrapper(surfaceContent = '<g id="mark"></g>'): HTMLElement {
   const wrapper = document.createElement('div');
@@ -55,13 +55,24 @@ describe('isInteractiveZoomTarget', () => {
 
 describe('axisIncludes', () => {
   it.each([
-    ['xy', 'x', true],
-    ['xy', 'y', true],
+    [['x', 'y'], 'x', true],
+    [['x', 'y'], 'y', true],
+    [['y'], 'x', false],
+    [[], 'y', false],
     ['x', 'x', true],
     ['x', 'y', false],
     ['y', 'x', false],
     ['y', 'y', true],
   ] as const)('%s includes %s: %s', (axis, dimension, expected) => {
     expect(axisIncludes(axis, dimension)).toBe(expected);
+  });
+});
+
+describe('sameBindingAxis', () => {
+  it('matches default and explicit arrays regardless of order and duplicates', () => {
+    expect(sameBindingAxis({}, { axis: ['y', 'x', 'x'] })).toBe(true);
+    expect(sameBindingAxis({ axis: 'x' }, { axis: ['x'] })).toBe(true);
+    expect(sameBindingAxis({ axis: ['x', 'y'] }, { axis: ['y'] })).toBe(false);
+    expect(sameBindingAxis({ axis: [] }, {})).toBe(false);
   });
 });

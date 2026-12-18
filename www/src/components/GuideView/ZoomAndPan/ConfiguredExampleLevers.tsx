@@ -1,4 +1,3 @@
-import type { ZoomAxis } from 'recharts';
 import type { Lever } from '../../Shared/levers/Levers.tsx';
 import { createCheckboxLever, createRangeLever, createSelectLever } from '../../Shared/levers/Levers.tsx';
 import { configuredExampleDefaultState, type ConfiguredExampleProps } from './ConfiguredExample.tsx';
@@ -7,9 +6,11 @@ import { configuredExampleDefaultState, type ConfiguredExampleProps } from './Co
  * Control state saved by earlier versions of this page. The axis and zoom limits used to be chart
  * props, and the axis is now chosen with a preset of bindings.
  */
+type ExamplePreset = NonNullable<ConfiguredExampleProps['preset']>;
+
 type LegacyConfiguredExampleState = ConfiguredExampleProps & {
-  zoomAxis?: ZoomAxis;
-  axis?: ZoomAxis;
+  zoomAxis?: ExamplePreset;
+  axis?: ExamplePreset;
   zoomLimits?: { minZoom?: number; maxZoom?: number };
   minZoom?: number;
   /** Renamed to `keyboardPanStep`. */
@@ -38,7 +39,7 @@ export function migrateConfiguredExampleState(legacy: LegacyConfiguredExampleSta
 }
 
 const configuredExampleLevers = [
-  createSelectLever<ConfiguredExampleProps, ZoomAxis>({
+  createSelectLever<ConfiguredExampleProps, ExamplePreset>({
     key: 'preset',
     label: 'bindings preset',
     options: [

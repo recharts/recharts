@@ -81,6 +81,26 @@ function cursorPath(container: Element): string | null {
 }
 
 describe('keyboard gesture in a chart', () => {
+  it('updates inline axis lists without duplicate registration and applies the latest list', () => {
+    const gestureConfig = (axis: 'x' | 'y'): KeyboardGestureConfig => ({
+      ...config,
+      bindings: {
+        ...defaultZoomKeyboardBindings,
+        zoomIn: [
+          { key: '+', axis: [axis] },
+          { key: '+', axis },
+        ],
+      },
+    });
+    const { surface, zoom, rerenderChart } = renderChart({ gestureConfig: gestureConfig('x') });
+    rerenderChart({ gestureConfig: gestureConfig('x') });
+    rerenderChart({ gestureConfig: gestureConfig('y') });
+    act(() => surface.focus());
+
+    fireEvent.keyDown(surface, { key: '+' });
+    expect(zoom()).toEqual({ x: { start: 0, end: 1 }, y: { start: 0.25, end: 0.75 } });
+  });
+
   it('pans on Shift + arrow without also stepping the keyboard tooltip', () => {
     const { container, surface, zoom } = renderChart();
     act(() => surface.focus());

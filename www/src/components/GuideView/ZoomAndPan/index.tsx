@@ -250,11 +250,11 @@ export function ZoomAndPanGuide() {
         Wheel bindings have <code>zoom</code> and <code>pan</code> lists. Both accept <code>reverse</code> to reverse
         the direction. By default, a negative browser wheel delta zooms in; reversing a Ctrl + wheel binding also
         reverses trackpad pinch, because browsers report them as the same input. A pan binding with{' '}
-        <code>{`axis: 'xy'`}</code> pans x by the horizontal delta and y by the vertical one, as a trackpad reports
-        them. With <code>{`'x'`}</code> or <code>{`'y'`}</code> and modifiers, it pans that dimension by the larger
-        delta, whichever its direction, so a one-dimensional mouse wheel can pan either dimension: by default Shift +
-        wheel pans x and Ctrl or Cmd + Shift + wheel pans y. Without modifiers, it pans only by the matching delta, so a
-        scroll in the other direction still scrolls the page.
+        <code>{`axis: ['x', 'y']`}</code> pans x by the horizontal delta and y by the vertical one, as a trackpad
+        reports them. With <code>{`'x'`}</code> or <code>{`'y'`}</code> and modifiers, it pans that dimension by the
+        larger delta, whichever its direction, so a one-dimensional mouse wheel can pan either dimension: by default
+        Shift + wheel pans x and Ctrl or Cmd + Shift + wheel pans y. Without modifiers, it pans only by the matching
+        delta, so a scroll in the other direction still scrolls the page.
       </p>
       <p>
         Keyboard actions are <code>zoomIn</code>, <code>zoomOut</code>, <code>reset</code>, <code>panLeft</code>,{' '}
@@ -295,9 +295,15 @@ export function ZoomAndPanGuide() {
       <h2>Configuration</h2>
       <p>
         Gestures are configured on <code>&lt;ZoomAndPan /&gt;</code>. Every binding has an optional <code>axis</code>,{' '}
-        <code>{`'x'`}</code>, <code>{`'y'`}</code> or <code>{`'xy'`}</code> (default): the dimensions of the viewport it
-        changes. Over an axis band a binding changes only that axis, and does nothing when its <code>axis</code> leaves
-        it out. The keyboard pan actions name their dimension, so they take no <code>axis</code>.
+        <code>{`'x'`}</code>, <code>{`'y'`}</code> or <code>{`['x', 'y']`}</code> (default): the dimensions of the
+        viewport it changes. Over an axis band a binding changes only that axis, and does nothing when its{' '}
+        <code>axis</code> leaves it out. The keyboard pan actions name their dimension, so they take no{' '}
+        <code>axis</code>.
+      </p>
+      <p>
+        All axes of the same type share one viewport window, regardless of their axis IDs. If two axes of the same type
+        have opposite directions, set the gesture's <code>xAxisId</code> or <code>yAxisId</code>
+        to the axis whose direction pointer or wheel input should follow. Future versions may add viewport dimensions.
       </p>
       <p>
         To zoom and pan only one dimension, spread one of the exported presets. Each has the bindings of every gesture:{' '}

@@ -3,12 +3,16 @@
  */
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
 import { ZoomViewport } from '../../util/zoom/viewport';
-import { axisIncludes, PointerRegion, SelectionRect, ZoomGestureApi } from './ZoomGestureApi';
+import {
+  axisIncludes,
+  BOTH_CARTESIAN_ZOOM_DIMENSIONS,
+  PointerRegion,
+  SelectionRect,
+  ZoomGestureApi,
+} from './ZoomGestureApi';
 
 /** Minimum drag length (as a fraction of the visible window) before a selection counts. */
 const MIN_SELECT_FRACTION = 0.01;
-
-const DIMENSIONS: ReadonlyArray<ZoomDimension> = ['x', 'y'];
 
 /** A region a drag may start in. */
 export type DragRegion = Extract<PointerRegion, 'plot' | 'xAxis' | 'yAxis'>;
@@ -19,7 +23,8 @@ export function isDragRegion(region: PointerRegion): region is DragRegion {
 
 /** The dimensions a gesture that starts in `region` may change: an axis band changes only its own axis. */
 export function regionDimensions(region: DragRegion, axis: ZoomAxis): ReadonlyArray<ZoomDimension> {
-  const candidates: ReadonlyArray<ZoomDimension> = region === 'plot' ? DIMENSIONS : [region === 'xAxis' ? 'x' : 'y'];
+  const candidates: ReadonlyArray<ZoomDimension> =
+    region === 'plot' ? BOTH_CARTESIAN_ZOOM_DIMENSIONS : [region === 'xAxis' ? 'x' : 'y'];
   return candidates.filter(dimension => axisIncludes(axis, dimension));
 }
 
@@ -28,7 +33,7 @@ export function dimensionsToAxis(dimensions: ReadonlyArray<ZoomDimension>): Zoom
   const hasX = dimensions.includes('x');
   const hasY = dimensions.includes('y');
   if (hasX && hasY) {
-    return 'xy';
+    return BOTH_CARTESIAN_ZOOM_DIMENSIONS;
   }
   if (hasX) {
     return 'x';
