@@ -1,0 +1,23 @@
+import{R as r}from"./iframe-BnJJ8Iji.js";import{q as a,R as n}from"./zIndexSlice-CENcgDr2.js";import{C as p}from"./ComposedChart-FBEFrkYZ.js";import{p as s}from"./Page-Cj8EiXz7.js";import{L as g}from"./Line-DgrtaWoB.js";import{X as d}from"./XAxis-BO7vRLI-.js";import{Y as h}from"./YAxis-D6zqgNs5.js";import{L as c}from"./Legend-HEdam17G.js";import"./preload-helper-Dp1pzeXC.js";import"./resolveDefaultProps-CmQedjP_.js";import"./get-DkFe6FfX.js";import"./redux-toolkit.esm--ASu6Mig.js";import"./index-0wNA3Fk1.js";import"./index-hGn6SgWX.js";import"./RechartsWrapper-BCgihKoP.js";import"./axisSelectors-TfA_qF9l.js";import"./polarAxisSelectors-u7xaUeWH.js";import"./PolarUtils-CTnnDHZv.js";import"./diverging-DjXyNMUD.js";import"./index-MDHKQOys.js";import"./index-Dyb-_-3c.js";import"./renderedTicksSlice-qft88Z-T.js";import"./index-Cvo1sQvN.js";import"./fillDefinitions-XUPI8Ap7.js";import"./CartesianChart-BwGDQ9UD.js";import"./chartDataContext--KVldys1.js";import"./CategoricalChart-BN4vmX-M.js";import"./getMaxDotSize-7Lr4qrC4.js";import"./dataEntryStyles-Cd7pkLYv.js";import"./Label-Cuj5g3A7.js";import"./Text-VUzLy_Dq.js";import"./ZIndexLayer-BInWz2hr.js";import"./Layer-DZl0RKEY.js";import"./Curve-CHeFb_z3.js";import"./types-agFF42PZ.js";import"./step-_6DELxK3.js";import"./path-BBMZd4YL.js";import"./useAnimationId-D40lqvN6.js";import"./ActivePoints-BJgc9Ydq.js";import"./Dot-DEdjkNSV.js";import"./Symbols-CaHC4tBY.js";import"./symbol-D_7ZXiQn.js";import"./activeStyles-B7OZnsm3.js";import"./ErrorBarContext-BnOmNvFR.js";import"./SetGraphicalItem-CJMOAJph.js";import"./ActiveShapeUtils-DpDdOZzO.js";import"./useEffectiveDataKey-DwQjcZwW.js";import"./CartesianAxis-CEIF4qc5.js";import"./tags-1ets24TJ.js";import"./getClassNameFromUnknown-Jg1grEQN.js";import"./getUniqPayload-Cp6Jdj9a.js";import"./uniqBy-DEckz2wg.js";const hr={title:"API/hooks/useMargin",component:a,parameters:{docs:{description:{component:"This story demonstrates the use of the `useMargin` hook to read chart margin in a responsive container."}}}},t={name:"useMargin",render:o=>r.createElement(n,{width:o.width,height:o.height},r.createElement(p,{data:s,margin:o.margin},r.createElement(g,{dataKey:"pv"}),r.createElement(d,{dataKey:"name"}),r.createElement(h,null),r.createElement(c,null))),args:{width:"100%",height:400,margin:{top:30,right:170,bottom:30,left:120}}},cr=["UseMargin"];var e,i,m;t.parameters={...t.parameters,docs:{...(e=t.parameters)==null?void 0:e.docs,source:{originalSource:`{
+  name: 'useMargin',
+  render: (args: Args) => {
+    return <ResponsiveContainer width={args.width} height={args.height}>
+        <ComposedChart data={pageData} margin={args.margin}>
+          <Line dataKey="pv" />
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Legend />
+        </ComposedChart>
+      </ResponsiveContainer>;
+  },
+  args: {
+    width: '100%',
+    height: 400,
+    margin: {
+      top: 30,
+      right: 170,
+      bottom: 30,
+      left: 120
+    }
+  }
+}`,...(m=(i=t.parameters)==null?void 0:i.docs)==null?void 0:m.source}}};export{t as UseMargin,cr as __namedExportsOrder,hr as default};
