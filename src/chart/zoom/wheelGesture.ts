@@ -3,7 +3,7 @@ import {
   axisIncludes,
   bindingAxis,
   chooseZoomBinding,
-  createZoomConflictWarner,
+  createZoomGestureOwner,
   isInteractiveZoomTarget,
   matchesZoomModifiers,
   PointerRegion,
@@ -305,12 +305,12 @@ export function wheelGestureStep(
  */
 export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (api, getConfig) => {
   let lastCaptured = -Infinity;
-  const warnConflict = createZoomConflictWarner();
+  const owner = createZoomGestureOwner(api.element);
 
   const onWheel = (event: WheelEvent) => {
     const step = wheelGestureStep(event, getConfig(), api);
-    const changed = applyZoomGestureEffects(api, event, step.effects, { warnConflict });
-    if (!step.capture) {
+    const changed = applyZoomGestureEffects(api, event, step, { owner });
+    if (!step.capture || owner.isClaimedByAnother(event)) {
       return;
     }
     const zoomKey = event.ctrlKey || event.metaKey;
@@ -325,6 +325,10 @@ export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (ap
     }
   };
 
+  api.element.addEventListener('wheel', owner.resetClaim, { capture: true, passive: true });
   api.element.addEventListener('wheel', onWheel, { passive: false });
-  return () => api.element.removeEventListener('wheel', onWheel);
+  return () => {
+    api.element.removeEventListener('wheel', owner.resetClaim, true);
+    api.element.removeEventListener('wheel', onWheel);
+  };
 };

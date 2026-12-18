@@ -1,7 +1,7 @@
 import {
   bindingAxis,
   chooseZoomBinding,
-  createZoomConflictWarner,
+  createZoomGestureOwner,
   isInteractiveZoomTarget,
   matchesZoomModifiers,
   sameBindingAxis,
@@ -136,15 +136,18 @@ export function doubleClickGestureStep(
  * {@link doubleClickGestureStep}.
  */
 export const installDoubleClickGesture: ZoomGestureInstaller<DoubleClickGestureConfig> = (api, getConfig) => {
-  const warnConflict = createZoomConflictWarner();
+  const owner = createZoomGestureOwner(api.element);
   const onClick = (event: MouseEvent) => {
-    const { effects } = doubleClickGestureStep(event, getConfig(), api);
-    applyZoomGestureEffects(api, event, effects, { warnConflict });
+    applyZoomGestureEffects(api, event, doubleClickGestureStep(event, getConfig(), api), { owner });
   };
 
+  api.element.addEventListener('click', owner.resetClaim, true);
+  api.element.addEventListener('dblclick', owner.resetClaim, true);
   api.element.addEventListener('click', onClick);
   api.element.addEventListener('dblclick', onClick);
   return () => {
+    api.element.removeEventListener('click', owner.resetClaim, true);
+    api.element.removeEventListener('dblclick', owner.resetClaim, true);
     api.element.removeEventListener('click', onClick);
     api.element.removeEventListener('dblclick', onClick);
   };

@@ -8,7 +8,7 @@
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
 import { ZoomViewport } from '../../util/zoom/viewport';
 import { commitSelection } from './dragGesture';
-import { SelectionRect, ZoomGestureApi } from './ZoomGestureApi';
+import { SelectionRect, ZoomGestureApi, ZoomGestureOwner } from './ZoomGestureApi';
 
 /** The read-only part of {@link ZoomGestureApi} that steps decide with. */
 export type ZoomGestureGeometry = Pick<
@@ -64,17 +64,53 @@ export function emptyZoomGestureStep(): ZoomGestureStep {
   return { matches: [], effects: [] };
 }
 
+/** Whether an effect changes the viewport or the selection, as opposed to only claiming the event. */
+function isAction(effect: ZoomGestureEffect): boolean {
+  switch (effect.type) {
+    case 'zoom':
+    case 'pan':
+    case 'reset':
+    case 'commitSelection':
+      return true;
+    case 'selection':
+      return effect.rect != null;
+    default:
+      return false;
+  }
+}
+
+/** The first matching listener installed on this chart wins, as in selectZoomGestureSettings. */
+function claimEvent(event: Event, step: ZoomGestureStep, owner: ZoomGestureOwner): boolean {
+  if (step.matches.length === 0 && !step.effects.some(isAction)) {
+    return true;
+  }
+  if (owner.isClaimedByAnother(event)) {
+    owner.warnDuplicate(step.matches.length > 0 ? step.matches.join(', ') : event.type);
+    return false;
+  }
+  owner.claim(event);
+  return true;
+}
+
 /**
- * Applies the effects of a step to the chart. Returns whether a zoom or pan changed the viewport.
+ * Applies the effects of a step to the chart. If another gesture claimed the event, this gesture
+ * can still clear its own selection overlay.
+ * Returns whether a zoom or pan changed the viewport.
  */
 export function applyZoomGestureEffects(
   api: ZoomGestureApi,
   event: Event,
-  effects: ReadonlyArray<ZoomGestureEffect>,
-  { warnConflict, onSelect }: { warnConflict: (input: string) => void; onSelect?: (selection: ZoomViewport) => void },
+  step: ZoomGestureStep,
+  { owner, onSelect }: { owner: ZoomGestureOwner; onSelect?: (selection: ZoomViewport) => void },
 ): boolean {
+  if (!claimEvent(event, step, owner)) {
+    if (step.effects.some(effect => effect.type === 'selection' && effect.rect == null)) {
+      api.setSelection(null);
+    }
+    return false;
+  }
   let changed = false;
-  effects.forEach(effect => {
+  step.effects.forEach(effect => {
     switch (effect.type) {
       case 'preventDefault':
         if (event.cancelable) {
@@ -106,7 +142,7 @@ export function applyZoomGestureEffects(
         commitSelection(api, effect.dimensions, effect.from, effect.to, onSelect);
         break;
       case 'conflict':
-        warnConflict(effect.input);
+        owner.warnConflict(effect.input);
         break;
       default:
     }

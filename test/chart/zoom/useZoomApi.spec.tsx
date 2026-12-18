@@ -458,7 +458,7 @@ describe('useZoomGestureRegistration', () => {
   };
 
   function KeyboardRegistration() {
-    useZoomGestureRegistration('keyboard', keyboard);
+    useZoomGestureRegistration('keyboard', keyboard, defaultAxisIds);
     return null;
   }
 

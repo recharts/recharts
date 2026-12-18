@@ -305,8 +305,10 @@ export function useZoomGesture<Config extends { maxZoom: number }>(
 export function useZoomGestureRegistration<Kind extends ZoomGestureKind>(
   kind: Kind,
   settings: NonNullable<ZoomGestureSettings[Kind]>,
+  { xAxisId, yAxisId }: ZoomAxisIds,
 ): void {
-  const id = useId();
+  // A new axis pair reinstalls the listeners, so the registration moves to the end and starts with a fresh matcher.
+  const id = JSON.stringify([useId(), xAxisId, yAxisId]);
   const dispatch = useAppDispatch();
   const readState = useAppStateReader();
   const isPanorama = useIsPanorama();
@@ -325,7 +327,7 @@ export function useZoomGestureRegistration<Kind extends ZoomGestureKind>(
     }
   }, [dispatch, id, isPanorama, kind, readState, settings]);
 
-  // Removes the registration on unmount only, not on every change of `settings`.
+  // Remove the old installation on unmount or axis change, never on a settings update.
   useEffect(() => {
     if (isPanorama) {
       return undefined;
