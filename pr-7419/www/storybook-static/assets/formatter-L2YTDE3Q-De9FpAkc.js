@@ -1,1 +1,0 @@
-import{n as e}from"./rolldown-runtime-Dxh6kD9_.js";import{a as t,i as n,o as r}from"./chunk-IMSF75WX-Cdfq5Gyb.js";import{n as i,t as a}from"./chunk-DRQKCCAG-BHsUPkry.js";var o;function s(){return(s=e((()=>{a(),t(),o=(0,n(i(),1).default)(2)(async(e,t)=>e===!1?t:r(t))})))()}s();export{o as formatter};
