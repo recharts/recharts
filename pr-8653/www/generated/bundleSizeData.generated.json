@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 999288,
-    "totalSizeLabel": "975.87 KB",
-    "moduleCount": 371,
-    "generatedAt": "2026-12-19T20:14:20.180Z",
+    "totalSize": 1000187,
+    "totalSizeLabel": "976.75 KB",
+    "moduleCount": 372,
+    "generatedAt": "2026-12-19T20:43:33.469Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1949622,
+        "bytes": 1951853,
         "humanReadableSize": "1.86 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1002245,
-        "humanReadableSize": "978.75 KB",
+        "bytes": 1003146,
+        "humanReadableSize": "979.63 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 318274,
-        "humanReadableSize": "310.81 KB",
-        "reductionFromBaselinePercent": 68.24
+        "bytes": 318523,
+        "humanReadableSize": "311.06 KB",
+        "reductionFromBaselinePercent": 68.25
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104700,
-        "humanReadableSize": "102.25 KB",
+        "bytes": 104783,
+        "humanReadableSize": "102.33 KB",
         "reductionFromBaselinePercent": 89.55
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 999288,
+      "value": 1000187,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 651641,
+          "value": 652540,
           "children": [
             {
               "name": "state",
@@ -462,7 +462,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 128187,
+              "value": 128271,
               "children": [
                 {
                   "name": "scale",
@@ -581,14 +581,14 @@
                   "value": 3126
                 },
                 {
+                  "name": "getMaxDotSize.ts",
+                  "fullPath": "src/util/getMaxDotSize.ts",
+                  "value": 2857
+                },
+                {
                   "name": "PolarUtils.ts",
                   "fullPath": "src/util/PolarUtils.ts",
                   "value": 2795
-                },
-                {
-                  "name": "getMaxDotSize.ts",
-                  "fullPath": "src/util/getMaxDotSize.ts",
-                  "value": 2773
                 },
                 {
                   "name": "ActiveShapeUtils.tsx",
@@ -754,12 +754,12 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 101203,
+              "value": 102023,
               "children": [
                 {
                   "name": "Line.tsx",
                   "fullPath": "src/cartesian/Line.tsx",
-                  "value": 20255
+                  "value": 20272
                 },
                 {
                   "name": "CartesianGrid.tsx",
@@ -817,6 +817,11 @@
                   "value": 1213
                 },
                 {
+                  "name": "useIsDotOffScreen.ts",
+                  "fullPath": "src/cartesian/useIsDotOffScreen.ts",
+                  "value": 803
+                },
+                {
                   "name": "lineLengths.ts",
                   "fullPath": "src/cartesian/lineLengths.ts",
                   "value": 511
@@ -831,7 +836,7 @@
             {
               "name": "component",
               "fullPath": "src/component",
-              "value": 67673,
+              "value": 67668,
               "children": [
                 {
                   "name": "Text.tsx",
@@ -866,7 +871,7 @@
                 {
                   "name": "Dots.tsx",
                   "fullPath": "src/component/Dots.tsx",
-                  "value": 2524
+                  "value": 2519
                 },
                 {
                   "name": "ResponsiveContainer.tsx",
@@ -2554,45 +2559,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 999288,
-    "totalSizeLabel": "975.87 KB",
-    "moduleCount": 371,
-    "generatedAt": "2026-12-19T20:14:21.604Z",
+    "totalSize": 1000187,
+    "totalSizeLabel": "976.75 KB",
+    "moduleCount": 372,
+    "generatedAt": "2026-12-19T20:43:35.666Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1949622,
+        "bytes": 1951853,
         "humanReadableSize": "1.86 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1002245,
-        "humanReadableSize": "978.75 KB",
+        "bytes": 1003146,
+        "humanReadableSize": "979.63 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 318274,
-        "humanReadableSize": "310.81 KB",
-        "reductionFromBaselinePercent": 68.24
+        "bytes": 318523,
+        "humanReadableSize": "311.06 KB",
+        "reductionFromBaselinePercent": 68.25
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104700,
-        "humanReadableSize": "102.25 KB",
+        "bytes": 104783,
+        "humanReadableSize": "102.33 KB",
         "reductionFromBaselinePercent": 89.55
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 999288,
+      "value": 1000187,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 651641,
+          "value": 652540,
           "children": [
             {
               "name": "state",
@@ -3015,7 +3020,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 128187,
+              "value": 128271,
               "children": [
                 {
                   "name": "scale",
@@ -3134,14 +3139,14 @@
                   "value": 3126
                 },
                 {
+                  "name": "getMaxDotSize.ts",
+                  "fullPath": "src/util/getMaxDotSize.ts",
+                  "value": 2857
+                },
+                {
                   "name": "PolarUtils.ts",
                   "fullPath": "src/util/PolarUtils.ts",
                   "value": 2795
-                },
-                {
-                  "name": "getMaxDotSize.ts",
-                  "fullPath": "src/util/getMaxDotSize.ts",
-                  "value": 2773
                 },
                 {
                   "name": "ActiveShapeUtils.tsx",
@@ -3307,12 +3312,12 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 101203,
+              "value": 102023,
               "children": [
                 {
                   "name": "Line.tsx",
                   "fullPath": "src/cartesian/Line.tsx",
-                  "value": 20255
+                  "value": 20272
                 },
                 {
                   "name": "CartesianGrid.tsx",
@@ -3370,6 +3375,11 @@
                   "value": 1213
                 },
                 {
+                  "name": "useIsDotOffScreen.ts",
+                  "fullPath": "src/cartesian/useIsDotOffScreen.ts",
+                  "value": 803
+                },
+                {
                   "name": "lineLengths.ts",
                   "fullPath": "src/cartesian/lineLengths.ts",
                   "value": 511
@@ -3384,7 +3394,7 @@
             {
               "name": "component",
               "fullPath": "src/component",
-              "value": 67673,
+              "value": 67668,
               "children": [
                 {
                   "name": "Text.tsx",
@@ -3419,7 +3429,7 @@
                 {
                   "name": "Dots.tsx",
                   "fullPath": "src/component/Dots.tsx",
-                  "value": 2524
+                  "value": 2519
                 },
                 {
                   "name": "ResponsiveContainer.tsx",
