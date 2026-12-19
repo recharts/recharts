@@ -11,6 +11,7 @@
   "lib/animation/timeoutController.js",
   "lib/animation/useAnimationController.js",
   "lib/animation/useAnimationStartSnapshot.js",
+  "lib/animation/useStableCallback.js",
   "lib/animation/util.js",
   "lib/animation/zoomAnimationRegistry.js",
   "lib/animation/zoomAwareAnimation.js",
