@@ -1,12 +1,14 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, test, vi } from 'vitest';
 import { act, fireEvent } from '@testing-library/react';
+import { scaleLinear } from 'victory-vendor/d3-scale';
 import { renderWithStrictMode } from '../../helper/renderWithStrictMode';
 import {
   Bar,
   BarChart,
   BarProps,
   Brush,
+  CustomScaleDefinition,
   DefaultZIndexes,
   Legend,
   LegendType,
@@ -35,6 +37,7 @@ import {
   showTooltipOnCoordinate,
 } from '../../component/Tooltip/tooltipTestHelpers';
 import { selectActiveTooltipIndex, selectTooltipAxisTicks } from '../../../src/state/selectors/tooltipSelectors';
+import { selectBarRectangles } from '../../../src/state/selectors/barSelectors';
 import { barChartMouseHoverTooltipSelector } from '../../component/Tooltip/tooltipMouseHoverSelectors';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
 import { noInteraction, TooltipState } from '../../../src/state/tooltipSlice';
@@ -2374,5 +2377,300 @@ describe('activeBar with missing data', () => {
     expect(activeBars).toHaveLength(1);
 
     expectTooltipPayload(container, 'Page C', ['uv : 9800']);
+  });
+});
+
+describe('stacked Bar overflowing axis domain: https://github.com/recharts/recharts/issues/2934', () => {
+  it('should not truncate stacked bars above the YAxis domain when allowDataOverflow is true', () => {
+    const overflowData = [{ name: 'A', uv: 80, pv: 60, amt: 30 }];
+
+    const renderTestCase = createSelectorTestCase(({ children }) => (
+      <BarChart width={300} height={300} data={overflowData}>
+        <XAxis dataKey="name" />
+        <YAxis domain={[0, 100]} allowDataOverflow />
+        <Bar id="bar-uv" dataKey="uv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-pv" dataKey="pv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-amt" dataKey="amt" stackId="a" isAnimationActive={false} />
+        {children}
+      </BarChart>
+    ));
+
+    const { spy: pvSpy } = renderTestCase(state => selectBarRectangles(state, 'bar-pv', false, undefined));
+    const pvRects = pvSpy.mock.lastCall?.[0];
+    assertNotNull(pvRects);
+    expect(pvRects).toHaveLength(1);
+    expect(pvRects[0].value).toEqual([80, 140]);
+
+    const { container, spy: amtSpy } = renderTestCase(state => selectBarRectangles(state, 'bar-amt', false, undefined));
+    const amtRects = amtSpy.mock.lastCall?.[0];
+    assertNotNull(amtRects);
+    expect(amtRects).toHaveLength(1);
+    expect(amtRects[0].value).toEqual([140, 170]);
+
+    // All three stacked bars are rendered in the DOM (not dropped due to truncation to [100, 100]),
+    // while each bar-rectangles layer keeps its clipPath to visually clip at the plot area.
+    const paths = getAllBarPaths(container);
+    expect(paths).toHaveLength(3);
+    const [uvPath, pvPath, amtPath] = Array.from(paths);
+    expect(Number(pvPath.getAttribute('y'))).toBeLessThan(Number(uvPath.getAttribute('y')));
+    expect(Number(amtPath.getAttribute('y'))).toBeLessThan(Number(pvPath.getAttribute('y')));
+    expect(Number(amtPath.getAttribute('height'))).toBeGreaterThan(0);
+
+    const clippedLayers = container.querySelectorAll('.recharts-bar-rectangles[clip-path]');
+    expect(clippedLayers).toHaveLength(3);
+  });
+
+  it('should not truncate stacked bars above the XAxis domain in vertical layout when allowDataOverflow is true', () => {
+    const overflowData = [{ name: 'A', uv: 80, pv: 60, amt: 30 }];
+
+    const renderTestCase = createSelectorTestCase(({ children }) => (
+      <BarChart layout="vertical" width={300} height={300} data={overflowData}>
+        <XAxis type="number" domain={[0, 100]} allowDataOverflow />
+        <YAxis type="category" dataKey="name" />
+        <Bar id="bar-uv" dataKey="uv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-pv" dataKey="pv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-amt" dataKey="amt" stackId="a" isAnimationActive={false} />
+        {children}
+      </BarChart>
+    ));
+
+    const { spy: pvSpy } = renderTestCase(state => selectBarRectangles(state, 'bar-pv', false, undefined));
+    const pvRects = pvSpy.mock.lastCall?.[0];
+    assertNotNull(pvRects);
+    expect(pvRects).toHaveLength(1);
+    expect(pvRects[0].value).toEqual([80, 140]);
+
+    const { container, spy: amtSpy } = renderTestCase(state => selectBarRectangles(state, 'bar-amt', false, undefined));
+    const amtRects = amtSpy.mock.lastCall?.[0];
+    assertNotNull(amtRects);
+    expect(amtRects).toHaveLength(1);
+    expect(amtRects[0].value).toEqual([140, 170]);
+
+    const paths = getAllBarPaths(container);
+    expect(paths).toHaveLength(3);
+    const [, pvPath, amtPath] = Array.from(paths);
+    expect(Number(amtPath.getAttribute('x'))).toBeGreaterThan(Number(pvPath.getAttribute('x')));
+    expect(Number(amtPath.getAttribute('width'))).toBeGreaterThan(0);
+  });
+
+  it('should keep log-axis baseline valid when preserving raw stacked values in horizontal and vertical layouts', () => {
+    const logData = [{ name: 'A', uv: 10, pv: 20 }];
+
+    const renderHorizontal = createSelectorTestCase(({ children }) => (
+      <BarChart width={300} height={300} data={logData}>
+        <XAxis dataKey="name" />
+        <YAxis scale="log" domain={[1, 100]} allowDataOverflow />
+        <Bar id="bar-uv" dataKey="uv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-pv" dataKey="pv" stackId="a" isAnimationActive={false} />
+        {children}
+      </BarChart>
+    ));
+
+    const { spy: hUvSpy } = renderHorizontal(state => selectBarRectangles(state, 'bar-uv', false, undefined));
+    const hUvRects = hUvSpy.mock.lastCall?.[0];
+    assertNotNull(hUvRects);
+    expect(hUvRects).toHaveLength(1);
+    expect(hUvRects[0].value).toEqual([0, 10]);
+
+    const { container: hContainer, spy: hPvSpy } = renderHorizontal(state =>
+      selectBarRectangles(state, 'bar-pv', false, undefined),
+    );
+    const hPvRects = hPvSpy.mock.lastCall?.[0];
+    assertNotNull(hPvRects);
+    expect(hPvRects).toHaveLength(1);
+    expect(hPvRects[0].value).toEqual([10, 30]);
+
+    const hPaths = getAllBarPaths(hContainer);
+    expect(hPaths).toHaveLength(2);
+    expect(Number(hPaths[0].getAttribute('height'))).toBeGreaterThan(0);
+
+    const renderVertical = createSelectorTestCase(({ children }) => (
+      <BarChart layout="vertical" width={300} height={300} data={logData}>
+        <XAxis type="number" scale="log" domain={[1, 100]} allowDataOverflow />
+        <YAxis type="category" dataKey="name" />
+        <Bar id="bar-uv" dataKey="uv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-pv" dataKey="pv" stackId="a" isAnimationActive={false} />
+        {children}
+      </BarChart>
+    ));
+
+    const { container: vContainer, spy: vUvSpy } = renderVertical(state =>
+      selectBarRectangles(state, 'bar-uv', false, undefined),
+    );
+    const vUvRects = vUvSpy.mock.lastCall?.[0];
+    assertNotNull(vUvRects);
+    expect(vUvRects).toHaveLength(1);
+    expect(vUvRects[0].value).toEqual([0, 10]);
+    expect(Number.isFinite(vUvRects[0].width)).toBe(true);
+    expect(vUvRects[0].width).toBeGreaterThan(0);
+
+    const vPaths = getAllBarPaths(vContainer);
+    expect(vPaths).toHaveLength(2);
+    expect(Number(vPaths[0].getAttribute('width'))).toBeGreaterThan(0);
+  });
+
+  it('should preserve the visible log-axis segment when its end cannot map to a log scale', () => {
+    const logNegativeEndData = [{ name: 'A', uv: 10, pv: -20 }];
+
+    const renderHorizontal = createSelectorTestCase(({ children }) => (
+      <BarChart width={300} height={300} data={logNegativeEndData}>
+        <XAxis dataKey="name" />
+        <YAxis scale="log" domain={[1, 100]} allowDataOverflow />
+        <Bar id="bar-uv" dataKey="uv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-pv" dataKey="pv" stackId="a" isAnimationActive={false} />
+        {children}
+      </BarChart>
+    ));
+
+    const { container: hContainer, spy: hPvSpy } = renderHorizontal(state =>
+      selectBarRectangles(state, 'bar-pv', false, undefined),
+    );
+    const hPvRects = hPvSpy.mock.lastCall?.[0];
+    assertNotNull(hPvRects);
+    expect(hPvRects).toHaveLength(1);
+    expect(hPvRects[0].value).toEqual([10, -10]);
+    expect(Number.isFinite(hPvRects[0].height)).toBe(true);
+    expect(Math.abs(hPvRects[0].height)).toBeGreaterThan(0);
+
+    const hPaths = getAllBarPaths(hContainer);
+    expect(hPaths).toHaveLength(2);
+
+    const renderVertical = createSelectorTestCase(({ children }) => (
+      <BarChart layout="vertical" width={300} height={300} data={logNegativeEndData}>
+        <XAxis type="number" scale="log" domain={[1, 100]} allowDataOverflow />
+        <YAxis type="category" dataKey="name" />
+        <Bar id="bar-uv" dataKey="uv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-pv" dataKey="pv" stackId="a" isAnimationActive={false} />
+        {children}
+      </BarChart>
+    ));
+
+    const { container: vContainer, spy: vPvSpy } = renderVertical(state =>
+      selectBarRectangles(state, 'bar-pv', false, undefined),
+    );
+    const vPvRects = vPvSpy.mock.lastCall?.[0];
+    assertNotNull(vPvRects);
+    expect(vPvRects).toHaveLength(1);
+    expect(vPvRects[0].value).toEqual([10, -10]);
+    expect(Number.isFinite(vPvRects[0].width)).toBe(true);
+    expect(Math.abs(vPvRects[0].width)).toBeGreaterThan(0);
+
+    const vPaths = getAllBarPaths(vContainer);
+    expect(vPaths).toHaveLength(2);
+  });
+
+  it('should preserve the plot clip when an overflowing bar becomes active', () => {
+    mockGetBoundingClientRect({ width: 300, height: 300 });
+    const overflowData = [{ name: 'A', uv: 80, pv: 60 }];
+
+    const { container } = renderWithStrictMode(
+      <BarChart width={300} height={300} margin={{ top: 80 }} data={overflowData}>
+        <XAxis dataKey="name" />
+        <YAxis domain={[0, 100]} allowDataOverflow />
+        <Tooltip isAnimationActive={false} />
+        <Bar id="bar-uv" dataKey="uv" stackId="a" activeBar={{ fill: 'red' }} isAnimationActive={false} />
+        <Bar id="bar-pv" dataKey="pv" stackId="a" activeBar={{ fill: 'blue' }} isAnimationActive={false} />
+      </BarChart>,
+    );
+
+    showTooltipOnCoordinate(container, barChartMouseHoverTooltipSelector, { clientX: 150, clientY: 150 });
+
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    const activeBars = container.querySelectorAll('.recharts-active-bar');
+    expect(activeBars).toHaveLength(2);
+
+    const uvActiveClipped = activeBars[0].closest('[clip-path="url(#clipPath-bar-uv)"]');
+    const pvActiveClipped = activeBars[1].closest('[clip-path="url(#clipPath-bar-pv)"]');
+    expect(uvActiveClipped).not.toBeNull();
+    expect(pvActiveClipped).not.toBeNull();
+  });
+
+  it('should resolve unmappable endpoints against the appropriate domain boundary for bounded custom scales', () => {
+    const createBoundedScale = (
+      domainTuple: ReadonlyArray<number> = [0, 100],
+      rangeTuple: ReadonlyArray<number> = [0, 100],
+    ): CustomScaleDefinition<number> => {
+      const inner = scaleLinear().domain(domainTuple).range(rangeTuple);
+      function bounded(input: number): number | undefined {
+        const [min, max] = inner.domain();
+        const lo = Math.min(min, max);
+        const hi = Math.max(min, max);
+        if (input < lo || input > hi) {
+          return undefined;
+        }
+        return inner(input);
+      }
+      function domain(): ReadonlyArray<number>;
+      function domain(newDomain: ReadonlyArray<number>): CustomScaleDefinition<number>;
+      function domain(newDomain?: ReadonlyArray<number>): ReadonlyArray<number> | CustomScaleDefinition<number> {
+        if (newDomain == null) {
+          return inner.domain();
+        }
+        return createBoundedScale(newDomain, inner.range());
+      }
+      function range(): ReadonlyArray<number>;
+      function range(newRange: ReadonlyArray<number>): CustomScaleDefinition<number>;
+      function range(newRange?: ReadonlyArray<number>): ReadonlyArray<number> | CustomScaleDefinition<number> {
+        if (newRange == null) {
+          return inner.range();
+        }
+        return createBoundedScale(inner.domain(), newRange);
+      }
+      return Object.assign(bounded, {
+        domain,
+        range,
+        copy: () => createBoundedScale(inner.domain(), inner.range()),
+        ticks: (count: number | undefined) => inner.ticks(count),
+      });
+    };
+
+    const boundedData = [{ name: 'A', uv: 50, pv: 150 }];
+
+    const renderHorizontal = createSelectorTestCase(({ children }) => (
+      <BarChart width={300} height={300} data={boundedData}>
+        <XAxis dataKey="name" />
+        <YAxis scale={createBoundedScale()} domain={[0, 100]} allowDataOverflow />
+        <Bar id="bar-uv" dataKey="uv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-pv" dataKey="pv" stackId="a" isAnimationActive={false} />
+        {children}
+      </BarChart>
+    ));
+
+    const { spy: hUvSpy } = renderHorizontal(state => selectBarRectangles(state, 'bar-uv', false, undefined));
+    const hUv = hUvSpy.mock.lastCall?.[0];
+    assertNotNull(hUv);
+
+    const { spy: hPvSpy } = renderHorizontal(state => selectBarRectangles(state, 'bar-pv', false, undefined));
+    const hPv = hPvSpy.mock.lastCall?.[0];
+    assertNotNull(hPv);
+    expect(hPv[0].value).toEqual([50, 200]);
+    // pv spans [50, 100] above uv [0, 50], not [50, 0] overlapping uv
+    expect(hPv[0].y + hPv[0].height).toBeCloseTo(hUv[0].y, 5);
+    expect(hPv[0].y).toBeLessThan(hUv[0].y);
+
+    const renderVertical = createSelectorTestCase(({ children }) => (
+      <BarChart layout="vertical" width={300} height={300} data={boundedData}>
+        <XAxis type="number" scale={createBoundedScale()} domain={[0, 100]} allowDataOverflow />
+        <YAxis type="category" dataKey="name" />
+        <Bar id="bar-uv" dataKey="uv" stackId="a" isAnimationActive={false} />
+        <Bar id="bar-pv" dataKey="pv" stackId="a" isAnimationActive={false} />
+        {children}
+      </BarChart>
+    ));
+
+    const { spy: vUvSpy } = renderVertical(state => selectBarRectangles(state, 'bar-uv', false, undefined));
+    const vUv = vUvSpy.mock.lastCall?.[0];
+    assertNotNull(vUv);
+
+    const { spy: vPvSpy } = renderVertical(state => selectBarRectangles(state, 'bar-pv', false, undefined));
+    const vPv = vPvSpy.mock.lastCall?.[0];
+    assertNotNull(vPv);
+    expect(vPv[0].value).toEqual([50, 200]);
+    // pv spans [50, 100] to the right of uv [0, 50], not [50, 0] overlapping uv
+    expect(vPv[0].x).toBeCloseTo(vUv[0].x + vUv[0].width, 5);
+    expect(vPv[0].width).toBeGreaterThan(0);
   });
 });
