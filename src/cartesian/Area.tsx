@@ -61,6 +61,7 @@ import { AreaSettings } from '../state/types/AreaSettings';
 import { SetCartesianGraphicalItem } from '../state/SetGraphicalItem';
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
 import { getMaxDotSize } from '../util/getMaxDotSize';
+import { useIsDotOffScreen } from './useIsDotOffScreen';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
 import { Shape } from '../util/ActiveShapeUtils';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
@@ -625,6 +626,7 @@ function AreaDotsWrapper({
 }) {
   const { needClip, dot, dataKey, dotFill, unthemedColors, ...propsWithoutDotFill } = props;
   const areaProps: DotsDotProps = svgPropertiesNoEvents(propsWithoutDotFill);
+  const isOffScreen = useIsDotOffScreen(points, props);
 
   return (
     <Dots
@@ -637,6 +639,7 @@ function AreaDotsWrapper({
       unthemedColors={unthemedColors}
       needClip={needClip}
       clipPathId={clipPathId}
+      isOffScreen={isOffScreen}
     />
   );
 }
@@ -948,7 +951,13 @@ class AreaWithState extends PureComponent<InternalProps> {
     const layerClass = clsx('recharts-area', className);
     const clipPathId = id;
     const dotSize = needClip
-      ? getMaxDotSize({ dot, activeDot: this.props.activeDot, seriesStrokeWidth: this.props.strokeWidth, points })
+      ? getMaxDotSize({
+          dot,
+          activeDot: this.props.activeDot,
+          seriesR: this.props.r,
+          seriesStrokeWidth: this.props.strokeWidth,
+          points,
+        })
       : undefined;
     const { fillObject, fill } = this.props;
 

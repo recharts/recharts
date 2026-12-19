@@ -92,6 +92,10 @@ interface DotsProps extends ZIndexable {
    * `clipPath-dots-${clipPathId}` when the `dot` option sets `clipDot: false`.
    */
   clipPathId?: string;
+  /**
+   * Finds the dots that zoom moved out of sight (cartesian only). They are not rendered.
+   */
+  isOffScreen?: (point: DotPoint) => boolean;
 }
 
 export function Dots({
@@ -104,6 +108,7 @@ export function Dots({
   unthemedColors,
   needClip,
   clipPathId,
+  isOffScreen,
   zIndex = DefaultZIndexes.scatter,
 }: DotsProps) {
   if (!shouldRenderDots(points, dot)) {
@@ -113,6 +118,9 @@ export function Dots({
   const customDotProps = svgPropertiesAndEventsFromUnknown(dot);
 
   const dots = points.map((entry, i) => {
+    if (isOffScreen?.(entry)) {
+      return null;
+    }
     const entrySvgProps = getEntrySvgProps(entry.payload);
     const dotProps: DotItemDotProps = {
       r: 3,

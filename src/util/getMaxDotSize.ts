@@ -33,13 +33,14 @@ function diameter(r: number, strokeWidth: number): number | undefined {
  * The largest diameter, including the stroke, of the dots and the active dot of a Line or an Area.
  *
  * It resolves `r` and `strokeWidth` the way they are drawn. For a dot, the props of a data entry win
- * over the `dot` option, which wins over the props of the series: a dot inherits the `strokeWidth` of
- * its series. The active dot has its own defaults, which the `activeDot` option overrides.
+ * over the `dot` option, which wins over the props of the series: a dot inherits `r` and `strokeWidth`
+ * of its series. The active dot has its own defaults, which the `activeDot` option overrides.
  *
  * A size that is not a finite, non-negative number is ignored, as the dots themselves ignore it.
  *
  * @param options.dot the `dot` option of the series
  * @param options.activeDot the `activeDot` option of the series
+ * @param options.seriesR the `r` of the series
  * @param options.seriesStrokeWidth the `strokeWidth` of the series
  * @param options.points the points of the series, whose data entries may set `r` or `strokeWidth` of their dot
  * @returns the diameter of the largest dot, in pixels
@@ -47,16 +48,18 @@ function diameter(r: number, strokeWidth: number): number | undefined {
 export function getMaxDotSize({
   dot,
   activeDot,
+  seriesR,
   seriesStrokeWidth,
   points,
 }: {
   dot: DotType;
   activeDot: ActiveDotType;
+  seriesR?: unknown;
   seriesStrokeWidth: unknown;
   points: ReadonlyArray<{ readonly payload?: unknown }>;
 }): number {
   const dotProps = svgPropertiesNoEventsFromUnknown(dot);
-  const r = readSize(dotProps?.r) ?? DEFAULT_DOT_R;
+  const r = readSize(dotProps?.r) ?? readSize(seriesR) ?? DEFAULT_DOT_R;
   const strokeWidth = readSize(dotProps?.strokeWidth) ?? readSize(seriesStrokeWidth) ?? DEFAULT_DOT_STROKE_WIDTH;
 
   let maxSize = diameter(r, strokeWidth) ?? diameter(DEFAULT_DOT_R, DEFAULT_DOT_STROKE_WIDTH) ?? 0;
