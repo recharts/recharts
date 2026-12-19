@@ -15,6 +15,16 @@ describe('<Cross />', () => {
     expect(container).toMatchSnapshot();
   });
 
+  it('keeps the default class when a custom className is provided', () => {
+    const { container } = render(
+      <Surface width={400} height={400}>
+        <Cross className="custom-cross" />
+      </Surface>,
+    );
+
+    expect(container.querySelector('path.recharts-cross.custom-cross')).not.toBeNull();
+  });
+
   it("Don't render any path when props is invalid", () => {
     const { container } = render(
       <Surface width={400} height={400}>
