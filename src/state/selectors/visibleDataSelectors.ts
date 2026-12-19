@@ -4,7 +4,13 @@ import { AxisId, defaultAxisId } from '../cartesianAxisSlice';
 import type { ChartData } from '../chartDataSlice';
 import type { ValueAxisFit } from '../zoomSlice';
 import { selectChartLayout } from '../../context/chartLayoutContext';
-import { AllAxisSettings, selectAxisScale, selectBaseAxis, selectCategoricalViewport } from './axisSelectors';
+import {
+  AllAxisSettings,
+  selectAxisRangeWithReverse,
+  selectAxisScale,
+  selectBaseAxis,
+  selectCategoricalViewport,
+} from './axisSelectors';
 import { ChartDataInRange, selectChartDataArray } from './dataSelectors';
 import { getValueByDataKey } from '../../util/ChartUtils';
 import { isNumber } from '../../util/DataUtils';
@@ -46,14 +52,49 @@ const selectCategoricalZoomAxisScale = (state: RechartsRootState): RechartsScale
   return axis == null ? undefined : selectAxisScale(state, axis.axisType, axis.axisId, false);
 };
 
+/** Whether the axis starts at its right or bottom end: a reversed x axis, or a number y axis that is not reversed. */
+const selectIsCategoricalZoomAxisFlipped = (state: RechartsRootState): boolean => {
+  const axis = selectCategoricalZoomAxis(state);
+  const range = axis == null ? undefined : selectAxisRangeWithReverse(state, axis.axisType, axis.axisId, false);
+  return range != null && range[0] > range[1];
+};
+
+/** Positions are fractions of the axis; this is far below a pixel and far above rounding errors. */
+const POSITION_TOLERANCE = 1e-9;
+
+/**
+ * The positions come from the zoomed scale, so each zoom step can change their last bits. Only a
+ * difference larger than rounding means that the data moved. Two gaps (`NaN`) are equal.
+ */
+function isSamePlacement(a: DataPlacement | undefined, b: DataPlacement | undefined): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (a?.kind === 'bands' && b?.kind === 'bands') {
+    return a.count === b.count;
+  }
+  if (a?.kind !== 'points' || b?.kind !== 'points' || a.positions.length !== b.positions.length) {
+    return false;
+  }
+  return a.positions.every((position, index) => {
+    const other = b.positions[index] ?? NaN;
+    return Number.isNaN(position) ? Number.isNaN(other) : Math.abs(position - other) <= POSITION_TOLERANCE;
+  });
+}
+
 /**
  * Where the chart data is along the categorical axis, for translating between data indexes and the
  * viewport. Points on a number axis are where their values are; data on a category axis is evenly
- * spaced, in bands when the axis has them.
+ * spaced, in bands when the axis has them. Returns the same object until the data points move.
  */
 export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | undefined = createSelector(
-  [selectChartDataArray, selectCategoricalZoomAxisSettings, selectCategoricalZoomAxisScale],
-  (data, axis, scale): DataPlacement | undefined => {
+  [
+    selectChartDataArray,
+    selectCategoricalZoomAxisSettings,
+    selectCategoricalZoomAxisScale,
+    selectIsCategoricalZoomAxisFlipped,
+  ],
+  (data, axis, scale, isFlipped): DataPlacement | undefined => {
     if (axis == null || scale == null) {
       return undefined;
     }
@@ -64,7 +105,12 @@ export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | 
       const positions = Array.from(data, entry => {
         const value = getValueByDataKey(entry, axis.dataKey);
         const pixel = value == null || span === 0 ? undefined : scale.map(value);
-        return isNumber(pixel) ? (pixel - rangeStart) / span : NaN;
+        if (!isNumber(pixel)) {
+          return NaN;
+        }
+        // The range of a scale always runs up in pixels, but the viewport follows the axis.
+        const position = (pixel - rangeStart) / span;
+        return isFlipped ? 1 - position : position;
       });
       return { kind: 'points', positions };
     }
@@ -73,6 +119,7 @@ export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | 
     }
     return { kind: 'points', positions: data.map((_, index) => (data.length > 1 ? index / (data.length - 1) : 0.5)) };
   },
+  { memoizeOptions: { resultEqualityCheck: isSamePlacement } },
 );
 
 const selectFullDataIndexes: (state: RechartsRootState) => DataIndexRange = createSelector(
