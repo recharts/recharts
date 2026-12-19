@@ -204,4 +204,23 @@ describe('time scale', () => {
       new Date('2019-07-10T00:00:00.000Z'),
     ]);
   });
+
+  it('should render one tick for each distinct time when the data repeats a time', () => {
+    const tickFormatter = (value: number) => new Date(value).toISOString().slice(0, 10);
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const { container } = render(
+      <LineChart width={600} height={300} data={[timeData[0], ...timeData.slice(0, 3)]}>
+        <XAxis dataKey="x" scale="time" type="number" domain={['auto', 'auto']} tickFormatter={tickFormatter} />
+        <Line dataKey="y" isAnimationActive={false} />
+      </LineChart>,
+    );
+
+    expectXAxisTicks(container, [
+      { textContent: '2019-07-04', x: '5', y: '273' },
+      { textContent: '2019-07-05', x: '300', y: '273' },
+      { textContent: '2019-07-06', x: '595', y: '273' },
+    ]);
+    expect(consoleSpy).not.toHaveBeenCalled();
+  });
 });
