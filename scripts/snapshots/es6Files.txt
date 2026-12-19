@@ -158,6 +158,7 @@
   "es6/state/cartesianAxisSlice.js",
   "es6/state/castDraft.js",
   "es6/state/chartDataSlice.js",
+  "es6/state/createSyncListenerMiddleware.js",
   "es6/state/errorBarSlice.js",
   "es6/state/eventSettingsSlice.js",
   "es6/state/externalEventsMiddleware.js",

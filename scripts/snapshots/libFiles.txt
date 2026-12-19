@@ -158,6 +158,7 @@
   "lib/state/cartesianAxisSlice.js",
   "lib/state/castDraft.js",
   "lib/state/chartDataSlice.js",
+  "lib/state/createSyncListenerMiddleware.js",
   "lib/state/errorBarSlice.js",
   "lib/state/eventSettingsSlice.js",
   "lib/state/externalEventsMiddleware.js",
