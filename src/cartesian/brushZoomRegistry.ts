@@ -27,9 +27,9 @@ export type BrushZoomWindow = {
   startX: number;
   /** Pixel position of the left edge of the `endX` traveller. */
   endX: number;
-  /** The data index nearest to the `startX` traveller. */
+  /** The visible data index at the `startX` traveller. */
   startIndex: number;
-  /** The data index nearest to the `endX` traveller. */
+  /** The visible data index at the `endX` traveller. */
   endIndex: number;
   /** Whether a drag of the slide or of a traveller is in progress. */
   isDragging: boolean;
@@ -58,9 +58,9 @@ export type BrushZoomEditorProps = {
   endIndex?: number;
   /** An arrow key moves a traveller to the next data index that is a multiple of `gap`, or to the last one. */
   gap: number;
-  /** Called with the data indexes the travellers show whenever they change, whatever moved the viewport. */
+  /** Called with the first and the last visible data index whenever they change, whatever moved the viewport. */
   onChange?: OnBrushUpdate;
-  /** Called with the data indexes the travellers show when a drag of the slide or of a traveller ends. */
+  /** Called with the first and the last visible data index when a drag of the slide or of a traveller ends. */
   onDragEnd?: OnBrushUpdate;
   children: (brushWindow: BrushZoomWindow) => ReactNode;
 };

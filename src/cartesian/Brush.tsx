@@ -141,7 +141,8 @@ export interface BrushProps<DataPointType, DataValueType> extends DataConsumer<D
    * If the option is not set, the start index will be 0.
    *
    * In a chart with `ZoomAndPan`, the zoom viewport starts from this data point, and moves to it
-   * when the prop changes to an index the Brush does not already show.
+   * when the prop changes to an index the Brush does not already show. If the option is not set, the
+   * Brush keeps its first index when data is added or removed.
    */
   startIndex?: number;
   /**
@@ -149,7 +150,8 @@ export interface BrushProps<DataPointType, DataValueType> extends DataConsumer<D
    * If the option is not set, the end index will be calculated by the length of data.
    *
    * In a chart with `ZoomAndPan`, the zoom viewport ends at this data point, and moves to it
-   * when the prop changes to an index the Brush does not already show.
+   * when the prop changes to an index the Brush does not already show. If the option is not set, the
+   * Brush ends at the last data point again when data is added or removed.
    */
   endIndex?: number;
   /**
@@ -178,16 +180,16 @@ export interface BrushProps<DataPointType, DataValueType> extends DataConsumer<D
   /**
    * The handler of changing the active scope of brush.
    *
-   * In a chart with `ZoomAndPan`, it receives the data indexes the travellers show, the lower one
-   * as `startIndex`, whenever they change: also when a gesture, `useZoom`
-   * or a chart with the same `syncId` moves the viewport.
+   * In a chart with `ZoomAndPan`, it receives the first and the last data index visible in the zoom
+   * viewport whenever they change: also when a gesture, `useZoom` or a chart with the same `syncId`
+   * moves the viewport. A viewport between two data points reports the one nearest to its middle.
    */
   onChange?: OnBrushUpdate;
   /**
    * The handler called when the user finishes dragging a traveller or the
    * brush slide, receiving the final startIndex and endIndex.
    *
-   * In a chart with `ZoomAndPan`, these are the data indexes the travellers show.
+   * In a chart with `ZoomAndPan`, these are the first and the last data index visible in the zoom viewport.
    */
   onDragEnd?: OnBrushUpdate;
   /**
@@ -1357,8 +1359,8 @@ export const defaultBrushProps = {
  * In a chart with `ZoomAndPan`, the Brush edits the zoom viewport of the x axis instead of slicing the
  * data: its window follows the viewport however it changes, and dragging the window or its travellers
  * pans and zooms smoothly between data points, up to `maxZoom` of `ZoomAndPan`. The data stays whole:
- * `startIndex` and `endIndex` set the viewport, and `onChange` and `onDragEnd` report the data indexes
- * the travellers show. Read the exact viewport with `useZoom`.
+ * `startIndex` and `endIndex` set the viewport, and `onChange` and `onDragEnd` report the first and
+ * the last visible data index. Read the exact viewport with `useZoom`.
  *
  * @see {@link https://recharts.github.io/en-US/examples/BrushBarChart/ BarChart with Brush}
  * @see {@link https://recharts.github.io/en-US/examples/SynchronizedLineChart/ Synchronized Brush}
