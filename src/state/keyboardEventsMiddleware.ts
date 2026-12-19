@@ -1,12 +1,4 @@
-import {
-  AnyAction,
-  createAction,
-  isAnyOf,
-  createListenerMiddleware,
-  ListenerEffectAPI,
-  ListenerMiddlewareInstance,
-  ThunkDispatch,
-} from '@reduxjs/toolkit';
+import { createAction, isAnyOf } from '@reduxjs/toolkit';
 import {
   addTooltipEntrySettings,
   replaceTooltipEntrySettings,
@@ -14,7 +6,8 @@ import {
   TooltipInteractionState,
 } from './tooltipSlice';
 import { Coordinate } from '../util/types';
-import { AppDispatch, RechartsRootState } from './store';
+import { RechartsRootState } from './store';
+import { createSyncListenerMiddleware, SyncListenerApi, SyncListenerMiddleware } from './createSyncListenerMiddleware';
 import {
   selectTooltipAxisDomain,
   selectTooltipAxisTicks,
@@ -40,11 +33,7 @@ export const keyDownAction = createAction<KeyboardEvent['key']>('keyDown');
 export const focusAction = createAction('focus');
 export const blurAction = createAction('blur');
 
-export const keyboardEventsMiddleware: ListenerMiddlewareInstance<
-  RechartsRootState,
-  ThunkDispatch<RechartsRootState, unknown, AnyAction>,
-  unknown
-> = createListenerMiddleware<RechartsRootState>();
+export const keyboardEventsMiddleware: SyncListenerMiddleware = createSyncListenerMiddleware();
 
 let rafId: number | null = null;
 let timeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -52,10 +41,7 @@ let latestKeyboardActionPayload: KeyboardEvent['key'] | null = null;
 
 keyboardEventsMiddleware.startListening({
   actionCreator: keyDownAction,
-  effect: (
-    action: ReturnType<typeof keyDownAction>,
-    listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>,
-  ) => {
+  effect: (action: ReturnType<typeof keyDownAction>, listenerApi: SyncListenerApi) => {
     latestKeyboardActionPayload = action.payload;
 
     if (rafId !== null) {
@@ -202,7 +188,7 @@ keyboardEventsMiddleware.startListening({
 
 keyboardEventsMiddleware.startListening({
   actionCreator: focusAction,
-  effect: (_action, listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>) => {
+  effect: (_action, listenerApi: SyncListenerApi) => {
     const state: RechartsRootState = listenerApi.getState();
     const accessibilityLayerIsActive = state.rootProps.accessibilityLayer !== false;
     if (!accessibilityLayerIsActive) {
@@ -231,7 +217,7 @@ keyboardEventsMiddleware.startListening({
 
 keyboardEventsMiddleware.startListening({
   actionCreator: blurAction,
-  effect: (_action, listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>) => {
+  effect: (_action, listenerApi: SyncListenerApi) => {
     const state: RechartsRootState = listenerApi.getState();
     const accessibilityLayerIsActive = state.rootProps.accessibilityLayer !== false;
     if (!accessibilityLayerIsActive) {
@@ -260,7 +246,7 @@ keyboardEventsMiddleware.startListening({
  */
 keyboardEventsMiddleware.startListening({
   matcher: isAnyOf(setAxisViewport, setZoom, addTooltipEntrySettings, replaceTooltipEntrySettings),
-  effect: (_action, listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>) => {
+  effect: (_action, listenerApi: SyncListenerApi) => {
     const state: RechartsRootState = listenerApi.getState();
     const accessibilityLayerIsActive = state.rootProps.accessibilityLayer !== false;
     const { keyboardInteraction } = state.tooltip;
