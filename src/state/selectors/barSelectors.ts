@@ -17,7 +17,7 @@ import { CartesianViewBoxRequired, ChartOffsetInternal, DataKey, LayoutType, Tic
 import { BarRectangleItem, computeBarRectangles } from '../../cartesian/Bar';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import { ChartData } from '../chartDataSlice';
-import { selectChartDataWithIndexesIfNotInPanoramaPosition3 } from './dataSelectors';
+import { selectChartDataState } from './dataSelectors';
 import { selectAxisViewBox, selectChartOffsetInternal } from './selectChartOffsetInternal';
 import { selectBarCategoryGap, selectBarGap, selectRootBarSize, selectRootMaxBarSize } from './rootPropsSelectors';
 import { AllStackGroups, StackDataPoint, StackSeriesIdentifier } from '../../util/stacks/stackTypes';
@@ -332,7 +332,7 @@ export const selectBarRectangles: (
     selectYAxisTicks,
     selectBarPosition,
     selectChartLayout,
-    selectChartDataWithIndexesIfNotInPanoramaPosition3,
+    selectChartDataState,
     selectAxisBandSize,
     selectStackedDataOfItem,
     selectStackedMinPointSizeShift,
@@ -348,7 +348,7 @@ export const selectBarRectangles: (
     yAxisTicks,
     pos: BarPositionPosition | undefined,
     layout: LayoutType,
-    { chartData, dataStartIndex, dataEndIndex },
+    { chartData },
     bandSize,
     stackedData,
     stackedMinPointSizeShift: ReadonlyArray<number> | undefined,
@@ -374,7 +374,7 @@ export const selectBarRectangles: (
     if (data != null && data.length > 0) {
       displayedData = data;
     } else {
-      displayedData = chartData?.slice(dataStartIndex, dataEndIndex + 1);
+      displayedData = chartData;
     }
 
     if (displayedData == null) {
@@ -396,7 +396,6 @@ export const selectBarRectangles: (
       displayedData,
       offset,
       cells,
-      dataStartIndex,
     });
   },
 );

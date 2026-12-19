@@ -234,6 +234,7 @@
   "types/state/selectors/selectors.d.ts",
   "types/state/selectors/tooltipSelectors.d.ts",
   "types/state/selectors/touchSelectors.d.ts",
+  "types/state/selectors/visibleDataSelectors.d.ts",
   "types/state/selectors/zoomProjectionSelectors.d.ts",
   "types/state/selectors/zoomSelectors.d.ts",
   "types/state/store.d.ts",

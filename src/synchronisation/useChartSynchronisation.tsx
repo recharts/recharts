@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { useAppDispatch, useAppSelector, useAppStateReader } from '../state/hooks';
 import { selectEventEmitter, selectSyncId, selectSyncMethod } from '../state/selectors/rootPropsSelectors';
-import { BRUSH_SYNC_EVENT, eventCenter, TOOLTIP_SYNC_EVENT, ZOOM_SYNC_EVENT } from '../util/Events';
+import { eventCenter, TOOLTIP_SYNC_EVENT, ZOOM_SYNC_EVENT } from '../util/Events';
 import { createEventEmitter } from '../state/optionsSlice';
 import { setSyncInteraction, TooltipIndex, TooltipSyncState } from '../state/tooltipSlice';
 import { selectTooltipDataKey } from '../state/selectors/selectors';
@@ -11,12 +11,10 @@ import { TooltipTrigger } from '../chart/types';
 import { selectActiveTooltipGraphicalItemId, selectTooltipAxisTicks } from '../state/selectors/tooltipSelectors';
 import { selectSynchronisedTooltipState } from './syncSelectors';
 import { useChartLayout, useViewBox } from '../context/chartLayoutContext';
-import { BrushStartEndIndex } from '../context/brushUpdateContext';
-import { setDataStartEndIndexes } from '../state/chartDataSlice';
 import { ActiveLabel, MouseHandlerDataParam } from './types';
 import { noop } from '../util/DataUtils';
-import { setZoom } from '../state/zoomSlice';
-import type { ZoomState } from '../state/zoomSlice';
+import { setValueAxisFit, setZoom } from '../state/zoomSlice';
+import type { ValueAxisFit, ZoomState } from '../state/zoomSlice';
 import { changedZoomViewport, viewportsEqual } from '../util/zoom/viewport';
 import { selectIsZoomSupported, selectZoom } from '../state/selectors/zoomSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
@@ -227,37 +225,6 @@ function useTooltipSyncEventsListener() {
 }
 
 /**
- * Listens for brush sync events from other charts and updates this chart's
- * data start/end indexes to match, keeping brush positions synchronised.
- */
-function useBrushSyncEventsListener() {
-  const mySyncId = useAppSelector(selectSyncId);
-  const myEventEmitter = useAppSelector(selectEventEmitter);
-  const dispatch = useAppDispatch();
-  useEffect(() => {
-    if (mySyncId == null) {
-      // This chart is not synchronised with any other chart so we don't need to listen for any events.
-      return noop;
-    }
-
-    const listener = (incomingSyncId: number | string, action: BrushStartEndIndex, emitter: symbol) => {
-      if (myEventEmitter === emitter) {
-        // We don't want to dispatch actions that we sent ourselves.
-        return;
-      }
-      if (mySyncId === incomingSyncId) {
-        dispatch(setDataStartEndIndexes(action));
-      }
-    };
-    eventCenter.on(BRUSH_SYNC_EVENT, listener);
-
-    return () => {
-      eventCenter.off(BRUSH_SYNC_EVENT, listener);
-    };
-  }, [dispatch, myEventEmitter, mySyncId]);
-}
-
-/**
  * Will send events to other charts.
  * If syncId is undefined, no events will be sent.
  *
@@ -383,25 +350,6 @@ export function useTooltipChartSynchronisation(
 }
 
 /**
- * Emits brush sync events to other charts when the brush start/end indexes change.
- * If syncId is undefined, no events will be sent.
- */
-export function useBrushChartSynchronisation() {
-  const syncId = useAppSelector(selectSyncId);
-  const eventEmitterSymbol = useAppSelector(selectEventEmitter);
-  const brushStartIndex = useAppSelector(state => state.chartData.dataStartIndex);
-  const brushEndIndex = useAppSelector(state => state.chartData.dataEndIndex);
-
-  useEffect(() => {
-    if (syncId == null || brushStartIndex == null || brushEndIndex == null || eventEmitterSymbol == null) {
-      return;
-    }
-    const syncAction: BrushStartEndIndex = { startIndex: brushStartIndex, endIndex: brushEndIndex };
-    eventCenter.emit(BRUSH_SYNC_EVENT, syncId, syncAction, eventEmitterSymbol);
-  }, [brushEndIndex, brushStartIndex, eventEmitterSymbol, syncId]);
-}
-
-/**
  * Keeps the semantic zoom viewport in step for charts that share a `syncId`.
  *
  * A receiver shows the viewport as sent: the sending chart's controls already clamped it. Incoming
@@ -437,7 +385,12 @@ function useZoomChartSynchronisation(): void {
       return noop;
     }
 
-    const listener = (incomingSyncId: number | string, incomingZoom: ZoomState, emitter: symbol) => {
+    const listener = (
+      incomingSyncId: number | string,
+      incomingZoom: ZoomState,
+      emitter: symbol,
+      valueAxisFit: ValueAxisFit | null,
+    ) => {
       if (eventEmitterSymbol === emitter || incomingSyncId !== syncId) {
         return;
       }
@@ -445,6 +398,10 @@ function useZoomChartSynchronisation(): void {
       const state = readState();
       if (state == null) {
         return;
+      }
+      // A chart synchronised with a Brush fits its value axis to the visible data, as the Brush's own chart does.
+      if (valueAxisFit != null && state.zoom.valueAxisFit == null) {
+        dispatch(setValueAxisFit(valueAxisFit));
       }
       // The sending chart's controls already clamped the viewport: follow both dimensions as sent.
       const next = changedZoomViewport(selectZoom(state), incomingZoom);
@@ -495,7 +452,7 @@ function useZoomChartSynchronisation(): void {
       return;
     }
 
-    eventCenter.emit(ZOOM_SYNC_EVENT, syncId, zoom, eventEmitterSymbol);
+    eventCenter.emit(ZOOM_SYNC_EVENT, syncId, zoom, eventEmitterSymbol, readState()?.zoom.valueAxisFit ?? null);
   }, [eventEmitterSymbol, incomingSequence, readState, syncId, zoom]);
 }
 
@@ -514,6 +471,5 @@ export function useSynchronisedEventsFromOtherCharts() {
   }, [dispatch]);
 
   useTooltipSyncEventsListener();
-  useBrushSyncEventsListener();
   useZoomChartSynchronisation();
 }
