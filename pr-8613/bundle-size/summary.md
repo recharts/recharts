@@ -1,11 +1,11 @@
 <!-- recharts-bundle-size-report -->
 ### Bundle size
 
-From `b374f7e` (main) (before) to `e0430a2` (PR #8613) (after): 23 bigger. Sizes are minified and gzipped. [Open the full report](https://recharts.github.io/recharts/pr-8613/bundle-size/).
+From `1a6fe1e` (main) (before) to `62bb5de` (PR #8613) (after): 23 bigger. Sizes are minified and gzipped. [Open the full report](https://recharts.github.io/recharts/pr-8613/bundle-size/).
 
 | Bundle | main (before) | PR #8613 (after) | Change |
 | --- | ---: | ---: | ---: |
-| LineChart-SynchronizedLineChart | 131.29 KB | 133.14 KB | **+1.84 KB** (+1.41%) |
+| LineChart-SynchronizedLineChart | 132.72 KB | 134.20 KB | **+1.48 KB** (+1.11%) |
 | SunburstChart-SunburstChartExample | 93.24 KB | 93.74 KB | **+517 B** (+0.54%) |
 | TreeMap-SimpleTreemap | 86.47 KB | 86.97 KB | **+514 B** (+0.58%) |
 | ScatterChart-ScatterChartNavExample | 92.75 KB | 93.25 KB | **+507 B** (+0.53%) |
@@ -41,7 +41,7 @@ From `b374f7e` (main) (before) to `e0430a2` (PR #8613) (after): 23 bigger. Sizes
 | ComposedChart-LineBarAreaComposedChart | 127.53 KB | 127.88 KB | **+355 B** (+0.27%) |
 | FunnelChart-FunnelChartExample | 97.03 KB | 97.51 KB | **+494 B** (+0.50%) |
 | LineChart-SimpleLineChart | 113.57 KB | 113.95 KB | **+392 B** (+0.34%) |
-| LineChart-SynchronizedLineChart | 131.29 KB | 133.14 KB | **+1.84 KB** (+1.41%) |
+| LineChart-SynchronizedLineChart | 132.72 KB | 134.20 KB | **+1.48 KB** (+1.11%) |
 | LineChart-TinyLineChart | 93.20 KB | 93.68 KB | **+495 B** (+0.52%) |
 | PieChart-NightingaleChart | 102.22 KB | 102.69 KB | **+474 B** (+0.45%) |
 | PieChart-PieChartWithPaddingAngle | 91.57 KB | 91.98 KB | **+423 B** (+0.45%) |
