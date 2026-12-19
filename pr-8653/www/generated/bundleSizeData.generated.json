@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1000187,
-    "totalSizeLabel": "976.75 KB",
+    "totalSize": 1000267,
+    "totalSizeLabel": "976.82 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-19T20:43:33.469Z",
+    "generatedAt": "2026-12-19T21:01:08.059Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1951853,
+        "bytes": 1953880,
         "humanReadableSize": "1.86 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1003146,
-        "humanReadableSize": "979.63 KB",
+        "bytes": 1003226,
+        "humanReadableSize": "979.71 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 318523,
-        "humanReadableSize": "311.06 KB",
+        "bytes": 318549,
+        "humanReadableSize": "311.08 KB",
         "reductionFromBaselinePercent": 68.25
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104783,
-        "humanReadableSize": "102.33 KB",
+        "bytes": 104795,
+        "humanReadableSize": "102.34 KB",
         "reductionFromBaselinePercent": 89.55
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1000187,
+      "value": 1000267,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 652540,
+          "value": 652620,
           "children": [
             {
               "name": "state",
@@ -754,7 +754,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 102023,
+              "value": 102103,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -819,7 +819,7 @@
                 {
                   "name": "useIsDotOffScreen.ts",
                   "fullPath": "src/cartesian/useIsDotOffScreen.ts",
-                  "value": 803
+                  "value": 883
                 },
                 {
                   "name": "lineLengths.ts",
@@ -2559,45 +2559,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1000187,
-    "totalSizeLabel": "976.75 KB",
+    "totalSize": 1000267,
+    "totalSizeLabel": "976.82 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-19T20:43:35.666Z",
+    "generatedAt": "2026-12-19T21:01:09.903Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1951853,
+        "bytes": 1953880,
         "humanReadableSize": "1.86 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1003146,
-        "humanReadableSize": "979.63 KB",
+        "bytes": 1003226,
+        "humanReadableSize": "979.71 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 318523,
-        "humanReadableSize": "311.06 KB",
+        "bytes": 318549,
+        "humanReadableSize": "311.08 KB",
         "reductionFromBaselinePercent": 68.25
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104783,
-        "humanReadableSize": "102.33 KB",
+        "bytes": 104795,
+        "humanReadableSize": "102.34 KB",
         "reductionFromBaselinePercent": 89.55
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1000187,
+      "value": 1000267,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 652540,
+          "value": 652620,
           "children": [
             {
               "name": "state",
@@ -3312,7 +3312,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 102023,
+              "value": 102103,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -3377,7 +3377,7 @@
                 {
                   "name": "useIsDotOffScreen.ts",
                   "fullPath": "src/cartesian/useIsDotOffScreen.ts",
-                  "value": 803
+                  "value": 883
                 },
                 {
                   "name": "lineLengths.ts",
