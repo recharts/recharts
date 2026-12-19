@@ -660,6 +660,8 @@ export const useActiveTooltipDataPoints = <T = unknown>(): ReadonlyArray<T> | un
  * The type of the domain is defined by the `type` prop of the XAxis.
  *
  * The values of the domain are calculated based on the data and the `dataKey` of the axis.
+ * On a numeric axis, Recharts may extend the scale beyond this domain to fit evenly spaced ticks.
+ * Use {@link useXAxisTicks} for the rendered ticks and {@link useXAxisScale} to map values to pixels.
  *
  * If the chart has a Brush, the domain will be filtered to the brushed indexes if the hook is used outside a Brush context,
  * and the full domain will be returned if the hook is used inside a Brush context.
@@ -682,6 +684,8 @@ export const useXAxisDomain = (xAxisId: AxisId = defaultAxisId): NumberDomain | 
  * The type of the domain is defined by the `type` prop of the YAxis.
  *
  * The values of the domain are calculated based on the data and the `dataKey` of the axis.
+ * On a numeric axis, Recharts may extend the scale beyond this domain to fit evenly spaced ticks.
+ * Use {@link useYAxisTicks} for the rendered ticks and {@link useYAxisScale} to map values to pixels.
  *
  * Does not interact with Brushes, as Y-axes do not support brushing.
  *
