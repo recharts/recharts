@@ -872,6 +872,25 @@ describe('<Sankey />', () => {
     expect(nodes.length).toBe(2);
   });
 
+  it('centers a balanced fan of links on both sides of a node', () => {
+    const data = {
+      nodes: ['A', 'B', 'C', 'D', 'Hub', 'E', 'F'].map(name => ({ name })),
+      links: [
+        { source: 0, target: 4, value: 1 },
+        { source: 1, target: 4, value: 1 },
+        { source: 2, target: 4, value: 1 },
+        { source: 3, target: 4, value: 1 },
+        { source: 4, target: 5, value: 2 },
+        { source: 4, target: 6, value: 2 },
+      ],
+    };
+
+    const { container } = render(<Sankey width={500} height={310} data={data} nodePadding={20} />);
+    const nodes = container.querySelectorAll('.recharts-sankey-node');
+
+    expect(Array.from(nodes, node => readSvgNumber(node, 'y'))).toEqual([5, 85, 165, 245, 35, 25, 165]);
+  });
+
   it('should keep intermediate nodes out of links that skip over their depth', () => {
     const overlappingData = {
       nodes: [
