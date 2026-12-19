@@ -1,55 +1,55 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 998684,
-    "totalSizeLabel": "975.28 KB",
+    "totalSize": 998519,
+    "totalSizeLabel": "975.12 KB",
     "moduleCount": 371,
-    "generatedAt": "2026-12-17T21:14:53.137Z",
+    "generatedAt": "2026-12-19T15:51:38.569Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1936423,
+        "bytes": 1940489,
         "humanReadableSize": "1.85 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1001641,
-        "humanReadableSize": "978.17 KB",
+        "bytes": 1001476,
+        "humanReadableSize": "978.00 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 318097,
-        "humanReadableSize": "310.64 KB",
+        "bytes": 318029,
+        "humanReadableSize": "310.58 KB",
         "reductionFromBaselinePercent": 68.24
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104823,
-        "humanReadableSize": "102.37 KB",
-        "reductionFromBaselinePercent": 89.53
+        "bytes": 104770,
+        "humanReadableSize": "102.31 KB",
+        "reductionFromBaselinePercent": 89.54
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 998684,
+      "value": 998519,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 651037,
+          "value": 650872,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 206392,
+              "value": 206227,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 129658,
+                  "value": 129493,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -161,7 +161,7 @@
                     {
                       "name": "zoomSelectors.ts",
                       "fullPath": "src/state/selectors/zoomSelectors.ts",
-                      "value": 1621
+                      "value": 1456
                     },
                     {
                       "name": "dataSelectors.ts",
@@ -2554,55 +2554,55 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 998684,
-    "totalSizeLabel": "975.28 KB",
+    "totalSize": 998519,
+    "totalSizeLabel": "975.12 KB",
     "moduleCount": 371,
-    "generatedAt": "2026-12-17T21:14:51.533Z",
+    "generatedAt": "2026-12-19T15:51:40.415Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1936423,
+        "bytes": 1940489,
         "humanReadableSize": "1.85 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1001641,
-        "humanReadableSize": "978.17 KB",
+        "bytes": 1001476,
+        "humanReadableSize": "978.00 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 318097,
-        "humanReadableSize": "310.64 KB",
+        "bytes": 318029,
+        "humanReadableSize": "310.58 KB",
         "reductionFromBaselinePercent": 68.24
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104823,
-        "humanReadableSize": "102.37 KB",
-        "reductionFromBaselinePercent": 89.53
+        "bytes": 104770,
+        "humanReadableSize": "102.31 KB",
+        "reductionFromBaselinePercent": 89.54
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 998684,
+      "value": 998519,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 651037,
+          "value": 650872,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 206392,
+              "value": 206227,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 129658,
+                  "value": 129493,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -2714,7 +2714,7 @@
                     {
                       "name": "zoomSelectors.ts",
                       "fullPath": "src/state/selectors/zoomSelectors.ts",
-                      "value": 1621
+                      "value": 1456
                     },
                     {
                       "name": "dataSelectors.ts",
