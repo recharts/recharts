@@ -1,28 +1,28 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 998152,
-    "totalSizeLabel": "974.76 KB",
+    "totalSize": 998404,
+    "totalSizeLabel": "975.00 KB",
     "moduleCount": 371,
-    "generatedAt": "2026-12-17T21:10:12.644Z",
+    "generatedAt": "2026-12-19T15:15:20.540Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1935928,
+        "bytes": 1941619,
         "humanReadableSize": "1.85 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1001109,
-        "humanReadableSize": "977.65 KB",
+        "bytes": 1001361,
+        "humanReadableSize": "977.89 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 318109,
-        "humanReadableSize": "310.65 KB",
-        "reductionFromBaselinePercent": 68.22
+        "bytes": 318099,
+        "humanReadableSize": "310.64 KB",
+        "reductionFromBaselinePercent": 68.23
       },
       {
         "stage": "minified+gzip",
@@ -34,22 +34,22 @@
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 998152,
+      "value": 998404,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 650505,
+          "value": 650757,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 205784,
+              "value": 205619,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 127808,
+                  "value": 127643,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -166,7 +166,7 @@
                     {
                       "name": "zoomSelectors.ts",
                       "fullPath": "src/state/selectors/zoomSelectors.ts",
-                      "value": 1621
+                      "value": 1456
                     },
                     {
                       "name": "touchSelectors.ts",
@@ -462,7 +462,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 127770,
+              "value": 128187,
               "children": [
                 {
                   "name": "scale",
@@ -661,6 +661,11 @@
                   "value": 799
                 },
                 {
+                  "name": "round.ts",
+                  "fullPath": "src/util/round.ts",
+                  "value": 743
+                },
+                {
                   "name": "useEffectiveDataKey.ts",
                   "fullPath": "src/util/useEffectiveDataKey.ts",
                   "value": 651
@@ -706,11 +711,6 @@
                   "name": "useReportScale.ts",
                   "fullPath": "src/util/useReportScale.ts",
                   "value": 389
-                },
-                {
-                  "name": "round.ts",
-                  "fullPath": "src/util/round.ts",
-                  "value": 326
                 },
                 {
                   "name": "stacks",
@@ -2554,28 +2554,28 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 998152,
-    "totalSizeLabel": "974.76 KB",
+    "totalSize": 998404,
+    "totalSizeLabel": "975.00 KB",
     "moduleCount": 371,
-    "generatedAt": "2026-12-17T21:10:14.549Z",
+    "generatedAt": "2026-12-19T15:15:22.195Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1935928,
+        "bytes": 1941619,
         "humanReadableSize": "1.85 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1001109,
-        "humanReadableSize": "977.65 KB",
+        "bytes": 1001361,
+        "humanReadableSize": "977.89 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 318109,
-        "humanReadableSize": "310.65 KB",
-        "reductionFromBaselinePercent": 68.22
+        "bytes": 318099,
+        "humanReadableSize": "310.64 KB",
+        "reductionFromBaselinePercent": 68.23
       },
       {
         "stage": "minified+gzip",
@@ -2587,22 +2587,22 @@
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 998152,
+      "value": 998404,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 650505,
+          "value": 650757,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 205784,
+              "value": 205619,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 127808,
+                  "value": 127643,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -2719,7 +2719,7 @@
                     {
                       "name": "zoomSelectors.ts",
                       "fullPath": "src/state/selectors/zoomSelectors.ts",
-                      "value": 1621
+                      "value": 1456
                     },
                     {
                       "name": "touchSelectors.ts",
@@ -3015,7 +3015,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 127770,
+              "value": 128187,
               "children": [
                 {
                   "name": "scale",
@@ -3214,6 +3214,11 @@
                   "value": 799
                 },
                 {
+                  "name": "round.ts",
+                  "fullPath": "src/util/round.ts",
+                  "value": 743
+                },
+                {
                   "name": "useEffectiveDataKey.ts",
                   "fullPath": "src/util/useEffectiveDataKey.ts",
                   "value": 651
@@ -3259,11 +3264,6 @@
                   "name": "useReportScale.ts",
                   "fullPath": "src/util/useReportScale.ts",
                   "value": 389
-                },
-                {
-                  "name": "round.ts",
-                  "fullPath": "src/util/round.ts",
-                  "value": 326
                 },
                 {
                   "name": "stacks",
