@@ -833,6 +833,14 @@ function ScatterPoint({
   );
 }
 
+/**
+ * How far a symbol reaches from its center, at most. A data entry or a `Cell` can set the `sizeType`,
+ * which decides what its `size` means, see {@link Symbols}.
+ */
+function getSymbolReach(entry: ScatterPointItem): number {
+  return 'sizeType' in entry && entry.sizeType === 'diameter' ? entry.size : Math.sqrt(entry.size);
+}
+
 function ScatterSymbols(props: ScatterSymbolsProps) {
   const { points, allOtherScatterProps, animationElapsedTime, isAnimating, isEntrance } = props;
   const { shape, activeShape, dataKey, unthemedColors, themedActiveStyles, xAxisId, yAxisId } = allOtherScatterProps;
@@ -862,7 +870,7 @@ function ScatterSymbols(props: ScatterSymbolsProps) {
       <ScatterLine points={points} props={allOtherPropsWithoutId} />
       {points.map((entry: ScatterPointItem, i: number) =>
         isOffScreen?.(
-          { x: entry.cx, y: entry.cy, reach: Math.sqrt(entry.size), styles: [allOtherScatterProps, entry] },
+          { x: entry.cx, y: entry.cy, reach: getSymbolReach(entry), styles: [allOtherScatterProps, entry] },
           shape,
           activeShape,
         ) ? null : (

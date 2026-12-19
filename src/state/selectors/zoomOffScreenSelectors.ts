@@ -57,12 +57,16 @@ const GEOMETRY_STYLES = [
 
 const isObject = (value: unknown): value is object => value != null && typeof value === 'object';
 
+/**
+ * The stroke width in pixels. One with another unit, such as `%`, `em` or `var()`, can be of any size.
+ */
 function readStrokeWidth(source: object): number {
   const strokeWidth: unknown = 'strokeWidth' in source ? source.strokeWidth : undefined;
   if (typeof strokeWidth !== 'number' && typeof strokeWidth !== 'string') {
     return 0;
   }
-  return Math.max(parseFloat(String(strokeWidth)) || 0, 0);
+  const pixels = Number(String(strokeWidth).trim().replace(/px$/i, ''));
+  return Number.isNaN(pixels) ? Infinity : Math.max(pixels, 0);
 }
 
 /**

@@ -330,6 +330,25 @@ describe('elements outside of the zoomed plot area', () => {
       expect(count(container, '.recharts-scatter-symbol')).toBeLessThan(COUNT);
     });
 
+    it.each(['100%', '40em', 'var(--stroke)'])('are all rendered when the stroke width is %s', strokeWidth => {
+      const { container } = renderScatter(<Scatter strokeWidth={strokeWidth} isAnimationActive={false} />);
+      setViewport({ x: { start: 0.5, end: 0.6 } });
+      expect(count(container, '.recharts-scatter-symbol')).toBe(COUNT);
+    });
+
+    it('are kept when their size is a diameter that reaches the plot', () => {
+      const { container } = renderScatter(
+        <Scatter isAnimationActive={false}>
+          {data.map(entry => (
+            // the point at 47 is 120 px outside, with a radius of 200 px
+            <Cell key={entry.name} {...(entry.x === 47 ? { size: 400, sizeType: 'diameter' } : {})} />
+          ))}
+        </Scatter>,
+      );
+      setViewport({ x: { start: 0.5, end: 0.6 } });
+      expect(count(container, '.recharts-scatter-symbol')).toBe(14);
+    });
+
     describe('while animating', () => {
       const Chart = ({ children }: { children: ReactNode }) => {
         const [x, setX] = useState(55);
