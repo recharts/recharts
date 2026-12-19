@@ -46,7 +46,7 @@ const getPercent = (value: TooltipValueType | undefined, total: number): string 
 };
 
 // #endregion
-const RenderTooltipContent = (o: TooltipContentProps<number, keyof MockDataType>) => {
+const RenderTooltipContent = (o: TooltipContentProps<number>) => {
   const theme = useRechartsTheme();
   const { payload, label } = o;
   const total = payload.reduce((result, entry) => result + Number(entry.value), 0);
