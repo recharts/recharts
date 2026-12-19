@@ -29,7 +29,7 @@ import { ChartData } from '../state/chartDataSlice';
 import { setAxisViewport, setValueAxisFit } from '../state/zoomSlice';
 import { selectCategoricalDimension } from '../state/selectors/axisSelectors';
 import { selectDataPlacement, selectVisibleDataIndexes, valueAxisFit } from '../state/selectors/visibleDataSelectors';
-import { viewportOfDataIndexes } from '../util/zoom/dataIndexViewport';
+import { DataPlacement, viewportOfDataIndexes } from '../util/zoom/dataIndexViewport';
 import { viewportsEqual } from '../util/zoom/viewport';
 import { BrushSettings, setBrushSettings } from '../state/brushSlice';
 import { useUniqueId } from '../util/useUniqueId';
@@ -182,11 +182,14 @@ export interface BrushProps<DataPointType, DataValueType> extends DataConsumer<D
    */
   children?: ReactNode;
   /**
-   * The handler of changing the active scope of brush.
+   * The handler of changing the active scope of brush. It receives the first and the last selected
+   * data index whenever they change, whatever changed them: the Brush itself, `useZoom`, a chart with
+   * the same `syncId`, or new data. It is not called for the initial indexes, nor for indexes that
+   * `startIndex` and `endIndex` ask for.
    *
-   * In a chart with `ZoomAndPan`, it receives the first and the last data index visible in the zoom
-   * viewport whenever they change: also when a gesture, `useZoom` or a chart with the same `syncId`
-   * moves the viewport. A viewport between two data points reports the one nearest to its middle.
+   * In a chart with `ZoomAndPan`, these are the first and the last data index visible in the zoom
+   * viewport, and gestures change them too. A viewport between two data points reports the one nearest
+   * to its middle.
    */
   onChange?: OnBrushUpdate;
   /**
@@ -1222,7 +1225,8 @@ function BrushWithState(props: BrushWithStateProps) {
 
 /**
  * Shows the data from `startIndex` to `endIndex` by moving the zoom viewport of the categorical axis.
- * The viewport is the only zoom state; the indexes are read back from it.
+ * The viewport is the only zoom state; the indexes are read back from it. A viewport that already shows
+ * these indexes stays where it is, so it does not snap to them.
  */
 function useShowDataIndexes(): (indexes: BrushStartEndIndex) => void {
   const dispatch = useAppDispatch();
@@ -1235,7 +1239,7 @@ function useShowDataIndexes(): (indexes: BrushStartEndIndex) => void {
       }
       const placement = selectDataPlacement(state);
       const dimension = selectCategoricalDimension(state);
-      if (placement == null || dimension == null) {
+      if (placement == null || dimension == null || isSameIndexes(selectVisibleDataIndexes(state), indexes)) {
         return;
       }
       const viewport = viewportOfDataIndexes(placement, indexes);
@@ -1257,13 +1261,11 @@ const noDataIndexes: BrushStartEndIndex = { startIndex: 0, endIndex: 0 };
 function BrushInternal(props: BrushInternalProps) {
   const chartData = useChartData();
   const dataIndexes = useAppSelector(selectVisibleDataIndexes) ?? noDataIndexes;
-  const isPlacementKnown = useAppSelector(state => selectDataPlacement(state) != null);
+  const placement = useAppSelector(selectDataPlacement);
   const showDataIndexes = useShowDataIndexes();
+  const readState = useAppStateReader();
   const onChangeFromContext = useContext(BrushUpdateDispatchContext);
-  const onChangeFromProps = props.onChange;
-  const { startIndex: startIndexFromProps, endIndex: endIndexFromProps } = props;
-  const previousData = useRef<ChartData | undefined>(undefined);
-  const previousStartIndex = useRef(0);
+  const { startIndex: startIndexFromProps, endIndex: endIndexFromProps, onChange: onChangeFromProps } = props;
   const dispatch = useAppDispatch();
   const hasValueAxisFit = useAppSelector(state => state.zoom.valueAxisFit != null);
 
@@ -1274,42 +1276,70 @@ function BrushInternal(props: BrushInternalProps) {
     }
   }, [dispatch, hasValueAxisFit]);
 
+  /** The indexes last told to the app through `onChange`, or that its own props asked for. */
+  const reported = useRef<BrushStartEndIndex | null>(null);
+  /** What the indexes were last applied to. */
+  const applied = useRef<{
+    startIndex: number | undefined;
+    endIndex: number | undefined;
+    placement: DataPlacement;
+    chartData: ChartData;
+  } | null>(null);
+
+  /*
+   * One effect, so that moving the viewport always comes before reporting:
+   * - When the props change, or the data points move, the viewport moves to `startIndex` and `endIndex`.
+   *   Without them, the selection keeps its first index, and new data makes it end at the last data point.
+   *   A new array with its points in the same places moves nothing, so data written inline is fine.
+   * - `onChange` reports the selected indexes whenever they change, whatever moved the viewport: the
+   *   Brush, `useZoom` or a chart with the same `syncId`. Indexes that the props ask for are not reported.
+   */
   useLayoutEffect(() => {
-    if (!isPlacementKnown || chartData == null || chartData.length === 0) {
+    const state = readState();
+    if (state == null || placement == null || chartData == null || chartData.length === 0) {
+      reported.current = null;
+      applied.current = null;
       return;
     }
-    /*
-     * When the data changes, the selection keeps its start index and ends at the last data point, as
-     * it always has. Start and end index can be controlled from props, and they win.
-     */
-    const isDataChanged = previousData.current != null && previousData.current !== chartData;
-    previousData.current = chartData;
-    if (startIndexFromProps == null && endIndexFromProps == null && !isDataChanged) {
-      return;
+    // Read from the store: an earlier child can move the viewport before the render that shows it.
+    if (reported.current == null) {
+      reported.current = selectVisibleDataIndexes(state);
     }
-    const current = isDataChanged
-      ? { startIndex: previousStartIndex.current, endIndex: chartData.length - 1 }
-      : undefined;
-    showDataIndexes({
-      startIndex: startIndexFromProps ?? current?.startIndex ?? previousStartIndex.current,
-      endIndex: endIndexFromProps ?? current?.endIndex ?? chartData.length - 1,
-    });
-  }, [chartData, startIndexFromProps, endIndexFromProps, isPlacementKnown, showDataIndexes]);
-
-  useLayoutEffect(() => {
-    previousStartIndex.current = dataIndexes.startIndex;
-  });
-
-  const onChange = useCallback(
-    (nextState: BrushStartEndIndex) => {
-      if (nextState.startIndex !== dataIndexes.startIndex || nextState.endIndex !== dataIndexes.endIndex) {
-        onChangeFromContext?.(nextState);
-        onChangeFromProps?.(nextState);
-        showDataIndexes(nextState);
+    const previous = applied.current;
+    applied.current = { startIndex: startIndexFromProps, endIndex: endIndexFromProps, placement, chartData };
+    const isMoved = previous == null || previous.placement !== placement;
+    const isDataChanged = previous != null && previous.chartData !== chartData;
+    const isPropsChanged =
+      previous == null || previous.startIndex !== startIndexFromProps || previous.endIndex !== endIndexFromProps;
+    const isControlled = startIndexFromProps != null || endIndexFromProps != null;
+    if (isControlled ? isPropsChanged || isMoved : isMoved && isDataChanged) {
+      const lastIndex = chartData.length - 1;
+      const start = Math.min(Math.max(startIndexFromProps ?? reported.current.startIndex, 0), lastIndex);
+      const end = Math.min(Math.max(endIndexFromProps ?? lastIndex, 0), lastIndex);
+      const requested = { startIndex: Math.min(start, end), endIndex: Math.max(start, end) };
+      showDataIndexes(requested);
+      if (isControlled) {
+        reported.current = requested;
       }
-    },
-    [onChangeFromProps, onChangeFromContext, showDataIndexes, dataIndexes],
-  );
+    }
+    const selected = selectVisibleDataIndexes(readState() ?? state);
+    if (!isSameIndexes(reported.current, selected)) {
+      reported.current = selected;
+      onChangeFromContext?.(selected);
+      onChangeFromProps?.(selected);
+    }
+    // `dataIndexes` is not read: it runs the effect again when the viewport moves.
+  }, [
+    dataIndexes,
+    placement,
+    chartData,
+    startIndexFromProps,
+    endIndexFromProps,
+    showDataIndexes,
+    readState,
+    onChangeFromContext,
+    onChangeFromProps,
+  ]);
 
   const brushDimensions = useAppSelector(selectBrushDimensions);
   if (brushDimensions == null || chartData == null || !chartData.length) {
@@ -1326,7 +1356,8 @@ function BrushInternal(props: BrushInternalProps) {
     width,
     startIndex,
     endIndex,
-    onChange,
+    // Moving the viewport is enough: the effect above reports the new indexes.
+    onChange: showDataIndexes,
   };
   return (
     <BrushWithState
