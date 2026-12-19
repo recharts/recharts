@@ -861,7 +861,11 @@ function ScatterSymbols(props: ScatterSymbolsProps) {
     <>
       <ScatterLine points={points} props={allOtherPropsWithoutId} />
       {points.map((entry: ScatterPointItem, i: number) =>
-        isOffScreen?.({ x: entry.cx, y: entry.cy, reach: Math.sqrt(entry.size) }, shape, activeShape) ? null : (
+        isOffScreen?.(
+          { x: entry.cx, y: entry.cy, reach: Math.sqrt(entry.size), styles: [allOtherScatterProps, entry] },
+          shape,
+          activeShape,
+        ) ? null : (
           <ScatterPoint
             key={`symbol-${entry?.cx}-${entry?.cy}-${entry?.size}-${i}`}
             entry={entry}

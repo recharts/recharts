@@ -101,6 +101,8 @@ export type OffScreenBox = {
   readonly height?: number;
   /** How far the element reaches in every direction from the box, or from the point when it has no size. */
   readonly reach?: number;
+  /** Where the element gets its SVG props from, such as its series and its data entry. They can move it. */
+  readonly styles?: ReadonlyArray<unknown>;
 };
 
 /**

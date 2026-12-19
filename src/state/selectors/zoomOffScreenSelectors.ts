@@ -37,7 +37,55 @@ const selectVisibleYRange: (state: RechartsRootState, yAxisId: AxisId) => Visibl
 );
 
 /** The props of a shape that decide where it is drawn. A shape option that sets one wins over the box. */
-const GEOMETRY_PROPS = ['x', 'y', 'width', 'height', 'cx', 'cy', 'size', 'sizeType', 'transform'];
+const GEOMETRY_PROPS = ['x', 'y', 'width', 'height', 'cx', 'cy', 'size', 'sizeType'];
+
+/** The CSS properties that move or resize an element. The other ones, such as colors, do not matter here. */
+const GEOMETRY_STYLES = [
+  'transform',
+  'translate',
+  'scale',
+  'rotate',
+  'x',
+  'y',
+  'width',
+  'height',
+  'cx',
+  'cy',
+  'r',
+  'd',
+];
+
+const isObject = (value: unknown): value is object => value != null && typeof value === 'object';
+
+function readStrokeWidth(source: object): number {
+  const strokeWidth: unknown = 'strokeWidth' in source ? source.strokeWidth : undefined;
+  if (typeof strokeWidth !== 'number' && typeof strokeWidth !== 'string') {
+    return 0;
+  }
+  return Math.max(parseFloat(String(strokeWidth)) || 0, 0);
+}
+
+/**
+ * How much further than its box an element can draw with the SVG props of this source: a series, a data entry,
+ * or a shape option. A transform can move it anywhere.
+ */
+function getStyleReach(source: unknown): number {
+  if (!isObject(source)) {
+    return 0;
+  }
+  const props = isValidElement<object>(source) ? source.props : source;
+  if ('transform' in props && props.transform != null) {
+    return Infinity;
+  }
+  const style: unknown = 'style' in props ? props.style : undefined;
+  if (!isObject(style)) {
+    return readStrokeWidth(props);
+  }
+  if (GEOMETRY_STYLES.some(name => name in style)) {
+    return Infinity;
+  }
+  return Math.max(readStrokeWidth(props), readStrokeWidth(style));
+}
 
 /**
  * How much further than its box an element can draw with this option.
@@ -50,7 +98,7 @@ function getShapeMargin(shape: unknown, visibleSize: number): number {
   if (typeof shape === 'function') {
     return visibleSize;
   }
-  if (shape == null || typeof shape !== 'object') {
+  if (!isObject(shape)) {
     return 0;
   }
   const isElement = isValidElement<object>(shape);
@@ -65,7 +113,7 @@ function isOutside(
   visible: VisibleRange,
   start: number | null | undefined,
   size: number | undefined,
-  reach: number | undefined,
+  reach: number,
   shapes: ReadonlyArray<unknown>,
 ): boolean {
   if (visible == null || start == null) {
@@ -73,7 +121,7 @@ function isOutside(
   }
   const [min, max] = visible;
   const end = start + (size ?? 0);
-  const distance = Math.max(min - Math.max(start, end), Math.min(start, end) - max) - (reach ?? 0);
+  const distance = Math.max(min - Math.max(start, end), Math.min(start, end) - max) - reach;
   return distance > MARGIN && shapes.every(shape => distance > getShapeMargin(shape, max - min));
 }
 
@@ -81,8 +129,14 @@ const combineIsOffScreen = (visibleX: VisibleRange, visibleY: VisibleRange): IsO
   if (visibleX == null && visibleY == null) {
     return undefined;
   }
-  return ({ x, y, width, height, reach }, ...shapes) =>
-    isOutside(visibleX, x, width, reach, shapes) || isOutside(visibleY, y, height, reach, shapes);
+  return ({ x, y, width, height, reach = 0, styles = [] }, ...shapes) => {
+    if (!isOutside(visibleX, x, width, reach, shapes) && !isOutside(visibleY, y, height, reach, shapes)) {
+      return false;
+    }
+    // Most elements of a zoomed chart get here, and few of them have styles that matter.
+    const styledReach = reach + Math.max(0, ...styles.map(getStyleReach), ...shapes.map(getStyleReach));
+    return isOutside(visibleX, x, width, styledReach, shapes) || isOutside(visibleY, y, height, styledReach, shapes);
+  };
 };
 
 const selectIsOffScreenInChart: (

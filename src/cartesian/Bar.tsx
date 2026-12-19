@@ -650,8 +650,8 @@ function useIsBarOffScreen({
   const isOffScreen = useIsOffScreen(xAxisId, yAxisId);
   return (
     isOffScreen &&
-    (({ x, y, width, height }, ...shapes) =>
-      isOffScreen(layout === 'vertical' ? { y, height } : { x, width }, ...shapes))
+    (({ x, y, width, height, styles }, ...shapes) =>
+      isOffScreen(layout === 'vertical' ? { y, height, styles } : { x, width, styles }, ...shapes))
   );
 }
 
@@ -697,7 +697,10 @@ function BarBackground(props: BarBackgroundProps) {
       {data.map((entry: BarRectangleItem, i: number) => {
         const { value, background: backgroundFromDataEntry, tooltipPosition, ...rest } = entry;
 
-        if (!backgroundFromDataEntry || isBarOffScreen?.(backgroundFromDataEntry, backgroundFromProps)) {
+        if (
+          !backgroundFromDataEntry ||
+          isBarOffScreen?.({ ...backgroundFromDataEntry, styles: [backgroundThemeProps] }, backgroundFromProps)
+        ) {
           return null;
         }
 
@@ -973,7 +976,13 @@ function BarRectangles({
   return (
     <>
       {data.map((entry: BarRectangleItem, i: number) => {
-        if (isBarOffScreen?.(entry, customShape, activeBar)) {
+        if (
+          isBarOffScreen?.(
+            { x: entry.x, y: entry.y, width: entry.width, height: entry.height, styles: [props, entry] },
+            customShape,
+            activeBar,
+          )
+        ) {
           return null;
         }
         // a data entry with its own fill object paints with its own definition

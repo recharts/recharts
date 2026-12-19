@@ -180,6 +180,57 @@ describe('elements outside of the zoomed plot area', () => {
       expect(count(container, '.recharts-bar-rectangle')).toBe(COUNT);
     });
 
+    it.each([
+      {
+        name: 'the transform of the series',
+        bar: <Bar dataKey="uv" transform="translate(9 0)" isAnimationActive={false} />,
+      },
+      {
+        name: 'the style of the series',
+        bar: <Bar dataKey="uv" style={{ transform: 'translateX(9px)' }} isAnimationActive={false} />,
+      },
+      {
+        name: 'the style of the shape option',
+        bar: <Bar dataKey="uv" shape={{ style: { translate: '9px' } }} isAnimationActive={false} />,
+      },
+      {
+        name: 'the style of the activeBar option',
+        bar: <Bar dataKey="uv" activeBar={{ style: { scale: 9 } }} isAnimationActive={false} />,
+      },
+    ])('are all rendered when $name can move them', ({ bar }) => {
+      const { container } = renderBars(bar);
+      setViewport({ x: { start: 0.5, end: 0.6 } });
+      expect(count(container, '.recharts-bar-rectangle')).toBe(COUNT);
+    });
+
+    it('are still skipped when the styles only change their colors', () => {
+      const { container } = renderBars(
+        <Bar dataKey="uv" style={{ fill: 'red' }} shape={{ style: { opacity: 0.5 } }} isAnimationActive={false} />,
+      );
+      setViewport({ x: { start: 0.5, end: 0.6 } });
+      expect(count(container, '.recharts-bar-rectangle')).toBe(14);
+    });
+
+    it('are kept when their own Cell has a transform', () => {
+      const { container } = renderBars(
+        <Bar dataKey="uv" isAnimationActive={false}>
+          {data.map(entry => (
+            <Cell key={entry.name} transform={entry.x === 0 ? 'translate(2000 0)' : undefined} />
+          ))}
+        </Bar>,
+      );
+      setViewport({ x: { start: 0.5, end: 0.6 } });
+      expect(count(container, '.recharts-bar-rectangle')).toBe(15);
+    });
+
+    it('have all their backgrounds when the style of the background moves them', () => {
+      const { container } = renderBars(
+        <Bar dataKey="uv" background={{ style: { transform: 'translateX(9px)' } }} isAnimationActive={false} />,
+      );
+      setViewport({ x: { start: 0.5, end: 0.6 } });
+      expect(count(container, '.recharts-bar-background-rectangle')).toBe(COUNT);
+    });
+
     it('have all their backgrounds when the background option changes where they are drawn', () => {
       const { container } = renderBars(<Bar dataKey="uv" background={{ width: 4000 }} isAnimationActive={false} />);
       setViewport({ x: { start: 0.5, end: 0.6 } });
@@ -263,6 +314,20 @@ describe('elements outside of the zoomed plot area', () => {
       );
       setViewport({ x: { start: 0.5, end: 0.6 } });
       expect(count(container, '.recharts-scatter-symbol')).toBe(14);
+    });
+
+    it.each([
+      { name: 'the series', scatter: <Scatter strokeWidth={400} isAnimationActive={false} /> },
+      {
+        name: 'the style of the shape option',
+        scatter: <Scatter shape={{ style: { strokeWidth: '400px' } }} isAnimationActive={false} />,
+      },
+    ])('are kept when the stroke of $name is wide enough to reach the plot', ({ scatter }) => {
+      const { container } = renderScatter(scatter);
+      setViewport({ x: { start: 0.5, end: 0.6 } });
+      // half of the stroke is 200 px, which is 5 points on each side
+      expect(count(container, '.recharts-scatter-symbol')).toBeGreaterThanOrEqual(21);
+      expect(count(container, '.recharts-scatter-symbol')).toBeLessThan(COUNT);
     });
 
     describe('while animating', () => {
@@ -394,6 +459,18 @@ describe('elements outside of the zoomed plot area', () => {
       );
       // 600 px is 15 points
       expect(dotsKeptPerSide(container, '.big')).toBeGreaterThanOrEqual(15);
+    });
+
+    it('are kept when their data entry has a transform', () => {
+      const { container } = renderLine(
+        <Line dataKey="uv" isAnimationActive={false} />,
+        data.map(point => (point.x === 0 ? { ...point, transform: 'translate(2000 0)' } : point)),
+      );
+      setViewport({ x: { start: 0.5, end: 0.6 } });
+      const first = container.querySelector('.recharts-line-dot');
+      assertNotNull(first);
+      expect(first.getAttribute('transform')).toBe('translate(2000 0)');
+      expect(count(container, '.recharts-line-dot')).toBeLessThan(20);
     });
 
     it('ignore a radius in the data that is not a number', () => {

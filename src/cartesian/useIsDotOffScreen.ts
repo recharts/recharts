@@ -11,15 +11,16 @@ import { getMaxDotSize } from '../util/getMaxDotSize';
  */
 export function useIsDotOffScreen(
   points: ReadonlyArray<DotPoint>,
-  {
-    dot,
-    activeDot,
-    r,
-    strokeWidth,
-    xAxisId,
-    yAxisId,
-  }: { dot: DotType; activeDot: ActiveDotType; r?: unknown; strokeWidth?: unknown; xAxisId: AxisId; yAxisId: AxisId },
+  props: {
+    dot: DotType;
+    activeDot: ActiveDotType;
+    r?: unknown;
+    strokeWidth?: unknown;
+    xAxisId: AxisId;
+    yAxisId: AxisId;
+  },
 ): ((point: DotPoint) => boolean) | undefined {
+  const { dot, activeDot, r, strokeWidth, xAxisId, yAxisId } = props;
   const isOffScreen = useIsOffScreen(xAxisId, yAxisId);
   if (isOffScreen == null || !dot) {
     return undefined;
@@ -29,5 +30,5 @@ export function useIsDotOffScreen(
    * past the plot area by half of the largest dot. So the full size of the largest dot covers both.
    */
   const reach = getMaxDotSize({ dot, activeDot, seriesR: r, seriesStrokeWidth: strokeWidth, points });
-  return ({ x, y }) => isOffScreen({ x, y, reach }, dot);
+  return ({ x, y, payload }) => isOffScreen({ x, y, reach, styles: [props, payload] }, dot);
 }
