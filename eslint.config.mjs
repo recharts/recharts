@@ -347,10 +347,10 @@ const overridesConfig = [
     },
   },
   {
-    name: 'bundle-report-overrides',
-    files: ['bundle-report/**/*'],
+    name: 'report-overrides',
+    files: ['bundle-report/**/*', 'perf-report/**/*'],
     rules: {
-      // The bundle report app uses the automatic JSX runtime, like the website.
+      // The bundle report app and the perf report scenarios use the automatic JSX runtime, like the website.
       'react/react-in-jsx-scope': 'off',
     },
   },
