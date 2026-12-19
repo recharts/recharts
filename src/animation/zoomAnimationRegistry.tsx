@@ -93,22 +93,23 @@ export type ZoomAnimationStep<Geometry> = {
   readonly memory: ZoomAnimationMemory<Geometry>;
 };
 
-/** Where an element of a series is. A dot has no size: `x` and `y` are its center. */
+/** Where an element of a series is drawn. Leave out `x` or `y` to not skip elements along that dimension. */
 export type OffScreenBox = {
   readonly x?: number | null;
   readonly y?: number | null;
   readonly width?: number;
   readonly height?: number;
-  readonly payload?: unknown;
+  /** How far the element reaches in every direction from the box, or from the point when it has no size. */
+  readonly reach?: number;
 };
 
 /**
  * Whether an element that a series draws is too far outside of the zoomed plot area to be seen.
  *
- * @param box where the element is. Leave out `x` or `y` to not skip elements along that dimension.
- * @param shape the `shape` or `dot` option of the user. One that draws on its own can draw outside of the box.
+ * @param shapes the options of the user that can draw this element, such as `shape` and `activeBar`.
+ * They can make it draw outside of the box.
  */
-export type IsOffScreen = (box: OffScreenBox, shape: unknown) => boolean;
+export type IsOffScreen = (box: OffScreenBox, ...shapes: ReadonlyArray<unknown>) => boolean;
 
 /**
  * The functions that animated series call to animate through zoom. See `zoomAwareAnimation` for the

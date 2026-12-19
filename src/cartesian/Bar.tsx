@@ -108,6 +108,7 @@ import { getActiveStyleOverrides, useThemedActiveStyles } from '../theme/activeS
 import {
   GeometryProjector,
   ItemsProjector,
+  OffScreenBox,
   SameItems,
   useIsOffScreen,
   useZoomAwareAnimation,
@@ -635,7 +636,7 @@ const SetBarTooltipEntrySettings = React.memo(
   },
 );
 
-type IsOffScreenBar = (entry: BarRectangleItem, shape: unknown) => boolean;
+type IsOffScreenBar = (box: OffScreenBox, ...shapes: ReadonlyArray<unknown>) => boolean;
 
 /**
  * Finds the bars that zoom moved out of sight along the category axis. Along the value axis, bars
@@ -649,7 +650,8 @@ function useIsBarOffScreen({
   const isOffScreen = useIsOffScreen(xAxisId, yAxisId);
   return (
     isOffScreen &&
-    (({ x, y, width, height }, shape) => isOffScreen(layout === 'vertical' ? { y, height } : { x, width }, shape))
+    (({ x, y, width, height }, ...shapes) =>
+      isOffScreen(layout === 'vertical' ? { y, height } : { x, width }, ...shapes))
   );
 }
 
@@ -695,7 +697,7 @@ function BarBackground(props: BarBackgroundProps) {
       {data.map((entry: BarRectangleItem, i: number) => {
         const { value, background: backgroundFromDataEntry, tooltipPosition, ...rest } = entry;
 
-        if (!backgroundFromDataEntry || isBarOffScreen?.(entry, backgroundFromProps)) {
+        if (!backgroundFromDataEntry || isBarOffScreen?.(backgroundFromDataEntry, backgroundFromProps)) {
           return null;
         }
 
@@ -971,7 +973,7 @@ function BarRectangles({
   return (
     <>
       {data.map((entry: BarRectangleItem, i: number) => {
-        if (isBarOffScreen?.(entry, customShape)) {
+        if (isBarOffScreen?.(entry, customShape, activeBar)) {
           return null;
         }
         // a data entry with its own fill object paints with its own definition

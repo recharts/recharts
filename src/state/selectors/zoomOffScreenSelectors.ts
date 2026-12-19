@@ -2,7 +2,7 @@ import { isValidElement } from 'react';
 import { createSelector } from 'reselect';
 import type { RechartsRootState } from '../store';
 import type { AxisId } from '../cartesianAxisSlice';
-import type { IsOffScreen, OffScreenBox } from '../../animation/zoomAnimationRegistry';
+import type { IsOffScreen } from '../../animation/zoomAnimationRegistry';
 import type { AxisRange } from './axisSelectors';
 import { selectXAxisRange, selectYAxisRange } from './axisSelectors';
 import { isFullViewport } from '../../util/zoom/viewport';
@@ -36,46 +36,53 @@ const selectVisibleYRange: (state: RechartsRootState, yAxisId: AxisId) => Visibl
   toVisibleRange,
 );
 
-function readRadius(source: unknown): number {
-  const radius = source != null && typeof source === 'object' && 'r' in source ? Number(source.r) : 0;
-  return radius > 0 ? radius : 0;
-}
+/** The props of a shape that decide where it is drawn. A shape option that sets one wins over the box. */
+const GEOMETRY_PROPS = ['x', 'y', 'width', 'height', 'cx', 'cy', 'size', 'sizeType', 'transform'];
 
 /**
- * A custom shape can draw outside of the box it is given, for example a marker wider than its bar. Nobody
- * knows how far, so it is only skipped when it is further away than the whole visible area is large.
+ * How much further than its box an element can draw with this option.
+ *
+ * A custom shape, for example a marker wider than its bar, can draw anywhere, and nobody knows how far.
+ * It is skipped only when it is further away than the whole visible area is large. An option that moves or
+ * resizes the element makes the box meaningless, so then the element is never skipped.
  */
-const isCustomShape = (shape: unknown): boolean => typeof shape === 'function' || isValidElement(shape);
+function getShapeMargin(shape: unknown, visibleSize: number): number {
+  if (typeof shape === 'function') {
+    return visibleSize;
+  }
+  if (shape == null || typeof shape !== 'object') {
+    return 0;
+  }
+  const isElement = isValidElement<object>(shape);
+  const props = isElement ? shape.props : shape;
+  if (GEOMETRY_PROPS.some(prop => prop in props)) {
+    return Infinity;
+  }
+  return isElement ? visibleSize : 0;
+}
 
 function isOutside(
   visible: VisibleRange,
   start: number | null | undefined,
   size: number | undefined,
-  { payload }: OffScreenBox,
-  shape: unknown,
+  reach: number | undefined,
+  shapes: ReadonlyArray<unknown>,
 ): boolean {
   if (visible == null || start == null) {
     return false;
   }
   const [min, max] = visible;
-  let margin = MARGIN;
-  if (isCustomShape(shape)) {
-    margin = Math.max(margin, max - min);
-  }
-  if (size == null) {
-    // A dot: its radius comes from the `dot` option or from its data entry.
-    margin += Math.max(readRadius(shape), readRadius(payload));
-  }
   const end = start + (size ?? 0);
-  return Math.max(start, end) < min - margin || Math.min(start, end) > max + margin;
+  const distance = Math.max(min - Math.max(start, end), Math.min(start, end) - max) - (reach ?? 0);
+  return distance > MARGIN && shapes.every(shape => distance > getShapeMargin(shape, max - min));
 }
 
 const combineIsOffScreen = (visibleX: VisibleRange, visibleY: VisibleRange): IsOffScreen | undefined => {
   if (visibleX == null && visibleY == null) {
     return undefined;
   }
-  return (box, shape) =>
-    isOutside(visibleX, box.x, box.width, box, shape) || isOutside(visibleY, box.y, box.height, box, shape);
+  return ({ x, y, width, height, reach }, ...shapes) =>
+    isOutside(visibleX, x, width, reach, shapes) || isOutside(visibleY, y, height, reach, shapes);
 };
 
 const selectIsOffScreenInChart: (

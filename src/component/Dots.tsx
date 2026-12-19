@@ -8,7 +8,6 @@ import { clsx } from '../util/clsx';
 import { svgPropertiesAndEventsFromUnknown } from '../util/svgPropertiesAndEvents';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
 import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
-import type { IsOffScreen } from '../animation/zoomAnimationRegistry';
 import { getEntryStyleOverrides, getEntrySvgProps, UnthemedColors } from '../theme/dataEntryStyles';
 
 export interface DotPoint {
@@ -96,7 +95,7 @@ interface DotsProps extends ZIndexable {
   /**
    * Finds the dots that zoom moved out of sight (cartesian only). They are not rendered.
    */
-  isOffScreen?: IsOffScreen;
+  isOffScreen?: (point: DotPoint) => boolean;
 }
 
 export function Dots({
@@ -119,7 +118,7 @@ export function Dots({
   const customDotProps = svgPropertiesAndEventsFromUnknown(dot);
 
   const dots = points.map((entry, i) => {
-    if (isOffScreen?.(entry, dot)) {
+    if (isOffScreen?.(entry)) {
       return null;
     }
     const entrySvgProps = getEntrySvgProps(entry.payload);

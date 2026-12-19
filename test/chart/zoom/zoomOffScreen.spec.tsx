@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -8,7 +8,9 @@ import {
   Bar,
   BarChart,
   BarShapeProps,
+  Cell,
   Brush,
+  Dot,
   Line,
   LineChart,
   Scatter,
@@ -19,6 +21,7 @@ import {
   ZoomAndPan,
 } from '../../../src';
 import type { UseZoomResult, ZoomViewport } from '../../../src';
+import { createSelectorTestCase } from '../../helper/createSelectorTestCase';
 import { assertNotNull } from '../../helper/assertNotNull';
 
 const COUNT = 100;
@@ -168,6 +171,30 @@ describe('elements outside of the zoomed plot area', () => {
       expect(count(container, '.recharts-bar-rectangle')).toBe(14);
     });
 
+    it.each([
+      { name: 'shape', bar: <Bar dataKey="uv" shape={{ width: 4000 }} isAnimationActive={false} /> },
+      { name: 'activeBar', bar: <Bar dataKey="uv" activeBar={{ width: 4000 }} isAnimationActive={false} /> },
+    ])('are all rendered when $name changes where a bar is drawn', ({ bar }) => {
+      const { container } = renderBars(bar);
+      setViewport({ x: { start: 0.5, end: 0.6 } });
+      expect(count(container, '.recharts-bar-rectangle')).toBe(COUNT);
+    });
+
+    it('have all their backgrounds when the background option changes where they are drawn', () => {
+      const { container } = renderBars(<Bar dataKey="uv" background={{ width: 4000 }} isAnimationActive={false} />);
+      setViewport({ x: { start: 0.5, end: 0.6 } });
+      expect(count(container, '.recharts-bar-background-rectangle')).toBe(COUNT);
+      expect(count(container, '.recharts-bar-rectangle')).toBe(14);
+    });
+
+    it('are kept one more view away with a custom active bar', () => {
+      const { container } = renderBars(
+        <Bar dataKey="uv" activeBar={() => <g className="custom" />} isAnimationActive={false} />,
+      );
+      setViewport({ x: { start: 0.5, end: 0.6 } });
+      expect(count(container, '.recharts-bar-rectangle')).toBe(30);
+    });
+
     it('are all rendered in the panorama of a Brush', () => {
       const { container } = renderBars(
         <Bar dataKey="uv" isAnimationActive={false} />,
@@ -202,6 +229,79 @@ describe('elements outside of the zoomed plot area', () => {
       // y grows with x, so the points in the visible part of x are far outside of this part of y
       setViewport({ y: { start: 0.1, end: 0.2 } });
       expect(count(container, '.recharts-scatter-symbol')).toBe(0);
+    });
+
+    function renderScatter(scatter: ReactNode) {
+      return render(
+        <ScatterChart {...size} data={data}>
+          <XAxis type="number" dataKey="x" domain={[0, 100]} hide />
+          <YAxis type="number" dataKey="y" domain={[0, 100]} hide />
+          {scatter}
+          <ZoomAndPan />
+          <Probe />
+        </ScatterChart>,
+      );
+    }
+
+    it.each([
+      { name: 'shape', scatter: <Scatter shape={{ size: 40000 }} isAnimationActive={false} /> },
+      { name: 'activeShape', scatter: <Scatter activeShape={{ size: 40000 }} isAnimationActive={false} /> },
+    ])('are all rendered when $name changes the size of the symbols', ({ scatter }) => {
+      const { container } = renderScatter(scatter);
+      setViewport({ x: { start: 0.5, end: 0.6 } });
+      expect(count(container, '.recharts-scatter-symbol')).toBe(COUNT);
+    });
+
+    it('are kept when a Cell makes the symbol large enough to reach the plot', () => {
+      const { container } = renderScatter(
+        <Scatter isAnimationActive={false}>
+          {data.map(entry => (
+            // the point at 45 is 200 px outside
+            <Cell key={entry.name} {...{ size: entry.x === 45 ? 40000 : 64 }} />
+          ))}
+        </Scatter>,
+      );
+      setViewport({ x: { start: 0.5, end: 0.6 } });
+      expect(count(container, '.recharts-scatter-symbol')).toBe(14);
+    });
+
+    describe('while animating', () => {
+      const Chart = ({ children }: { children: ReactNode }) => {
+        const [x, setX] = useState(55);
+        return (
+          <>
+            <button type="button" onClick={() => setX(90)}>
+              Move
+            </button>
+            <ScatterChart {...size} data={[{ x, y: 50 }]}>
+              <XAxis type="number" dataKey="x" domain={[0, 100]} hide />
+              <YAxis type="number" dataKey="y" domain={[0, 100]} hide />
+              <Scatter isAnimationActive animationEasing="linear" />
+              <ZoomAndPan />
+              <Probe />
+              {children}
+            </ScatterChart>
+          </>
+        );
+      };
+      const renderTestCase = createSelectorTestCase(Chart);
+
+      it('are kept until the symbol itself has left the plot', async () => {
+        const { container, animationManager } = renderTestCase();
+        await animationManager.completeAnimation();
+        setViewport({ x: { start: 0.5, end: 0.6 } });
+        expect(count(container, '.recharts-scatter-symbol')).toBe(1);
+
+        const button = container.querySelector('button');
+        assertNotNull(button);
+        act(() => button.click());
+        await animationManager.setAnimationProgress(0.1);
+        // at 58.5 on its way from 55 to 90, with 50 to 60 visible
+        expect(count(container, '.recharts-scatter-symbol')).toBe(1);
+
+        await animationManager.completeAnimation();
+        expect(count(container, '.recharts-scatter-symbol')).toBe(0);
+      });
     });
 
     it('still make the line that joins all the points', () => {
@@ -250,21 +350,59 @@ describe('elements outside of the zoomed plot area', () => {
       expect(count(container, '.recharts-area-dot')).toBe(13);
     });
 
-    it.each([
-      { name: 'the dot option', r: 100, entryR: undefined },
-      { name: 'the data entry', r: undefined, entryR: 100 },
-    ])('are kept when they are large enough to reach the plot, with the radius from $name', ({ r, entryR }) => {
-      const { container } = render(
-        <LineChart {...size} data={entryR == null ? data : data.map(entry => ({ ...entry, r: entryR }))}>
+    function renderLine(line: ReactNode, lineData: ReadonlyArray<object> = data) {
+      return render(
+        <LineChart {...size} data={lineData}>
           <XAxis type="number" dataKey="x" domain={[0, 100]} hide />
-          <Line dataKey="uv" dot={r == null ? true : { r }} isAnimationActive={false} />
+          {line}
           <ZoomAndPan />
           <Probe />
         </LineChart>,
       );
+    }
+
+    /** How many dots are kept on each side of the 11 visible ones. The points are 40 px apart. */
+    function dotsKeptPerSide(container: Element, selector = '.recharts-line-dot'): number {
       setViewport({ x: { start: 0.5, end: 0.6 } });
-      // up to 150 px away: 3 on each side
-      expect(count(container, '.recharts-line-dot')).toBe(17);
+      return (count(container, selector) - 11) / 2;
+    }
+
+    it.each([
+      { name: 'the dot option', line: <Line dataKey="uv" dot={{ r: 100 }} isAnimationActive={false} />, entry: {} },
+      { name: 'the series', line: <Line dataKey="uv" r={100} isAnimationActive={false} />, entry: {} },
+      { name: 'the data entry', line: <Line dataKey="uv" isAnimationActive={false} />, entry: { r: 100 } },
+    ])('are kept when they are large enough to reach the plot, with the radius from $name', ({ line, entry }) => {
+      const { container } = renderLine(
+        line,
+        data.map(point => ({ ...point, ...entry })),
+      );
+      // a dot of 100 px reaches the plot from 100 px away, and from 200 px when the clip path is wider too
+      expect(dotsKeptPerSide(container)).toBeGreaterThanOrEqual(5);
+      expect(dotsKeptPerSide(container)).toBeLessThanOrEqual(7);
+    });
+
+    it('are kept when they reach the wider clip path of clipDot={false}', () => {
+      const { container } = renderLine(
+        <Line dataKey="uv" dot={{ r: 100, clipDot: false }} isAnimationActive={false} />,
+      );
+      expect(dotsKeptPerSide(container)).toBeGreaterThanOrEqual(5);
+    });
+
+    it('are kept when the dot is an element with a large radius', () => {
+      const { container } = renderLine(
+        <Line dataKey="uv" dot={<Dot r={600} className="big" />} isAnimationActive={false} />,
+      );
+      // 600 px is 15 points
+      expect(dotsKeptPerSide(container, '.big')).toBeGreaterThanOrEqual(15);
+    });
+
+    it('ignore a radius in the data that is not a number', () => {
+      const { container } = renderLine(
+        <Line dataKey="uv" dot={() => <g className="custom" />} isAnimationActive={false} />,
+        data.map(point => ({ ...point, r: Symbol('r') })),
+      );
+      // a custom dot is kept up to one view of 400 px away
+      expect(dotsKeptPerSide(container, '.custom')).toBe(10);
     });
   });
 });

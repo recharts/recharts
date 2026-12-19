@@ -18,7 +18,6 @@ import { LineDrawShape, LineDrawShapeProps } from './LineDrawShape';
 import {
   GeometryProjector,
   useZoomAnimation,
-  useIsOffScreen,
   useZoomAwareAnimation,
   useZoomAwareInterpolator,
   useZoomProjection,
@@ -78,6 +77,7 @@ import { SetCartesianGraphicalItem } from '../state/SetGraphicalItem';
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
 import { getMaxDotSize } from '../util/getMaxDotSize';
+import { useIsDotOffScreen } from './useIsDotOffScreen';
 import { Shape } from '../util/ActiveShapeUtils';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
 import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
@@ -627,7 +627,7 @@ function LineDotsWrapper({
 }) {
   const { dot, dataKey, dotFill, needClip } = props;
   const { unthemedColors } = props;
-  const isOffScreen = useIsOffScreen(props.xAxisId, props.yAxisId);
+  const isOffScreen = useIsDotOffScreen(points, props);
 
   /*
    * Exclude ID from the props passed to the Dots component
@@ -916,7 +916,13 @@ class LineWithState extends Component<InternalProps> {
     const layerClass = clsx('recharts-line', className);
     const clipPathId = id;
     const dotSize = needClip
-      ? getMaxDotSize({ dot, activeDot: this.props.activeDot, seriesStrokeWidth: this.props.strokeWidth, points })
+      ? getMaxDotSize({
+          dot,
+          activeDot: this.props.activeDot,
+          seriesR: this.props.r,
+          seriesStrokeWidth: this.props.strokeWidth,
+          points,
+        })
       : undefined;
 
     return (

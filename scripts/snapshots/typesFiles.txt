@@ -42,6 +42,7 @@
   "types/cartesian/getTicks.d.ts",
   "types/cartesian/lineLengths.d.ts",
   "types/cartesian/useAnimatedLineLength.d.ts",
+  "types/cartesian/useIsDotOffScreen.d.ts",
   "types/cartesian/zoomedLineLength.d.ts",
   "types/chart",
   "types/chart/AreaChart.d.ts",

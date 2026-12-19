@@ -42,6 +42,7 @@
   "lib/cartesian/getTicks.js",
   "lib/cartesian/lineLengths.js",
   "lib/cartesian/useAnimatedLineLength.js",
+  "lib/cartesian/useIsDotOffScreen.js",
   "lib/cartesian/zoomedLineLength.js",
   "lib/chart",
   "lib/chart/AreaChart.js",
