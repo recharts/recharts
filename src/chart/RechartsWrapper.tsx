@@ -24,7 +24,7 @@ import { externalEventAction } from '../state/externalEventsMiddleware';
 import { touchEventAction, touchStartAction } from '../state/touchEventsMiddleware';
 import { TooltipPortalContext } from '../context/tooltipPortalContext';
 import { LegendPortalContext } from '../context/legendPortalContext';
-import { ReportChartSize } from '../context/chartLayoutContext';
+import { ReportChartSize, selectChartLayout } from '../context/chartLayoutContext';
 import { useResponsiveContainerContext } from '../component/ResponsiveContainer';
 import { Percent } from '../util/types';
 import { useRechartsTheme } from '../theme/RechartsThemeContext';
@@ -234,6 +234,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
       };
     }, []);
     const accessibilityLayerIsEnabled = useAppSelector(state => state.rootProps.accessibilityLayer !== false);
+    const isVerticalLayout = useAppSelector(state => selectChartLayout(state) === 'vertical');
     const [tooltipPortal, setTooltipPortal] = useState<HTMLElement | null>(null);
     const [legendPortal, setLegendPortal] = useState<HTMLElement | null>(null);
 
@@ -344,16 +345,21 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
         if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) {
           return;
         }
+        // ArrowUp and ArrowDown move the tooltip only in a vertical layout, so only there are they consumed.
+        const isVerticalArrow = e.key === 'ArrowUp' || e.key === 'ArrowDown';
         if (
           accessibilityLayerIsEnabled &&
           isChartSurface(e.target) &&
-          (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Enter')
+          (e.key === 'ArrowLeft' ||
+            e.key === 'ArrowRight' ||
+            e.key === 'Enter' ||
+            (isVerticalArrow && isVerticalLayout))
         ) {
           e.preventDefault();
         }
         dispatch(keyDownAction(e.key));
       },
-      [dispatch, accessibilityLayerIsEnabled],
+      [dispatch, accessibilityLayerIsEnabled, isVerticalLayout],
     );
 
     const myOnContextMenu = useCallback(
