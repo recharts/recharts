@@ -18,13 +18,16 @@ export type MouseHandlerDataParam = {
    * like Line, Area, Bar, Pie, etc.
    *
    * Doesn't work with two-dimensional data charts like Treemap, Sankey. But one day it will which is why the TooltipIndex type is here.
+   *
+   * This is always delivered as a string (or null when nothing is active), never as a number.
+   * Inputs such as Tooltip `defaultIndex` still accept numbers; only this delivered value is a string.
    */
-  activeTooltipIndex: number | TooltipIndex | undefined;
+  activeTooltipIndex: TooltipIndex | undefined;
   isTooltipActive: boolean;
   /**
    * Exactly the same as activeTooltipIndex - this was also duplicated in recharts@2 so let's keep both properties for better backwards compatibility.
    */
-  activeIndex: number | TooltipIndex | undefined;
+  activeIndex: TooltipIndex | undefined;
   /**
    * The category or domain value of the active tooltip entry.
    */
