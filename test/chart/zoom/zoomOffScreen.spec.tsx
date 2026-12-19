@@ -336,12 +336,16 @@ describe('elements outside of the zoomed plot area', () => {
       expect(count(container, '.recharts-scatter-symbol')).toBe(COUNT);
     });
 
-    it('are kept when their size is a diameter that reaches the plot', () => {
+    // a negative diameter draws the same symbol as a positive one
+    it.each([400, -400])('are kept when their size is a diameter of %s that reaches the plot', diameter => {
       const { container } = renderScatter(
         <Scatter isAnimationActive={false}>
           {data.map(entry => (
             // the point at 47 is 120 px outside, with a radius of 200 px
-            <Cell key={entry.name} {...(entry.x === 47 ? { size: 400, sizeType: 'diameter' } : {})} />
+            <Cell
+              key={entry.name}
+              {...(entry.x === 47 || entry.x === 55 ? { size: diameter, sizeType: 'diameter' } : {})}
+            />
           ))}
         </Scatter>,
       );

@@ -838,7 +838,7 @@ function ScatterPoint({
  * which decides what its `size` means, see {@link Symbols}.
  */
 function getSymbolReach(entry: ScatterPointItem): number {
-  return 'sizeType' in entry && entry.sizeType === 'diameter' ? entry.size : Math.sqrt(entry.size);
+  return 'sizeType' in entry && entry.sizeType === 'diameter' ? Math.abs(entry.size) : Math.sqrt(entry.size);
 }
 
 function ScatterSymbols(props: ScatterSymbolsProps) {
