@@ -88,7 +88,7 @@ describe('compareScenario', () => {
 describe('getErrors', () => {
   it('names the side that failed', () => {
     expect(getErrors(report([scenario({ error: 'no zoom' }, steps([10]))]))).toEqual([
-      'bar/zoom (2000) on main: no zoom',
+      'bar/zoom (2000 points) on main: no zoom',
     ]);
   });
 });
@@ -110,9 +110,15 @@ describe('renderMarkdownSummary', () => {
     expect(summary).toContain('| bar/zoom | 2000 | per step | 20.0 ms |');
   });
 
+  it('leaves the points empty when the story has its own data', () => {
+    const summary = renderMarkdownSummary(report([{ ...scenario(steps([10]), steps([10])), points: null }]));
+
+    expect(summary).toContain('| bar/zoom |  | per step |');
+  });
+
   it('lists what could not run', () => {
     const summary = renderMarkdownSummary(report([scenario({ error: 'no zoom' }, steps([10]))]));
 
-    expect(summary).toContain('- bar/zoom (2000) on main: no zoom');
+    expect(summary).toContain('- bar/zoom (2000 points) on main: no zoom');
   });
 });

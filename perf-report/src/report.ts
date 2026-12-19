@@ -17,8 +17,10 @@ export type PerfSample = {
 export type PerfResult = { readonly samples: ReadonlyArray<PerfSample> } | { readonly error: string };
 
 export type PerfScenarioReport = {
+  /** Id of the story and what is done with it, e.g. `perf/LargeData/LargeBar hover`. */
   readonly name: string;
-  readonly points: number;
+  /** The `points` prop of the story; null when it got no props. */
+  readonly points: number | null;
   readonly head: PerfResult;
   readonly base: PerfResult | null;
 };
@@ -49,7 +51,7 @@ export type PerfVerdict = 'slower' | 'faster' | 'more' | 'fewer' | 'same' | 'unk
 
 export type PerfComparison = {
   readonly scenario: string;
-  readonly points: number;
+  readonly points: number | null;
   readonly metric: PerfMetric;
   readonly base: number | null;
   readonly head: number | null;
@@ -145,12 +147,22 @@ export function getMetricName(metric: PerfMetric): string {
   return METRIC_NAMES[metric];
 }
 
+/** A scenario with its amount of data, for messages. */
+function describeScenario({ name, points }: PerfScenarioReport): string {
+  return points == null ? name : `${name} (${points} points)`;
+}
+
 /** What a scenario failed with, for each side that it failed on. */
 export function getErrors(report: PerfReport): string[] {
-  return report.scenarios.flatMap(({ name, points, head, base }) => [
-    ...('error' in head ? [`${name} (${points}) on ${report.head.label}: ${head.error}`] : []),
-    ...(base != null && 'error' in base ? [`${name} (${points}) on ${report.base?.label}: ${base.error}`] : []),
-  ]);
+  return report.scenarios.flatMap(scenario => {
+    const { head, base } = scenario;
+    return [
+      ...('error' in head ? [`${describeScenario(scenario)} on ${report.head.label}: ${head.error}`] : []),
+      ...(base != null && 'error' in base
+        ? [`${describeScenario(scenario)} on ${report.base?.label}: ${base.error}`]
+        : []),
+    ];
+  });
 }
 
 export function renderMarkdownSummary(report: PerfReport): string {
@@ -160,7 +172,7 @@ export function renderMarkdownSummary(report: PerfReport): string {
   const header = ['Scenario', 'Points', 'Metric', ...(baseLabel == null ? [] : [baseLabel]), report.head.label];
   const columns = baseLabel == null ? header : [...header, 'Change', ''];
   const lines = rows.map(row => {
-    const cells = [row.scenario, String(row.points), getMetricName(row.metric)];
+    const cells = [row.scenario, row.points == null ? '' : String(row.points), getMetricName(row.metric)];
     if (baseLabel != null) {
       cells.push(formatValue(row.metric, row.base));
     }

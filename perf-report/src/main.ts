@@ -1,7 +1,14 @@
-import { flushSync } from 'react-dom';
-import { createRoot } from 'react-dom/client';
+import { initializeMountGallery, listStories, resolveStory } from '../../test-vr/gallery/main';
+import { interactions, type Interaction } from './interactions.ts';
 import './page.ts';
-import { Interaction, makeData, scenarios } from './scenarios.tsx';
+
+const maybeRoot = document.getElementById('root');
+if (maybeRoot == null) {
+  throw new Error('The page must contain an element with id "root".');
+}
+const root: HTMLElement = maybeRoot;
+// The stories render the same way as in the visual regression tests.
+initializeMountGallery(root);
 
 /** Resolves after the next frame has been painted. */
 function nextFrame(): Promise<void> {
@@ -21,40 +28,35 @@ async function settle(): Promise<void> {
   await nextFrame();
 }
 
-const container = document.createElement('div');
-document.body.append(container);
-
-let interaction: Interaction | undefined;
+let interaction: Interaction | null = null;
 let stepIndex = 0;
 
 window.perfPage = {
-  list: () => scenarios.map(({ name }) => name),
-  mount: async (name, points) => {
-    const scenario = scenarios.find(candidate => candidate.name === name);
-    if (scenario == null) {
-      throw new Error(`There is no scenario ${name}.`);
-    }
-    interaction = scenario.interaction;
-    flushSync(() => createRoot(container).render(scenario.render(makeData(points))));
+  listStories,
+  load: async story => {
+    await resolveStory(story);
+  },
+  mount: async (story, props) => {
+    await window.mount({ story, props });
     await settle();
-    if (container.querySelector('.recharts-surface') == null) {
-      throw new Error('The chart did not render.');
+    if (root.childElementCount === 0) {
+      throw new Error('The story rendered nothing.');
     }
   },
-  prepare: async () => {
+  prepare: async name => {
+    interaction = interactions[name];
     interaction?.prepare?.();
     await settle();
-    return interaction != null;
   },
   step: async count => {
     if (interaction == null) {
-      throw new Error('The scenario has no interaction.');
+      throw new Error('There is no interaction.');
     }
     let changes = 0;
     const observer = new MutationObserver(records => {
       changes += records.length;
     });
-    observer.observe(container, { subtree: true, childList: true, attributes: true, characterData: true });
+    observer.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
     for (let i = 0; i < count; i++) {
       changes = 0;
       stepIndex += 1;
@@ -68,5 +70,5 @@ window.perfPage = {
     }
     observer.disconnect();
   },
-  countElements: () => container.querySelectorAll('svg *').length,
+  countElements: () => root.querySelectorAll('svg *').length,
 };

@@ -226,7 +226,7 @@ jobs:
       - name: Typecheck
         run: npm run check-types-lib
 
-      - name: Typecheck perf report scenarios
+      - name: Typecheck perf report
         run: npm run check-types-perf-report
 
       - name: Lint

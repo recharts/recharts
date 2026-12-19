@@ -11,9 +11,10 @@
     "tsBuildInfoFile": "../node_modules/.cache/tsbuildinfo/perf-report.tsbuildinfo",
     "jsx": "react-jsx",
     "skipLibCheck": true,
-    "types": ["node"],
+    "types": ["node", "vite/client"],
     "paths": {
-      "recharts": ["../src/index.ts"]
+      "recharts": ["../src/index.ts"],
+      "recharts/types/*": ["../types/*"]
     }
   },
   "include": ["./**/*", "../scripts/perf-report.ts", "../types.d.ts"],
