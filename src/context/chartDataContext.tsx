@@ -10,17 +10,20 @@ export const ChartDataContextProvider = (props: { chartData: ChartData | undefin
   const dispatch = useAppDispatch();
   const isPanorama = useIsPanorama();
   useEffect(() => {
-    if (isPanorama) {
-      // Panorama mode reuses data from the main chart, so we must not overwrite it here.
-      return () => {
-        // there is nothing to clean up
-      };
+    if (!isPanorama) {
+      // Panorama mode reuses data from the main chart, so it must not overwrite it here.
+      dispatch(setChartData(chartData));
     }
-    dispatch(setChartData(chartData));
+  }, [chartData, dispatch, isPanorama]);
+
+  useEffect(() => {
+    if (isPanorama) {
+      return undefined;
+    }
     return () => {
       dispatch(setChartData(undefined));
     };
-  }, [chartData, dispatch, isPanorama]);
+  }, [dispatch, isPanorama]);
   return null;
 };
 
