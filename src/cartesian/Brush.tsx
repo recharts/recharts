@@ -1276,6 +1276,14 @@ function BrushInternal(props: BrushInternalProps) {
     }
   }, [dispatch, hasValueAxisFit]);
 
+  /*
+   * `ZoomAndPan` registers in a layout effect, so a chart that has one still renders this Brush in its
+   * first commit. Wait for the next render, which comes before the browser paints: if this Brush is
+   * still here then, the viewport is its own to move.
+   */
+  const [isModeKnown, setIsModeKnown] = useState(false);
+  useLayoutEffect(() => setIsModeKnown(true), []);
+
   /** The indexes last told to the app through `onChange`, or that its own props asked for. */
   const reported = useRef<BrushStartEndIndex | null>(null);
   /** What the indexes were last applied to. */
@@ -1295,6 +1303,9 @@ function BrushInternal(props: BrushInternalProps) {
    *   Brush, `useZoom` or a chart with the same `syncId`. Indexes that the props ask for are not reported.
    */
   useLayoutEffect(() => {
+    if (!isModeKnown) {
+      return;
+    }
     const state = readState();
     if (state == null || placement == null || chartData == null || chartData.length === 0) {
       reported.current = null;
@@ -1330,6 +1341,7 @@ function BrushInternal(props: BrushInternalProps) {
     }
     // `dataIndexes` is not read: it runs the effect again when the viewport moves.
   }, [
+    isModeKnown,
     dataIndexes,
     placement,
     chartData,

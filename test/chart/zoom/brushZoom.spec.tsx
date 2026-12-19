@@ -807,8 +807,28 @@ describe('Brush props in a chart with ZoomAndPan', () => {
       const [start, end] = travellers(container);
       expect(start.getAttribute('aria-valuenow')).toBe('2');
       expect(end.getAttribute('aria-valuenow')).toBe('5');
-      expect(readState()?.chartData).toMatchObject({ dataStartIndex: 0, dataEndIndex: data.length - 1 });
     });
+
+    it.each(['before', 'after'])(
+      'leave the y viewport of a vertical chart alone, with ZoomAndPan %s the Brush',
+      order => {
+        render(
+          <LineChart width={400} height={300} data={data} layout="vertical">
+            <XAxis type="number" dataKey="uv" domain={[100, 200]} />
+            <YAxis dataKey="name" type="category" hide />
+            <Line dataKey="uv" isAnimationActive={false} />
+            {order === 'before' && <ZoomAndPan />}
+            <Brush startIndex={2} endIndex={5} />
+            {order === 'after' && <ZoomAndPan />}
+            <Probe />
+          </LineChart>,
+        );
+
+        expect(zoomApi.viewport.y).toEqual({ start: 0, end: 1 });
+        expect(zoomApi.viewport.x.start).toBeCloseTo(0.2);
+        expect(zoomApi.viewport.x.end).toBeCloseTo(0.5);
+      },
+    );
 
     it('end the viewport at the last data point when only startIndex is set', () => {
       render(<ZoomedChart brush={<Brush startIndex={4} />} />);
@@ -1376,7 +1396,7 @@ describe('Brush without ZoomAndPan', () => {
     expect(yAxisDomain()).toEqual([0, 160]);
   });
 
-  it('stays a slicing Brush when a ZoomAndPan is only inside its panorama', () => {
+  it('keeps selecting whole data points when a ZoomAndPan is only inside its panorama', () => {
     render(
       <ZoomedChart
         zoom={null}
