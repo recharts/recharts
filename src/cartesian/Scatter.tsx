@@ -94,6 +94,7 @@ import { ColorStyles2D } from '../theme/themeFill';
 import { RechartsFill } from '../fill/RechartsFill';
 import {
   GeometryProjector,
+  useIsOffScreen,
   useZoomAwareAnimation,
   useZoomAwareInterpolator,
   useZoomProjection,
@@ -834,7 +835,7 @@ function ScatterPoint({
 
 function ScatterSymbols(props: ScatterSymbolsProps) {
   const { points, allOtherScatterProps, animationElapsedTime, isAnimating, isEntrance } = props;
-  const { shape, activeShape, dataKey, unthemedColors, themedActiveStyles } = allOtherScatterProps;
+  const { shape, activeShape, dataKey, unthemedColors, themedActiveStyles, xAxisId, yAxisId } = allOtherScatterProps;
   const { id, ...allOtherPropsWithoutId } = allOtherScatterProps;
 
   const {
@@ -847,6 +848,7 @@ function ScatterSymbols(props: ScatterSymbolsProps) {
   const onMouseEnterFromContext = useMouseEnterItemDispatch(onMouseEnterFromProps, dataKey, id);
   const onMouseLeaveFromContext = useMouseLeaveItemDispatch(onMouseLeaveFromProps);
   const onClickFromContext = useMouseClickItemDispatch(onItemClickFromProps, dataKey, id);
+  const isOffScreen = useIsOffScreen(xAxisId, yAxisId);
   if (!isNonEmptyArray(points)) {
     return null;
   }
@@ -858,28 +860,30 @@ function ScatterSymbols(props: ScatterSymbolsProps) {
   return (
     <>
       <ScatterLine points={points} props={allOtherPropsWithoutId} />
-      {points.map((entry: ScatterPointItem, i: number) => (
-        <ScatterPoint
-          key={`symbol-${entry?.cx}-${entry?.cy}-${entry?.size}-${i}`}
-          entry={entry}
-          // a data entry with its own fill object paints with its own definition
-          paintFill={readEntryFill(entry.payload).fillObject == null ? undefined : getFillUrl(getEntryFillId(id, i))}
-          index={i}
-          shape={shape}
-          activeShape={activeShape}
-          baseProps={baseProps}
-          entryStyleOverrides={getEntryStyleOverrides(entry, unthemedColors)}
-          themedActiveStyles={themedActiveStyles}
-          id={id}
-          restOfAllOtherProps={restOfAllOtherProps}
-          animationElapsedTime={animationElapsedTime}
-          isAnimating={isAnimating}
-          isEntrance={isEntrance}
-          onMouseEnterFromContext={onMouseEnterFromContext}
-          onMouseLeaveFromContext={onMouseLeaveFromContext}
-          onClickFromContext={onClickFromContext}
-        />
-      ))}
+      {points.map((entry: ScatterPointItem, i: number) =>
+        isOffScreen?.(entry, shape) ? null : (
+          <ScatterPoint
+            key={`symbol-${entry?.cx}-${entry?.cy}-${entry?.size}-${i}`}
+            entry={entry}
+            // a data entry with its own fill object paints with its own definition
+            paintFill={readEntryFill(entry.payload).fillObject == null ? undefined : getFillUrl(getEntryFillId(id, i))}
+            index={i}
+            shape={shape}
+            activeShape={activeShape}
+            baseProps={baseProps}
+            entryStyleOverrides={getEntryStyleOverrides(entry, unthemedColors)}
+            themedActiveStyles={themedActiveStyles}
+            id={id}
+            restOfAllOtherProps={restOfAllOtherProps}
+            animationElapsedTime={animationElapsedTime}
+            isAnimating={isAnimating}
+            isEntrance={isEntrance}
+            onMouseEnterFromContext={onMouseEnterFromContext}
+            onMouseLeaveFromContext={onMouseLeaveFromContext}
+            onClickFromContext={onClickFromContext}
+          />
+        ),
+      )}
     </>
   );
 }

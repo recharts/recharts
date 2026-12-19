@@ -73,6 +73,7 @@ import { ColorGraphicalItemStyle, ColorStyles2D } from '../theme/themeFill';
 import { RechartsFill } from '../fill/RechartsFill';
 import {
   GeometryProjector,
+  useIsOffScreen,
   useZoomAwareAnimation,
   useZoomAwareInterpolator,
   useZoomProjection,
@@ -625,6 +626,7 @@ function AreaDotsWrapper({
 }) {
   const { needClip, dot, dataKey, dotFill, unthemedColors, ...propsWithoutDotFill } = props;
   const areaProps: DotsDotProps = svgPropertiesNoEvents(propsWithoutDotFill);
+  const isOffScreen = useIsOffScreen(props.xAxisId, props.yAxisId);
 
   return (
     <Dots
@@ -637,6 +639,7 @@ function AreaDotsWrapper({
       unthemedColors={unthemedColors}
       needClip={needClip}
       clipPathId={clipPathId}
+      isOffScreen={isOffScreen}
     />
   );
 }

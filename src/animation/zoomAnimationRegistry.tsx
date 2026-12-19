@@ -7,6 +7,7 @@ import { useIsPanorama } from '../context/PanoramaContext';
 import type { AxisId } from '../state/cartesianAxisSlice';
 import { IDENTITY_PROJECTION, ZoomProjection } from '../util/zoom/projection';
 import { LineLengths, unzoomedLineLengths } from '../cartesian/lineLengths';
+import { noop } from '../util/DataUtils';
 import type { AnimationInterpolateFn } from './AnimatedItems';
 import type { CartesianLayout } from '../util/types';
 
@@ -92,6 +93,23 @@ export type ZoomAnimationStep<Geometry> = {
   readonly memory: ZoomAnimationMemory<Geometry>;
 };
 
+/** Where an element of a series is. A dot has no size: `x` and `y` are its center. */
+export type OffScreenBox = {
+  readonly x?: number | null;
+  readonly y?: number | null;
+  readonly width?: number;
+  readonly height?: number;
+  readonly payload?: unknown;
+};
+
+/**
+ * Whether an element that a series draws is too far outside of the zoomed plot area to be seen.
+ *
+ * @param box where the element is. Leave out `x` or `y` to not skip elements along that dimension.
+ * @param shape the `shape` or `dot` option of the user. One that draws on its own can draw outside of the box.
+ */
+export type IsOffScreen = (box: OffScreenBox, shape: unknown) => boolean;
+
 /**
  * The functions that animated series call to animate through zoom. See `zoomAwareAnimation` for the
  * real ones, and {@link noZoomAnimation} for the defaults.
@@ -130,6 +148,13 @@ export type ZoomAnimation = {
     type: unknown,
     connectNulls: boolean,
   ) => LineLengths;
+  /** Finds the elements that a series on the given axes can skip, or `undefined` when it draws all of them. */
+  readonly selectIsOffScreen: (
+    state: RechartsRootState,
+    xAxisId: AxisId,
+    yAxisId: AxisId,
+    isPanorama: boolean,
+  ) => IsOffScreen | undefined;
 };
 
 const selectNoProjection = (): ZoomProjection => IDENTITY_PROJECTION;
@@ -156,6 +181,7 @@ export const noZoomAnimation: ZoomAnimation = {
   }),
   interpolator: interpolate => interpolate,
   lineLengths: unzoomedLineLengths,
+  selectIsOffScreen: noop,
 };
 
 /** The zoom animation functions of one chart, and the way to replace them. */
@@ -249,6 +275,21 @@ export function useZoomProjection(xAxisId: AxisId, yAxisId: AxisId): ZoomProject
   const { selectProjection } = useZoomAnimation();
   const isPanorama = useIsPanorama();
   return useAppSelector(state => selectProjection(state, xAxisId, yAxisId, isPanorama)) ?? IDENTITY_PROJECTION;
+}
+
+/**
+ * Zoom stretches a series past the plot area, where its clip path hides it. A series of many elements
+ * renders much faster when it skips those: call this with the position an element renders at, also during
+ * an animation, and render nothing when it returns `true`.
+ *
+ * Skip only the rendering. The animation, labels, Tooltip and indexes all count on the whole list of items.
+ *
+ * @returns `undefined` when there is nothing to skip
+ */
+export function useIsOffScreen(xAxisId: AxisId, yAxisId: AxisId): IsOffScreen | undefined {
+  const { selectIsOffScreen } = useZoomAnimation();
+  const isPanorama = useIsPanorama();
+  return useAppSelector(state => selectIsOffScreen(state, xAxisId, yAxisId, isPanorama));
 }
 
 /**

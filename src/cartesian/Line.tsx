@@ -18,6 +18,7 @@ import { LineDrawShape, LineDrawShapeProps } from './LineDrawShape';
 import {
   GeometryProjector,
   useZoomAnimation,
+  useIsOffScreen,
   useZoomAwareAnimation,
   useZoomAwareInterpolator,
   useZoomProjection,
@@ -626,6 +627,7 @@ function LineDotsWrapper({
 }) {
   const { dot, dataKey, dotFill, needClip } = props;
   const { unthemedColors } = props;
+  const isOffScreen = useIsOffScreen(props.xAxisId, props.yAxisId);
 
   /*
    * Exclude ID from the props passed to the Dots component
@@ -646,6 +648,7 @@ function LineDotsWrapper({
       unthemedColors={unthemedColors}
       needClip={needClip}
       clipPathId={clipPathId}
+      isOffScreen={isOffScreen}
     />
   );
 }

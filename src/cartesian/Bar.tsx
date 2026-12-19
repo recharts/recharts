@@ -109,6 +109,7 @@ import {
   GeometryProjector,
   ItemsProjector,
   SameItems,
+  useIsOffScreen,
   useZoomAwareAnimation,
   useZoomAwareInterpolator,
   useZoomProjection,
@@ -634,6 +635,24 @@ const SetBarTooltipEntrySettings = React.memo(
   },
 );
 
+type IsOffScreenBar = (entry: BarRectangleItem, shape: unknown) => boolean;
+
+/**
+ * Finds the bars that zoom moved out of sight along the category axis. Along the value axis, bars
+ * reach from the base line to their value, so there are few to skip.
+ */
+function useIsBarOffScreen({
+  layout,
+  xAxisId,
+  yAxisId,
+}: Pick<InternalProps, 'layout' | 'xAxisId' | 'yAxisId'>): IsOffScreenBar | undefined {
+  const isOffScreen = useIsOffScreen(xAxisId, yAxisId);
+  return (
+    isOffScreen &&
+    (({ x, y, width, height }, shape) => isOffScreen(layout === 'vertical' ? { y, height } : { x, width }, shape))
+  );
+}
+
 type BarBackgroundProps = {
   background?: ActiveShape<BarShapeProps, SVGPathElement>;
   data: ReadonlyArray<BarRectangleItem> | undefined;
@@ -666,6 +685,7 @@ function BarBackground(props: BarBackgroundProps) {
   const onMouseEnterFromContext = useMouseEnterItemDispatch(onMouseEnterFromProps, dataKey, allOtherBarProps.id);
   const onMouseLeaveFromContext = useMouseLeaveItemDispatch(onMouseLeaveFromProps);
   const onClickFromContext = useMouseClickItemDispatch(onItemClickFromProps, dataKey, allOtherBarProps.id);
+  const isBarOffScreen = useIsBarOffScreen(allOtherBarProps);
   if (!backgroundFromProps || data == null) {
     return null;
   }
@@ -675,7 +695,7 @@ function BarBackground(props: BarBackgroundProps) {
       {data.map((entry: BarRectangleItem, i: number) => {
         const { value, background: backgroundFromDataEntry, tooltipPosition, ...rest } = entry;
 
-        if (!backgroundFromDataEntry) {
+        if (!backgroundFromDataEntry || isBarOffScreen?.(entry, backgroundFromProps)) {
           return null;
         }
 
@@ -941,6 +961,8 @@ function BarRectangles({
   const onMouseEnterFromContext = useMouseEnterItemDispatch(onMouseEnterFromProps, dataKey, id);
   const onMouseLeaveFromContext = useMouseLeaveItemDispatch(onMouseLeaveFromProps);
   const onClickFromContext = useMouseClickItemDispatch(onItemClickFromProps, dataKey, id);
+  const isBarOffScreen = useIsBarOffScreen(props);
+  const customShape = shape === defaultBarShape ? undefined : shape;
 
   if (!data) {
     return null;
@@ -949,6 +971,9 @@ function BarRectangles({
   return (
     <>
       {data.map((entry: BarRectangleItem, i: number) => {
+        if (isBarOffScreen?.(entry, customShape)) {
+          return null;
+        }
         // a data entry with its own fill object paints with its own definition
         const paintedEntry =
           readEntryFill(entry.payload).fillObject == null
