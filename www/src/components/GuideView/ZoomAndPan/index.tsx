@@ -389,9 +389,12 @@ export function ZoomAndPanGuide() {
       <p>
         The Brush is horizontal, so it always edits the <code>x</code> viewport: the category axis of a horizontal
         chart, and the value axis of a <code>layout=&quot;vertical&quot;</code> one. In this mode it does not slice the
-        data, so <code>startIndex</code>, <code>endIndex</code>, <code>gap</code>, <code>onChange</code> and{' '}
-        <code>onDragEnd</code> have no effect; read the viewport with <code>useZoom()</code> instead. Without{' '}
-        <code>ZoomAndPan</code> the Brush slices the data as before.
+        data. <code>startIndex</code> and <code>endIndex</code> set the viewport to those data points.{' '}
+        <code>onChange</code> and <code>onDragEnd</code> report the first and the last visible data index, and{' '}
+        <code>onChange</code> also fires when a gesture or <code>useZoom()</code> moves it. Passing those indexes back
+        as <code>startIndex</code> and <code>endIndex</code> does not snap the viewport to the data points.{' '}
+        <code>gap</code> sets how far an arrow key moves an edge. Read the exact viewport with <code>useZoom()</code>.
+        Without <code>ZoomAndPan</code> the Brush slices the data as before.
       </p>
       <CodeEditorWithPreview
         Component={BrushOverviewExample}

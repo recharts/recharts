@@ -346,6 +346,7 @@
   "es6/util/useReportScale.js",
   "es6/util/useUniqueId.js",
   "es6/util/zoom",
+  "es6/util/zoom/dataIndexViewport.js",
   "es6/util/zoom/projection.js",
   "es6/util/zoom/projectionMath.js",
   "es6/util/zoom/viewport.js",
