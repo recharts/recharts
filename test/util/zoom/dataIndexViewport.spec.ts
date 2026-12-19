@@ -26,6 +26,12 @@ describe('viewportOfDataIndexes', () => {
     expect(viewportOfDataIndexes(unevenPoints, { startIndex: 1, endIndex: 4 })).toEqual({ start: 0.2, end: 1 });
   });
 
+  it('reaches the end of the axis by position when the data descends', () => {
+    const descending: DataPlacement = { kind: 'points', positions: [0.9, 0.6, 0.2, 0.1] };
+    expect(viewportOfDataIndexes(descending, { startIndex: 0, endIndex: 1 })).toEqual({ start: 0.6, end: 1 });
+    expect(viewportOfDataIndexes(descending, { startIndex: 2, endIndex: 3 })).toEqual({ start: 0, end: 0.2 });
+  });
+
   it('shows a single point in the middle, half way to its nearest neighbours', () => {
     expect(viewportOfDataIndexes(evenPoints, { startIndex: 2, endIndex: 2 })).toEqual({ start: 0.375, end: 0.625 });
   });
@@ -62,6 +68,7 @@ describe('dataIndexesInViewport', () => {
     ['bands', bands, 10],
     ['even points', evenPoints, 5],
     ['uneven points', unevenPoints, 5],
+    ['descending points', { kind: 'points', positions: [0.9, 0.6, 0.2, 0.1] }, 4],
   ] as const)('reads back the indexes it was given, on %s', (_name, placement, length) => {
     for (let startIndex = 0; startIndex < length; startIndex++) {
       for (let endIndex = startIndex; endIndex < length; endIndex++) {

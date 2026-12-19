@@ -934,6 +934,23 @@ describe('Brush props in a chart with ZoomAndPan', () => {
       );
     });
 
+    it('reach the end of the axis from the first data point when the data descends', () => {
+      const onChange = vi.fn();
+      render(
+        <LineChart width={400} height={300} data={[100, 30, 20, 10, 0].map(value => ({ x: value, uv: value }))}>
+          <XAxis dataKey="x" type="number" domain={[0, 100]} />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <ZoomAndPan />
+          <Brush dataKey="x" startIndex={0} endIndex={2} onChange={onChange} />
+          <Probe />
+        </LineChart>,
+      );
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.2);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(1);
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
     it('show a single data point half way to its neighbours', () => {
       render(<ZoomedChart brush={<Brush startIndex={3} endIndex={3} />} />);
 

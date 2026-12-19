@@ -116,9 +116,14 @@ export function viewportOfDataIndexes(placement: DataPlacement, range: DataIndex
     start -= halfWidth;
     end += halfWidth;
   }
-  // The ends of the data reach the ends of the axis, also when the axis domain is wider than the data.
+  /*
+   * The ends of the data reach the ends of the axis, also when the axis domain is wider than the data.
+   * They are found by position, not by index: on a number axis the first data point can be the highest.
+   */
+  const isLowest = !placement.positions.some(position => position < start - TOLERANCE);
+  const isHighest = !placement.positions.some(position => position > end + TOLERANCE);
   return {
-    start: first === 0 ? 0 : Math.max(start, 0),
-    end: last === length - 1 ? 1 : Math.min(end, 1),
+    start: isLowest ? 0 : Math.max(start, 0),
+    end: isHighest ? 1 : Math.min(end, 1),
   };
 }
