@@ -339,8 +339,10 @@ const renderAxisLine = (props: InsideProps, ticks: ReadonlyArray<TickItem>): Rea
     y2: point1.y,
   };
 
+  const className = clsx('recharts-polar-radius-axis-line', getClassNameFromUnknown(axisLine));
+
   // @ts-expect-error wrong SVG element type
-  return <line className="recharts-polar-radius-axis-line" {...axisLineProps} />;
+  return <line {...axisLineProps} className={className} />;
 };
 
 const renderTickItem = (option: Props['tick'], tickProps: any, value: string | number): ReactNode => {
