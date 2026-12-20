@@ -604,6 +604,64 @@ describe('useCartesianPosition', () => {
     });
   });
 
+  describe('with parentViewBox and clamp=true and negative width', () => {
+    const viewBox: TrapezoidViewBox = {
+      x: 300,
+      y: 50,
+      width: -200,
+      upperWidth: -200,
+      lowerWidth: -200,
+      height: 100,
+    };
+    const parentViewBox: CartesianViewBoxRequired = { x: 0, y: 0, width: 500, height: 500 };
+
+    it.each([
+      'top',
+      'bottom',
+      'center',
+      'insideLeft',
+      'insideRight',
+      'insideTop',
+      'insideBottom',
+      'insideTopLeft',
+      'insideTopRight',
+      'insideBottomLeft',
+      'insideBottomRight',
+    ] as const)('should return a positive width for position "%s"', position => {
+      const actual = getCartesianPosition({ position, offset: 5, viewBox, parentViewBox, clamp: true });
+      expect(actual.width).toBe(200);
+    });
+  });
+
+  describe('with parentViewBox and clamp=true and negative height', () => {
+    const viewBox: TrapezoidViewBox = {
+      x: 100,
+      y: 150,
+      width: 200,
+      upperWidth: 200,
+      lowerWidth: 200,
+      height: -100,
+    };
+    const parentViewBox: CartesianViewBoxRequired = { x: 0, y: 0, width: 500, height: 500 };
+
+    it.each([
+      'left',
+      'right',
+      'center',
+      'insideLeft',
+      'insideRight',
+      'insideTop',
+      'insideBottom',
+      'insideTopLeft',
+      'insideTopRight',
+      'insideBottomLeft',
+      'insideBottomRight',
+    ] as const)('should return a positive height for position "%s"', position => {
+      const actual = getCartesianPosition({ position, offset: 5, viewBox, parentViewBox, clamp: true });
+      expect(actual.height).toBe(100);
+    });
+  });
+
   describe('with parentViewBox and clamp=false', () => {
     const viewBox: TrapezoidViewBox = {
       x: 100,

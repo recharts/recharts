@@ -137,7 +137,7 @@ export const getCartesianPosition = (options: GetCartesianPositionOptions): Calc
 
     if (clamp && parentViewBox) {
       result.height = Math.max(y - parentViewBox.y, 0);
-      result.width = upperWidth;
+      result.width = Math.abs(upperWidth);
     }
     return result;
   }
@@ -151,7 +151,7 @@ export const getCartesianPosition = (options: GetCartesianPositionOptions): Calc
     };
     if (clamp && parentViewBox) {
       result.height = Math.max(parentViewBox.y + parentViewBox.height - (y + height), 0);
-      result.width = lowerWidth;
+      result.width = Math.abs(lowerWidth);
     }
     return result;
   }
@@ -165,7 +165,7 @@ export const getCartesianPosition = (options: GetCartesianPositionOptions): Calc
     };
     if (clamp && parentViewBox) {
       result.width = Math.max(result.x - parentViewBox.x, 0);
-      result.height = height;
+      result.height = Math.abs(height);
     }
     return result;
   }
@@ -179,12 +179,13 @@ export const getCartesianPosition = (options: GetCartesianPositionOptions): Calc
     };
     if (clamp && parentViewBox) {
       result.width = Math.max(parentViewBox.x + parentViewBox.width - result.x, 0);
-      result.height = height;
+      result.height = Math.abs(height);
     }
     return result;
   }
 
-  const sizeAttrs = clamp && parentViewBox ? { width: midHeightWidth, height } : {};
+  // A bar with a negative value has a negative width or height, but the space for its label is the same size.
+  const sizeAttrs = clamp && parentViewBox ? { width: Math.abs(midHeightWidth), height: Math.abs(height) } : {};
 
   if (position === 'insideLeft') {
     return {
