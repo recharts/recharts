@@ -1,4 +1,14 @@
-import { CartesianGrid, Line, LineChart, useXAxisIds, useYAxisIds, useYAxisTicks, XAxis, YAxis } from 'recharts';
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  useChartWidth,
+  useXAxisIds,
+  useYAxisIds,
+  useYAxisTicks,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import type { AxisId } from 'recharts';
 
 const data = [
@@ -27,13 +37,14 @@ function TopTickLabel({ yAxisId, x }: { yAxisId: AxisId; x: number }) {
 function LabelsForEveryAxis() {
   const xAxisIds = useXAxisIds();
   const yAxisIds = useYAxisIds();
+  const chartWidth = useChartWidth() ?? 0;
 
   return (
     <>
       {yAxisIds?.map((id, index) => (
-        <TopTickLabel key={id} yAxisId={id} x={index === 0 ? 55 : 445} />
+        <TopTickLabel key={id} yAxisId={id} x={index === 0 ? 55 : chartWidth - 55} />
       ))}
-      <text x={250} y={18} textAnchor="middle">
+      <text x={chartWidth / 2} y={18} textAnchor="middle">
         {xAxisIds?.length} X axis, {yAxisIds?.length} Y axes
       </text>
     </>
