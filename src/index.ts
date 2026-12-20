@@ -275,6 +275,8 @@ export {
   useYAxisInverseScale,
   useYAxisInverseDataSnapScale,
   useYAxisInverseTickSnapScale,
+  useXAxisIds,
+  useYAxisIds,
   useXAxisTicks,
   useYAxisTicks,
   useCartesianScale,

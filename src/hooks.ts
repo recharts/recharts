@@ -41,6 +41,23 @@ import { selectPlotArea } from './state/selectors/selectPlotArea';
 import { CategoricalDomain, Coordinate, NumberDomain, TickItem } from './util/types';
 import { ActiveLabel } from './synchronisation/types';
 import { BandPosition } from './util/scale/RechartsScale';
+import { selectAllXAxes, selectAllYAxes } from './state/selectors/selectAllAxes';
+import { arrayContentsAreEqualCheck } from './state/selectors/arrayEqualityCheck';
+
+// Plain functions, not createSelector: a createSelector call at module level stays in bundles that don't use these hooks.
+const selectXAxisIds = (state: RechartsRootState): ReadonlyArray<AxisId> => selectAllXAxes(state).map(axis => axis.id);
+
+const selectYAxisIds = (state: RechartsRootState): ReadonlyArray<AxisId> => selectAllYAxes(state).map(axis => axis.id);
+
+const axisIdArraysAreEqual = (
+  previous: ReadonlyArray<AxisId> | undefined,
+  current: ReadonlyArray<AxisId> | undefined,
+): boolean => {
+  return (
+    previous === current ||
+    (previous !== undefined && current !== undefined && arrayContentsAreEqualCheck(previous, current))
+  );
+};
 
 export const useXAxis = (xAxisId: AxisId): BaseAxisWithScale | undefined => {
   const isPanorama = useIsPanorama();
@@ -278,6 +295,65 @@ export const useYAxisInverseDataSnapScale = (yAxisId: AxisId = defaultAxisId): I
  */
 export const useYAxisInverseTickSnapScale = (yAxisId: AxisId = defaultAxisId): InverseScaleFunction | undefined => {
   return useAppSelector(state => selectAxisInverseTickSnapScale(state, 'yAxis', yAxisId));
+};
+
+/**
+ * Returns the IDs of all explicitly declared {@link XAxis} elements in the chart.
+ *
+ * Hidden axes are included. A chart without an XAxis returns an empty array: the implicit default axis is not
+ * registered as an element. Axes declared inside a {@link Brush} panorama are also not registered and are omitted.
+ * IDs follow JavaScript object enumeration order: array-index IDs are sorted numerically, followed by the other IDs
+ * in registration order. Each ID keeps its original number or string type.
+ *
+ * @example
+ * ```tsx
+ * const AllXAxisFirstTickLabels = () => {
+ *   const xAxisIds = useXAxisIds();
+ *   return xAxisIds?.map(id => <FirstTickLabel key={id} xAxisId={id} />);
+ * };
+ *
+ * const FirstTickLabel = ({ xAxisId }: { xAxisId: string | number }) => {
+ *   const firstTick = useXAxisTicks(xAxisId)?.[0];
+ *   return firstTick ? <text x={firstTick.coordinate}>{firstTick.value}</text> : null;
+ * };
+ * ```
+ *
+ * @returns An array of explicitly declared X-axis IDs, or `undefined` outside a chart context.
+ * @since 3.12
+ * @public
+ */
+export const useXAxisIds = (): ReadonlyArray<AxisId> | undefined => {
+  return useAppSelector(selectXAxisIds, axisIdArraysAreEqual);
+};
+
+/**
+ * Returns the IDs of all explicitly declared {@link YAxis} elements in the chart.
+ *
+ * Hidden axes are included. A chart without a YAxis returns an empty array: the implicit default axis is not
+ * registered as an element. Axes declared inside a {@link Brush} panorama are also not registered and are omitted.
+ * IDs follow JavaScript object enumeration order: array-index IDs are sorted numerically, followed by the other IDs
+ * in registration order. Each ID keeps its original number or string type.
+ *
+ * @example
+ * ```tsx
+ * const AllYAxisTopTickLabels = () => {
+ *   const yAxisIds = useYAxisIds();
+ *   return yAxisIds?.map(id => <TopTickLabel key={id} yAxisId={id} />);
+ * };
+ *
+ * const TopTickLabel = ({ yAxisId }: { yAxisId: string | number }) => {
+ *   const ticks = useYAxisTicks(yAxisId);
+ *   const topTick = [...(ticks ?? [])].sort((a, b) => a.coordinate - b.coordinate)[0];
+ *   return topTick ? <text y={topTick.coordinate}>{topTick.value}</text> : null;
+ * };
+ * ```
+ *
+ * @returns An array of explicitly declared Y-axis IDs, or `undefined` outside a chart context.
+ * @since 3.12
+ * @public
+ */
+export const useYAxisIds = (): ReadonlyArray<AxisId> | undefined => {
+  return useAppSelector(selectYAxisIds, axisIdArraysAreEqual);
 };
 
 /**
