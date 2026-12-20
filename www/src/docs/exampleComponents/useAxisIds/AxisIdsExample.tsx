@@ -58,8 +58,8 @@ export default function AxisIdsExample() {
       <XAxis dataKey="month" />
       <YAxis yAxisId="revenue" domain={revenueDomain} />
       <YAxis yAxisId="orders" domain={ordersDomain} orientation="right" />
-      <Line yAxisId="revenue" dataKey="revenue" stroke="#8884d8" />
-      <Line yAxisId="orders" dataKey="orders" stroke="#82ca9d" />
+      <Line yAxisId="revenue" dataKey="revenue" />
+      <Line yAxisId="orders" dataKey="orders" />
       <LabelsForEveryAxis />
     </LineChart>
   );
