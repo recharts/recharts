@@ -4,6 +4,47 @@ import { render } from '@testing-library/react';
 import { Surface, Sector } from '../../src';
 
 describe('<Sector />', () => {
+  describe('full circles', () => {
+    test.each([
+      { startAngle: 0, endAngle: 360, outerSweep: 0, innerSweep: 1 },
+      { startAngle: 0, endAngle: -360, outerSweep: 1, innerSweep: 0 },
+    ])(
+      'keeps a fractional-radius ring centered at $endAngle degrees',
+      ({ startAngle, endAngle, outerSweep, innerSweep }) => {
+        const { container } = render(
+          <svg>
+            <Sector
+              cx={100}
+              cy={100}
+              innerRadius={50}
+              outerRadius={80.00015}
+              startAngle={startAngle}
+              endAngle={endAngle}
+            />
+          </svg>,
+        );
+        const path = container.querySelector('path')?.getAttribute('d')?.replace(/\s+/g, ' ').trim();
+
+        // Opposite endpoints keep rounding from tilting a near-zero chord. Each ring closes without a radial stroke.
+        expect(path).toBe(
+          `M 180.0002,100 A 80.0002,80.0002,0,0,${outerSweep},19.9998,100 A 80.0002,80.0002,0,0,${outerSweep},180.0002,100 Z ` +
+            `M 150,100 A 50,50,0,0,${innerSweep},50,100 A 50,50,0,0,${innerSweep},150,100 Z`,
+        );
+      },
+    );
+
+    test('draws a solid disk from a nonzero start angle when the span exceeds a turn', () => {
+      const { container } = render(
+        <svg>
+          <Sector cx={100} cy={100} outerRadius={80} startAngle={90} endAngle={810} />
+        </svg>,
+      );
+      expect(container.querySelector('path')?.getAttribute('d')?.replace(/\s+/g, ' ').trim()).toBe(
+        'M 100,20 A 80,80,0,0,0,100,180 A 80,80,0,0,0,100,20 Z',
+      );
+    });
+  });
+
   test('Render 1 sector in simple Sector', () => {
     const { container } = render(
       <Surface width={500} height={500}>
