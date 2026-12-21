@@ -1,1 +1,0 @@
-import{i as e,o as t,r as n,t as r}from"./jsx-runtime-8mTPZWSN.js";import{n as i,t as a}from"./entry-Byi545eR.js";var o=t({ThemeVariants:()=>c});e();var s=r();function c(){let e=n(),t=`legacy`;return e===i?t=`dark`:e===a?t=`light`:e!==void 0&&(t=`unexpected`),(0,s.jsx)(`div`,{"data-recharts-theme":t,children:t})}export{c as ThemeVariants,o as t};

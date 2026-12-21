@@ -1,0 +1,1 @@
+var e=({x:e,y:t},{x:n,y:r})=>({x:Math.min(e,n),y:Math.min(t,r),width:Math.abs(n-e),height:Math.abs(r-t)}),t=({x1:t,y1:n,x2:r,y2:i})=>e({x:t,y:n},{x:r,y:i}),n=({width:e,height:t},n=0)=>{let r=(n%180+180)%180*Math.PI/180,i=Math.atan(t/e),a=r>i&&r<Math.PI-i?t/Math.sin(r):e/Math.cos(r);return Math.abs(a)};export{t as n,e as r,n as t};
