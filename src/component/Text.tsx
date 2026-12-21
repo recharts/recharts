@@ -752,16 +752,25 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
     });
   }, [propsStyle, typography]);
 
+  const { fontSize } = props;
+  const measurementStyle = useMemo(() => {
+    if (styleTemp.fontSize != null || fontSize == null) {
+      return styleTemp;
+    }
+    // SVG accepts a bare number, but the HTML measurement span needs a CSS unit.
+    return { ...styleTemp, fontSize: typeof fontSize === 'number' ? `${fontSize}px` : fontSize };
+  }, [fontSize, styleTemp]);
+
   const wordsByLines: ReadonlyArray<Words> = useMemo(() => {
     return getWordsByLines({
       breakAll: props.breakAll,
       children: props.children,
       maxLines: props.maxLines,
       scaleToFit,
-      style: styleTemp,
+      style: measurementStyle,
       width: props.width,
     });
-  }, [props.breakAll, props.children, props.maxLines, scaleToFit, styleTemp, props.width]);
+  }, [props.breakAll, props.children, props.maxLines, scaleToFit, measurementStyle, props.width]);
 
   const svgTransforms: string[] = useMemo(() => {
     const transformsMemo = [];
