@@ -70,7 +70,7 @@ export function selectBottomAxesOffset(state: RechartsRootState): number {
  * @param root state
  * @return ChartOffsetInternal
  */
-export const selectChartOffsetInternal: (state: RechartsRootState) => ChartOffsetInternal = createSelector(
+export const selectChartOffsetInternal: (state: RechartsRootState) => ChartOffsetInternal = /* @__PURE__ */ createSelector(
   [
     selectChartWidth,
     selectChartHeight,
@@ -126,7 +126,7 @@ export const selectChartOffsetInternal: (state: RechartsRootState) => ChartOffse
   },
 );
 
-export const selectChartViewBox = createSelector(
+export const selectChartViewBox = /* @__PURE__ */ createSelector(
   selectChartOffsetInternal,
   (offset: ChartOffsetInternal): CartesianViewBoxRequired => ({
     x: offset.left,
@@ -136,7 +136,7 @@ export const selectChartViewBox = createSelector(
   }),
 );
 
-export const selectAxisViewBox = createSelector(
+export const selectAxisViewBox = /* @__PURE__ */ createSelector(
   selectChartWidth,
   selectChartHeight,
   (width: number, height: number): CartesianViewBoxRequired => ({

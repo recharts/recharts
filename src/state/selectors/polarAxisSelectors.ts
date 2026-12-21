@@ -64,7 +64,7 @@ const selectAngleAxisNoDefaults = (
 };
 
 export const selectAngleAxis: (state: RechartsRootState, angleAxisId: AxisId | undefined) => AngleAxisSettings =
-  createSelector(
+  /* @__PURE__ */ createSelector(
     [selectAngleAxisNoDefaults, selectPolarChartLayout],
     (angleAxisSettings, layout: PolarLayout | undefined): AngleAxisSettings => {
       if (angleAxisSettings != null) {
@@ -82,7 +82,7 @@ const selectRadiusAxisNoDefaults = (state: RechartsRootState, radiusAxisId: Axis
   return state.polarAxis.radiusAxis[radiusAxisId];
 };
 
-export const selectRadiusAxis: (state: RechartsRootState, radiusAxisId: AxisId) => RadiusAxisSettings = createSelector(
+export const selectRadiusAxis: (state: RechartsRootState, radiusAxisId: AxisId) => RadiusAxisSettings = /* @__PURE__ */ createSelector(
   [selectRadiusAxisNoDefaults, selectPolarChartLayout],
   (radiusAxisSettings, layout: PolarLayout | undefined): RadiusAxisSettings => {
     if (radiusAxisSettings != null) {
@@ -98,12 +98,12 @@ export const selectRadiusAxis: (state: RechartsRootState, radiusAxisId: AxisId) 
 
 export const selectPolarOptions = (state: RechartsRootState): PolarChartOptions | null => state.polarOptions;
 
-export const selectMaxRadius: (state: RechartsRootState) => number = createSelector(
+export const selectMaxRadius: (state: RechartsRootState) => number = /* @__PURE__ */ createSelector(
   [selectChartWidth, selectChartHeight, selectChartOffsetInternal],
   getMaxRadius,
 );
 
-const selectInnerRadius: (state: RechartsRootState) => number | undefined = createSelector(
+const selectInnerRadius: (state: RechartsRootState) => number | undefined = /* @__PURE__ */ createSelector(
   [selectPolarOptions, selectMaxRadius],
   (polarChartOptions: PolarChartOptions | null, maxRadius: number) => {
     if (polarChartOptions == null) {
@@ -113,7 +113,7 @@ const selectInnerRadius: (state: RechartsRootState) => number | undefined = crea
   },
 );
 
-export const selectOuterRadius: (state: RechartsRootState) => number | undefined = createSelector(
+export const selectOuterRadius: (state: RechartsRootState) => number | undefined = /* @__PURE__ */ createSelector(
   [selectPolarOptions, selectMaxRadius],
   (polarChartOptions: PolarChartOptions | null, maxRadius: number) => {
     if (polarChartOptions == null) {
@@ -131,7 +131,7 @@ const combineAngleAxisRange = (polarOptions: PolarChartOptions | null): AxisRang
   return [startAngle, endAngle];
 };
 
-export const selectAngleAxisRange: (state: RechartsRootState) => AxisRange = createSelector(
+export const selectAngleAxisRange: (state: RechartsRootState) => AxisRange = /* @__PURE__ */ createSelector(
   [selectPolarOptions],
   combineAngleAxisRange,
 );
@@ -139,10 +139,10 @@ export const selectAngleAxisRange: (state: RechartsRootState) => AxisRange = cre
 export const selectAngleAxisRangeWithReversed: (
   state: RechartsRootState,
   angleAxisId: AxisId,
-) => AxisRange | undefined = createSelector([selectAngleAxis, selectAngleAxisRange], combineAxisRangeWithReverse);
+) => AxisRange | undefined = /* @__PURE__ */ createSelector([selectAngleAxis, selectAngleAxisRange], combineAxisRangeWithReverse);
 
 export const selectRadiusAxisRange: (state: RechartsRootState, radiusAxisId: AxisId) => AxisRange | undefined =
-  createSelector([selectMaxRadius, selectInnerRadius, selectOuterRadius], (maxRadius, innerRadius, outerRadius) => {
+  /* @__PURE__ */ createSelector([selectMaxRadius, selectInnerRadius, selectOuterRadius], (maxRadius, innerRadius, outerRadius) => {
     if (maxRadius == null || innerRadius == null || outerRadius == null) {
       return undefined;
     }
@@ -152,9 +152,9 @@ export const selectRadiusAxisRange: (state: RechartsRootState, radiusAxisId: Axi
 export const selectRadiusAxisRangeWithReversed: (
   state: RechartsRootState,
   radiusAxisId: AxisId,
-) => AxisRange | undefined = createSelector([selectRadiusAxis, selectRadiusAxisRange], combineAxisRangeWithReverse);
+) => AxisRange | undefined = /* @__PURE__ */ createSelector([selectRadiusAxis, selectRadiusAxisRange], combineAxisRangeWithReverse);
 
-export const selectPolarViewBox: (state: RechartsRootState) => PolarViewBoxRequired | undefined = createSelector(
+export const selectPolarViewBox: (state: RechartsRootState) => PolarViewBoxRequired | undefined = /* @__PURE__ */ createSelector(
   [selectChartLayout, selectPolarOptions, selectInnerRadius, selectOuterRadius, selectChartWidth, selectChartHeight],
   (
     layout: LayoutType,

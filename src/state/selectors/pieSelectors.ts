@@ -17,7 +17,7 @@ import { GraphicalItemId } from '../graphicalItemsSlice';
 const pickId = (_state: RechartsRootState, id: GraphicalItemId): GraphicalItemId => id;
 
 const selectSynchronisedPieSettings: (state: RechartsRootState, id: GraphicalItemId) => PieSettings | undefined =
-  createSelector([selectUnfilteredPolarItems, pickId], (graphicalItems, id) =>
+  /* @__PURE__ */ createSelector([selectUnfilteredPolarItems, pickId], (graphicalItems, id) =>
     graphicalItems.filter(item => item.type === 'pie').find(item => item.id === id),
   );
 
@@ -38,7 +38,7 @@ export const selectDisplayedData: (
   state: RechartsRootState,
   id: GraphicalItemId,
   cells: ReadonlyArray<ReactElement> | undefined,
-) => ChartData | undefined = createSelector(
+) => ChartData | undefined = /* @__PURE__ */ createSelector(
   [selectChartDataAndAlwaysIgnoreIndexes, selectSynchronisedPieSettings, pickCells],
   ({ chartData }: ChartDataState, pieSettings: PieSettings | undefined, cells): ChartData | undefined => {
     if (pieSettings == null) {
@@ -70,7 +70,7 @@ export const selectPieLegend: (
   state: RechartsRootState,
   id: GraphicalItemId,
   cells: ReadonlyArray<ReactElement> | undefined,
-) => ReadonlyArray<LegendPayload> | undefined = createSelector(
+) => ReadonlyArray<LegendPayload> | undefined = /* @__PURE__ */ createSelector(
   [selectDisplayedData, selectSynchronisedPieSettings, pickCells],
   (
     displayedData: ChartData | undefined,
@@ -100,7 +100,7 @@ export const selectPieSectors: (
   state: RechartsRootState,
   id: GraphicalItemId,
   cells: ReadonlyArray<ReactElement> | undefined,
-) => ReadonlyArray<PieSectorDataItem> | undefined = createSelector(
+) => ReadonlyArray<PieSectorDataItem> | undefined = /* @__PURE__ */ createSelector(
   [selectDisplayedData, selectSynchronisedPieSettings, pickCells, selectChartOffsetInternal],
   (
     displayedData: ChartData | undefined,

@@ -47,7 +47,7 @@ const pickFunnelSettings = (
 export const selectFunnelTrapezoids: (
   state: RechartsRootState,
   funnelSettings: ResolvedFunnelSettings,
-) => ReadonlyArray<FunnelTrapezoidItem> = createSelector(
+) => ReadonlyArray<FunnelTrapezoidItem> = /* @__PURE__ */ createSelector(
   [selectChartOffsetInternal, pickFunnelSettings, selectChartDataAndAlwaysIgnoreIndexes],
   (
     offset: ChartOffsetInternal,
@@ -119,7 +119,7 @@ export const selectFunnelTrapezoids: (
 export const selectFunnelLegend: (
   state: RechartsRootState,
   funnelSettings: ResolvedFunnelSettings,
-) => ReadonlyArray<LegendPayload> | undefined = createSelector(
+) => ReadonlyArray<LegendPayload> | undefined = /* @__PURE__ */ createSelector(
   [selectFunnelTrapezoids, pickFunnelSettings],
   (
     trapezoids: ReadonlyArray<FunnelTrapezoidItem>,

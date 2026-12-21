@@ -134,7 +134,7 @@ const selectSynchronisedScatterSettings: (
   yAxisId: AxisId,
   _zAxisId: AxisId,
   id: GraphicalItemId,
-) => ScatterSettings | undefined = createSelector(
+) => ScatterSettings | undefined = /* @__PURE__ */ createSelector(
   [selectUnfilteredCartesianItems, pickScatterId],
   (graphicalItems, id) => {
     return graphicalItems.filter(item => item.type === 'scatter').find(item => item.id === id);
@@ -152,7 +152,7 @@ export const selectScatterPoints: (
   seriesFill?: string,
   seriesStroke?: string,
   unthemedColors?: UnthemedColors,
-) => ReadonlyArray<ScatterPointItem> | undefined = createSelector(
+) => ReadonlyArray<ScatterPointItem> | undefined = /* @__PURE__ */ createSelector(
   [
     scatterChartDataSelector,
     selectXAxisWithScale,

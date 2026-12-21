@@ -5,7 +5,7 @@ import { selectAxisRangeWithReverse, selectZoomedAxisRangeWithReverse } from './
 import { AxisProjection, IDENTITY_PROJECTION, isIdentityProjection, ZoomProjection } from '../../util/zoom/projection';
 import { axisProjectionBetween } from '../../util/zoom/projectionMath';
 
-const selectAxisProjection = createSelector(
+const selectAxisProjection = /* @__PURE__ */ createSelector(
   [selectAxisRangeWithReverse, selectZoomedAxisRangeWithReverse],
   axisProjectionBetween,
 );
@@ -37,7 +37,7 @@ export const selectZoomProjection: (
   xAxisId: AxisId,
   yAxisId: AxisId,
   isPanorama: boolean,
-) => ZoomProjection = createSelector(
+) => ZoomProjection = /* @__PURE__ */ createSelector(
   [selectXAxisProjection, selectYAxisProjection],
   (x, y): ZoomProjection => {
     const projection = { x, y };

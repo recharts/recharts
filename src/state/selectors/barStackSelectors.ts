@@ -15,7 +15,7 @@ export const selectAllBarsInStack: (
   state: RechartsRootState,
   stackId: NormalizedStackId,
   isPanorama: boolean,
-) => ReadonlyArray<BarSettings> = createSelector(
+) => ReadonlyArray<BarSettings> = /* @__PURE__ */ createSelector(
   [pickStackId, selectUnfilteredCartesianItems, pickIsPanorama],
   (
     stackId: NormalizedStackId,
@@ -30,7 +30,7 @@ export const selectAllBarsInStack: (
   },
 );
 
-const selectAllBarIdsInStack = createSelector([selectAllBarsInStack], allBars => {
+const selectAllBarIdsInStack = /* @__PURE__ */ createSelector([selectAllBarsInStack], allBars => {
   return allBars.map(bar => bar.id);
 });
 
@@ -88,7 +88,7 @@ export const selectStackRects: (
   state: RechartsRootState,
   stackId: NormalizedStackId,
   isPanorama: boolean,
-) => ReadonlyArray<BarStackItem | undefined> = createSelector(
+) => ReadonlyArray<BarStackItem | undefined> = /* @__PURE__ */ createSelector(
   [state => state, pickStackId, pickIsPanorama],
   combineStackRects,
 );
@@ -126,7 +126,7 @@ export const selectMaxStrokeWidthOfStack: (
   state: RechartsRootState,
   stackId: NormalizedStackId,
   isPanorama: boolean,
-) => number = createSelector([selectAllBarsInStack], combineMaxStrokeWidthOfStack);
+) => number = /* @__PURE__ */ createSelector([selectAllBarsInStack], combineMaxStrokeWidthOfStack);
 
 /**
  * Grows the rectangle by the given amount in every direction.

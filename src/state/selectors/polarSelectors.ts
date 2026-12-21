@@ -52,13 +52,13 @@ const selectAxisPredicate: (
   _state: RechartsRootState,
   axisType: PolarAxisType,
   axisId: AxisId,
-) => (item: PolarGraphicalItemSettings) => boolean = createSelector([pickAxisType, pickAxisId], itemAxisPredicate);
+) => (item: PolarGraphicalItemSettings) => boolean = /* @__PURE__ */ createSelector([pickAxisType, pickAxisId], itemAxisPredicate);
 
 export const selectPolarItemsSettings: (
   state: RechartsRootState,
   axisType: PolarAxisType,
   polarAxisId: AxisId,
-) => ReadonlyArray<PolarGraphicalItemSettings> = createSelector(
+) => ReadonlyArray<PolarGraphicalItemSettings> = /* @__PURE__ */ createSelector(
   [selectUnfilteredPolarItems, selectBaseAxis, selectAxisPredicate],
   combineGraphicalItemsSettings,
 );
@@ -67,13 +67,13 @@ const selectPolarGraphicalItemsData: (
   state: RechartsRootState,
   axisType: PolarAxisType,
   polarAxisId: AxisId,
-) => ChartData = createSelector([selectPolarItemsSettings], combineGraphicalItemsData);
+) => ChartData = /* @__PURE__ */ createSelector([selectPolarItemsSettings], combineGraphicalItemsData);
 
 export const selectPolarDisplayedData: (
   state: RechartsRootState,
   axisType: PolarAxisType,
   polarAxisId: AxisId,
-) => ChartData = createSelector(
+) => ChartData = /* @__PURE__ */ createSelector(
   [selectPolarGraphicalItemsData, selectChartDataAndAlwaysIgnoreIndexes],
   combineDisplayedData,
 );
@@ -82,7 +82,7 @@ export const selectPolarAppliedValues: (
   state: RechartsRootState,
   axisType: PolarAxisType,
   axisId: AxisId,
-) => AppliedChartData = createSelector(
+) => AppliedChartData = /* @__PURE__ */ createSelector(
   [selectPolarDisplayedData, selectBaseAxis, selectPolarItemsSettings, selectChartLayout, pickAxisType],
   combineAppliedValues,
 );
@@ -91,7 +91,7 @@ export const selectAllPolarAppliedNumericalValues: (
   state: RechartsRootState,
   axisType: PolarAxisType,
   axisId: AxisId,
-) => ReadonlyArray<AppliedChartDataWithErrorDomain> = createSelector(
+) => ReadonlyArray<AppliedChartDataWithErrorDomain> = /* @__PURE__ */ createSelector(
   [selectPolarDisplayedData, selectBaseAxis, selectPolarItemsSettings, selectChartLayout, pickAxisType],
   (
     data: ChartData,
@@ -132,7 +132,7 @@ const selectStackedPolarItems: (
   state: RechartsRootState,
   axisType: PolarAxisType,
   polarAxisId: AxisId,
-) => ReadonlyArray<StackedGraphicalItem> = createSelector(
+) => ReadonlyArray<StackedGraphicalItem> = /* @__PURE__ */ createSelector(
   [selectPolarItemsSettings],
   (allPolarItems: ReadonlyArray<PolarGraphicalItemSettings>): ReadonlyArray<StackedGraphicalItem> =>
     allPolarItems.filter(isStackedGraphicalItem),
@@ -142,7 +142,7 @@ const selectPolarCombinedStackedData: (
   state: RechartsRootState,
   axisType: PolarAxisType,
   polarAxisId: AxisId,
-) => DisplayedStackedData = createSelector(
+) => DisplayedStackedData = /* @__PURE__ */ createSelector(
   [selectStackedPolarItems, selectChartDataAndAlwaysIgnoreIndexes, selectTooltipAxis],
   combineDisplayedStackedData,
 );
@@ -155,7 +155,7 @@ export const selectPolarStackGroups: (
   state: RechartsRootState,
   axisType: PolarAxisType,
   polarAxisId: AxisId,
-) => AllStackGroups | undefined = createSelector(
+) => AllStackGroups | undefined = /* @__PURE__ */ createSelector(
   [selectPolarCombinedStackedData, selectStackedPolarItems, selectStackOffsetType, selectReverseStackOrder],
   combineStackGroups,
 );
@@ -164,7 +164,7 @@ const selectDomainOfPolarStackGroups: (
   state: RechartsRootState,
   axisType: PolarAxisType,
   axisId: AxisId,
-) => NumberDomain | undefined = createSelector(
+) => NumberDomain | undefined = /* @__PURE__ */ createSelector(
   [
     selectPolarStackGroups,
     selectChartDataWithIndexes,
@@ -184,7 +184,7 @@ const selectDomainOfAllPolarAppliedNumericalValues: (
   state: RechartsRootState,
   axisType: PolarAxisType,
   axisId: AxisId,
-) => NumberDomain | undefined = createSelector(
+) => NumberDomain | undefined = /* @__PURE__ */ createSelector(
   [
     selectPolarDisplayedData,
     selectBaseAxis,
@@ -201,7 +201,7 @@ const selectPolarNumericalDomain: (
   state: RechartsRootState,
   axisType: PolarAxisType,
   axisId: AxisId,
-) => NumberDomain | undefined = createSelector(
+) => NumberDomain | undefined = /* @__PURE__ */ createSelector(
   [
     selectBaseAxis,
     selectDomainDefinition,
@@ -219,7 +219,7 @@ const selectPolarStackOffsetTypeOfAxis: (
   state: RechartsRootState,
   axisType: PolarAxisType,
   polarAxisId: AxisId,
-) => StackOffsetType = createSelector(
+) => StackOffsetType = /* @__PURE__ */ createSelector(
   [selectStackOffsetType, selectUnfilteredPolarItems, selectAxisPredicate],
   combineStackOffsetTypeOfAxis,
 );
@@ -228,7 +228,7 @@ export const selectPolarAxisDomain: (
   state: RechartsRootState,
   axisType: PolarAxisType,
   polarAxisId: AxisId,
-) => NumberDomain | CategoricalDomain | undefined = createSelector(
+) => NumberDomain | CategoricalDomain | undefined = /* @__PURE__ */ createSelector(
   [
     selectBaseAxis,
     selectChartLayout,
@@ -241,7 +241,7 @@ export const selectPolarAxisDomain: (
   combineAxisDomain,
 );
 
-export const selectPolarNiceTicks = createSelector(
+export const selectPolarNiceTicks = /* @__PURE__ */ createSelector(
   [selectPolarAxisDomain, selectRenderableAxisSettings, selectRealScaleType],
   combineNiceTicks,
 );
@@ -250,7 +250,7 @@ export const selectPolarAxisDomainIncludingNiceTicks: (
   state: RechartsRootState,
   axisType: PolarAxisType,
   polarAxisId: AxisId,
-) => NumberDomain | CategoricalDomain | undefined = createSelector(
+) => NumberDomain | CategoricalDomain | undefined = /* @__PURE__ */ createSelector(
   [selectBaseAxis, selectPolarAxisDomain, selectPolarNiceTicks, pickAxisType],
   combineAxisDomainWithNiceTicks,
 );
@@ -259,7 +259,7 @@ export const selectPolarAxisCheckedDomain: (
   state: RechartsRootState,
   axisType: PolarAxisType,
   polarAxisId: AxisId,
-) => NumberDomain | CategoricalDomain | undefined = createSelector(
+) => NumberDomain | CategoricalDomain | undefined = /* @__PURE__ */ createSelector(
   [selectRealScaleType, selectPolarAxisDomainIncludingNiceTicks],
   combineCheckedDomain,
 );

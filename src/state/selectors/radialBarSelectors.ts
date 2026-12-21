@@ -37,7 +37,7 @@ const selectRadiusAxisScaleForRadar = (state: RechartsRootState, radiusAxisId: A
 export const selectRadiusAxisWithScale: (
   state: RechartsRootState,
   radiusAxisId: AxisId,
-) => BaseAxisWithScale | undefined = createSelector(
+) => BaseAxisWithScale | undefined = /* @__PURE__ */ createSelector(
   [selectRadiusAxisForRadialBar, selectRadiusAxisScaleForRadar],
   (axis: RadiusAxisSettings, scale: RechartsScale | undefined): BaseAxisWithScale | undefined => {
     if (axis == null || scale == null) {
@@ -70,7 +70,7 @@ export const selectAngleAxisWithScale: (
   state: RechartsRootState,
   _radiusAxisId: AxisId,
   angleAxisId: AxisId,
-) => BaseAxisWithScale | undefined = createSelector(
+) => BaseAxisWithScale | undefined = /* @__PURE__ */ createSelector(
   [selectAngleAxisForRadialBar, selectAngleAxisScaleForRadialBar],
   (axis: AngleAxisSettings, scale: RechartsScale | undefined): BaseAxisWithScale | undefined => {
     if (axis == null || scale == null) {
@@ -101,7 +101,7 @@ const selectSynchronisedRadialBarSettings: (
   _radiusAxisId: AxisId,
   _angleAxisId: AxisId,
   radialBarSettings: RadialBarSettings,
-) => RadialBarSettings | undefined = createSelector(
+) => RadialBarSettings | undefined = /* @__PURE__ */ createSelector(
   [selectUnfilteredPolarItems, pickRadialBarSettings],
   (graphicalItems, radialBarSettingsFromProps) => {
     if (
@@ -122,7 +122,7 @@ export const selectBandSizeOfPolarAxis: (
   state: RechartsRootState,
   radiusAxisId: AxisId,
   angleAxisId: AxisId,
-) => number | undefined = createSelector(
+) => number | undefined = /* @__PURE__ */ createSelector(
   [selectChartLayout, selectRadiusAxisWithScale, selectRadiusAxisTicks, selectAngleAxisWithScale, selectAngleAxisTicks],
   (
     layout: LayoutType,
@@ -142,7 +142,7 @@ export const selectBaseValue: (
   state: RechartsRootState,
   radiusAxisId: AxisId,
   angleAxisId: AxisId,
-) => number | unknown = createSelector(
+) => number | unknown = /* @__PURE__ */ createSelector(
   [selectAngleAxisWithScale, selectRadiusAxisWithScale, selectChartLayout],
   (angleAxis, radiusAxis, layout) => {
     const numericAxis = layout === 'radial' ? angleAxis : radiusAxis;
@@ -193,7 +193,7 @@ const selectAllVisibleRadialBars: (
   angleAxisId: AxisId,
   radialBarSettings: RadialBarSettings,
   cells: ReadonlyArray<ReactElement> | undefined,
-) => ReadonlyArray<RadialBarSettings> = createSelector(
+) => ReadonlyArray<RadialBarSettings> = /* @__PURE__ */ createSelector(
   [selectChartLayout, selectUnfilteredPolarItems, pickAngleAxisId, pickRadiusAxisId],
   (
     layout: LayoutType,
@@ -226,7 +226,7 @@ export const selectPolarBarSizeList: (
   angleAxisId: AxisId,
   radialBarSettings: RadialBarSettings,
   cells: ReadonlyArray<ReactElement> | undefined,
-) => SizeList = createSelector(
+) => SizeList = /* @__PURE__ */ createSelector(
   [selectAllVisibleRadialBars, selectRootBarSize, selectPolarBarAxisSize],
   combineBarSizeList,
 );
@@ -237,7 +237,7 @@ export const selectPolarBarBandSize: (
   angleAxisId: AxisId,
   radialBarSettings: RadialBarSettings,
   cells: ReadonlyArray<ReactElement> | undefined,
-) => number = createSelector(
+) => number = /* @__PURE__ */ createSelector(
   [
     selectChartLayout,
     selectRootMaxBarSize,
@@ -270,7 +270,7 @@ export const selectAllPolarBarPositions: (
   angleAxisId: AxisId,
   radialBarSettings: RadialBarSettings,
   cells: ReadonlyArray<ReactElement> | undefined,
-) => ReadonlyArray<BarWithPosition> | undefined = createSelector(
+) => ReadonlyArray<BarWithPosition> | undefined = /* @__PURE__ */ createSelector(
   [
     selectPolarBarSizeList,
     selectRootMaxBarSize,
@@ -289,7 +289,7 @@ export const selectPolarBarPosition: (
   angleAxisId: AxisId,
   radialBarSettings: RadialBarSettings,
   cells: ReadonlyArray<ReactElement> | undefined,
-) => BarPositionPosition | undefined = createSelector(
+) => BarPositionPosition | undefined = /* @__PURE__ */ createSelector(
   [selectAllPolarBarPositions, selectSynchronisedRadialBarSettings],
   combineBarPosition,
 );
@@ -314,7 +314,7 @@ const selectPolarStackedData: (
   angleAxisId: AxisId,
   radialBarSettings: RadialBarSettings,
   cells: ReadonlyArray<ReactElement> | undefined,
-) => StackSeries | undefined = createSelector(
+) => StackSeries | undefined = /* @__PURE__ */ createSelector(
   [selectRadialBarStackGroups, selectSynchronisedRadialBarSettings],
   combineStackedData,
 );
@@ -325,7 +325,7 @@ export const selectRadialBarSectors: (
   angleAxisId: AxisId,
   radialBarSettings: RadialBarSettings,
   cells: ReadonlyArray<ReactElement> | undefined,
-) => ReadonlyArray<RadialBarDataItem> = createSelector(
+) => ReadonlyArray<RadialBarDataItem> = /* @__PURE__ */ createSelector(
   [
     selectAngleAxisWithScale,
     selectAngleAxisTicks,
@@ -402,7 +402,7 @@ export const selectRadialBarSectors: (
 export const selectRadialBarLegendPayload: (
   state: RechartsRootState,
   legendType: LegendType | undefined,
-) => ReadonlyArray<LegendPayload> = createSelector(
+) => ReadonlyArray<LegendPayload> = /* @__PURE__ */ createSelector(
   [selectChartDataAndAlwaysIgnoreIndexes, (_s: RechartsRootState, l: LegendType | undefined) => l],
   (
     { chartData, dataStartIndex, dataEndIndex }: ChartDataState,

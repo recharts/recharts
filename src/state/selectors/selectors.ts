@@ -75,7 +75,7 @@ const pickDefaultIndex = (
   defaultIndex?: TooltipIndex | undefined,
 ): TooltipIndex | undefined => defaultIndex;
 
-export const selectOrderedTooltipTicks = createSelector(
+export const selectOrderedTooltipTicks = /* @__PURE__ */ createSelector(
   selectTooltipAxisTicks,
   (ticks: ReadonlyArray<TickItem> | undefined) => sortBy(ticks, o => o.coordinate),
 );
@@ -85,7 +85,7 @@ export const selectTooltipInteractionState: (
   tooltipEventType: TooltipEventType | undefined,
   trigger: TooltipTrigger,
   defaultIndex: TooltipIndex | undefined,
-) => TooltipInteractionState = createSelector(
+) => TooltipInteractionState = /* @__PURE__ */ createSelector(
   [selectTooltipState, pickTooltipEventType, pickTrigger, pickDefaultIndex, selectPlaceTooltipIndex],
   combineTooltipInteractionState,
 );
@@ -95,7 +95,7 @@ export const selectActiveIndex: (
   tooltipEventType: TooltipEventType | undefined,
   trigger: TooltipTrigger,
   defaultIndex: TooltipIndex | undefined,
-) => TooltipIndex | null = createSelector(
+) => TooltipIndex | null = /* @__PURE__ */ createSelector(
   [selectTooltipInteractionState, selectTooltipDisplayedData, selectTooltipAxisDataKey, selectTooltipAxisDomain],
   combineActiveTooltipIndex,
 );
@@ -126,7 +126,7 @@ export const selectTooltipPayloadConfigurations: (
   tooltipEventType: TooltipEventType | undefined,
   trigger: TooltipTrigger,
   defaultIndex: TooltipIndex | undefined,
-) => ReadonlyArray<TooltipPayloadConfiguration> = createSelector(
+) => ReadonlyArray<TooltipPayloadConfiguration> = /* @__PURE__ */ createSelector(
   [selectTooltipState, pickTooltipEventType, pickTrigger, pickDefaultIndex],
   combineTooltipPayloadConfigurations,
 );
@@ -136,7 +136,7 @@ export const selectCoordinateForDefaultIndex: (
   tooltipEventType: TooltipEventType | undefined,
   trigger: TooltipTrigger,
   defaultIndex: TooltipIndex | undefined,
-) => Coordinate | PolarCoordinate | undefined = createSelector(
+) => Coordinate | PolarCoordinate | undefined = /* @__PURE__ */ createSelector(
   [
     selectChartWidth,
     selectChartHeight,
@@ -155,7 +155,7 @@ export const selectActiveCoordinate: (
   tooltipEventType: TooltipEventType | undefined,
   trigger: TooltipTrigger,
   defaultIndex: TooltipIndex | undefined,
-) => Coordinate | PolarCoordinate | undefined = createSelector(
+) => Coordinate | PolarCoordinate | undefined = /* @__PURE__ */ createSelector(
   [selectTooltipInteractionState, selectCoordinateForDefaultIndex],
   (
     tooltipInteractionState: TooltipInteractionState,
@@ -170,14 +170,14 @@ export const selectActiveLabel: (
   tooltipEventType: TooltipEventType | undefined,
   trigger: TooltipTrigger,
   defaultIndex: TooltipIndex | undefined,
-) => string | number | undefined = createSelector([selectTooltipAxisTicks, selectActiveIndex], combineActiveLabel);
+) => string | number | undefined = /* @__PURE__ */ createSelector([selectTooltipAxisTicks, selectActiveIndex], combineActiveLabel);
 
 export const selectTooltipPayload: (
   state: RechartsRootState,
   tooltipEventType: TooltipEventType | undefined,
   trigger: TooltipTrigger,
   defaultIndex: TooltipIndex | undefined,
-) => TooltipPayload | undefined = createSelector(
+) => TooltipPayload | undefined = /* @__PURE__ */ createSelector(
   [
     selectTooltipPayloadConfigurations,
     selectActiveIndex,
@@ -195,7 +195,7 @@ export const selectIsTooltipActive: (
   tooltipEventType: TooltipEventType | undefined,
   trigger: TooltipTrigger,
   defaultIndex: TooltipIndex | undefined,
-) => { isActive: boolean; activeIndex: TooltipIndex | null } = createSelector(
+) => { isActive: boolean; activeIndex: TooltipIndex | null } = /* @__PURE__ */ createSelector(
   [selectTooltipInteractionState, selectActiveIndex],
   (tooltipInteractionState: TooltipInteractionState, activeIndex: TooltipIndex | null) => {
     return { isActive: tooltipInteractionState.active && activeIndex != null, activeIndex };
