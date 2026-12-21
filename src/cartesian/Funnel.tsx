@@ -1005,9 +1005,12 @@ export function computeFunnelTrapezoids({
   );
 
   if (reversed) {
-    trapezoids = trapezoids.map((entry: FunnelTrapezoidItem): FunnelTrapezoidItem => {
+    trapezoids = trapezoids.map((entry: FunnelTrapezoidItem, index: number): FunnelTrapezoidItem => {
       const { height } = entry.labelViewBox;
-      const y = offsetY + realHeight - (entry.y - offsetY) - height;
+      // Moving by whole rows preserves y overrides from data entries and Cells.
+      const y = hasNeck
+        ? offsetY + realHeight - (entry.y - offsetY) - height
+        : entry.y - index * rowHeight + (len - 1 - index) * rowHeight;
       const reversedViewBox: TrapezoidViewBox = {
         x: entry.x - (entry.lowerWidth - entry.upperWidth) / 2,
         y,

@@ -297,6 +297,16 @@ describe('<Funnel />', () => {
       });
     });
 
+    it('preserves the y offset of a reversed stage when no neck is configured', () => {
+      const trapezoids = computeFunnelTrapezoids({
+        ...settings,
+        displayedData: [{ value: 100, y: 30 }, { value: 50 }],
+        reversed: true,
+      });
+
+      expect(trapezoids[0]).toMatchObject({ y: 180, labelViewBox: { y: 180 }, tooltipPosition: { y: 255 } });
+    });
+
     it('mirrors the neck, labels and tooltip positions with a reversed funnel', () => {
       const trapezoids = computeFunnelTrapezoids({
         ...settings,
