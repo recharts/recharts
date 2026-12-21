@@ -38,10 +38,11 @@ const selectSynchronisedBarSettings: (state: RechartsRootState, id: GraphicalIte
     graphicalItems.filter(item => item.type === 'bar').find(item => item.id === id),
   );
 
-export const selectMaxBarSize: (_state: RechartsRootState, id: GraphicalItemId) => number | undefined = /* @__PURE__ */ createSelector(
-  [selectSynchronisedBarSettings],
-  (barSettings: BarSettings | undefined) => barSettings?.maxBarSize,
-);
+export const selectMaxBarSize: (_state: RechartsRootState, id: GraphicalItemId) => number | undefined =
+  /* @__PURE__ */ createSelector(
+    [selectSynchronisedBarSettings],
+    (barSettings: BarSettings | undefined) => barSettings?.maxBarSize,
+  );
 
 const pickCells = (
   _state: RechartsRootState,
@@ -108,7 +109,10 @@ export const selectBarCartesianAxisSize = (state: RechartsRootState, id: Graphic
 };
 
 export const selectBarSizeList: (state: RechartsRootState, id: GraphicalItemId, isPanorama: boolean) => SizeList =
-  /* @__PURE__ */ createSelector([selectAllVisibleBars, selectRootBarSize, selectBarCartesianAxisSize], combineBarSizeList);
+  /* @__PURE__ */ createSelector(
+    [selectAllVisibleBars, selectRootBarSize, selectBarCartesianAxisSize],
+    combineBarSizeList,
+  );
 
 export const selectBarBandSize: (state: RechartsRootState, id: GraphicalItemId, isPanorama: boolean) => number = (
   state: RechartsRootState,

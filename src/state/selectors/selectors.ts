@@ -170,7 +170,10 @@ export const selectActiveLabel: (
   tooltipEventType: TooltipEventType | undefined,
   trigger: TooltipTrigger,
   defaultIndex: TooltipIndex | undefined,
-) => string | number | undefined = /* @__PURE__ */ createSelector([selectTooltipAxisTicks, selectActiveIndex], combineActiveLabel);
+) => string | number | undefined = /* @__PURE__ */ createSelector(
+  [selectTooltipAxisTicks, selectActiveIndex],
+  combineActiveLabel,
+);
 
 export const selectTooltipPayload: (
   state: RechartsRootState,

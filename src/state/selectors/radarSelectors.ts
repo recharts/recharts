@@ -24,12 +24,15 @@ const selectRadiusAxisScale = (state: RechartsRootState, radiusAxisId: AxisId): 
   selectPolarAxisScale(state, 'radiusAxis', radiusAxisId);
 
 const selectRadiusAxisForRadar: (state: RechartsRootState, radiusAxisId: AxisId) => RadiusAxisForRadar | undefined =
-  /* @__PURE__ */ createSelector([selectRadiusAxisScale], (scale: RechartsScale | undefined): RadiusAxisForRadar | undefined => {
-    if (scale == null) {
-      return undefined;
-    }
-    return { scale };
-  });
+  /* @__PURE__ */ createSelector(
+    [selectRadiusAxisScale],
+    (scale: RechartsScale | undefined): RadiusAxisForRadar | undefined => {
+      if (scale == null) {
+        return undefined;
+      }
+      return { scale };
+    },
+  );
 
 export const selectRadiusAxisForBandSize: (
   state: RechartsRootState,
@@ -168,15 +171,18 @@ const selectSynchronisedRadarDataKey: (
   _angleAxisId: AxisId,
   _isPanorama: boolean,
   radarId: GraphicalItemId,
-) => DataKey<any> | undefined = /* @__PURE__ */ createSelector([selectUnfilteredPolarItems, pickId], (graphicalItems, radarId) => {
-  if (graphicalItems == null) {
-    return undefined;
-  }
-  // Find the radar item with the given radarId
-  const pgis = graphicalItems.find(item => item.type === 'radar' && radarId === item.id);
-  // If found, return its dataKey
-  return pgis?.dataKey;
-});
+) => DataKey<any> | undefined = /* @__PURE__ */ createSelector(
+  [selectUnfilteredPolarItems, pickId],
+  (graphicalItems, radarId) => {
+    if (graphicalItems == null) {
+      return undefined;
+    }
+    // Find the radar item with the given radarId
+    const pgis = graphicalItems.find(item => item.type === 'radar' && radarId === item.id);
+    // If found, return its dataKey
+    return pgis?.dataKey;
+  },
+);
 
 export const selectRadarPoints: (
   state: RechartsRootState,

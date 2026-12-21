@@ -52,7 +52,10 @@ const selectAxisPredicate: (
   _state: RechartsRootState,
   axisType: PolarAxisType,
   axisId: AxisId,
-) => (item: PolarGraphicalItemSettings) => boolean = /* @__PURE__ */ createSelector([pickAxisType, pickAxisId], itemAxisPredicate);
+) => (item: PolarGraphicalItemSettings) => boolean = /* @__PURE__ */ createSelector(
+  [pickAxisType, pickAxisId],
+  itemAxisPredicate,
+);
 
 export const selectPolarItemsSettings: (
   state: RechartsRootState,

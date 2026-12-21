@@ -30,7 +30,7 @@ const selectZoomGestureRegistrations = (state: RechartsRootState) => state.zoom.
  * When more than one component installs the same gesture, which settings show here is not
  * defined: today the latest registration wins.
  */
-export const selectZoomGestureSettings: (state: RechartsRootState) => ZoomGestureSettings = /* @__PURE__ */ createSelector(
-  [selectZoomGestureRegistrations],
-  (registrations): ZoomGestureSettings => Object.values(registrations).reduce(withGestureSettings, noGestures),
-);
+export const selectZoomGestureSettings: (state: RechartsRootState) => ZoomGestureSettings =
+  /* @__PURE__ */ createSelector([selectZoomGestureRegistrations], (registrations): ZoomGestureSettings =>
+    Object.values(registrations).reduce(withGestureSettings, noGestures),
+  );

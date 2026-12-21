@@ -331,7 +331,10 @@ const selectAxisPredicate: (
   _state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
-) => (item: CartesianGraphicalItemSettings) => boolean = /* @__PURE__ */ createSelector([pickAxisType, pickAxisId], itemAxisPredicate);
+) => (item: CartesianGraphicalItemSettings) => boolean = /* @__PURE__ */ createSelector(
+  [pickAxisType, pickAxisId],
+  itemAxisPredicate,
+);
 
 export const combineGraphicalItemsSettings = <T extends GraphicalItemSettings>(
   graphicalItems: ReadonlyArray<T>,
@@ -692,10 +695,11 @@ export const selectTooltipAxis = (state: RechartsRootState): RenderableAxisSetti
   return selectRenderableAxisSettings(state, axisType, axisId);
 };
 
-export const selectTooltipAxisDataKey: (state: RechartsRootState) => DataKey<any> | undefined = /* @__PURE__ */ createSelector(
-  [selectTooltipAxis],
-  (axis: RenderableAxisSettings | undefined): DataKey<any> | undefined => axis?.dataKey,
-);
+export const selectTooltipAxisDataKey: (state: RechartsRootState) => DataKey<any> | undefined =
+  /* @__PURE__ */ createSelector(
+    [selectTooltipAxis],
+    (axis: RenderableAxisSettings | undefined): DataKey<any> | undefined => axis?.dataKey,
+  );
 
 export const selectDisplayedStackedData: (
   state: RechartsRootState,
@@ -1104,7 +1108,11 @@ export const combineDotsDomain = (
   return [Math.min(...allCoords), Math.max(...allCoords)];
 };
 
-const selectReferenceDotsDomain = /* @__PURE__ */ createSelector(selectReferenceDotsByAxis, pickAxisType, combineDotsDomain);
+const selectReferenceDotsDomain = /* @__PURE__ */ createSelector(
+  selectReferenceDotsByAxis,
+  pickAxisType,
+  combineDotsDomain,
+);
 
 export const combineAreasDomain = (
   areas: ReadonlyArray<ReferenceAreaSettings> | undefined,
@@ -1122,7 +1130,10 @@ export const combineAreasDomain = (
   return [Math.min(...allCoords), Math.max(...allCoords)];
 };
 
-const selectReferenceAreasDomain = /* @__PURE__ */ createSelector([selectReferenceAreasByAxis, pickAxisType], combineAreasDomain);
+const selectReferenceAreasDomain = /* @__PURE__ */ createSelector(
+  [selectReferenceAreasByAxis, pickAxisType],
+  combineAreasDomain,
+);
 
 function extractXCoordinates(line: ReferenceLineSettings): ReadonlyArray<number> {
   if (line.x != null) {
@@ -1162,7 +1173,10 @@ export const combineLinesDomain = (
   return [Math.min(...allCoords), Math.max(...allCoords)];
 };
 
-const selectReferenceLinesDomain = /* @__PURE__ */ createSelector([selectReferenceLinesByAxis, pickAxisType], combineLinesDomain);
+const selectReferenceLinesDomain = /* @__PURE__ */ createSelector(
+  [selectReferenceLinesByAxis, pickAxisType],
+  combineLinesDomain,
+);
 
 const selectReferenceElementsDomain = /* @__PURE__ */ createSelector(
   selectReferenceDotsDomain,
@@ -1706,7 +1720,10 @@ export const selectAxisRangeWithReverse: (
   axisType: AllAxisTypes,
   axisId: AxisId,
   isPanorama: boolean,
-) => AxisRange | undefined = /* @__PURE__ */ createSelector([selectBaseAxis, selectAxisRange], combineAxisRangeWithReverse);
+) => AxisRange | undefined = /* @__PURE__ */ createSelector(
+  [selectBaseAxis, selectAxisRange],
+  combineAxisRangeWithReverse,
+);
 
 export const selectCheckedAxisDomain: (
   state: RechartsRootState,
@@ -1805,7 +1822,10 @@ export const selectAxisInverseScale: (
   axisType: RenderableAxisType,
   axisId: AxisId,
   isPanorama: boolean,
-) => InverseScaleFunction | undefined = /* @__PURE__ */ createSelector([selectConfiguredScale], combineInverseScaleFunction);
+) => InverseScaleFunction | undefined = /* @__PURE__ */ createSelector(
+  [selectConfiguredScale],
+  combineInverseScaleFunction,
+);
 
 export const selectAxisInverseDataSnapScale: (
   state: RechartsRootState,
@@ -1984,19 +2004,20 @@ const selectXAxisOffsetSteps = (state: RechartsRootState, axisId: AxisId) => {
   return selectAllXAxesOffsetSteps(state, axisSettings.orientation, axisSettings.mirror);
 };
 
-export const selectXAxisPosition: (state: RechartsRootState, axisId: AxisId) => Coordinate | undefined = /* @__PURE__ */ createSelector(
-  [selectChartOffsetInternal, selectXAxisSettings, selectXAxisOffsetSteps, (_: unknown, axisId: AxisId) => axisId],
-  (offset, axisSettings, allSteps, axisId) => {
-    if (axisSettings == null) {
-      return undefined;
-    }
-    const stepOfThisAxis = allSteps?.[axisId];
-    if (stepOfThisAxis == null) {
-      return { x: offset.left, y: 0 };
-    }
-    return { x: offset.left, y: stepOfThisAxis };
-  },
-);
+export const selectXAxisPosition: (state: RechartsRootState, axisId: AxisId) => Coordinate | undefined =
+  /* @__PURE__ */ createSelector(
+    [selectChartOffsetInternal, selectXAxisSettings, selectXAxisOffsetSteps, (_: unknown, axisId: AxisId) => axisId],
+    (offset, axisSettings, allSteps, axisId) => {
+      if (axisSettings == null) {
+        return undefined;
+      }
+      const stepOfThisAxis = allSteps?.[axisId];
+      if (stepOfThisAxis == null) {
+        return { x: offset.left, y: 0 };
+      }
+      return { x: offset.left, y: stepOfThisAxis };
+    },
+  );
 
 const selectYAxisOffsetSteps = (state: RechartsRootState, axisId: AxisId) => {
   const axisSettings = selectYAxisSettings(state, axisId);
@@ -2005,19 +2026,20 @@ const selectYAxisOffsetSteps = (state: RechartsRootState, axisId: AxisId) => {
   }
   return selectAllYAxesOffsetSteps(state, axisSettings.orientation, axisSettings.mirror);
 };
-export const selectYAxisPosition: (state: RechartsRootState, axisId: AxisId) => Coordinate | undefined = /* @__PURE__ */ createSelector(
-  [selectChartOffsetInternal, selectYAxisSettings, selectYAxisOffsetSteps, (_: unknown, axisId: AxisId) => axisId],
-  (offset, axisSettings, allSteps, axisId) => {
-    if (axisSettings == null) {
-      return undefined;
-    }
-    const stepOfThisAxis = allSteps?.[axisId];
-    if (stepOfThisAxis == null) {
-      return { x: 0, y: offset.top };
-    }
-    return { x: stepOfThisAxis, y: offset.top };
-  },
-);
+export const selectYAxisPosition: (state: RechartsRootState, axisId: AxisId) => Coordinate | undefined =
+  /* @__PURE__ */ createSelector(
+    [selectChartOffsetInternal, selectYAxisSettings, selectYAxisOffsetSteps, (_: unknown, axisId: AxisId) => axisId],
+    (offset, axisSettings, allSteps, axisId) => {
+      if (axisSettings == null) {
+        return undefined;
+      }
+      const stepOfThisAxis = allSteps?.[axisId];
+      if (stepOfThisAxis == null) {
+        return { x: 0, y: offset.top };
+      }
+      return { x: stepOfThisAxis, y: offset.top };
+    },
+  );
 
 export const selectYAxisSize: (state: RechartsRootState, yAxisId: AxisId) => Size = /* @__PURE__ */ createSelector(
   selectChartOffsetInternal,
@@ -2451,32 +2473,33 @@ export const selectZAxisWithScale: (
  */
 export type AxisDirection = 'left-to-right' | 'right-to-left' | 'top-to-bottom' | 'bottom-to-top';
 
-export const selectChartDirection: (state: RechartsRootState) => AxisDirection | undefined = /* @__PURE__ */ createSelector(
-  [selectChartLayout, selectAllXAxes, selectAllYAxes],
-  (
-    layout: LayoutType,
-    allXAxes: ReadonlyArray<XAxisSettings>,
-    allYAxes: ReadonlyArray<YAxisSettings>,
-  ): AxisDirection | undefined => {
-    switch (layout) {
-      case 'horizontal': {
-        return allXAxes.some(axis => axis.reversed) ? 'right-to-left' : 'left-to-right';
+export const selectChartDirection: (state: RechartsRootState) => AxisDirection | undefined =
+  /* @__PURE__ */ createSelector(
+    [selectChartLayout, selectAllXAxes, selectAllYAxes],
+    (
+      layout: LayoutType,
+      allXAxes: ReadonlyArray<XAxisSettings>,
+      allYAxes: ReadonlyArray<YAxisSettings>,
+    ): AxisDirection | undefined => {
+      switch (layout) {
+        case 'horizontal': {
+          return allXAxes.some(axis => axis.reversed) ? 'right-to-left' : 'left-to-right';
+        }
+        case 'vertical': {
+          return allYAxes.some(axis => axis.reversed) ? 'bottom-to-top' : 'top-to-bottom';
+        }
+        // TODO: make this better. For now, right arrow triggers "forward", left arrow "back"
+        // however, the tooltip moves an unintuitive direction because of how the indices are rendered
+        case 'centric':
+        case 'radial': {
+          return 'left-to-right';
+        }
+        default: {
+          return undefined;
+        }
       }
-      case 'vertical': {
-        return allYAxes.some(axis => axis.reversed) ? 'bottom-to-top' : 'top-to-bottom';
-      }
-      // TODO: make this better. For now, right arrow triggers "forward", left arrow "back"
-      // however, the tooltip moves an unintuitive direction because of how the indices are rendered
-      case 'centric':
-      case 'radial': {
-        return 'left-to-right';
-      }
-      default: {
-        return undefined;
-      }
-    }
-  },
-);
+    },
+  );
 
 export const selectRenderedTicksOfAxis: (
   state: RechartsRootState,
