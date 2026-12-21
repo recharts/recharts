@@ -66,6 +66,38 @@ describe('getEquidistantPreserveEndTicks', () => {
     expect(result).toEqual([]);
   });
 
+  test.each([1, -1] as const)('skips step sizes that cannot leave room for the last label (sign %i)', sign => {
+    const ticks = Array.from({ length: 6 }, (_, index) => ({
+      value: index,
+      coordinate: sign === 1 ? index * 20 : 100 - index * 20,
+      index,
+      offset: 0,
+    }));
+    const boundaries = sign === 1 ? { start: 0, end: 100 } : { start: 100, end: 0 };
+    const measured: number[] = [];
+    const measure = (tick: CartesianTickItem) => {
+      measured.push(tick.index);
+      return 34;
+    };
+
+    // The last label occupies 34px inside the axis. With a 7px gap, even a zero-width
+    // neighbour cannot fit 20px or 40px away. The first possible step is 3.
+    const result = getEquidistantPreserveEndTicks(sign, boundaries, measure, ticks, 7);
+
+    expect(result.map(tick => tick.index)).toEqual([2, 5]);
+    expect(result[1].tickCoord).toBe(boundaries.end - sign * 17);
+    expect(measured.sort()).toEqual([2, 5]);
+  });
+
+  it('keeps a zero-width tick exactly one gap from the last label', () => {
+    const ticks = [0, 75, 100].map((coordinate, index) => ({ value: index, coordinate, index }));
+    const measure = (tick: CartesianTickItem) => (tick.index === 2 ? 20 : 0);
+
+    const result = getEquidistantPreserveEndTicks(1, { start: 0, end: 100 }, measure, ticks, 5);
+
+    expect(result.map(tick => tick.index)).toEqual([0, 1, 2]);
+  });
+
   it('should skip ticks to satisfy minTickGap while preserving the end tick', () => {
     // Create 5 ticks at coordinates: 0, 10, 20, 30, 40.
     const ticks: ReadonlyArray<CartesianTickItem> = [
