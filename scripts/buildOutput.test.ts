@@ -25,7 +25,9 @@ describe('expected folder structure', () => {
       const files = globSync(`${folder}/**/*.js`, { platform: 'linux' });
       const imports = new Set(
         files.flatMap(file =>
-          Array.from(readFileSync(file, 'utf8').matchAll(/['"](@babel\/runtime\/helpers\/[^'"]+)['"]/g), match => match[1]),
+          Array.from(readFileSync(file, 'utf8').matchAll(/['"](@babel\/runtime\/helpers\/[^'"]+)['"]/g), match => match[1]).filter(
+            (helper): helper is string => helper !== undefined,
+          ),
         ),
       );
 
