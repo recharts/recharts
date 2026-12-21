@@ -463,3 +463,17 @@ describe('getNiceTickValues', () => {
     });
   });
 });
+
+describe('ticks of a domain that is only float noise wide', () => {
+  // 0.1 + 0.2 is 0.30000000000000004, the next number after 0.3 that JavaScript can represent.
+  const domain: [number, number] = [0.3, 0.1 + 0.2];
+
+  it.each(['auto', 'snap125'] as const)('should not repeat a tick with niceTicks=%s', niceTicks => {
+    expect(getNiceTickValues(domain, 5, true, niceTicks)).toEqual([0.3, 0.30000000000000004]);
+    expect(getTickValuesFixedDomain(domain, 5, true, niceTicks)).toEqual([0.3, 0.30000000000000004]);
+  });
+
+  it('should not repeat a tick in a reversed domain', () => {
+    expect(getNiceTickValues([0.1 + 0.2, 0.3], 5)).toEqual([0.30000000000000004, 0.3]);
+  });
+});
