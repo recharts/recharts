@@ -16,5 +16,11 @@
     "rule": "@typescript-eslint/consistent-type-assertions",
     "remaining": 1,
     "reason": "Line 433: XAxis is React.memo(XAxisSettingsDispatcher, axisPropsAreEqual) cast to the generic signature <DataPointType = any, DataValueType = any>(props: Props<DataPointType, DataValueType>) => ReactElement. React.memo drops type parameters, so the generic XAxis type cannot be expressed without an assertion, and that signature is public API. Without the cast, XAxis.typed.spec.tsx fails with TS2558 (Expected 0 type arguments, but got 2)."
+  },
+  {
+    "file": "src/cartesian/YAxis.tsx",
+    "rule": "@typescript-eslint/consistent-type-assertions",
+    "remaining": 1,
+    "reason": "Line 451: YAxis is React.memo(YAxisSettingsDispatcher, axisPropsAreEqual) cast to the generic signature <DataPointType = any, DataValueType = any>(props: Props<DataPointType, DataValueType>) => ReactElement. React.memo drops type parameters, so the generic YAxis type cannot be expressed without an assertion, and that signature is public API. Without the cast, YAxis.typed.spec.tsx fails with TS2558 (Expected 0 type arguments, but got 2)."
   }
 ]
