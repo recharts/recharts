@@ -188,10 +188,13 @@ export interface YAxisProps<DataPointType = any, DataValueType = any> extends Om
    * Controls which ticks are shown. A number sets how many ticks to skip after each visible tick.
    * For example, `0` shows all ticks and `1` shows every other tick, even if labels overlap.
    *
-   * String values use `minTickGap` to avoid overlapping labels.
+   * In the browser, string values use `minTickGap` to avoid overlapping labels.
    * Use `preserveStart`, `preserveEnd` or `preserveStartEnd` to prioritize the first tick, the last tick or both.
    * To show every Nth tick, use `equidistantPreserveStart` or `equidistantPreserveEnd`.
    * Recharts chooses N and counts from the first or last tick, respectively.
+   *
+   * During server-side rendering, string intervals show all ticks because label sizes are unavailable.
+   * Numeric intervals still apply.
    *
    * @example <YAxis interval="equidistantPreserveStart" />
    * @defaultValue preserveEnd
