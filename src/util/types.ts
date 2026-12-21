@@ -880,7 +880,9 @@ export interface BaseAxisProps<DataPointType, DataValueType> extends DataConsume
    * - `number`: the index of the field in the data;
    * - `function`: a function that receives the data object and returns the value of this Axis.
    *
-   * If undefined, it will reuse the dataKey of graphical items.
+   * Without `dataKey`, the categorical axis uses zero-based indexes into the displayed data.
+   * This is the X axis in a horizontal chart and the Y axis in a vertical chart.
+   * The value axis can use the data keys of its graphical items.
    */
   dataKey?: DataKey<NoInferDataPoint<DataPointType>, DataValueType>;
   /**
