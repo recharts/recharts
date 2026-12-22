@@ -42,6 +42,21 @@ describe('DOMUtils', () => {
     });
   });
 
+  test('does not reuse styles from an earlier measurement', () => {
+    const { container } = render(<span id="recharts_measurement_span" />);
+    mockGetBoundingClientRect({ width: 25, height: 17 });
+    const span = container.querySelector<HTMLElement>('span');
+
+    getStringSize('large', { fontSize: '40px', fontWeight: 'bold' });
+    expect(span?.style.fontSize).toBe('40px');
+    expect(span?.style.fontWeight).toBe('bold');
+
+    getStringSize('default');
+    expect(span?.style.fontSize).toBe('');
+    expect(span?.style.fontWeight).toBe('');
+    expect(span?.style.whiteSpace).toBe('pre');
+  });
+
   test('cache should store and retrieve values correctly', () => {
     render(<span id="recharts_measurement_span">test</span>);
     mockGetBoundingClientRect({
