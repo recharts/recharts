@@ -762,3 +762,53 @@ describe('XAxis padding with duplicate values', () => {
     },
   );
 });
+
+describe('XAxis padding with two distinct values', () => {
+  const twoDistinctValues = [
+    { x: 10, y: 100 },
+    { x: 20, y: 200 },
+  ];
+  const twoDistinctValuesWithDuplicate = [{ x: 10, y: 140 }, ...twoDistinctValues];
+
+  const renderAndGetRange = (
+    chartData: ReadonlyArray<{ x: number; y: number }>,
+    padding: 'gap' | 'no-gap',
+    barCategoryGap: string,
+  ) => {
+    const rangeSpy = vi.fn();
+    const Comp = (): null => {
+      rangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'xAxis', 0, false)));
+      return null;
+    };
+    const { container } = render(
+      <BarChart width={300} height={210} data={chartData} barCategoryGap={barCategoryGap}>
+        <Bar dataKey="y" isAnimationActive={false} />
+        <XAxis dataKey="x" type="number" domain={['dataMin', 'dataMax']} ticks={[10, 20]} padding={padding} />
+        <YAxis />
+        <Comp />
+      </BarChart>,
+    );
+    return { container, rangeSpy };
+  };
+
+  describe.each([
+    { name: 'without duplicates', chartData: twoDistinctValues },
+    { name: 'with a duplicate', chartData: twoDistinctValuesWithDuplicate },
+  ])('$name', ({ chartData }) => {
+    it.each([
+      { padding: 'gap', barCategoryGap: '10%' },
+      { padding: 'no-gap', barCategoryGap: '0%' },
+    ] as const)(
+      'should keep both values at distinct coordinates when padding=$padding and barCategoryGap=$barCategoryGap',
+      ({ padding, barCategoryGap }) => {
+        const { container, rangeSpy } = renderAndGetRange(chartData, padding, barCategoryGap);
+
+        expectLastCalledWith(rangeSpy, [122.5, 237.5]);
+        expectXAxisTicks(container, [
+          { textContent: '10', x: '122.5', y: '183' },
+          { textContent: '20', x: '237.5', y: '183' },
+        ]);
+      },
+    );
+  });
+});

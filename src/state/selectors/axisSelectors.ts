@@ -1536,15 +1536,21 @@ const selectCalculatedPadding: (
       return 0;
     }
     const rangeWidth = layout === 'vertical' ? offset.height : offset.width;
+    /*
+     * With only two distinct values the smallest distance is the whole range, and half of it on each side
+     * would leave no space for the data. A quarter on each side fits half a band next to each value.
+     * Three or more distinct values never reach this limit because their smallest distance is at most 0.5.
+     */
+    const maxPadding = rangeWidth / 4;
 
     if (padding === 'gap') {
-      return (smallestDistanceInPercent * rangeWidth) / 2;
+      return Math.min((smallestDistanceInPercent * rangeWidth) / 2, maxPadding);
     }
 
     if (padding === 'no-gap') {
       const gap = getPercentValue(barCategoryGap, smallestDistanceInPercent * rangeWidth);
       const halfBand = (smallestDistanceInPercent * rangeWidth) / 2;
-      return halfBand - gap - ((halfBand - gap) / rangeWidth) * gap;
+      return Math.min(halfBand - gap - ((halfBand - gap) / rangeWidth) * gap, maxPadding);
     }
 
     return 0;
