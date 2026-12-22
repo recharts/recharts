@@ -77,9 +77,6 @@
     }
   },
   "src/cartesian/Brush.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    },
     "@typescript-eslint/no-explicit-any": {
       "count": 5
     },

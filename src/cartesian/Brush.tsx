@@ -623,7 +623,7 @@ const createScale = ({
 };
 
 const isTouch = (e: TouchEvent<SVGElement> | React.MouseEvent<SVGElement>): e is TouchEvent<SVGElement> =>
-  (e as TouchEvent<SVGElement>).changedTouches && !!(e as TouchEvent<SVGElement>).changedTouches.length;
+  'changedTouches' in e && e.changedTouches != null && e.changedTouches.length > 0;
 
 type MouseOrTouchEvent = BrushPointerEvent;
 
