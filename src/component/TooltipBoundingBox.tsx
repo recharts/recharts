@@ -13,6 +13,7 @@ import {
 import { SetMeasuredElement } from '../util/useElementSize';
 import { getTooltipTranslate } from '../util/tooltip/translate';
 import { usePrefersReducedMotion } from '../util/usePrefersReducedMotion';
+import { noop } from '../util/DataUtils';
 
 export type TooltipBoundingBoxProps = {
   active: boolean;
@@ -20,6 +21,10 @@ export type TooltipBoundingBoxProps = {
   animationDuration: AnimationDuration;
   animationEasing: EasingInput;
   children: React.ReactNode;
+  /**
+   * Increases with every click that activates the tooltip. Undefined if the tooltip was not activated by a click.
+   */
+  clickCount?: number;
   coordinate: Coordinate | PolarCoordinate | undefined;
   hasPayload: boolean;
   isAnimationActive: boolean | 'auto';
@@ -32,6 +37,12 @@ export type TooltipBoundingBoxProps = {
   lastBoundingBox: Size | null;
   innerRef: SetMeasuredElement;
   hasPortalFromProps: boolean;
+};
+
+type DismissedState = {
+  dismissed: boolean;
+  dismissedAtCoordinate: Coordinate;
+  dismissedAtClickCount: number | undefined;
 };
 
 function resolveTransitionProperty(args: {
@@ -64,20 +75,28 @@ function hasSize(box: Size | null): box is Size {
 
 function TooltipBoundingBoxImpl(props: TooltipBoundingBoxProps) {
   const prefersReducedMotion = usePrefersReducedMotion();
-  const [state, setState] = React.useState(() => ({
+  const [state, setState] = React.useState<DismissedState>({
     dismissed: false,
     dismissedAtCoordinate: { x: 0, y: 0 },
-  }));
+    dismissedAtClickCount: undefined,
+  });
+
+  const coordinateX = props.coordinate?.x ?? 0;
+  const coordinateY = props.coordinate?.y ?? 0;
+  const { clickCount } = props;
+  // Escape only dismisses a tooltip that is showing. If it is hidden then the key press was meant for something else.
+  const canBeDismissed = props.active && props.hasPayload;
 
   React.useEffect(() => {
+    if (!canBeDismissed) {
+      return noop;
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setState({
           dismissed: true,
-          dismissedAtCoordinate: {
-            x: props.coordinate?.x ?? 0,
-            y: props.coordinate?.y ?? 0,
-          },
+          dismissedAtCoordinate: { x: coordinateX, y: coordinateY },
+          dismissedAtClickCount: clickCount,
         });
       }
     };
@@ -85,12 +104,17 @@ function TooltipBoundingBoxImpl(props: TooltipBoundingBoxProps) {
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [props.coordinate?.x, props.coordinate?.y]);
+  }, [canBeDismissed, coordinateX, coordinateY, clickCount]);
 
+  /*
+   * The dismissal lasts only until the next interaction: when the tooltip deactivates, moves, or is clicked again.
+   */
   if (
     state.dismissed &&
-    ((props.coordinate?.x ?? 0) !== state.dismissedAtCoordinate.x ||
-      (props.coordinate?.y ?? 0) !== state.dismissedAtCoordinate.y)
+    (!props.active ||
+      coordinateX !== state.dismissedAtCoordinate.x ||
+      coordinateY !== state.dismissedAtCoordinate.y ||
+      clickCount !== state.dismissedAtClickCount)
   ) {
     setState({ ...state, dismissed: false });
   }

@@ -21,6 +21,7 @@ import {
   selectActiveCoordinate,
   selectActiveLabel,
   selectIsTooltipActive,
+  selectTooltipInteractionState,
   selectTooltipPayload,
 } from '../state/selectors/selectors';
 import { useTooltipPortal } from '../context/tooltipPortalContext';
@@ -363,6 +364,9 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
   const coordinate: Coordinate | undefined = useAppSelector(state =>
     selectActiveCoordinate(state, tooltipEventType, trigger, defaultIndexAsString),
   );
+  const clickCount: number | undefined = useAppSelector(
+    state => selectTooltipInteractionState(state, tooltipEventType, trigger, defaultIndexAsString).clickCount,
+  );
   const payload: TooltipPayload | undefined = payloadFromRedux;
   const tooltipPortalFromContext = useTooltipPortal();
   /*
@@ -425,6 +429,7 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
       animationEasing={animationEasing}
       isAnimationActive={isAnimationActive}
       active={finalIsActive}
+      clickCount={clickCount}
       coordinate={coordinate}
       hasPayload={hasPayload}
       offset={offset}

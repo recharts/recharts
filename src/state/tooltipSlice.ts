@@ -188,6 +188,13 @@ export type TooltipInteractionState = {
    * - when the chart is controlled using keyboard interactions
    */
   coordinate: Coordinate | PolarCoordinate | undefined;
+  /**
+   * How many times the user has activated this interaction by clicking. Undefined if this is not a click interaction.
+   *
+   * Clicking the same place twice leaves all other properties unchanged,
+   * and a Tooltip dismissed using the Escape key needs to know about the second click so that it can open again.
+   */
+  clickCount?: number;
 };
 
 export type TooltipSyncState = TooltipInteractionState & {
@@ -440,6 +447,7 @@ const tooltipSlice = createSlice({
       state.syncInteraction.active = false;
       state.syncInteraction.sourceViewBox = undefined;
       state.itemInteraction.click.active = true;
+      state.itemInteraction.click.clickCount = (state.itemInteraction.click.clickCount ?? 0) + 1;
       state.keyboardInteraction.active = false;
       state.itemInteraction.click.index = action.payload.activeIndex;
       state.itemInteraction.click.dataKey = action.payload.activeDataKey;
@@ -460,6 +468,7 @@ const tooltipSlice = createSlice({
       state.syncInteraction.sourceViewBox = undefined;
       state.keyboardInteraction.active = false;
       state.axisInteraction.click.active = true;
+      state.axisInteraction.click.clickCount = (state.axisInteraction.click.clickCount ?? 0) + 1;
       state.axisInteraction.click.index = action.payload.activeIndex;
       state.axisInteraction.click.dataKey = action.payload.activeDataKey;
       state.axisInteraction.click.coordinate = action.payload.activeCoordinate;

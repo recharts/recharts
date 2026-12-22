@@ -285,6 +285,7 @@ describe('<Sunburst />', () => {
       expectLastCalledWith(tooltipStateSpy, {
         click: {
           active: true,
+          clickCount: 1,
           coordinate: {
             x: 583.3333333333334,
             y: 250,
@@ -311,6 +312,7 @@ describe('<Sunburst />', () => {
       expectLastCalledWith(tooltipStateSpy, {
         click: {
           active: true,
+          clickCount: 1,
           coordinate: {
             x: 583.3333333333334,
             y: 250,

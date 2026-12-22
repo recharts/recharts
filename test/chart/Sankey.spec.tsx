@@ -391,6 +391,7 @@ describe('<Sankey />', () => {
       expectLastCalledWith(tooltipStateSpy, {
         click: {
           active: true,
+          clickCount: 1,
           coordinate: {
             x: 80,
             y: 142.14339872499383,
@@ -417,6 +418,7 @@ describe('<Sankey />', () => {
       expectLastCalledWith(tooltipStateSpy, {
         click: {
           active: true,
+          clickCount: 1,
           coordinate: {
             x: 80,
             y: 142.14339872499383,
@@ -503,6 +505,7 @@ describe('<Sankey />', () => {
       expectLastCalledWith(tooltipStateSpy, {
         click: {
           active: true,
+          clickCount: 1,
           coordinate: {
             x: 10,
             y: 139.51593144373072,
@@ -529,6 +532,7 @@ describe('<Sankey />', () => {
       expectLastCalledWith(tooltipStateSpy, {
         click: {
           active: true,
+          clickCount: 1,
           coordinate: {
             x: 10,
             y: 139.51593144373072,
