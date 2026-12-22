@@ -117,6 +117,29 @@ describe('BarStack gap', () => {
     expect(spaced[2].height).toBeCloseTo(original[2].height / 2);
   });
 
+  it.each(['horizontal', 'vertical'] as const)('adds a gap for tiny positive values in the %s layout', layout => {
+    const chart = (gap: number) => (
+      <BarChart width={300} height={300} data={[{ a: 1e-170, b: 1e-170 }]} layout={layout}>
+        <XAxis type={layout === 'vertical' ? 'number' : 'category'} domain={[0, 2e-170]} hide />
+        <YAxis type={layout === 'horizontal' ? 'number' : 'category'} domain={[0, 2e-170]} hide />
+        <BarStack gap={gap}>
+          <Bar dataKey="a" isAnimationActive={false} />
+          <Bar dataKey="b" isAnimationActive={false} />
+        </BarStack>
+      </BarChart>
+    );
+    const { container, rerender } = rechartsTestRender(chart(0));
+    const original = getGeometry(container);
+    const dimension = layout === 'horizontal' ? 'height' : 'width';
+    expect(original).toHaveLength(2);
+    expect(original[1][dimension]).toBeGreaterThan(4);
+
+    rerender(chart(4));
+    const spaced = getGeometry(container);
+    expect(spaced[0]).toEqual(original[0]);
+    expect(spaced[1][dimension]).toBeCloseTo(original[1][dimension] - 4);
+  });
+
   it.each(['horizontal', 'vertical'] as const)('preserves minPointSize in the %s layout', layout => {
     const chart = (gap: number) => (
       <BarChart width={300} height={300} data={[{ a: 80, b: 1, c: 5 }]} layout={layout}>

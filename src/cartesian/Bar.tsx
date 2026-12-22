@@ -1488,7 +1488,7 @@ export function computeBarRectangles({
           }
           const [start, end] = truncateByDomain(point, stackedDomain);
           const sharesEdge = end === value[0];
-          const growsInSameDirection = (end - start) * (value[1] - value[0]) > 0;
+          const growsInSameDirection = (end > start && value[1] > value[0]) || (end < start && value[1] < value[0]);
           return sharesEdge && growsInSameDirection;
         });
 
