@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { ComponentType, createContext, ReactNode, useContext, useMemo } from 'react';
 import { getNormalizedStackId, NormalizedStackId, StackId } from '../util/ChartUtils';
+import { useId } from '../util/useId';
 import { useUniqueId } from '../util/useUniqueId';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
 import { useAppSelector } from '../state/hooks';
@@ -47,6 +48,11 @@ export type BarStackProps = {
 
 export type BarStackSettings = {
   stackId: NormalizedStackId;
+  /**
+   * Unique per BarStack instance, even when `stackId` is passed explicitly.
+   * Used for the clipPath ids, which must be unique in the whole document.
+   */
+  clipPathBaseId: string;
   radius: RectRadius;
 };
 
@@ -74,8 +80,8 @@ export const defaultBarStackProps = {
   radius: 0,
 } as const satisfies Partial<BarStackProps>;
 
-const getClipPathId = (stackId: NormalizedStackId, index: number): string => {
-  return `recharts-bar-stack-clip-path-${stackId}-${index}`;
+const getClipPathId = (clipPathBaseId: string, index: number): string => {
+  return `recharts-bar-stack-clip-path-${clipPathBaseId}-${index}`;
 };
 
 export const useBarStackClipPathUrl = (index: number): string | undefined => {
@@ -83,8 +89,8 @@ export const useBarStackClipPathUrl = (index: number): string | undefined => {
   if (barStackContext == null) {
     return undefined;
   }
-  const { stackId } = barStackContext;
-  return `url(#${getClipPathId(stackId, index)})`;
+  const { clipPathBaseId } = barStackContext;
+  return `url(#${getClipPathId(clipPathBaseId, index)})`;
 };
 
 export const BarStackClipLayer = ({ index, ...rest }: LayerProps & { index: number }) => {
@@ -112,7 +118,15 @@ export const inflateRadius = (radius: RectRadius, inflation: number): RectRadius
  * This React component will render a clipPath that the individual bars in the stack will reference
  * to achieve rounded corners for the entire stack.
  */
-const BarStackClipPath = ({ stackId, radius }: { stackId: NormalizedStackId; radius: RectRadius }) => {
+const BarStackClipPath = ({
+  stackId,
+  clipPathBaseId,
+  radius,
+}: {
+  stackId: NormalizedStackId;
+  clipPathBaseId: string;
+  radius: RectRadius;
+}) => {
   const isPanorama = useIsPanorama();
   const positions = useAppSelector(state => selectStackRects(state, stackId, isPanorama));
   const maxStrokeWidth = useAppSelector(state => selectMaxStrokeWidthOfStack(state, stackId, isPanorama));
@@ -135,7 +149,7 @@ const BarStackClipPath = ({ stackId, radius }: { stackId: NormalizedStackId; rad
         if (pos == null) {
           return null;
         }
-        const clipPathId = getClipPathId(stackId, index);
+        const clipPathId = getClipPathId(clipPathBaseId, index);
         const inflatedPos = inflateRectangle(pos, inflation);
         return (
           <clipPath key={clipPathId} id={clipPathId}>
@@ -157,15 +171,20 @@ const BarStackClipPath = ({ stackId, radius }: { stackId: NormalizedStackId; rad
 
 const BarStackImpl = (props: BarStackProps) => {
   const resolvedStackId = useUniqueId('recharts-bar-stack', getNormalizedStackId(props.stackId));
+  /*
+   * The stackId can be set by the user, and then two BarStack components can share it, for example in two charts
+   * on the same page. SVG ids are global in the document, so the clipPath ids need their own unique id.
+   */
+  const clipPathBaseId = useId();
   const { children, radius } = resolveDefaultProps(props, defaultBarStackProps);
 
   const context: BarStackSettings = useMemo(
-    (): BarStackSettings => ({ stackId: resolvedStackId, radius }),
-    [resolvedStackId, radius],
+    (): BarStackSettings => ({ stackId: resolvedStackId, clipPathBaseId, radius }),
+    [resolvedStackId, clipPathBaseId, radius],
   );
   return (
     <BarStackContext.Provider value={context}>
-      <BarStackClipPath stackId={resolvedStackId} radius={radius} />
+      <BarStackClipPath stackId={resolvedStackId} clipPathBaseId={clipPathBaseId} radius={radius} />
       {children}
     </BarStackContext.Provider>
   );
