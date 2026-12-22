@@ -494,8 +494,13 @@ const selectTooltipInteractionState: (state: RechartsRootState) => TooltipIntera
   combineTooltipInteractionState,
 );
 
+// A repeated category can use row indexes as its domain. With two rows, [0, 1]
+// looks like numeric bounds, but the category labels need not be numbers.
+export const selectTooltipIndexDomain = (state: RechartsRootState): NumberDomain | CategoricalDomain | undefined =>
+  selectTooltipAxis(state)?.type === 'number' ? selectTooltipAxisDomain(state) : undefined;
+
 export const selectActiveTooltipIndex: (state: RechartsRootState) => TooltipIndex | null = createSelector(
-  [selectTooltipInteractionState, selectTooltipDisplayedData, selectTooltipAxisDataKey, selectTooltipAxisDomain],
+  [selectTooltipInteractionState, selectTooltipDisplayedData, selectTooltipAxisDataKey, selectTooltipIndexDomain],
   combineActiveTooltipIndex,
 );
 

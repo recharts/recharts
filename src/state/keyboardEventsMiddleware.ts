@@ -16,9 +16,9 @@ import {
 import { Coordinate } from '../util/types';
 import { AppDispatch, RechartsRootState } from './store';
 import {
-  selectTooltipAxisDomain,
   selectTooltipAxisTicks,
   selectTooltipDisplayedData,
+  selectTooltipIndexDomain,
 } from './selectors/tooltipSelectors';
 import { selectCoordinateForDefaultIndex } from './selectors/selectors';
 import { selectChartDirection, selectTooltipAxisDataKey } from './selectors/axisSelectors';
@@ -86,11 +86,12 @@ keyboardEventsMiddleware.startListening({
         }
 
         // TODO this is lacking index for charts that do not support numeric indexes
+        const domain = selectTooltipIndexDomain(currentState);
         const resolvedIndex = combineActiveTooltipIndex(
           keyboardInteraction,
           selectTooltipDisplayedData(currentState),
           selectTooltipAxisDataKey(currentState),
-          selectTooltipAxisDomain(currentState),
+          domain,
         );
         const currentIndex = resolvedIndex == null ? -1 : Number(resolvedIndex);
         const isOutsideDomain = !Number.isFinite(currentIndex) || currentIndex < 0;
@@ -123,7 +124,6 @@ keyboardEventsMiddleware.startListening({
         let next: VisibleKeyboardIndex | undefined;
         if (isOutsideDomain) {
           const axisDataKey = selectTooltipAxisDataKey(currentState);
-          const domain = selectTooltipAxisDomain(currentState);
           const effectiveMovement = movement * directionMultiplier;
 
           // Build a minimal TooltipInteractionState for the candidate-index check.
