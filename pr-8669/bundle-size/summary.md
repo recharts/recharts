@@ -1,7 +1,7 @@
 <!-- recharts-bundle-size-report -->
 ### Bundle size
 
-From `249d96a` (main) (before) to `94adfc9` (PR #8669) (after): 23 unchanged. Sizes are minified and gzipped. [Open the full report](https://recharts.github.io/recharts/pr-8669/bundle-size/).
+From `455f973` (main) (before) to `dc913d7` (PR #8669) (after): 23 unchanged. Sizes are minified and gzipped. [Open the full report](https://recharts.github.io/recharts/pr-8669/bundle-size/).
 
 No bundle changed size.
 
