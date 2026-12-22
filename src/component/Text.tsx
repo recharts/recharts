@@ -757,8 +757,9 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
     if (styleTemp.fontSize != null || fontSize == null) {
       return styleTemp;
     }
-    // SVG accepts a bare number, but the HTML measurement span needs a CSS unit.
-    return { ...styleTemp, fontSize: typeof fontSize === 'number' ? `${fontSize}px` : fontSize };
+    // SVG accepts a bare number or numeric string, but the HTML measurement span needs a CSS unit.
+    const numericFontSize = typeof fontSize === 'number' || /^[+-]?(?:\d+|\d*\.\d+)$/.test(fontSize);
+    return { ...styleTemp, fontSize: numericFontSize ? `${fontSize}px` : fontSize };
   }, [fontSize, styleTemp]);
 
   const wordsByLines: ReadonlyArray<Words> = useMemo(() => {
