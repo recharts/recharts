@@ -6,7 +6,7 @@ import React from 'react';
 import { render } from '@testing-library/react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createSelectorTestCase } from '../../helper/createSelectorTestCase';
-import { ComposedChart, Legend, Line, Tooltip, useActiveTooltipDataPoints, XAxis, YAxis } from '../../../src';
+import { Bar, ComposedChart, Legend, Line, Tooltip, useActiveTooltipDataPoints, XAxis, YAxis } from '../../../src';
 import { expectLines } from '../../helper/expectLine';
 import {
   selectAxisScale,
@@ -289,6 +289,25 @@ describe('Tooltip in chart with multiple data arrays', () => {
       showTooltipOnCoordinate(container, composedChartMouseHoverTooltipSelector, { clientX: 333.75, clientY: 100 });
       expectTooltipPayload(container, 'c', ['A : 3', 'B : 10']);
       expect(container.querySelectorAll('.recharts-active-dot')).toHaveLength(2);
+    });
+  });
+
+  describe('when a Bar has its own data', () => {
+    const data = [
+      { name: 'a', value: 1 },
+      { name: 'b', value: 2 },
+    ];
+
+    it.each([true, false])('should show the hovered row in the tooltip with shared=%s', shared => {
+      const { container } = render(
+        <ComposedChart width={500} height={300}>
+          <XAxis dataKey="name" />
+          <Tooltip shared={shared} defaultIndex={1} />
+          <Bar dataKey="value" data={data} isAnimationActive={false} />
+        </ComposedChart>,
+      );
+
+      expectTooltipPayload(container, 'b', ['value : 2']);
     });
   });
 });

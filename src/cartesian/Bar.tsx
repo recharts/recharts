@@ -596,6 +596,7 @@ const computeLegendPayloadFromBarData = (
 
 const SetBarTooltipEntrySettings = React.memo(
   ({
+    data,
     dataKey,
     stroke,
     strokeWidth,
@@ -610,9 +611,9 @@ const SetBarTooltipEntrySettings = React.memo(
   }: Pick<
     InternalProps,
     'dataKey' | 'stroke' | 'strokeWidth' | 'fill' | 'name' | 'hide' | 'unit' | 'formatter' | 'tooltipType' | 'id'
-  > & { unthemedColors: UnthemedColors | undefined }) => {
+  > & { data: ChartData | undefined; unthemedColors: UnthemedColors | undefined }) => {
     const tooltipEntrySettings: TooltipPayloadConfiguration = {
-      dataDefinedOnItem: undefined,
+      dataDefinedOnItem: data,
       getPosition: noop,
       getEntryColor: entry => getEntryColor(entry, fill, stroke, unthemedColors),
       settings: {
@@ -1593,6 +1594,7 @@ function BarFn(propsWithFillObject: Props) {
             legendPayload={computeLegendPayloadFromBarData({ ...props, ...themedProps }, effectiveFillObject)}
           />
           <SetBarTooltipEntrySettings
+            data={props.data}
             dataKey={props.dataKey}
             stroke={themedProps.stroke ?? props.stroke}
             strokeWidth={themedProps.strokeWidth ?? props.strokeWidth}
