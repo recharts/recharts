@@ -112,6 +112,26 @@ describe('<Text />', () => {
     expect(container.querySelector('text > tspan')).toHaveTextContent(expected);
   });
 
+  test.each([
+    ['20', '20px'],
+    ['20.5', '20.5px'],
+    ['.5', '.5px'],
+    ['2em', '2em'],
+    ['20%', '20%'],
+    [' ', ' '],
+  ])('passes SVG fontSize %s to the CSS measurement as %s', (fontSize, expected) => {
+    const measure = vi.spyOn(DOMUtils, 'getStringSize').mockReturnValue(mockRect);
+    render(
+      <Surface width={300} height={300}>
+        <Text width={50} fontSize={fontSize}>
+          text
+        </Text>
+      </Surface>,
+    );
+
+    expect(measure).toHaveBeenCalledWith('text', expect.objectContaining({ fontSize: expected }));
+  });
+
   test('renders number children', () => {
     const { container } = render(
       <Surface width={300} height={300}>
