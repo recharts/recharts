@@ -1599,6 +1599,11 @@ describe('Tooltip payload', () => {
     expectTooltipPayload(container, 'Monday', ['value : 7']);
     fireEvent.keyDown(svg, { key: 'ArrowRight' });
     expectTooltipPayload(container, 'Monday', ['value : 13']);
+
+    showTooltipOnCoordinate(container, lineChartMouseHoverTooltipSelector, { clientX: 100, clientY: 200 });
+    expectTooltipPayload(container, 'Monday', ['value : 7']);
+    showTooltipOnCoordinate(container, lineChartMouseHoverTooltipSelector, { clientX: 300, clientY: 200 });
+    expectTooltipPayload(container, 'Monday', ['value : 13']);
   });
 
   it('should find the row by label when an item has no row at the active index', () => {
