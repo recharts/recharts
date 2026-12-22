@@ -1525,23 +1525,27 @@ const selectCalculatedPadding: (
   selectBarCategoryGap,
   selectChartOffsetInternal,
   (_1: unknown, _2: unknown, _3: unknown, _4: unknown, padding: string): string => padding,
+  pickAxisType,
   (
     smallestDistanceInPercent: number | undefined,
     layout: LayoutType,
     barCategoryGap: number | string,
     offset: ChartOffsetInternal,
     padding: string,
+    axisType: RenderableAxisType,
   ): number => {
     if (!isWellBehavedNumber(smallestDistanceInPercent)) {
       return 0;
     }
     const rangeWidth = layout === 'vertical' ? offset.height : offset.width;
     /*
-     * With only two distinct values the smallest distance is the whole range, and half of it on each side
-     * would leave no space for the data. A quarter on each side fits half a band next to each value.
-     * Three or more distinct values never reach this limit because their smallest distance is at most 0.5.
+     * Padding is applied on both sides of the axis, so anything from half of the axis length up
+     * would leave no space for the data. This happens when there are only two distinct values,
+     * or when the plot is much longer in the other direction than it is along this axis.
+     * Limit each side to a quarter of the length of this axis, which is not always the same as rangeWidth.
      */
-    const maxPadding = rangeWidth / 4;
+    const axisLength = axisType === 'yAxis' ? offset.height : offset.width;
+    const maxPadding = axisLength / 4;
 
     if (padding === 'gap') {
       return Math.min((smallestDistanceInPercent * rangeWidth) / 2, maxPadding);

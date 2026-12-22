@@ -5,7 +5,7 @@ import { useAppSelector } from '../../../src/state/hooks';
 import { selectAxisRangeWithReverse, selectTicksOfGraphicalItem } from '../../../src/state/selectors/axisSelectors';
 import { selectBarBandSize } from '../../../src/state/selectors/barSelectors';
 import { selectChartOffsetInternal } from '../../../src/state/selectors/selectChartOffsetInternal';
-import { Bar, BarChart, Customized, XAxis, YAxis } from '../../../src';
+import { Bar, BarChart, Customized, Line, LineChart, XAxis, YAxis } from '../../../src';
 import { ExpectAxisDomain, expectXAxisTicks } from '../../helper/expectAxisTicks';
 import { expectBars } from '../../helper/expectBars';
 import { expectLastCalledWith } from '../../helper/expectLastCalledWith';
@@ -811,4 +811,43 @@ describe('XAxis padding with two distinct values', () => {
       },
     );
   });
+
+  it.each(['gap', 'no-gap'] as const)(
+    'should keep both values at distinct coordinates in a tall vertical chart when padding=%s',
+    padding => {
+      const rangeSpy = vi.fn();
+      const Comp = (): null => {
+        rangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'xAxis', 0, false)));
+        return null;
+      };
+      const { container } = render(
+        <LineChart
+          layout="vertical"
+          width={100}
+          height={430}
+          data={twoDistinctValuesWithDuplicate}
+          margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+          barCategoryGap="0%"
+        >
+          <Line dataKey="x" isAnimationActive={false} />
+          <XAxis
+            dataKey="x"
+            type="number"
+            domain={['dataMin', 'dataMax']}
+            ticks={[10, 20]}
+            interval={0}
+            padding={padding}
+          />
+          <YAxis dataKey="y" type="category" hide />
+          <Comp />
+        </LineChart>,
+      );
+
+      expectLastCalledWith(rangeSpy, [25, 75]);
+      expectXAxisTicks(container, [
+        { textContent: '10', x: '25', y: '408' },
+        { textContent: '20', x: '75', y: '408' },
+      ]);
+    },
+  );
 });
