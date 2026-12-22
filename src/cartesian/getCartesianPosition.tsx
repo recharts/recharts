@@ -153,7 +153,7 @@ export const getCartesianPosition = (options: GetCartesianPositionOptions): Calc
 
     if (clamp && parentViewBox) {
       result.height = Math.max(y - parentViewBox.y, 0);
-      result.width = upperWidth;
+      result.width = Math.abs(upperWidth);
     }
     return result;
   }
@@ -175,7 +175,7 @@ export const getCartesianPosition = (options: GetCartesianPositionOptions): Calc
     }
     if (clamp && parentViewBox) {
       result.height = Math.max(parentViewBox.y + parentViewBox.height - (y + height), 0);
-      result.width = lowerWidth;
+      result.width = Math.abs(lowerWidth);
     }
     return result;
   }
@@ -198,7 +198,12 @@ export const getCartesianPosition = (options: GetCartesianPositionOptions): Calc
       result.verticalAnchor = verticalEnd;
     }
     if (clamp && parentViewBox) {
-      result.width = Math.max(result.x - parentViewBox.x, 0);
+      result.width = Math.max(
+        result.horizontalAnchor === 'start'
+          ? parentViewBox.x + parentViewBox.width - result.x
+          : result.x - parentViewBox.x,
+        0,
+      );
       result.height = height;
     }
     return result;
@@ -222,7 +227,12 @@ export const getCartesianPosition = (options: GetCartesianPositionOptions): Calc
       result.verticalAnchor = verticalEnd;
     }
     if (clamp && parentViewBox) {
-      result.width = Math.max(parentViewBox.x + parentViewBox.width - result.x, 0);
+      result.width = Math.max(
+        result.horizontalAnchor === 'start'
+          ? parentViewBox.x + parentViewBox.width - result.x
+          : result.x - parentViewBox.x,
+        0,
+      );
       result.height = height;
     }
     return result;

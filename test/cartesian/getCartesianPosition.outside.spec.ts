@@ -48,6 +48,37 @@ describe('edge-aligned outside label positions', () => {
   });
 
   it.each([
+    ['leftTop', 305, 'start', 95],
+    ['leftBottom', 305, 'start', 95],
+    ['rightTop', 95, 'end', 95],
+    ['rightBottom', 95, 'end', 95],
+  ] as const)('clamps %s in the text direction for a negative width', (position, x, horizontalAnchor, width) => {
+    expect(
+      getCartesianPosition({
+        viewBox: { ...viewBox, x: 300, width: -200 },
+        parentViewBox: { x: 0, y: 0, width: 400, height: 250 },
+        position,
+        offset,
+        clamp: true,
+      }),
+    ).toMatchObject({ x, horizontalAnchor, width });
+  });
+
+  it.each(['topLeft', 'topRight', 'bottomLeft', 'bottomRight'] as const)(
+    'uses a positive wrapping width for %s on a negative-width rectangle',
+    position => {
+      expect(
+        getCartesianPosition({
+          viewBox: { ...viewBox, x: 300, width: -200 },
+          parentViewBox: { x: 0, y: 0, width: 400, height: 250 },
+          position,
+          offset,
+          clamp: true,
+        }).width,
+      ).toBe(200);
+    },
+  );
+  it.each([
     ['topRight', 200, 50],
     ['bottomLeft', 200, 100],
     ['leftTop', 95, 100],
