@@ -1088,6 +1088,42 @@ describe('PieSectorData and PieSectorDataItem type should include data propertie
         ],
       );
     });
+
+    const renderSaturatedPaddingTestCase = (count: number, startAngle: number, endAngle: number) =>
+      createSelectorTestCase(({ children }) => (
+        <PieChart width={400} height={400}>
+          <Pie
+            dataKey="value"
+            data={Array.from({ length: count }, (_, i) => ({ name: `item-${i}`, value: 1 }))}
+            cx={200}
+            cy={200}
+            outerRadius={80}
+            startAngle={startAngle}
+            endAngle={endAngle}
+            paddingAngle={100}
+            id="pie-id"
+          />
+          {children}
+        </PieChart>
+      ));
+
+    it('should give every sector exactly zero angle when 11 gaps fill a 100° arc', () => {
+      // 11 * (100 / 11) is 100.00000000000001 in floating point, which would sweep the sectors backwards
+      const { spy } = renderSaturatedPaddingTestCase(12, 0, 100)(state => selectPieSectors(state, 'pie-id', []));
+      const sectors = spy.mock.lastCall?.[0];
+      assertNotNull(sectors);
+      expect(sectors).toHaveLength(12);
+      sectors.forEach(({ startAngle, endAngle }) => expect(endAngle).toBe(startAngle));
+    });
+
+    it('should give every sector exactly zero angle when 39 gaps fill a full circle', () => {
+      // 39 * (360 / 39) is 359.99999999999994 in floating point, which would leave each sector a tiny sweep
+      const { spy } = renderSaturatedPaddingTestCase(39, 0, 360)(state => selectPieSectors(state, 'pie-id', []));
+      const sectors = spy.mock.lastCall?.[0];
+      assertNotNull(sectors);
+      expect(sectors).toHaveLength(39);
+      sectors.forEach(({ startAngle, endAngle }) => expect(endAngle).toBe(startAngle));
+    });
   });
 
   describe('when maxRadius is set', () => {
