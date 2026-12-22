@@ -72,6 +72,7 @@ export const useOffsetInternal = (): ChartOffsetInternal => {
  * Returns `undefined` if used outside a chart context.
  *
  * @returns {number | undefined} The width of the chart in pixels, or `undefined` if not in a chart context.
+ * @since 3.0
  * @public
  */
 export const useChartWidth = (): number | undefined => {
@@ -96,6 +97,7 @@ export const useChartWidth = (): number | undefined => {
  * Returns `undefined` if used outside a chart context.
  *
  * @returns {number | undefined} The height of the chart in pixels, or `undefined` if not in a chart context.
+ * @since 3.0
  * @public
  */
 export const useChartHeight = (): number | undefined => {
@@ -111,6 +113,7 @@ export const useChartHeight = (): number | undefined => {
  * Returns `undefined` if used outside a chart context.
  *
  * @returns {Margin | undefined} The margin of the chart in pixels, or `undefined` if not in a chart context.
+ * @since 3.2
  * @public
  */
 export const useMargin = (): Margin | undefined => {

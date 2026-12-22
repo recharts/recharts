@@ -28,7 +28,9 @@ const DATA_LENGTH = 30;
 const allData = generateMockData(DATA_LENGTH, 90).map((o, i) => ({ ...o, i }));
 
 function getCircularWindowData(windowStart: number) {
-  return Array.from({ length: WINDOW }, (_, index) => allData[(windowStart + index) % DATA_LENGTH]!);
+  return Array.from({ length: WINDOW }, (_, index) => allData[(windowStart + index) % DATA_LENGTH]).filter(
+    entry => entry != null,
+  );
 }
 
 type AnimationVariant = 'default' | 'custom';

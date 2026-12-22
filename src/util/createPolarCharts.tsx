@@ -13,6 +13,7 @@ import { TooltipProps } from '../component/Tooltip';
 import { NameType, ValueType } from '../component/DefaultTooltipContent';
 
 /**
+ * @since 3.8
  * @public
  */
 export type TypedCentricChartContext<TData, TCategorical, TNumerical, TComponents> = {
@@ -37,6 +38,7 @@ export type TypedCentricChartContext<TData, TCategorical, TNumerical, TComponent
 >;
 
 /**
+ * @since 3.8
  * @public
  */
 export type TypedRadialChartContext<TData, TCategorical, TNumerical, TComponents> = {
@@ -62,6 +64,7 @@ export type TypedRadialChartContext<TData, TCategorical, TNumerical, TComponents
 >;
 
 /**
+ * @since 3.8
  * @public
  */
 export type NoRadial<T> = 'RadialBar' extends keyof T
@@ -75,6 +78,7 @@ export type NoRadial<T> = 'RadialBar' extends keyof T
         : T;
 
 /**
+ * @since 3.8
  * @public
  */
 export type NoCentric<T> = 'Radar' extends keyof T ? never : 'RadarChart' extends keyof T ? never : T;

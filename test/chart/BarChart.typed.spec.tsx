@@ -29,6 +29,18 @@ describe('BarChart types', () => {
     expect(container.querySelector('.recharts-surface')).toHaveAttribute('cursor', 'default');
   });
 
+  it('should accept overflow and forward it to the SVG surface on Cartesian and polar charts', () => {
+    const { container } = rechartsTestRender(
+      <>
+        <LineChart width={400} height={300} overflow="visible" />
+        <PieChart width={400} height={300} overflow="hidden" />
+      </>,
+    );
+    const [lineSurface, pieSurface] = container.querySelectorAll('svg.recharts-surface');
+    expect(lineSurface).toHaveAttribute('overflow', 'visible');
+    expect(pieSurface).toHaveAttribute('overflow', 'hidden');
+  });
+
   it('should allow implicit chart typing', () => {
     rechartsTestRender(
       <BarChart data={data} width={400} height={400}>

@@ -38,6 +38,7 @@ export type CartesianLabelPosition =
 
 /**
  * @inline
+ * @since 3.10
  * @public
  */
 export type CartesianPosition =

@@ -3,6 +3,7 @@ export const expectedInBundle = [
   'DefaultZIndexes',
   'Global',
   'Layer',
+  'Surface',
   'Text',
   'ZIndexLayer',
   'useChartLayout',

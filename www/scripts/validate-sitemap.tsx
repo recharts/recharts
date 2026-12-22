@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'url';
 import { parser as saxParser, Tag } from 'sax';
+import { getHiddenRoutes } from '../src/hiddenGuides';
 
 // @ts-expect-error import.meta
 // eslint-disable-next-line no-underscore-dangle
@@ -104,6 +105,16 @@ function validateUrlStructure(sitemapUrlMap: Map<string, SitemapUrl>, result: Va
   }
 }
 
+const hiddenRoutes = getHiddenRoutes();
+
+/**
+ * Whether a page is a hidden guide, with or without a locale prefix. Those are built on purpose but
+ * left out of the sitemap.
+ */
+function isHiddenRoute(urlPath: string): boolean {
+  return hiddenRoutes.some(route => urlPath.endsWith(route));
+}
+
 function getAllHtmlFiles(dir: string, baseDir: string = dir): string[] {
   const files: string[] = [];
   const entries = readdirSync(dir);
@@ -185,7 +196,7 @@ function validateSitemap(): ValidationResult {
     htmlFiles.filter(path => {
       // Exclude special files
       const fileName = path.split('/').pop();
-      return fileName !== '404' && !path.includes('googlecacbec94e341ad8a');
+      return fileName !== '404' && !path.includes('googlecacbec94e341ad8a') && !isHiddenRoute(path);
     }),
   );
   console.log(`✓ Found ${htmlFilesSet.size} HTML files in docs directory\n`);

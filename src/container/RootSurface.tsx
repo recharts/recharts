@@ -6,6 +6,7 @@ import { useIsPanorama } from '../context/PanoramaContext';
 import { Surface } from './Surface';
 import { useAppSelector } from '../state/hooks';
 import { selectBrushDimensions } from '../state/selectors/brushSelectors';
+import { selectAriaKeyShortcuts } from '../state/selectors/zoomSelectors';
 import { isPositiveNumber } from '../util/isWellBehavedNumber';
 import { AllZIndexPortals } from '../zIndex/ZIndexPortal';
 
@@ -35,6 +36,7 @@ const MainChartSurface = forwardRef<SVGSVGElement, RootSurfaceProps>((props: Roo
   const width = useChartWidth();
   const height = useChartHeight();
   const hasAccessibilityLayer = useAccessibilityLayer();
+  const ariaKeyShortcuts = useAppSelector(selectAriaKeyShortcuts);
 
   if (!isPositiveNumber(width) || !isPositiveNumber(height)) {
     return null;
@@ -43,12 +45,18 @@ const MainChartSurface = forwardRef<SVGSVGElement, RootSurfaceProps>((props: Roo
   const { children, otherAttributes, title, desc } = props;
 
   let tabIndex: number | undefined, role: string | undefined;
+  /*
+   * The representable shortcuts of the installed keyboard zoom gesture. Null means no gesture is
+   * installed; an empty string means none of its bindings can be advertised. Neither becomes an
+   * aria-keyshortcuts attribute, but the latter still makes the chart focusable.
+   */
+  const ariaKeyShortcutsAttribute: string | undefined = ariaKeyShortcuts || undefined;
 
   if (otherAttributes != null) {
     if (typeof otherAttributes.tabIndex === 'number') {
       tabIndex = otherAttributes.tabIndex;
     } else {
-      tabIndex = hasAccessibilityLayer ? 0 : undefined;
+      tabIndex = hasAccessibilityLayer || ariaKeyShortcuts != null ? 0 : undefined;
     }
 
     if (typeof otherAttributes.role === 'string') {
@@ -65,6 +73,7 @@ const MainChartSurface = forwardRef<SVGSVGElement, RootSurfaceProps>((props: Roo
       desc={desc}
       role={role}
       tabIndex={tabIndex}
+      aria-keyshortcuts={ariaKeyShortcutsAttribute}
       width={width}
       height={height}
       style={FULL_WIDTH_AND_HEIGHT}
@@ -75,18 +84,22 @@ const MainChartSurface = forwardRef<SVGSVGElement, RootSurfaceProps>((props: Roo
   );
 });
 
-const BrushPanoramaSurface = ({ children }: { children: ReactNode }) => {
+/**
+ * @param y overrides the y position from the store, for a Brush that is moved by its `dy` prop
+ */
+export const BrushPanoramaSurface = ({ children, y: yOverride }: { children: ReactNode; y?: number }) => {
   const brushDimensions = useAppSelector(selectBrushDimensions);
 
   if (!brushDimensions) {
     return null;
   }
 
-  const { width, height, y, x } = brushDimensions;
+  const { width, height, x } = brushDimensions;
+  const y = yOverride ?? brushDimensions.y;
 
   return (
     <Surface width={width} height={height} x={x} y={y}>
-      {children}
+      <AllZIndexPortals isPanorama>{children}</AllZIndexPortals>
     </Surface>
   );
 };
@@ -96,11 +109,8 @@ export const RootSurface = forwardRef<SVGSVGElement, RootSurfaceProps>(
     const isPanorama = useIsPanorama();
 
     if (isPanorama) {
-      return (
-        <BrushPanoramaSurface>
-          <AllZIndexPortals isPanorama>{children}</AllZIndexPortals>
-        </BrushPanoramaSurface>
-      );
+      // The Brush already provides the surface for everything in its panorama.
+      return children;
     }
     return (
       <MainChartSurface ref={ref} {...rest}>

@@ -1,6 +1,6 @@
-import { clsx } from 'clsx';
 import * as React from 'react';
 import { isValidElement, ReactElement, SVGProps, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { clsx } from '../util/clsx';
 import { isLabelContentAFunction } from '../component/Label';
 import { useCartesianChartLayout } from '../context/chartLayoutContext';
 import { useIsPanorama } from '../context/PanoramaContext';
@@ -279,12 +279,11 @@ function YAxisImpl(props: PropsWithDefaults) {
   const labelRef = useRef(null);
 
   const viewBox = useAppSelector(selectAxisViewBox);
-  const isPanorama = useIsPanorama();
   const dispatch = useAppDispatch();
   const axisType = 'yAxis';
   const axisSize: Size | undefined = useAppSelector(state => selectYAxisSize(state, yAxisId));
   const position = useAppSelector(state => selectYAxisPosition(state, yAxisId));
-  const cartesianTickItems = useAppSelector(state => selectTicksOfAxis(state, axisType, yAxisId, isPanorama));
+  const cartesianTickItems = useAppSelector(state => selectTicksOfAxis(state, axisType, yAxisId, false));
   /*
    * Here we select settings from the store and prefer to use them instead of the actual props
    * so that the chart is consistent. If we used the props directly, some components will use axis settings
@@ -404,7 +403,12 @@ type PropsWithDefaults<DataPointType = any, DataValueType = any> = RequiresDefau
 >;
 
 const YAxisSettingsDispatcher = <DataPointType, DataValueType>(outsideProps: Props<DataPointType, DataValueType>) => {
+  const isPanorama = useIsPanorama();
   const props: PropsWithDefaults<DataPointType, DataValueType> = resolveDefaultProps(outsideProps, yAxisDefaultProps);
+  // The Brush panorama shares the store with the main chart, so an axis in there would overwrite the main one.
+  if (isPanorama) {
+    return null;
+  }
   return (
     <>
       <SetYAxisSettings

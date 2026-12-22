@@ -10,7 +10,7 @@ import {
   useContext,
   useMemo,
 } from 'react';
-import { clsx } from 'clsx';
+import { clsx } from '../util/clsx';
 import {
   isValidTextAnchor,
   RenderableText,
@@ -39,6 +39,7 @@ import { applyLabelTheme, useGlobalLabelTheme } from '../theme/labelTheme';
 
 /**
  * @inline
+ * @since 3.11
  * @public
  */
 export type LabelContentType = ReactElement | ((props: Props) => RenderableText | ReactElement);
@@ -47,6 +48,7 @@ type PolarLabelPosition = 'insideStart' | 'insideEnd' | 'end';
 
 /**
  * @inline
+ * @since 3.11
  * @public
  */
 export type LabelPosition = CartesianLabelPosition | PolarLabelPosition;
@@ -100,7 +102,14 @@ interface LabelProps extends ZIndexable {
    * If set a React element, the option is the custom React element of rendering label.
    * Use an SVG element or component, such as `<text>` or `<g>`.
    * HTML elements such as `<div>` are not valid inside the chart SVG and may trigger React DOM warnings.
-   * If set a function, the function will be called to render label content.
+   * To render HTML, wrap it in an SVG `<foreignObject>` with a `width` and a `height`.
+   * The wrapper's `x` and `y` place its top-left corner. To center a 100-by-50 wrapper
+   * at `(x, y)`, place it at `(x - 50, y - 25)`.
+   *
+   * Pass `x` and `y` to `<Label>` to position a custom element, or return a wrapper
+   * from a `content` function to set its size and position directly.
+   * For a `<LabelList>` inside a `<Bar>`, the function receives the bar's `x` and `y` by default.
+   * Use `viewBox` to find a different position, such as the center of the bar.
    *
    * @example <Label content={CustomizedLabel} />
    * @example
@@ -186,6 +195,7 @@ type PropsWithDefaults = Props & {
 };
 
 /**
+ * @since 3.11
  * @public
  */
 export type ImplicitLabelType =
@@ -624,7 +634,7 @@ const parseLabel = (
   viewBox: ViewBox | undefined,
   labelRef?: React.RefObject<SVGTextElement> | null,
 ) => {
-  if (!label) {
+  if (!label && label !== 0) {
     return null;
   }
 

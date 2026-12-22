@@ -296,6 +296,26 @@ describe('event handlers and refs', () => {
 });
 
 describe('getPath', () => {
+  it.each([
+    ['horizontal', 'M1,10L4,40L4,4L1,1Z'],
+    ['vertical', 'M1,10L4,40L4,40L1,10Z'],
+  ] as const)('keeps points paired with their baseline when connecting nulls in %s layout', (layout, expectedPath) => {
+    const points = [
+      { x: 1, y: 10 },
+      { x: 2, y: null },
+      { x: 3, y: 30 },
+      { x: 4, y: 40 },
+    ];
+    const baseLine = [
+      { x: 1, y: 1 },
+      { x: 2, y: 2 },
+      { x: null, y: null },
+      { x: 4, y: 4 },
+    ];
+
+    expect(getPath({ points, baseLine, layout, connectNulls: true })).toBe(expectedPath);
+  });
+
   it('should return null when called without parameters', () => {
     const actual = getPath({});
     expect(actual).toBeNull();
@@ -350,6 +370,20 @@ describe('getPath', () => {
     });
     expect(actual).toBe('M5,5Z');
   });
+
+  it.each(['monotone', 'bump'] as const)(
+    'should follow x with a %s curve when there is no layout, as in a horizontal chart',
+    type => {
+      const points = [
+        { x: 10, y: 10 },
+        { x: 25, y: 40 },
+        { x: 40, y: 10 },
+      ];
+      const actual = getPath({ type, points });
+      expect(actual).toBe(getPath({ type, points, layout: 'horizontal' }));
+      expect(actual).not.toBe(getPath({ type: 'linear', points }));
+    },
+  );
 
   it('should return null when point.y is null', () => {
     const actual = getPath({

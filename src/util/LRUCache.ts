@@ -2,7 +2,7 @@
  * Simple LRU (Least Recently Used) cache implementation
  */
 export class LRUCache<K, V> {
-  private cache = new Map<K, V>();
+  private cache = new Map<K, V | undefined>();
 
   private maxSize: number;
 
@@ -16,7 +16,7 @@ export class LRUCache<K, V> {
     if (!this.cache.has(key)) {
       return undefined;
     }
-    const value = this.cache.get(key) as V;
+    const value = this.cache.get(key);
     this.cache.delete(key);
     this.cache.set(key, value);
     return value;

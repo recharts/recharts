@@ -14,6 +14,7 @@ export type LeverProps<TState> = {
 export type Lever<TState> = {
   key: string;
   label?: ReactNode;
+  description?: ReactNode;
   Component: ComponentType<LeverProps<TState>>;
 };
 
@@ -35,9 +36,10 @@ type LeverRowProps<TState> = {
   lever: Lever<TState>;
   state: TState;
   setState: (update: LeverStateUpdate<TState>) => void;
+  showDescription: boolean;
 };
 
-function LeverRow<TState>({ lever, state, setState }: LeverRowProps<TState>) {
+function LeverRow<TState>({ lever, state, setState, showDescription }: LeverRowProps<TState>) {
   const htmlId = useId();
 
   return (
@@ -46,6 +48,7 @@ function LeverRow<TState>({ lever, state, setState }: LeverRowProps<TState>) {
         <label htmlFor={htmlId}>{lever.label ?? lever.key}</label>
       </td>
       <td style={cellStyle}>{createElement(lever.Component, { state, setState, htmlId })}</td>
+      {showDescription && <td style={cellStyle}>{lever.description}</td>}
     </tr>
   );
 }
@@ -62,6 +65,7 @@ export function Levers<TState>({
   state: TState | null;
 }) {
   const effectiveState = state ?? defaultState;
+  const showDescription = levers.some(lever => lever.description != null);
   const hasEmittedInitialState = useRef(false);
   const stateRef = useRef(effectiveState);
   stateRef.current = effectiveState;
@@ -87,7 +91,13 @@ export function Levers<TState>({
       <table style={tableStyle}>
         <tbody>
           {levers.map(lever => (
-            <LeverRow lever={lever} key={lever.key} state={effectiveState} setState={setState} />
+            <LeverRow
+              lever={lever}
+              key={lever.key}
+              state={effectiveState}
+              setState={setState}
+              showDescription={showDescription}
+            />
           ))}
         </tbody>
       </table>
@@ -98,17 +108,20 @@ export function Levers<TState>({
 export function createActionLever<TState>({
   key,
   label,
+  description,
   buttonLabel,
   onClick,
 }: {
   key: string;
   label?: ReactNode;
+  description?: ReactNode;
   buttonLabel: ReactNode | ((state: TState) => ReactNode);
   onClick: (state: TState) => Partial<TState>;
 }): Lever<TState> {
   return {
     key,
     label,
+    description,
     Component: ({ state, setState, htmlId }) => {
       const resolvedButtonLabel = typeof buttonLabel === 'function' ? buttonLabel(state) : buttonLabel;
 
@@ -124,6 +137,7 @@ export function createActionLever<TState>({
 export function createRangeLever<TState>({
   key,
   label,
+  description,
   min,
   max,
   step,
@@ -133,6 +147,7 @@ export function createRangeLever<TState>({
 }: {
   key: string;
   label?: ReactNode;
+  description?: ReactNode;
   min: number;
   max: number;
   step?: number;
@@ -143,6 +158,7 @@ export function createRangeLever<TState>({
   return {
     key,
     label,
+    description,
     Component: ({ state, setState, htmlId }) => {
       const value = getValue(state);
 
@@ -167,6 +183,7 @@ export function createRangeLever<TState>({
 export function createNumberLever<TState>({
   key,
   label,
+  description,
   min,
   max,
   step,
@@ -175,6 +192,7 @@ export function createNumberLever<TState>({
 }: {
   key: string;
   label?: ReactNode;
+  description?: ReactNode;
   min?: number;
   max?: number;
   step?: number;
@@ -184,6 +202,7 @@ export function createNumberLever<TState>({
   return {
     key,
     label,
+    description,
     Component: ({ state, setState, htmlId }) => (
       <input
         id={htmlId}
@@ -201,12 +220,14 @@ export function createNumberLever<TState>({
 export function createSelectLever<TState, TValue extends string>({
   key,
   label,
+  description,
   options,
   getValue,
   onChange,
 }: {
   key: string;
   label?: ReactNode;
+  description?: ReactNode;
   options: ReadonlyArray<SelectOption<TValue>>;
   getValue: (state: TState) => TValue;
   onChange: (value: TValue, state: TState) => Partial<TState>;
@@ -214,6 +235,7 @@ export function createSelectLever<TState, TValue extends string>({
   return {
     key,
     label,
+    description,
     Component: ({ state, setState, htmlId }) => {
       const value = getValue(state);
 
@@ -245,17 +267,20 @@ export function createSelectLever<TState, TValue extends string>({
 export function createCheckboxLever<TState>({
   key,
   label,
+  description,
   getValue,
   onChange,
 }: {
   key: string;
   label?: ReactNode;
+  description?: ReactNode;
   getValue: (state: TState) => boolean;
   onChange: (checked: boolean, state: TState) => Partial<TState>;
 }): Lever<TState> {
   return {
     key,
     label,
+    description,
     Component: ({ state, setState, htmlId }) => (
       <input
         id={htmlId}

@@ -149,3 +149,34 @@ test('allowDecimals=false does not produce duplicate ticks with step=1 boundary 
   expect(scales).toEqual([0, 1, 2, 3]);
   expect(scales.length).toBeLessThan(5);
 });
+
+test('does not emit 100000 duplicate ticks when the step collapses to zero', () => {
+  // A subnormal domain makes getAdaptiveStep return step=0. rangeStep then
+  // never advances `num`, so num.lt(end) stays true and it emitted 100000
+  // identical values before the iteration cap. A chart would try to render
+  // 100001 tick elements and freeze the main thread.
+  const scales = getTickValuesFixedDomain([Number.MIN_VALUE, Number.MIN_VALUE * 2], 6);
+
+  expect(scales.length).toBeLessThan(10);
+  expect(scales[0]).toBe(Number.MIN_VALUE);
+  expect(scales[scales.length - 1]).toBe(Number.MIN_VALUE * 2);
+});
+
+test('does not produce a duplicate trailing tick when the last step lands on a domain bound that has float noise', () => {
+  // The min carries floating point noise, so the last rangeStep value is the same number as the appended max.
+  // Without the fix this returns [..., 0.011499999999999998, 0.019, 0.019]
+  const scales = getTickValuesFixedDomain([-0.026000000000000002, 0.019], 7);
+
+  expect(scales).toEqual([
+    -0.026000000000000002, -0.018500000000000003, -0.011000000000000003, -0.003500000000000002, 0.003999999999999998,
+    0.011499999999999998, 0.019,
+  ]);
+  expect(new Set(scales).size).toBe(scales.length);
+});
+
+test('does not produce a duplicate leading tick for a reversed domain with float noise', () => {
+  const scales = getTickValuesFixedDomain([0.019, -0.026000000000000002], 7);
+
+  expect(scales[0]).toBe(0.019);
+  expect(new Set(scales).size).toBe(scales.length);
+});

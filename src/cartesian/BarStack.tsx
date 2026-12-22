@@ -11,6 +11,7 @@ import { Rectangle, RectRadius } from '../shape/Rectangle';
 import { propsAreEqual } from '../util/propsAreEqual';
 
 /**
+ * @since 3.6
  * @public
  */
 export type BarStackProps = {

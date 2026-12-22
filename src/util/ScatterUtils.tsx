@@ -7,6 +7,7 @@ import { DATA_ITEM_GRAPHICAL_ITEM_ID_ATTRIBUTE_NAME } from './Constants';
 import { GraphicalItemId } from '../state/graphicalItemsSlice';
 
 /**
+ * @since 3.7
  * @public
  */
 export type ScatterShapeProps = ScatterPointItem &

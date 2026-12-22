@@ -13,6 +13,7 @@
       <excludeFolder url="file://$MODULE_DIR$/types" />
       <excludeFolder url="file://$MODULE_DIR$/umd" />
       <excludeFolder url="file://$MODULE_DIR$/coverage" />
+      <excludeFolder url="file://$MODULE_DIR$/.stryker-tmp" />
     </content>
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />

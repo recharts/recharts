@@ -112,6 +112,56 @@ const commonChartProps = {
   data: PageData,
 };
 
+const frameChartData = [{ name: 'Frame item', value: 8 }];
+
+it.each([
+  {
+    name: 'PieChart',
+    itemSelector: '.recharts-sector',
+    chart: (
+      <PieChart width={300} height={300} throttledEvents={[]}>
+        <Pie data={frameChartData} dataKey="value" isAnimationActive={false} />
+        <Tooltip isAnimationActive={false} />
+      </PieChart>
+    ),
+  },
+  {
+    name: 'Treemap',
+    itemSelector: '.recharts-treemap-depth-1 .recharts-rectangle',
+    chart: (
+      <Treemap width={300} height={300} data={frameChartData} dataKey="value" isAnimationActive={false}>
+        <Tooltip isAnimationActive={false} />
+      </Treemap>
+    ),
+  },
+])('shows an item tooltip when touching $name rendered in an iframe', ({ chart, itemSelector }) => {
+  const frame = document.createElement('iframe');
+  document.body.appendChild(frame);
+  const chartDocument = frame.contentDocument;
+  assertNotNull(chartDocument);
+  const mount = chartDocument.createElement('div');
+  chartDocument.body.appendChild(mount);
+
+  const { container, unmount } = render(chart, { container: mount });
+  const parentHitTest = document.elementFromPoint;
+
+  try {
+    const item = container.querySelector(itemSelector);
+    const tooltip = container.querySelector<HTMLElement>('.recharts-tooltip-wrapper');
+    assertNotNull(item);
+    assertNotNull(tooltip);
+    // A parent document only sees the iframe, while the iframe can hit-test the chart item.
+    document.elementFromPoint = () => frame;
+    chartDocument.elementFromPoint = () => item;
+    fireEvent.touchMove(item, { touches: [{ clientX: 150, clientY: 150 }] });
+    expect(getByText(tooltip, 'Frame item')).toBeVisible();
+  } finally {
+    document.elementFromPoint = parentHitTest;
+    unmount();
+    frame.remove();
+  }
+});
+
 const AreaChartTestCase: TooltipVisibilityTestCase = {
   name: 'AreaChart',
   Wrapper: ({ children }) => (
@@ -235,7 +285,7 @@ const FunnelChartTestCase: TooltipVisibilityTestCase = {
     </FunnelChart>
   ),
   mouseHoverSelector: funnelChartMouseHoverTooltipSelector,
-  expectedTransform: 'transform: translate(360px, 55.833333333333336px);',
+  expectedTransform: 'transform: translate(360px, 55.8333px);',
   tooltipIndex: '0',
 };
 
@@ -248,7 +298,7 @@ const PieChartTestCase: TooltipVisibilityTestCase = {
     </PieChart>
   ),
   mouseHoverSelector: pieChartMouseHoverTooltipSelector,
-  expectedTransform: 'transform: translate(271.8676024097812px, 161.6138988484545px);',
+  expectedTransform: 'transform: translate(271.868px, 161.614px);',
   tooltipIndex: '0',
 };
 
@@ -264,7 +314,7 @@ const RadarChartTestCase: TooltipVisibilityTestCase = {
     </RadarChart>
   ),
   mouseHoverSelector: radarChartMouseHoverTooltipSelector,
-  expectedTransform: 'transform: translate(188.75025773223268px, 239.9964286625318px);',
+  expectedTransform: 'transform: translate(188.75px, 239.996px);',
   tooltipIndex: '0',
 };
 
@@ -280,7 +330,7 @@ const RadialBarChartTestCase: TooltipVisibilityTestCase = {
     </RadialBarChart>
   ),
   mouseHoverSelector: radialBarChartMouseHoverTooltipSelector,
-  expectedTransform: 'transform: translate(212.65496645665198px, 212.65496645665195px);',
+  expectedTransform: 'transform: translate(212.655px, 212.655px);',
   tooltipIndex: '0',
 };
 
@@ -298,7 +348,7 @@ const SankeyTestCase: TooltipVisibilityTestCase = {
     </Sankey>
   ),
   mouseHoverSelector: sankeyNodeMouseHoverTooltipSelector,
-  expectedTransform: 'transform: translate(35px, 114.89236115144739px);',
+  expectedTransform: 'transform: translate(35px, 114.892px);',
   tooltipIndex: '0',
 };
 
@@ -1821,6 +1871,61 @@ describe('Tooltip visibility after mouseleave with a pending throttled mousemove
     const wrapper = container.querySelector(lineChartMouseHoverTooltipSelector);
     assertNotNull(wrapper);
     fireEvent.mouseMove(wrapper, { clientX: 150, clientY: 200 });
+    fireEvent.mouseLeave(wrapper);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expectTooltipNotVisible(container);
+  });
+});
+
+describe('Tooltip visibility when the chart mouse handlers update React state', () => {
+  // https://github.com/recharts/recharts/issues/3956
+  beforeEach(() => {
+    mockGetBoundingClientRect({ width: 100, height: 100 });
+  });
+
+  const ChartThatUpdatesStateOnHover = () => {
+    const [hoverEvents, setHoverEvents] = useState(0);
+
+    return (
+      <>
+        <LineChart
+          width={400}
+          height={400}
+          data={PageData}
+          onMouseEnter={() => setHoverEvents(count => count + 1)}
+          onMouseMove={() => setHoverEvents(count => count + 1)}
+        >
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Tooltip isAnimationActive={false} />
+          <Line dataKey="uv" isAnimationActive={false} />
+        </LineChart>
+        <output aria-label="hover events">{hoverEvents}</output>
+      </>
+    );
+  };
+
+  test('should hide the tooltip after mouseleave', () => {
+    const { container } = render(<ChartThatUpdatesStateOnHover />);
+    showTooltip(container, lineChartMouseHoverTooltipSelector);
+    expect(getTooltip(container)).toBeVisible();
+
+    const wrapper = container.querySelector(lineChartMouseHoverTooltipSelector);
+    assertNotNull(wrapper);
+    const hoverEvents = () => Number(container.querySelector('output')?.textContent);
+    const hoverEventsBeforeMove = hoverEvents();
+    fireEvent.mouseMove(wrapper, { clientX: 150, clientY: 200 });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    // The mouse move re-rendered the parent, which is what used to keep the tooltip open...
+    expect(hoverEvents()).toBeGreaterThan(hoverEventsBeforeMove);
+    // ...and the tooltip is still open, so the check below shows that mouseleave closes it.
+    expect(getTooltip(container)).toBeVisible();
+
     fireEvent.mouseLeave(wrapper);
     act(() => {
       vi.runOnlyPendingTimers();

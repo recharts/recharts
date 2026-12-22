@@ -84,6 +84,7 @@ export const selectPieLegend: (
       const name = getValueByDataKey(entry, pieSettings.nameKey, pieSettings.name);
       const color = readEntryFill(cells?.[i]?.props).color ?? readEntryFill(entry).color ?? pieSettings.fill;
       return {
+        inactive: pieSettings.hide,
         value: getTooltipNameProp(name, pieSettings.dataKey),
         dataKey: pieSettings.dataKey,
         color,

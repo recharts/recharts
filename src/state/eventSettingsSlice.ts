@@ -1,5 +1,5 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { castDraft } from 'immer';
+import { createSlice, PayloadAction, Reducer } from '@reduxjs/toolkit';
+import { castDraft } from './castDraft';
 import { EventThrottlingProps } from '../util/types';
 
 export type EventSettingsState = Required<EventThrottlingProps>;
@@ -26,4 +26,4 @@ const eventSettingsSlice = createSlice({
 
 export const { setEventSettings } = eventSettingsSlice.actions;
 
-export const eventSettingsReducer = eventSettingsSlice.reducer;
+export const eventSettingsReducer: Reducer<Required<EventThrottlingProps>> = eventSettingsSlice.reducer;

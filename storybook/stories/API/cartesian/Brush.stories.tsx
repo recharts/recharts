@@ -50,7 +50,7 @@ export const PanoramaWithLine = {
         <Line dataKey="uv" />
         <Tooltip />
         <Brush {...args}>
-          <ComposedChart data={pageData}>
+          <ComposedChart>
             <Line dataKey="uv" />
           </ComposedChart>
         </Brush>
@@ -67,7 +67,7 @@ export const PanoramaWithArea = {
         <Area dataKey="uv" />
 
         <Brush {...args}>
-          <ComposedChart data={pageData}>
+          <ComposedChart>
             <Area dataKey="uv" />
           </ComposedChart>
         </Brush>
@@ -84,7 +84,7 @@ export const PanoramaWithBar = {
         <Bar dataKey="uv" />
 
         <Brush {...args}>
-          <ComposedChart data={pageData}>
+          <ComposedChart>
             <Bar dataKey="uv" />
           </ComposedChart>
         </Brush>
@@ -101,7 +101,7 @@ export const PanoramaWithScatter = {
         <Scatter dataKey="uv" />
 
         <Brush {...args}>
-          <ScatterChart data={pageData}>
+          <ScatterChart>
             <Scatter dataKey="uv" />
           </ScatterChart>
         </Brush>

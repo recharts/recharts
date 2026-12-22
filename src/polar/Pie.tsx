@@ -2,7 +2,6 @@ import * as React from 'react';
 import { MutableRefObject, ReactElement, ReactNode, SVGProps, useMemo, useRef } from 'react';
 import get from 'es-toolkit/compat/get';
 
-import { clsx } from 'clsx';
 import { selectPieLegend, selectPieSectors } from '../state/selectors/pieSelectors';
 import { useAppSelector } from '../state/hooks';
 import { Layer } from '../container/Layer';
@@ -10,6 +9,7 @@ import { Curve, Props as CurveProps } from '../shape/Curve';
 import { Sector } from '../shape/Sector';
 import { Text, TextBackgroundProps } from '../component/Text';
 import { Cell } from '../component/Cell';
+import { clsx } from '../util/clsx';
 import { findAllByType } from '../util/ReactUtils';
 import { getMaxRadius, polarToCartesian } from '../util/PolarUtils';
 import { getPercentValue, interpolate, isNumber, mathSign } from '../util/DataUtils';
@@ -165,6 +165,7 @@ interface PieDef {
 }
 
 /**
+ * @since 3.11
  * @public
  */
 export type PieLabelLine =
@@ -189,6 +190,7 @@ export type PieLabelRenderProps = Omit<SVGPropsNoEvents<PieSvgAttributes>, 'offs
   Coordinate;
 
 /**
+ * @since 3.7
  * @public
  */
 export type LabelListPropsWithPosition = LabelListProps & { position: LabelListProps['position'] };
@@ -225,14 +227,17 @@ export type PieLabel =
    */
   | ReactElement<SVGElement>;
 
-export type PieSectorData = GeometrySector &
+export type PieSectorData<DataPointType> = GeometrySector &
   TooltipTriggerInfo & {
     dataKey?: DataKey<any>;
     midAngle?: number;
     middleRadius?: number;
     name?: string | number;
     paddingAngle?: number;
-    payload?: any;
+    /**
+     * The data point that this item represents.
+     */
+    payload?: DataPointType;
     percent?: number;
     value: number;
   };
@@ -246,15 +251,17 @@ export type PieSectorData = GeometrySector &
  *
  * https://github.com/recharts/recharts/issues/6380
  * https://github.com/recharts/recharts/discussions/6375
+ * @since 3.4
  * @public
  */
-export type PieSectorDataItem = PiePresentationProps &
+export type PieSectorDataItem<DataPointType = any> = PiePresentationProps &
   PieCoordinate &
-  PieSectorData & {
+  PieSectorData<DataPointType> & {
     cornerRadius: number | undefined;
   };
 
 /**
+ * @since 3.6
  * @public
  */
 export type PieSectorShapeProps = PieSectorDataItem &
@@ -265,6 +272,7 @@ export type PieSectorShapeProps = PieSectorDataItem &
     index: number;
   } & SVGProps<SVGPathElement>;
 /**
+ * @since 3.7
  * @public
  */
 export type PieShape = ActiveShape<PieSectorShapeProps, SVGPathElement>;
@@ -378,7 +386,7 @@ export interface PieProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<PieSectorDataItem, PolarLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<PieSectorDataItem<DataPointType>, PolarLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -397,7 +405,7 @@ export interface PieProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationMatchBy?: AnimationMatchByProp<PieSectorDataItem>;
+  animationMatchBy?: AnimationMatchByProp<PieSectorDataItem<DataPointType>>;
   className?: string;
   /**
    * Hides the whole graphical element when true.
@@ -992,7 +1000,20 @@ function PieSectors(props: PieSectorsProps) {
           (activeDataKey == null || allOtherPieProps.dataKey === activeDataKey) &&
           graphicalItemMatches;
         const inactiveShape = activeIndex ? inactiveShapeProp : null;
-        const sectorOptions = activeShape && isActive ? activeShape : inactiveShape;
+        /*
+         * Same as `activeBar` in Bar: `activeShape={true}` renders the `shape`,
+         * so a custom `shape` renders the active sector too, and it decides on its own how the active state looks like.
+         */
+        let option: ActiveShape<PieSectorShapeProps, SVGPathElement> | ActiveShape<Readonly<PieSectorDataItem>>;
+        let usesInactiveShape = false;
+        if (isActive && activeShape) {
+          option = activeShape === true ? shape : activeShape;
+        } else if (inactiveShape != null) {
+          option = inactiveShape;
+          usesInactiveShape = true;
+        } else {
+          option = shape;
+        }
         const sectorProps: PieSectorShapeProps = {
           ...entry,
           fill: allOtherPieProps.sectorPaintFills?.[i] ?? entry.fill,
@@ -1007,15 +1028,18 @@ function PieSectors(props: PieSectorsProps) {
           [DATA_ITEM_GRAPHICAL_ITEM_ID_ATTRIBUTE_NAME]: id,
         };
         /*
-         * Without `activeShape` and `inactiveShape`, the active sector renders the default shape too.
+         * The theme active styles only apply to the default sector, or to an `activeShape` object on top of it.
+         * A custom `shape` or `activeShape` (function or element) receives none of them,
+         * and neither does the deprecated `inactiveShape` when it renders the active sector.
          */
-        const activeStyleOverrides = isActive
-          ? getActiveStyleOverrides(
-              activeShape || sectorOptions == null,
-              indexedActiveStyles[i % indexedActiveStyles.length],
-              entry.payload,
-            )
-          : undefined;
+        const activeStyleOverrides =
+          isActive && !usesInactiveShape
+            ? getActiveStyleOverrides(
+                option === defaultPieSectorShape ? true : option,
+                indexedActiveStyles[i % indexedActiveStyles.length],
+                entry.payload,
+              )
+            : undefined;
         const activeSectorProps: PieSectorShapeProps =
           activeStyleOverrides == null ? sectorProps : { ...sectorProps, ...activeStyleOverrides };
 
@@ -1030,7 +1054,7 @@ function PieSectors(props: PieSectorsProps) {
             onClick={onClickFromContext(entry, i)}
           >
             <Shape<PieSectorShapeProps, SVGPathElement>
-              option={sectorOptions ?? shape}
+              option={option}
               DefaultShape={defaultPieSectorShape}
               shapeProps={activeSectorProps}
             />
@@ -1077,13 +1101,16 @@ export function computePieSectors({
   // natural angle falls below the minAngle threshold. Otherwise, minAngle
   // unnecessarily shifts all segments even when none need the boost.
   // See: https://github.com/recharts/recharts/issues/6814
+  // The minimums must also fit next to the padding, otherwise the remaining angle goes negative
+  // and the larger sectors would be drawn backwards.
   const needsMinAngleAdjustment =
     minAngle > 0 &&
     sum > 0 &&
+    notZeroItemCount * minAngle <= absDeltaAngle - totalPaddingAngle &&
     displayedData.some(entry => {
       const val = getValueByDataKey(entry, dataKey, 0);
       const percent = (isNumber(val) ? val : 0) / sum;
-      return isNonZeroNumber(val) && percent * absDeltaAngle < minAngle;
+      return isNonZeroNumber(val) && percent * (absDeltaAngle - totalPaddingAngle) < minAngle;
     });
   const effectiveMinAngle = needsMinAngleAdjustment ? minAngle : 0;
 

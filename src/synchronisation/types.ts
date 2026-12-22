@@ -2,12 +2,14 @@ import { Coordinate, DataKey, TickItem } from '../util/types';
 import { TooltipIndex } from '../state/tooltipSlice';
 
 /**
+ * @since 3.7
  * @public
  */
 export type ActiveLabel = string | number | undefined;
 
 /**
  * Despite the name, this type is used for all event types, not just mouse events.
+ * @since 3.2.1
  * @public
  */
 export type MouseHandlerDataParam = {
@@ -40,6 +42,7 @@ export type MouseHandlerDataParam = {
  * custom function: will receive two arguments and should return an index of the active tick in the current chart:
  * argument 1: ticks from the current chart
  * argument 2: active tooltip state from the other chart
+ * @since 3.11
  * @public
  */
 export type SyncMethod = 'index' | 'value' | ((ticks: ReadonlyArray<TickItem>, data: MouseHandlerDataParam) => number);

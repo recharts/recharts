@@ -80,6 +80,14 @@ export const matchByIndex = 'index' as const;
 export const matchAppend = 'append' as const;
 
 /**
+ * Every non-null object is a valid `Record<string, unknown>`: reading any string key gives a value of type `unknown`.
+ * `null` passes too, because `getValueByDataKey` already returns `undefined` for it.
+ */
+function isRecordOrNull(value: unknown): value is Record<string, unknown> | null {
+  return typeof value === 'object';
+}
+
+/**
  * Create a matching function that pairs items by a data key from their payload.
  *
  * Useful for time-series or streaming charts where new data points are added
@@ -101,8 +109,8 @@ export const matchAppend = 'append' as const;
  */
 export function matchByDataKey(dataKey: DataKey<Record<string, unknown>>): AnimationMatchBy<{ payload?: unknown }> {
   return (item: { payload?: unknown }): string | number | null => {
-    if (item.payload == null || typeof item.payload !== 'object') return null;
-    const value = getValueByDataKey(item.payload as Record<string, unknown>, dataKey);
+    if (!isRecordOrNull(item.payload)) return null;
+    const value = getValueByDataKey(item.payload, dataKey);
     if (value == null) return null;
     if (typeof value === 'string' || typeof value === 'number') return value;
     return JSON.stringify(value);
@@ -123,11 +131,10 @@ function tagAlignedItems<T>(
   for (const prev of removedPrevItems) {
     tagged.push({ status: 'removed', prev });
   }
-  for (let i = 0; i < nextItems.length; i++) {
+  for (const [i, next] of nextItems.entries()) {
     // This function intentionally pairs by array index. The strategy-specific functions above are
     // responsible for producing an alignedPrevItems array whose indices already correspond to nextItems.
     const prev = alignedPrevItems[i];
-    const next = nextItems[i]!;
     if (prev != null) {
       tagged.push({ status: 'matched', prev, next });
     } else {

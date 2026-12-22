@@ -42,6 +42,7 @@ import {
   selectRootMaxBarSize,
 } from '../../../src/state/selectors/rootPropsSelectors';
 import { selectRealScaleType } from '../../../src/state/selectors/axisSelectors';
+import { selectLegendPayload } from '../../../src/state/selectors/legendSelectors';
 import { RadialBarSettings } from '../../../src/state/types/RadialBarSettings';
 import { expectLastCalledWith } from '../../helper/expectLastCalledWith';
 import { userEventSetup } from '../../helper/userEventSetup';
@@ -584,15 +585,15 @@ describe('<RadialBar />', () => {
       assertNotNull(lastResult);
       const { a: resultA, b: resultB } = lastResult;
 
-      // The angle axis domain here is [0, 99] (the larger of the two raw values), not [0, 100].
-      // Bar 'a' (cumulative range [0, 1]) naturally spans [0, 3.64], expanded to [0, 30] by minAngle.
+      // The angle axis domain here is [0, 100], the stack total.
+      // Bar 'a' (cumulative range [0, 1]) naturally spans [0, 3.6], expanded to [0, 30] by minAngle.
       expect(resultA[0].startAngle).toBe(0);
       expect(resultA[0].endAngle).toBe(30);
 
-      // Bar 'b' (cumulative range [1, 100], stacked on top of 'a') naturally spans [3.64, 360],
+      // Bar 'b' (cumulative range [1, 100], stacked on top of 'a') naturally spans [3.6, 360],
       // well above the threshold so it is untouched - but that overlaps bar 'a's expanded range
       // by roughly 26.4°.
-      expect(resultB[0].startAngle).toBeCloseTo(360 / 99, 5);
+      expect(resultB[0].startAngle).toBeCloseTo(360 / 100, 5);
       expect(resultB[0].endAngle).toBe(360);
     });
   });
@@ -1499,6 +1500,27 @@ describe('<RadialBar />', () => {
     });
   });
 
+  describe('cornerRadius', () => {
+    const renderPaths = (cornerRadius: string | number) => {
+      const { container } = render(
+        <RadialBarChart width={400} height={400} data={PageData} innerRadius={20} outerRadius={180}>
+          <RadialBar isAnimationActive={false} dataKey="uv" cornerRadius={cornerRadius} background />
+        </RadialBarChart>,
+      );
+      return Array.from(
+        container.querySelectorAll('path.recharts-radial-bar-sector, path.recharts-radial-bar-background-sector'),
+        path => path.getAttribute('d'),
+      );
+    };
+
+    it('reads a decimal string the same as the number', () => {
+      const paths = renderPaths('7.5');
+      expect(paths).toHaveLength(PageData.length * 2);
+      expect(paths).toEqual(renderPaths(7.5));
+      expect(paths).not.toEqual(renderPaths(7));
+    });
+  });
+
   describe('state integration', () => {
     it('should report its settings to Redux state, and remove it when removed from DOM', () => {
       const polarItemsSpy = vi.fn();
@@ -1538,6 +1560,32 @@ describe('<RadialBar />', () => {
 
       expect(polarItemsSpy).toHaveBeenLastCalledWith([]);
       expect(polarItemsSpy).toHaveBeenCalledTimes(4);
+    });
+
+    it('should keep the same legend payload when the chart rerenders with the same props', () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <RadialBarChart width={100} height={100} data={PageData}>
+          <RadialBar dataKey="uv" />
+          {children}
+        </RadialBarChart>
+      ));
+      const { spy, rerenderSameComponent } = renderTestCase(selectLegendPayload);
+      const payloadBefore = spy.mock.lastCall?.[0];
+      assertNotNull(payloadBefore);
+      expect(payloadBefore).toHaveLength(PageData.length);
+
+      rerenderSameComponent();
+
+      expect(spy.mock.lastCall?.[0]).toBe(payloadBefore);
+    });
+
+    it('should not render any sectors when rendered outside of a chart', () => {
+      const { container } = render(
+        <svg>
+          <RadialBar dataKey="uv" />
+        </svg>,
+      );
+      expect(container.querySelectorAll('.recharts-radial-bar-sector')).toHaveLength(0);
     });
   });
 });

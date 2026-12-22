@@ -1,0 +1,148 @@
+import { selectZoomProjection } from '../state/selectors/zoomProjectionSelectors';
+import { isIdentityProjection, ZoomProjection } from '../util/zoom/projection';
+import { geometriesEqual, invertProjection } from '../util/zoom/projectionMath';
+import { zoomedLineLengths } from '../cartesian/zoomedLineLength';
+import { AnimationItem } from './matchBy';
+import type { AnimationInterpolateFn } from './AnimatedItems';
+import type { CartesianLayout } from '../util/types';
+import type {
+  GeometryProjector,
+  ItemsProjector,
+  SameItems,
+  ZoomAnimation,
+  ZoomAnimationCache,
+  ZoomAnimationMemory,
+  ZoomAnimationStep,
+} from './zoomAnimationRegistry';
+
+/*
+ * The zoom-aware animation of cartesian series: see `useZoomAwareAnimation` for what it does. Zoom
+ * controls register it with `useRegisterZoomAnimation`, so only charts that can zoom bundle it.
+ */
+
+const sameGeometries = <Geometry>(previous: Geometry, next: Geometry, equal: (a: unknown, b: unknown) => boolean) =>
+  equal(previous, next);
+
+function makeToZoomed<Geometry>(
+  zoomedGeometry: Geometry,
+  geometry: Geometry,
+  projection: ZoomProjection,
+  project: GeometryProjector<Geometry>,
+): ZoomAnimationCache<Geometry>['toZoomed'] {
+  if (isIdentityProjection(projection)) {
+    return frame => frame;
+  }
+  return (frame, animationElapsedTime) => {
+    if (animationElapsedTime >= 1 && geometriesEqual(frame, geometry)) {
+      return zoomedGeometry;
+    }
+    return project(frame, projection);
+  };
+}
+
+function zoomAwareStep<Geometry>(
+  previous: ZoomAnimationMemory<Geometry> | null,
+  zoomedGeometry: Geometry,
+  animationInput: unknown,
+  projection: ZoomProjection,
+  project: GeometryProjector<Geometry>,
+  sameItems: SameItems<Geometry> = sameGeometries,
+): ZoomAnimationStep<Geometry> {
+  const cache = previous?.cache;
+  const sameInputs =
+    cache != null &&
+    cache.zoomedGeometry === zoomedGeometry &&
+    cache.projection === projection &&
+    cache.project === project;
+
+  let unzoomedGeometry: Geometry;
+  if (sameInputs) {
+    unzoomedGeometry = cache.unzoomedGeometry;
+  } else if (isIdentityProjection(projection)) {
+    unzoomedGeometry = zoomedGeometry;
+  } else {
+    unzoomedGeometry = project(zoomedGeometry, invertProjection(projection));
+  }
+
+  let stableInput = animationInput;
+  let geometry = unzoomedGeometry;
+  if (previous != null && previous.rawInput === animationInput && previous.projection === projection) {
+    // Nothing changed.
+    stableInput = previous.stableInput;
+    geometry = previous.geometry;
+  } else if (
+    previous != null &&
+    previous.projection !== projection &&
+    sameItems(previous.geometry, unzoomedGeometry, geometriesEqual)
+  ) {
+    /*
+     * Only the zoom changed: carry on with the same animation. Keep the very same geometry when it is
+     * equal, or else animate towards the new one, which differs only in fields that do not follow the
+     * zoom, such as a fixed bar size.
+     */
+    stableInput = previous.stableInput;
+    geometry = geometriesEqual(previous.geometry, unzoomedGeometry) ? previous.geometry : unzoomedGeometry;
+  }
+
+  const toZoomed =
+    sameInputs && cache.geometry === geometry
+      ? cache.toZoomed
+      : makeToZoomed(zoomedGeometry, geometry, projection, project);
+
+  const nextCache: ZoomAnimationCache<Geometry> = {
+    zoomedGeometry,
+    projection,
+    project,
+    unzoomedGeometry,
+    geometry,
+    toZoomed,
+  };
+  return {
+    animation: { animationInput: stableInput, geometry, toZoomed },
+    memory: { projection, rawInput: animationInput, stableInput, geometry, cache: nextCache },
+  };
+}
+
+function projectAnimationItem<Item>(item: AnimationItem<Item>, projectOne: (item: Item) => Item): AnimationItem<Item> {
+  switch (item.status) {
+    case 'matched':
+      return { status: 'matched', prev: projectOne(item.prev), next: projectOne(item.next) };
+    case 'added':
+      return { status: 'added', next: projectOne(item.next) };
+    default:
+      return { status: 'removed', prev: projectOne(item.prev) };
+  }
+}
+
+function zoomAwareInterpolator<Item, Layout extends CartesianLayout>(
+  interpolate: AnimationInterpolateFn<Item, Layout>,
+  defaultInterpolate: AnimationInterpolateFn<Item, Layout> | undefined,
+  projection: ZoomProjection,
+  projectItems: ItemsProjector<Item>,
+): AnimationInterpolateFn<Item, Layout> {
+  if (isIdentityProjection(projection) || (defaultInterpolate != null && interpolate === defaultInterpolate)) {
+    return interpolate;
+  }
+  const inverse = invertProjection(projection);
+  const projectOne = (item: Item): Item => projectItems([item], projection)[0] ?? item;
+  return (items, animationElapsedTime, layout) =>
+    projectItems(
+      interpolate(
+        items == null ? null : items.map(item => projectAnimationItem(item, projectOne)),
+        animationElapsedTime,
+        layout,
+      ),
+      inverse,
+    );
+}
+
+/**
+ * The zoom-aware functions for animated cartesian series. Register them with
+ * `useRegisterZoomAnimation`.
+ */
+export const zoomAwareAnimation: ZoomAnimation = {
+  selectProjection: selectZoomProjection,
+  step: zoomAwareStep,
+  interpolator: zoomAwareInterpolator,
+  lineLengths: zoomedLineLengths,
+};

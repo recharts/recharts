@@ -2,6 +2,7 @@
  * A collection of all default zIndex values used by Recharts.
  *
  * You can reuse these, or you can define your own.
+ * @since 3.4.1
  * @public
  */
 export const DefaultZIndexes = {

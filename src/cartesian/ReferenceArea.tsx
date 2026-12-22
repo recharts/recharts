@@ -1,11 +1,12 @@
 import * as React from 'react';
 import { ReactElement, useEffect } from 'react';
-import { clsx } from 'clsx';
+import { clsx } from '../util/clsx';
 import { Layer } from '../container/Layer';
 import { CartesianLabelContextProvider, CartesianLabelFromLabelProp, ImplicitLabelType } from '../component/Label';
 import { rectWithPoints } from '../util/CartesianUtils';
 import { Overflowable } from '../util/IfOverflow';
 import { isNumOrStr } from '../util/DataUtils';
+import { isWellBehavedNumber } from '../util/isWellBehavedNumber';
 import { Props as RectangleProps, Rectangle } from '../shape/Rectangle';
 
 import { addArea, ReferenceAreaSettings, removeArea } from '../state/referenceElementsSlice';
@@ -157,7 +158,27 @@ export type Props<
 type StringFillProps = Omit<Props, 'fill'> & { fill?: string };
 
 const toCoordinate = (x: number | undefined, y: number | undefined): Coordinate | null =>
-  x == null || y == null ? null : { x, y };
+  isWellBehavedNumber(x) && isWellBehavedNumber(y) ? { x, y } : null;
+
+/**
+ * Maps the two edges of the area on one axis. On a band axis the area spans the whole band of both values,
+ * also when the first value is drawn after the second one (reversed axis, or values given out of order).
+ */
+const mapEdges = (
+  scale: RechartsScale,
+  has1: boolean,
+  value1: unknown,
+  has2: boolean,
+  value2: unknown,
+): [number | undefined, number | undefined] => {
+  const edge1 = has1 ? scale.map(value1, { position: 'start' }) : scale.rangeMin();
+  const edge2 = has2 ? scale.map(value2, { position: 'end' }) : scale.rangeMax();
+  if (has1 && has2 && scale.bandwidth != null && edge1 != null && edge2 != null && edge1 > edge2) {
+    const bandwidth = scale.bandwidth();
+    return [edge1 + bandwidth, edge2 - bandwidth];
+  }
+  return [edge1, edge2];
+};
 
 const getRect = (
   hasX1: boolean,
@@ -174,28 +195,33 @@ const getRect = (
     return null;
   }
 
-  const scales = new CartesianScaleHelperImpl({ x: xAxisScale, y: yAxisScale });
+  if (Number.isNaN(xValue1) || Number.isNaN(xValue2) || Number.isNaN(yValue1) || Number.isNaN(yValue2)) {
+    return null;
+  }
 
-  const p1 = toCoordinate(
-    hasX1 ? xAxisScale.map(xValue1, { position: 'start' }) : xAxisScale.rangeMin(),
-    hasY1 ? yAxisScale.map(yValue1, { position: 'start' }) : yAxisScale.rangeMin(),
-  );
-
-  const p2 = toCoordinate(
-    hasX2 ? xAxisScale.map(xValue2, { position: 'end' }) : xAxisScale.rangeMax(),
-    hasY2 ? yAxisScale.map(yValue2, { position: 'end' }) : yAxisScale.rangeMax(),
-  );
+  const [x1, x2] = mapEdges(xAxisScale, hasX1, xValue1, hasX2, xValue2);
+  const [y1, y2] = mapEdges(yAxisScale, hasY1, yValue1, hasY2, yValue2);
+  const p1 = toCoordinate(x1, y1);
+  const p2 = toCoordinate(x2, y2);
 
   // don't render the area if the scale can't compute a result that makes sense
   if (p1 == null || p2 == null) {
     return null;
   }
 
-  if (props.ifOverflow === 'discard' && (!scales.isInRange(p1) || !scales.isInRange(p2))) {
+  if (props.ifOverflow === 'discard') {
+    const scales = new CartesianScaleHelperImpl({ x: xAxisScale, y: yAxisScale });
+    if (!scales.isInRange(p1) || !scales.isInRange(p2)) {
+      return null;
+    }
+  }
+
+  const rect = rectWithPoints(p1, p2);
+  if (!isWellBehavedNumber(rect.width) || !isWellBehavedNumber(rect.height)) {
     return null;
   }
 
-  return rectWithPoints(p1, p2);
+  return rect;
 };
 
 const renderRect = (option: ReferenceAreaProps['shape'], props: SVGPropsAndEvents<RectangleProps>) => {

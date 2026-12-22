@@ -1,5 +1,5 @@
-import { createSlice, current, PayloadAction, prepareAutoBatched } from '@reduxjs/toolkit';
-import { castDraft } from 'immer';
+import { createSlice, current, PayloadAction, prepareAutoBatched, Reducer } from '@reduxjs/toolkit';
+import { castDraft } from './castDraft';
 import { ChartData } from './chartDataSlice';
 import { AxisId } from './cartesianAxisSlice';
 import { DataKey } from '../util/types';
@@ -160,4 +160,4 @@ export const {
   replacePolarGraphicalItem,
 } = graphicalItemsSlice.actions;
 
-export const graphicalItemsReducer = graphicalItemsSlice.reducer;
+export const graphicalItemsReducer: Reducer<GraphicalItemsState> = graphicalItemsSlice.reducer;

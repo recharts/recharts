@@ -11,7 +11,7 @@ import {
   useState,
 } from 'react';
 
-import { clsx } from 'clsx';
+import { clsx } from '../util/clsx';
 import { isNullish, isNumber, isNumOrStr } from '../util/DataUtils';
 import { Global } from '../util/Global';
 import { getStringSize } from '../util/DOMUtils';
@@ -109,6 +109,7 @@ const calculateWordWidths = ({ children, breakAll, style }: CalculateWordWidthsP
 
 /**
  * @inline
+ * @since 3.7
  * @public
  */
 export type TextAnchor = 'start' | 'middle' | 'end' | 'inherit';
@@ -119,12 +120,14 @@ export function isValidTextAnchor(value: string | undefined): value is TextAncho
 
 /**
  * @inline
+ * @since 3.7
  * @public
  */
 export type TextVerticalAnchor = 'start' | 'middle' | 'end';
 
 /**
  * @inline
+ * @since 3.6
  * @public
  */
 export type RenderableText = string | number | boolean | null | undefined;
@@ -983,6 +986,7 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
         {hasOutline && (
           <path
             {...svgPropertiesAndEvents(backgroundPathProps)}
+            pointerEvents={backgroundPathProps.pointerEvents ?? styleFinal.pointerEvents ?? props.pointerEvents}
             d={textPath}
             fill="none"
             stroke={outlineStroke}
@@ -996,6 +1000,7 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
         )}
         <path
           {...svgPropertiesAndEvents(backgroundPathProps)}
+          pointerEvents={backgroundPathProps.pointerEvents ?? styleFinal.pointerEvents ?? props.pointerEvents}
           d={textPath}
           fill="none"
           stroke={backgroundFill.fill}
@@ -1022,6 +1027,7 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
     <rect
       rx={defaultBackgroundRadius}
       {...svgPropertiesAndEvents(backgroundRectProps)}
+      pointerEvents={backgroundRectProps.pointerEvents ?? styleFinal.pointerEvents ?? props.pointerEvents}
       fill={backgroundFill.fill}
       className={clsx('recharts-text-background', backgroundClassName)}
       transform={transform}

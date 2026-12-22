@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { clsx } from 'clsx';
+import { clsx } from '../util/clsx';
 import { RechartsFill } from '../fill/RechartsFill';
 import { FillObjectPaint, getShapeBounds } from '../fill/fillDefinitions';
 import { PresentationAttributesWithProps, adaptEventHandlers } from '../util/types';
@@ -30,6 +30,14 @@ interface DotProps {
    * The radius of dot.
    */
   r?: number | string;
+  /**
+   * Applies to the dots of a Line or an Area that is clipped: when the chart is zoomed, or when an axis
+   * has `allowDataOverflow`.
+   *
+   * By default, the dots are clipped exactly at the plot area, like the line or area itself, so a dot on
+   * a data point at the edge is cut in half. Set `clipDot` to `false` to draw such dots whole: they reach
+   * past the plot area by half a dot, along the clipped dimensions only.
+   */
   clipDot?: boolean;
 }
 
@@ -39,15 +47,37 @@ interface DotProps {
 export type Props = Omit<PresentationAttributesWithProps<DotProps, SVGCircleElement>, 'fill'> & DotProps;
 
 /**
+ * Reads `clipDot` from a `dot` or `activeDot` option. Only an object of dot props can set it: a
+ * component, a render function or an element draws its dot as it likes and keeps the default.
+ * @param option the `dot` or `activeDot` option of a graphical item
+ * @returns false if the option is an object that sets `clipDot: false`, otherwise true
+ */
+export function readClipDot(option: unknown): boolean {
+  return !(
+    typeof option === 'object' &&
+    option != null &&
+    !React.isValidElement(option) &&
+    Reflect.get(option, 'clipDot') === false
+  );
+}
+
+/**
  * The props of the inner renderer, which gets the `fill` as a color or a `url(#…)` reference.
  */
 type StringFillProps = Omit<Props, 'fill'> & { fill?: string };
 
+const parseRadius = (r: string): number | undefined => {
+  const radius = Number(r);
+  return r.trim() !== '' && Number.isFinite(radius) ? radius : undefined;
+};
+
 const DotImpl: React.FC<StringFillProps> = props => {
   const { cx, cy, r, className } = props;
   const layerClass = clsx('recharts-dot', className);
+  // `r` may be given as a string, like the other SVG attributes.
+  const radius = typeof r === 'string' ? parseRadius(r) : r;
 
-  if (isNumber(cx) && isNumber(cy) && isNumber(r)) {
+  if (isNumber(cx) && isNumber(cy) && isNumber(radius)) {
     return (
       <circle
         {...svgPropertiesNoEvents(props)}
@@ -55,7 +85,7 @@ const DotImpl: React.FC<StringFillProps> = props => {
         className={layerClass}
         cx={cx}
         cy={cy}
-        r={r}
+        r={radius}
       />
     );
   }

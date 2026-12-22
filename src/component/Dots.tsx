@@ -1,11 +1,10 @@
 import * as React from 'react';
 import { cloneElement, isValidElement } from 'react';
-import { clsx } from 'clsx';
-import { Dot, type Props as DotProps } from '../shape/Dot';
+import { Dot, type Props as DotProps, readClipDot } from '../shape/Dot';
 import { DotSymbol, getDotSymbol } from '../shape/DotSymbol';
 import { Layer } from '../container/Layer';
 import { DataKey, DotItemDotProps, DotType } from '../util/types';
-import { isClipDot } from '../util/ReactUtils';
+import { clsx } from '../util/clsx';
 import { svgPropertiesAndEventsFromUnknown } from '../util/svgPropertiesAndEvents';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
 import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
@@ -89,7 +88,8 @@ interface DotsProps extends ZIndexable {
    */
   needClip?: boolean;
   /**
-   * Clip path ID (cartesian only)
+   * Clip path ID (cartesian only). The dots are clipped with `clipPath-${clipPathId}`, or with
+   * `clipPath-dots-${clipPathId}` when the `dot` option sets `clipDot: false`.
    */
   clipPathId?: string;
 }
@@ -110,7 +110,6 @@ export function Dots({
     return null;
   }
 
-  const clipDot = isClipDot(dot);
   const customDotProps = svgPropertiesAndEventsFromUnknown(dot);
 
   const dots = points.map((entry, i) => {
@@ -140,7 +139,7 @@ export function Dots({
 
   const layerProps: { clipPath?: string } = {};
   if (needClip && clipPathId != null) {
-    layerProps.clipPath = `url(#clipPath-${clipDot ? '' : 'dots-'}${clipPathId})`;
+    layerProps.clipPath = `url(#clipPath-${readClipDot(dot) ? '' : 'dots-'}${clipPathId})`;
   }
 
   return (
