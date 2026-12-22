@@ -52,16 +52,20 @@ describe('compareScenario', () => {
   });
 
   it('calls a time changed when the runs of both sides do not overlap', () => {
-    expect(getStepVerdict(steps([10, 11, 12]), steps([20, 21, 22]))).toBe('slower');
-    expect(getStepVerdict(steps([20, 21, 22]), steps([10, 11, 12]))).toBe('faster');
+    expect(getStepVerdict(steps([10, 11, 12, 13]), steps([20, 21, 22, 23]))).toBe('slower');
+    expect(getStepVerdict(steps([20, 21, 22, 23]), steps([10, 11, 12, 13]))).toBe('faster');
   });
 
   it('does not call a time changed when the runs overlap', () => {
-    expect(getStepVerdict(steps([10, 11, 21]), steps([20, 21, 22]))).toBe('same');
+    expect(getStepVerdict(steps([10, 11, 12, 21]), steps([20, 21, 22, 23]))).toBe('same');
+  });
+
+  it('has no verdict on times with too few runs, because they can differ by chance', () => {
+    expect(getStepVerdict(steps([10, 11, 12]), steps([20, 21, 22]))).toBe('unknown');
   });
 
   it('does not call a small change in time a change', () => {
-    expect(getStepVerdict(steps([10, 10, 10]), steps([10.5, 10.5, 10.5]))).toBe('same');
+    expect(getStepVerdict(steps([10, 10, 10, 10]), steps([10.5, 10.5, 10.5, 10.5]))).toBe('same');
   });
 
   it('reports any change in the number of elements', () => {
@@ -95,7 +99,9 @@ describe('getErrors', () => {
 
 describe('renderMarkdownSummary', () => {
   it('shows both sides and marks changes', () => {
-    const summary = renderMarkdownSummary(report([scenario(steps([10], 500), steps([20], 500))]));
+    const summary = renderMarkdownSummary(
+      report([scenario(steps([10, 10, 10, 10], 500), steps([20, 20, 20, 20], 500))]),
+    );
 
     expect(summary).toContain('| Scenario | Points | Metric | main | this branch | Change |  |');
     expect(summary).toContain('| bar/zoom | 2000 | per step | 10.0 ms | 20.0 ms | +100% | **slower** |');

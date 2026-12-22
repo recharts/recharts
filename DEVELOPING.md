@@ -311,7 +311,8 @@ fonts and anti-aliasing do not matter here, and both sides always run in the sam
 ## Reading the result
 
 A time is called slower or faster only when the median changed by 10% or more and every run of one side was slower than
-every run of the other. To look for a smaller change, use more `--repeats`. Times of one or two milliseconds vary the
+every run of
+the other. With fewer than four `--repeats` there is no verdict on times, because then this happens by chance. To look for a smaller change, use more `--repeats`. Times of one or two milliseconds vary the
 most. To check that a change is real, run it again with the same `--filter`.
 
 The report never fails because something got slower. It exits with an error only when a scenario cannot run on your branch.

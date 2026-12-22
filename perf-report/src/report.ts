@@ -47,6 +47,12 @@ const METRIC_NAMES: Readonly<Record<PerfMetric, string>> = {
 /** A smaller change in time than this is never called a change, however steady the runs were. */
 export const MIN_CHANGE_PERCENT = 10;
 
+/**
+ * Two sides that are equally fast can still end up with runs that do not overlap, by chance: one time in three
+ * with two runs each, one in 35 with four, one in 126 with five. With fewer runs than this, times get no verdict.
+ */
+export const MIN_RUNS_FOR_VERDICT = 4;
+
 export type PerfVerdict = 'slower' | 'faster' | 'more' | 'fewer' | 'same' | 'unknown';
 
 export type PerfComparison = {
@@ -91,6 +97,9 @@ function getVerdict(
       return 'same';
     }
     return changePercent > 0 ? 'more' : 'fewer';
+  }
+  if (Math.min(base.length, head.length) < MIN_RUNS_FOR_VERDICT) {
+    return 'unknown';
   }
   if (changePercent >= MIN_CHANGE_PERCENT && Math.min(...head) > Math.max(...base)) {
     return 'slower';

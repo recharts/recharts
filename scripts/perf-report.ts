@@ -24,7 +24,7 @@
  *
  * Options:
  *   --interaction <name>   what to do with the stories that --story finds: none (default), hover, brush or pan
- *   --repeats <n>   runs per scenario and side, default 5. More runs find smaller changes
+ *   --repeats <n>   runs per scenario and side, default 5. More runs find smaller changes, fewer than 4 give no verdict
  *   --skip-build    use the existing es6 build of this checkout instead of rebuilding it
  *   --out <dir>     output folder, default perf-report/data
  *
