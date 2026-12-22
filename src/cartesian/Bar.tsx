@@ -1523,7 +1523,9 @@ export function computeBarRectangles({
           height += delta;
         }
         if (hasStackGap) {
-          height -= mathSign(height) * Math.min(stackGap, Math.abs(height) / 2);
+          height -=
+            mathSign(height) *
+            Math.min(stackGap, Math.abs(height) / 2, Math.max(0, Math.abs(height) - Math.abs(minPointSize)));
         }
       } else {
         const baseValueScale = xAxis.scale.map(value[0]);
@@ -1553,7 +1555,9 @@ export function computeBarRectangles({
           width += delta;
         }
         if (hasStackGap) {
-          const gap = mathSign(width) * Math.min(stackGap, Math.abs(width) / 2);
+          const gap =
+            mathSign(width) *
+            Math.min(stackGap, Math.abs(width) / 2, Math.max(0, Math.abs(width) - Math.abs(minPointSize)));
           x += gap;
           width -= gap;
         }

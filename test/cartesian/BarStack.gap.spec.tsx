@@ -74,6 +74,31 @@ describe('BarStack gap', () => {
     expect(spaced[2].height).toBeCloseTo(original[2].height / 2);
   });
 
+  it.each(['horizontal', 'vertical'] as const)('preserves minPointSize in the %s layout', layout => {
+    const chart = (gap: number) => (
+      <BarChart width={300} height={300} data={[{ a: 80, b: 1, c: 5 }]} layout={layout}>
+        <XAxis type={layout === 'vertical' ? 'number' : 'category'} domain={[0, 100]} hide />
+        <YAxis type={layout === 'horizontal' ? 'number' : 'category'} domain={[0, 100]} hide />
+        <BarStack gap={gap}>
+          <Bar dataKey="a" isAnimationActive={false} />
+          <Bar dataKey="b" minPointSize={10} isAnimationActive={false} />
+          <Bar dataKey="c" minPointSize={10} isAnimationActive={false} />
+        </BarStack>
+      </BarChart>
+    );
+    const { container, rerender } = rechartsTestRender(chart(0));
+    const original = getGeometry(container);
+    const dimension = layout === 'horizontal' ? 'height' : 'width';
+    expect(original[1][dimension]).toBeCloseTo(10);
+    expect(original[2][dimension]).toBeGreaterThan(10);
+    expect(original[2][dimension]).toBeLessThan(16);
+
+    rerender(chart(6));
+    const spaced = getGeometry(container);
+    expect(spaced[0]).toEqual(original[0]);
+    expect(spaced[1]).toEqual(original[1]);
+    expect(spaced[2][dimension]).toBeCloseTo(10);
+  });
   it('does not separate positive and negative stacks at zero', () => {
     const chart = (gap: number) => (
       <BarChart width={300} height={300} data={[{ a: -20, b: 30, c: -10 }]} stackOffset="sign">
