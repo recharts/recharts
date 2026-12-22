@@ -955,6 +955,39 @@ describe('<ReferenceArea />', () => {
       expect.soft(area).toHaveAttribute('width', '59.0909');
     });
 
+    it('should cover both adjacent categories when x1 comes after x2 with zero category gap', () => {
+      const catData = [
+        { name: 'A', uv: 100 },
+        { name: 'B', uv: 200 },
+        { name: 'C', uv: 300 },
+        { name: 'D', uv: 400 },
+      ];
+      const renderZeroGap = (x1: string, x2: string, reversed = false) => {
+        const { container } = render(
+          <BarChart width={260} height={200} data={catData}>
+            <XAxis dataKey="name" reversed={reversed} />
+            <YAxis />
+            <Bar dataKey="uv" isAnimationActive={false} />
+            <ReferenceArea x1={x1} x2={x2} />
+          </BarChart>,
+        );
+        return container.querySelectorAll('.recharts-reference-area-rect');
+      };
+
+      const normal = renderZeroGap('B', 'C');
+      expect(normal).toHaveLength(1);
+      const expectedWidth = normal[0]?.getAttribute('width');
+      expect(expectedWidth).toBeTruthy();
+
+      const outOfOrder = renderZeroGap('C', 'B');
+      expect(outOfOrder).toHaveLength(1);
+      expect(outOfOrder[0]).toHaveAttribute('width', expectedWidth);
+
+      const reversed = renderZeroGap('B', 'C', true);
+      expect(reversed).toHaveLength(1);
+      expect(reversed[0]).toHaveAttribute('width', expectedWidth);
+    });
+
     it('should cover both edge categories on a reversed category YAxis', () => {
       const renderVerticalArea = (reversed: boolean) => {
         const { container } = render(
