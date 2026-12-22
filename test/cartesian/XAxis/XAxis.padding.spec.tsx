@@ -729,3 +729,36 @@ describe('XAxis padding', () => {
     );
   });
 });
+
+describe('XAxis padding with duplicate values', () => {
+  const duplicateData = [
+    { x: 10, y: 100 },
+    { x: 10, y: 140 },
+    { x: 20, y: 200 },
+    { x: 30, y: 150 },
+  ];
+
+  it.each(['gap', 'no-gap'] as const)(
+    'should keep the edge padding for padding=%s when two data points share the same x',
+    padding => {
+      const { container } = render(
+        <BarChart width={300} height={210} data={duplicateData}>
+          <Bar dataKey="y" barSize={36} isAnimationActive={false} />
+          <XAxis dataKey="x" type="number" domain={['dataMin', 'dataMax']} padding={padding} />
+          <YAxis />
+        </BarChart>,
+      );
+
+      const bars = Array.from(container.querySelectorAll('.recharts-bar-rectangle path')).map(path => ({
+        x: Number(path.getAttribute('x')),
+        width: Number(path.getAttribute('width')),
+      }));
+      const chartLeft = 65;
+      const chartRight = 295;
+      const leftmostBar = bars.reduce((a, b) => (a.x < b.x ? a : b));
+      const rightmostBar = bars.reduce((a, b) => (a.x > b.x ? a : b));
+      expect(leftmostBar.x).toBeGreaterThan(chartLeft);
+      expect(rightmostBar.x + rightmostBar.width).toBeLessThan(chartRight);
+    },
+  );
+});

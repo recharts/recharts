@@ -1504,7 +1504,10 @@ export const selectSmallestDistanceBetweenValues: (
         continue;
       }
       const distance = next - curr;
-      smallestDistanceBetweenValues = Math.min(smallestDistanceBetweenValues, distance);
+      // Duplicate values have zero distance. They share one position, so they must not collapse the padding to 0.
+      if (distance > 0) {
+        smallestDistanceBetweenValues = Math.min(smallestDistanceBetweenValues, distance);
+      }
     }
     return smallestDistanceBetweenValues / diff;
   },
