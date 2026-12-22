@@ -25,6 +25,14 @@ function zoomStatesEqual(a: ZoomState, b: ZoomState): boolean {
   return viewportsEqual(a.x, b.x) && viewportsEqual(a.y, b.y);
 }
 
+/**
+ * Two charts have separate Date objects for the same instant, so compare dates by their timestamp.
+ * String(date) would drop the milliseconds.
+ */
+function getComparableLabel(label: unknown): string {
+  return String(label instanceof Date ? label.getTime() : label);
+}
+
 type IncomingZoomUpdate = {
   viewport: ZoomState;
   sequence: number;
@@ -36,7 +44,7 @@ type IncomingZoomUpdate = {
  *
  * Handles three sync methods:
  * - 'index': passes through the tooltip index with coordinate scaling between chart viewBoxes
- * - 'value': matches the incoming label against this chart's axis ticks by string comparison
+ * - 'value': matches the incoming label against this chart's axis ticks by string comparison, or by timestamp for dates
  * - function: delegates tick resolution to a user-provided callback
  *
  * When a synced label has no matching tick (e.g. sparse chart), the tooltip is hidden
@@ -151,8 +159,12 @@ function useTooltipSyncEventsListener() {
         const activeTooltipIndex = syncMethod(tooltipTicks, syncMethodParam);
         activeTick = tooltipTicks[activeTooltipIndex];
       } else if (syncMethod === 'value') {
-        // labels are always strings, tick.value might be a string or a number, depending on axis type
-        activeTick = tooltipTicks.find(tick => String(tick.value) === action.payload.label);
+        // tick.value might be a string, a number, or a Date, depending on the data and axis type
+        const { label } = action.payload;
+        if (label != null) {
+          const incomingLabel = getComparableLabel(label);
+          activeTick = tooltipTicks.find(tick => getComparableLabel(tick.value) === incomingLabel);
+        }
       }
 
       const { coordinate } = action.payload;
