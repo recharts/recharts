@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { describe, it, expect } from 'vitest';
-import { Bar, BarChart, BarStack, XAxis, YAxis } from '../../src';
+import { Bar, BarChart, BarStack, ComposedChart, Line, XAxis, YAxis } from '../../src';
 import { rechartsTestRender } from '../helper/createSelectorTestCase';
 import { getAllBarPaths } from '../helper/expectBars';
 
@@ -42,9 +42,9 @@ describe('BarStack gap', () => {
     const spaced = getGeometry(container);
     expect(spaced).toHaveLength(original.length);
 
+    const firstVisibleSegments = [0, 1, 3];
     const expected = original.map((rect, index) => {
-      // The first visible segment of each stack keeps its full size.
-      if ([0, 1, 3].includes(index)) {
+      if (firstVisibleSegments.includes(index)) {
         return rect;
       }
       return layout === 'horizontal'
@@ -57,6 +57,49 @@ describe('BarStack gap', () => {
     expect(getGeometry(container)).toEqual(original);
   });
 
+  it.each(['horizontal', 'vertical'] as const)(
+    'applies a one-pixel gap only to stacked bars in a %s ComposedChart',
+    layout => {
+      const chart = (gap: number) => (
+        <ComposedChart
+          width={300}
+          height={300}
+          data={[
+            { a: 20, b: 30, c: 15, trend: 40 },
+            { a: 30, b: 20, c: 25, trend: 35 },
+          ]}
+          layout={layout}
+        >
+          <XAxis type={layout === 'vertical' ? 'number' : 'category'} hide />
+          <YAxis type={layout === 'horizontal' ? 'number' : 'category'} hide />
+          <BarStack gap={gap}>
+            <Bar dataKey="a" radius={4} isAnimationActive={false} />
+            <Bar dataKey="b" radius={4} isAnimationActive={false} />
+          </BarStack>
+          <Bar dataKey="c" isAnimationActive={false} />
+          <Line dataKey="trend" isAnimationActive={false} />
+        </ComposedChart>
+      );
+      const { container, rerender } = rechartsTestRender(chart(0));
+      const original = getGeometry(container);
+      expect(original).toHaveLength(6);
+      const line = container.querySelector('.recharts-line-curve')?.getAttribute('d');
+      expect(line).toBeTruthy();
+
+      rerender(chart(1));
+      const expected = original.map((rect, index) => {
+        if (index !== 2 && index !== 3) {
+          return rect;
+        }
+        return layout === 'horizontal'
+          ? { ...rect, height: rect.height - 1 }
+          : { ...rect, x: rect.x + 1, width: rect.width - 1 };
+      });
+      expect(getGeometry(container)).toEqual(expected);
+      expect(container.querySelector('.recharts-line-curve')?.getAttribute('d')).toBe(line);
+      expect(getAllBarPaths(container)[2].getAttribute('radius')).toBe('4');
+    },
+  );
   it('preserves the outer edge on a reversed numeric axis', () => {
     const { container, rerender } = rechartsTestRender(renderChart(0, 'vertical', true));
     const original = getGeometry(container);

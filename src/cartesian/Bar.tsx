@@ -1487,9 +1487,9 @@ export function computeBarRectangles({
             return false;
           }
           const [start, end] = truncateByDomain(point, stackedDomain);
-          // Only adjacent, non-zero segments growing in the same direction
-          // share an edge. The first segment on either side of zero stays put.
-          return end === value[0] && (end - start) * (value[1] - value[0]) > 0;
+          const sharesEdge = end === value[0];
+          const growsInSameDirection = (end - start) * (value[1] - value[0]) > 0;
+          return sharesEdge && growsInSameDirection;
         });
 
       if (layout === 'horizontal') {
