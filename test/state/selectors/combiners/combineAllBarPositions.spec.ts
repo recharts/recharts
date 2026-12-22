@@ -104,4 +104,36 @@ describe('combineAllBarPositions', () => {
       { offset: 201, size: 160 },
     ]);
   });
+
+  describe('when only some bars have barSize', () => {
+    const sized = { stackId: undefined, dataKeys: ['uv'], barSize: 20 };
+    const unsized = { stackId: undefined, dataKeys: ['pv'], barSize: undefined };
+    const getPositions = (sizeList: SizeList, maxBarSize?: number) =>
+      combineAllBarPositions(sizeList, maxBarSize, 4, '10%', 100, 100, undefined)?.map(p => p.position);
+
+    it('should give the remaining space to the bar without barSize, regardless of order', () => {
+      expect(getPositions([sized, unsized])).toEqual([
+        { offset: 10, size: 20 },
+        { offset: 34, size: 56 },
+      ]);
+      expect(getPositions([unsized, sized])).toEqual([
+        { offset: 10, size: 56 },
+        { offset: 70, size: 20 },
+      ]);
+    });
+
+    it('should apply maxBarSize to the bar without barSize', () => {
+      expect(getPositions([sized, unsized], 30)).toEqual([
+        { offset: 23, size: 20 },
+        { offset: 47, size: 30 },
+      ]);
+    });
+
+    it('should keep all bars visible when barSize leaves no free space', () => {
+      expect(getPositions([{ ...sized, barSize: 100 }, unsized])).toEqual([
+        { offset: 5, size: 45 },
+        { offset: 50, size: 45 },
+      ]);
+    });
+  });
 });

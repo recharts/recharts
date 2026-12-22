@@ -21,19 +21,28 @@ function getBarPositions(
   let result: ReadonlyArray<BarWithPosition>;
   const initialValue: ReadonlyArray<BarWithPosition> = [];
 
-  // whether is barSize set by user
-  // Okay but why does it check only for the first element? What if the first element is set but others are not?
-  if (isWellBehavedNumber(sizeList[0]?.barSize)) {
+  const explicitSizes = sizeList.map(entry => entry.barSize).filter(isWellBehavedNumber);
+  if (explicitSizes.length > 0) {
     let useFull = false;
     let fullBarSize: number = bandSize / len;
-    let sum = sizeList.reduce((res, entry) => res + (entry.barSize || 0), 0);
+    let sum = explicitSizes.reduce((res, size) => res + size, 0);
     sum += (len - 1) * realBarGap;
 
-    if (sum >= bandSize) {
+    // bars without barSize share the space that the explicitly sized bars leave free
+    const autoSizedCount = len - explicitSizes.length;
+    const freeSpace = bandSize - 2 * getPercentValue(barCategoryGap, bandSize, 0, true) - sum;
+    const hasRoomForAutoSized = autoSizedCount > 0 && freeSpace > 0;
+    const autoSize = Math.min(
+      hasRoomForAutoSized ? freeSpace / autoSizedCount : fullBarSize,
+      isWellBehavedNumber(maxBarSize) ? maxBarSize : Infinity,
+    );
+    sum += autoSizedCount * autoSize;
+
+    if (!hasRoomForAutoSized && sum >= bandSize) {
       sum -= (len - 1) * realBarGap;
       realBarGap = 0;
     }
-    if (sum >= bandSize && fullBarSize > 0) {
+    if (!hasRoomForAutoSized && sum >= bandSize && fullBarSize > 0) {
       useFull = true;
       fullBarSize *= 0.9;
       sum = len * fullBarSize;
@@ -49,7 +58,7 @@ function getBarPositions(
           dataKeys: entry.dataKeys,
           position: {
             offset: prev.offset + prev.size + realBarGap,
-            size: useFull ? fullBarSize : (entry.barSize ?? 0),
+            size: useFull ? fullBarSize : (entry.barSize ?? autoSize),
           },
         };
         const newRes: Array<BarWithPosition> = [...res, newPosition];
