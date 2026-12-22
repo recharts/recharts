@@ -381,7 +381,6 @@ function HorizontalStripes(props: CartesianGridInternalProps) {
   const roundedSortedHorizontalPoints = horizontalPoints.map(e => Math.round(e + y - y)).sort((a, b) => a - b);
   // The points are rounded, so compare them with the rounded top edge of the grid
   const roundedY = Math.round(y);
-  // Why is this condition `!==` instead of `<=` ?
   if (roundedY !== roundedSortedHorizontalPoints[0]) {
     // The first stripe starts at the top edge of the grid, not at the top edge of the chart
     roundedSortedHorizontalPoints.unshift(roundedY);
