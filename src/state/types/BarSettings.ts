@@ -7,6 +7,7 @@ export type BarSettings = BaseCartesianGraphicalItemSettings &
     type: 'bar';
     maxBarSize: number | undefined;
     minPointSize: MinPointSize;
+    stackGap?: number;
     /**
      * When true, zero-dimension bars are not filtered out because the custom shape may still render something visible.
      */

@@ -42,12 +42,21 @@ export type BarStackProps = {
    * @defaultValue 0
    */
   radius?: RectRadius;
+  /**
+   * Space in pixels between adjacent non-zero bars in this stack.
+   * Very short segments use a smaller gap so they remain visible.
+   * The outer bounds of the stack and the data values are unaffected.
+   *
+   * @defaultValue 0
+   */
+  gap?: number;
   children?: ReactNode;
 };
 
 export type BarStackSettings = {
   stackId: NormalizedStackId;
   radius: RectRadius;
+  gap: number;
 };
 
 const BarStackContext = createContext<BarStackSettings | undefined>(undefined);
@@ -70,8 +79,11 @@ export const useStackId = (childStackId: StackId | undefined): NormalizedStackId
   return getNormalizedStackId(childStackId);
 };
 
+export const useBarStackGap = (): number => useContext(BarStackContext)?.gap ?? 0;
+
 export const defaultBarStackProps = {
   radius: 0,
+  gap: 0,
 } as const satisfies Partial<BarStackProps>;
 
 const getClipPathId = (stackId: NormalizedStackId, index: number): string => {
@@ -157,11 +169,12 @@ const BarStackClipPath = ({ stackId, radius }: { stackId: NormalizedStackId; rad
 
 const BarStackImpl = (props: BarStackProps) => {
   const resolvedStackId = useUniqueId('recharts-bar-stack', getNormalizedStackId(props.stackId));
-  const { children, radius } = resolveDefaultProps(props, defaultBarStackProps);
+  const { children, radius, gap } = resolveDefaultProps(props, defaultBarStackProps);
+  const normalizedGap = Number.isFinite(gap) ? Math.max(0, gap) : 0;
 
   const context: BarStackSettings = useMemo(
-    (): BarStackSettings => ({ stackId: resolvedStackId, radius }),
-    [resolvedStackId, radius],
+    (): BarStackSettings => ({ stackId: resolvedStackId, radius, gap: normalizedGap }),
+    [resolvedStackId, radius, normalizedGap],
   );
   return (
     <BarStackContext.Provider value={context}>
