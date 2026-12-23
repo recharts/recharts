@@ -28,7 +28,7 @@ const alternate = (step: number): number => (step % 2 === 0 ? -step : step);
 const hover: Interaction = {
   step: index => {
     const symbols = document.querySelectorAll('.recharts-scatter-symbol');
-    const symbol = symbols[(index * 97) % symbols.length];
+    const symbol = symbols[index % symbols.length];
     if (symbol != null) {
       // The Tooltip of a Scatter follows its symbols, not the plot. React derives mouseenter from mouseover.
       const { left, top } = symbol.getBoundingClientRect();

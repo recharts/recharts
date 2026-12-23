@@ -105,6 +105,9 @@ async function buildPage(packageRoot: string, outputDirectory: string): Promise<
   if (!fs.existsSync(path.join(packageRoot, 'es6', 'index.js'))) {
     throw new Error(`${packageRoot} has no es6 build. Run npm run build-es6 there first.`);
   }
+  // Vite prefers this over its `mode`, both for picking the build of React and for compiling JSX. Without it,
+  // a NODE_ENV from the outside could end up in a cached page, and the other side would run another React.
+  process.env.NODE_ENV = 'production';
   // Built elsewhere and moved at the end, so that an interrupted build never looks like a finished one.
   const temporaryDirectory = `${outputDirectory}.building`;
   await build({

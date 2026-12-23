@@ -75,6 +75,8 @@ describe('compareScenario', () => {
     expect(getVerdict(1000, 1001)).toBe('more');
     expect(getVerdict(1000, 999)).toBe('fewer');
     expect(getVerdict(1000, 1000)).toBe('same');
+    expect(getVerdict(0, 0)).toBe('same');
+    expect(getVerdict(0, 5)).toBe('more');
   });
 
   it('leaves out the step when the scenario only mounts', () => {

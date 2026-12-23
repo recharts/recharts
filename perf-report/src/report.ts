@@ -89,14 +89,20 @@ function getVerdict(
   head: ReadonlyArray<number>,
   changePercent: number | null,
 ): PerfVerdict {
-  if (changePercent == null) {
+  const baseMedian = median(base);
+  const headMedian = median(head);
+  if (baseMedian == null || headMedian == null) {
     return 'unknown';
   }
   if (metric === 'elements') {
-    if (changePercent === 0) {
+    // Compared directly, because there is no percentage when the base has none.
+    if (headMedian === baseMedian) {
       return 'same';
     }
-    return changePercent > 0 ? 'more' : 'fewer';
+    return headMedian > baseMedian ? 'more' : 'fewer';
+  }
+  if (changePercent == null) {
+    return 'unknown';
   }
   if (Math.min(base.length, head.length) < MIN_RUNS_FOR_VERDICT) {
     return 'unknown';
