@@ -1012,6 +1012,7 @@ describe('<Pie />', () => {
           },
           hover: {
             active: true,
+            activationCount: 1,
             index: '0',
             dataKey: 'cy',
             coordinate: {
@@ -1258,6 +1259,7 @@ describe('<Pie />', () => {
           },
           hover: {
             active: true,
+            activationCount: 1,
             coordinate: { x: 122, y: 200 },
             dataKey: 'cy',
             index: '2',
@@ -1737,6 +1739,7 @@ describe('<Pie />', () => {
           },
           hover: {
             active: true,
+            activationCount: 1,
             index: '0',
             dataKey: 'cy',
             coordinate: {

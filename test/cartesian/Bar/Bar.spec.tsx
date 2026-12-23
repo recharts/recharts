@@ -1829,6 +1829,7 @@ describe('mouse interactions in stacked bar: https://github.com/recharts/rechart
           click: noInteraction,
           hover: {
             active: true,
+            activationCount: 1,
             coordinate: {
               x: 50,
               y: 80,

@@ -95,6 +95,30 @@ describe('Tooltip dismissed with Escape', () => {
       expectTooltipVisible(container);
     });
 
+    it('should stay dismissed after the pointer leaves, and reopen when it enters the same sector again when active=true', () => {
+      const container = renderPie('hover', true);
+      fireEvent.mouseEnter(getElement(container, sector));
+      expectTooltipVisible(container);
+      pressEscape();
+      expectTooltipNotVisible(container);
+
+      fireEvent.mouseLeave(getElement(container, sector));
+      expectTooltipNotVisible(container);
+      fireEvent.mouseEnter(getElement(container, sector));
+      expectTooltipVisible(container);
+    });
+
+    it('should stay dismissed when the pointer leaves and enters the clicked sector when active=true and trigger=click', () => {
+      const container = renderPie('click', true);
+      fireEvent.click(getElement(container, sector));
+      expectTooltipVisible(container);
+      pressEscape();
+
+      fireEvent.mouseLeave(getElement(container, sector));
+      fireEvent.mouseEnter(getElement(container, sector));
+      expectTooltipNotVisible(container);
+    });
+
     it('should ignore Escape pressed while the tooltip is hidden', () => {
       const container = renderPie('hover');
       fireEvent.mouseEnter(getElement(container, sector));
@@ -163,6 +187,88 @@ describe('Tooltip dismissed with Escape', () => {
 
       fireEvent.click(getElement(container, '.recharts-bar-rectangle'));
       expectTooltipVisible(container);
+    });
+  });
+
+  describe.each(['index', 'value'] as const)('in synchronized charts with syncMethod=%s', syncMethod => {
+    const pointer = { clientX: 200, clientY: 100 };
+
+    function renderCharts(trigger: 'click' | 'hover', active?: boolean) {
+      const { container } = render(
+        <>
+          {['chart-a', 'chart-b'].map(className => (
+            <div key={className} className={className}>
+              <LineChart width={400} height={300} data={data} syncId="dismiss-sync" syncMethod={syncMethod}>
+                <XAxis dataKey="name" />
+                <Line dataKey="value" isAnimationActive={false} />
+                <Tooltip trigger={trigger} active={active} isAnimationActive={false} />
+              </LineChart>
+            </div>
+          ))}
+        </>,
+      );
+      return { chartA: getElement(container, '.chart-a'), chartB: getElement(container, '.chart-b') };
+    }
+
+    function click(chart: Element) {
+      fireEvent.click(getElement(chart, '.recharts-wrapper'), pointer);
+    }
+
+    function hover(chart: Element) {
+      fireEvent.mouseMove(getElement(chart, '.recharts-wrapper'), pointer);
+      flushTimers();
+    }
+
+    it('should reopen both tooltips after clicking the same coordinate again', () => {
+      const { chartA, chartB } = renderCharts('click');
+      click(chartA);
+      expectTooltipVisible(chartA);
+      expectTooltipVisible(chartB);
+
+      pressEscape();
+      expectTooltipNotVisible(chartA);
+      expectTooltipNotVisible(chartB);
+
+      click(chartA);
+      expectTooltipVisible(chartA);
+      expectTooltipVisible(chartB);
+    });
+
+    it('should reopen the receiving tooltip after clicking the same coordinate in its own chart', () => {
+      const { chartA, chartB } = renderCharts('click');
+      click(chartA);
+      pressEscape();
+      expectTooltipNotVisible(chartB);
+
+      click(chartB);
+      expectTooltipVisible(chartB);
+    });
+
+    it('should reopen both tooltips after the pointer returns to the same coordinate when active=true', () => {
+      const { chartA, chartB } = renderCharts('hover', true);
+      hover(chartA);
+      expectTooltipVisible(chartA);
+      expectTooltipVisible(chartB);
+
+      pressEscape();
+      fireEvent.mouseLeave(getElement(chartA, '.recharts-wrapper'));
+      expectTooltipNotVisible(chartA);
+      expectTooltipNotVisible(chartB);
+
+      hover(chartA);
+      expectTooltipVisible(chartA);
+      expectTooltipVisible(chartB);
+    });
+
+    it('should reopen both tooltips after the pointer moves to the same coordinate of the other chart when active=true', () => {
+      const { chartA, chartB } = renderCharts('hover', true);
+      hover(chartA);
+      pressEscape();
+      fireEvent.mouseLeave(getElement(chartA, '.recharts-wrapper'));
+
+      hover(chartB);
+      expectTooltipVisible(chartA);
+      expectTooltipVisible(chartB);
     });
   });
 });

@@ -364,8 +364,8 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
   const coordinate: Coordinate | undefined = useAppSelector(state =>
     selectActiveCoordinate(state, tooltipEventType, trigger, defaultIndexAsString),
   );
-  const clickCount: number | undefined = useAppSelector(
-    state => selectTooltipInteractionState(state, tooltipEventType, trigger, defaultIndexAsString).clickCount,
+  const activationCount: number | undefined = useAppSelector(
+    state => selectTooltipInteractionState(state, tooltipEventType, trigger, defaultIndexAsString).activationCount,
   );
   const payload: TooltipPayload | undefined = payloadFromRedux;
   const tooltipPortalFromContext = useTooltipPortal();
@@ -386,7 +386,15 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
   });
   const finalLabel = tooltipEventType === 'axis' ? labelFromRedux : undefined;
 
-  useTooltipChartSynchronisation(tooltipEventType, trigger, coordinate, finalLabel, activeIndex, finalIsActive);
+  useTooltipChartSynchronisation(
+    tooltipEventType,
+    trigger,
+    coordinate,
+    finalLabel,
+    activeIndex,
+    finalIsActive,
+    activationCount,
+  );
 
   const tooltipPortal = portalFromProps ?? tooltipPortalFromContext;
   if (tooltipPortal == null || viewBox == null || tooltipEventType == null) {
@@ -429,7 +437,7 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
       animationEasing={animationEasing}
       isAnimationActive={isAnimationActive}
       active={finalIsActive}
-      clickCount={clickCount}
+      activationCount={activationCount}
       coordinate={coordinate}
       hasPayload={hasPayload}
       offset={offset}

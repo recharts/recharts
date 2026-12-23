@@ -189,12 +189,13 @@ export type TooltipInteractionState = {
    */
   coordinate: Coordinate | PolarCoordinate | undefined;
   /**
-   * How many times the user has activated this interaction by clicking. Undefined if this is not a click interaction.
+   * Increases every time the user activates this interaction: with every click, or when hover starts again after it ended.
+   * Undefined if the user has not activated it using a pointer.
    *
-   * Clicking the same place twice leaves all other properties unchanged,
-   * and a Tooltip dismissed using the Escape key needs to know about the second click so that it can open again.
+   * Activating the same place twice can leave all other properties unchanged,
+   * and a Tooltip dismissed using the Escape key needs to know about the second activation so that it can open again.
    */
-  clickCount?: number;
+  activationCount?: number;
 };
 
 export type TooltipSyncState = TooltipInteractionState & {
@@ -387,6 +388,21 @@ export type KeyboardTooltipActionPayload = {
   activeCoordinate: Coordinate | undefined;
 };
 
+/**
+ * Continues from the count received from synchronised charts, so that an activation in this chart
+ * is never mistaken for the activation that another chart has already reported.
+ *
+ * @param syncInteraction what the synchronised charts have reported
+ * @param interaction the interaction that is being activated
+ * @returns the next activation count
+ */
+function getNextActivationCount(
+  syncInteraction: Pick<TooltipSyncState, 'activationCount'>,
+  interaction: Pick<TooltipInteractionState, 'activationCount'>,
+): number {
+  return Math.max(interaction.activationCount ?? 0, syncInteraction.activationCount ?? 0) + 1;
+}
+
 const tooltipSlice = createSlice({
   name: 'tooltip',
   initialState,
@@ -423,6 +439,12 @@ const tooltipSlice = createSlice({
       state.syncInteraction.active = false;
       state.syncInteraction.sourceViewBox = undefined;
       state.keyboardInteraction.active = false;
+      if (!state.itemInteraction.hover.active) {
+        state.itemInteraction.hover.activationCount = getNextActivationCount(
+          state.syncInteraction,
+          state.itemInteraction.hover,
+        );
+      }
       state.itemInteraction.hover.active = true;
       state.itemInteraction.hover.index = action.payload.activeIndex;
       state.itemInteraction.hover.dataKey = action.payload.activeDataKey;
@@ -447,7 +469,10 @@ const tooltipSlice = createSlice({
       state.syncInteraction.active = false;
       state.syncInteraction.sourceViewBox = undefined;
       state.itemInteraction.click.active = true;
-      state.itemInteraction.click.clickCount = (state.itemInteraction.click.clickCount ?? 0) + 1;
+      state.itemInteraction.click.activationCount = getNextActivationCount(
+        state.syncInteraction,
+        state.itemInteraction.click,
+      );
       state.keyboardInteraction.active = false;
       state.itemInteraction.click.index = action.payload.activeIndex;
       state.itemInteraction.click.dataKey = action.payload.activeDataKey;
@@ -457,6 +482,12 @@ const tooltipSlice = createSlice({
     setMouseOverAxisIndex(state, action: PayloadAction<AxisTooltipActionPayload>) {
       state.syncInteraction.active = false;
       state.syncInteraction.sourceViewBox = undefined;
+      if (!state.axisInteraction.hover.active) {
+        state.axisInteraction.hover.activationCount = getNextActivationCount(
+          state.syncInteraction,
+          state.axisInteraction.hover,
+        );
+      }
       state.axisInteraction.hover.active = true;
       state.keyboardInteraction.active = false;
       state.axisInteraction.hover.index = action.payload.activeIndex;
@@ -468,7 +499,10 @@ const tooltipSlice = createSlice({
       state.syncInteraction.sourceViewBox = undefined;
       state.keyboardInteraction.active = false;
       state.axisInteraction.click.active = true;
-      state.axisInteraction.click.clickCount = (state.axisInteraction.click.clickCount ?? 0) + 1;
+      state.axisInteraction.click.activationCount = getNextActivationCount(
+        state.syncInteraction,
+        state.axisInteraction.click,
+      );
       state.axisInteraction.click.index = action.payload.activeIndex;
       state.axisInteraction.click.dataKey = action.payload.activeDataKey;
       state.axisInteraction.click.coordinate = action.payload.activeCoordinate;

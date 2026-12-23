@@ -68,6 +68,7 @@ describe('useTooltipChartSynchronisation', () => {
         'my-sync-id',
         setSyncInteraction({
           active: true,
+          activationCount: 1,
           coordinate: {
             x: 202.5,
             y: 200,
@@ -121,6 +122,7 @@ describe('useTooltipChartSynchronisation', () => {
         'my-sync-id',
         setSyncInteraction({
           active: true,
+          activationCount: 1,
           coordinate: {
             x: 202.5,
             y: 200,

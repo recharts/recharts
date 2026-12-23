@@ -269,6 +269,7 @@ describe('<Sunburst />', () => {
         },
         hover: {
           active: true,
+          activationCount: 1,
           index: '[0]',
           dataKey: 'value',
           graphicalItemId: expect.stringMatching(/^recharts-sunburst-.+/),
@@ -285,7 +286,7 @@ describe('<Sunburst />', () => {
       expectLastCalledWith(tooltipStateSpy, {
         click: {
           active: true,
-          clickCount: 1,
+          activationCount: 1,
           coordinate: {
             x: 583.3333333333334,
             y: 250,
@@ -296,6 +297,7 @@ describe('<Sunburst />', () => {
         },
         hover: {
           active: true,
+          activationCount: 1,
           coordinate: {
             x: 583.3333333333334,
             y: 250,
@@ -312,7 +314,7 @@ describe('<Sunburst />', () => {
       expectLastCalledWith(tooltipStateSpy, {
         click: {
           active: true,
-          clickCount: 1,
+          activationCount: 1,
           coordinate: {
             x: 583.3333333333334,
             y: 250,
@@ -323,6 +325,7 @@ describe('<Sunburst />', () => {
         },
         hover: {
           active: false,
+          activationCount: 1,
           index: '[0]',
           dataKey: 'value',
           coordinate: {

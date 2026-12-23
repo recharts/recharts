@@ -215,6 +215,7 @@ function useTooltipSyncEventsListener() {
         label: action.payload.label,
         sourceViewBox: action.payload.sourceViewBox,
         graphicalItemId: action.payload.graphicalItemId,
+        activationCount: action.payload.activationCount,
       });
       dispatch(syncAction);
     };
@@ -276,6 +277,7 @@ function useBrushSyncEventsListener() {
  * @param activeLabel from state
  * @param activeIndex from state
  * @param isTooltipActive from state
+ * @param activationCount from state
  * @returns void
  */
 export function useTooltipChartSynchronisation(
@@ -285,6 +287,7 @@ export function useTooltipChartSynchronisation(
   activeLabel: ActiveLabel,
   activeIndex: TooltipIndex | undefined,
   isTooltipActive: boolean,
+  activationCount: number | undefined,
 ) {
   const activeDataKey = useAppSelector(state => selectTooltipDataKey(state, tooltipEventType, trigger));
   const activeGraphicalItemId = useAppSelector(selectActiveTooltipGraphicalItemId);
@@ -364,11 +367,13 @@ export function useTooltipChartSynchronisation(
       label: typeof activeLabel === 'number' ? String(activeLabel) : activeLabel,
       sourceViewBox: viewBox,
       graphicalItemId: activeGraphicalItemId,
+      activationCount,
     });
     lastSentActiveRef.current = isTooltipActive;
     eventCenter.emit(TOOLTIP_SYNC_EVENT, syncId, syncAction, eventEmitterSymbol);
   }, [
     isReceivingSynchronisation,
+    activationCount,
     activeCoordinate,
     activeDataKey,
     activeGraphicalItemId,
