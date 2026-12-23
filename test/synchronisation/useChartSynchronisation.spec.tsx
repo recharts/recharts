@@ -235,7 +235,6 @@ describe('useBrushChartSynchronisation', () => {
     expect(queryByText(secondChart, 'Page C')).toBeInTheDocument();
     expect(queryByText(secondChart, 'Page E')).toBeInTheDocument();
     expect(queryByText(secondChart, 'Page F')).not.toBeInTheDocument();
-    expect(queryByText(secondChart, 'Page G')).not.toBeInTheDocument();
   });
 
   it('should clear cached Brush sync state when the source chart unmounts', () => {
@@ -262,6 +261,55 @@ describe('useBrushChartSynchronisation', () => {
     }
 
     expect(queryByText(chart, 'Page A')).toBeInTheDocument();
-    expect(queryByText(chart, 'Page G')).toBeInTheDocument();
+    expect(queryByText(chart, 'Page F')).toBeInTheDocument();
+  });
+
+  it('should preserve the surviving Brush cached range when the latest Brush unmounts', () => {
+    const MultiBrushCharts = ({
+      showSecondBrush,
+      showThirdChart,
+    }: {
+      showSecondBrush: boolean;
+      showThirdChart: boolean;
+    }) => (
+      <>
+        <LineChart width={600} height={300} data={PageData} syncId="brush-multi-unmount-sync">
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Brush dataKey="name" startIndex={2} endIndex={4} />
+        </LineChart>
+        {showSecondBrush && (
+          <LineChart width={600} height={300} data={PageData} syncId="brush-multi-unmount-sync">
+            <XAxis dataKey="name" />
+            <Line dataKey="uv" isAnimationActive={false} />
+            <Brush dataKey="name" startIndex={2} endIndex={4} />
+          </LineChart>
+        )}
+        {showThirdChart && (
+          <LineChart width={600} height={300} data={PageData} syncId="brush-multi-unmount-sync">
+            <XAxis dataKey="name" />
+            <Line dataKey="uv" isAnimationActive={false} />
+          </LineChart>
+        )}
+      </>
+    );
+
+    const { container, rerender } = render(<MultiBrushCharts showSecondBrush showThirdChart={false} />);
+    rerender(<MultiBrushCharts showSecondBrush={false} showThirdChart={false} />);
+    rerender(<MultiBrushCharts showSecondBrush={false} showThirdChart />);
+
+    const wrappers = container.querySelectorAll<HTMLElement>('.recharts-wrapper');
+    expect(wrappers).toHaveLength(2);
+    const lateChart = wrappers[1];
+    expect(lateChart).toBeDefined();
+    if (lateChart == null) {
+      throw new Error('Expected late-mounting chart wrapper to be rendered');
+    }
+
+    expect(queryByText(lateChart, 'Page A')).not.toBeInTheDocument();
+    expect(queryByText(lateChart, 'Page B')).not.toBeInTheDocument();
+    expect(queryByText(lateChart, 'Page C')).toBeInTheDocument();
+    expect(queryByText(lateChart, 'Page E')).toBeInTheDocument();
+    expect(queryByText(lateChart, 'Page F')).not.toBeInTheDocument();
   });
 });

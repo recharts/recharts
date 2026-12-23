@@ -226,12 +226,19 @@ function useTooltipSyncEventsListener() {
   }, [className, dispatch, myEventEmitter, mySyncId, syncMethod, tooltipTicks, layout, viewBox]);
 }
 
-type CachedBrushSyncState = {
-  action: BrushStartEndIndex;
-  emitter: symbol;
-};
+const latestBrushSyncBySyncId = new Map<number | string, Map<symbol, BrushStartEndIndex>>();
 
-const latestBrushSyncBySyncId = new Map<number | string, CachedBrushSyncState>();
+function getLatestBrushSync(syncId: number | string): { emitter: symbol; action: BrushStartEndIndex } | undefined {
+  const entries = latestBrushSyncBySyncId.get(syncId);
+  if (entries == null || entries.size === 0) {
+    return undefined;
+  }
+  let latest: { emitter: symbol; action: BrushStartEndIndex } | undefined;
+  for (const [emitter, action] of entries) {
+    latest = { emitter, action };
+  }
+  return latest;
+}
 
 /**
  * Listens for brush sync events from other charts and updates this chart's
@@ -258,7 +265,7 @@ function useBrushSyncEventsListener() {
     };
     eventCenter.on(BRUSH_SYNC_EVENT, listener);
 
-    const latestBrushSync = latestBrushSyncBySyncId.get(mySyncId);
+    const latestBrushSync = getLatestBrushSync(mySyncId);
     if (latestBrushSync != null && latestBrushSync.emitter !== myEventEmitter) {
       dispatch(setDataStartEndIndexes(latestBrushSync.action));
     }
@@ -409,10 +416,22 @@ export function useBrushChartSynchronisation() {
       return noop;
     }
     const syncAction: BrushStartEndIndex = { startIndex: brushStartIndex, endIndex: brushEndIndex };
-    latestBrushSyncBySyncId.set(syncId, { action: syncAction, emitter: eventEmitterSymbol });
+    let entries = latestBrushSyncBySyncId.get(syncId);
+    if (entries == null) {
+      entries = new Map();
+      latestBrushSyncBySyncId.set(syncId, entries);
+    }
+    // Re-insert so this emitter becomes the most recent entry for this syncId.
+    entries.delete(eventEmitterSymbol);
+    entries.set(eventEmitterSymbol, syncAction);
     eventCenter.emit(BRUSH_SYNC_EVENT, syncId, syncAction, eventEmitterSymbol);
     return () => {
-      if (latestBrushSyncBySyncId.get(syncId)?.emitter === eventEmitterSymbol) {
+      const currentEntries = latestBrushSyncBySyncId.get(syncId);
+      if (currentEntries == null) {
+        return;
+      }
+      currentEntries.delete(eventEmitterSymbol);
+      if (currentEntries.size === 0) {
         latestBrushSyncBySyncId.delete(syncId);
       }
     };
