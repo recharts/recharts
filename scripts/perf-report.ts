@@ -24,7 +24,7 @@
  *
  * Options:
  *   --interaction <name>   what to do with the stories that --story finds: none (default), hover, brush or pan
- *   --repeats <n>   runs per scenario and side, default 5. More runs find smaller changes, fewer than 4 give no verdict
+ *   --repeats <n>   runs per scenario and side, default 5. More runs are more reliable, fewer than 4 give no verdict
  *   --skip-build    use the existing es6 build of this checkout instead of rebuilding it
  *   --out <dir>     output folder, default perf-report/data
  *
@@ -33,6 +33,7 @@
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium, type Browser, type Page } from 'playwright';
@@ -109,7 +110,7 @@ async function buildPage(packageRoot: string, outputDirectory: string): Promise<
   // a NODE_ENV from the outside could end up in a cached page, and the other side would run another React.
   process.env.NODE_ENV = 'production';
   // Built elsewhere and moved at the end, so that an interrupted build never looks like a finished one.
-  const temporaryDirectory = `${outputDirectory}.building`;
+  const temporaryDirectory = `${outputDirectory}.building-${process.pid}`;
   await build({
     root: sourceDirectory,
     configFile: false,
@@ -159,6 +160,13 @@ function getPageHash(): string {
     .sort()
     .forEach(file => hash.update(file).update(fs.readFileSync(file)));
   return hash.digest('hex').slice(0, 12);
+}
+
+/** For the page of this checkout. Every run has its own, so that a second run cannot replace what the first one measures. */
+function createTemporaryDirectory(): string {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'recharts-perf-'));
+  process.on('exit', () => fs.rmSync(directory, { recursive: true, force: true }));
+  return directory;
 }
 
 /** Only the page is cached, never the times: those have to come from the same run as the other side. */
@@ -412,7 +420,7 @@ async function main(): Promise<void> {
     if (!values['skip-build']) {
       run('npm', ['run', 'build-es6'], repoRoot);
     }
-    const pageDirectory = await buildPage(repoRoot, path.join(cacheDirectory, 'head'));
+    const pageDirectory = await buildPage(repoRoot, createTemporaryDirectory());
     head = { sha: git(['rev-parse', 'HEAD']), label: 'this branch', pageDirectory };
   }
   let base: Side | null = null;

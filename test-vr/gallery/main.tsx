@@ -53,11 +53,17 @@ export async function resolveStory(storyId: string): Promise<StoryComponent> {
   return story;
 }
 
-/** Ids of all stories, for tools that pick from them. Loads every story module; one that fails to load is left out. */
+/**
+ * Ids of all stories, for tools that pick from them. Loads every story module. One that fails to load has a single
+ * id that ends with `*`, and `resolveStory` of that id fails with the reason, so that it does not go unnoticed.
+ */
 export async function listStories(): Promise<string[]> {
   const ids = await Promise.all(
     Object.entries(stories).map(async ([file, loadStory]) => {
       const module = await loadStory().catch(() => null);
+      if (module === null) {
+        return [`${storyIdFromFile(file)}/*`];
+      }
       return isRecord(module)
         ? Object.keys(module)
             .filter(name => isComponent(module[name]))
