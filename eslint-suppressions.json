@@ -534,11 +534,6 @@
       "count": 1
     }
   },
-  "src/state/selectors/combiners/combineBarSizeList.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/state/selectors/combiners/combineRealScaleType.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
