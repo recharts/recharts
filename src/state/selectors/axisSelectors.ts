@@ -1520,21 +1520,28 @@ const selectCalculatedPadding: (
   padding: string,
 ) => number = createSelector(
   selectSmallestDistanceBetweenValues,
-  selectChartLayout,
   selectBarCategoryGap,
   selectChartOffsetInternal,
+  (_state: RechartsRootState, axisType: RenderableAxisType) => axisType,
   (_1: unknown, _2: unknown, _3: unknown, _4: unknown, padding: string): string => padding,
   (
     smallestDistanceInPercent: number | undefined,
-    layout: LayoutType,
     barCategoryGap: number | string,
     offset: ChartOffsetInternal,
+    axisType: RenderableAxisType,
     padding: string,
   ): number => {
     if (!isWellBehavedNumber(smallestDistanceInPercent)) {
       return 0;
     }
-    const rangeWidth = layout === 'vertical' ? offset.height : offset.width;
+    // A ratio of 1 means the smallest gap spans the whole domain: padding by it
+    // would collapse the axis range, so leave the axis unpadded.
+    if (smallestDistanceInPercent >= 1) {
+      return 0;
+    }
+    // The padding shrinks the axis's own pixel range: X is measured along the
+    // width, Y along the height, whichever way the chart is laid out.
+    const rangeWidth = axisType === 'yAxis' ? offset.height : offset.width;
 
     if (padding === 'gap') {
       return (smallestDistanceInPercent * rangeWidth) / 2;

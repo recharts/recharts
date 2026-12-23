@@ -12,6 +12,7 @@ import {
   selectAxisScale,
   selectAxisWithScale,
   selectCalculatedXAxisPadding,
+  selectCalculatedYAxisPadding,
   selectCartesianGraphicalItemsData,
   selectErrorBarsSettings,
   selectHasBar,
@@ -1227,6 +1228,41 @@ describe('selectCalculatedPadding', () => {
     render(
       <BarChart data={PageData} width={100} height={100}>
         <XAxis dataKey="pv" padding={{ left: 11, right: 13 }} type="number" />
+        <Comp />
+      </BarChart>,
+    );
+    expectLastCalledWith(spy, 0);
+  });
+
+  it('should compute YAxis padding from the chart height, not the width', () => {
+    const spy = vi.fn();
+    const Comp = (): null => {
+      const result = useAppSelectorWithStableTest(state => selectCalculatedYAxisPadding(state, 0, false));
+      spy(result);
+      return null;
+    };
+    render(
+      <BarChart data={[{ uv: 0 }, { uv: 1 }, { uv: 3 }]} width={230} height={60}>
+        <YAxis dataKey="uv" padding="gap" type="number" />
+        <Comp />
+      </BarChart>,
+    );
+    // Smallest gap 1 over a domain of 3, along the 50px plot height
+    // (60px chart height minus the default 5px top and bottom margins):
+    // (1 / 3) * 50 / 2.
+    expectLastCalledWith(spy, ((1 / 3) * 50) / 2);
+  });
+
+  it('should return 0 padding when the gap spans the whole domain instead of collapsing the axis', () => {
+    const spy = vi.fn();
+    const Comp = (): null => {
+      const result = useAppSelectorWithStableTest(state => selectCalculatedXAxisPadding(state, 0, false));
+      spy(result);
+      return null;
+    };
+    render(
+      <BarChart data={[{ uv: 0 }, { uv: 0 }, { uv: 1 }]} width={230} height={60}>
+        <XAxis dataKey="uv" padding="gap" type="number" />
         <Comp />
       </BarChart>,
     );
