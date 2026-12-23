@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { ComponentProps } from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, Mock, test, vi } from 'vitest';
 import { createSelector } from 'reselect';
@@ -1591,7 +1591,10 @@ describe('<RadialBar />', () => {
 });
 
 describe('RadialBar background in layout=centric', () => {
-  const renderCentricChart = (background: RadialBarProps['background']) =>
+  const renderCentricChart = (
+    background: RadialBarProps['background'],
+    chartProps: Partial<ComponentProps<typeof RadialBarChart>> = {},
+  ) =>
     rechartsTestRender(
       <RadialBarChart
         width={200}
@@ -1600,6 +1603,7 @@ describe('RadialBar background in layout=centric', () => {
         outerRadius={80}
         layout="centric"
         data={[{ uv: 40 }, { uv: 60 }]}
+        {...chartProps}
       >
         <PolarRadiusAxis type="number" domain={[0, 100]} />
         <PolarAngleAxis type="category" />
@@ -1629,6 +1633,18 @@ describe('RadialBar background in layout=centric', () => {
       expect.objectContaining({ ...radii, startAngle: 225, endAngle: 315 }),
       1,
     );
+  });
+
+  it('should render a background sector for a missing value', () => {
+    const { container } = renderCentricChart(true, { data: [{ uv: 40 }, { uv: null }] });
+
+    expect(container.querySelectorAll('.recharts-radial-bar-background-sector')).toHaveLength(2);
+  });
+
+  it('should render a background sector when innerRadius is larger than outerRadius', () => {
+    const { container } = renderCentricChart(true, { innerRadius: 80, outerRadius: 20 });
+
+    expect(container.querySelectorAll('.recharts-radial-bar-background-sector')).toHaveLength(2);
   });
 });
 

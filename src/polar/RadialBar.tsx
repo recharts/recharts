@@ -902,8 +902,6 @@ export function computeRadialBarDataItems({
   cells,
   startAngle: rootStartAngle,
   endAngle: rootEndAngle,
-  innerRadius: rootInnerRadius,
-  outerRadius: rootOuterRadius,
 }: {
   displayedData: ChartData;
   stackedData: Series<Record<number, number>, DataKey<any>> | undefined;
@@ -925,8 +923,6 @@ export function computeRadialBarDataItems({
   cells: ReadonlyArray<ReactElement> | undefined;
   startAngle: number;
   endAngle: number;
-  innerRadius: number;
-  outerRadius: number;
 }): ReadonlyArray<RadialBarDataItem> {
   if (angleAxisTicks == null || radiusAxisTicks == null) {
     return STABLE_EMPTY_ARRAY;
@@ -1017,14 +1013,16 @@ export function computeRadialBarDataItems({
           const delta = mathSign(deltaRadius || minPointSize) * (Math.abs(minPointSize) - Math.abs(deltaRadius));
           outerRadius += delta;
         }
+      }
+      if (startAngle != null) {
         backgroundSector = {
           background: {
             cx,
             cy,
-            innerRadius: rootInnerRadius,
-            outerRadius: rootOuterRadius,
+            innerRadius: radiusAxis.scale.rangeMin(),
+            outerRadius: radiusAxis.scale.rangeMax(),
             startAngle,
-            endAngle,
+            endAngle: startAngle + pos.size,
           },
         };
       }
