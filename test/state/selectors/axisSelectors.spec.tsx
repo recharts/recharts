@@ -1268,6 +1268,39 @@ describe('selectCalculatedPadding', () => {
     );
     expectLastCalledWith(spy, 0);
   });
+
+  it('should keep no-gap padding when two distinct values span the domain', () => {
+    const spy = vi.fn();
+    const Comp = (): null => {
+      const result = useAppSelectorWithStableTest(state => selectCalculatedXAxisPadding(state, 0, false));
+      spy(result);
+      return null;
+    };
+    render(
+      <BarChart data={[{ uv: 0 }, { uv: 1 }]} width={200} height={60}>
+        <XAxis dataKey="uv" padding="no-gap" type="number" />
+        <Comp />
+      </BarChart>,
+    );
+    // The ratio is 1 but the calculated padding leaves the range positive, so it is kept.
+    expectLastCalledWith(spy, 68.4);
+  });
+
+  it('should return 0 instead of NaN when the axis extent is zero', () => {
+    const spy = vi.fn();
+    const Comp = (): null => {
+      const result = useAppSelectorWithStableTest(state => selectCalculatedYAxisPadding(state, 0, false));
+      spy(result);
+      return null;
+    };
+    render(
+      <BarChart data={[{ uv: 0 }, { uv: 1 }, { uv: 3 }]} width={230} height={10}>
+        <YAxis dataKey="uv" padding="no-gap" type="number" />
+        <Comp />
+      </BarChart>,
+    );
+    expectLastCalledWith(spy, 0);
+  });
 });
 
 describe('selectSmallestDistanceBetweenValues', () => {
