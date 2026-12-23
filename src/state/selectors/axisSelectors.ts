@@ -3,6 +3,8 @@ import { range } from 'es-toolkit';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import {
   getDomainOfStackGroups,
+  getDuplicateDomainIndexMap,
+  getIndexInDuplicateDomain,
   getStackedData,
   getValueByDataKey,
   isCategoricalAxis,
@@ -2174,9 +2176,12 @@ export const combineAxisTicks = (
   // The ticks set by user should only affect the ticks adjacent to axis line
   const ticksOrNiceTicks = ticks || niceTicks;
   if (ticksOrNiceTicks) {
+    const duplicateDomainIndexMap = getDuplicateDomainIndexMap(duplicateDomain);
     return ticksOrNiceTicks
       .map((entry: AxisTick, index: number): TickItem | null => {
-        const scaleContent = duplicateDomain ? duplicateDomain.indexOf(entry) : entry;
+        const scaleContent = duplicateDomainIndexMap
+          ? getIndexInDuplicateDomain(duplicateDomainIndexMap, entry)
+          : entry;
 
         const scaled = scale.map(scaleContent);
         if (!isWellBehavedNumber(scaled)) {

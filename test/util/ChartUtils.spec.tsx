@@ -106,6 +106,24 @@ describe('getTicksForAxis', () => {
       { coordinate: 1000, offset: 0, value: 1600, index: 4 },
     ]);
   });
+
+  it('Maps explicit ticks against duplicateDomain using first occurrence and ignores NaN', () => {
+    const scale = rechartsScaleFactory<number>(scaleBand<number>().domain([0, 1, 2, 3]).range([0, 400]));
+    const axis: AxisPropsNeededForTicksGenerator = {
+      scale,
+      ticks: ['A', 'B', 'missing', Number.NaN] as const,
+      duplicateDomain: ['A', 'B', 'A', Number.NaN],
+      type: 'category' as const,
+      axisType: 'xAxis' as const,
+      isCategorical: true,
+      realScaleType: 'band' as const,
+    };
+
+    expect(getTicksOfAxis(axis, true, undefined)).toEqual([
+      { coordinate: 50, offset: 50, value: 'A', index: 0 },
+      { coordinate: 150, offset: 50, value: 'B', index: 1 },
+    ]);
+  });
 });
 
 describe('getBandSizeOfAxis', () => {
