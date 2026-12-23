@@ -175,4 +175,57 @@ describe('<ComposedChart />', () => {
       expect(spy).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('category axis with a scale that has no bandwidth', () => {
+    const numericData = [
+      { n: 10, v: 7 },
+      { n: 20, v: 14 },
+      { n: 50, v: 21 },
+    ];
+
+    const readCenters = (elements: NodeListOf<Element>, position: string, size?: string): number[] =>
+      Array.from(elements).map(
+        element => Number(element.getAttribute(position)) + (size == null ? 0 : Number(element.getAttribute(size)) / 2),
+      );
+
+    test.each(['linear', 'sqrt', 'time'] as const)('puts items on the XAxis ticks with scale="%s"', scale => {
+      const { container } = render(
+        <ComposedChart width={400} height={400} data={numericData}>
+          <XAxis dataKey="n" type="category" scale={scale} ticks={[10, 20, 50]} interval={0} />
+          <Line dataKey="v" isAnimationActive={false} />
+          <Area dataKey="v" dot isAnimationActive={false} />
+          <Bar dataKey="v" barSize={20} isAnimationActive={false} />
+        </ComposedChart>,
+      );
+
+      const ticks = readCenters(container.querySelectorAll('.recharts-xAxis-tick-lines line'), 'x1');
+      expect(ticks).toHaveLength(3);
+      expect(readCenters(container.querySelectorAll('.recharts-line-dot'), 'cx')).toEqual(ticks);
+      expect(readCenters(container.querySelectorAll('.recharts-area-dot'), 'cx')).toEqual(ticks);
+      const bars = readCenters(container.querySelectorAll('.recharts-bar-rectangle path'), 'x', 'width');
+      expect(bars).toHaveLength(3);
+      // bar positions are rounded to whole pixels
+      bars.forEach((bar, i) => expect(Math.abs(bar - (ticks[i] ?? NaN))).toBeLessThanOrEqual(0.5));
+    });
+
+    test.each(['linear', 'sqrt', 'time'] as const)('puts items on the YAxis ticks with scale="%s"', scale => {
+      const { container } = render(
+        <ComposedChart layout="vertical" width={400} height={400} data={numericData}>
+          <XAxis type="number" />
+          <YAxis dataKey="n" type="category" scale={scale} ticks={[10, 20, 50]} interval={0} />
+          <Line dataKey="v" isAnimationActive={false} />
+          <Area dataKey="v" dot isAnimationActive={false} />
+          <Bar dataKey="v" barSize={20} isAnimationActive={false} />
+        </ComposedChart>,
+      );
+
+      const ticks = readCenters(container.querySelectorAll('.recharts-yAxis-tick-lines line'), 'y1');
+      expect(ticks).toHaveLength(3);
+      expect(readCenters(container.querySelectorAll('.recharts-line-dot'), 'cy')).toEqual(ticks);
+      expect(readCenters(container.querySelectorAll('.recharts-area-dot'), 'cy')).toEqual(ticks);
+      const bars = readCenters(container.querySelectorAll('.recharts-bar-rectangle path'), 'y', 'height');
+      expect(bars).toHaveLength(3);
+      bars.forEach((bar, i) => expect(Math.abs(bar - (ticks[i] ?? NaN))).toBeLessThanOrEqual(0.5));
+    });
+  });
 });
