@@ -1087,10 +1087,11 @@ export function computePieSectors({
   const deltaAngle = parseDeltaAngle(startAngle, endAngle);
   const absDeltaAngle = Math.abs(deltaAngle);
   const notZeroItemCount = displayedData.filter(entry => isNonZeroNumber(getValueByDataKey(entry, dataKey, 0))).length;
-  const paddingAngle = notZeroItemCount <= 1 ? 0 : (pieSettings.paddingAngle ?? 0);
-
   const firstNonZeroIndex = displayedData.findIndex(entry => isNonZeroNumber(getValueByDataKey(entry, dataKey, 0)));
-  const totalPaddingAngle = (absDeltaAngle >= 360 ? notZeroItemCount : notZeroItemCount - 1) * paddingAngle;
+  const gapCount = absDeltaAngle >= 360 ? notZeroItemCount : notZeroItemCount - 1;
+  const rawPaddingAngle = notZeroItemCount <= 1 ? 0 : (pieSettings.paddingAngle ?? 0);
+  const paddingAngle = gapCount > 0 ? Math.min(rawPaddingAngle, absDeltaAngle / gapCount) : 0;
+  const totalPaddingAngle = gapCount * paddingAngle;
 
   const sum = displayedData.reduce((result: number, entry: any) => {
     const val = getValueByDataKey(entry, dataKey, 0);

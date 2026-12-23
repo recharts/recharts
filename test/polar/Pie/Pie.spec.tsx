@@ -1973,6 +1973,42 @@ describe('<Pie />', () => {
     await waitFor(() => expect(container.querySelector('path')).not.toBeNull());
   });
 
+  test('clamps paddingAngle when total padding exceeds arc span so sectors do not invert', () => {
+    const sectors: Array<{ startAngle: number; endAngle: number }> = [];
+    const data = Array.from({ length: 10 }, (_, i) => ({ name: `S${i + 1}`, value: 10 }));
+
+    render(
+      <PieChart width={280} height={220}>
+        <Pie
+          data={data}
+          dataKey="value"
+          cx={140}
+          cy={150}
+          startAngle={180}
+          endAngle={0}
+          innerRadius={45}
+          outerRadius={95}
+          paddingAngle={25}
+          isAnimationActive={false}
+          shape={(props: PieSectorDataItem) => {
+            sectors.push({ startAngle: props.startAngle ?? 0, endAngle: props.endAngle ?? 0 });
+            return <Sector {...props} />;
+          }}
+        />
+      </PieChart>,
+    );
+
+    // The 10th sector lands exactly at startAngle=0, endAngle=0 and is skipped during render.
+    expect(sectors).toHaveLength(9);
+    for (const sector of sectors) {
+      expect(sector.startAngle).toBeGreaterThanOrEqual(0);
+      expect(sector.startAngle).toBeLessThanOrEqual(180);
+      expect(sector.endAngle).toBeGreaterThanOrEqual(0);
+      expect(sector.endAngle).toBeLessThanOrEqual(180);
+      expect(sector.endAngle).toBeLessThanOrEqual(sector.startAngle);
+    }
+  });
+
   describe('state integration', () => {
     it('should publish graphical item settings to the state, and update once props change', () => {
       const spy = vi.fn();
