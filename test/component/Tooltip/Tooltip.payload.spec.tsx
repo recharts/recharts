@@ -1573,6 +1573,23 @@ describe('Tooltip payload', () => {
     expectTooltipPayload(container, '5/10/2023', ['value : 13']);
   });
 
+  // https://github.com/recharts/recharts/issues/4108
+  it('should contain the hovered row in a BarChart with allowDuplicatedCategory=false', () => {
+    const { container } = render(
+      <BarChart width={400} height={400} data={PageData}>
+        <XAxis type="category" dataKey="name" allowDuplicatedCategory={false} />
+        <Bar dataKey="uv" isAnimationActive={false} />
+        <Tooltip />
+      </BarChart>,
+    );
+
+    showTooltipOnCoordinate(container, barChartMouseHoverTooltipSelector, { clientX: 20, clientY: 200 });
+    expectTooltipPayload(container, 'Page A', ['uv : 400']);
+
+    showTooltipOnCoordinate(container, barChartMouseHoverTooltipSelector, { clientX: 380, clientY: 200 });
+    expectTooltipPayload(container, 'Page F', ['uv : 189']);
+  });
+
   it('should find the row by label when an item has no row at the active index', () => {
     const { container } = render(
       <ComposedChart width={400} height={400}>
