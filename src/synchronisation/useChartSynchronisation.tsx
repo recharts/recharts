@@ -226,6 +226,13 @@ function useTooltipSyncEventsListener() {
   }, [className, dispatch, myEventEmitter, mySyncId, syncMethod, tooltipTicks, layout, viewBox]);
 }
 
+type CachedBrushSyncState = {
+  action: BrushStartEndIndex;
+  emitter: symbol;
+};
+
+const latestBrushSyncBySyncId = new Map<number | string, CachedBrushSyncState>();
+
 /**
  * Listens for brush sync events from other charts and updates this chart's
  * data start/end indexes to match, keeping brush positions synchronised.
@@ -250,6 +257,11 @@ function useBrushSyncEventsListener() {
       }
     };
     eventCenter.on(BRUSH_SYNC_EVENT, listener);
+
+    const latestBrushSync = latestBrushSyncBySyncId.get(mySyncId);
+    if (latestBrushSync != null && latestBrushSync.emitter !== myEventEmitter) {
+      dispatch(setDataStartEndIndexes(latestBrushSync.action));
+    }
 
     return () => {
       eventCenter.off(BRUSH_SYNC_EVENT, listener);
@@ -394,10 +406,16 @@ export function useBrushChartSynchronisation() {
 
   useEffect(() => {
     if (syncId == null || brushStartIndex == null || brushEndIndex == null || eventEmitterSymbol == null) {
-      return;
+      return noop;
     }
     const syncAction: BrushStartEndIndex = { startIndex: brushStartIndex, endIndex: brushEndIndex };
+    latestBrushSyncBySyncId.set(syncId, { action: syncAction, emitter: eventEmitterSymbol });
     eventCenter.emit(BRUSH_SYNC_EVENT, syncId, syncAction, eventEmitterSymbol);
+    return () => {
+      if (latestBrushSyncBySyncId.get(syncId)?.emitter === eventEmitterSymbol) {
+        latestBrushSyncBySyncId.delete(syncId);
+      }
+    };
   }, [brushEndIndex, brushStartIndex, eventEmitterSymbol, syncId]);
 }
 

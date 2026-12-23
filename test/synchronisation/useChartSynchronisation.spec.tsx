@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, Mock, beforeEach } from 'vitest';
 import React from 'react';
+import { queryByText, render } from '@testing-library/react';
 import { eventCenter, TOOLTIP_SYNC_EVENT } from '../../src/util/Events';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
-import { Bar, BarChart, Tooltip, XAxis } from '../../src';
+import { Bar, BarChart, Brush, Line, LineChart, Tooltip, XAxis } from '../../src';
 import { PageData } from '../_data';
 import { setSyncInteraction } from '../../src/state/tooltipSlice';
 import { selectSyncId } from '../../src/state/selectors/rootPropsSelectors';
@@ -197,5 +198,70 @@ describe('useTooltipChartSynchronisation', () => {
       renderTestCase();
       expect(eventSpy).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('useBrushChartSynchronisation', () => {
+  it('should synchronise initial Brush startIndex and endIndex to a sibling chart mounted later', () => {
+    const StaggeredCharts = ({ showSecond }: { showSecond: boolean }) => (
+      <>
+        <LineChart width={600} height={300} data={PageData} syncId="brush-initial-sync">
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Brush dataKey="name" startIndex={2} endIndex={4} />
+        </LineChart>
+        {showSecond && (
+          <LineChart width={600} height={300} data={PageData} syncId="brush-initial-sync">
+            <XAxis dataKey="name" />
+            <Line dataKey="uv" isAnimationActive={false} />
+          </LineChart>
+        )}
+      </>
+    );
+
+    const { container, rerender } = render(<StaggeredCharts showSecond={false} />);
+    rerender(<StaggeredCharts showSecond />);
+
+    const wrappers = container.querySelectorAll<HTMLElement>('.recharts-wrapper');
+    expect(wrappers).toHaveLength(2);
+    const secondChart = wrappers[1];
+    expect(secondChart).toBeDefined();
+    if (secondChart == null) {
+      throw new Error('Expected second chart wrapper to be rendered');
+    }
+
+    expect(queryByText(secondChart, 'Page A')).not.toBeInTheDocument();
+    expect(queryByText(secondChart, 'Page B')).not.toBeInTheDocument();
+    expect(queryByText(secondChart, 'Page C')).toBeInTheDocument();
+    expect(queryByText(secondChart, 'Page E')).toBeInTheDocument();
+    expect(queryByText(secondChart, 'Page F')).not.toBeInTheDocument();
+    expect(queryByText(secondChart, 'Page G')).not.toBeInTheDocument();
+  });
+
+  it('should clear cached Brush sync state when the source chart unmounts', () => {
+    const { unmount } = render(
+      <LineChart width={600} height={300} data={PageData} syncId="brush-cleanup-sync">
+        <XAxis dataKey="name" />
+        <Line dataKey="uv" isAnimationActive={false} />
+        <Brush dataKey="name" startIndex={2} endIndex={4} />
+      </LineChart>,
+    );
+    unmount();
+
+    const { container } = render(
+      <LineChart width={600} height={300} data={PageData} syncId="brush-cleanup-sync">
+        <XAxis dataKey="name" />
+        <Line dataKey="uv" isAnimationActive={false} />
+      </LineChart>,
+    );
+
+    const chart = container.querySelector<HTMLElement>('.recharts-wrapper');
+    expect(chart).not.toBeNull();
+    if (chart == null) {
+      throw new Error('Expected chart wrapper to be rendered');
+    }
+
+    expect(queryByText(chart, 'Page A')).toBeInTheDocument();
+    expect(queryByText(chart, 'Page G')).toBeInTheDocument();
   });
 });
