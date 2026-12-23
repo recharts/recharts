@@ -370,7 +370,7 @@ export const selectRadialBarSectors: (
       return [];
     }
     const { dataKey, minAngle, minPointSize } = radialBarSettings;
-    const { cx, cy, startAngle, endAngle } = polarViewBox;
+    const { cx, cy, startAngle, endAngle, innerRadius, outerRadius } = polarViewBox;
     const displayedData = chartData.slice(dataStartIndex, dataEndIndex + 1);
     const numericAxis = layout === 'centric' ? radiusAxis : angleAxis;
     const stackedDomain: ReadonlyArray<unknown> | null = stackedData ? numericAxis.scale.domain() : null;
@@ -386,9 +386,11 @@ export const selectRadialBarSectors: (
       dataStartIndex,
       displayedData,
       endAngle,
+      innerRadius,
       layout,
       minAngle,
       minPointSize,
+      outerRadius,
       pos,
       radiusAxis,
       radiusAxisTicks,
