@@ -39,6 +39,7 @@ import {
   selectTooltipDisplayedData,
 } from '../../../src/state/selectors/tooltipSelectors';
 import { expectLastCalledWithScale } from '../../helper/expectScale';
+import { selectPieSectors } from '../../../src/state/selectors/pieSelectors';
 import { mockTouchingElement, mockTouchingUnrelatedElement } from '../../helper/mockTouchingElement';
 import {
   DATA_ITEM_GRAPHICAL_ITEM_ID_ATTRIBUTE_NAME,
@@ -1974,12 +1975,11 @@ describe('<Pie />', () => {
   });
 
   test('clamps paddingAngle when total padding exceeds arc span so sectors do not invert', () => {
-    const sectors: Array<{ startAngle: number; endAngle: number }> = [];
     const data = Array.from({ length: 10 }, (_, i) => ({ name: `S${i + 1}`, value: 10 }));
-
-    render(
+    const renderTestCase = createSelectorTestCase(({ children }) => (
       <PieChart width={280} height={220}>
         <Pie
+          id="pie-id"
           data={data}
           dataKey="value"
           cx={140}
@@ -1990,23 +1990,28 @@ describe('<Pie />', () => {
           outerRadius={95}
           paddingAngle={25}
           isAnimationActive={false}
-          shape={(props: PieSectorDataItem) => {
-            sectors.push({ startAngle: props.startAngle ?? 0, endAngle: props.endAngle ?? 0 });
-            return <Sector {...props} />;
-          }}
         />
-      </PieChart>,
-    );
+        {children}
+      </PieChart>
+    ));
 
-    // The 10th sector lands exactly at startAngle=0, endAngle=0 and is skipped during render.
-    expect(sectors).toHaveLength(9);
-    for (const sector of sectors) {
-      expect(sector.startAngle).toBeGreaterThanOrEqual(0);
-      expect(sector.startAngle).toBeLessThanOrEqual(180);
-      expect(sector.endAngle).toBeGreaterThanOrEqual(0);
-      expect(sector.endAngle).toBeLessThanOrEqual(180);
-      expect(sector.endAngle).toBeLessThanOrEqual(sector.startAngle);
-    }
+    const { spy } = renderTestCase(state => selectPieSectors(state, 'pie-id', undefined));
+    const sectors = spy.mock.lastCall?.[0];
+    expect(sectors).toHaveLength(10);
+    // The 180° arc is split across 9 gaps, so paddingAngle is clamped from 25° to 20°:
+    // every sector is a zero-width sliver and the last one sits at [0, 0].
+    expect(sectors?.map(sector => [sector.startAngle, sector.endAngle])).toEqual([
+      [180, 180],
+      [160, 160],
+      [140, 140],
+      [120, 120],
+      [100, 100],
+      [80, 80],
+      [60, 60],
+      [40, 40],
+      [20, 20],
+      [0, 0],
+    ]);
   });
 
   describe('state integration', () => {
