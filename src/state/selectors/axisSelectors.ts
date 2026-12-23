@@ -794,7 +794,7 @@ export const combineStackGroups = (
               return series;
             }
             const reordered = order.map(slot => series[slot]).filter(isNotNil);
-            return Object.assign(reordered, { key: series.key, index: series.index });
+            return Object.assign(reordered, { key: series.key, index: series.index, rowOrder: order });
           }),
           graphicalItems: orderedGraphicalItems,
         },

@@ -31,13 +31,10 @@ export function combineDisplayedStackedData(
   stackedItems: ReadonlyArray<DisplayedStackedItem>,
   { chartData = [] }: ChartDataState,
 ): DisplayedStackedData {
-  const sameCategoryAxis = stackedItems.every(({ categoryAxis }) => categoryAxis === stackedItems[0]?.categoryAxis);
-  const categoryAxis = sameCategoryAxis ? stackedItems[0]?.categoryAxis : undefined;
-  const categoryDataKey =
-    categoryAxis != null && !categoryAxis.allowDuplicatedCategory ? categoryAxis.dataKey : undefined;
-  const rowsByKey = new Map<string | number, { point: DisplayedStackedDataPoint; slot: number }>();
+  const rows: Array<DisplayedStackedDataPoint> = [];
+  const rowsByAxis = new Map<StackedCategoryAxis, Map<string | number, number>>();
   const orders: Map<StackSeriesIdentifier | undefined, ReadonlyArray<number>> = new Map();
-  stackedItems.forEach(({ item }) => {
+  stackedItems.forEach(({ item, categoryAxis }) => {
     // If there is no data on the individual item then we use the root chart data
     const resolvedData = item.data ?? chartData;
     if (resolvedData == null || resolvedData.length === 0) {
@@ -45,6 +42,9 @@ export function combineDisplayedStackedData(
       return;
     }
     const stackIdentifier = getStackSeriesIdentifier(item);
+    const rowsByKey = rowsByAxis.get(categoryAxis) ?? new Map<string | number, number>();
+    rowsByAxis.set(categoryAxis, rowsByKey);
+    const categoryDataKey = categoryAxis.allowDuplicatedCategory ? undefined : categoryAxis.dataKey;
     const occurrences = new Map<string, number>();
     const rowIndices: Array<number> = [];
     resolvedData.forEach((entry, index) => {
@@ -55,19 +55,16 @@ export function combineDisplayedStackedData(
         occurrences.set(categoryValue, occurrence + 1);
         key = `${occurrence}:${categoryValue}`;
       }
-      let row = rowsByKey.get(key);
-      if (row === undefined) {
-        row = { point: {}, slot: rowsByKey.size };
-        rowsByKey.set(key, row);
-      }
-      Object.assign(row.point, { [stackIdentifier]: getValueByDataKey(entry, item.dataKey, 0) });
-      rowIndices.push(row.slot);
+      const slot = rowsByKey.get(key) ?? rowsByKey.size;
+      rowsByKey.set(key, slot);
+      const row = (rows[slot] ??= {});
+      Object.assign(row, { [stackIdentifier]: getValueByDataKey(entry, item.dataKey, 0) });
+      rowIndices.push(slot);
     });
     if (rowIndices.some((slot, rowIndex) => slot !== rowIndex)) {
       orders.set(stackIdentifier, rowIndices);
     }
   });
-  const rows = Array.from(rowsByKey.values(), row => row.point);
   rowOrders.set(rows, orders);
   return rows;
 }

@@ -306,4 +306,56 @@ describe('combineDisplayedStackedData', () => {
       { id1: 20, id2: 30 },
     ]);
   });
+
+  it('should keep category matching per axis group when another item uses a different axis', () => {
+    const item1: DefinitelyStackedGraphicalItem = {
+      data: [
+        { value: 10, name: 'A' },
+        { value: 20, name: 'B' },
+      ],
+      id: 'id1',
+      dataKey: 'value',
+      hide: false,
+      stackId: 'a',
+      barSize: '',
+    };
+    const item2: DefinitelyStackedGraphicalItem = {
+      data: [
+        { value: 30, name: 'B' },
+        { value: 40, name: 'A' },
+      ],
+      id: 'id2',
+      dataKey: 'value',
+      hide: false,
+      stackId: 'a',
+      barSize: '',
+    };
+    const item3: DefinitelyStackedGraphicalItem = {
+      data: [
+        { value: 50, other: 'x' },
+        { value: 60, other: 'y' },
+      ],
+      id: 'id3',
+      dataKey: 'value',
+      hide: false,
+      stackId: 'b',
+      barSize: '',
+    };
+    const categoryAxis = createMockBaseCartesianAxis({ dataKey: 'name', allowDuplicatedCategory: false });
+    const otherCategoryAxis = createMockBaseCartesianAxis({ dataKey: 'other', allowDuplicatedCategory: false });
+
+    const result = combineDisplayedStackedData(
+      [
+        withCategoryAxis(item1, categoryAxis),
+        withCategoryAxis(item2, categoryAxis),
+        withCategoryAxis(item3, otherCategoryAxis),
+      ],
+      emptyChartDataState,
+    );
+
+    expect(result).toEqual([
+      { id1: 10, id2: 40, id3: 50 },
+      { id1: 20, id2: 30, id3: 60 },
+    ]);
+  });
 });

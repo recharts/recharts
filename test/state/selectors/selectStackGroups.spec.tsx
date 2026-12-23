@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { RechartsRootState } from '../../../src/state/store';
-import { selectStackGroups } from '../../../src/state/selectors/axisSelectors';
+import { selectStackGroups, selectUnfilteredCartesianItems } from '../../../src/state/selectors/axisSelectors';
+import { selectStackedMinPointSizeShift } from '../../../src/state/selectors/barSelectors';
 import {
   shouldReturnFromInitialState,
   shouldReturnUndefinedOutOfContext,
@@ -704,6 +705,95 @@ describe('selectStackGroups', () => {
             [
               [20, 50],
               [10, 50],
+            ],
+          ]),
+        }),
+      });
+    });
+
+    it('should shift minPointSize inflation to the matching category row when series orders differ', () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <BarChart
+          width={400}
+          height={300}
+          data={[
+            { name: 'A', uv: 0 },
+            { name: 'B', uv: 20 },
+          ]}
+        >
+          <XAxis dataKey="name" allowDuplicatedCategory={false} />
+          <YAxis />
+          <Bar dataKey="uv" stackId="a" minPointSize={10} isAnimationActive={false} />
+          <Bar
+            data={[
+              { name: 'B', pv: 30 },
+              { name: 'A', pv: 40 },
+            ]}
+            dataKey="pv"
+            stackId="a"
+            isAnimationActive={false}
+          />
+          {children}
+        </BarChart>
+      ));
+      const { spy } = renderTestCase((state: RechartsRootState) => {
+        const bar = selectUnfilteredCartesianItems(state).find(item => item.dataKey === 'pv');
+        return bar == null ? undefined : selectStackedMinPointSizeShift(state, bar.id, false);
+      });
+
+      expectLastCalledWith(spy, [0, 10]);
+    });
+  });
+
+  describe('when a stacked bar uses a different category axis', () => {
+    it('should keep category rows for same-axis series when a third series uses another axis', () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <BarChart
+          width={400}
+          height={300}
+          data={[
+            { name: 'A', other: 'x', uv: 10, cv: 100 },
+            { name: 'B', other: 'y', uv: 20, cv: 200 },
+          ]}
+        >
+          <XAxis xAxisId={0} dataKey="name" allowDuplicatedCategory={false} />
+          <XAxis xAxisId={1} dataKey="other" allowDuplicatedCategory={false} />
+          <YAxis />
+          <Bar dataKey="uv" stackId="a" xAxisId={0} isAnimationActive={false} />
+          <Bar
+            data={[
+              { name: 'B', pv: 30 },
+              { name: 'A', pv: 40 },
+            ]}
+            dataKey="pv"
+            stackId="a"
+            xAxisId={0}
+            isAnimationActive={false}
+          />
+          <Bar dataKey="cv" stackId="b" xAxisId={1} isAnimationActive={false} />
+          {children}
+        </BarChart>
+      ));
+      const { spy } = renderTestCase((state: RechartsRootState) => selectStackGroups(state, 'yAxis', 0, false));
+
+      expectLastCalledWith(spy, {
+        a: expect.objectContaining({
+          stackedData: expect.toBeRechartsStackedData([
+            [
+              [0, 10],
+              [0, 20],
+            ],
+            [
+              [20, 50],
+              [10, 50],
+            ],
+          ]),
+        }),
+        b: expect.objectContaining({
+          stackedData: expect.toBeRechartsStackedData([
+            [
+              [0, 100],
+              [0, 200],
             ],
           ]),
         }),
