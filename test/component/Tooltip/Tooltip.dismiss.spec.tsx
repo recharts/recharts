@@ -270,5 +270,75 @@ describe('Tooltip dismissed with Escape', () => {
       expectTooltipVisible(chartA);
       expectTooltipVisible(chartB);
     });
+
+    it('should reopen the clicked tooltip after clicking the same coordinate in the other chart', () => {
+      const { chartA, chartB } = renderCharts('click');
+      click(chartA);
+      pressEscape();
+      expectTooltipNotVisible(chartA);
+
+      click(chartB);
+      expectTooltipVisible(chartA);
+      expectTooltipVisible(chartB);
+    });
+
+    it('should stay dismissed when the other chart unmounts, and reopen on the next interaction when active=true', () => {
+      const renderChart = (className: string) => (
+        <div key={className} className={className}>
+          <LineChart width={400} height={300} data={data} syncId="dismiss-sync" syncMethod={syncMethod}>
+            <XAxis dataKey="name" />
+            <Line dataKey="value" isAnimationActive={false} />
+            <Tooltip active isAnimationActive={false} />
+          </LineChart>
+        </div>
+      );
+      const { container, rerender } = render(<>{['chart-a', 'chart-b'].map(renderChart)}</>);
+      const chartA = getElement(container, '.chart-a');
+      const chartB = getElement(container, '.chart-b');
+      hover(chartA);
+      fireEvent.mouseLeave(getElement(chartA, '.recharts-wrapper'));
+      hover(chartB);
+      expectTooltipVisible(chartA);
+      pressEscape();
+      expectTooltipNotVisible(chartA);
+
+      rerender(<>{['chart-a'].map(renderChart)}</>);
+      expectTooltipNotVisible(chartA);
+
+      hover(chartA);
+      expectTooltipVisible(chartA);
+    });
+  });
+
+  it('should reopen after clicking the same coordinate in a synchronized chart that has no matching label', () => {
+    const otherData = data.map(entry => ({ ...entry, name: `Other ${entry.name}` }));
+    const { container } = render(
+      <>
+        <div className="chart-a">
+          <LineChart width={400} height={300} data={data} syncId="dismiss-sync-no-match" syncMethod="index">
+            <XAxis dataKey="name" />
+            <Line dataKey="value" isAnimationActive={false} />
+            <Tooltip trigger="click" isAnimationActive={false} />
+          </LineChart>
+        </div>
+        <div className="chart-b">
+          <LineChart width={400} height={300} data={otherData} syncId="dismiss-sync-no-match" syncMethod="value">
+            <XAxis dataKey="name" />
+            <Line dataKey="value" isAnimationActive={false} />
+            <Tooltip trigger="click" isAnimationActive={false} />
+          </LineChart>
+        </div>
+      </>,
+    );
+    const chartA = getElement(container, '.chart-a');
+    const chartB = getElement(container, '.chart-b');
+    fireEvent.click(getElement(chartA, '.recharts-wrapper'), { clientX: 200, clientY: 100 });
+    expectTooltipVisible(chartA);
+    expectTooltipNotVisible(chartB);
+    pressEscape();
+    expectTooltipNotVisible(chartA);
+
+    fireEvent.click(getElement(chartB, '.recharts-wrapper'), { clientX: 200, clientY: 100 });
+    expectTooltipVisible(chartA);
   });
 });

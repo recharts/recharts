@@ -27,7 +27,13 @@ import {
 import { useTooltipPortal } from '../context/tooltipPortalContext';
 import { TooltipTrigger } from '../chart/types';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
-import { setTooltipSettingsState, TooltipIndex, TooltipPayload, TooltipPayloadEntry } from '../state/tooltipSlice';
+import {
+  getLatestActivationCount,
+  setTooltipSettingsState,
+  TooltipIndex,
+  TooltipPayload,
+  TooltipPayloadEntry,
+} from '../state/tooltipSlice';
 import { AxisId } from '../state/cartesianAxisSlice';
 import { useTooltipChartSynchronisation } from '../synchronisation/useChartSynchronisation';
 import { useTooltipEventType } from '../state/selectors/selectTooltipEventType';
@@ -364,8 +370,11 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
   const coordinate: Coordinate | undefined = useAppSelector(state =>
     selectActiveCoordinate(state, tooltipEventType, trigger, defaultIndexAsString),
   );
-  const activationCount: number | undefined = useAppSelector(
-    state => selectTooltipInteractionState(state, tooltipEventType, trigger, defaultIndexAsString).activationCount,
+  const activationCount: number | undefined = useAppSelector(state =>
+    getLatestActivationCount(
+      state.tooltip.syncInteraction,
+      selectTooltipInteractionState(state, tooltipEventType, trigger, defaultIndexAsString),
+    ),
   );
   const payload: TooltipPayload | undefined = payloadFromRedux;
   const tooltipPortalFromContext = useTooltipPortal();

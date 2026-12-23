@@ -194,6 +194,7 @@ function useTooltipSyncEventsListener() {
             label: undefined,
             sourceViewBox: action.payload.sourceViewBox,
             graphicalItemId: undefined,
+            activationCount: action.payload.activationCount,
           }),
         );
         return;

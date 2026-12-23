@@ -389,6 +389,21 @@ export type KeyboardTooltipActionPayload = {
 };
 
 /**
+ * @param syncInteraction what the synchronised charts have reported
+ * @param interaction the interaction that is currently selected
+ * @returns the latest activation count known to this chart, or undefined if nothing was activated using a pointer
+ */
+export function getLatestActivationCount(
+  syncInteraction: Pick<TooltipSyncState, 'activationCount'>,
+  interaction: Pick<TooltipInteractionState, 'activationCount'>,
+): number | undefined {
+  if (syncInteraction.activationCount == null || interaction.activationCount == null) {
+    return interaction.activationCount ?? syncInteraction.activationCount;
+  }
+  return Math.max(interaction.activationCount, syncInteraction.activationCount);
+}
+
+/**
  * Continues from the count received from synchronised charts, so that an activation in this chart
  * is never mistaken for the activation that another chart has already reported.
  *
@@ -400,7 +415,7 @@ function getNextActivationCount(
   syncInteraction: Pick<TooltipSyncState, 'activationCount'>,
   interaction: Pick<TooltipInteractionState, 'activationCount'>,
 ): number {
-  return Math.max(interaction.activationCount ?? 0, syncInteraction.activationCount ?? 0) + 1;
+  return (getLatestActivationCount(syncInteraction, interaction) ?? 0) + 1;
 }
 
 const tooltipSlice = createSlice({
@@ -508,7 +523,15 @@ const tooltipSlice = createSlice({
       state.axisInteraction.click.coordinate = action.payload.activeCoordinate;
     },
     setSyncInteraction(state, action: PayloadAction<TooltipSyncState>) {
+      /*
+       * Other charts clear the synchronised interaction when they deactivate or unmount.
+       * That is not a new activation, so the count must never decrease.
+       */
+      const activationCount = getLatestActivationCount(state.syncInteraction, action.payload);
       state.syncInteraction = action.payload;
+      if (activationCount != null) {
+        state.syncInteraction.activationCount = activationCount;
+      }
     },
     setKeyboardInteraction(state, action: PayloadAction<KeyboardTooltipActionPayload>) {
       state.keyboardInteraction.active = action.payload.active;
