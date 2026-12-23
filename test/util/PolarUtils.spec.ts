@@ -92,4 +92,24 @@ describe('inRangeOfSector', () => {
     expect(result?.radius).toBeCloseTo(30, 6);
     expect(result?.angle).toBeCloseTo(30, 6);
   });
+
+  it('should accept a point inside a descending sector', () => {
+    const descendingViewBox = { ...viewBox, startAngle: 180, endAngle: 0 };
+    expect(inRangeOfSector(pointerAt(30, 30), descendingViewBox)).not.toBeNull();
+  });
+
+  it('should reject a point outside a descending sector', () => {
+    const descendingViewBox = { ...viewBox, startAngle: 180, endAngle: 0 };
+    expect(inRangeOfSector(pointerAt(30, 200), descendingViewBox)).toBeNull();
+  });
+
+  it('should accept a point inside a sector that crosses the 360 degree seam', () => {
+    const seamViewBox = { ...viewBox, startAngle: 350, endAngle: 370 };
+    expect(inRangeOfSector(pointerAt(30, 5), seamViewBox)).not.toBeNull();
+  });
+
+  it('should reject a point outside a sector that crosses the 360 degree seam', () => {
+    const seamViewBox = { ...viewBox, startAngle: 350, endAngle: 370 };
+    expect(inRangeOfSector(pointerAt(30, 20), seamViewBox)).toBeNull();
+  });
 });

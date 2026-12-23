@@ -511,13 +511,10 @@ const selectTooltipTicksOfCartesianAxis = createSelector(
 );
 
 const pickChartPointer = (_state: RechartsRootState, chartPointer: RelativePointer) => chartPointer;
-
 const resolveAxisType = (state: RechartsRootState, axisType?: RenderableAxisType): RenderableAxisType =>
   axisType ?? selectTooltipAxisType(state);
-
 const resolveAxisId = (state: RechartsRootState, _axisType: RenderableAxisType, axisId?: AxisId): AxisId =>
   axisId ?? selectTooltipAxisId(state);
-
 function selectAxisTicksForPointer(
   state: RechartsRootState,
   axisType?: RenderableAxisType,

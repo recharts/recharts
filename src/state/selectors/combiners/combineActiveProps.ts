@@ -20,13 +20,7 @@ import {
 import { inRangeOfSector } from '../../../util/PolarUtils';
 import { calculateCartesianTooltipPos, calculatePolarTooltipPos } from '../../../util/ChartUtils';
 
-const findTickIndex = (
-  coordinate: number | undefined,
-  ticks: ReadonlyArray<TickItem> | undefined,
-  unsortedTicks: ReadonlyArray<TickItem>,
-  axisType: AxisType | undefined,
-  range: AxisRange | undefined,
-): number | undefined => calculateActiveTickIndex(coordinate, ticks, unsortedTicks, axisType, range);
+const findTickIndex = calculateActiveTickIndex;
 
 const combineActiveCartesianProps = (
   chartEvent: RelativePointer | undefined,

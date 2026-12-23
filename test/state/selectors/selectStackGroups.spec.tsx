@@ -574,4 +574,52 @@ describe('selectStackGroups', () => {
       expect(container.querySelectorAll('.recharts-bar-rectangle')).toHaveLength(4);
     });
   });
+
+  describe('when the shared category axis repeats labels with allowDuplicatedCategory=false', () => {
+    const data = [
+      { name: 'A', uv: 10, pv: 20 },
+      { name: 'A', uv: 30, pv: 40 },
+      { name: 'B', uv: 50, pv: 60 },
+    ];
+
+    it('should keep a stack row per data row and render the later label at its own x', () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <BarChart width={400} height={300} data={data}>
+          <XAxis xAxisId={0} dataKey="name" allowDuplicatedCategory={false} />
+          <XAxis xAxisId={1} />
+          <YAxis />
+          <Tooltip axisId={1} />
+          <Bar dataKey="uv" stackId="a" xAxisId={0} isAnimationActive={false} />
+          <Bar dataKey="pv" stackId="a" xAxisId={0} isAnimationActive={false} />
+          {children}
+        </BarChart>
+      ));
+      const { container, spy } = renderTestCase((state: RechartsRootState) =>
+        selectStackGroups(state, 'yAxis', 0, false),
+      );
+
+      expectLastCalledWith(spy, {
+        a: expect.objectContaining({
+          stackedData: expect.toBeRechartsStackedData([
+            [
+              [0, 10],
+              [0, 30],
+              [0, 50],
+            ],
+            [
+              [10, 30],
+              [30, 70],
+              [50, 110],
+            ],
+          ]),
+        }),
+      });
+      const xs = Array.from(container.querySelectorAll('.recharts-bar-rectangle path')).map(path =>
+        Number(/^M\s*([-\d.]+),/.exec(path.getAttribute('d') ?? '')?.[1]),
+      );
+      expect(xs).toHaveLength(6);
+      expect(new Set(xs).size).toBe(2);
+      expect(xs.filter(x => x === xs[0])).toHaveLength(4);
+    });
+  });
 });

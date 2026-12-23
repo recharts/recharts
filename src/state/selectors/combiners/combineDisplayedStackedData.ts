@@ -31,10 +31,17 @@ export function combineDisplayedStackedData(
   { chartData = [] }: ChartDataState,
 ): DisplayedStackedData {
   const sameCategoryAxis = stackedItems.every(({ categoryAxis }) => categoryAxis === stackedItems[0]?.categoryAxis);
+  const categoryAxis = sameCategoryAxis ? stackedItems[0]?.categoryAxis : undefined;
+  const categoryDataKey =
+    categoryAxis != null && !categoryAxis.allowDuplicatedCategory ? categoryAxis.dataKey : undefined;
+  const repeatedCategories =
+    categoryDataKey != null &&
+    stackedItems.some(({ item }) => {
+      const values = (item.data ?? chartData).map(entry => String(getValueByDataKey(entry, categoryDataKey, null)));
+      return new Set(values).size !== values.length;
+    });
   const knownItemsByDataKey = new Map<string | number, DisplayedStackedDataPoint>();
-
-  stackedItems.forEach(({ item, categoryAxis }) => {
-    const { allowDuplicatedCategory, dataKey: categoryDataKey } = categoryAxis;
+  stackedItems.forEach(({ item }) => {
     // If there is no data on the individual item then we use the root chart data
     const resolvedData = item.data ?? chartData;
     if (resolvedData == null || resolvedData.length === 0) {
@@ -44,9 +51,7 @@ export function combineDisplayedStackedData(
     const stackIdentifier = getStackSeriesIdentifier(item);
     resolvedData.forEach((entry, index) => {
       const categoryValue =
-        !sameCategoryAxis || categoryDataKey == null || allowDuplicatedCategory
-          ? index
-          : String(getValueByDataKey(entry, categoryDataKey, null));
+        categoryDataKey == null || repeatedCategories ? index : String(getValueByDataKey(entry, categoryDataKey, null));
       const numericValue = getValueByDataKey(entry, item.dataKey, 0);
       const curr: DisplayedStackedDataPoint = knownItemsByDataKey.get(categoryValue) ?? {};
       Object.assign(curr, { [stackIdentifier]: numericValue });

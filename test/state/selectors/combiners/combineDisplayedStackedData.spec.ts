@@ -193,4 +193,43 @@ describe('combineDisplayedStackedData', () => {
       { id1: 30, id2: 40 },
     ]);
   });
+
+  it('should keep every row when the shared category axis repeats labels', () => {
+    const item1: DefinitelyStackedGraphicalItem = {
+      data: undefined,
+      id: 'id1',
+      dataKey: 'uv',
+      hide: false,
+      stackId: 'a',
+      barSize: '',
+    };
+    const item2: DefinitelyStackedGraphicalItem = {
+      data: undefined,
+      id: 'id2',
+      dataKey: 'pv',
+      hide: false,
+      stackId: 'a',
+      barSize: '',
+    };
+    const chartDataState: ChartDataState = {
+      ...emptyChartDataState,
+      chartData: [
+        { name: 'A', uv: 10, pv: 20 },
+        { name: 'A', uv: 30, pv: 40 },
+        { name: 'B', uv: 50, pv: 60 },
+      ],
+    };
+    const categoryAxis = createMockBaseCartesianAxis({ dataKey: 'name', allowDuplicatedCategory: false });
+
+    const result = combineDisplayedStackedData(
+      [withCategoryAxis(item1, categoryAxis), withCategoryAxis(item2, categoryAxis)],
+      chartDataState,
+    );
+
+    expect(result).toEqual([
+      { id1: 10, id2: 20 },
+      { id1: 30, id2: 40 },
+      { id1: 50, id2: 60 },
+    ]);
+  });
 });
