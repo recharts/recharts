@@ -344,6 +344,7 @@
   "types/util/useElementOffset.d.ts",
   "types/util/useElementSize.d.ts",
   "types/util/useId.d.ts",
+  "types/util/usePointerFocusOutline.d.ts",
   "types/util/usePrefersReducedMotion.d.ts",
   "types/util/useReportScale.d.ts",
   "types/util/useUniqueId.d.ts",

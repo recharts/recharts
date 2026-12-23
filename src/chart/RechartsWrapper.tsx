@@ -29,6 +29,7 @@ import { useResponsiveContainerContext } from '../component/ResponsiveContainer'
 import { Percent } from '../util/types';
 import { useRechartsTheme } from '../theme/RechartsThemeContext';
 import { useElementSize } from '../util/useElementSize';
+import { usePointerFocusOutline } from '../util/usePointerFocusOutline';
 
 export type RechartsWrapperProps = ExternalMouseEvents & {
   children: ReactNode;
@@ -239,6 +240,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const setScaleRef = useReportScale();
     const theme = useRechartsTheme();
+    const pointerFocusOutline = usePointerFocusOutline();
 
     const responsiveContainerCalculations = useResponsiveContainerContext();
     const width = responsiveContainerCalculations?.width > 0 ? responsiveContainerCalculations.width : widthFromProps;
@@ -317,16 +319,22 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
       [dispatch, onMouseMove],
     );
 
-    const onFocus = useCallback(() => {
-      dispatch(focusAction());
-    }, [dispatch]);
+    const onFocus = useCallback(
+      (e: React.FocusEvent<HTMLDivElement>) => {
+        pointerFocusOutline.update(e.target);
+        dispatch(focusAction());
+      },
+      [dispatch, pointerFocusOutline],
+    );
 
     const onBlur = useCallback(() => {
+      pointerFocusOutline.reset();
       dispatch(blurAction());
-    }, [dispatch]);
+    }, [dispatch, pointerFocusOutline]);
 
     const onKeyDown = useCallback(
       (e: React.KeyboardEvent<HTMLDivElement>) => {
+        pointerFocusOutline.update(e.target);
         // The keyboard accessibility layer moves the tooltip on these keys, so consume their browser
         // default (page scroll on Safari) instead of letting both happen. When the layer is off the
         // middleware ignores the key, so leave the default untouched.
@@ -353,7 +361,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
         }
         dispatch(keyDownAction(e.key));
       },
-      [dispatch, accessibilityLayerIsEnabled],
+      [dispatch, accessibilityLayerIsEnabled, pointerFocusOutline],
     );
 
     const myOnContextMenu = useCallback(
