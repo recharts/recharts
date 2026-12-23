@@ -19,17 +19,26 @@ export type DisplayedStackedDataPoint = Record<StackSeriesIdentifier, number>;
 
 export type DisplayedStackedData = ReadonlyArray<DisplayedStackedDataPoint>;
 
-export function combineDisplayedStackedData(
-  stackedGraphicalItems: ReadonlyArray<DefinitelyStackedGraphicalItem>,
-  { chartData = [] }: ChartDataState,
-  tooltipAxisSettings: BaseCartesianAxis,
-): DisplayedStackedData {
-  const { allowDuplicatedCategory, dataKey: tooltipDataKey } = tooltipAxisSettings;
+/**
+ * The category axis settings that decide how a stacked item's data points are keyed.
+ * Each item reads its own category axis, never the Tooltip axis.
+ */
+export type StackedCategoryAxis = Pick<BaseCartesianAxis, 'allowDuplicatedCategory' | 'dataKey'>;
 
-  // A map of tooltip data keys to the stacked data points
+export type DisplayedStackedItem = {
+  item: DefinitelyStackedGraphicalItem;
+  categoryAxis: StackedCategoryAxis;
+};
+
+export function combineDisplayedStackedData(
+  stackedItems: ReadonlyArray<DisplayedStackedItem>,
+  { chartData = [] }: ChartDataState,
+): DisplayedStackedData {
+  // A map of category keys to the stacked data points
   const knownItemsByDataKey = new Map<string | number, DisplayedStackedDataPoint>();
 
-  stackedGraphicalItems.forEach(item => {
+  stackedItems.forEach(({ item, categoryAxis }) => {
+    const { allowDuplicatedCategory, dataKey: categoryDataKey } = categoryAxis;
     // If there is no data on the individual item then we use the root chart data
     const resolvedData = item.data ?? chartData;
     if (resolvedData == null || resolvedData.length === 0) {
@@ -38,14 +47,14 @@ export function combineDisplayedStackedData(
     }
     const stackIdentifier = getStackSeriesIdentifier(item);
     resolvedData.forEach((entry, index) => {
-      const tooltipValue =
-        tooltipDataKey == null || allowDuplicatedCategory
+      const categoryValue =
+        categoryDataKey == null || allowDuplicatedCategory
           ? index
-          : String(getValueByDataKey(entry, tooltipDataKey, null));
+          : String(getValueByDataKey(entry, categoryDataKey, null));
       const numericValue = getValueByDataKey(entry, item.dataKey, 0);
-      const curr: DisplayedStackedDataPoint = knownItemsByDataKey.get(tooltipValue) ?? {};
+      const curr: DisplayedStackedDataPoint = knownItemsByDataKey.get(categoryValue) ?? {};
       Object.assign(curr, { [stackIdentifier]: numericValue });
-      knownItemsByDataKey.set(tooltipValue, curr);
+      knownItemsByDataKey.set(categoryValue, curr);
     });
   });
   return Array.from(knownItemsByDataKey.values());

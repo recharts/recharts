@@ -20,6 +20,7 @@ import {
   combineStackGroups,
   filterGraphicalNotStackedItems,
   filterReferenceElements,
+  getCategoryAxisSettings,
   getDomainDefinition,
   itemAxisPredicate,
   mergeDomains,
@@ -83,7 +84,11 @@ import { combineTooltipPayload } from './combiners/combineTooltipPayload';
 import { StackGroup } from '../../util/stacks/stackTypes';
 import { selectTooltipAxisId } from './selectTooltipAxisId';
 import { RenderableAxisType, selectTooltipAxisType } from './selectTooltipAxisType';
-import { combineDisplayedStackedData, DisplayedStackedData } from './combiners/combineDisplayedStackedData';
+import {
+  combineDisplayedStackedData,
+  DisplayedStackedData,
+  DisplayedStackedItem,
+} from './combiners/combineDisplayedStackedData';
 import { isStackedGraphicalItem, type StackedGraphicalItem } from '../types/StackedGraphicalItem';
 import { numericalDomainSpecifiedWithoutRequiringData } from '../../util/isDomainSpecifiedByUser';
 import { numberDomainEqualityCheck } from './numberDomainEqualityCheck';
@@ -154,8 +159,24 @@ export const selectTooltipDisplayedData: (state: RechartsRootState) => ChartData
   combineDisplayedData,
 );
 
+const selectTooltipStackedItemsWithCategoryAxis: (
+  state: RechartsRootState,
+) => ReadonlyArray<DisplayedStackedItem> = createSelector(
+  [
+    selectAllStackedGraphicalItemsSettings,
+    selectChartLayout,
+    (state: RechartsRootState) => state.cartesianAxis,
+    (state: RechartsRootState) => state.polarAxis,
+  ],
+  (items, layout, cartesianAxis, polarAxis): ReadonlyArray<DisplayedStackedItem> =>
+    items.map(item => ({
+      item,
+      categoryAxis: getCategoryAxisSettings(layout, item, { cartesianAxis, polarAxis }),
+    })),
+);
+
 const selectTooltipStackedData: (state: RechartsRootState) => DisplayedStackedData = createSelector(
-  [selectAllStackedGraphicalItemsSettings, selectChartDataWithIndexes, selectTooltipAxis],
+  [selectTooltipStackedItemsWithCategoryAxis, selectChartDataWithIndexes],
   combineDisplayedStackedData,
 );
 

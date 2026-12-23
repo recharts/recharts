@@ -28,7 +28,7 @@ import {
   selectDomainFromUserPreference,
   selectRealScaleType,
   selectRenderableAxisSettings,
-  selectTooltipAxis,
+  getCategoryAxisSettings,
 } from './axisSelectors';
 import { PolarGraphicalItemSettings } from '../graphicalItemsSlice';
 import { CategoricalDomain, LayoutType, NumberDomain, StackOffsetType } from '../../util/types';
@@ -39,8 +39,12 @@ import { pickAxisType } from './pickAxisType';
 import { pickAxisId } from './pickAxisId';
 import { selectReverseStackOrder, selectStackOffsetType } from './rootPropsSelectors';
 import { combineCheckedDomain } from './combiners/combineCheckedDomain';
-import { combineDisplayedStackedData, DisplayedStackedData } from './combiners/combineDisplayedStackedData';
-import { isStackedGraphicalItem, type StackedGraphicalItem } from '../types/StackedGraphicalItem';
+import {
+  combineDisplayedStackedData,
+  DisplayedStackedData,
+  DisplayedStackedItem,
+} from './combiners/combineDisplayedStackedData';
+import { isStackedGraphicalItem, PolarStackedGraphicalItem } from '../types/StackedGraphicalItem';
 import { AllStackGroups } from '../../util/stacks/stackTypes';
 import { numberDomainEqualityCheck } from './numberDomainEqualityCheck';
 
@@ -132,18 +136,36 @@ const selectStackedPolarItems: (
   state: RechartsRootState,
   axisType: PolarAxisType,
   polarAxisId: AxisId,
-) => ReadonlyArray<StackedGraphicalItem> = createSelector(
+) => ReadonlyArray<PolarStackedGraphicalItem> = createSelector(
   [selectPolarItemsSettings],
-  (allPolarItems: ReadonlyArray<PolarGraphicalItemSettings>): ReadonlyArray<StackedGraphicalItem> =>
+  (allPolarItems: ReadonlyArray<PolarGraphicalItemSettings>): ReadonlyArray<PolarStackedGraphicalItem> =>
     allPolarItems.filter(isStackedGraphicalItem),
 );
 
-const selectPolarCombinedStackedData: (
+const selectStackedPolarItemsWithCategoryAxis: (
+  state: RechartsRootState,
+  axisType: PolarAxisType,
+  polarAxisId: AxisId,
+) => ReadonlyArray<DisplayedStackedItem> = createSelector(
+  [
+    selectStackedPolarItems,
+    selectChartLayout,
+    (state: RechartsRootState) => state.cartesianAxis,
+    (state: RechartsRootState) => state.polarAxis,
+  ],
+  (items, layout, cartesianAxis, polarAxis): ReadonlyArray<DisplayedStackedItem> =>
+    items.map(item => ({
+      item,
+      categoryAxis: getCategoryAxisSettings(layout, item, { cartesianAxis, polarAxis }),
+    })),
+);
+
+export const selectPolarCombinedStackedData: (
   state: RechartsRootState,
   axisType: PolarAxisType,
   polarAxisId: AxisId,
 ) => DisplayedStackedData = createSelector(
-  [selectStackedPolarItems, selectChartDataAndAlwaysIgnoreIndexes, selectTooltipAxis],
+  [selectStackedPolarItemsWithCategoryAxis, selectChartDataAndAlwaysIgnoreIndexes],
   combineDisplayedStackedData,
 );
 

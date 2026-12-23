@@ -73,7 +73,14 @@ import {
   selectReverseStackOrder,
   selectStackOffsetType,
 } from './rootPropsSelectors';
-import { selectAngleAxis, selectAngleAxisRange, selectRadiusAxis, selectRadiusAxisRange } from './polarAxisSelectors';
+import {
+  implicitAngleAxis,
+  implicitRadiusAxis,
+  selectAngleAxis,
+  selectAngleAxisRange,
+  selectRadiusAxis,
+  selectRadiusAxisRange,
+} from './polarAxisSelectors';
 import { AngleAxisSettings, RadiusAxisSettings } from '../polarAxisSlice';
 import { pickAxisType } from './pickAxisType';
 import { pickAxisId } from './pickAxisId';
@@ -81,12 +88,22 @@ import { combineAxisRangeWithReverse } from './combiners/combineAxisRangeWithRev
 import { DEFAULT_X_AXIS_HEIGHT, DEFAULT_Y_AXIS_WIDTH } from '../../util/Constants';
 import { getStackSeriesIdentifier } from '../../util/stacks/getStackSeriesIdentifier';
 import { AllStackGroups, StackGroup } from '../../util/stacks/stackTypes';
-import { combineDisplayedStackedData, DisplayedStackedData } from './combiners/combineDisplayedStackedData';
-import { isStackedGraphicalItem, type StackedGraphicalItem } from '../types/StackedGraphicalItem';
+import {
+  combineDisplayedStackedData,
+  DisplayedStackedData,
+  DisplayedStackedItem,
+  StackedCategoryAxis,
+} from './combiners/combineDisplayedStackedData';
+import {
+  CartesianStackedGraphicalItem,
+  DefinitelyStackedGraphicalItem,
+  isStackedGraphicalItem,
+  StackedGraphicalItem,
+} from '../types/StackedGraphicalItem';
 import { ErrorBarsSettings, ErrorBarsState } from '../errorBarSlice';
 import { numberDomainEqualityCheck } from './numberDomainEqualityCheck';
 import { emptyArraysAreEqualCheck } from './arrayEqualityCheck';
-import { AllAxisTypes, RenderableAxisType, selectTooltipAxisType } from './selectTooltipAxisType';
+import { AllAxisTypes, getCategoryAxisType, RenderableAxisType, selectTooltipAxisType } from './selectTooltipAxisType';
 import { getDataKeyOnAxis, isValueAxis } from './effectiveDataKeySelectors';
 import { selectTooltipAxisId } from './selectTooltipAxisId';
 import { RechartsScale, rechartsScaleFactory } from '../../util/scale/RechartsScale';
@@ -382,9 +399,9 @@ export const selectStackedCartesianItemsSettings: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
-) => ReadonlyArray<StackedGraphicalItem> = createSelector(
+) => ReadonlyArray<CartesianStackedGraphicalItem> = createSelector(
   [selectCartesianItemsSettings],
-  (cartesianItems: ReadonlyArray<CartesianGraphicalItemSettings>): ReadonlyArray<StackedGraphicalItem> => {
+  (cartesianItems: ReadonlyArray<CartesianGraphicalItemSettings>): ReadonlyArray<CartesianStackedGraphicalItem> => {
     return cartesianItems.filter(isStackedGraphicalItem);
   },
 );
@@ -697,13 +714,51 @@ export const selectTooltipAxisDataKey: (state: RechartsRootState) => DataKey<any
   (axis: RenderableAxisSettings | undefined): DataKey<any> | undefined => axis?.dataKey,
 );
 
+/**
+ * Stacking groups data points by category, so each stacked item reads the category axis it is bound to
+ * rather than the Tooltip axis.
+ */
+export function getCategoryAxisSettings(
+  layout: LayoutType,
+  item: StackedGraphicalItem,
+  { cartesianAxis, polarAxis }: Pick<RechartsRootState, 'cartesianAxis' | 'polarAxis'>,
+): StackedCategoryAxis {
+  if (item.type === 'radialBar') {
+    return layout === 'centric'
+      ? (polarAxis.angleAxis[item.angleAxisId] ?? implicitAngleAxis)
+      : (polarAxis.radiusAxis[item.radiusAxisId] ?? implicitRadiusAxis);
+  }
+  return layout === 'horizontal'
+    ? (cartesianAxis.xAxis[item.xAxisId] ?? implicitXAxis)
+    : (cartesianAxis.yAxis[item.yAxisId] ?? implicitYAxis);
+}
+
+const selectStackedCartesianItemsWithCategoryAxis: (
+  state: RechartsRootState,
+  axisType: AllAxisTypes,
+  axisId: AxisId,
+  isPanorama: boolean,
+) => ReadonlyArray<DisplayedStackedItem> = createSelector(
+  [
+    selectStackedCartesianItemsSettings,
+    selectChartLayout,
+    (state: RechartsRootState) => state.cartesianAxis,
+    (state: RechartsRootState) => state.polarAxis,
+  ],
+  (items, layout, cartesianAxis, polarAxis): ReadonlyArray<DisplayedStackedItem> =>
+    items.map(item => ({
+      item,
+      categoryAxis: getCategoryAxisSettings(layout, item, { cartesianAxis, polarAxis }),
+    })),
+);
+
 export const selectDisplayedStackedData: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
   isPanorama: boolean,
 ) => DisplayedStackedData = createSelector(
-  [selectStackedCartesianItemsSettings, selectChartDataWithIndexesIfNotInPanoramaPosition4, selectTooltipAxis],
+  [selectStackedCartesianItemsWithCategoryAxis, selectChartDataWithIndexesIfNotInPanoramaPosition4],
   combineDisplayedStackedData,
 );
 

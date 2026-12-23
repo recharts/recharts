@@ -9,7 +9,7 @@ import {
   useAppSelectorWithStableTest,
 } from '../../helper/selectorTestHelpers';
 import { useIsPanorama } from '../../../src/context/PanoramaContext';
-import { Area, AreaChart, Bar, BarChart, Legend, LegendPayload } from '../../../src';
+import { Area, AreaChart, Bar, BarChart, Legend, LegendPayload, Tooltip, XAxis, YAxis } from '../../../src';
 import { PageData } from '../../_data';
 import { createSelectorTestCase } from '../../helper/createSelectorTestCase';
 import { assertNotNull } from '../../helper/assertNotNull';
@@ -468,6 +468,67 @@ describe('selectStackGroups', () => {
         },
       });
       expect(stackGroupsSpy).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('when Tooltip uses a non-default axisId', () => {
+    const data = [
+      { name: 'A', other: 'x', uv: 10, pv: 20 },
+      { name: 'B', other: 'x', uv: 30, pv: 40 },
+    ];
+    const renderChart = (tooltipAxisId?: number) =>
+      createSelectorTestCase(({ children }) => (
+        <BarChart width={100} height={100} data={data}>
+          <XAxis xAxisId={0} dataKey="name" allowDuplicatedCategory={false} />
+          <XAxis xAxisId={1} dataKey="other" allowDuplicatedCategory={false} />
+          <YAxis />
+          <Bar dataKey="uv" stackId="a" xAxisId={0} />
+          <Bar dataKey="pv" stackId="a" xAxisId={0} />
+          <Tooltip axisId={tooltipAxisId} />
+          {children}
+        </BarChart>
+      ));
+
+    it('should key stacked data by the items category axis, not by the Tooltip axis', () => {
+      const renderTestCase = renderChart(1);
+      const { spy } = renderTestCase((state: RechartsRootState) => selectStackGroups(state, 'yAxis', 0, false));
+      expectLastCalledWith(spy, {
+        a: expect.objectContaining({
+          stackedData: expect.toBeRechartsStackedData([
+            [
+              [0, 10],
+              [0, 30],
+            ],
+            [
+              [10, 30],
+              [30, 70],
+            ],
+          ]),
+        }),
+      });
+    });
+
+    it('should produce the same stacked data as the default Tooltip axis', () => {
+      const expected = {
+        a: expect.objectContaining({
+          stackedData: expect.toBeRechartsStackedData([
+            [
+              [0, 10],
+              [0, 30],
+            ],
+            [
+              [10, 30],
+              [30, 70],
+            ],
+          ]),
+        }),
+      };
+      const defaultRender = renderChart();
+      const defaultCase = defaultRender((state: RechartsRootState) => selectStackGroups(state, 'yAxis', 0, false));
+      expectLastCalledWith(defaultCase.spy, expected);
+      const customRender = renderChart(1);
+      const customCase = customRender((state: RechartsRootState) => selectStackGroups(state, 'yAxis', 0, false));
+      expectLastCalledWith(customCase.spy, expected);
     });
   });
 });
