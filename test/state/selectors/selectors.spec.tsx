@@ -1616,6 +1616,82 @@ describe('active axis tooltip when ticks move under a stationary pointer', () =>
     expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('2');
   });
 
+  it('keeps a hovered tooltip on its data point when chart data shrinks and grows back', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 320, height: 240 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ rows }: { rows: typeof data }): React.ReactElement {
+      return (
+        <LineChart width={320} height={240} data={rows}>
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Tooltip isAnimationActive={false} />
+          <Line dataKey="value" isAnimationActive={false} />
+          <Probe />
+        </LineChart>
+      );
+    }
+    const { container, rerender } = render(<Chart rows={data} />);
+    showTooltipAtPoint(container, readState, 2, 100);
+    expect(tooltipLabel(container)).toBe('C');
+
+    rerender(<Chart rows={data.slice(0, 1)} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    rerender(<Chart rows={data} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(tooltipLabel(container)).toBe('C');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('2');
+    const restoredTick = selectTooltipAxisTicks(stateOrThrow(readState))?.find(item => item.index === 2);
+    expect(selectActiveCoordinate(stateOrThrow(readState), 'axis', 'hover', undefined)).toEqual({
+      x: restoredTick?.coordinate,
+      y: 100,
+    });
+  });
+
+  it('keeps a clicked tooltip on its data point when chart data shrinks and grows past its length', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 320, height: 240 });
+    const sixRows = [...data, { name: 'E', value: 50 }, { name: 'F', value: 60 }];
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ rows }: { rows: typeof data }): React.ReactElement {
+      return (
+        <LineChart width={320} height={240} data={rows}>
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Tooltip trigger="click" isAnimationActive={false} />
+          <Line dataKey="value" isAnimationActive={false} />
+          <Probe />
+        </LineChart>
+      );
+    }
+    const { container, rerender } = render(<Chart rows={data} />);
+    showTooltipAtPoint(container, readState, 3, 100, 'click');
+    expect(tooltipLabel(container)).toBe('D');
+
+    rerender(<Chart rows={data.slice(0, 2)} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    rerender(<Chart rows={sixRows} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(tooltipLabel(container)).toBe('D');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('3');
+  });
+
   it('keeps the hovered data point for an active tooltip after leaving and changing the viewport', () => {
     mockGetBoundingClientRect({ x: 0, y: 0, width: 320, height: 240 });
     let readState: (() => RechartsRootState | undefined) | undefined, zoomApi: ReturnType<typeof useZoom> | undefined;

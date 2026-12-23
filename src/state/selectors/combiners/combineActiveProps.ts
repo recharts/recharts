@@ -44,11 +44,8 @@ const combineActiveCartesianProps = (
     return undefined;
   }
   const pos: number | undefined = calculateCartesianTooltipPos(chartEvent, layout);
-
   const activeIndex = findTickIndex(pos, orderedTooltipTicks, tooltipTicks, tooltipAxisType, tooltipAxisRange);
-
   const activeCoordinate = getActiveCartesianCoordinate(layout, tooltipTicks, activeIndex, chartEvent);
-
   return { activeIndex: String(activeIndex), activeCoordinate };
 };
 
@@ -69,11 +66,8 @@ const combineActivePolarProps = (
     return undefined;
   }
   const pos: number | undefined = calculatePolarTooltipPos(rangeObj, layout);
-
   const activeIndex = findTickIndex(pos, orderedTooltipTicks, tooltipTicks, tooltipAxisType, tooltipAxisRange);
-
   const activeCoordinate: PolarCoordinate = getActivePolarCoordinate(layout, tooltipTicks, activeIndex, rangeObj);
-
   return { activeIndex: String(activeIndex), activeCoordinate };
 };
 

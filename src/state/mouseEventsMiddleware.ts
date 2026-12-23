@@ -108,9 +108,7 @@ function reanchorAxisPointers(
     if (oldPointer == null) {
       return;
     }
-    const index =
-      selectResolvedAxisInteractionState(before)[trigger].index ??
-      (selectTooltipAxisTicks(before) == null ? anchors.get(trigger) : undefined);
+    const index = anchors.get(trigger) ?? selectResolvedAxisInteractionState(before)[trigger].index;
     if (index == null) {
       return;
     }
@@ -142,6 +140,13 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
     predicate: (_action, currentState, originalState) => geometryChanged(originalState, currentState),
     effect: (_action, listenerApi) => {
       reanchorAxisPointers(listenerApi, anchors);
+    },
+  });
+
+  mouseMoveMiddleware.startListening({
+    predicate: action => action.type === setMouseOverAxisPointer.type || action.type === setMouseClickAxisPointer.type,
+    effect: action => {
+      anchors.delete(action.type === setMouseClickAxisPointer.type ? 'click' : 'hover');
     },
   });
 
