@@ -254,22 +254,21 @@ const getNodesTree = (
 
   const maxDepth = maxBy(tree, (entry: SankeyNode) => entry.depth)?.depth ?? 0;
 
-  if (maxDepth >= 1) {
-    const childWidth = (width - nodeWidth) / maxDepth;
-    for (let i = 0, len = tree.length; i < len; i++) {
-      const node = tree[i];
-      if (node == null) {
-        continue;
-      }
-
-      if (!node.targetNodes.length) {
-        if (align === 'justify') {
-          node.depth = maxDepth;
-        }
-      }
-      node.x = node.depth * childWidth;
-      node.dx = nodeWidth;
+  // With a single column, for example a node that only links to itself, everything starts at x = 0.
+  const childWidth = maxDepth >= 1 ? (width - nodeWidth) / maxDepth : 0;
+  for (let i = 0, len = tree.length; i < len; i++) {
+    const node = tree[i];
+    if (node == null) {
+      continue;
     }
+
+    if (!node.targetNodes.length) {
+      if (align === 'justify') {
+        node.depth = maxDepth;
+      }
+    }
+    node.x = node.depth * childWidth;
+    node.dx = nodeWidth;
   }
 
   return { tree, maxDepth };

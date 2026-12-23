@@ -1164,6 +1164,20 @@ describe('<Sankey />', () => {
         expect(computeData({ data, ...computeOptions }).nodes.map(node => node.x)).toEqual([0, 990]);
       });
 
+      it('lays out and renders a node that only links to itself', () => {
+        const data = { nodes: [{ name: 'a' }], links: [{ source: 0, target: 0, value: 5 }] };
+
+        const [node] = computeData({ data, ...computeOptions }).nodes;
+        expect(node).toMatchObject({ depth: 0, x: 0, dx: 10 });
+
+        const { container } = render(<Sankey width={1000} height={500} data={data} />);
+
+        expect(container.querySelectorAll('.recharts-sankey-nodes path')).toHaveLength(1);
+        const link = container.querySelector('.recharts-sankey-link');
+        expect(link).toBeInTheDocument();
+        expect(link?.getAttribute('d')).not.toContain('NaN');
+      });
+
       it('lays out a cycle that is separate from the rest of the graph', () => {
         const data = {
           nodes: [{ name: 'a' }, { name: 'b' }, { name: 'c' }, { name: 'd' }],
