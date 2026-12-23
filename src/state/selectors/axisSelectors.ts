@@ -92,6 +92,7 @@ import {
   combineDisplayedStackedData,
   DisplayedStackedData,
   DisplayedStackedItem,
+  getStackedRowOrders,
   StackedCategoryAxis,
 } from './combiners/combineDisplayedStackedData';
 import {
@@ -727,7 +728,6 @@ export function getCategoryAxisSettings(
     ? (cartesianAxis.xAxis[item.xAxisId] ?? implicitXAxis)
     : (cartesianAxis.yAxis[item.yAxisId] ?? implicitYAxis);
 }
-
 const selectStackedCartesianItemsWithCategoryAxis: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
@@ -746,7 +746,6 @@ const selectStackedCartesianItemsWithCategoryAxis: (
       categoryAxis: getCategoryAxisSettings(layout, item, { cartesianAxis, polarAxis }),
     })),
 );
-
 export const selectDisplayedStackedData: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
@@ -780,6 +779,7 @@ export const combineStackGroups = (
     initialItemsGroups,
   );
 
+  const orders = getStackedRowOrders(displayedData);
   return Object.fromEntries(
     Object.entries(itemsGroup).map(([stackId, graphicalItems]): [StackId, StackGroup] => {
       const orderedGraphicalItems = reverseStackOrder ? [...graphicalItems].reverse() : graphicalItems;
@@ -788,7 +788,14 @@ export const combineStackGroups = (
         stackId,
         {
           // @ts-expect-error getStackedData requires that the input is array of objects, Recharts does not test for that
-          stackedData: getStackedData(displayedData, dataKeys, stackOffsetType),
+          stackedData: getStackedData(displayedData, dataKeys, stackOffsetType).map((series, index) => {
+            const order = orders?.get(dataKeys[index]);
+            if (order == null) {
+              return series;
+            }
+            const reordered = order.map(slot => series[slot]).filter(isNotNil);
+            return Object.assign(reordered, { key: series.key, index: series.index });
+          }),
           graphicalItems: orderedGraphicalItems,
         },
       ];

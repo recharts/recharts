@@ -53,7 +53,6 @@ mouseClickMiddleware.startListening({
 export const mouseMoveAction = createAction<HTMLMousePointer>('mouseMove');
 
 const tooltipPassiveSlices = new Set(['eventSettings', 'renderedTicks', 'tooltip', 'zIndex']);
-
 function geometryChanged(before: RechartsRootState, after: RechartsRootState): boolean {
   const beforeSlices: Record<string, unknown> = before;
   const afterSlices: Record<string, unknown> = after;
@@ -62,7 +61,6 @@ function geometryChanged(before: RechartsRootState, after: RechartsRootState): b
   );
   return changed || before.tooltip.settings !== after.tooltip.settings;
 }
-
 function clampToSector(angle: number, startAngle: number, endAngle: number): number {
   const turn = Math.floor(Math.min(startAngle, endAngle) / 360) * 360;
   const lower = Math.min(startAngle, endAngle) - turn;
@@ -71,7 +69,6 @@ function clampToSector(angle: number, startAngle: number, endAngle: number): num
   if (upper - lower >= 360 || candidate <= upper) return angle;
   return candidate - upper <= lower + 360 - candidate ? upper : lower + 360;
 }
-
 function pointerForIndex(
   before: RechartsRootState,
   after: RechartsRootState,
@@ -106,7 +103,6 @@ function pointerForIndex(
   const point = polarToCartesian(viewBox.cx, viewBox.cy, radius, angle);
   return { relativeX: point.x, relativeY: point.y };
 }
-
 function reanchorAxisPointers(
   listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>,
   anchors: Map<'hover' | 'click', string | null | undefined>,
@@ -134,7 +130,6 @@ function reanchorAxisPointers(
     listenerApi.dispatch(setAxisInteractionPointer({ trigger, pointer, coordinate }));
   });
 }
-
 /**
  * Creates the middleware that throttles mousemove events and turns them into tooltip updates.
  *
@@ -146,14 +141,12 @@ function reanchorAxisPointers(
 export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<RechartsRootState> {
   const mouseMoveMiddleware = createListenerMiddleware<RechartsRootState>();
   const anchors = new Map<'hover' | 'click', string | null | undefined>();
-
   mouseMoveMiddleware.startListening({
     predicate: (_action, currentState, originalState) => geometryChanged(originalState, currentState),
     effect: (_action, listenerApi) => {
       reanchorAxisPointers(listenerApi, anchors);
     },
   });
-
   mouseMoveMiddleware.startListening({
     predicate: action => action.type === setMouseOverAxisPointer.type || action.type === setMouseClickAxisPointer.type,
     effect: action => {

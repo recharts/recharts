@@ -194,7 +194,6 @@ const selectTooltipStackedItemsWithCategoryAxis = createSelector(
       categoryAxis: getCategoryAxisSettings(layout, item, { cartesianAxis, polarAxis }),
     })),
 );
-
 const selectTooltipStackedData: (state: RechartsRootState) => DisplayedStackedData = createSelector(
   [selectTooltipStackedItemsWithCategoryAxis, selectChartDataWithIndexes],
   combineDisplayedStackedData,
@@ -509,7 +508,6 @@ const selectTooltipTicksOfCartesianAxis = createSelector(
   ],
   combineTicksOfTooltipAxis,
 );
-
 const pickChartPointer = (_state: RechartsRootState, chartPointer: RelativePointer) => chartPointer;
 const resolveAxisType = (state: RechartsRootState, axisType?: RenderableAxisType): RenderableAxisType =>
   axisType ?? selectTooltipAxisType(state);
@@ -529,12 +527,10 @@ function selectAxisTicksForPointer(
     ? selectTooltipTicksOfCartesianAxis(state, resolvedType, resolvedId, false)
     : selectPolarAxisTicks(state, resolvedType, resolvedId, false);
 }
-
 const selectOrderedAxisTicksForPointer = createSelector(
   [selectAxisTicksForPointer],
   (ticks: ReadonlyArray<TickItem> | undefined) => sortBy(ticks, o => o.coordinate),
 );
-
 function selectAxisRangeForPointer(
   state: RechartsRootState,
   axisType?: RenderableAxisType,
@@ -546,7 +542,6 @@ function selectAxisRangeForPointer(
   const resolvedType = resolveAxisType(state, axisType);
   return selectAxisRangeWithReverse(state, resolvedType, resolveAxisId(state, resolvedType, axisId), false);
 }
-
 export const selectActivePropsFromChartPointer: (
   state: RechartsRootState,
   chartPointer: RelativePointer,
@@ -569,14 +564,11 @@ export const selectActivePropsFromChartPointer: (
   ],
   combineActiveProps,
 );
-
 type AxisPointerResolution = {
   activeProps: ActiveTooltipProps | undefined;
   outsideRangeIndex: string | null;
 };
-
 const emptyPointerResolution: AxisPointerResolution = { activeProps: undefined, outsideRangeIndex: null };
-
 function combinePointerResolution(
   pointer: RelativePointer | undefined,
   layout: LayoutType,
@@ -608,7 +600,6 @@ function combinePointerResolution(
         : null,
   };
 }
-
 function createResolutionSelector(
   pickPointer: (state: RechartsRootState) => RelativePointer | undefined,
 ): (state: RechartsRootState, axisType?: RenderableAxisType, axisId?: AxisId) => AxisPointerResolution {
@@ -626,10 +617,8 @@ function createResolutionSelector(
     combinePointerResolution,
   );
 }
-
 const selectHoverPointerResolution = createResolutionSelector(state => state.tooltip.axisInteraction.hover.pointer);
 const selectClickPointerResolution = createResolutionSelector(state => state.tooltip.axisInteraction.click.pointer);
-
 function resolveAxisInteraction(
   axisInteraction: AxisInteractionState,
   { activeProps, outsideRangeIndex }: AxisPointerResolution,
@@ -652,7 +641,6 @@ function resolveAxisInteraction(
     coordinate: axisInteraction.active || samePoint ? (activeCoordinate ?? storedCoordinate) : storedCoordinate,
   };
 }
-
 export const selectResolvedAxisInteractionState = createSelector(
   [
     (state: RechartsRootState) => state.tooltip.axisInteraction,
@@ -664,7 +652,6 @@ export const selectResolvedAxisInteractionState = createSelector(
     click: resolveAxisInteraction(axisInteraction.click, clickResolution),
   }),
 );
-
 const selectTooltipEventType: (state: RechartsRootState) => TooltipEventType | undefined = createSelector(
   [selectDefaultTooltipEventType, selectValidateTooltipEventTypes, selectTooltipSettings],
   (defaultTooltipEventType, validateTooltipEventType, settings: TooltipSettingsState) =>

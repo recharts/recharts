@@ -51,7 +51,6 @@ export type ResolvedAxisInteraction = {
   hover: TooltipInteractionState;
   click: TooltipInteractionState;
 };
-
 export const combineTooltipInteractionState = (
   tooltipState: TooltipState,
   tooltipEventType: TooltipEventType | undefined,

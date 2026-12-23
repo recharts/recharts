@@ -20,12 +20,13 @@ export type DisplayedStackedDataPoint = Record<StackSeriesIdentifier, number>;
 export type DisplayedStackedData = ReadonlyArray<DisplayedStackedDataPoint>;
 
 export type StackedCategoryAxis = Pick<BaseCartesianAxis, 'allowDuplicatedCategory' | 'dataKey'>;
-
 export type DisplayedStackedItem = {
   item: DefinitelyStackedGraphicalItem;
   categoryAxis: StackedCategoryAxis;
 };
-
+type StackedRowOrders = ReadonlyMap<StackSeriesIdentifier | undefined, ReadonlyArray<number>>;
+const rowOrders = new WeakMap<DisplayedStackedData, StackedRowOrders>();
+export const getStackedRowOrders = (data: DisplayedStackedData) => rowOrders.get(data);
 export function combineDisplayedStackedData(
   stackedItems: ReadonlyArray<DisplayedStackedItem>,
   { chartData = [] }: ChartDataState,
@@ -34,13 +35,8 @@ export function combineDisplayedStackedData(
   const categoryAxis = sameCategoryAxis ? stackedItems[0]?.categoryAxis : undefined;
   const categoryDataKey =
     categoryAxis != null && !categoryAxis.allowDuplicatedCategory ? categoryAxis.dataKey : undefined;
-  const repeatedCategories =
-    categoryDataKey != null &&
-    stackedItems.some(({ item }) => {
-      const values = (item.data ?? chartData).map(entry => String(getValueByDataKey(entry, categoryDataKey, null)));
-      return new Set(values).size !== values.length;
-    });
-  const knownItemsByDataKey = new Map<string | number, DisplayedStackedDataPoint>();
+  const rowsByKey = new Map<string | number, { point: DisplayedStackedDataPoint; slot: number }>();
+  const orders: Map<StackSeriesIdentifier | undefined, ReadonlyArray<number>> = new Map();
   stackedItems.forEach(({ item }) => {
     // If there is no data on the individual item then we use the root chart data
     const resolvedData = item.data ?? chartData;
@@ -49,14 +45,29 @@ export function combineDisplayedStackedData(
       return;
     }
     const stackIdentifier = getStackSeriesIdentifier(item);
+    const occurrences = new Map<string, number>();
+    const rowIndices: Array<number> = [];
     resolvedData.forEach((entry, index) => {
-      const categoryValue =
-        categoryDataKey == null || repeatedCategories ? index : String(getValueByDataKey(entry, categoryDataKey, null));
-      const numericValue = getValueByDataKey(entry, item.dataKey, 0);
-      const curr: DisplayedStackedDataPoint = knownItemsByDataKey.get(categoryValue) ?? {};
-      Object.assign(curr, { [stackIdentifier]: numericValue });
-      knownItemsByDataKey.set(categoryValue, curr);
+      let key: string | number = index;
+      if (categoryDataKey != null) {
+        const categoryValue = String(getValueByDataKey(entry, categoryDataKey, null));
+        const occurrence = occurrences.get(categoryValue) ?? 0;
+        occurrences.set(categoryValue, occurrence + 1);
+        key = `${occurrence}:${categoryValue}`;
+      }
+      let row = rowsByKey.get(key);
+      if (row === undefined) {
+        row = { point: {}, slot: rowsByKey.size };
+        rowsByKey.set(key, row);
+      }
+      Object.assign(row.point, { [stackIdentifier]: getValueByDataKey(entry, item.dataKey, 0) });
+      rowIndices.push(row.slot);
     });
+    if (rowIndices.some((slot, rowIndex) => slot !== rowIndex)) {
+      orders.set(stackIdentifier, rowIndices);
+    }
   });
-  return Array.from(knownItemsByDataKey.values());
+  const rows = Array.from(rowsByKey.values(), row => row.point);
+  rowOrders.set(rows, orders);
+  return rows;
 }

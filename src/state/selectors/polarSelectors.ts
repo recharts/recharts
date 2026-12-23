@@ -159,7 +159,6 @@ const selectStackedPolarItemsWithCategoryAxis: (
       categoryAxis: getCategoryAxisSettings(layout, item, { cartesianAxis, polarAxis }),
     })),
 );
-
 export const selectPolarCombinedStackedData: (
   state: RechartsRootState,
   axisType: PolarAxisType,

@@ -43,6 +43,7 @@ import { produceState } from '../../helper/produceState';
 import { arrayTooltipSearcher } from '../../../src/state/optionsSlice';
 import {
   Area,
+  Bar,
   BarChart,
   ComposedChart,
   Line,
@@ -73,6 +74,7 @@ import {
 } from '../../helper/selectorTestHelpers';
 import { selectActivePropsFromChartPointer } from '../../../src/state/selectors/selectActivePropsFromChartPointer';
 import { selectActiveTooltipIndex, selectTooltipAxisTicks } from '../../../src/state/selectors/tooltipSelectors';
+import { selectChartDataWithIndexes } from '../../../src/state/selectors/dataSelectors';
 import { KeyboardGestureConfig, useKeyboardGesture } from '../../../src/chart/zoom/keyboardGesture';
 import { zoomBindingsX } from '../../../src/chart/zoom/zoomBindingPresets';
 import { useTooltipEventType } from '../../../src/state/selectors/selectTooltipEventType';
@@ -1336,6 +1338,50 @@ describe('selectActivePropsFromChartPointer on a specific axis', () => {
     }
     expect(selectActivePropsFromChartPointer(state, pointer, 'xAxis', 'names')?.activeIndex).toBe('1');
     expect(selectActivePropsFromChartPointer(state, pointer, 'xAxis', 'groups')?.activeIndex).toBe('0');
+  });
+});
+
+describe('active axis tooltip when the tooltip axis has no ticks', () => {
+  it('should hide the tooltip instead of resolving the origin while chart data remains', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 400, height: 300 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    const Probe = (): null => {
+      readState = useAppStateReader();
+      return null;
+    };
+    const { container } = render(
+      <BarChart
+        width={400}
+        height={300}
+        data={[
+          { name: 'A', uv: 10 },
+          { name: 'B', uv: 20 },
+        ]}
+      >
+        <XAxis dataKey="missing" allowDuplicatedCategory={false} />
+        <YAxis />
+        <Tooltip isAnimationActive={false} />
+        <Bar dataKey="uv" isAnimationActive={false} />
+        <Probe />
+      </BarChart>,
+    );
+    const wrapper = container.querySelector('.recharts-wrapper');
+    if (wrapper == null) {
+      throw new Error('Chart did not render');
+    }
+    fireEvent.mouseOver(wrapper, { clientX: 200, clientY: 150 });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    const state = readState?.();
+    if (state == null) {
+      throw new Error('Chart store was not captured');
+    }
+    expect(selectTooltipAxisTicks(state)).toEqual([]);
+    expect(selectChartDataWithIndexes(state).chartData).toHaveLength(2);
+    expect(selectActiveIndex(state, 'axis', 'hover', undefined)).toBeNull();
+    expect(selectActiveCoordinate(state, 'axis', 'hover', undefined)).toBeUndefined();
+    expect(container.querySelector('.recharts-tooltip-wrapper')).toHaveStyle({ visibility: 'hidden' });
   });
 });
 

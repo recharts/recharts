@@ -64,7 +64,6 @@ const combineActivePolarProps = (
   const activeCoordinate: PolarCoordinate = getActivePolarCoordinate(layout, tooltipTicks, activeIndex, rangeObj);
   return { activeIndex: String(activeIndex), activeCoordinate };
 };
-
 export function combineActiveIndexOutsideRange(
   chartEvent: RelativePointer | undefined,
   layout: LayoutType | undefined,
@@ -77,7 +76,7 @@ export function combineActiveIndexOutsideRange(
     !chartEvent ||
     !tooltipAxisType ||
     !tooltipAxisRange ||
-    !tooltipTicks ||
+    !tooltipTicks?.length ||
     (layout !== 'horizontal' && layout !== 'vertical')
   ) {
     return null;
@@ -86,7 +85,6 @@ export function combineActiveIndexOutsideRange(
   const activeIndex = findTickIndex(pos, orderedTooltipTicks, tooltipTicks, tooltipAxisType, tooltipAxisRange);
   return String(activeIndex);
 }
-
 export const combineActiveProps = (
   chartEvent: RelativePointer | undefined,
   layout: CartesianLayout | PolarLayout | undefined,
@@ -97,7 +95,7 @@ export const combineActiveProps = (
   orderedTooltipTicks: ReadonlyArray<TickItem> | undefined,
   offset: ChartOffsetInternal,
 ): ActiveTooltipProps | undefined => {
-  if (!chartEvent || !layout || !tooltipAxisType || !tooltipAxisRange || !tooltipTicks) {
+  if (!chartEvent || !layout || !tooltipAxisType || !tooltipAxisRange || !tooltipTicks?.length) {
     return undefined;
   }
   if (layout === 'horizontal' || layout === 'vertical') {

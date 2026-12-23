@@ -28,9 +28,7 @@ export interface DefinitelyStackedGraphicalItem extends MaybeStackedGraphicalIte
 }
 
 export type CartesianStackedGraphicalItem = (AreaSettings | BarSettings) & DefinitelyStackedGraphicalItem;
-
 export type PolarStackedGraphicalItem = RadialBarSettings & DefinitelyStackedGraphicalItem;
-
 export type StackedGraphicalItem = CartesianStackedGraphicalItem | PolarStackedGraphicalItem;
 
 export function isStacked<T extends GraphicalItemSettings>(

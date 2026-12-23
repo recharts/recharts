@@ -621,5 +621,93 @@ describe('selectStackGroups', () => {
       expect(new Set(xs).size).toBe(2);
       expect(xs.filter(x => x === xs[0])).toHaveLength(4);
     });
+
+    it('should keep a series own rows aligned by category when the other series repeats a label', () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <BarChart width={400} height={300} data={data}>
+          <XAxis xAxisId={0} dataKey="name" allowDuplicatedCategory={false} />
+          <XAxis xAxisId={1} />
+          <YAxis />
+          <Tooltip axisId={1} />
+          <Bar dataKey="uv" stackId="a" xAxisId={0} isAnimationActive={false} />
+          <Bar
+            data={[
+              { name: 'A', pv: 100 },
+              { name: 'B', pv: 200 },
+            ]}
+            dataKey="pv"
+            stackId="a"
+            xAxisId={0}
+            isAnimationActive={false}
+          />
+          {children}
+        </BarChart>
+      ));
+      const { spy } = renderTestCase((state: RechartsRootState) => selectStackGroups(state, 'yAxis', 0, false));
+
+      expectLastCalledWith(spy, {
+        a: expect.objectContaining({
+          stackedData: expect.toBeRechartsStackedData([
+            [
+              [0, 10],
+              [0, 30],
+              [0, 50],
+            ],
+            [
+              [10, 110],
+              [50, 250],
+            ],
+          ]),
+        }),
+      });
+    });
+  });
+
+  describe('when stacked bars list their categories in a different order', () => {
+    it('should keep each bar rows in its own order', () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <BarChart
+          width={400}
+          height={300}
+          data={[
+            { name: 'A', uv: 10 },
+            { name: 'B', uv: 20 },
+          ]}
+        >
+          <XAxis xAxisId={0} dataKey="name" allowDuplicatedCategory={false} />
+          <XAxis xAxisId={1} />
+          <YAxis />
+          <Tooltip axisId={1} />
+          <Bar dataKey="uv" stackId="a" xAxisId={0} isAnimationActive={false} />
+          <Bar
+            data={[
+              { name: 'B', pv: 30 },
+              { name: 'A', pv: 40 },
+            ]}
+            dataKey="pv"
+            stackId="a"
+            xAxisId={0}
+            isAnimationActive={false}
+          />
+          {children}
+        </BarChart>
+      ));
+      const { spy } = renderTestCase((state: RechartsRootState) => selectStackGroups(state, 'yAxis', 0, false));
+
+      expectLastCalledWith(spy, {
+        a: expect.objectContaining({
+          stackedData: expect.toBeRechartsStackedData([
+            [
+              [0, 10],
+              [0, 20],
+            ],
+            [
+              [20, 50],
+              [10, 50],
+            ],
+          ]),
+        }),
+      });
+    });
   });
 });

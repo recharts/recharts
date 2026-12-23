@@ -232,4 +232,78 @@ describe('combineDisplayedStackedData', () => {
       { id1: 50, id2: 60 },
     ]);
   });
+
+  it('should align a series with its own categories when another series repeats a category', () => {
+    const item1: DefinitelyStackedGraphicalItem = {
+      data: undefined,
+      id: 'id1',
+      dataKey: 'uv',
+      hide: false,
+      stackId: 'a',
+      barSize: '',
+    };
+    const item2: DefinitelyStackedGraphicalItem = {
+      data: [
+        { value: 100, name: 'A' },
+        { value: 200, name: 'B' },
+      ],
+      id: 'id2',
+      dataKey: 'value',
+      hide: false,
+      stackId: 'a',
+      barSize: '',
+    };
+    const chartDataState: ChartDataState = {
+      ...emptyChartDataState,
+      chartData: [
+        { name: 'A', uv: 10 },
+        { name: 'A', uv: 20 },
+        { name: 'B', uv: 30 },
+      ],
+    };
+    const categoryAxis = createMockBaseCartesianAxis({ dataKey: 'name', allowDuplicatedCategory: false });
+
+    const result = combineDisplayedStackedData(
+      [withCategoryAxis(item1, categoryAxis), withCategoryAxis(item2, categoryAxis)],
+      chartDataState,
+    );
+
+    expect(result).toEqual([{ id1: 10, id2: 100 }, { id1: 20 }, { id1: 30, id2: 200 }]);
+  });
+
+  it('should group rows by category when series list the same categories in a different order', () => {
+    const item1: DefinitelyStackedGraphicalItem = {
+      data: [
+        { value: 10, name: 'A' },
+        { value: 20, name: 'B' },
+      ],
+      id: 'id1',
+      dataKey: 'value',
+      hide: false,
+      stackId: 'a',
+      barSize: '',
+    };
+    const item2: DefinitelyStackedGraphicalItem = {
+      data: [
+        { value: 30, name: 'B' },
+        { value: 40, name: 'A' },
+      ],
+      id: 'id2',
+      dataKey: 'value',
+      hide: false,
+      stackId: 'a',
+      barSize: '',
+    };
+    const categoryAxis = createMockBaseCartesianAxis({ dataKey: 'name', allowDuplicatedCategory: false });
+
+    const result = combineDisplayedStackedData(
+      [withCategoryAxis(item1, categoryAxis), withCategoryAxis(item2, categoryAxis)],
+      emptyChartDataState,
+    );
+
+    expect(result).toEqual([
+      { id1: 10, id2: 40 },
+      { id1: 20, id2: 30 },
+    ]);
+  });
 });

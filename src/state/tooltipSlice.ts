@@ -195,9 +195,7 @@ export type AxisInteractionState = {
   pointer: RelativePointer | undefined;
   coordinate: Coordinate | PolarCoordinate | undefined;
 };
-
 export const noAxisInteraction: AxisInteractionState = { active: false, pointer: undefined, coordinate: undefined };
-
 export type TooltipSyncState = TooltipInteractionState & {
   /**
    * Tooltip synchronization is a feature that allows multiple charts to share the same interaction state.
