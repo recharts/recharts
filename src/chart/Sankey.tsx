@@ -167,8 +167,14 @@ const getAdjacencyOfNodes = (links: ReadonlyArray<LinkDataItem>, nodeCount: numb
   return result;
 };
 
-const updateDepthOfTargets = (tree: SankeyNode[], curNode: SankeyNode, onPath: Set<SankeyNode> = new Set()): void => {
+const updateDepthOfTargets = (
+  tree: SankeyNode[],
+  curNode: SankeyNode,
+  visited: Set<SankeyNode>,
+  onPath: Set<SankeyNode> = new Set(),
+): void => {
   const { targetNodes } = curNode;
+  visited.add(curNode);
 
   /*
    * `onPath` holds the nodes on the current recursion path, so a link that points back to one of them
@@ -197,7 +203,7 @@ const updateDepthOfTargets = (tree: SankeyNode[], curNode: SankeyNode, onPath: S
        */
       if (newDepth > target.depth) {
         target.depth = newDepth;
-        updateDepthOfTargets(tree, target, onPath);
+        updateDepthOfTargets(tree, target, visited, onPath);
       }
     }
   }
@@ -223,13 +229,29 @@ const getNodesTree = (
     };
   });
 
+  const visited = new Set<SankeyNode>();
+
   for (let i = 0, len = tree.length; i < len; i++) {
     const node = tree[i];
 
     if (node != null && !node.sourceNodes.length) {
-      updateDepthOfTargets(tree, node);
+      updateDepthOfTargets(tree, node, visited);
     }
   }
+
+  /*
+   * In an acyclic graph the loop above reaches every node. What is left is only reachable through a cycle
+   * that no root leads to, for example a -> b -> c -> a. Such a cycle has no natural beginning,
+   * so it starts at whichever of its nodes comes first in the data.
+   */
+  for (let i = 0, len = tree.length; i < len; i++) {
+    const node = tree[i];
+
+    if (node != null && !visited.has(node)) {
+      updateDepthOfTargets(tree, node, visited);
+    }
+  }
+
   const maxDepth = maxBy(tree, (entry: SankeyNode) => entry.depth)?.depth ?? 0;
 
   if (maxDepth >= 1) {
