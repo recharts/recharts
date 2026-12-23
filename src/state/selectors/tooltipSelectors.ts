@@ -650,20 +650,23 @@ function resolveAxisInteraction(
   if (axisInteraction.pointer == null) {
     return noInteraction;
   }
+  const activeCoordinate = activeProps?.activeCoordinate;
+  const storedCoordinate = axisInteraction.coordinate;
+  const samePoint =
+    activeCoordinate != null &&
+    storedCoordinate != null &&
+    activeCoordinate.x === storedCoordinate.x &&
+    activeCoordinate.y === storedCoordinate.y;
   return {
     active: axisInteraction.active,
     index: activeProps?.activeIndex ?? outsideRangeIndex,
     dataKey: undefined,
     graphicalItemId: undefined,
-    coordinate: activeProps?.activeCoordinate ?? axisInteraction.coordinate,
+    coordinate: axisInteraction.active || samePoint ? (activeCoordinate ?? storedCoordinate) : storedCoordinate,
   };
 }
 
-export const selectResolvedAxisInteractionState: (
-  state: RechartsRootState,
-  axisType?: RenderableAxisType,
-  axisId?: AxisId,
-) => ResolvedAxisInteraction = createSelector(
+export const selectResolvedAxisInteractionState = createSelector(
   [
     (state: RechartsRootState) => state.tooltip.axisInteraction,
     selectHoverPointerResolution,

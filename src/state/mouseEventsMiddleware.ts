@@ -2,7 +2,6 @@ import {
   AnyAction,
   createAction,
   createListenerMiddleware,
-  isAnyOf,
   ListenerEffectAPI,
   ListenerMiddlewareInstance,
   PayloadAction,
@@ -20,11 +19,6 @@ import { selectTooltipEventType } from './selectors/selectTooltipEventType';
 import { selectResolvedAxisInteractionState, selectTooltipAxisTicks } from './selectors/tooltipSelectors';
 import { selectPolarViewBox } from './selectors/polarAxisSelectors';
 import { selectChartLayout } from '../context/chartLayoutContext';
-import { setAxisViewport, setZoom } from './zoomSlice';
-import { setChartSize, setLayout, setMargin } from './layoutSlice';
-import { updateXAxisHeight, updateYAxisWidth } from './cartesianAxisSlice';
-import { setLegendSettings, setLegendSize } from './legendSlice';
-import { setBrushSettings } from './brushSlice';
 
 import { getRelativeCoordinate } from '../util/getRelativeCoordinate';
 import { polarToCartesian } from '../util/PolarUtils';
@@ -58,18 +52,16 @@ mouseClickMiddleware.startListening({
 
 export const mouseMoveAction = createAction<HTMLMousePointer>('mouseMove');
 
-const geometryChanged = isAnyOf(
-  setAxisViewport,
-  setZoom,
-  setChartSize,
-  setMargin,
-  setLayout,
-  updateYAxisWidth,
-  updateXAxisHeight,
-  setLegendSize,
-  setLegendSettings,
-  setBrushSettings,
-);
+const tooltipPassiveSlices = new Set(['eventSettings', 'renderedTicks', 'tooltip', 'zIndex']);
+
+function geometryChanged(before: RechartsRootState, after: RechartsRootState): boolean {
+  const beforeSlices: Record<string, unknown> = before;
+  const afterSlices: Record<string, unknown> = after;
+  const changed = Object.keys(beforeSlices).some(
+    key => !tooltipPassiveSlices.has(key) && beforeSlices[key] !== afterSlices[key],
+  );
+  return changed || before.tooltip.settings !== after.tooltip.settings;
+}
 
 function pointerForIndex(
   state: RechartsRootState,
@@ -97,17 +89,28 @@ function pointerForIndex(
   return { relativeX: point.x, relativeY: point.y };
 }
 
-function reanchorAxisPointers(listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>): void {
+function reanchorAxisPointers(
+  listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>,
+  anchors: Map<'hover' | 'click', string | null | undefined>,
+): void {
   const before = listenerApi.getOriginalState();
+  if (before.tooltip.axisInteraction.hover.pointer == null && before.tooltip.axisInteraction.click.pointer == null) {
+    return;
+  }
   const after = listenerApi.getState();
   const resolved = selectResolvedAxisInteractionState(before);
   (['hover', 'click'] as const).forEach(trigger => {
     const previous = before.tooltip.axisInteraction[trigger];
-    const { index } = resolved[trigger];
     const oldPointer = previous.pointer;
-    if ((!previous.active && before.tooltip.settings.active !== true) || oldPointer == null || index == null) {
+    if (oldPointer == null) {
       return;
     }
+    const index =
+      resolved[trigger].index ?? (selectTooltipAxisTicks(before) == null ? anchors.get(trigger) : undefined);
+    if (index == null) {
+      return;
+    }
+    anchors.set(trigger, index);
     const pointer = pointerForIndex(after, index, oldPointer);
     if (pointer == null || (pointer.relativeX === oldPointer.relativeX && pointer.relativeY === oldPointer.relativeY)) {
       return;
@@ -126,11 +129,12 @@ function reanchorAxisPointers(listenerApi: ListenerEffectAPI<RechartsRootState, 
  */
 export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<RechartsRootState> {
   const mouseMoveMiddleware = createListenerMiddleware<RechartsRootState>();
+  const anchors = new Map<'hover' | 'click', string | null | undefined>();
 
   mouseMoveMiddleware.startListening({
-    matcher: geometryChanged,
+    predicate: (_action, currentState, originalState) => geometryChanged(originalState, currentState),
     effect: (_action, listenerApi) => {
-      reanchorAxisPointers(listenerApi);
+      reanchorAxisPointers(listenerApi, anchors);
     },
   });
 

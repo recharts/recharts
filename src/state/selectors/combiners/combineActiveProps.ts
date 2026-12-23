@@ -20,6 +20,14 @@ import {
 import { inRangeOfSector } from '../../../util/PolarUtils';
 import { calculateCartesianTooltipPos, calculatePolarTooltipPos } from '../../../util/ChartUtils';
 
+const findTickIndex = (
+  coordinate: number | undefined,
+  ticks: ReadonlyArray<TickItem> | undefined,
+  unsortedTicks: ReadonlyArray<TickItem>,
+  axisType: AxisType | undefined,
+  range: AxisRange | undefined,
+): number | undefined => calculateActiveTickIndex(coordinate, ticks, unsortedTicks, axisType, range);
+
 const combineActiveCartesianProps = (
   chartEvent: RelativePointer | undefined,
   layout: CartesianLayout,
@@ -37,13 +45,7 @@ const combineActiveCartesianProps = (
   }
   const pos: number | undefined = calculateCartesianTooltipPos(chartEvent, layout);
 
-  const activeIndex = calculateActiveTickIndex(
-    pos,
-    orderedTooltipTicks,
-    tooltipTicks,
-    tooltipAxisType,
-    tooltipAxisRange,
-  );
+  const activeIndex = findTickIndex(pos, orderedTooltipTicks, tooltipTicks, tooltipAxisType, tooltipAxisRange);
 
   const activeCoordinate = getActiveCartesianCoordinate(layout, tooltipTicks, activeIndex, chartEvent);
 
@@ -68,13 +70,7 @@ const combineActivePolarProps = (
   }
   const pos: number | undefined = calculatePolarTooltipPos(rangeObj, layout);
 
-  const activeIndex = calculateActiveTickIndex(
-    pos,
-    orderedTooltipTicks,
-    tooltipTicks,
-    tooltipAxisType,
-    tooltipAxisRange,
-  );
+  const activeIndex = findTickIndex(pos, orderedTooltipTicks, tooltipTicks, tooltipAxisType, tooltipAxisRange);
 
   const activeCoordinate: PolarCoordinate = getActivePolarCoordinate(layout, tooltipTicks, activeIndex, rangeObj);
 
@@ -99,13 +95,7 @@ export function combineActiveIndexOutsideRange(
     return null;
   }
   const pos = calculateCartesianTooltipPos(chartEvent, layout);
-  const activeIndex = calculateActiveTickIndex(
-    pos,
-    orderedTooltipTicks,
-    tooltipTicks,
-    tooltipAxisType,
-    tooltipAxisRange,
-  );
+  const activeIndex = findTickIndex(pos, orderedTooltipTicks, tooltipTicks, tooltipAxisType, tooltipAxisRange);
   return String(activeIndex);
 }
 
