@@ -12,10 +12,6 @@ export type AllAxisTypes = 'xAxis' | 'yAxis' | 'zAxis' | 'radiusAxis' | 'angleAx
  */
 export type RenderableAxisType = 'xAxis' | 'yAxis' | 'angleAxis' | 'radiusAxis';
 
-/**
- * The axis type that holds the categories of the chart layout:
- * the axis opposite to the value axis.
- */
 export function getCategoryAxisType(layout: LayoutType): RenderableAxisType {
   if (layout === 'horizontal') {
     return 'xAxis';

@@ -7,12 +7,13 @@ function chooseAppropriateMouseInteraction(
   tooltipState: TooltipState,
   tooltipEventType: TooltipEventType,
   trigger: TooltipTrigger,
+  resolvedAxisInteraction: ResolvedAxisInteraction,
 ): TooltipInteractionState | undefined {
   if (tooltipEventType === 'axis') {
     if (trigger === 'click') {
-      return tooltipState.axisInteraction.click;
+      return resolvedAxisInteraction.click;
     }
-    return tooltipState.axisInteraction.hover;
+    return resolvedAxisInteraction.hover;
   }
   if (trigger === 'click') {
     return tooltipState.itemInteraction.click;
@@ -46,17 +47,28 @@ function hasBeenActivePreviously(tooltipInteractionState: TooltipInteractionStat
   return tooltipInteractionState.index != null;
 }
 
+export type ResolvedAxisInteraction = {
+  hover: TooltipInteractionState;
+  click: TooltipInteractionState;
+};
+
 export const combineTooltipInteractionState = (
   tooltipState: TooltipState,
   tooltipEventType: TooltipEventType | undefined,
   trigger: TooltipTrigger,
   defaultIndex: TooltipIndex | undefined,
-  placeIndex?: PlaceTooltipIndex,
+  placeIndex: PlaceTooltipIndex | undefined,
+  resolvedAxisInteraction: ResolvedAxisInteraction,
 ): TooltipInteractionState => {
   if (tooltipEventType == null) {
     return noInteraction;
   }
-  const appropriateMouseInteraction = chooseAppropriateMouseInteraction(tooltipState, tooltipEventType, trigger);
+  const appropriateMouseInteraction = chooseAppropriateMouseInteraction(
+    tooltipState,
+    tooltipEventType,
+    trigger,
+    resolvedAxisInteraction,
+  );
 
   if (appropriateMouseInteraction == null) {
     return noInteraction;

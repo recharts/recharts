@@ -8,7 +8,7 @@ import {
   ThunkDispatch,
 } from '@reduxjs/toolkit';
 import { AppDispatch, RechartsRootState } from './store';
-import { mouseLeaveChart, setMouseClickAxisIndex, setMouseOverAxisIndex } from './tooltipSlice';
+import { mouseLeaveChart, setMouseClickAxisPointer, setMouseOverAxisPointer } from './tooltipSlice';
 import { selectActivePropsFromChartPointer } from './selectors/selectActivePropsFromChartPointer';
 import { selectTooltipEventType } from './selectors/selectTooltipEventType';
 
@@ -28,12 +28,12 @@ mouseClickMiddleware.startListening({
   actionCreator: mouseClickAction,
   effect: (action: PayloadAction<HTMLMousePointer>, listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>) => {
     const mousePointer = action.payload;
-    const activeProps = selectActivePropsFromChartPointer(listenerApi.getState(), getRelativeCoordinate(mousePointer));
+    const pointer = getRelativeCoordinate(mousePointer);
+    const activeProps = selectActivePropsFromChartPointer(listenerApi.getState(), pointer);
     if (activeProps?.activeIndex != null) {
       listenerApi.dispatch(
-        setMouseClickAxisIndex({
-          activeIndex: activeProps.activeIndex,
-          activeDataKey: undefined,
+        setMouseClickAxisPointer({
+          pointer,
           activeCoordinate: activeProps.activeCoordinate,
         }),
       );
@@ -134,9 +134,8 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
           const activeProps = selectActivePropsFromChartPointer(currentState, latestChartPointer);
           if (activeProps?.activeIndex != null) {
             listenerApi.dispatch(
-              setMouseOverAxisIndex({
-                activeIndex: activeProps.activeIndex,
-                activeDataKey: undefined,
+              setMouseOverAxisPointer({
+                pointer: latestChartPointer,
                 activeCoordinate: activeProps.activeCoordinate,
               }),
             );

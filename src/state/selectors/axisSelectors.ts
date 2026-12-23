@@ -96,14 +96,13 @@ import {
 } from './combiners/combineDisplayedStackedData';
 import {
   CartesianStackedGraphicalItem,
-  DefinitelyStackedGraphicalItem,
   isStackedGraphicalItem,
   StackedGraphicalItem,
 } from '../types/StackedGraphicalItem';
 import { ErrorBarsSettings, ErrorBarsState } from '../errorBarSlice';
 import { numberDomainEqualityCheck } from './numberDomainEqualityCheck';
 import { emptyArraysAreEqualCheck } from './arrayEqualityCheck';
-import { AllAxisTypes, getCategoryAxisType, RenderableAxisType, selectTooltipAxisType } from './selectTooltipAxisType';
+import { AllAxisTypes, RenderableAxisType, selectTooltipAxisType } from './selectTooltipAxisType';
 import { getDataKeyOnAxis, isValueAxis } from './effectiveDataKeySelectors';
 import { selectTooltipAxisId } from './selectTooltipAxisId';
 import { RechartsScale, rechartsScaleFactory } from '../../util/scale/RechartsScale';
@@ -714,10 +713,6 @@ export const selectTooltipAxisDataKey: (state: RechartsRootState) => DataKey<any
   (axis: RenderableAxisSettings | undefined): DataKey<any> | undefined => axis?.dataKey,
 );
 
-/**
- * Stacking groups data points by category, so each stacked item reads the category axis it is bound to
- * rather than the Tooltip axis.
- */
 export function getCategoryAxisSettings(
   layout: LayoutType,
   item: StackedGraphicalItem,

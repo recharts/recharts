@@ -11,6 +11,7 @@ import { useAppDispatch, useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
 import { setAxisViewport, ZoomAxis } from '../../../src/state/zoomSlice';
 import { mouseLeaveChart } from '../../../src/state/tooltipSlice';
+import { selectActiveTooltipIndex } from '../../../src/state/selectors/tooltipSelectors';
 import {
   useZoomApi,
   useZoomGesture,
@@ -344,7 +345,10 @@ describe('useZoomApi', () => {
       vi.spyOn(wrapper, 'getBoundingClientRect').mockReturnValue(getMockDomRect({ width: 640, height: 480 }));
       Object.defineProperty(wrapper, 'offsetWidth', { configurable: true, value: 320 });
       Object.defineProperty(wrapper, 'offsetHeight', { configurable: true, value: 240 });
-      const tooltipIndex = () => captured.readState()?.tooltip.axisInteraction.hover.index;
+      const tooltipIndex = () => {
+        const state = captured.readState();
+        return state == null ? undefined : selectActiveTooltipIndex(state);
+      };
 
       // The last point, at x = 315 in the chart, is at x = 630 on screen.
       refresh(630, 200);

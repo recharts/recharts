@@ -19,10 +19,6 @@ export type DisplayedStackedDataPoint = Record<StackSeriesIdentifier, number>;
 
 export type DisplayedStackedData = ReadonlyArray<DisplayedStackedDataPoint>;
 
-/**
- * The category axis settings that decide how a stacked item's data points are keyed.
- * Each item reads its own category axis, never the Tooltip axis.
- */
 export type StackedCategoryAxis = Pick<BaseCartesianAxis, 'allowDuplicatedCategory' | 'dataKey'>;
 
 export type DisplayedStackedItem = {

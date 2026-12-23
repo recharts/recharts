@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { combineDisplayedStackedData } from '../../../../src/state/selectors/combiners/combineDisplayedStackedData';
+import {
+  combineDisplayedStackedData,
+  DisplayedStackedItem,
+  StackedCategoryAxis,
+} from '../../../../src/state/selectors/combiners/combineDisplayedStackedData';
 import { ChartDataState } from '../../../../src/state/chartDataSlice';
 import { BaseCartesianAxis } from '../../../../src/state/cartesianAxisSlice';
 import { DefinitelyStackedGraphicalItem } from '../../../../src/state/types/StackedGraphicalItem';
@@ -25,6 +29,13 @@ function createMockBaseCartesianAxis(partialBaseAxis: Partial<BaseCartesianAxis>
   };
 }
 
+function withCategoryAxis(
+  item: DefinitelyStackedGraphicalItem,
+  categoryAxis: StackedCategoryAxis,
+): DisplayedStackedItem {
+  return { item, categoryAxis };
+}
+
 describe('combineDisplayedStackedData', () => {
   const emptyChartDataState: ChartDataState = {
     chartData: [],
@@ -34,11 +45,7 @@ describe('combineDisplayedStackedData', () => {
   };
 
   it('should return empty array when no cartesian items are provided', () => {
-    const result = combineDisplayedStackedData(
-      [],
-      emptyChartDataState,
-      createMockBaseCartesianAxis({ dataKey: undefined }),
-    );
+    const result = combineDisplayedStackedData([], emptyChartDataState);
     expect(result).toEqual([]);
   });
 
@@ -67,11 +74,11 @@ describe('combineDisplayedStackedData', () => {
         barSize: '',
       },
     ];
+    const categoryAxis = createMockBaseCartesianAxis({ dataKey: 'name' });
 
     const result = combineDisplayedStackedData(
-      cartesianItems,
+      cartesianItems.map(item => withCategoryAxis(item, categoryAxis)),
       emptyChartDataState,
-      createMockBaseCartesianAxis({ dataKey: 'name' }),
     );
 
     expect(result).toEqual([
@@ -105,11 +112,11 @@ describe('combineDisplayedStackedData', () => {
         barSize: '',
       },
     ];
+    const categoryAxis = createMockBaseCartesianAxis({ dataKey: 'name' });
 
     const result = combineDisplayedStackedData(
-      cartesianItems,
+      cartesianItems.map(item => withCategoryAxis(item, categoryAxis)),
       emptyChartDataState,
-      createMockBaseCartesianAxis({ dataKey: 'name' }),
     );
 
     // merged anyway, stackId will be figured out later
@@ -117,5 +124,34 @@ describe('combineDisplayedStackedData', () => {
       { id1: 10, id2: 30 },
       { id1: 20, id2: 40 },
     ]);
+  });
+
+  it('should key each item by its own category axis', () => {
+    const item1: DefinitelyStackedGraphicalItem = {
+      data: [{ value: 10, name: 'a' }],
+      id: 'id1',
+      dataKey: 'value',
+      hide: false,
+      stackId: 'a',
+      barSize: '',
+    };
+    const item2: DefinitelyStackedGraphicalItem = {
+      data: [{ value: 30, name: 'a', other: 'x' }],
+      id: 'id2',
+      dataKey: 'value',
+      hide: false,
+      stackId: 'a',
+      barSize: '',
+    };
+
+    const result = combineDisplayedStackedData(
+      [
+        withCategoryAxis(item1, createMockBaseCartesianAxis({ dataKey: 'name' })),
+        withCategoryAxis(item2, createMockBaseCartesianAxis({ dataKey: 'other' })),
+      ],
+      emptyChartDataState,
+    );
+
+    expect(result).toEqual([{ id1: 10 }, { id2: 30 }]);
   });
 });

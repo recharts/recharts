@@ -27,7 +27,10 @@ import {
   showTooltipOnCoordinateTouch,
 } from './tooltipTestHelpers';
 import { lineChartMouseHoverTooltipSelector } from './tooltipMouseHoverSelectors';
-import { combineTooltipInteractionState } from '../../../src/state/selectors/combiners/combineTooltipInteractionState';
+import {
+  combineTooltipInteractionState,
+  ResolvedAxisInteraction,
+} from '../../../src/state/selectors/combiners/combineTooltipInteractionState';
 import { initialState, noInteraction, TooltipInteractionState, TooltipState } from '../../../src/state/tooltipSlice';
 import { RechartsRootState } from '../../../src/state/store';
 
@@ -118,42 +121,57 @@ describe('Tooltip interaction priority (current behaviour)', () => {
     const mouse = interaction('1', { x: 10, y: 10 });
     const keyboard = interaction('2', { x: 20, y: 20 });
     const sync = { ...interaction('3', { x: 30, y: 30 }), label: 'sync', sourceViewBox: undefined };
+    const noAxis: ResolvedAxisInteraction = { hover: noInteraction, click: noInteraction };
 
     it('returns no interaction when tooltipEventType is undefined', () => {
-      const state = tooltipState(draft => {
-        draft.axisInteraction.hover = mouse;
-      });
-      expect(combineTooltipInteractionState(state, undefined, 'hover', '4')).toBe(noInteraction);
+      const state = tooltipState(() => {});
+      expect(
+        combineTooltipInteractionState(state, undefined, 'hover', '4', undefined, {
+          hover: mouse,
+          click: noInteraction,
+        }),
+      ).toBe(noInteraction);
     });
 
     it('active mouse channel beats active keyboard and active sync', () => {
       const state = tooltipState(draft => {
-        draft.axisInteraction.hover = mouse;
         draft.keyboardInteraction = keyboard;
         draft.syncInteraction = sync;
       });
-      expect(combineTooltipInteractionState(state, 'axis', 'hover', '4')).toBe(state.axisInteraction.hover);
+      const resolvedAxis: ResolvedAxisInteraction = { hover: mouse, click: noInteraction };
+      expect(combineTooltipInteractionState(state, 'axis', 'hover', '4', undefined, resolvedAxis)).toBe(
+        resolvedAxis.hover,
+      );
     });
 
     it('picks the mouse channel by trigger and tooltip event type', () => {
       const state = tooltipState(draft => {
-        draft.axisInteraction.hover = interaction('1');
-        draft.axisInteraction.click = interaction('2');
         draft.itemInteraction.hover = interaction('3');
         draft.itemInteraction.click = interaction('4');
       });
-      expect(combineTooltipInteractionState(state, 'axis', 'hover', undefined).index).toBe('1');
-      expect(combineTooltipInteractionState(state, 'axis', 'click', undefined).index).toBe('2');
-      expect(combineTooltipInteractionState(state, 'item', 'hover', undefined).index).toBe('3');
-      expect(combineTooltipInteractionState(state, 'item', 'click', undefined).index).toBe('4');
+      const resolvedAxis: ResolvedAxisInteraction = { hover: interaction('1'), click: interaction('2') };
+      expect(combineTooltipInteractionState(state, 'axis', 'hover', undefined, undefined, resolvedAxis).index).toBe(
+        '1',
+      );
+      expect(combineTooltipInteractionState(state, 'axis', 'click', undefined, undefined, resolvedAxis).index).toBe(
+        '2',
+      );
+      expect(combineTooltipInteractionState(state, 'item', 'hover', undefined, undefined, resolvedAxis).index).toBe(
+        '3',
+      );
+      expect(combineTooltipInteractionState(state, 'item', 'click', undefined, undefined, resolvedAxis).index).toBe(
+        '4',
+      );
     });
 
     it('active hover is ignored when trigger=click', () => {
       const state = tooltipState(draft => {
-        draft.axisInteraction.hover = mouse;
         draft.keyboardInteraction = keyboard;
       });
-      expect(combineTooltipInteractionState(state, 'axis', 'click', undefined)).toBe(state.keyboardInteraction);
+      const resolvedAxis: ResolvedAxisInteraction = { hover: mouse, click: noInteraction };
+      expect(combineTooltipInteractionState(state, 'axis', 'click', undefined, undefined, resolvedAxis)).toBe(
+        state.keyboardInteraction,
+      );
     });
 
     it('active keyboard beats active sync', () => {
@@ -161,30 +179,37 @@ describe('Tooltip interaction priority (current behaviour)', () => {
         draft.keyboardInteraction = keyboard;
         draft.syncInteraction = sync;
       });
-      expect(combineTooltipInteractionState(state, 'axis', 'hover', '4')).toBe(state.keyboardInteraction);
+      expect(combineTooltipInteractionState(state, 'axis', 'hover', '4', undefined, noAxis)).toBe(
+        state.keyboardInteraction,
+      );
     });
 
     it('active sync is used when mouse and keyboard are inactive, and beats defaultIndex', () => {
       const state = tooltipState(draft => {
         draft.syncInteraction = sync;
       });
-      expect(combineTooltipInteractionState(state, 'axis', 'hover', '4')).toBe(state.syncInteraction);
+      expect(combineTooltipInteractionState(state, 'axis', 'hover', '4', undefined, noAxis)).toBe(
+        state.syncInteraction,
+      );
     });
 
     it('active sync without an index is skipped', () => {
       const state = tooltipState(draft => {
         draft.syncInteraction = { ...sync, index: null };
       });
-      expect(combineTooltipInteractionState(state, 'axis', 'hover', '4').index).toBe('4');
+      expect(combineTooltipInteractionState(state, 'axis', 'hover', '4', undefined, noAxis).index).toBe('4');
     });
 
     it('restores the last mouse position when the mouse had an index and settings.active=true', () => {
       const state = tooltipState(draft => {
-        draft.axisInteraction.hover = inactive(mouse);
         draft.keyboardInteraction = inactive(keyboard);
         draft.settings.active = true;
       });
-      expect(combineTooltipInteractionState(state, 'axis', 'hover', '4')).toEqual({ ...mouse, active: true });
+      const resolvedAxis: ResolvedAxisInteraction = { hover: inactive(mouse), click: noInteraction };
+      expect(combineTooltipInteractionState(state, 'axis', 'hover', '4', undefined, resolvedAxis)).toEqual({
+        ...mouse,
+        active: true,
+      });
     });
 
     it('does not restore the last keyboard position when settings.active=true', () => {
@@ -192,7 +217,9 @@ describe('Tooltip interaction priority (current behaviour)', () => {
         draft.keyboardInteraction = inactive(keyboard);
         draft.settings.active = true;
       });
-      expect(combineTooltipInteractionState(state, 'axis', 'hover', undefined)).toEqual(noInteraction);
+      expect(combineTooltipInteractionState(state, 'axis', 'hover', undefined, undefined, noAxis)).toEqual(
+        noInteraction,
+      );
     });
 
     it('uses defaultIndex when the mouse channel never had an index', () => {
@@ -200,7 +227,7 @@ describe('Tooltip interaction priority (current behaviour)', () => {
         draft.keyboardInteraction = inactive(keyboard);
         draft.syncInteraction = { ...sync, active: false };
       });
-      expect(combineTooltipInteractionState(state, 'axis', 'hover', '4')).toEqual({
+      expect(combineTooltipInteractionState(state, 'axis', 'hover', '4', undefined, noAxis)).toEqual({
         active: true,
         coordinate: undefined,
         dataKey: undefined,
@@ -210,29 +237,29 @@ describe('Tooltip interaction priority (current behaviour)', () => {
     });
 
     it('ignores defaultIndex once the mouse channel had an index, and keeps only its coordinate', () => {
-      const state = tooltipState(draft => {
-        draft.axisInteraction.hover = inactive(mouse);
-      });
-      expect(combineTooltipInteractionState(state, 'axis', 'hover', '4')).toEqual({
+      const resolvedAxis: ResolvedAxisInteraction = { hover: inactive(mouse), click: noInteraction };
+      expect(combineTooltipInteractionState(initialState, 'axis', 'hover', '4', undefined, resolvedAxis)).toEqual({
         ...noInteraction,
         coordinate: mouse.coordinate,
       });
     });
 
     it('hover history does not shadow defaultIndex under trigger=click, only click history does', () => {
-      const hoverHistory = tooltipState(draft => {
-        draft.axisInteraction.hover = inactive(mouse);
-      });
-      expect(combineTooltipInteractionState(hoverHistory, 'axis', 'click', '4').index).toBe('4');
+      const hoverHistory: ResolvedAxisInteraction = { hover: inactive(mouse), click: noInteraction };
+      expect(combineTooltipInteractionState(initialState, 'axis', 'click', '4', undefined, hoverHistory).index).toBe(
+        '4',
+      );
 
-      const clickHistory = tooltipState(draft => {
-        draft.axisInteraction.click = inactive(mouse);
-      });
-      expect(combineTooltipInteractionState(clickHistory, 'axis', 'click', '4').index).toBe(null);
+      const clickHistory: ResolvedAxisInteraction = { hover: noInteraction, click: inactive(mouse) };
+      expect(combineTooltipInteractionState(initialState, 'axis', 'click', '4', undefined, clickHistory).index).toBe(
+        null,
+      );
     });
 
     it('returns no interaction when nothing applies', () => {
-      expect(combineTooltipInteractionState(initialState, 'axis', 'hover', undefined)).toEqual(noInteraction);
+      expect(combineTooltipInteractionState(initialState, 'axis', 'hover', undefined, undefined, noAxis)).toEqual(
+        noInteraction,
+      );
     });
   });
 

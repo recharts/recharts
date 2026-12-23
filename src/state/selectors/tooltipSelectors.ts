@@ -1,4 +1,5 @@
 import { createSelector } from 'reselect';
+import sortBy from 'es-toolkit/compat/sortBy';
 import { RechartsRootState } from '../store';
 import {
   AxisRange,
@@ -27,36 +28,58 @@ import {
   RenderableAxisSettings,
   selectAllErrorBarSettings,
   selectAxisRange,
+  selectAxisRangeWithReverse,
+  selectAxisScale,
+  selectCategoricalDomain,
+  selectDuplicateDomain,
   selectHasBar,
+  selectRealScaleType,
   selectReferenceAreas,
   selectReferenceDots,
   selectReferenceLines,
+  selectRenderableAxisSettings,
   selectTooltipAxis,
   selectTooltipAxisDataKey,
 } from './axisSelectors';
+import { selectPolarAxisTicks } from './polarScaleSelectors';
+import { AxisId } from '../cartesianAxisSlice';
+import { combineActiveIndexOutsideRange, combineActiveProps } from './combiners/combineActiveProps';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import { isCategoricalAxis, StackId } from '../../util/ChartUtils';
 import {
   AxisDomain,
   CategoricalDomain,
   CategoricalDomainItem,
+  ChartOffsetInternal,
   Coordinate,
+  PolarViewBoxRequired,
   RechartsScaleType,
   DataKey,
   LayoutType,
   NumberDomain,
+  RelativePointer,
   TickItem,
   TooltipEventType,
 } from '../../util/types';
+import { isNotNil } from '../../util/DataUtils';
+import { isWellBehavedNumber } from '../../util/isWellBehavedNumber';
+import { pickAxisType } from './pickAxisType';
 import { AppliedChartData, ChartData } from '../chartDataSlice';
 import { selectChartDataWithIndexes, selectChartDataSliceWithIndexes } from './dataSelectors';
 import { GraphicalItemSettings } from '../graphicalItemsSlice';
 import { ReferenceAreaSettings, ReferenceDotSettings, ReferenceLineSettings } from '../referenceElementsSlice';
 import { selectChartName, selectReverseStackOrder, selectStackOffsetType } from './rootPropsSelectors';
-import { isNotNil } from '../../util/DataUtils';
 import { combineAxisRangeWithReverse } from './combiners/combineAxisRangeWithReverse';
 import { applyViewportToRange, FULL_VIEWPORT, isFullViewport } from '../../util/zoom/viewport';
-import { TooltipIndex, TooltipInteractionState, TooltipPayload, TooltipSettingsState } from '../tooltipSlice';
+import {
+  ActiveTooltipProps,
+  AxisInteractionState,
+  noInteraction,
+  TooltipIndex,
+  TooltipInteractionState,
+  TooltipPayload,
+  TooltipSettingsState,
+} from '../tooltipSlice';
 
 import {
   combineTooltipEventType,
@@ -68,7 +91,7 @@ import { combineActiveLabel } from './combiners/combineActiveLabel';
 
 import { selectTooltipSettings } from './selectTooltipSettings';
 
-import { combineTooltipInteractionState } from './combiners/combineTooltipInteractionState';
+import { combineTooltipInteractionState, ResolvedAxisInteraction } from './combiners/combineTooltipInteractionState';
 import { combineActiveTooltipIndex } from './combiners/combineActiveTooltipIndex';
 import { selectPolarViewBox } from './polarAxisSelectors';
 import { combineCoordinateForDefaultIndex } from './combiners/combineCoordinateForDefaultIndex';
@@ -95,7 +118,6 @@ import { numberDomainEqualityCheck } from './numberDomainEqualityCheck';
 import { emptyArraysAreEqualCheck } from './arrayEqualityCheck';
 import { ActiveLabel } from '../../synchronisation/types';
 import { RechartsScale, rechartsScaleFactory } from '../../util/scale/RechartsScale';
-import { isWellBehavedNumber } from '../../util/isWellBehavedNumber';
 import { combineRealScaleType } from './combiners/combineRealScaleType';
 import { combineConfiguredScale } from './combiners/combineConfiguredScale';
 import { CustomScaleDefinition } from '../../util/scale/CustomScaleDefinition';
@@ -159,21 +181,20 @@ export const selectTooltipDisplayedData: (state: RechartsRootState) => ChartData
   combineDisplayedData,
 );
 
-const selectTooltipStackedItemsWithCategoryAxis: (
-  state: RechartsRootState,
-) => ReadonlyArray<DisplayedStackedItem> = createSelector(
-  [
-    selectAllStackedGraphicalItemsSettings,
-    selectChartLayout,
-    (state: RechartsRootState) => state.cartesianAxis,
-    (state: RechartsRootState) => state.polarAxis,
-  ],
-  (items, layout, cartesianAxis, polarAxis): ReadonlyArray<DisplayedStackedItem> =>
-    items.map(item => ({
-      item,
-      categoryAxis: getCategoryAxisSettings(layout, item, { cartesianAxis, polarAxis }),
-    })),
-);
+const selectTooltipStackedItemsWithCategoryAxis: (state: RechartsRootState) => ReadonlyArray<DisplayedStackedItem> =
+  createSelector(
+    [
+      selectAllStackedGraphicalItemsSettings,
+      selectChartLayout,
+      (state: RechartsRootState) => state.cartesianAxis,
+      (state: RechartsRootState) => state.polarAxis,
+    ],
+    (items, layout, cartesianAxis, polarAxis): ReadonlyArray<DisplayedStackedItem> =>
+      items.map(item => ({
+        item,
+        categoryAxis: getCategoryAxisSettings(layout, item, { cartesianAxis, polarAxis }),
+      })),
+  );
 
 const selectTooltipStackedData: (state: RechartsRootState) => DisplayedStackedData = createSelector(
   [selectTooltipStackedItemsWithCategoryAxis, selectChartDataWithIndexes],
@@ -476,6 +497,213 @@ export const selectTooltipAxisTicks: (state: RechartsRootState) => ReadonlyArray
   combineTicksOfTooltipAxis,
 );
 
+export const selectOrderedTooltipTicks = createSelector(
+  selectTooltipAxisTicks,
+  (ticks: ReadonlyArray<TickItem> | undefined) => sortBy(ticks, o => o.coordinate),
+);
+
+const selectTooltipTicksOfCartesianAxis: (
+  state: RechartsRootState,
+  axisType: 'xAxis' | 'yAxis',
+  axisId: AxisId,
+  isPanorama: boolean,
+) => ReadonlyArray<TickItem> | undefined = createSelector(
+  [
+    selectChartLayout,
+    selectRenderableAxisSettings,
+    selectRealScaleType,
+    selectAxisScale,
+    selectAxisRangeWithReverse,
+    selectDuplicateDomain,
+    selectCategoricalDomain,
+    pickAxisType,
+  ],
+  combineTicksOfTooltipAxis,
+);
+
+const pickChartPointer = (_state: RechartsRootState, chartPointer: RelativePointer) => chartPointer;
+
+const resolveAxisType = (state: RechartsRootState, axisType?: RenderableAxisType): RenderableAxisType =>
+  axisType ?? selectTooltipAxisType(state);
+
+const resolveAxisId = (state: RechartsRootState, _axisType: RenderableAxisType, axisId?: AxisId): AxisId =>
+  axisId ?? selectTooltipAxisId(state);
+
+function selectAxisTicksForPointer(
+  state: RechartsRootState,
+  axisType?: RenderableAxisType,
+  axisId?: AxisId,
+): ReadonlyArray<TickItem> | undefined {
+  if (axisType == null && axisId == null) {
+    return selectTooltipAxisTicks(state);
+  }
+  const resolvedType = resolveAxisType(state, axisType);
+  const resolvedId = resolveAxisId(state, resolvedType, axisId);
+  switch (resolvedType) {
+    case 'xAxis':
+    case 'yAxis':
+      return selectTooltipTicksOfCartesianAxis(state, resolvedType, resolvedId, false);
+    default:
+      return selectPolarAxisTicks(state, resolvedType, resolvedId, false);
+  }
+}
+
+const selectOrderedAxisTicksForPointer = createSelector(
+  [selectAxisTicksForPointer],
+  (ticks: ReadonlyArray<TickItem> | undefined) => sortBy(ticks, o => o.coordinate),
+);
+
+function selectAxisRangeForPointer(
+  state: RechartsRootState,
+  axisType?: RenderableAxisType,
+  axisId?: AxisId,
+): AxisRange | undefined {
+  if (axisType == null && axisId == null) {
+    return selectTooltipAxisRangeWithReverse(state);
+  }
+  const resolvedType = resolveAxisType(state, axisType);
+  return selectAxisRangeWithReverse(state, resolvedType, resolveAxisId(state, resolvedType, axisId), false);
+}
+
+export const selectActivePropsFromChartPointer: (
+  state: RechartsRootState,
+  chartPointer: RelativePointer,
+  axisType?: RenderableAxisType,
+  axisId?: AxisId,
+) => ActiveTooltipProps | undefined = createSelector(
+  [
+    pickChartPointer,
+    selectChartLayout,
+    selectPolarViewBox,
+    (state: RechartsRootState, _pointer: RelativePointer, axisType?: RenderableAxisType) =>
+      resolveAxisType(state, axisType),
+    (state: RechartsRootState, _pointer: RelativePointer, axisType?: RenderableAxisType, axisId?: AxisId) =>
+      selectAxisRangeForPointer(state, axisType, axisId),
+    (state: RechartsRootState, _pointer: RelativePointer, axisType?: RenderableAxisType, axisId?: AxisId) =>
+      selectAxisTicksForPointer(state, axisType, axisId),
+    (state: RechartsRootState, _pointer: RelativePointer, axisType?: RenderableAxisType, axisId?: AxisId) =>
+      selectOrderedAxisTicksForPointer(state, axisType, axisId),
+    selectChartOffsetInternal,
+  ],
+  combineActiveProps,
+);
+
+type AxisPointerResolution = {
+  activeProps: ActiveTooltipProps | undefined;
+  outsideRangeIndex: string | null;
+};
+
+const emptyPointerResolution: AxisPointerResolution = { activeProps: undefined, outsideRangeIndex: null };
+
+function combinePointerResolution(
+  pointer: RelativePointer | undefined,
+  layout: LayoutType,
+  polarViewBox: PolarViewBoxRequired | undefined,
+  axisType: RenderableAxisType,
+  axisRange: AxisRange | undefined,
+  ticks: ReadonlyArray<TickItem> | undefined,
+  orderedTicks: ReadonlyArray<TickItem> | undefined,
+  offset: ChartOffsetInternal,
+): AxisPointerResolution {
+  if (pointer == null) {
+    return emptyPointerResolution;
+  }
+  const activeProps = combineActiveProps(
+    pointer,
+    layout,
+    polarViewBox,
+    axisType,
+    axisRange,
+    ticks,
+    orderedTicks,
+    offset,
+  );
+  return {
+    activeProps,
+    outsideRangeIndex:
+      activeProps == null
+        ? combineActiveIndexOutsideRange(pointer, layout, axisType, axisRange, ticks, orderedTicks)
+        : null,
+  };
+}
+
+const selectHoverPointerResolution: (
+  state: RechartsRootState,
+  axisType?: RenderableAxisType,
+  axisId?: AxisId,
+) => AxisPointerResolution = createSelector(
+  [
+    (state: RechartsRootState) => state.tooltip.axisInteraction.hover.pointer,
+    selectChartLayout,
+    selectPolarViewBox,
+    resolveAxisType,
+    selectAxisRangeForPointer,
+    selectAxisTicksForPointer,
+    selectOrderedAxisTicksForPointer,
+    selectChartOffsetInternal,
+  ],
+  combinePointerResolution,
+);
+
+const selectClickPointerResolution: (
+  state: RechartsRootState,
+  axisType?: RenderableAxisType,
+  axisId?: AxisId,
+) => AxisPointerResolution = createSelector(
+  [
+    (state: RechartsRootState) => state.tooltip.axisInteraction.click.pointer,
+    selectChartLayout,
+    selectPolarViewBox,
+    resolveAxisType,
+    selectAxisRangeForPointer,
+    selectAxisTicksForPointer,
+    selectOrderedAxisTicksForPointer,
+    selectChartOffsetInternal,
+  ],
+  combinePointerResolution,
+);
+
+function resolveAxisInteraction(
+  axisInteraction: AxisInteractionState,
+  { activeProps, outsideRangeIndex }: AxisPointerResolution,
+): TooltipInteractionState {
+  if (activeProps != null) {
+    return {
+      active: axisInteraction.active,
+      index: activeProps.activeIndex,
+      dataKey: undefined,
+      graphicalItemId: undefined,
+      coordinate: activeProps.activeCoordinate,
+    };
+  }
+  if (axisInteraction.pointer == null) {
+    return noInteraction;
+  }
+  return {
+    active: axisInteraction.active,
+    index: outsideRangeIndex,
+    dataKey: undefined,
+    graphicalItemId: undefined,
+    coordinate: axisInteraction.coordinate,
+  };
+}
+
+export const selectResolvedAxisInteractionState: (
+  state: RechartsRootState,
+  axisType?: RenderableAxisType,
+  axisId?: AxisId,
+) => ResolvedAxisInteraction = createSelector(
+  [
+    (state: RechartsRootState) => state.tooltip.axisInteraction,
+    selectHoverPointerResolution,
+    selectClickPointerResolution,
+  ],
+  (axisInteraction, hoverResolution, clickResolution): ResolvedAxisInteraction => ({
+    hover: resolveAxisInteraction(axisInteraction.hover, hoverResolution),
+    click: resolveAxisInteraction(axisInteraction.click, clickResolution),
+  }),
+);
+
 const selectTooltipEventType: (state: RechartsRootState) => TooltipEventType | undefined = createSelector(
   [selectDefaultTooltipEventType, selectValidateTooltipEventTypes, selectTooltipSettings],
   (defaultTooltipEventType, validateTooltipEventType, settings: TooltipSettingsState) =>
@@ -511,7 +739,14 @@ export const selectPlaceTooltipIndex: (state: RechartsRootState) => PlaceTooltip
 );
 
 const selectTooltipInteractionState: (state: RechartsRootState) => TooltipInteractionState | undefined = createSelector(
-  [selectTooltipState, selectTooltipEventType, selectTooltipTrigger, selectDefaultIndex, selectPlaceTooltipIndex],
+  [
+    selectTooltipState,
+    selectTooltipEventType,
+    selectTooltipTrigger,
+    selectDefaultIndex,
+    selectPlaceTooltipIndex,
+    (state: RechartsRootState) => selectResolvedAxisInteractionState(state),
+  ],
   combineTooltipInteractionState,
 );
 
@@ -555,6 +790,23 @@ const selectTooltipCoordinateForDefaultIndex: (state: RechartsRootState) => Coor
     selectChartOffsetInternal,
     selectTooltipAxisTicks,
     selectDefaultIndex,
+    selectTooltipPayloadConfigurations,
+    selectPolarViewBox,
+  ],
+  combineCoordinateForDefaultIndex,
+);
+
+export const selectTooltipCoordinateForIndex: (
+  state: RechartsRootState,
+  index: TooltipIndex | undefined,
+) => Coordinate | undefined = createSelector(
+  [
+    selectChartWidth,
+    selectChartHeight,
+    selectChartLayout,
+    selectChartOffsetInternal,
+    selectTooltipAxisTicks,
+    (_state: RechartsRootState, index: TooltipIndex | undefined) => index,
     selectTooltipPayloadConfigurations,
     selectPolarViewBox,
   ],

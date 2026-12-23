@@ -1,6 +1,6 @@
 import React, { ComponentType, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, test } from 'vitest';
-import { fireEvent, queryByText, render } from '@testing-library/react';
+import { act, fireEvent, queryByText, render } from '@testing-library/react';
 
 import {
   Area,
@@ -48,14 +48,15 @@ import {
 } from './tooltipMouseHoverSelectors';
 import { createSelectorTestCase, createSynchronisedSelectorTestCase } from '../../helper/createSelectorTestCase';
 import { selectSyncId, selectSyncMethod } from '../../../src/state/selectors/rootPropsSelectors';
-import { createRechartsStore } from '../../../src/state/store';
+import { AppDispatch, createRechartsStore, RechartsRootState } from '../../../src/state/store';
+import { useAppDispatch, useAppStateReader } from '../../../src/state/hooks';
 import {
   selectActiveCoordinate,
   selectActiveIndex,
   selectIsTooltipActive,
 } from '../../../src/state/selectors/selectors';
-import { setMouseOverAxisIndex, setSyncInteraction } from '../../../src/state/tooltipSlice';
-import { selectActiveTooltipIndex } from '../../../src/state/selectors/tooltipSelectors';
+import { setMouseOverAxisPointer, setSyncInteraction } from '../../../src/state/tooltipSlice';
+import { selectActiveTooltipIndex, selectTooltipAxisTicks } from '../../../src/state/selectors/tooltipSelectors';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
 import { selectSynchronisedTooltipState } from '../../../src/synchronisation/syncSelectors';
 import { selectTooltipPayloadSearcher } from '../../../src/state/selectors/selectTooltipPayloadSearcher';
@@ -76,6 +77,52 @@ const commonChartProps = {
   height: 400,
   data: PageData,
 };
+
+/**
+ * Renders a cartesian chart and returns its store so axis-pointer actions can be dispatched
+ * and selectors read directly.
+ */
+function renderAxisInteractionStore(): {
+  dispatch: (action: Parameters<AppDispatch>[0]) => void;
+  readState: () => RechartsRootState;
+} {
+  let capturedDispatch: AppDispatch | undefined, capturedReadState: (() => RechartsRootState | undefined) | undefined;
+  const Probe = (): null => {
+    capturedDispatch = useAppDispatch();
+    capturedReadState = useAppStateReader();
+    return null;
+  };
+  render(
+    <LineChart width={100} height={100} data={PageData}>
+      <XAxis dataKey="name" />
+      <Line dataKey="uv" isAnimationActive={false} />
+      <Tooltip />
+      <Probe />
+    </LineChart>,
+  );
+  return {
+    dispatch: action => {
+      const dispatch = capturedDispatch;
+      assertNotNull(dispatch);
+      act(() => {
+        dispatch(action);
+      });
+    },
+    readState: () => {
+      const readState = capturedReadState;
+      assertNotNull(readState);
+      const state = readState();
+      assertNotNull(state);
+      return state;
+    },
+  };
+}
+
+function pointerOnTick(state: RechartsRootState, index: number): { relativeX: number; relativeY: number } {
+  const tick = selectTooltipAxisTicks(state)?.find(item => item.index === index);
+  assertNotNull(tick);
+  return { relativeX: tick.coordinate, relativeY: 30 };
+}
 
 const AreaChartTestCase: TooltipSyncTestCase = {
   name: 'AreaChart',
@@ -605,16 +652,11 @@ describe('Tooltip synchronization', () => {
     });
 
     it('should return coordinate after mouseMoveAction', () => {
-      const store = createRechartsStore();
-      store.dispatch(
-        setMouseOverAxisIndex({
-          activeCoordinate: { x: 3, y: 4 },
-          activeDataKey: 'uv',
-          activeIndex: '1',
-        }),
-      );
-      const actual = selectActiveCoordinate(store.getState(), 'axis', 'hover', undefined);
-      expect(actual).toEqual({ x: 3, y: 4 });
+      const { dispatch, readState } = renderAxisInteractionStore();
+      const pointer = pointerOnTick(readState(), 1);
+      dispatch(setMouseOverAxisPointer({ pointer }));
+      const actual = selectActiveCoordinate(readState(), 'axis', 'hover', undefined);
+      expect(actual).toEqual({ x: pointer.relativeX, y: pointer.relativeY });
     });
 
     it('should return coordinate after setSyncInteraction', () => {
@@ -646,15 +688,9 @@ describe('Tooltip synchronization', () => {
     });
 
     it('should return true after mouseMoveAction', () => {
-      const store = createRechartsStore();
-      store.dispatch(
-        setMouseOverAxisIndex({
-          activeCoordinate: { x: 0, y: 0 },
-          activeDataKey: 'uv',
-          activeIndex: '1',
-        }),
-      );
-      const actual = selectIsTooltipActive(store.getState(), 'axis', 'hover', undefined);
+      const { dispatch, readState } = renderAxisInteractionStore();
+      dispatch(setMouseOverAxisPointer({ pointer: pointerOnTick(readState(), 1) }));
+      const actual = selectIsTooltipActive(readState(), 'axis', 'hover', undefined);
       expect(actual).toEqual({
         activeIndex: '1',
         isActive: true,
@@ -690,15 +726,9 @@ describe('Tooltip synchronization', () => {
     });
 
     it('should return index after mouseMoveAction', () => {
-      const store = createRechartsStore();
-      store.dispatch(
-        setMouseOverAxisIndex({
-          activeCoordinate: { x: 0, y: 0 },
-          activeDataKey: 'uv',
-          activeIndex: '1',
-        }),
-      );
-      const actual = selectActiveIndex(store.getState(), 'axis', 'hover', undefined);
+      const { dispatch, readState } = renderAxisInteractionStore();
+      dispatch(setMouseOverAxisPointer({ pointer: pointerOnTick(readState(), 1) }));
+      const actual = selectActiveIndex(readState(), 'axis', 'hover', undefined);
       expect(actual).toEqual('1');
     });
 
@@ -952,7 +982,7 @@ describe('Tooltip synchronization', () => {
 
       showTooltip(wrapperA, lineChartMouseHoverTooltipSelector, debug);
       // chart A is the target of mouse events so its sync state stays cleared
-      // (sourceViewBox is cleared by setMouseOverAxisIndex since A is now doing its own interaction)
+      // (sourceViewBox is cleared by setMouseOverAxisPointer since A is now doing its own interaction)
       expect(spyA).toHaveBeenLastCalledWith({
         active: false,
         coordinate: undefined,
@@ -979,7 +1009,7 @@ describe('Tooltip synchronization', () => {
 
       hideTooltip(wrapperA, lineChartMouseHoverTooltipSelector);
       // Chart A's sync sourceViewBox was cleared when it started its own mouse interaction
-      // (setMouseOverAxisIndex clears sourceViewBox since the chart is no longer "receiving" sync)
+      // (setMouseOverAxisPointer clears sourceViewBox since the chart is no longer "receiving" sync)
       expect(spyA).toHaveBeenLastCalledWith({
         active: false,
         coordinate: undefined,
@@ -1021,7 +1051,7 @@ describe('Tooltip synchronization', () => {
       expect(spyA).toHaveBeenCalledTimes(4);
       expect(spyB).toHaveBeenLastCalledWith({
         // Thanks to mouse events, synchronisation on this chart is now turned off so that it can start sending events to other charts
-        // sourceViewBox is cleared by setMouseOverAxisIndex since Chart B is now doing its own interaction
+        // sourceViewBox is cleared by setMouseOverAxisPointer since Chart B is now doing its own interaction
         active: false,
         coordinate: {
           x: 161,
