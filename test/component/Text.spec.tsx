@@ -683,4 +683,35 @@ describe('scaleToFit=true', () => {
     const text = container.querySelector('text');
     expect(text).not.toBeInTheDocument();
   });
+
+  describe('text direction', () => {
+    test('keeps textAnchor meaning the same side on right-to-left pages', () => {
+      const { container } = render(
+        <div dir="rtl">
+          <Surface width={300} height={200}>
+            <Text x={100} y={100} textAnchor="end">
+              1200
+            </Text>
+          </Surface>
+        </div>,
+      );
+      const text = container.querySelector('text');
+      expect(text).toHaveAttribute('text-anchor', 'end');
+      expect(text).toHaveAttribute('direction', 'ltr');
+      expect(text).toHaveAttribute('unicode-bidi', 'plaintext');
+    });
+
+    test('can be overridden with props', () => {
+      const { container } = render(
+        <Surface width={300} height={200}>
+          <Text x={100} y={100} direction="rtl" unicodeBidi="normal">
+            1200
+          </Text>
+        </Surface>,
+      );
+      const text = container.querySelector('text');
+      expect(text).toHaveAttribute('direction', 'rtl');
+      expect(text).toHaveAttribute('unicode-bidi', 'normal');
+    });
+  });
 });

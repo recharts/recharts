@@ -453,10 +453,12 @@ describe('<LineChart />', () => {
     labels.forEach(l => {
       expect(l.getAttributeNames().toSorted()).toEqual([
         'class',
+        'direction',
         'height',
         'offset',
         'style',
         'text-anchor',
+        'unicode-bidi',
         'width',
         'x',
         'y',
