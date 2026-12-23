@@ -422,4 +422,38 @@ describe('useBrushChartSynchronisation', () => {
     expect(queryByText(controlledChart, 'Page E')).toBeInTheDocument();
     expect(queryByText(controlledChart, 'Page F')).not.toBeInTheDocument();
   });
+
+  it('should replay only the uncontrolled endpoint when a controlled Brush sets only startIndex', () => {
+    const PartiallyControlledBrushCharts = ({ chartData }: { chartData: typeof PageData }) => (
+      <>
+        <LineChart width={600} height={300} data={chartData} syncId="brush-partially-controlled-sync">
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Brush dataKey="name" startIndex={2} />
+        </LineChart>
+        <LineChart width={600} height={300} data={PageData} syncId="brush-partially-controlled-sync">
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Brush dataKey="name" startIndex={0} endIndex={4} />
+        </LineChart>
+      </>
+    );
+
+    const { container, rerender } = render(<PartiallyControlledBrushCharts chartData={PageData} />);
+    rerender(<PartiallyControlledBrushCharts chartData={[...PageData]} />);
+
+    const wrappers = container.querySelectorAll<HTMLElement>('.recharts-wrapper');
+    expect(wrappers).toHaveLength(2);
+    const controlledChart = wrappers[0];
+    expect(controlledChart).toBeDefined();
+    if (controlledChart == null) {
+      throw new Error('Expected controlled chart wrapper to be rendered');
+    }
+
+    expect(queryByText(controlledChart, 'Page A')).not.toBeInTheDocument();
+    expect(queryByText(controlledChart, 'Page B')).not.toBeInTheDocument();
+    expect(queryByText(controlledChart, 'Page C')).toBeInTheDocument();
+    expect(queryByText(controlledChart, 'Page E')).toBeInTheDocument();
+    expect(queryByText(controlledChart, 'Page F')).not.toBeInTheDocument();
+  });
 });
