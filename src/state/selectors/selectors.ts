@@ -27,9 +27,9 @@ import { TooltipTrigger } from '../../chart/types';
 import { selectChartDataWithIndexes } from './dataSelectors';
 import {
   selectPlaceTooltipIndex,
-  selectTooltipAxisDomain,
   selectTooltipAxisTicks,
   selectTooltipDisplayedData,
+  selectTooltipIndexDomain,
 } from './tooltipSelectors';
 import { AxisRange, selectTooltipAxisDataKey } from './axisSelectors';
 import { selectChartName } from './rootPropsSelectors';
@@ -96,7 +96,7 @@ export const selectActiveIndex: (
   trigger: TooltipTrigger,
   defaultIndex: TooltipIndex | undefined,
 ) => TooltipIndex | null = createSelector(
-  [selectTooltipInteractionState, selectTooltipDisplayedData, selectTooltipAxisDataKey, selectTooltipAxisDomain],
+  [selectTooltipInteractionState, selectTooltipDisplayedData, selectTooltipAxisDataKey, selectTooltipIndexDomain],
   combineActiveTooltipIndex,
 );
 

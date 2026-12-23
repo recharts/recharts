@@ -65,6 +65,7 @@ import {
 } from '../../../src/state/selectors/selectors';
 import { selectChartDataWithIndexes } from '../../../src/state/selectors/dataSelectors';
 import {
+  selectActiveTooltipIndex,
   selectAllGraphicalItemsSettings,
   selectAllUnfilteredGraphicalItems,
   selectTooltipAxisDomain,
@@ -1571,6 +1572,38 @@ describe('Tooltip payload', () => {
     );
 
     expectTooltipPayload(container, '5/10/2023', ['value : 13']);
+  });
+
+  it('should show both values when two rows share a category', () => {
+    const data = [
+      { day: 'Monday', value: 7 },
+      { day: 'Monday', value: 13 },
+    ];
+
+    const renderTestCase = createSelectorTestCase(({ children }) => (
+      <LineChart width={400} height={400} data={data}>
+        <XAxis dataKey="day" />
+        <Tooltip defaultIndex={1} />
+        <Line dataKey="value" />
+        {children}
+      </LineChart>
+    ));
+
+    const { container, spy } = renderTestCase(selectActiveTooltipIndex);
+    expectLastCalledWith(spy, '1');
+    expectTooltipPayload(container, 'Monday', ['value : 13']);
+
+    const svg = container.querySelector('svg');
+    assertNotNull(svg);
+    act(() => svg.focus());
+    expectTooltipPayload(container, 'Monday', ['value : 7']);
+    fireEvent.keyDown(svg, { key: 'ArrowRight' });
+    expectTooltipPayload(container, 'Monday', ['value : 13']);
+
+    showTooltipOnCoordinate(container, lineChartMouseHoverTooltipSelector, { clientX: 100, clientY: 200 });
+    expectTooltipPayload(container, 'Monday', ['value : 7']);
+    showTooltipOnCoordinate(container, lineChartMouseHoverTooltipSelector, { clientX: 300, clientY: 200 });
+    expectTooltipPayload(container, 'Monday', ['value : 13']);
   });
 
   it('should find the row by label when an item has no row at the active index', () => {
