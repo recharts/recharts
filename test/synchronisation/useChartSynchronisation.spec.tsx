@@ -388,4 +388,38 @@ describe('useBrushChartSynchronisation', () => {
     expect(queryByText(lateChart, 'Page E')).toBeInTheDocument();
     expect(queryByText(lateChart, 'Page F')).not.toBeInTheDocument();
   });
+
+  it('should not replay a cached sibling range over a controlled Brush when chart data changes', () => {
+    const ControlledBrushCharts = ({ chartData }: { chartData: typeof PageData }) => (
+      <>
+        <LineChart width={600} height={300} data={chartData} syncId="brush-controlled-data-sync">
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Brush dataKey="name" startIndex={2} endIndex={4} />
+        </LineChart>
+        <LineChart width={600} height={300} data={PageData} syncId="brush-controlled-data-sync">
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Brush dataKey="name" startIndex={0} endIndex={5} />
+        </LineChart>
+      </>
+    );
+
+    const { container, rerender } = render(<ControlledBrushCharts chartData={PageData} />);
+    rerender(<ControlledBrushCharts chartData={[...PageData]} />);
+
+    const wrappers = container.querySelectorAll<HTMLElement>('.recharts-wrapper');
+    expect(wrappers).toHaveLength(2);
+    const controlledChart = wrappers[0];
+    expect(controlledChart).toBeDefined();
+    if (controlledChart == null) {
+      throw new Error('Expected controlled chart wrapper to be rendered');
+    }
+
+    expect(queryByText(controlledChart, 'Page A')).not.toBeInTheDocument();
+    expect(queryByText(controlledChart, 'Page B')).not.toBeInTheDocument();
+    expect(queryByText(controlledChart, 'Page C')).toBeInTheDocument();
+    expect(queryByText(controlledChart, 'Page E')).toBeInTheDocument();
+    expect(queryByText(controlledChart, 'Page F')).not.toBeInTheDocument();
+  });
 });

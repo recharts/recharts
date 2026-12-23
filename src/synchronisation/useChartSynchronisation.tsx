@@ -232,6 +232,7 @@ type CachedBrushSyncEntry = {
 };
 
 const latestBrushSyncBySyncId = new Map<number | string, Map<symbol, CachedBrushSyncEntry>>();
+const controlledBrushRegistrationsByEmitter = new Map<symbol, Set<symbol>>();
 
 function getLatestBrushSync(syncId: number | string): { emitter: symbol; action: BrushStartEndIndex } | undefined {
   const entries = latestBrushSyncBySyncId.get(syncId);
@@ -271,9 +272,12 @@ function useBrushSyncEventsListener() {
     };
     eventCenter.on(BRUSH_SYNC_EVENT, listener);
 
-    const latestBrushSync = getLatestBrushSync(mySyncId);
-    if (latestBrushSync != null && latestBrushSync.emitter !== myEventEmitter) {
-      dispatch(setDataStartEndIndexes(latestBrushSync.action));
+    const hasControlledBrush = myEventEmitter != null && controlledBrushRegistrationsByEmitter.has(myEventEmitter);
+    if (!hasControlledBrush) {
+      const latestBrushSync = getLatestBrushSync(mySyncId);
+      if (latestBrushSync != null && latestBrushSync.emitter !== myEventEmitter) {
+        dispatch(setDataStartEndIndexes(latestBrushSync.action));
+      }
     }
 
     return () => {
@@ -411,7 +415,7 @@ export function useTooltipChartSynchronisation(
  * Emits brush sync events to other charts when the brush start/end indexes change.
  * If syncId is undefined, no events will be sent.
  */
-export function useBrushChartSynchronisation() {
+export function useBrushChartSynchronisation(isControlled: boolean = false) {
   const syncId = useAppSelector(selectSyncId);
   const eventEmitterSymbol = useAppSelector(selectEventEmitter);
   const brushStartIndex = useAppSelector(state => state.chartData.dataStartIndex);
@@ -420,6 +424,29 @@ export function useBrushChartSynchronisation() {
   if (registrationRef.current == null) {
     registrationRef.current = Symbol('brushSyncRegistration');
   }
+
+  useEffect(() => {
+    const registration = registrationRef.current;
+    if (!isControlled || eventEmitterSymbol == null || registration == null) {
+      return noop;
+    }
+    let registrations = controlledBrushRegistrationsByEmitter.get(eventEmitterSymbol);
+    if (registrations == null) {
+      registrations = new Set();
+      controlledBrushRegistrationsByEmitter.set(eventEmitterSymbol, registrations);
+    }
+    registrations.add(registration);
+    return () => {
+      const currentRegistrations = controlledBrushRegistrationsByEmitter.get(eventEmitterSymbol);
+      if (currentRegistrations == null) {
+        return;
+      }
+      currentRegistrations.delete(registration);
+      if (currentRegistrations.size === 0) {
+        controlledBrushRegistrationsByEmitter.delete(eventEmitterSymbol);
+      }
+    };
+  }, [eventEmitterSymbol, isControlled]);
 
   useEffect(() => {
     const registration = registrationRef.current;

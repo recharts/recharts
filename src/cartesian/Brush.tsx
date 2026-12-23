@@ -1204,7 +1204,7 @@ function BrushInternal(props: BrushInternalProps) {
     dispatch(setDataStartEndIndexes({ startIndex: startIndexFromProps, endIndex: endIndexFromProps }));
   }, [dispatch, endIndexFromProps, startIndexFromProps, chartData]);
 
-  useBrushChartSynchronisation();
+  useBrushChartSynchronisation(startIndexFromProps != null || endIndexFromProps != null);
 
   const onChange = useCallback(
     (nextState: BrushStartEndIndex) => {
