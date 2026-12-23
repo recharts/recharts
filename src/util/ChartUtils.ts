@@ -548,7 +548,7 @@ function getTickValueIndex(ticks: ReadonlyArray<TickItem>): TickValueIndex {
   for (let i = 0; i < ticks.length; i += 1) {
     const tick = ticks[i];
     if (tick) {
-      const { value } = tick;
+      const value: unknown = tick.value;
       if (!Number.isNaN(value) && !byValue.has(value)) {
         byValue.set(value, tick);
       }

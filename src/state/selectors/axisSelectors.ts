@@ -2176,7 +2176,8 @@ export const combineAxisTicks = (
   // The ticks set by user should only affect the ticks adjacent to axis line
   const ticksOrNiceTicks = ticks || niceTicks;
   if (ticksOrNiceTicks) {
-    const duplicateDomainIndexMap = getDuplicateDomainIndexMap(duplicateDomain);
+    const duplicateDomainIndexMap =
+      ticksOrNiceTicks.length > 0 ? getDuplicateDomainIndexMap(duplicateDomain) : undefined;
     return ticksOrNiceTicks
       .map((entry: AxisTick, index: number): TickItem | null => {
         const scaleContent = duplicateDomainIndexMap
