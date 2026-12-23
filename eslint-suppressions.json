@@ -712,14 +712,6 @@
       "count": 1
     }
   },
-  "src/util/useId.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "storybook/stories/API/cartesian/Bar.stories.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
