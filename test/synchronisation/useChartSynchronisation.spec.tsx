@@ -312,4 +312,80 @@ describe('useBrushChartSynchronisation', () => {
     expect(queryByText(lateChart, 'Page E')).toBeInTheDocument();
     expect(queryByText(lateChart, 'Page F')).not.toBeInTheDocument();
   });
+
+  it('should preserve the cached range when one of two Brushes in the same chart unmounts', () => {
+    const SharedEmitterCharts = ({
+      showSecondBrush,
+      showLateChart,
+    }: {
+      showSecondBrush: boolean;
+      showLateChart: boolean;
+    }) => (
+      <>
+        <LineChart width={600} height={300} data={PageData} syncId="brush-shared-emitter-sync">
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Brush dataKey="name" startIndex={2} endIndex={4} />
+          {showSecondBrush && <Brush dataKey="name" startIndex={2} endIndex={4} />}
+        </LineChart>
+        {showLateChart && (
+          <LineChart width={600} height={300} data={PageData} syncId="brush-shared-emitter-sync">
+            <XAxis dataKey="name" />
+            <Line dataKey="uv" isAnimationActive={false} />
+          </LineChart>
+        )}
+      </>
+    );
+
+    const { container, rerender } = render(<SharedEmitterCharts showSecondBrush showLateChart={false} />);
+    rerender(<SharedEmitterCharts showSecondBrush={false} showLateChart={false} />);
+    rerender(<SharedEmitterCharts showSecondBrush={false} showLateChart />);
+
+    const wrappers = container.querySelectorAll<HTMLElement>('.recharts-wrapper');
+    expect(wrappers).toHaveLength(2);
+    const lateChart = wrappers[1];
+    expect(lateChart).toBeDefined();
+    if (lateChart == null) {
+      throw new Error('Expected late-mounting chart wrapper to be rendered');
+    }
+
+    expect(queryByText(lateChart, 'Page A')).not.toBeInTheDocument();
+    expect(queryByText(lateChart, 'Page B')).not.toBeInTheDocument();
+    expect(queryByText(lateChart, 'Page C')).toBeInTheDocument();
+    expect(queryByText(lateChart, 'Page E')).toBeInTheDocument();
+    expect(queryByText(lateChart, 'Page F')).not.toBeInTheDocument();
+  });
+
+  it('should reapply the cached Brush range when a late chart receives its data after mount', () => {
+    const DeferredDataCharts = ({ lateChartData }: { lateChartData: typeof PageData | undefined }) => (
+      <>
+        <LineChart width={600} height={300} data={PageData} syncId="brush-deferred-data-sync">
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Brush dataKey="name" startIndex={2} endIndex={4} />
+        </LineChart>
+        <LineChart width={600} height={300} data={lateChartData} syncId="brush-deferred-data-sync">
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" isAnimationActive={false} />
+        </LineChart>
+      </>
+    );
+
+    const { container, rerender } = render(<DeferredDataCharts lateChartData={undefined} />);
+    rerender(<DeferredDataCharts lateChartData={PageData} />);
+
+    const wrappers = container.querySelectorAll<HTMLElement>('.recharts-wrapper');
+    expect(wrappers).toHaveLength(2);
+    const lateChart = wrappers[1];
+    expect(lateChart).toBeDefined();
+    if (lateChart == null) {
+      throw new Error('Expected late chart wrapper to be rendered');
+    }
+
+    expect(queryByText(lateChart, 'Page A')).not.toBeInTheDocument();
+    expect(queryByText(lateChart, 'Page B')).not.toBeInTheDocument();
+    expect(queryByText(lateChart, 'Page C')).toBeInTheDocument();
+    expect(queryByText(lateChart, 'Page E')).toBeInTheDocument();
+    expect(queryByText(lateChart, 'Page F')).not.toBeInTheDocument();
+  });
 });

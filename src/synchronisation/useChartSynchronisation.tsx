@@ -226,7 +226,12 @@ function useTooltipSyncEventsListener() {
   }, [className, dispatch, myEventEmitter, mySyncId, syncMethod, tooltipTicks, layout, viewBox]);
 }
 
-const latestBrushSyncBySyncId = new Map<number | string, Map<symbol, BrushStartEndIndex>>();
+type CachedBrushSyncEntry = {
+  action: BrushStartEndIndex;
+  registrations: Set<symbol>;
+};
+
+const latestBrushSyncBySyncId = new Map<number | string, Map<symbol, CachedBrushSyncEntry>>();
 
 function getLatestBrushSync(syncId: number | string): { emitter: symbol; action: BrushStartEndIndex } | undefined {
   const entries = latestBrushSyncBySyncId.get(syncId);
@@ -234,8 +239,8 @@ function getLatestBrushSync(syncId: number | string): { emitter: symbol; action:
     return undefined;
   }
   let latest: { emitter: symbol; action: BrushStartEndIndex } | undefined;
-  for (const [emitter, action] of entries) {
-    latest = { emitter, action };
+  for (const [emitter, entry] of entries) {
+    latest = { emitter, action: entry.action };
   }
   return latest;
 }
@@ -247,6 +252,7 @@ function getLatestBrushSync(syncId: number | string): { emitter: symbol; action:
 function useBrushSyncEventsListener() {
   const mySyncId = useAppSelector(selectSyncId);
   const myEventEmitter = useAppSelector(selectEventEmitter);
+  const chartData = useAppSelector(state => state.chartData.chartData);
   const dispatch = useAppDispatch();
   useEffect(() => {
     if (mySyncId == null) {
@@ -273,7 +279,7 @@ function useBrushSyncEventsListener() {
     return () => {
       eventCenter.off(BRUSH_SYNC_EVENT, listener);
     };
-  }, [dispatch, myEventEmitter, mySyncId]);
+  }, [chartData, dispatch, myEventEmitter, mySyncId]);
 }
 
 /**
@@ -410,9 +416,20 @@ export function useBrushChartSynchronisation() {
   const eventEmitterSymbol = useAppSelector(selectEventEmitter);
   const brushStartIndex = useAppSelector(state => state.chartData.dataStartIndex);
   const brushEndIndex = useAppSelector(state => state.chartData.dataEndIndex);
+  const registrationRef = useRef<symbol | null>(null);
+  if (registrationRef.current == null) {
+    registrationRef.current = Symbol('brushSyncRegistration');
+  }
 
   useEffect(() => {
-    if (syncId == null || brushStartIndex == null || brushEndIndex == null || eventEmitterSymbol == null) {
+    const registration = registrationRef.current;
+    if (
+      syncId == null ||
+      brushStartIndex == null ||
+      brushEndIndex == null ||
+      eventEmitterSymbol == null ||
+      registration == null
+    ) {
       return noop;
     }
     const syncAction: BrushStartEndIndex = { startIndex: brushStartIndex, endIndex: brushEndIndex };
@@ -421,16 +438,23 @@ export function useBrushChartSynchronisation() {
       entries = new Map();
       latestBrushSyncBySyncId.set(syncId, entries);
     }
+    const existingEntry = entries.get(eventEmitterSymbol);
+    const registrations = existingEntry?.registrations ?? new Set<symbol>();
+    registrations.add(registration);
     // Re-insert so this emitter becomes the most recent entry for this syncId.
     entries.delete(eventEmitterSymbol);
-    entries.set(eventEmitterSymbol, syncAction);
+    entries.set(eventEmitterSymbol, { action: syncAction, registrations });
     eventCenter.emit(BRUSH_SYNC_EVENT, syncId, syncAction, eventEmitterSymbol);
     return () => {
       const currentEntries = latestBrushSyncBySyncId.get(syncId);
-      if (currentEntries == null) {
+      const currentEntry = currentEntries?.get(eventEmitterSymbol);
+      if (currentEntries == null || currentEntry == null) {
         return;
       }
-      currentEntries.delete(eventEmitterSymbol);
+      currentEntry.registrations.delete(registration);
+      if (currentEntry.registrations.size === 0) {
+        currentEntries.delete(eventEmitterSymbol);
+      }
       if (currentEntries.size === 0) {
         latestBrushSyncBySyncId.delete(syncId);
       }
