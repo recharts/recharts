@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, test, vi } from 'vitest';
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { Store } from '@reduxjs/toolkit';
 import {
   selectActiveCoordinate,
@@ -35,7 +35,20 @@ import {
 import { TooltipTrigger } from '../../../src/chart/types';
 import { produceState } from '../../helper/produceState';
 import { arrayTooltipSearcher } from '../../../src/state/optionsSlice';
-import { Area, BarChart, ComposedChart, Line, LineChart, Pie, PieChart, Scatter, XAxis } from '../../../src';
+import {
+  Area,
+  BarChart,
+  ComposedChart,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
+  Scatter,
+  Tooltip,
+  useZoom,
+  XAxis,
+  YAxis,
+} from '../../../src';
 import { PageData } from '../../_data';
 import { pageData } from '../../../storybook/stories/data';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
@@ -45,7 +58,9 @@ import {
   useAppSelectorWithStableTest,
 } from '../../helper/selectorTestHelpers';
 import { selectActivePropsFromChartPointer } from '../../../src/state/selectors/selectActivePropsFromChartPointer';
-import { selectTooltipAxisTicks } from '../../../src/state/selectors/tooltipSelectors';
+import { selectActiveTooltipIndex, selectTooltipAxisTicks } from '../../../src/state/selectors/tooltipSelectors';
+import { KeyboardGestureConfig, useKeyboardGesture } from '../../../src/chart/zoom/keyboardGesture';
+import { zoomBindingsX } from '../../../src/chart/zoom/zoomBindingPresets';
 import { useTooltipEventType } from '../../../src/state/selectors/selectTooltipEventType';
 import { selectTooltipState } from '../../../src/state/selectors/selectTooltipState';
 import { combineTooltipPayload } from '../../../src/state/selectors/combiners/combineTooltipPayload';
@@ -1307,6 +1322,220 @@ describe('selectActivePropsFromChartPointer on a specific axis', () => {
     }
     expect(selectActivePropsFromChartPointer(state, pointer, 'xAxis', 'names')?.activeIndex).toBe('1');
     expect(selectActivePropsFromChartPointer(state, pointer, 'xAxis', 'groups')?.activeIndex).toBe('0');
+  });
+});
+
+describe('active axis tooltip when ticks move under a stationary pointer', () => {
+  const data = [
+    { name: 'A', value: 10 },
+    { name: 'B', value: 20 },
+    { name: 'C', value: 30 },
+    { name: 'D', value: 40 },
+  ];
+  const keyboardConfig: KeyboardGestureConfig = {
+    bindings: zoomBindingsX.keyboard,
+    maxZoom: 25,
+    zoomFactor: 2,
+    panStep: 0.5,
+  };
+
+  function tooltipLabel(container: Element): string | null | undefined {
+    return container.querySelector('.recharts-tooltip-label')?.textContent;
+  }
+
+  function stateOrThrow(readState: (() => RechartsRootState | undefined) | undefined): RechartsRootState {
+    const state = readState?.();
+    if (state == null) {
+      throw new Error('Chart store was not captured');
+    }
+    return state;
+  }
+
+  function showTooltipAtPoint(
+    container: Element,
+    readState: (() => RechartsRootState | undefined) | undefined,
+    index: number,
+    clientY: number,
+    event: 'mouseOver' | 'click' = 'mouseOver',
+  ): void {
+    const tick = selectTooltipAxisTicks(stateOrThrow(readState))?.find(item => item.index === index);
+    const wrapper = container.querySelector('.recharts-wrapper');
+    if (tick == null || wrapper == null) {
+      throw new Error('Chart did not render');
+    }
+    fireEvent[event](wrapper, { clientX: tick.coordinate, clientY });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+  }
+
+  it('keeps a hovered tooltip on its data point when useZoom changes the viewport', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 320, height: 240 });
+    let readState: (() => RechartsRootState | undefined) | undefined, zoomApi: ReturnType<typeof useZoom> | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      zoomApi = useZoom();
+      return null;
+    }
+    const { container } = render(
+      <LineChart width={320} height={240} data={data}>
+        <XAxis dataKey="name" />
+        <YAxis />
+        <Tooltip isAnimationActive={false} />
+        <Line dataKey="value" isAnimationActive={false} />
+        <Probe />
+      </LineChart>,
+    );
+    showTooltipAtPoint(container, readState, 1, 100);
+    expect(tooltipLabel(container)).toBe('B');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+
+    act(() => {
+      zoomApi?.setViewport({ x: { start: 0.5, end: 1 } });
+    });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(tooltipLabel(container)).toBe('B');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+  });
+
+  it('keeps a click-triggered tooltip on its data point when useZoom changes the viewport', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 320, height: 240 });
+    let readState: (() => RechartsRootState | undefined) | undefined, zoomApi: ReturnType<typeof useZoom> | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      zoomApi = useZoom();
+      return null;
+    }
+    const { container } = render(
+      <LineChart width={320} height={240} data={data}>
+        <XAxis dataKey="name" />
+        <YAxis />
+        <Tooltip trigger="click" isAnimationActive={false} />
+        <Line dataKey="value" isAnimationActive={false} />
+        <Probe />
+      </LineChart>,
+    );
+    showTooltipAtPoint(container, readState, 1, 100, 'click');
+    expect(tooltipLabel(container)).toBe('B');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+
+    act(() => {
+      zoomApi?.setViewport({ x: { start: 0.5, end: 1 } });
+    });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(tooltipLabel(container)).toBe('B');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+  });
+
+  it('keeps an active-prop tooltip on its data point after the pointer leaves and the viewport changes', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 320, height: 240 });
+    let readState: (() => RechartsRootState | undefined) | undefined, zoomApi: ReturnType<typeof useZoom> | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      zoomApi = useZoom();
+      return null;
+    }
+    const { container } = render(
+      <LineChart width={320} height={240} data={data}>
+        <XAxis dataKey="name" />
+        <YAxis />
+        <Tooltip active isAnimationActive={false} />
+        <Line dataKey="value" isAnimationActive={false} />
+        <Probe />
+      </LineChart>,
+    );
+    showTooltipAtPoint(container, readState, 1, 100);
+    expect(tooltipLabel(container)).toBe('B');
+    const wrapper = container.querySelector('.recharts-wrapper');
+    if (wrapper == null) {
+      throw new Error('Chart did not render');
+    }
+    fireEvent.mouseLeave(wrapper);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    expect(tooltipLabel(container)).toBe('B');
+
+    act(() => {
+      zoomApi?.setViewport({ x: { start: 0.5, end: 1 } });
+    });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(tooltipLabel(container)).toBe('B');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+  });
+
+  it('keeps a hovered tooltip on its data point through a keyboard pan', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 320, height: 240 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function GestureProbe(): null {
+      useKeyboardGesture(keyboardConfig, { xAxisId: 0, yAxisId: 0 });
+      readState = useAppStateReader();
+      return null;
+    }
+    const { container } = render(
+      <LineChart width={320} height={240} data={data}>
+        <XAxis dataKey="name" />
+        <YAxis />
+        <Tooltip isAnimationActive={false} />
+        <Line dataKey="value" isAnimationActive={false} />
+        <GestureProbe />
+      </LineChart>,
+    );
+    const surface = container.querySelector<SVGSVGElement>('svg.recharts-surface');
+    if (surface == null) {
+      throw new Error('Chart did not render');
+    }
+    showTooltipAtPoint(container, readState, 2, 100);
+    expect(tooltipLabel(container)).toBe('C');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('2');
+
+    fireEvent.keyDown(surface, { key: '+' });
+    fireEvent.keyDown(surface, { key: 'ArrowRight', shiftKey: true });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(tooltipLabel(container)).toBe('C');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('2');
+  });
+
+  it('keeps a hovered tooltip on its data point when the chart gets smaller', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 10, height: 10 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ width }: { width: number }): React.ReactElement {
+      return (
+        <LineChart width={width} height={100} data={data} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+          <XAxis dataKey="name" />
+          <Line dataKey="value" isAnimationActive={false} />
+          <Tooltip isAnimationActive={false} />
+          <Probe />
+        </LineChart>
+      );
+    }
+    const { container, rerender } = render(<Chart width={400} />);
+    showTooltipAtPoint(container, readState, 1, 20);
+    expect(tooltipLabel(container)).toBe('B');
+
+    rerender(<Chart width={100} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(tooltipLabel(container)).toBe('B');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
   });
 });
 

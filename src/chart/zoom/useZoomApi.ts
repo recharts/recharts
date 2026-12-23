@@ -20,14 +20,7 @@ import {
   selectTopAxesOffset,
 } from '../../state/selectors/selectChartOffsetInternal';
 import { selectAxisRangeWithReverse } from '../../state/selectors/axisSelectors';
-import {
-  selectActiveTooltipCoordinate,
-  selectActiveTooltipIndex,
-  selectIsTooltipActive,
-  selectTooltipCoordinateForIndex,
-} from '../../state/selectors/tooltipSelectors';
-import { selectChartLayout } from '../../context/chartLayoutContext';
-import { TooltipIndex } from '../../state/tooltipSlice';
+import { selectIsTooltipActive, selectActiveTooltipCoordinate } from '../../state/selectors/tooltipSelectors';
 import { selectAllXAxes, selectAllYAxes } from '../../state/selectors/selectAllAxes';
 import { mouseMoveAction } from '../../state/mouseEventsMiddleware';
 import { TooltipPortalContext } from '../../context/tooltipPortalContext';
@@ -103,15 +96,6 @@ export function useZoomApi(
       const state = readState();
       return state == null ? undefined : selectChartOffsetInternal(state);
     };
-    let activeIndexBeforeViewportChange: TooltipIndex | undefined;
-    const rememberActiveIndex = (state: RechartsRootState): void => {
-      if (activeIndexBeforeViewportChange === undefined && selectIsTooltipActive(state)) {
-        activeIndexBeforeViewportChange = selectActiveTooltipIndex(state) ?? undefined;
-        queueMicrotask(() => {
-          activeIndexBeforeViewportChange = undefined;
-        });
-      }
-    };
     /*
      * The zoom state stores what it is given: clamp here, and skip a change that would only replace
      * the viewport with an equal one, so it neither renders the chart again nor reports a change.
@@ -121,7 +105,6 @@ export function useZoomApi(
       if (viewportsEqual(state.zoom.viewport[dimension], next)) {
         return false;
       }
-      rememberActiveIndex(state);
       dispatch(setAxisViewport({ dimension, viewport: next }));
       return true;
     };
@@ -242,13 +225,11 @@ export function useZoomApi(
           y: axisIncludes(axis, 'y') ? FULL_VIEWPORT : current.y,
         });
         if (changed != null) {
-          rememberActiveIndex(state);
           dispatch(setZoom(changed));
         }
       },
       refreshPointer: (clientX, clientY) => {
         if (clientX != null && clientY != null) {
-          activeIndexBeforeViewportChange = undefined;
           dispatch(mouseMoveAction({ clientX, clientY, currentTarget: element }));
           return;
         }
@@ -256,24 +237,10 @@ export function useZoomApi(
         // tooltip coordinate, which follows its data point as the chart pans. Only an active tooltip:
         // the coordinate outlives the tooltip, and a move there would show it again.
         const state = readState();
-        const rememberedIndex = activeIndexBeforeViewportChange;
-        activeIndexBeforeViewportChange = undefined;
         if (state == null || !selectIsTooltipActive(state)) {
           return;
         }
-        const currentCoordinate = selectActiveTooltipCoordinate(state);
-        const indexCoordinate = selectTooltipCoordinateForIndex(state, rememberedIndex);
-        let coordinate = currentCoordinate;
-        if (indexCoordinate != null) {
-          const layout = selectChartLayout(state);
-          if (currentCoordinate != null && layout === 'horizontal') {
-            coordinate = { x: indexCoordinate.x, y: currentCoordinate.y };
-          } else if (currentCoordinate != null && layout === 'vertical') {
-            coordinate = { x: currentCoordinate.x, y: indexCoordinate.y };
-          } else {
-            coordinate = indexCoordinate;
-          }
-        }
+        const coordinate = selectActiveTooltipCoordinate(state);
         if (coordinate == null) {
           return;
         }

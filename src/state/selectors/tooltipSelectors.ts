@@ -497,11 +497,6 @@ export const selectTooltipAxisTicks: (state: RechartsRootState) => ReadonlyArray
   combineTicksOfTooltipAxis,
 );
 
-export const selectOrderedTooltipTicks = createSelector(
-  selectTooltipAxisTicks,
-  (ticks: ReadonlyArray<TickItem> | undefined) => sortBy(ticks, o => o.coordinate),
-);
-
 const selectTooltipTicksOfCartesianAxis: (
   state: RechartsRootState,
   axisType: 'xAxis' | 'yAxis',
@@ -539,13 +534,9 @@ function selectAxisTicksForPointer(
   }
   const resolvedType = resolveAxisType(state, axisType);
   const resolvedId = resolveAxisId(state, resolvedType, axisId);
-  switch (resolvedType) {
-    case 'xAxis':
-    case 'yAxis':
-      return selectTooltipTicksOfCartesianAxis(state, resolvedType, resolvedId, false);
-    default:
-      return selectPolarAxisTicks(state, resolvedType, resolvedId, false);
-  }
+  return resolvedType === 'xAxis' || resolvedType === 'yAxis'
+    ? selectTooltipTicksOfCartesianAxis(state, resolvedType, resolvedId, false)
+    : selectPolarAxisTicks(state, resolvedType, resolvedId, false);
 }
 
 const selectOrderedAxisTicksForPointer = createSelector(
@@ -627,64 +618,44 @@ function combinePointerResolution(
   };
 }
 
-const selectHoverPointerResolution: (
-  state: RechartsRootState,
-  axisType?: RenderableAxisType,
-  axisId?: AxisId,
-) => AxisPointerResolution = createSelector(
-  [
-    (state: RechartsRootState) => state.tooltip.axisInteraction.hover.pointer,
-    selectChartLayout,
-    selectPolarViewBox,
-    resolveAxisType,
-    selectAxisRangeForPointer,
-    selectAxisTicksForPointer,
-    selectOrderedAxisTicksForPointer,
-    selectChartOffsetInternal,
-  ],
-  combinePointerResolution,
-);
+function createPointerResolutionSelector(
+  pickPointer: (state: RechartsRootState) => RelativePointer | undefined,
+): (state: RechartsRootState, axisType?: RenderableAxisType, axisId?: AxisId) => AxisPointerResolution {
+  return createSelector(
+    [
+      pickPointer,
+      selectChartLayout,
+      selectPolarViewBox,
+      resolveAxisType,
+      selectAxisRangeForPointer,
+      selectAxisTicksForPointer,
+      selectOrderedAxisTicksForPointer,
+      selectChartOffsetInternal,
+    ],
+    combinePointerResolution,
+  );
+}
 
-const selectClickPointerResolution: (
-  state: RechartsRootState,
-  axisType?: RenderableAxisType,
-  axisId?: AxisId,
-) => AxisPointerResolution = createSelector(
-  [
-    (state: RechartsRootState) => state.tooltip.axisInteraction.click.pointer,
-    selectChartLayout,
-    selectPolarViewBox,
-    resolveAxisType,
-    selectAxisRangeForPointer,
-    selectAxisTicksForPointer,
-    selectOrderedAxisTicksForPointer,
-    selectChartOffsetInternal,
-  ],
-  combinePointerResolution,
+const selectHoverPointerResolution = createPointerResolutionSelector(
+  state => state.tooltip.axisInteraction.hover.pointer,
+);
+const selectClickPointerResolution = createPointerResolutionSelector(
+  state => state.tooltip.axisInteraction.click.pointer,
 );
 
 function resolveAxisInteraction(
   axisInteraction: AxisInteractionState,
   { activeProps, outsideRangeIndex }: AxisPointerResolution,
 ): TooltipInteractionState {
-  if (activeProps != null) {
-    return {
-      active: axisInteraction.active,
-      index: activeProps.activeIndex,
-      dataKey: undefined,
-      graphicalItemId: undefined,
-      coordinate: activeProps.activeCoordinate,
-    };
-  }
   if (axisInteraction.pointer == null) {
     return noInteraction;
   }
   return {
     active: axisInteraction.active,
-    index: outsideRangeIndex,
+    index: activeProps?.activeIndex ?? outsideRangeIndex,
     dataKey: undefined,
     graphicalItemId: undefined,
-    coordinate: axisInteraction.coordinate,
+    coordinate: activeProps?.activeCoordinate ?? axisInteraction.coordinate,
   };
 }
 
@@ -790,23 +761,6 @@ const selectTooltipCoordinateForDefaultIndex: (state: RechartsRootState) => Coor
     selectChartOffsetInternal,
     selectTooltipAxisTicks,
     selectDefaultIndex,
-    selectTooltipPayloadConfigurations,
-    selectPolarViewBox,
-  ],
-  combineCoordinateForDefaultIndex,
-);
-
-export const selectTooltipCoordinateForIndex: (
-  state: RechartsRootState,
-  index: TooltipIndex | undefined,
-) => Coordinate | undefined = createSelector(
-  [
-    selectChartWidth,
-    selectChartHeight,
-    selectChartLayout,
-    selectChartOffsetInternal,
-    selectTooltipAxisTicks,
-    (_state: RechartsRootState, index: TooltipIndex | undefined) => index,
     selectTooltipPayloadConfigurations,
     selectPolarViewBox,
   ],
