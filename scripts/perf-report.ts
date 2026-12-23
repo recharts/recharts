@@ -436,7 +436,12 @@ async function main(): Promise<void> {
     for (const points of pointCounts) {
       for (const scenario of selected) {
         console.log(`Measuring ${getScenarioName(scenario)}${points == null ? '' : ` with ${points} points`}...`);
-        scenarioReports.push(await measureScenario(browser, head, base, scenario, points, repeats));
+        // `listStories` gives such an id to a module that failed to load on the head. The base has no story with that id,
+        // so running it there would report a failure that is not real.
+        const isFailedModule = scenario.story.endsWith('/*');
+        scenarioReports.push(
+          await measureScenario(browser, head, isFailedModule ? null : base, scenario, points, repeats),
+        );
       }
     }
   } finally {
