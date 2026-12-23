@@ -528,10 +528,8 @@ const tooltipSlice = createSlice({
        * That is not a new activation, so the count must never decrease.
        */
       const activationCount = getLatestActivationCount(state.syncInteraction, action.payload);
-      state.syncInteraction = action.payload;
-      if (activationCount != null) {
-        state.syncInteraction.activationCount = activationCount;
-      }
+      // The other synchronised charts receive the same action object, so copy it instead of modifying it.
+      state.syncInteraction = activationCount == null ? action.payload : { ...action.payload, activationCount };
     },
     setKeyboardInteraction(state, action: PayloadAction<KeyboardTooltipActionPayload>) {
       state.keyboardInteraction.active = action.payload.active;
