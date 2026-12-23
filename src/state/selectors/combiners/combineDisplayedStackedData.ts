@@ -30,7 +30,7 @@ export function combineDisplayedStackedData(
   stackedItems: ReadonlyArray<DisplayedStackedItem>,
   { chartData = [] }: ChartDataState,
 ): DisplayedStackedData {
-  // A map of category keys to the stacked data points
+  const sameCategoryAxis = stackedItems.every(({ categoryAxis }) => categoryAxis === stackedItems[0]?.categoryAxis);
   const knownItemsByDataKey = new Map<string | number, DisplayedStackedDataPoint>();
 
   stackedItems.forEach(({ item, categoryAxis }) => {
@@ -44,7 +44,7 @@ export function combineDisplayedStackedData(
     const stackIdentifier = getStackSeriesIdentifier(item);
     resolvedData.forEach((entry, index) => {
       const categoryValue =
-        categoryDataKey == null || allowDuplicatedCategory
+        !sameCategoryAxis || categoryDataKey == null || allowDuplicatedCategory
           ? index
           : String(getValueByDataKey(entry, categoryDataKey, null));
       const numericValue = getValueByDataKey(entry, item.dataKey, 0);

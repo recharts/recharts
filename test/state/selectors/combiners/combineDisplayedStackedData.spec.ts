@@ -126,7 +126,7 @@ describe('combineDisplayedStackedData', () => {
     ]);
   });
 
-  it('should key each item by its own category axis', () => {
+  it('should align rows from different category axes by data index', () => {
     const item1: DefinitelyStackedGraphicalItem = {
       data: [{ value: 10, name: 'a' }],
       id: 'id1',
@@ -152,6 +152,45 @@ describe('combineDisplayedStackedData', () => {
       emptyChartDataState,
     );
 
-    expect(result).toEqual([{ id1: 10 }, { id2: 30 }]);
+    expect(result).toEqual([{ id1: 10, id2: 30 }]);
+  });
+
+  it('should keep every series aligned with its own data rows when category dataKeys differ', () => {
+    const item1: DefinitelyStackedGraphicalItem = {
+      data: undefined,
+      id: 'id1',
+      dataKey: 'uv',
+      hide: false,
+      stackId: 'uv',
+      barSize: '',
+    };
+    const item2: DefinitelyStackedGraphicalItem = {
+      data: undefined,
+      id: 'id2',
+      dataKey: 'pv',
+      hide: false,
+      stackId: 'pv',
+      barSize: '',
+    };
+    const chartDataState: ChartDataState = {
+      ...emptyChartDataState,
+      chartData: [
+        { name: 'A', other: 'x', uv: 10, pv: 20 },
+        { name: 'B', other: 'y', uv: 30, pv: 40 },
+      ],
+    };
+
+    const result = combineDisplayedStackedData(
+      [
+        withCategoryAxis(item1, createMockBaseCartesianAxis({ dataKey: 'name' })),
+        withCategoryAxis(item2, createMockBaseCartesianAxis({ dataKey: 'other' })),
+      ],
+      chartDataState,
+    );
+
+    expect(result).toEqual([
+      { id1: 10, id2: 20 },
+      { id1: 30, id2: 40 },
+    ]);
   });
 });

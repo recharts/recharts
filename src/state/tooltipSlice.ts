@@ -455,8 +455,13 @@ const tooltipSlice = createSlice({
       state.axisInteraction.click.pointer = action.payload.pointer;
       state.axisInteraction.click.coordinate = action.payload.activeCoordinate;
     },
-    setAxisInteractionPointer(state, action: PayloadAction<{ trigger: 'hover' | 'click'; pointer: RelativePointer }>) {
+    setAxisInteractionPointer(
+      state,
+      action: PayloadAction<{ trigger: 'hover' | 'click'; pointer: RelativePointer; coordinate?: Coordinate }>,
+    ) {
       state.axisInteraction[action.payload.trigger].pointer = action.payload.pointer;
+      state.axisInteraction[action.payload.trigger].coordinate =
+        action.payload.coordinate ?? state.axisInteraction[action.payload.trigger].coordinate;
     },
     setSyncInteraction(state, action: PayloadAction<TooltipSyncState>) {
       state.syncInteraction = action.payload;

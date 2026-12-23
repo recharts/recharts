@@ -531,4 +531,47 @@ describe('selectStackGroups', () => {
       expectLastCalledWith(customCase.spy, expected);
     });
   });
+
+  describe('when stacked series use different category axes with different dataKeys', () => {
+    const data = [
+      { name: 'A', other: 'x', uv: 10, pv: 20 },
+      { name: 'B', other: 'y', uv: 30, pv: 40 },
+    ];
+
+    it('should keep each series aligned with its own data rows', () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <BarChart width={400} height={300} data={data}>
+          <XAxis xAxisId={0} dataKey="name" allowDuplicatedCategory={false} />
+          <XAxis xAxisId={1} dataKey="other" allowDuplicatedCategory={false} />
+          <YAxis />
+          <Bar dataKey="uv" stackId="uv" xAxisId={0} isAnimationActive={false} />
+          <Bar dataKey="pv" stackId="pv" xAxisId={1} isAnimationActive={false} />
+          {children}
+        </BarChart>
+      ));
+      const { container, spy } = renderTestCase((state: RechartsRootState) =>
+        selectStackGroups(state, 'yAxis', 0, false),
+      );
+
+      expectLastCalledWith(spy, {
+        uv: expect.objectContaining({
+          stackedData: expect.toBeRechartsStackedData([
+            [
+              [0, 10],
+              [0, 30],
+            ],
+          ]),
+        }),
+        pv: expect.objectContaining({
+          stackedData: expect.toBeRechartsStackedData([
+            [
+              [0, 20],
+              [0, 40],
+            ],
+          ]),
+        }),
+      });
+      expect(container.querySelectorAll('.recharts-bar-rectangle')).toHaveLength(4);
+    });
+  });
 });

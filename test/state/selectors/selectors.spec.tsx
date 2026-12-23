@@ -43,12 +43,20 @@ import {
   LineChart,
   Pie,
   PieChart,
+  PolarAngleAxis,
+  PolarRadiusAxis,
+  Radar,
+  RadarChart,
+  RadialBar,
+  RadialBarChart,
   Scatter,
   Tooltip,
   useZoom,
   XAxis,
   YAxis,
 } from '../../../src';
+import { polarToCartesian } from '../../../src/util/PolarUtils';
+import { selectPolarViewBox } from '../../../src/state/selectors/polarAxisSelectors';
 import { PageData } from '../../_data';
 import { pageData } from '../../../storybook/stories/data';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
@@ -1651,6 +1659,140 @@ describe('active axis tooltip when ticks move under a stationary pointer', () =>
     });
 
     expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+  });
+
+  it('keeps a RadarChart tooltip coordinate when only the Tooltip active prop changes', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 600, height: 600 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ active }: { active?: boolean }): React.ReactElement {
+      return (
+        <RadarChart width={600} height={600} data={data}>
+          <PolarAngleAxis dataKey="name" />
+          <PolarRadiusAxis />
+          <Radar dataKey="value" isAnimationActive={false} />
+          <Tooltip active={active} isAnimationActive={false} />
+          <Probe />
+        </RadarChart>
+      );
+    }
+    const { container, rerender } = render(<Chart active />);
+    const tick = selectTooltipAxisTicks(stateOrThrow(readState))?.find(item => item.index === 1);
+    const viewBox = selectPolarViewBox(stateOrThrow(readState));
+    if (tick == null || viewBox == null) {
+      throw new Error('Missing polar tick or viewBox');
+    }
+    const hoverRadius = viewBox.innerRadius + (viewBox.outerRadius - viewBox.innerRadius) * 0.85;
+    const point = polarToCartesian(viewBox.cx, viewBox.cy, hoverRadius, tick.coordinate);
+    const wrapper = container.querySelector('.recharts-wrapper');
+    if (wrapper == null) {
+      throw new Error('Chart did not render');
+    }
+    fireEvent.mouseOver(wrapper, { clientX: point.x, clientY: point.y });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    const before = selectActiveCoordinate(stateOrThrow(readState), 'axis', 'hover', undefined);
+
+    rerender(<Chart active={undefined} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(selectActiveCoordinate(stateOrThrow(readState), 'axis', 'hover', undefined)).toEqual(before);
+  });
+
+  it('keeps a RadialBarChart tooltip coordinate when only the Tooltip active prop changes', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 600, height: 600 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ active }: { active?: boolean }): React.ReactElement {
+      return (
+        <RadialBarChart width={600} height={600} data={data}>
+          <PolarAngleAxis type="number" domain={[0, 360]} />
+          <PolarRadiusAxis dataKey="name" type="category" />
+          <RadialBar dataKey="value" isAnimationActive={false} />
+          <Tooltip active={active} isAnimationActive={false} />
+          <Probe />
+        </RadialBarChart>
+      );
+    }
+    const { container, rerender } = render(<Chart active />);
+    const tick = selectTooltipAxisTicks(stateOrThrow(readState))?.find(item => item.index === 1);
+    const viewBox = selectPolarViewBox(stateOrThrow(readState));
+    if (tick == null || viewBox == null) {
+      throw new Error('Missing polar tick or viewBox');
+    }
+    const point = polarToCartesian(viewBox.cx, viewBox.cy, tick.coordinate, 90);
+    const wrapper = container.querySelector('.recharts-wrapper');
+    if (wrapper == null) {
+      throw new Error('Chart did not render');
+    }
+    fireEvent.mouseOver(wrapper, { clientX: point.x, clientY: point.y });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    const before = selectActiveCoordinate(stateOrThrow(readState), 'axis', 'hover', undefined);
+
+    rerender(<Chart active={undefined} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(selectActiveCoordinate(stateOrThrow(readState), 'axis', 'hover', undefined)).toEqual(before);
+  });
+
+  it('keeps the reanchored coordinate after the pointer leaves a chart with Tooltip active', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 10, height: 10 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ width }: { width: number }): React.ReactElement {
+      return (
+        <LineChart width={width} height={100} data={data} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Tooltip active isAnimationActive={false} />
+          <Line dataKey="value" isAnimationActive={false} />
+          <Probe />
+        </LineChart>
+      );
+    }
+    const { container, rerender } = render(<Chart width={400} />);
+    const wrapper = container.querySelector('.recharts-wrapper');
+    if (wrapper == null) {
+      throw new Error('Chart did not render');
+    }
+    const tick = selectTooltipAxisTicks(stateOrThrow(readState))?.find(item => item.index === 1);
+    if (tick == null) {
+      throw new Error('No tick 1');
+    }
+    fireEvent.mouseOver(wrapper, { clientX: tick.coordinate, clientY: 20 });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    const beforeResize = selectActiveCoordinate(stateOrThrow(readState), 'axis', 'hover', undefined);
+
+    rerender(<Chart width={100} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    const afterResize = selectActiveCoordinate(stateOrThrow(readState), 'axis', 'hover', undefined);
+    expect(afterResize).not.toEqual(beforeResize);
+
+    fireEvent.mouseLeave(wrapper);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    expect(selectActiveCoordinate(stateOrThrow(readState), 'axis', 'hover', undefined)).toEqual(afterResize);
   });
 });
 

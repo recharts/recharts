@@ -64,27 +64,34 @@ function geometryChanged(before: RechartsRootState, after: RechartsRootState): b
 }
 
 function pointerForIndex(
-  state: RechartsRootState,
+  before: RechartsRootState,
+  after: RechartsRootState,
   index: string,
   pointer: RelativePointer,
 ): RelativePointer | undefined {
-  const tick = selectTooltipAxisTicks(state)?.find(entry => String(entry.index) === String(index));
+  const tick = selectTooltipAxisTicks(after)?.find(entry => String(entry.index) === String(index));
   if (tick == null) {
     return undefined;
   }
-  const layout = selectChartLayout(state);
+  const layout = selectChartLayout(after);
   if (layout === 'horizontal') {
     return { relativeX: tick.coordinate, relativeY: pointer.relativeY };
   }
   if (layout === 'vertical') {
     return { relativeX: pointer.relativeX, relativeY: tick.coordinate };
   }
-  const viewBox = selectPolarViewBox(state);
-  if (viewBox == null) {
+  const viewBox = selectPolarViewBox(after);
+  const oldViewBox = selectPolarViewBox(before);
+  if (viewBox == null || oldViewBox == null) {
     return undefined;
   }
-  const radius = layout === 'centric' ? (viewBox.innerRadius + viewBox.outerRadius) / 2 : tick.coordinate;
-  const angle = layout === 'centric' ? tick.coordinate : (viewBox.startAngle + viewBox.endAngle) / 2;
+  const dx = pointer.relativeX - oldViewBox.cx;
+  const dy = pointer.relativeY - oldViewBox.cy;
+  const radius =
+    layout === 'centric'
+      ? Math.min(viewBox.outerRadius, Math.max(viewBox.innerRadius, Math.hypot(dx, dy)))
+      : tick.coordinate;
+  const angle = layout === 'centric' ? tick.coordinate : (Math.atan2(-dy, dx) * 180) / Math.PI;
   const point = polarToCartesian(viewBox.cx, viewBox.cy, radius, angle);
   return { relativeX: point.x, relativeY: point.y };
 }
@@ -94,9 +101,6 @@ function reanchorAxisPointers(
   anchors: Map<'hover' | 'click', string | null | undefined>,
 ): void {
   const before = listenerApi.getOriginalState();
-  if (before.tooltip.axisInteraction.hover.pointer == null && before.tooltip.axisInteraction.click.pointer == null) {
-    return;
-  }
   const after = listenerApi.getState();
   const resolved = selectResolvedAxisInteractionState(before);
   (['hover', 'click'] as const).forEach(trigger => {
@@ -111,11 +115,14 @@ function reanchorAxisPointers(
       return;
     }
     anchors.set(trigger, index);
-    const pointer = pointerForIndex(after, index, oldPointer);
+    const pointer = pointerForIndex(before, after, index, oldPointer);
     if (pointer == null || (pointer.relativeX === oldPointer.relativeX && pointer.relativeY === oldPointer.relativeY)) {
       return;
     }
-    listenerApi.dispatch(setAxisInteractionPointer({ trigger, pointer }));
+    const coordinate = previous.active
+      ? selectActivePropsFromChartPointer(after, pointer)?.activeCoordinate
+      : undefined;
+    listenerApi.dispatch(setAxisInteractionPointer({ trigger, pointer, coordinate }));
   });
 }
 

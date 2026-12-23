@@ -181,20 +181,19 @@ export const selectTooltipDisplayedData: (state: RechartsRootState) => ChartData
   combineDisplayedData,
 );
 
-const selectTooltipStackedItemsWithCategoryAxis: (state: RechartsRootState) => ReadonlyArray<DisplayedStackedItem> =
-  createSelector(
-    [
-      selectAllStackedGraphicalItemsSettings,
-      selectChartLayout,
-      (state: RechartsRootState) => state.cartesianAxis,
-      (state: RechartsRootState) => state.polarAxis,
-    ],
-    (items, layout, cartesianAxis, polarAxis): ReadonlyArray<DisplayedStackedItem> =>
-      items.map(item => ({
-        item,
-        categoryAxis: getCategoryAxisSettings(layout, item, { cartesianAxis, polarAxis }),
-      })),
-  );
+const selectTooltipStackedItemsWithCategoryAxis = createSelector(
+  [
+    selectAllStackedGraphicalItemsSettings,
+    selectChartLayout,
+    (state: RechartsRootState) => state.cartesianAxis,
+    (state: RechartsRootState) => state.polarAxis,
+  ],
+  (items, layout, cartesianAxis, polarAxis): ReadonlyArray<DisplayedStackedItem> =>
+    items.map(item => ({
+      item,
+      categoryAxis: getCategoryAxisSettings(layout, item, { cartesianAxis, polarAxis }),
+    })),
+);
 
 const selectTooltipStackedData: (state: RechartsRootState) => DisplayedStackedData = createSelector(
   [selectTooltipStackedItemsWithCategoryAxis, selectChartDataWithIndexes],
@@ -497,12 +496,7 @@ export const selectTooltipAxisTicks: (state: RechartsRootState) => ReadonlyArray
   combineTicksOfTooltipAxis,
 );
 
-const selectTooltipTicksOfCartesianAxis: (
-  state: RechartsRootState,
-  axisType: 'xAxis' | 'yAxis',
-  axisId: AxisId,
-  isPanorama: boolean,
-) => ReadonlyArray<TickItem> | undefined = createSelector(
+const selectTooltipTicksOfCartesianAxis = createSelector(
   [
     selectChartLayout,
     selectRenderableAxisSettings,
