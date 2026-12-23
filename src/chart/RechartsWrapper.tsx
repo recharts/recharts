@@ -332,9 +332,14 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
       dispatch(blurAction());
     }, [dispatch, pointerFocusOutline]);
 
+    // Capture, because the brush stops the propagation of the keys that move it.
+    const onKeyDownCapture = useCallback(
+      (e: React.KeyboardEvent<HTMLDivElement>) => pointerFocusOutline.update(e.target),
+      [pointerFocusOutline],
+    );
+
     const onKeyDown = useCallback(
       (e: React.KeyboardEvent<HTMLDivElement>) => {
-        pointerFocusOutline.update(e.target);
         // The keyboard accessibility layer moves the tooltip on these keys, so consume their browser
         // default (page scroll on Safari) instead of letting both happen. When the layer is off the
         // middleware ignores the key, so leave the default untouched.
@@ -361,7 +366,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
         }
         dispatch(keyDownAction(e.key));
       },
-      [dispatch, accessibilityLayerIsEnabled, pointerFocusOutline],
+      [dispatch, accessibilityLayerIsEnabled],
     );
 
     const myOnContextMenu = useCallback(
@@ -455,6 +460,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
             onFocus={onFocus}
             onBlur={onBlur}
             onKeyDown={onKeyDown}
+            onKeyDownCapture={onKeyDownCapture}
             onMouseDown={myOnMouseDown}
             onMouseEnter={myOnMouseEnter}
             onMouseLeave={myOnMouseLeave}

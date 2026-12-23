@@ -9,6 +9,24 @@ function isFocusVisible(element: Element): boolean {
   }
 }
 
+/**
+ * Compares the outline with the one that the browser would draw without any styles from the application.
+ */
+function isDefaultOutline(element: SVGElement): boolean {
+  const { style } = element;
+  if (style.outlineStyle || style.outlineWidth || style.outlineColor) {
+    return false;
+  }
+  const { outline, outlineStyle } = getComputedStyle(element);
+  if (outlineStyle !== 'auto') {
+    return false;
+  }
+  style.setProperty('outline', 'revert');
+  const { outline: defaultOutline } = getComputedStyle(element);
+  style.removeProperty('outline');
+  return outline === defaultOutline;
+}
+
 type PointerFocusOutline = {
   /**
    * Call this when an element receives focus, and when it receives a key press while focused.
@@ -38,12 +56,7 @@ export function usePointerFocusOutline(): PointerFocusOutline {
     };
     const update = (focusedElement: EventTarget) => {
       reset();
-      if (
-        focusedElement instanceof SVGElement &&
-        !isFocusVisible(focusedElement) &&
-        // `auto` is the style of the default outline
-        getComputedStyle(focusedElement).outlineStyle === 'auto'
-      ) {
+      if (focusedElement instanceof SVGElement && !isFocusVisible(focusedElement) && isDefaultOutline(focusedElement)) {
         focusedElement.style.setProperty('outline-style', 'none');
         elementWithHiddenOutline.current = focusedElement;
       }

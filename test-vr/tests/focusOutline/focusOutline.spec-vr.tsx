@@ -60,3 +60,27 @@ testWithThemes('clicking a pie slice or a brush handle shows no outline', async 
   await expect(brushHandle).toBeFocused();
   await expect(brushHandle).toHaveCSS('outline-style', 'none');
 });
+
+testWithThemes('pressing an arrow key on a clicked brush handle shows the outline', async ({ mountStory, page }) => {
+  const chart = await mountStory('focusOutline/focusOutline/BarChartWithBrush');
+  const brushHandle = chart.locator('.recharts-brush-traveller').first();
+
+  await brushHandle.click();
+  await expect(brushHandle).toHaveCSS('outline-style', 'none');
+
+  // The brush handle stops the propagation of the arrow keys that move it
+  await page.keyboard.press('ArrowRight');
+  await expect(brushHandle).toBeFocused();
+  await expect(brushHandle).toHaveCSS('outline-style', 'auto');
+});
+
+testWithThemes('clicking a chart keeps an outline that comes from the application', async ({ mountStory, page }) => {
+  const chart = await mountStory('focusOutline/focusOutline/BarChartWithBrush');
+  const surface = chart.locator('svg.recharts-surface');
+  await page.addStyleTag({ content: 'svg:focus { outline: 2px auto red; }' });
+
+  await chart.click({ position: { x: 295, y: 5 } });
+  await expect(surface).toBeFocused();
+  await expect(surface).toHaveCSS('outline-style', 'auto');
+  await expect(surface).toHaveCSS('outline-width', '2px');
+});

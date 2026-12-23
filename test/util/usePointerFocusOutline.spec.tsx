@@ -91,6 +91,18 @@ describe('usePointerFocusOutline', () => {
     expect(surface.style.outlineStyle).toBe('');
   });
 
+  it('should keep an inline outline that comes from the application', () => {
+    mockFocusVisible(() => false);
+    const { surface } = renderChart();
+    surface.style.outlineStyle = 'auto';
+
+    act(() => surface.focus());
+    expect(surface.style.outlineStyle).toBe('auto');
+
+    act(() => surface.blur());
+    expect(surface.style.outlineStyle).toBe('auto');
+  });
+
   it('should keep the outline when the browser does not support :focus-visible', () => {
     mockFocusVisible(() => {
       throw new DOMException('not a valid selector', 'SyntaxError');
