@@ -11,7 +11,13 @@ import {
 } from '../../../src/state/selectors/selectors';
 import { AppDispatch, createRechartsStore, RechartsRootState } from '../../../src/state/store';
 import { RechartsStoreProvider } from '../../../src/state/RechartsStoreProvider';
-import { RelativePointer, Coordinate, PolarCoordinate, TooltipEventType } from '../../../src/util/types';
+import {
+  RelativePointer,
+  Coordinate,
+  PolarCoordinate,
+  TooltipEventType,
+  isPolarCoordinate,
+} from '../../../src/util/types';
 import { useAppDispatch, useAppSelector, useAppStateReader } from '../../../src/state/hooks';
 import {
   addTooltipEntrySettings,
@@ -1359,6 +1365,14 @@ describe('active axis tooltip when ticks move under a stationary pointer', () =>
     return state;
   }
 
+  function polarCoordinateOrThrow(readState: (() => RechartsRootState | undefined) | undefined): PolarCoordinate {
+    const coordinate = selectActiveCoordinate(stateOrThrow(readState), 'axis', 'hover', undefined);
+    if (coordinate == null || !isPolarCoordinate(coordinate)) {
+      throw new Error('Missing polar coordinate');
+    }
+    return coordinate;
+  }
+
   function showTooltipAtPoint(
     container: Element,
     readState: (() => RechartsRootState | undefined) | undefined,
@@ -1869,6 +1883,154 @@ describe('active axis tooltip when ticks move under a stationary pointer', () =>
       vi.runOnlyPendingTimers();
     });
     expect(selectActiveCoordinate(stateOrThrow(readState), 'axis', 'hover', undefined)).toEqual(afterResize);
+  });
+
+  it('keeps a RadarChart tooltip on its data point when the clamped radius lands on the new outerRadius', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 200, height: 200 });
+    const twelve = Array.from({ length: 12 }, (_, index) => ({ name: `n${index}`, value: 10 + index }));
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ outerRadius }: { outerRadius: string }): React.ReactElement {
+      return (
+        <RadarChart
+          width={200}
+          height={200}
+          margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+          data={twelve}
+          outerRadius={outerRadius}
+        >
+          <PolarAngleAxis dataKey="name" />
+          <PolarRadiusAxis />
+          <Radar dataKey="value" isAnimationActive={false} />
+          <Tooltip isAnimationActive={false} />
+          <Probe />
+        </RadarChart>
+      );
+    }
+    const { container, rerender } = render(<Chart outerRadius="80%" />);
+    const tick = selectTooltipAxisTicks(stateOrThrow(readState))?.find(
+      item => Math.abs((((item.coordinate % 360) + 360) % 360) - 30) < 1e-6,
+    );
+    const viewBox = selectPolarViewBox(stateOrThrow(readState));
+    const wrapper = container.querySelector('.recharts-wrapper');
+    if (tick == null || viewBox == null || wrapper == null) {
+      throw new Error('Missing polar tick, viewBox or wrapper');
+    }
+    const point = polarToCartesian(viewBox.cx, viewBox.cy, 60, tick.coordinate);
+    fireEvent.mouseOver(wrapper, { clientX: point.x, clientY: point.y });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe(String(tick.index));
+
+    rerender(<Chart outerRadius="40%" />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe(String(tick.index));
+    expect(polarCoordinateOrThrow(readState).radius).toBeCloseTo(40, 6);
+  });
+
+  it('keeps a RadialBarChart tooltip on its data point when the sector shrinks past the pointer angle', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 200, height: 200 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ endAngle }: { endAngle: number }): React.ReactElement {
+      return (
+        <RadialBarChart
+          width={200}
+          height={200}
+          margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+          data={data}
+          startAngle={0}
+          endAngle={endAngle}
+        >
+          <PolarAngleAxis type="number" domain={[0, 360]} />
+          <PolarRadiusAxis dataKey="name" type="category" />
+          <RadialBar dataKey="value" isAnimationActive={false} />
+          <Tooltip isAnimationActive={false} />
+          <Probe />
+        </RadialBarChart>
+      );
+    }
+    const { container, rerender } = render(<Chart endAngle={360} />);
+    const tick = selectTooltipAxisTicks(stateOrThrow(readState))?.find(item => item.index === 1);
+    const viewBox = selectPolarViewBox(stateOrThrow(readState));
+    const wrapper = container.querySelector('.recharts-wrapper');
+    if (tick == null || viewBox == null || wrapper == null) {
+      throw new Error('Missing polar tick, viewBox or wrapper');
+    }
+    const point = polarToCartesian(viewBox.cx, viewBox.cy, tick.coordinate, 270);
+    fireEvent.mouseOver(wrapper, { clientX: point.x, clientY: point.y });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+
+    rerender(<Chart endAngle={180} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+    const coordinate = polarCoordinateOrThrow(readState);
+    expect(coordinate.angle).toBeCloseTo(180, 6);
+    expect(coordinate.radius).toBeCloseTo(tick.coordinate, 6);
+  });
+
+  it('keeps a RadialBarChart pointer angle that remains inside the changed sector', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 200, height: 200 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ endAngle }: { endAngle: number }): React.ReactElement {
+      return (
+        <RadialBarChart
+          width={200}
+          height={200}
+          margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+          data={data}
+          startAngle={0}
+          endAngle={endAngle}
+        >
+          <PolarAngleAxis type="number" domain={[0, 360]} />
+          <PolarRadiusAxis dataKey="name" type="category" />
+          <RadialBar dataKey="value" isAnimationActive={false} />
+          <Tooltip isAnimationActive={false} />
+          <Probe />
+        </RadialBarChart>
+      );
+    }
+    const { container, rerender } = render(<Chart endAngle={360} />);
+    const tick = selectTooltipAxisTicks(stateOrThrow(readState))?.find(item => item.index === 1);
+    const viewBox = selectPolarViewBox(stateOrThrow(readState));
+    const wrapper = container.querySelector('.recharts-wrapper');
+    if (tick == null || viewBox == null || wrapper == null) {
+      throw new Error('Missing polar tick, viewBox or wrapper');
+    }
+    const point = polarToCartesian(viewBox.cx, viewBox.cy, tick.coordinate, 100);
+    fireEvent.mouseOver(wrapper, { clientX: point.x, clientY: point.y });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+    const before = polarCoordinateOrThrow(readState);
+    expect(before.angle).toBeGreaterThan(90);
+    expect(before.angle).toBeLessThan(110);
+
+    rerender(<Chart endAngle={180} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+    expect(polarCoordinateOrThrow(readState).angle).toBeCloseTo(before.angle, 6);
   });
 });
 

@@ -63,6 +63,15 @@ function geometryChanged(before: RechartsRootState, after: RechartsRootState): b
   return changed || before.tooltip.settings !== after.tooltip.settings;
 }
 
+function clampToSector(angle: number, startAngle: number, endAngle: number): number {
+  const turn = Math.floor(Math.min(startAngle, endAngle) / 360) * 360;
+  const lower = Math.min(startAngle, endAngle) - turn;
+  const upper = Math.max(startAngle, endAngle) - turn;
+  const candidate = angle - Math.floor((angle - lower) / 360) * 360;
+  if (upper - lower >= 360 || candidate <= upper) return angle;
+  return candidate - upper <= lower + 360 - candidate ? upper : lower + 360;
+}
+
 function pointerForIndex(
   before: RechartsRootState,
   after: RechartsRootState,
@@ -91,7 +100,9 @@ function pointerForIndex(
     layout === 'centric'
       ? Math.min(viewBox.outerRadius, Math.max(viewBox.innerRadius, Math.hypot(dx, dy)))
       : tick.coordinate;
-  const angle = layout === 'centric' ? tick.coordinate : (Math.atan2(-dy, dx) * 180) / Math.PI;
+  const pointerAngle = (Math.atan2(-dy, dx) * 180) / Math.PI;
+  const angle =
+    layout === 'centric' ? tick.coordinate : clampToSector(pointerAngle, viewBox.startAngle, viewBox.endAngle);
   const point = polarToCartesian(viewBox.cx, viewBox.cy, radius, angle);
   return { relativeX: point.x, relativeY: point.y };
 }

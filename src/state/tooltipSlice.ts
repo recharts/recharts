@@ -196,11 +196,7 @@ export type AxisInteractionState = {
   coordinate: Coordinate | PolarCoordinate | undefined;
 };
 
-export const noAxisInteraction: AxisInteractionState = {
-  active: false,
-  pointer: undefined,
-  coordinate: undefined,
-};
+export const noAxisInteraction: AxisInteractionState = { active: false, pointer: undefined, coordinate: undefined };
 
 export type TooltipSyncState = TooltipInteractionState & {
   /**

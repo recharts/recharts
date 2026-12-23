@@ -612,7 +612,7 @@ function combinePointerResolution(
   };
 }
 
-function createPointerResolutionSelector(
+function createResolutionSelector(
   pickPointer: (state: RechartsRootState) => RelativePointer | undefined,
 ): (state: RechartsRootState, axisType?: RenderableAxisType, axisId?: AxisId) => AxisPointerResolution {
   return createSelector(
@@ -630,12 +630,8 @@ function createPointerResolutionSelector(
   );
 }
 
-const selectHoverPointerResolution = createPointerResolutionSelector(
-  state => state.tooltip.axisInteraction.hover.pointer,
-);
-const selectClickPointerResolution = createPointerResolutionSelector(
-  state => state.tooltip.axisInteraction.click.pointer,
-);
+const selectHoverPointerResolution = createResolutionSelector(state => state.tooltip.axisInteraction.hover.pointer);
+const selectClickPointerResolution = createResolutionSelector(state => state.tooltip.axisInteraction.click.pointer);
 
 function resolveAxisInteraction(
   axisInteraction: AxisInteractionState,

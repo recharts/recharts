@@ -1,6 +1,5 @@
 import { RechartsRootState } from '../store';
 import { selectChartLayout } from '../../context/chartLayoutContext';
-import { LayoutType } from '../../util/types';
 
 /**
  * angle, radius, X, Y, and Z axes all have domain and range and scale and associated settings
@@ -12,7 +11,9 @@ export type AllAxisTypes = 'xAxis' | 'yAxis' | 'zAxis' | 'radiusAxis' | 'angleAx
  */
 export type RenderableAxisType = 'xAxis' | 'yAxis' | 'angleAxis' | 'radiusAxis';
 
-export function getCategoryAxisType(layout: LayoutType): RenderableAxisType {
+export const selectTooltipAxisType = (state: RechartsRootState): RenderableAxisType => {
+  const layout = selectChartLayout(state);
+
   if (layout === 'horizontal') {
     return 'xAxis';
   }
@@ -26,7 +27,4 @@ export function getCategoryAxisType(layout: LayoutType): RenderableAxisType {
   }
 
   return 'radiusAxis';
-}
-
-export const selectTooltipAxisType = (state: RechartsRootState): RenderableAxisType =>
-  getCategoryAxisType(selectChartLayout(state));
+};
