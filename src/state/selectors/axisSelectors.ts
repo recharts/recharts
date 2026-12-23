@@ -1504,7 +1504,9 @@ export const selectSmallestDistanceBetweenValues: (
         continue;
       }
       const distance = next - curr;
-      smallestDistanceBetweenValues = Math.min(smallestDistanceBetweenValues, distance);
+      if (distance > 0) {
+        smallestDistanceBetweenValues = Math.min(smallestDistanceBetweenValues, distance);
+      }
     }
     return smallestDistanceBetweenValues / diff;
   },
