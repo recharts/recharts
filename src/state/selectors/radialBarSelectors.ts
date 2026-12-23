@@ -290,7 +290,7 @@ export const selectPolarBarPosition: (
   radialBarSettings: RadialBarSettings,
   cells: ReadonlyArray<ReactElement> | undefined,
 ) => BarPositionPosition | undefined = createSelector(
-  [selectAllPolarBarPositions, selectSynchronisedRadialBarSettings],
+  [selectAllPolarBarPositions, selectSynchronisedRadialBarSettings, selectAllVisibleRadialBars],
   combineBarPosition,
 );
 

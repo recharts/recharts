@@ -28,7 +28,7 @@ import {
   useViewBox,
 } from '../../src/context/chartLayoutContext';
 import { useAppSelector } from '../../src/state/hooks';
-import { expectBars } from '../helper/expectBars';
+import { expectBars, getAllBarPaths } from '../helper/expectBars';
 import {
   selectAllBarPositions,
   selectAllVisibleBars,
@@ -3004,6 +3004,82 @@ describe('<BarChart />', () => {
   });
 
   describe('bar categories', () => {
+    describe('bars that share a dataKey', () => {
+      function getBarXPositions(container: Element): ReadonlyArray<string | null> {
+        return Array.from(getAllBarPaths(container)).map(bar => bar.getAttribute('x'));
+      }
+
+      it('should give each Bar with its own data array its own slot, even when the dataKey is the same', () => {
+        const series1 = [
+          { name: 'a', value: 5 },
+          { name: 'b', value: 7 },
+        ];
+        const series2 = [
+          { name: 'a', value: 2 },
+          { name: 'b', value: 9 },
+        ];
+        const { container } = render(
+          <BarChart width={400} height={300}>
+            <XAxis dataKey="name" allowDuplicatedCategory={false} />
+            <Bar data={series1} dataKey="value" isAnimationActive={false} />
+            <Bar data={series2} dataKey="value" isAnimationActive={false} />
+          </BarChart>,
+        );
+
+        // the same positions as two Bars with different dataKeys: first series left, second series right
+        expect(getBarXPositions(container)).toEqual(['24.5', '219.5', '104.5', '299.5']);
+      });
+
+      it('should place two Bars with the same dataKey on different YAxes side by side', () => {
+        const { container } = render(
+          <BarChart width={400} height={300} data={data}>
+            <XAxis dataKey="name" />
+            <YAxis yAxisId="left" />
+            <YAxis yAxisId="right" orientation="right" />
+            <Bar yAxisId="left" dataKey="uv" isAnimationActive={false} />
+            <Bar yAxisId="right" dataKey="uv" isAnimationActive={false} />
+          </BarChart>,
+        );
+
+        expect(getBarXPositions(container)).toEqual([
+          // left axis
+          '71.75',
+          '139.25',
+          '206.75',
+          '274.25',
+          // right axis
+          '100.75',
+          '168.25',
+          '235.75',
+          '303.25',
+        ]);
+      });
+
+      it('should skip a hidden Bar when placing Bars with the same dataKey', () => {
+        const { container } = render(
+          <BarChart width={400} height={300} data={data}>
+            <XAxis dataKey="name" />
+            <Bar dataKey="uv" hide isAnimationActive={false} />
+            <Bar dataKey="uv" isAnimationActive={false} />
+            <Bar dataKey="uv" isAnimationActive={false} />
+          </BarChart>,
+        );
+
+        expect(getBarXPositions(container)).toEqual([
+          // second Bar
+          '14.75',
+          '112.25',
+          '209.75',
+          '307.25',
+          // third Bar
+          '55.75',
+          '153.25',
+          '250.75',
+          '348.25',
+        ]);
+      });
+    });
+
     it('should render bars grouped in a category if they share the same xAxis tick', () => {
       const { container } = render(
         <BarChart width={500} height={300} data={data}>

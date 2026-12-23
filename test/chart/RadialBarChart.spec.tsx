@@ -2,7 +2,7 @@ import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { describe, test, it, expect, vi, beforeEach } from 'vitest';
 import { Cell, Customized, Legend, RadialBar, RadialBarChart, Sector, SectorProps, Tooltip } from '../../src';
-import { expectRadialBarLabels, expectRadialBars } from '../helper/expectRadialBars';
+import { expectRadialBarLabels, expectRadialBars, getRadialBarPaths } from '../helper/expectRadialBars';
 import { selectRootBarSize } from '../../src/state/selectors/rootPropsSelectors';
 import { useAppSelector } from '../../src/state/hooks';
 import { mockGetBoundingClientRect } from '../helper/mockGetBoundingClientRect';
@@ -47,6 +47,31 @@ describe('<RadialBarChart />', () => {
     { name: '50+', uv: 2.63, pv: 4800, fill: '#d0ed57' },
     { name: 'unknown', uv: 6.67, pv: 4800, fill: '#ffc658' },
   ];
+
+  test('gives two RadialBars with the same dataKey their own rings', () => {
+    const smallData = [
+      { name: 'a', uv: 4, uvCopy: 4 },
+      { name: 'b', uv: 7, uvCopy: 7 },
+    ];
+    const sameDataKey = render(
+      <RadialBarChart width={400} height={300} data={smallData}>
+        <RadialBar dataKey="uv" isAnimationActive={false} />
+        <RadialBar dataKey="uv" isAnimationActive={false} />
+      </RadialBarChart>,
+    );
+    const differentDataKeys = render(
+      <RadialBarChart width={400} height={300} data={smallData}>
+        <RadialBar dataKey="uv" isAnimationActive={false} />
+        <RadialBar dataKey="uvCopy" isAnimationActive={false} />
+      </RadialBarChart>,
+    );
+
+    const expected = getRadialBarPaths(differentDataKeys.container);
+    expect(expected).toHaveLength(4);
+    // the second RadialBar must not be drawn on top of the first one
+    expect(new Set(expected.map(bar => bar.d)).size).toBe(4);
+    expect(getRadialBarPaths(sameDataKey.container)).toEqual(expected);
+  });
 
   test('Renders sectors in simple RadialBarChart', () => {
     const { container } = render(

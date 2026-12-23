@@ -232,7 +232,7 @@ export const selectBarPosition: (
   id: GraphicalItemId,
   isPanorama: boolean,
 ) => BarPositionPosition | undefined = createSelector(
-  [selectAllBarPositions, selectSynchronisedBarSettings],
+  [selectAllBarPositions, selectSynchronisedBarSettings, selectAllVisibleBars],
   combineBarPosition,
 );
 
