@@ -102,7 +102,6 @@ function reanchorAxisPointers(
 ): void {
   const before = listenerApi.getOriginalState();
   const after = listenerApi.getState();
-  const resolved = selectResolvedAxisInteractionState(before);
   (['hover', 'click'] as const).forEach(trigger => {
     const previous = before.tooltip.axisInteraction[trigger];
     const oldPointer = previous.pointer;
@@ -110,7 +109,8 @@ function reanchorAxisPointers(
       return;
     }
     const index =
-      resolved[trigger].index ?? (selectTooltipAxisTicks(before) == null ? anchors.get(trigger) : undefined);
+      selectResolvedAxisInteractionState(before)[trigger].index ??
+      (selectTooltipAxisTicks(before) == null ? anchors.get(trigger) : undefined);
     if (index == null) {
       return;
     }
