@@ -632,11 +632,6 @@
       "count": 1
     }
   },
-  "src/util/BarUtils.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/util/ChartUtils.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 6
