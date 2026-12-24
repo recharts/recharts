@@ -37,7 +37,6 @@ import {
   TrapezoidViewBox,
 } from '../util/types';
 import { clsx } from '../util/clsx';
-import { isClipDot } from '../util/ReactUtils';
 import type { LegendPayload } from '../component/DefaultLegendContent';
 import { Formatter } from '../component/DefaultTooltipContent';
 import { ActivePoints } from '../component/ActivePoints';
@@ -49,7 +48,6 @@ import { ChartData } from '../state/chartDataSlice';
 import { AreaPointItem, ComputedArea, selectArea } from '../state/selectors/areaSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
 import { useCartesianChartLayout, useChartLayout } from '../context/chartLayoutContext';
-import { useChartName } from '../state/selectors/selectors';
 import { SetLegendPayload } from '../state/SetLegendPayload';
 import { useAppSelector } from '../state/hooks';
 import { AnimatedItems, AnimationInterpolateFn, useAnimationCallbacks } from '../animation/AnimatedItems';
@@ -62,7 +60,8 @@ import { RegisterGraphicalItemId } from '../context/RegisterGraphicalItemId';
 import { AreaSettings } from '../state/types/AreaSettings';
 import { SetCartesianGraphicalItem } from '../state/SetGraphicalItem';
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
-import { getRadiusAndStrokeWidthFromDot } from '../util/getRadiusAndStrokeWidthFromDot';
+import { getMaxDotSize } from '../util/getMaxDotSize';
+import { useIsDotOffScreen } from './useIsDotOffScreen';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
 import { Shape } from '../util/ActiveShapeUtils';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
@@ -78,7 +77,7 @@ import {
   useZoomAwareAnimation,
   useZoomAwareInterpolator,
   useZoomProjection,
-} from '../animation/useZoomAwareAnimation';
+} from '../animation/zoomAnimationRegistry';
 import { projectNullablePosition, projectPosition, ZoomProjection } from '../util/zoom/projection';
 import { ZoomDimension } from '../state/zoomSlice';
 import { FillObjectDefinition, getFillUrl, getSeriesFillId, splitFill } from '../fill/fillDefinitions';
@@ -244,7 +243,7 @@ export interface AreaProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<AreaPointItem, CartesianLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<AreaPointItem<DataPointType>, CartesianLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -263,7 +262,7 @@ export interface AreaProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationMatchBy?: AnimationMatchByProp<AreaPointItem>;
+  animationMatchBy?: AnimationMatchByProp<AreaPointItem<DataPointType>>;
   /**
    * Configures the starting value used to build the internal baseline for non-ranged, non-stacked areas.
    *
@@ -498,7 +497,7 @@ export const defaultAreaProps = {
   xAxisId: 0,
   yAxisId: 0,
   zIndex: DefaultZIndexes.area,
-} as const satisfies Partial<Props<never, never>>;
+} as const satisfies Partial<Props<unknown, never>>;
 
 /**
  * Because of naming conflict, we are forced to ignore certain (valid) SVG attributes.
@@ -627,6 +626,7 @@ function AreaDotsWrapper({
 }) {
   const { needClip, dot, dataKey, dotFill, unthemedColors, ...propsWithoutDotFill } = props;
   const areaProps: DotsDotProps = svgPropertiesNoEvents(propsWithoutDotFill);
+  const isOffScreen = useIsDotOffScreen(points, props);
 
   return (
     <Dots
@@ -639,6 +639,7 @@ function AreaDotsWrapper({
       unthemedColors={unthemedColors}
       needClip={needClip}
       clipPathId={clipPathId}
+      isOffScreen={isOffScreen}
     />
   );
 }
@@ -941,8 +942,7 @@ function RenderArea({ needClip, clipPathId, props }: { needClip: boolean; clipPa
 
 class AreaWithState extends PureComponent<InternalProps> {
   render() {
-    const { hide, dot, points, className, top, left, needClip, xAxisId, yAxisId, width, height, id, baseLine, zIndex } =
-      this.props;
+    const { hide, dot, points, className, needClip, xAxisId, yAxisId, id, baseLine, zIndex } = this.props;
 
     if (hide) {
       return null;
@@ -950,10 +950,15 @@ class AreaWithState extends PureComponent<InternalProps> {
 
     const layerClass = clsx('recharts-area', className);
     const clipPathId = id;
-    const { r, strokeWidth } = getRadiusAndStrokeWidthFromDot(dot);
-    const clipDot = isClipDot(dot);
-    const dotSize = r * 2 + strokeWidth;
-    const activePointsClipPath = needClip ? `url(#clipPath-${clipDot ? '' : 'dots-'}${clipPathId})` : undefined;
+    const dotSize = needClip
+      ? getMaxDotSize({
+          dot,
+          activeDot: this.props.activeDot,
+          seriesR: this.props.r,
+          seriesStrokeWidth: this.props.strokeWidth,
+          points,
+        })
+      : undefined;
     const { fillObject, fill } = this.props;
 
     return (
@@ -966,17 +971,7 @@ class AreaWithState extends PureComponent<InternalProps> {
           )}
           {needClip && (
             <defs>
-              <GraphicalItemClipPath clipPathId={clipPathId} xAxisId={xAxisId} yAxisId={yAxisId} />
-              {!clipDot && (
-                <clipPath id={`clipPath-dots-${clipPathId}`}>
-                  <rect
-                    x={left - dotSize / 2}
-                    y={top - dotSize / 2}
-                    width={width + dotSize}
-                    height={height + dotSize}
-                  />
-                </clipPath>
-              )}
+              <GraphicalItemClipPath clipPathId={clipPathId} xAxisId={xAxisId} yAxisId={yAxisId} dotSize={dotSize} />
             </defs>
           )}
           <SetLabelListClipArea xAxisId={xAxisId} yAxisId={yAxisId}>
@@ -988,7 +983,8 @@ class AreaWithState extends PureComponent<InternalProps> {
           mainColor={getLegendItemColor(this.props.stroke, this.props.fill)}
           itemDataKey={this.props.dataKey}
           activeDot={this.props.activeDot}
-          clipPath={activePointsClipPath}
+          needClip={needClip}
+          clipPathId={clipPathId}
           themedActiveStyles={this.props.themedActiveStyles}
         />
         {this.props.isRange && Array.isArray(baseLine) && (
@@ -997,7 +993,8 @@ class AreaWithState extends PureComponent<InternalProps> {
             mainColor={getLegendItemColor(this.props.stroke, this.props.fill)}
             itemDataKey={this.props.dataKey}
             activeDot={this.props.activeDot}
-            clipPath={activePointsClipPath}
+            needClip={needClip}
+            clipPathId={clipPathId}
             themedActiveStyles={this.props.themedActiveStyles}
           />
         )}
@@ -1028,7 +1025,6 @@ function AreaImpl<DataPointType, ValueAxisType>(
     ...everythingElse
   } = props;
   const layout = useChartLayout();
-  const chartName = useChartName();
   const { needClip } = useNeedsClip(xAxisId, yAxisId);
   const isPanorama = useIsPanorama();
 
@@ -1037,11 +1033,6 @@ function AreaImpl<DataPointType, ValueAxisType>(
 
   if ((layout !== 'horizontal' && layout !== 'vertical') || plotArea == null) {
     // Can't render Area in an unsupported layout
-    return null;
-  }
-
-  if (chartName !== 'AreaChart' && chartName !== 'ComposedChart') {
-    // There is nothing stopping us from rendering Area in other charts, except for historical reasons. Do we want to allow that?
     return null;
   }
 

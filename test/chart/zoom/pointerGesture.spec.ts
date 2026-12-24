@@ -1,9 +1,32 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installPointerGesture, PointerGestureConfig } from '../../../src/chart/zoom/pointerGesture';
-import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi, pointerEvent } from './zoomGestureTestHelpers';
+import {
+  cleanupMockZoomApi,
+  createMockZoomApi,
+  MockZoomApi,
+  pointerEvent,
+  pointerBindings,
+} from './zoomGestureTestHelpers';
 
-const pan: PointerGestureConfig = { axis: 'xy', regions: ['plot'], action: 'pan', modifier: 'none' };
-const shiftSelect: PointerGestureConfig = { axis: 'xy', regions: ['plot'], action: 'select', modifier: 'shift' };
+const pan: PointerGestureConfig = {
+  maxZoom: 25,
+  regions: ['plot'],
+  bindings: pointerBindings({ select: [], reset: [] }),
+};
+const shiftSelect: PointerGestureConfig = {
+  maxZoom: 25,
+  regions: ['plot'],
+  bindings: pointerBindings({ pan: [], reset: [] }),
+};
+/** Pans only x. */
+const xPan: PointerGestureConfig = {
+  ...pan,
+  bindings: pointerBindings({ pan: [{ kind: 'drag', axis: 'x' }], select: [], reset: [] }),
+};
+const plainSelect: PointerGestureConfig = {
+  ...shiftSelect,
+  bindings: pointerBindings({ pan: [], select: [{ kind: 'drag' }], reset: [] }),
+};
 
 describe('installPointerGesture', () => {
   let api: MockZoomApi, cleanups: Array<() => void>;
@@ -39,6 +62,57 @@ describe('installPointerGesture', () => {
   afterEach(() => {
     cleanups.forEach(cleanup => cleanup());
     cleanupMockZoomApi(api);
+  });
+
+  describe('custom bindings', () => {
+    it('matches a pen drag and its modifiers exactly', () => {
+      const bindings = pointerBindings({ pan: [{ kind: 'drag', pointerType: 'pen', modifiers: ['Alt'] }] });
+      install({ maxZoom: 25, regions: ['plot'], bindings });
+
+      down({ pointerType: 'mouse', altKey: true, clientX: 50, clientY: 50 });
+      move({ clientX: 60, clientY: 50 });
+      down({ pointerType: 'pen', altKey: true, shiftKey: true, clientX: 50, clientY: 50 });
+      move({ clientX: 60, clientY: 50 });
+      expect(api.panBy).not.toHaveBeenCalled();
+
+      down({ pointerType: 'pen', altKey: true, clientX: 50, clientY: 50 });
+      move({ pointerType: 'pen', clientX: 60, clientY: 50 });
+      expect(api.panBy).toHaveBeenCalledWith('x', -0.1);
+    });
+
+    it('pans with Shift + drag once the select bindings no longer use it', () => {
+      const bindings = pointerBindings({ pan: [{ kind: 'drag', modifiers: ['Shift'] }], select: [] });
+      install({ maxZoom: 25, regions: ['plot'], bindings });
+      down({ shiftKey: true, clientX: 50, clientY: 50 });
+      move({ shiftKey: true, clientX: 60, clientY: 50 });
+
+      expect(api.panBy).toHaveBeenCalledWith('x', -0.1);
+      expect(api.setSelection).not.toHaveBeenCalled();
+    });
+
+    it('uses the pan binding on an axis when selection is limited to the plot', () => {
+      const bindings = pointerBindings({ select: [{ kind: 'drag' }], reset: [] });
+      install({ maxZoom: 25, regions: ['plot', 'xAxis'], selectRegions: ['plot'], bindings });
+      api.pointerRegion.mockReturnValue('xAxis');
+      down({ clientX: 20, clientY: 110 });
+      move({ clientX: 60, clientY: 110 });
+
+      expect(api.panBy).toHaveBeenCalledWith('x', -0.4);
+      expect(api.setSelection).not.toHaveBeenCalled();
+    });
+
+    it('does not perform conflicting explicit drag actions', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const bindings = pointerBindings({ pan: [{ kind: 'drag' }], select: [{ kind: 'drag' }] });
+      install({ maxZoom: 25, regions: ['plot'], bindings });
+      down({ clientX: 50, clientY: 50 });
+      move({ clientX: 60, clientY: 50 });
+
+      expect(api.panBy).not.toHaveBeenCalled();
+      expect(api.setSelection).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledTimes(1);
+      warn.mockRestore();
+    });
   });
 
   describe('pan', () => {
@@ -82,8 +156,8 @@ describe('installPointerGesture', () => {
       expect(api.panBy).toHaveBeenCalledWith('x', -0.05);
     });
 
-    it('only pans the configured dimension', () => {
-      install({ ...pan, axis: 'x' });
+    it('only pans the dimension of the binding', () => {
+      install(xPan);
       down({ clientX: 50, clientY: 50 });
       move({ clientX: 60, clientY: 40 });
 
@@ -150,7 +224,7 @@ describe('installPointerGesture', () => {
     });
 
     it('ignores pointercancel from a foreign pointer', () => {
-      install({ ...shiftSelect, modifier: 'none' });
+      install(plainSelect);
       down({ pointerId: 1, clientX: 20, clientY: 20 });
       api.setSelection.mockClear();
       cancel({ pointerId: 2 });
@@ -200,6 +274,50 @@ describe('installPointerGesture', () => {
 
       expect(api.panBy).toHaveBeenCalledWith('x', -0.1);
     });
+
+    it.each([
+      ['pan', false],
+      ['select', true],
+    ] as const)('starts mouse %s after an unbound pen press loses its release', (_action, shiftKey) => {
+      const bindings = pointerBindings({
+        pan: [{ kind: 'drag', pointerType: 'mouse' }],
+        select: [{ kind: 'drag', pointerType: 'mouse', modifiers: ['Shift'] }],
+      });
+      install({
+        maxZoom: 25,
+        regions: ['plot'],
+        bindings,
+        pointerState: { lastPointer: null, dragged: false },
+      });
+
+      down({ pointerId: 2, pointerType: 'pen', clientX: 20, clientY: 20 });
+      down({ pointerId: 1, pointerType: 'mouse', clientX: 20, clientY: 20, shiftKey });
+      move({ pointerId: 1, pointerType: 'mouse', clientX: 60, clientY: 60, shiftKey });
+      up({ pointerId: 1, pointerType: 'mouse', clientX: 60, clientY: 60, shiftKey });
+
+      if (shiftKey) {
+        expect(api.setAxisViewport).toHaveBeenCalledWith('x', { start: 0.25, end: 0.75 });
+        expect(api.panBy).not.toHaveBeenCalled();
+      } else {
+        expect(api.panBy).toHaveBeenCalledWith('x', -0.4);
+        expect(api.setAxisViewport).not.toHaveBeenCalled();
+      }
+    });
+  });
+
+  it('times the last pointer from its release, so a click after a long press still knows its pointer type', () => {
+    const pointerState = { lastPointer: null, dragged: false };
+    install({ ...pan, pointerState });
+    const at = (event: PointerEvent, timeStamp: number): PointerEvent => {
+      Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+      return event;
+    };
+
+    api.element.dispatchEvent(at(pointerEvent('pointerdown', { clientX: 50, clientY: 50 }), 100));
+    expect(pointerState.lastPointer).toMatchObject({ pointerType: 'mouse', clientX: 50, timeStamp: 100 });
+    window.dispatchEvent(at(pointerEvent('pointerup', { clientX: 51, clientY: 50, buttons: 0 }), 1500));
+
+    expect(pointerState.lastPointer).toMatchObject({ pointerType: 'mouse', clientX: 50, timeStamp: 1500 });
   });
 
   describe('pointerdown opt-outs', () => {
@@ -238,8 +356,8 @@ describe('installPointerGesture', () => {
       expect(api.panBy).not.toHaveBeenCalled();
     });
 
-    it.each(['xScrollbar', 'yScrollbar', 'outside'] as const)('never starts a drag over %s', region => {
-      api.pointerRegion.mockReturnValue(region);
+    it('never starts a drag outside the chart', () => {
+      api.pointerRegion.mockReturnValue('outside');
       install({ ...pan, regions: ['plot', 'xAxis', 'yAxis'] });
       down({ clientX: 50, clientY: 50 });
       move({ clientX: 60, clientY: 60 });
@@ -289,9 +407,9 @@ describe('installPointerGesture', () => {
       expect(api.refreshPointer).toHaveBeenCalledWith();
     });
 
-    it('does nothing on a band whose axis is not configured', () => {
+    it('does nothing on a band whose axis the binding leaves out', () => {
       api.pointerRegion.mockReturnValue('yAxis');
-      install({ ...axisPan, axis: 'x' });
+      install({ ...xPan, regions: axisPan.regions });
       down({ clientX: -10, clientY: 50 });
       move({ clientX: 10, clientY: 40 });
 
@@ -329,7 +447,7 @@ describe('installPointerGesture', () => {
     });
 
     it('selects on a plain drag without a modifier', () => {
-      install({ ...shiftSelect, modifier: 'none' });
+      install(plainSelect);
       down({ clientX: 20, clientY: 20 });
 
       expect(api.setSelection).toHaveBeenCalledWith({ x: 20, y: 20, width: 0, height: 0 });
@@ -387,7 +505,10 @@ describe('installPointerGesture', () => {
     });
 
     it('constrains the rectangle to the full height when only x zooms', () => {
-      install({ ...shiftSelect, axis: 'x' });
+      install({
+        ...shiftSelect,
+        bindings: pointerBindings({ pan: [], select: [{ kind: 'drag', modifiers: ['Shift'], axis: 'x' }], reset: [] }),
+      });
       down({ clientX: 20, clientY: 30, shiftKey: true });
       move({ clientX: 60, clientY: 70, shiftKey: true });
 
@@ -475,7 +596,7 @@ describe('installPointerGesture', () => {
     });
 
     it('leaves text selection alone for a press the gesture does not take', () => {
-      install(shiftSelect);
+      install({ ...shiftSelect, pointerState: { lastPointer: null, dragged: false } });
       down({ clientX: 50, clientY: 50 });
 
       expect(selectStart().defaultPrevented).toBe(false);

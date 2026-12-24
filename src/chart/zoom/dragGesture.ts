@@ -23,37 +23,58 @@ export function regionDimensions(region: DragRegion, axis: ZoomAxis): ReadonlyAr
   return candidates.filter(dimension => axisIncludes(axis, dimension));
 }
 
-/** Pans so the content follows a finger or mouse that moved from `from` to `to`, in client coordinates. */
+/** The axis covering `dimensions`, or `null` when none are selected. */
+export function dimensionsToAxis(dimensions: ReadonlyArray<ZoomDimension>): ZoomAxis | null {
+  const hasX = dimensions.includes('x');
+  const hasY = dimensions.includes('y');
+  if (hasX && hasY) {
+    return 'xy';
+  }
+  if (hasX) {
+    return 'x';
+  }
+  if (hasY) {
+    return 'y';
+  }
+  return null;
+}
+
+/**
+ * The pans that make the content follow a finger or mouse that moved from `from` to `to`, in client
+ * coordinates.
+ */
 export function panWithDrag(
-  api: ZoomGestureApi,
+  geometry: Pick<ZoomGestureApi, 'getOffset' | 'chartPixels'>,
   dimensions: ReadonlyArray<ZoomDimension>,
   from: { clientX: number; clientY: number },
   to: { clientX: number; clientY: number },
-): void {
-  const offset = api.getOffset();
+): Array<{ type: 'pan'; dimension: ZoomDimension; delta: number }> {
+  const offset = geometry.getOffset();
   if (offset == null || offset.width <= 0 || offset.height <= 0) {
-    return;
+    return [];
   }
   // In chart pixels, like the plot size, so the content keeps up with the pointer on a scaled chart.
-  const a = api.chartPixels(from.clientX, from.clientY);
-  const b = api.chartPixels(to.clientX, to.clientY);
+  const a = geometry.chartPixels(from.clientX, from.clientY);
+  const b = geometry.chartPixels(to.clientX, to.clientY);
   // The content follows the drag, so the view moves the opposite way.
+  const pans: Array<{ type: 'pan'; dimension: ZoomDimension; delta: number }> = [];
   if (dimensions.includes('x')) {
-    api.panBy('x', -(b.x - a.x) / offset.width);
+    pans.push({ type: 'pan', dimension: 'x', delta: -(b.x - a.x) / offset.width });
   }
   if (dimensions.includes('y')) {
-    api.panBy('y', -(b.y - a.y) / offset.height);
+    pans.push({ type: 'pan', dimension: 'y', delta: -(b.y - a.y) / offset.height });
   }
+  return pans;
 }
 
 /** The rectangle to draw for a selection of `dimensions` between two {@link ZoomGestureApi.plotPixels} points. */
 export function getSelectionRect(
-  api: ZoomGestureApi,
+  geometry: Pick<ZoomGestureApi, 'getOffset'>,
   dimensions: ReadonlyArray<ZoomDimension>,
   start: { x: number; y: number },
   current: { x: number; y: number },
 ): SelectionRect {
-  const offset = api.getOffset();
+  const offset = geometry.getOffset();
   const rect: SelectionRect = {
     x: Math.min(start.x, current.x),
     y: Math.min(start.y, current.y),

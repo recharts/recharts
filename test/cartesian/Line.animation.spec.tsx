@@ -1,6 +1,6 @@
 import React, { ReactNode, useState } from 'react';
 import { afterAll, describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
-import { act } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
 import {
   ComposedChart,
@@ -9,10 +9,12 @@ import {
   LineChart,
   LineDrawShape,
   LineDrawShapeProps,
+  LineProps,
   Scatter,
   XAxis,
   YAxis,
 } from '../../src';
+import * as matchBy from '../../src/animation/matchBy';
 import { PageData } from '../_data';
 import { mockGetTotalLength, restoreMockGetTotalLength } from '../helper/mockGetTotalLength';
 import { ExpectedLabel, expectLabels } from '../helper/expectLabel';
@@ -2041,6 +2043,205 @@ describe('Line animation', () => {
         {children}
       </LineChart>
     ));
+
+    function lineChart(data: typeof PageData, props: Partial<LineProps> = {}) {
+      return (
+        <LineChart width={400} height={200} data={data}>
+          <Line dataKey="uv" isAnimationActive={false} {...props} />
+        </LineChart>
+      );
+    }
+
+    it('keeps the disabled shape mounted and bypasses point matching across data updates', () => {
+      const match = vi.spyOn(matchBy, 'matchAnimationItems');
+      const shapeProps = { shape: <CustomLineShape /> };
+      const { container, rerender } = render(lineChart(PageData, shapeProps));
+      const shape = container.querySelector('.custom-line-shape');
+      expect(shape).toHaveAttribute('data-t', '1');
+      expect(shape).toHaveAttribute('data-is-animating', 'false');
+      rerender(lineChart(PageData.slice(1), shapeProps));
+      expect(container.querySelector('.custom-line-shape')).toBe(shape);
+      expect(match).not.toHaveBeenCalled();
+
+      const interpolate = vi.fn<NonNullable<LineProps['animationInterpolateFn']>>(() => []);
+      rerender(lineChart(PageData, { ...shapeProps, animationInterpolateFn: interpolate }));
+      expect(interpolate).toHaveBeenLastCalledWith(expect.any(Array), 1, 'horizontal');
+      expect(container.querySelector('.custom-line-shape')).toBeNull();
+      rerender(lineChart(PageData, { ...shapeProps, isAnimationActive: true }));
+      expect(container.querySelector('.custom-line-shape')).toHaveAttribute('data-t', '0');
+      rerender(lineChart(PageData, shapeProps));
+      expect(container.querySelector('.custom-line-shape')).toHaveAttribute('data-t', '1');
+    });
+
+    it('preserves custom shape and dot state across animation toggles', () => {
+      function Counter({ testId }: { testId: string }) {
+        const [count, setCount] = useState(0);
+        return <g data-testid={testId} data-count={count} onClick={() => setCount(count + 1)} />;
+      }
+      const chart = (isAnimationActive: LineProps['isAnimationActive']) =>
+        lineChart(PageData, { isAnimationActive, shape: <Counter testId="shape" />, dot: <Counter testId="dot" /> });
+      vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+      const { getByTestId, getAllByTestId, rerender } = render(chart(false));
+      fireEvent.click(getByTestId('shape'));
+      fireEvent.click(getAllByTestId('dot')[0]);
+
+      for (const mode of [true, false, 'auto', false] as const) {
+        rerender(chart(mode));
+        expect(getByTestId('shape')).toHaveAttribute('data-count', '1');
+        expect(getAllByTestId('dot')[0]).toHaveAttribute('data-count', '1');
+      }
+    });
+
+    function SelectableDot({ payload }: { payload?: { name: string; progress?: number } }) {
+      const [selected, setSelected] = useState(false);
+      return (
+        <circle
+          data-testid={payload?.name}
+          data-progress={payload?.progress}
+          data-selected={selected}
+          onClick={() => setSelected(true)}
+        />
+      );
+    }
+
+    it('preserves custom dot state when interpolation copies its payload on every frame', async () => {
+      const interpolate: NonNullable<LineProps['animationInterpolateFn']> = (items, progress) =>
+        (items ?? []).flatMap(item =>
+          item.status === 'removed' ? [] : [{ ...item.next, payload: { ...item.next.payload, progress } }],
+        );
+      const renderChart = createSelectorTestCase(() =>
+        lineChart(PageData, {
+          isAnimationActive: true,
+          animationEasing: 'linear',
+          animationInterpolateFn: interpolate,
+          dot: <SelectableDot />,
+        }),
+      );
+      const { container, animationManager } = renderChart();
+      await animationManager.setAnimationProgress(0.25);
+      const dot = container.querySelector('[data-testid="Page A"]');
+      assertNotNull(dot);
+      fireEvent.click(dot);
+      await animationManager.setAnimationProgress(0.75);
+      expect(container.querySelector('[data-testid="Page A"]')).toBe(dot);
+      expect(Number(dot.getAttribute('data-progress'))).toBeCloseTo(0.75);
+      expect(dot).toHaveAttribute('data-selected', 'true');
+    });
+
+    it('does not transfer selected state when a custom interpolator reverses a shrinking window', () => {
+      const reverse: NonNullable<LineProps['animationInterpolateFn']> = items =>
+        (items ?? []).flatMap(item => (item.status === 'removed' ? [] : [item.next])).reverse();
+      const chart = (data: typeof PageData) =>
+        lineChart(data, { dot: <SelectableDot />, animationInterpolateFn: reverse });
+
+      const { getByTestId, rerender } = render(chart(PageData.slice(0, 3)));
+      fireEvent.click(getByTestId('Page C'));
+      expect(getByTestId('Page C')).toHaveAttribute('data-selected', 'true');
+
+      rerender(chart(PageData.slice(0, 2)));
+      expect(getByTestId('Page B')).toHaveAttribute('data-selected', 'false');
+    });
+
+    it('does not transfer custom dot state to the next observation when the window moves', () => {
+      const chart = (data: typeof PageData) => lineChart(data, { dot: <SelectableDot /> });
+      const { getByTestId, rerender } = render(chart(PageData));
+      fireEvent.click(getByTestId('Page A'));
+      expect(getByTestId('Page A')).toHaveAttribute('data-selected', 'true');
+      rerender(chart(PageData.slice(1)));
+      expect(getByTestId('Page B')).toHaveAttribute('data-selected', 'false');
+    });
+
+    it('treats the first visible shape as an entrance after an empty static frame', () => {
+      const interpolate: NonNullable<LineProps['animationInterpolateFn']> = items =>
+        (items ?? []).flatMap(item => (item.status !== 'removed' && item.next.value >= 300 ? [item.next] : []));
+      const chart = (data: typeof PageData, isAnimationActive: boolean) =>
+        lineChart(data, { isAnimationActive, animationInterpolateFn: interpolate, shape: <CustomLineShape /> });
+      const { container, rerender } = render(chart(PageData.slice(3), false));
+      expect(container.querySelector('.custom-line-shape')).toBeNull();
+      rerender(chart(PageData, true));
+      expect(container.querySelector('.custom-line-shape')).toHaveAttribute('data-is-entrance', 'true');
+
+      rerender(chart(PageData, false));
+      rerender(chart(PageData.slice(3), false));
+      expect(container.querySelector('.custom-line-shape')).toBeNull();
+      rerender(chart(PageData, true));
+      expect(container.querySelector('.custom-line-shape')).toHaveAttribute('data-is-entrance', 'false');
+    });
+
+    it('keeps Line children mounted and restores labels when animation is interrupted', () => {
+      vi.stubGlobal('matchMedia', () => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+      const chart = (isAnimationActive: LineProps['isAnimationActive']) =>
+        lineChart(PageData, { isAnimationActive, label: true, children: <g data-testid="line-child" /> });
+      const { container, getByTestId, rerender } = render(chart(false));
+      const child = getByTestId('line-child');
+      expect(container.querySelectorAll('.recharts-label')).toHaveLength(PageData.length);
+
+      rerender(chart(true));
+      expect(getByTestId('line-child')).toBe(child);
+      expect(container.querySelectorAll('.recharts-label')).toHaveLength(0);
+
+      rerender(chart(false));
+      expect(getByTestId('line-child')).toBe(child);
+      expect(container.querySelectorAll('.recharts-label')).toHaveLength(PageData.length);
+
+      rerender(chart('auto'));
+      expect(getByTestId('line-child')).toBe(child);
+      expect(container.querySelectorAll('.recharts-label')).toHaveLength(PageData.length);
+    });
+
+    it('starts animation from the last path drawn while disabled', () => {
+      const chart = (data: typeof PageData, isAnimationActive: boolean) =>
+        lineChart(data, { isAnimationActive, animationBegin: 600 });
+      const { container, rerender } = render(chart(PageData, false));
+      const initialPath = getLine(container).getAttribute('d');
+      rerender(chart(PageData.slice(1), false));
+      const latest = PageData.slice(2);
+      rerender(chart(latest, false));
+      const visiblePath = getLine(container).getAttribute('d');
+      expect(visiblePath).not.toBe(initialPath);
+
+      rerender(chart(latest.slice().reverse(), true));
+      expect(getLine(container)).toHaveAttribute('d', visiblePath);
+      expect(getLine(container)).not.toHaveAttribute('stroke-dasharray');
+    });
+
+    it('passes the last static interpolation result to the next animation', () => {
+      const interpolate = vi.fn<NonNullable<LineProps['animationInterpolateFn']>>((items, t) =>
+        (items ?? []).flatMap(item => (item.status === 'removed' ? [] : [{ ...item.next, y: t * 10 }])),
+      );
+      const chart = (data: typeof PageData, isAnimationActive: boolean) =>
+        lineChart(data, { isAnimationActive, animationInterpolateFn: interpolate });
+      const { rerender } = render(chart(PageData, false));
+      rerender(chart(PageData.slice(1), false));
+      const latest = PageData.slice(2);
+      rerender(chart(latest, false));
+      interpolate.mockClear();
+      rerender(chart(latest, true));
+
+      const [items, t] = interpolate.mock.calls[0];
+      expect(t).toBe(0);
+      expect(items).toEqual(
+        latest.map(payload => ({
+          status: 'matched',
+          prev: expect.objectContaining({ payload, y: 10 }),
+          next: expect.objectContaining({ payload }),
+        })),
+      );
+    });
+
+    it('skips path length measurements while animation is disabled', () => {
+      const { container, rerender } = render(lineChart(PageData));
+      const path = container.querySelector<SVGPathElement>('.recharts-line-curve');
+      assertNotNull(path);
+      const measure = vi.spyOn(path, 'getTotalLength');
+      rerender(lineChart(PageData.slice(1)));
+      rerender(lineChart(PageData.slice(2)));
+      expect(measure).not.toHaveBeenCalled();
+    });
 
     it('should render custom shape instead of default Curve', async () => {
       const { container, animationManager } = renderShapeTestCase();

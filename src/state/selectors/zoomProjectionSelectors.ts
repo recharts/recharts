@@ -2,13 +2,8 @@ import { createSelector } from 'reselect';
 import { RechartsRootState } from '../store';
 import { AxisId } from '../cartesianAxisSlice';
 import { selectAxisRangeWithReverse, selectZoomedAxisRangeWithReverse } from './axisSelectors';
-import {
-  axisProjectionBetween,
-  AxisProjection,
-  IDENTITY_PROJECTION,
-  isIdentityProjection,
-  ZoomProjection,
-} from '../../util/zoom/projection';
+import { AxisProjection, IDENTITY_PROJECTION, isIdentityProjection, ZoomProjection } from '../../util/zoom/projection';
+import { axisProjectionBetween } from '../../util/zoom/projectionMath';
 
 const selectAxisProjection = createSelector(
   [selectAxisRangeWithReverse, selectZoomedAxisRangeWithReverse],

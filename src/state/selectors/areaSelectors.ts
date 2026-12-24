@@ -26,11 +26,14 @@ import { selectXAxisIdFromGraphicalItemId, selectYAxisIdFromGraphicalItemId } fr
  * @since 3.9
  * @public
  */
-export interface AreaPointItem extends NullableCoordinate {
+export interface AreaPointItem<DataPointType = any> extends NullableCoordinate {
   x: number | null;
   y: number | null;
   value?: ReadonlyArray<unknown>;
-  payload?: any;
+  /**
+   * The data point that this item represents.
+   */
+  payload?: DataPointType;
 }
 
 export type ComputedArea = {

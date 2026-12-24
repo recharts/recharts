@@ -23,9 +23,6 @@ import {
   WheelEvent,
 } from 'react';
 import type * as d3Scales from 'victory-vendor/d3-scale';
-import type { ZoomViewport } from './zoom/viewport';
-import type { ZoomLimits } from './zoom/zoomActions';
-import type { ZoomAxis } from '../state/zoomSlice';
 import type { RechartsFill } from '../fill/RechartsFill';
 import type { Props as DotProps } from '../shape/Dot';
 import { AxisRange } from '../state/selectors/axisSelectors';
@@ -108,6 +105,17 @@ export type AxisDomainTypeInput = 'number' | 'category' | 'auto';
  * based on the chart layout and axis kind. Then they can start using this type.
  */
 export type EvaluatedAxisDomainType = 'number' | 'category';
+
+/**
+ * Stops TypeScript from inferring the data point type from a `dataKey` prop.
+ *
+ * Without it, `<Bar dataKey="uv" />` infers the data point type as `{ uv: any }`,
+ * and that type then reaches every callback that receives the data point, such as `payload` in `onClick`.
+ * With it, the data point type comes only from the `data` prop or from explicit generics, and is `any` otherwise.
+ *
+ * This is the same as the built-in `NoInfer` from TypeScript 5.4, written so that it works in older versions too.
+ */
+export type NoInferDataPoint<T> = [T][T extends unknown ? 0 : never];
 
 /**
  * Extracts values from data objects.
@@ -874,7 +882,7 @@ export interface BaseAxisProps<DataPointType, DataValueType> extends DataConsume
    *
    * If undefined, it will reuse the dataKey of graphical items.
    */
-  dataKey?: DataKey<DataPointType, DataValueType>;
+  dataKey?: DataKey<NoInferDataPoint<DataPointType>, DataValueType>;
   /**
    * Specify the domain of axis when the axis is a number axis.
    *
@@ -1612,7 +1620,7 @@ export interface DataConsumer<DataPointType, DataValueType> {
    * - `number`: the index of the field in the data;
    * - `function`: a function that receives the data object and returns the value.
    */
-  dataKey?: DataKey<DataPointType, DataValueType>;
+  dataKey?: DataKey<NoInferDataPoint<DataPointType>, DataValueType>;
 }
 
 /**
@@ -1639,7 +1647,7 @@ export interface ValueAxisDataConsumer<DataPointType, DataValueType> {
    * PolarRadiusAxis in centric layout, and PolarAngleAxis in radial layout.
    * If both this component and the axis define a `dataKey`, this component wins.
    */
-  dataKey?: DataKey<DataPointType, DataValueType>;
+  dataKey?: DataKey<NoInferDataPoint<DataPointType>, DataValueType>;
 }
 
 /**
@@ -1690,8 +1698,7 @@ interface BaseChartProps<DataPointType> extends DataProvider<DataPointType>, Ext
   overflow?: SVGProps<SVGSVGElement>['overflow'];
   /**
    * Charts with the same syncId synchronize Tooltip, Brush, and zoom viewport changes.
-   * Each receiver applies its own `zoomAxis` and `zoomLimits`. Zoom copies normalized viewport
-   * fractions, so charts with different data domains show the same relative portion of their own
+   * Zoom copies both dimensions of the viewport as normalized fractions, so charts with different data domains show the same relative portion of their own
    * data, and a chart mounted after a change keeps its own viewport until the next change.
    *
    * @see {@link https://recharts.github.io/en-US/examples/SynchronizedAreaChart/ Synchronized Charts Example}
@@ -1809,6 +1816,14 @@ export interface CartesianChartProps<DataPointType = unknown>
    * which will also render a ranged Area, and that does work with your custom `animationInterpolateFn`.
    */
   baseValue?: BaseValue;
+  /**
+   * This is meant to be an internal prop, for Brush panorama.
+   * You do not need to set this directly, and since 3.12 you do not even need the chart element inside Brush.
+   * Just render your graphical items inside Brush and the panorama will work.
+   *
+   * @see {@link https://recharts.github.io/en-US/guide/panorama Brush panorama guide}
+   * @deprecated render graphical items inside Brush directly
+   */
   compact?: boolean;
   dataKey?: DataKey<any>;
   /**
@@ -1847,47 +1862,6 @@ export interface CartesianChartProps<DataPointType = unknown>
    */
   stackOffset?: StackOffsetType;
   title?: string;
-  /**
-   * The controlled zoom viewport: the visible window of each axis, as fractions in `[0, 1]`. The chart
-   * shows exactly this window, and you update it from `onZoomViewportChange`. A dimension left out is
-   * shown un-zoomed. Leave the prop out to let the chart keep its own viewport.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   */
-  zoomViewport?: ZoomViewport;
-  /**
-   * The initial zoom viewport of an uncontrolled chart, applied once on mount, within `zoomLimits`.
-   * Ignored when `zoomViewport` is set.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   */
-  defaultZoomViewport?: ZoomViewport;
-  /**
-   * Called when the zoom viewport changes, with both dimensions. In a controlled chart it receives
-   * each proposed viewport; applying `zoomViewport` itself does not call it.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   */
-  onZoomViewportChange?: (viewport: Required<ZoomViewport>) => void;
-  /**
-   * How far the chart can zoom. Gestures, `useZoom`, `defaultZoomViewport` and an uncontrolled
-   * viewport obey these limits; a controlled `zoomViewport` is shown as passed. With `minZoom` above
-   * `1`, an un-zoomed chart starts at the most zoomed-out window the limits allow.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   *
-   * @defaultValue {"minZoom":1,"maxZoom":25}
-   */
-  zoomLimits?: ZoomLimits;
-  /**
-   * Which dimensions of the zoom viewport may change. Gestures and `useZoom` leave the other
-   * dimension alone, and `zoomLimits` do not apply to it. Each gesture can be restricted further.
-   *
-   * Zoom is experimental. `FunnelChart` cannot be zoomed yet and ignores this prop.
-   *
-   * @defaultValue xy
-   */
-  zoomAxis?: ZoomAxis;
 }
 
 export interface PolarChartProps<DataPointType = unknown> extends BaseChartProps<DataPointType>, EventThrottlingProps {

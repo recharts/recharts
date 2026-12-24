@@ -26,6 +26,7 @@ import { DataStyles } from '../components/GuideView/DataStyles';
 import { LabelColors } from '../components/GuideView/LabelColors';
 import { Patterns } from '../components/GuideView/Patterns';
 import { ZoomAndPanGuide } from '../components/GuideView/ZoomAndPan';
+import { PanoramaGuide } from '../components/GuideView/Panorama';
 
 /**
  * Sections group guides in the navigation. They are displayed in this order.
@@ -80,6 +81,7 @@ const guideMap: Record<string, GuideDefinition> = {
  */
 const hiddenGuideMap: Record<string, ComponentType<{ locale: SupportedLocale }>> = {
   'zoom-and-pan': ZoomAndPanGuide,
+  panorama: PanoramaGuide,
 };
 
 /**

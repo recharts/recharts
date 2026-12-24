@@ -22,7 +22,7 @@ import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
 import { FULL_VIEWPORT } from '../../../src/util/zoom/viewport';
 import { assertNotNull } from '../../helper/assertNotNull';
-import { ZoomChartProps } from '../../helper/splitZoomProps';
+import { ZoomViewportProbe } from '../../helper/splitZoomProps';
 import { keyboardEvent, pointerEvent, touchEvent, wheelEvent } from './zoomGestureTestHelpers';
 
 const data = [
@@ -137,7 +137,7 @@ function renderChart(chart: (children: ReactNode) => ReactNode, children: ReactN
   assertNotNull(wrapper);
   const surface = wrapper.querySelector('svg');
   assertNotNull(surface);
-  return { wrapper, surface, zoom: () => readState()?.zoom };
+  return { wrapper, surface, zoom: () => readState()?.zoom.viewport };
 }
 
 function dispatch<E extends Event>(target: EventTarget, event: E): E {
@@ -209,17 +209,13 @@ describe('zoom on charts without cartesian x/y axes', () => {
     });
   });
 
-  // FunnelChart shares its props with the cartesian charts, so it accepts the zoom props too.
-  it.each<[string, ZoomChartProps]>([
-    ['a controlled viewport', { zoomViewport: { x: { start: 0.2, end: 0.6 } } }],
-    ['defaultZoomViewport', { defaultZoomViewport: { x: { start: 0.2, end: 0.6 } } }],
-    ['minZoom above 1', { zoomLimits: { minZoom: 2 } }],
-  ])('keeps FunnelChart un-zoomed with %s', (_case, chartProps) => {
-    const onZoomViewportChange = vi.fn();
+  it('keeps FunnelChart un-zoomed with a viewport set on mount', () => {
+    const onViewportChange = vi.fn();
     const { zoom } = renderChart(
       children => (
-        <FunnelChart {...size} {...chartProps} onZoomViewportChange={onZoomViewportChange}>
+        <FunnelChart {...size}>
           <Funnel data={data} dataKey="value" isAnimationActive={false} />
+          <ZoomViewportProbe initialViewport={{ x: { start: 0.2, end: 0.6 } }} onViewportChange={onViewportChange} />
           {children}
         </FunnelChart>
       ),
@@ -227,7 +223,7 @@ describe('zoom on charts without cartesian x/y axes', () => {
     );
 
     expect(zoom()).toEqual(unzoomed);
-    expect(onZoomViewportChange).not.toHaveBeenCalled();
+    expect(onViewportChange).not.toHaveBeenCalled();
   });
 
   it('still zooms a cartesian chart without visible axes', () => {

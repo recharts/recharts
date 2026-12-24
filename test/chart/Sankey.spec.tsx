@@ -1049,6 +1049,33 @@ describe('<Sankey />', () => {
     });
   });
 
+  describe('parallel links with the same value', () => {
+    const nodes = [{ name: 'a' }, { name: 'b' }, { name: 'c' }];
+    const withParallelLinks = {
+      nodes,
+      links: [
+        { source: 0, target: 1, value: 10 },
+        { source: 0, target: 1, value: 10 },
+        { source: 0, target: 2, value: 5 },
+      ],
+    };
+    const withoutParallelLinks = {
+      nodes,
+      links: [{ source: 0, target: 2, value: 5 }],
+    };
+
+    it('renders every link and removes them all when the data changes', () => {
+      const { container, rerender } = render(<Sankey width={400} height={300} data={withParallelLinks} />);
+      expect(container.querySelectorAll('.recharts-sankey-link')).toHaveLength(3);
+
+      rerender(<Sankey width={400} height={300} data={withoutParallelLinks} />);
+      expect(container.querySelectorAll('.recharts-sankey-link')).toHaveLength(1);
+
+      rerender(<Sankey width={400} height={300} data={withParallelLinks} />);
+      expect(container.querySelectorAll('.recharts-sankey-link')).toHaveLength(3);
+    });
+  });
+
   describe('layout of graphs that contain a cycle', () => {
     const computeOptions = {
       width: 1000,

@@ -347,6 +347,14 @@ const overridesConfig = [
     },
   },
   {
+    name: 'bundle-report-overrides',
+    files: ['bundle-report/**/*'],
+    rules: {
+      // The bundle report app uses the automatic JSX runtime, like the website.
+      'react/react-in-jsx-scope': 'off',
+    },
+  },
+  {
     name: 'default-export-override',
     /*
      * Files on the website, that are not index, and that are public examples

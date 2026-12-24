@@ -3,7 +3,11 @@ import { RechartsDevtools } from '@recharts/devtools';
 import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from '../../../src';
 import { SelectionOverlay } from '../../../src/chart/zoom/SelectionOverlay';
 import { useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
-import { installPointerGesture, PointerGestureConfig } from '../../../src/chart/zoom/pointerGesture';
+import {
+  installPointerGesture,
+  PointerGestureConfig,
+  defaultZoomPointerBindings,
+} from '../../../src/chart/zoom/pointerGesture';
 
 const data = [
   { name: 'Page A', uv: 4000, pv: 2400 },
@@ -38,10 +42,14 @@ export const SelectionOverData = () => (
   </ComposedChart>
 );
 
-const selectX: PointerGestureConfig = { axis: 'x', action: 'select', modifier: 'none', regions: ['plot'] };
+const selectX: PointerGestureConfig = {
+  maxZoom: 25,
+  regions: ['plot'],
+  bindings: { ...defaultZoomPointerBindings, pan: [], select: [{ kind: 'drag', axis: 'x' }], reset: [] },
+};
 
 function DragSelection() {
-  const selection = useZoomGesture(installPointerGesture, selectX);
+  const selection = useZoomGesture(installPointerGesture, selectX, { xAxisId: 0, yAxisId: 0 });
   return <SelectionOverlay selection={selection} />;
 }
 
