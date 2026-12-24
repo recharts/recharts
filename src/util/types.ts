@@ -1073,8 +1073,9 @@ export interface RenderableAxisProps<DataPointType, DataValueType> extends BaseA
  * - `'equidistantPreserveStart'` and `'equidistantPreserveEnd'` choose a fixed step that avoids
  *   overlap, counting from the first or last tick, respectively.
  *
- * During server-side rendering, XAxis and YAxis render no ticks. If you pass ticks directly to
- * CartesianAxis, string intervals show all supplied ticks on the server. Numeric intervals still apply.
+ * During server-side rendering, XAxis, YAxis and CartesianAxis render no ticks inside a chart.
+ * Outside a chart, a CartesianAxis with positive width and height can render ticks on the server.
+ * In that case, string intervals keep all supplied ticks and numeric intervals still apply.
  *
  * @since 3.6
  * @public
