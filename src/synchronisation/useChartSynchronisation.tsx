@@ -281,6 +281,7 @@ function useBrushSyncEventsListener() {
   const mySyncId = useAppSelector(selectSyncId);
   const myEventEmitter = useAppSelector(selectEventEmitter);
   const chartData = useAppSelector(state => state.chartData.chartData);
+  const readState = useAppStateReader();
   const dispatch = useAppDispatch();
   useEffect(() => {
     if (mySyncId == null) {
@@ -305,16 +306,22 @@ function useBrushSyncEventsListener() {
       if (!controlsStartIndex && !controlsEndIndex) {
         dispatch(setDataStartEndIndexes(latestBrushSync.action));
       } else if (!controlsStartIndex) {
-        dispatch(setDataStartEndIndexes({ startIndex: latestBrushSync.action.startIndex }));
+        const currentEndIndex = readState()?.chartData.dataEndIndex;
+        if (currentEndIndex == null || latestBrushSync.action.startIndex <= currentEndIndex) {
+          dispatch(setDataStartEndIndexes({ startIndex: latestBrushSync.action.startIndex }));
+        }
       } else if (!controlsEndIndex) {
-        dispatch(setDataStartEndIndexes({ endIndex: latestBrushSync.action.endIndex }));
+        const currentStartIndex = readState()?.chartData.dataStartIndex;
+        if (currentStartIndex == null || latestBrushSync.action.endIndex >= currentStartIndex) {
+          dispatch(setDataStartEndIndexes({ endIndex: latestBrushSync.action.endIndex }));
+        }
       }
     }
 
     return () => {
       eventCenter.off(BRUSH_SYNC_EVENT, listener);
     };
-  }, [chartData, dispatch, myEventEmitter, mySyncId]);
+  }, [chartData, dispatch, myEventEmitter, mySyncId, readState]);
 }
 
 /**

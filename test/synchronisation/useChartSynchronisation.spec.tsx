@@ -202,6 +202,10 @@ describe('useTooltipChartSynchronisation', () => {
 });
 
 describe('useBrushChartSynchronisation', () => {
+  beforeEach(() => {
+    mockGetBoundingClientRect({ width: 100, height: 100 });
+  });
+
   it('should synchronise initial Brush startIndex and endIndex to a sibling chart mounted later', () => {
     const StaggeredCharts = ({ showSecond }: { showSecond: boolean }) => (
       <>
@@ -455,5 +459,38 @@ describe('useBrushChartSynchronisation', () => {
     expect(queryByText(controlledChart, 'Page C')).toBeInTheDocument();
     expect(queryByText(controlledChart, 'Page E')).toBeInTheDocument();
     expect(queryByText(controlledChart, 'Page F')).not.toBeInTheDocument();
+  });
+
+  it('should not replay an uncontrolled endpoint that would invert a partially controlled Brush range', () => {
+    const InvertedRangeBrushCharts = ({ chartData }: { chartData: typeof PageData }) => (
+      <>
+        <LineChart width={600} height={300} data={chartData} syncId="brush-inverted-range-sync">
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Brush dataKey="name" startIndex={4} />
+        </LineChart>
+        <LineChart width={600} height={300} data={PageData} syncId="brush-inverted-range-sync">
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Brush dataKey="name" startIndex={0} endIndex={2} />
+        </LineChart>
+      </>
+    );
+
+    const { container, rerender } = render(<InvertedRangeBrushCharts chartData={PageData} />);
+    rerender(<InvertedRangeBrushCharts chartData={[...PageData]} />);
+
+    const wrappers = container.querySelectorAll<HTMLElement>('.recharts-wrapper');
+    expect(wrappers).toHaveLength(2);
+    const controlledChart = wrappers[0];
+    expect(controlledChart).toBeDefined();
+    if (controlledChart == null) {
+      throw new Error('Expected controlled chart wrapper to be rendered');
+    }
+
+    expect(queryByText(controlledChart, 'Page A')).not.toBeInTheDocument();
+    expect(queryByText(controlledChart, 'Page C')).not.toBeInTheDocument();
+    expect(queryByText(controlledChart, 'Page E')).toBeInTheDocument();
+    expect(queryByText(controlledChart, 'Page F')).toBeInTheDocument();
   });
 });
