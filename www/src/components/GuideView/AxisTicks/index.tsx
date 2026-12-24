@@ -49,8 +49,8 @@ export function AxisTicks() {
         defaultTool="controls"
       />
       <p>
-        If you don&apos;t like any of these options, you can also provide your own tick values directly via the{' '}
-        <code>ticks</code> prop. This gives you full control over tick positions and labels.
+        To choose the tick values yourself, pass them to the <code>ticks</code> prop. Recharts can still hide labels
+        that overlap.
       </p>
       <CodeEditorWithPreview
         Component={CustomAxisTicks}
@@ -60,6 +60,29 @@ export function AxisTicks() {
         levers={customAxisTicksLevers}
         defaultTool="source"
       />
+
+      <h2>Shorten large numbers on an axis</h2>
+      <p>
+        Use <code>tickFormatter</code> to change the labels while keeping the original numbers in your data and domain.
+        For example, this formatter displays 1,250 as <code>1.25K</code> and 2,400,000 as <code>2.4M</code>.
+      </p>
+      <pre>{`const compact = new Intl.NumberFormat(
+  'en-US',
+  {
+    notation: 'compact',
+    maximumSignificantDigits: 3,
+  },
+);
+
+<XAxis
+  type="number"
+  dataKey="x"
+  tickFormatter={compact.format}
+/>`}</pre>
+      <p>
+        Choose the locale for your audience. If two nearby ticks round to the same label, increase{' '}
+        <code>maximumSignificantDigits</code>.
+      </p>
     </article>
   );
 }
