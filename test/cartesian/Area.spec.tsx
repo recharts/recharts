@@ -628,6 +628,9 @@ describe.each(chartsWithPointScale)('<Area /> as a child of $testName', ({ Chart
       const getStrokePaths = (container: Element) =>
         Array.from(container.querySelectorAll('.recharts-area-curve')).map(path => path.getAttribute('d'));
 
+      const getFillPaths = (container: Element) =>
+        Array.from(container.querySelectorAll('.recharts-area-area')).map(path => path.getAttribute('d'));
+
       it('should leave a gap in both edges in horizontal layout', () => {
         const { container } = render(
           <ChartElement data={rangeWithGap}>
@@ -639,6 +642,9 @@ describe.each(chartsWithPointScale)('<Area /> as a child of $testName', ({ Chart
         expect(getStrokePaths(container)).toEqual([
           'M5,103L127.5,54M372.5,54L495,103',
           'M5,397L127.5,348M372.5,348L495,397',
+        ]);
+        expect(getFillPaths(container)).toEqual([
+          'M5,103L127.5,54L127.5,348L5,397ZM372.5,54L495,103L495,397L372.5,348Z',
         ]);
       });
 
@@ -654,6 +660,9 @@ describe.each(chartsWithPointScale)('<Area /> as a child of $testName', ({ Chart
           'M397,5L446,127.5M446,372.5L397,495',
           'M103,5L152,127.5M152,372.5L103,495',
         ]);
+        expect(getFillPaths(container)).toEqual([
+          'M397,5L446,127.5L152,127.5L103,5ZM446,372.5L397,495L103,495L152,372.5Z',
+        ]);
       });
 
       it('should connect the neighbours of the missing value in vertical layout with connectNulls', () => {
@@ -667,6 +676,9 @@ describe.each(chartsWithPointScale)('<Area /> as a child of $testName', ({ Chart
         expect(getStrokePaths(container)).toEqual([
           'M397,5L446,127.5L446,372.5L397,495',
           'M103,5L152,127.5L152,372.5L103,495',
+        ]);
+        expect(getFillPaths(container)).toEqual([
+          'M397,5L446,127.5L446,372.5L397,495L103,495L152,372.5L152,127.5L103,5Z',
         ]);
       });
     });
