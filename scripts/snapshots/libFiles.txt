@@ -315,6 +315,7 @@
   "lib/util/getSliced.js",
   "lib/util/isDomainSpecifiedByUser.js",
   "lib/util/isWellBehavedNumber.js",
+  "lib/util/minPointSize.js",
   "lib/util/payload",
   "lib/util/payload/getUniqPayload.js",
   "lib/util/propsAreEqual.js",

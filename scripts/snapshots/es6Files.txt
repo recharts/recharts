@@ -315,6 +315,7 @@
   "es6/util/getSliced.js",
   "es6/util/isDomainSpecifiedByUser.js",
   "es6/util/isWellBehavedNumber.js",
+  "es6/util/minPointSize.js",
   "es6/util/payload",
   "es6/util/payload/getUniqPayload.js",
   "es6/util/propsAreEqual.js",
