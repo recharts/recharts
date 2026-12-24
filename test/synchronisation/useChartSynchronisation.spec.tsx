@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, Mock, beforeEach } from 'vitest';
 import React from 'react';
-import { queryByText, render } from '@testing-library/react';
+import { act, queryByText, render } from '@testing-library/react';
 import { eventCenter, TOOLTIP_SYNC_EVENT } from '../../src/util/Events';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
 import { Bar, BarChart, Brush, Line, LineChart, Tooltip, XAxis } from '../../src';
@@ -202,6 +202,12 @@ describe('useTooltipChartSynchronisation', () => {
 });
 
 describe('useBrushChartSynchronisation', () => {
+  const flushRaf = () => {
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+  };
+
   beforeEach(() => {
     mockGetBoundingClientRect({ width: 100, height: 100 });
   });
@@ -224,7 +230,9 @@ describe('useBrushChartSynchronisation', () => {
     );
 
     const { container, rerender } = render(<StaggeredCharts showSecond={false} />);
+    flushRaf();
     rerender(<StaggeredCharts showSecond />);
+    flushRaf();
 
     const wrappers = container.querySelectorAll<HTMLElement>('.recharts-wrapper');
     expect(wrappers).toHaveLength(2);
@@ -249,6 +257,7 @@ describe('useBrushChartSynchronisation', () => {
         <Brush dataKey="name" startIndex={2} endIndex={4} />
       </LineChart>,
     );
+    flushRaf();
     unmount();
 
     const { container } = render(
@@ -257,6 +266,7 @@ describe('useBrushChartSynchronisation', () => {
         <Line dataKey="uv" isAnimationActive={false} />
       </LineChart>,
     );
+    flushRaf();
 
     const chart = container.querySelector<HTMLElement>('.recharts-wrapper');
     expect(chart).not.toBeNull();
@@ -299,8 +309,11 @@ describe('useBrushChartSynchronisation', () => {
     );
 
     const { container, rerender } = render(<MultiBrushCharts showSecondBrush showThirdChart={false} />);
+    flushRaf();
     rerender(<MultiBrushCharts showSecondBrush={false} showThirdChart={false} />);
+    flushRaf();
     rerender(<MultiBrushCharts showSecondBrush={false} showThirdChart />);
+    flushRaf();
 
     const wrappers = container.querySelectorAll<HTMLElement>('.recharts-wrapper');
     expect(wrappers).toHaveLength(2);
@@ -342,8 +355,11 @@ describe('useBrushChartSynchronisation', () => {
     );
 
     const { container, rerender } = render(<SharedEmitterCharts showSecondBrush showLateChart={false} />);
+    flushRaf();
     rerender(<SharedEmitterCharts showSecondBrush={false} showLateChart={false} />);
+    flushRaf();
     rerender(<SharedEmitterCharts showSecondBrush={false} showLateChart />);
+    flushRaf();
 
     const wrappers = container.querySelectorAll<HTMLElement>('.recharts-wrapper');
     expect(wrappers).toHaveLength(2);
@@ -376,7 +392,9 @@ describe('useBrushChartSynchronisation', () => {
     );
 
     const { container, rerender } = render(<DeferredDataCharts lateChartData={undefined} />);
+    flushRaf();
     rerender(<DeferredDataCharts lateChartData={PageData} />);
+    flushRaf();
 
     const wrappers = container.querySelectorAll<HTMLElement>('.recharts-wrapper');
     expect(wrappers).toHaveLength(2);
@@ -410,7 +428,9 @@ describe('useBrushChartSynchronisation', () => {
     );
 
     const { container, rerender } = render(<ControlledBrushCharts chartData={PageData} />);
+    flushRaf();
     rerender(<ControlledBrushCharts chartData={[...PageData]} />);
+    flushRaf();
 
     const wrappers = container.querySelectorAll<HTMLElement>('.recharts-wrapper');
     expect(wrappers).toHaveLength(2);
@@ -444,7 +464,9 @@ describe('useBrushChartSynchronisation', () => {
     );
 
     const { container, rerender } = render(<PartiallyControlledBrushCharts chartData={PageData} />);
+    flushRaf();
     rerender(<PartiallyControlledBrushCharts chartData={[...PageData]} />);
+    flushRaf();
 
     const wrappers = container.querySelectorAll<HTMLElement>('.recharts-wrapper');
     expect(wrappers).toHaveLength(2);
@@ -478,7 +500,9 @@ describe('useBrushChartSynchronisation', () => {
     );
 
     const { container, rerender } = render(<InvertedRangeBrushCharts chartData={PageData} />);
+    flushRaf();
     rerender(<InvertedRangeBrushCharts chartData={[...PageData]} />);
+    flushRaf();
 
     const wrappers = container.querySelectorAll<HTMLElement>('.recharts-wrapper');
     expect(wrappers).toHaveLength(2);
