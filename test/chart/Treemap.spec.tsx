@@ -535,7 +535,8 @@ describe('<Treemap />', () => {
     expect(getByTestId('breadcrumb-1')).toBeInTheDocument();
   });
 
-  test('clicking leaf nodes in nest mode does not navigate', () => {
+  test('clicking a tile in nest mode calls onClick once and only navigates into groups', () => {
+    const onClick = vi.fn();
     const { container, getByText } = render(
       <Treemap
         width={500}
@@ -545,6 +546,7 @@ describe('<Treemap />', () => {
         nameKey="name"
         dataKey="value"
         type="nest"
+        onClick={onClick}
       />,
     );
 
@@ -553,6 +555,8 @@ describe('<Treemap />', () => {
     // Click into A first (which has children)
     const nodeWithChildren = getByText('A');
     fireEvent.click(nodeWithChildren);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onClick).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'A' }));
 
     const nestedNodeCount = container.querySelectorAll('.recharts-rectangle').length;
     expect(nestedNodeCount).toBeLessThan(initialNodeCount);
@@ -560,6 +564,8 @@ describe('<Treemap />', () => {
     // Now try clicking U (a leaf node with no children)
     const leafNode = getByText('U');
     fireEvent.click(leafNode);
+    expect(onClick).toHaveBeenCalledTimes(2);
+    expect(onClick).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'U' }));
 
     // Node count should remain the same - clicking leaf doesn't navigate further
     expect(container.querySelectorAll('.recharts-rectangle').length).toBe(nestedNodeCount);
