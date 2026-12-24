@@ -28,6 +28,7 @@ import { useAppDispatch, useAppSelector, useAppStateReader } from '../state/hook
 import { ChartData } from '../state/chartDataSlice';
 import { setAxisViewport, setValueAxisFit } from '../state/zoomSlice';
 import { selectCategoricalDimension } from '../state/selectors/axisSelectors';
+import { selectIsZoomSupported } from '../state/selectors/zoomSelectors';
 import { selectDataPlacement, selectVisibleDataIndexes, valueAxisFit } from '../state/selectors/visibleDataSelectors';
 import { DataPlacement, viewportOfDataIndexes } from '../util/zoom/dataIndexViewport';
 import { viewportsEqual } from '../util/zoom/viewport';
@@ -1484,7 +1485,8 @@ export const defaultBrushProps = {
  *
  * The Brush zooms the chart: what it selects is the zoom viewport of the categorical axis, and the chart
  * keeps all of its data. Its window follows the viewport however it changes, including from `useZoom`
- * and from charts with the same `syncId`.
+ * and from charts with the same `syncId`. In a chart that cannot zoom, such as a polar chart, the Brush
+ * renders nothing.
  *
  * Without `ZoomAndPan`, the Brush selects whole data points: its travellers stop on them, `gap`
  * applies, `startIndex` and `endIndex` set the selection, and `onChange` reports it. The value axis
@@ -1537,6 +1539,11 @@ export function Brush<DataPointType = any, DataValueType = any>(
           stroke: outsideProps.stroke,
         };
   const zoomRegistration = useBrushZoomRegistration();
+  const isZoomSupported = useAppSelector(selectIsZoomSupported);
+  if (!isZoomSupported) {
+    // There is no viewport to move, so do not show controls that do nothing, or reserve space for them.
+    return null;
+  }
   return (
     <>
       <BrushSettingsDispatcher geometry={geometry} />

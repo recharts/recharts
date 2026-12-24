@@ -1,7 +1,20 @@
 import React, { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { act, render } from '@testing-library/react';
-import { Bar, BarChart, Brush, Line, LineChart, useYAxisDomain, useZoom, XAxis, YAxis } from '../../src';
+import {
+  Bar,
+  BarChart,
+  Brush,
+  Line,
+  LineChart,
+  RadialBar,
+  RadialBarChart,
+  usePlotArea,
+  useYAxisDomain,
+  useZoom,
+  XAxis,
+  YAxis,
+} from '../../src';
 import type { UseZoomResult } from '../../src';
 import { assertNotNull } from '../helper/assertNotNull';
 
@@ -155,5 +168,35 @@ describe('Brush without ZoomAndPan', () => {
     zoomX(0.2, 0.4, 'zoomed');
     rerender(<>{[chart('zoomed'), chart('joining', <Brush />)]}</>);
     expect(getApi('zoomed').viewport.x).toEqual({ start: 0.2, end: 0.4 });
+  });
+});
+
+describe('Brush in a chart that cannot zoom', () => {
+  it('renders nothing, takes no space and keeps all the data', () => {
+    const onChange = vi.fn();
+    const plotAreas: Array<ReturnType<typeof usePlotArea>> = [];
+    function PlotAreaProbe(): null {
+      plotAreas.push(usePlotArea());
+      return null;
+    }
+    const chart = (brush: ReactNode) => (
+      <RadialBarChart width={400} height={400} data={evenData(4)}>
+        <RadialBar dataKey="uv" isAnimationActive={false} />
+        {brush}
+        <PlotAreaProbe />
+      </RadialBarChart>
+    );
+    const { container, rerender } = render(chart(null));
+    const plotAreaWithoutBrush = plotAreas[plotAreas.length - 1];
+    assertNotNull(plotAreaWithoutBrush);
+    const countSectors = () => container.querySelectorAll('.recharts-radial-bar-sector').length;
+    const sectorsWithoutBrush = countSectors();
+    expect(sectorsWithoutBrush).toBeGreaterThan(2);
+
+    rerender(chart(<Brush startIndex={1} endIndex={2} onChange={onChange} />));
+    expect(container.querySelector('.recharts-brush')).toBeNull();
+    expect(plotAreas[plotAreas.length - 1]).toEqual(plotAreaWithoutBrush);
+    expect(countSectors()).toBe(sectorsWithoutBrush);
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
