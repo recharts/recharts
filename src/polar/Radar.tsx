@@ -45,6 +45,7 @@ import { AnimationMatchByProp, matchAnimationItems, matchByIndex } from '../anim
 import { useAnimationStartSnapshot } from '../animation/useAnimationStartSnapshot';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
+import { useAnimationId } from '../util/useAnimationId';
 import { WithIdRequired } from '../util/useUniqueId';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
 import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
@@ -496,10 +497,12 @@ function RadarLabelListProvider({
 }
 
 function StaticPolygon({
+  dotListKey,
   points,
   baseLinePoints,
   props,
 }: {
+  dotListKey: string;
   points: ReadonlyArray<RadarPoint>;
   baseLinePoints: ReadonlyArray<RadarPoint>;
   props: InternalRadarProps;
@@ -549,7 +552,7 @@ function StaticPolygon({
   return (
     <Layer className="recharts-radar-polygon">
       {radar}
-      <RadarDotsWrapper props={props} points={points} />
+      <RadarDotsWrapper key={dotListKey} props={props} points={points} />
     </Layer>
   );
 }
@@ -605,6 +608,8 @@ function PolygonWithAnimation({
   const baseLineAnimationState = useAnimationStartSnapshot(props, previousBaseLinePointsRef);
   const prevBaseLinePoints = baseLineAnimationState.startValue;
   const baseLineAnimationItems = matchAnimationItems(prevBaseLinePoints ?? null, baseLinePoints, animationMatchBy);
+  const hasCustomDots = React.isValidElement(props.dot) || typeof props.dot === 'function';
+  const dotListKey = useAnimationId(hasCustomDots ? points : null, 'radar-dots-');
 
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks(
     onAnimationStart,
@@ -638,7 +643,14 @@ function PolygonWithAnimation({
               ? baseLinePoints
               : animationInterpolateFn(baseLineAnimationItems, animationElapsedTime, layout);
           baseLineAnimationState.syncStepValue(stepBaseLinePoints, animationElapsedTime);
-          return <StaticPolygon points={stepData} baseLinePoints={stepBaseLinePoints} props={props} />;
+          return (
+            <StaticPolygon
+              dotListKey={dotListKey}
+              points={stepData}
+              baseLinePoints={stepBaseLinePoints}
+              props={props}
+            />
+          );
         }}
       </AnimatedItems>
       <LabelListFromLabelProp label={props.label} />

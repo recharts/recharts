@@ -97,7 +97,7 @@ export type AnimatedItemsProps<ItemType, LayoutType extends CartesianLayout | Po
   onAnimationStart?: () => void;
   /** Called when the animation completes */
   onAnimationEnd?: () => void;
-  /** Keep children mounted across animation cycles. When explicitly disabled, render the target items or the custom interpolator's final frame. */
+  /** What to render when animation is explicitly disabled: the target items, or the custom interpolator's final frame. */
   staticFrame?: 'target' | 'interpolated';
   /** The interpolation function — either the default or user-provided */
   animationInterpolateFn: AnimationInterpolateFn<ItemType, LayoutType>;
@@ -179,6 +179,10 @@ export function AnimatedItems<ItemType, LayoutType extends CartesianLayout | Pol
     }
   }, [staticItems, previousItemsRef]);
 
+  /*
+   * Do not key JavascriptAnimate by the animation ID. It restarts the timeline on its own, and a new key would replace
+   * the element under the pointer. React never calls onMouseLeave for an element that is gone (#2726).
+   */
   return (
     <JavascriptAnimate
       animationId={animationId}
@@ -188,7 +192,6 @@ export function AnimatedItems<ItemType, LayoutType extends CartesianLayout | Pol
       easing={animationEasing}
       onAnimationEnd={onAnimationEnd}
       onAnimationStart={onAnimationStart}
-      key={props.staticFrame == null ? animationId : undefined}
     >
       {(animationElapsedTime: number) => {
         const isEntrance = rawPrevItems == null;

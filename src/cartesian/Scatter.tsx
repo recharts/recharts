@@ -875,7 +875,8 @@ function ScatterSymbols(props: ScatterSymbolsProps) {
           activeShape,
         ) ? null : (
           <ScatterPoint
-            key={`symbol-${entry?.cx}-${entry?.cy}-${entry?.size}-${i}`}
+            // by index only, same as Bar: cx, cy and size change on every animation frame
+            key={`symbol-${i}`}
             entry={entry}
             // a data entry with its own fill object paints with its own definition
             paintFill={readEntryFill(entry.payload).fillObject == null ? undefined : getFillUrl(getEntryFillId(id, i))}

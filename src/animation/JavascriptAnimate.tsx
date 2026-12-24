@@ -33,6 +33,12 @@ const defaultJavascriptAnimateProps = {
   onAnimationStart: () => {},
 } as const satisfies Partial<JavascriptAnimateProps>;
 
+type AnimationFrame = {
+  /** The animation that rendered this frame */
+  animationId: string;
+  style: number | string;
+};
+
 const from = 0;
 const to = 1;
 
@@ -55,9 +61,8 @@ export function JavascriptAnimate(outsideProps: JavascriptAnimateProps) {
   const isActive = isActiveProp === 'auto' ? !Global.isSsr && !prefersReducedMotion : isActiveProp;
 
   const animationController = useAnimationController(props.animationController);
-  const [style, setStyle] = useState<number | string>(isActive ? from : to);
+  const [frame, setFrame] = useState<AnimationFrame>({ animationId, style: isActive ? from : to });
   const [prevIsActive, setPrevIsActive] = useState(isActive);
-  const [previousId, setPreviousId] = useState(animationId);
 
   /*
    * Jump to the final state when the animation is switched off. This runs during render
@@ -68,7 +73,7 @@ export function JavascriptAnimate(outsideProps: JavascriptAnimateProps) {
   if (prevIsActive !== isActive) {
     setPrevIsActive(isActive);
     if (!isActive) {
-      setStyle(to);
+      setFrame({ animationId, style: to });
     }
   }
 
@@ -80,6 +85,15 @@ export function JavascriptAnimate(outsideProps: JavascriptAnimateProps) {
     }
 
     const timeoutController = new RequestAnimationFrameTimeoutController();
+
+    /*
+     * React can run the cleanup of this effect some time after the commit. Until then the previous animation
+     * keeps sending frames, and they must not move the items of the new animation.
+     */
+    const setStyle = (style: number | string) =>
+      setFrame(current =>
+        current.animationId === animationId && current.style !== style ? { animationId, style } : current,
+      );
 
     const animation = new JavascriptAnimation({
       animationId,
@@ -96,10 +110,9 @@ export function JavascriptAnimate(outsideProps: JavascriptAnimateProps) {
   }, [animationController, animationId, isActive, canBegin, duration, easing, begin, onAnimationStart, onAnimationEnd]);
 
   // Restart the timeline without replacing the rendered children.
-  if (previousId !== animationId) {
-    setPreviousId(animationId);
-    setStyle(isActive ? from : to);
+  if (frame.animationId !== animationId) {
+    setFrame({ animationId, style: isActive ? from : to });
     return null;
   }
-  return children(Number(isActive ? style : to));
+  return children(Number(isActive ? frame.style : to));
 }
