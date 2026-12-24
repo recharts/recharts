@@ -193,6 +193,44 @@ describe('Brush in a chart with ZoomAndPan', () => {
     expect(zoomApi.viewport.x.end).toBeCloseTo(0.25);
   });
 
+  it('keeps following the zoom control that mounted last when the settings of another one change', () => {
+    const chart = (firstMaxZoom: number) => (
+      <ZoomedChart
+        zoom={
+          <>
+            <ZoomAndPan maxZoom={firstMaxZoom} />
+            <ZoomAndPan maxZoom={2} />
+          </>
+        }
+      />
+    );
+    const { container, rerender } = render(chart(4));
+
+    rerender(chart(5));
+    drag(travellers(container)[1], 385, 5);
+
+    expect(zoomApi.viewport.x).toEqual({ start: 0, end: 0.5 });
+  });
+
+  it('follows the remaining zoom control when the one that mounted last unmounts', () => {
+    const chart = (showLast: boolean) => (
+      <ZoomedChart
+        zoom={
+          <>
+            <ZoomAndPan maxZoom={4} />
+            {showLast && <ZoomAndPan maxZoom={2} />}
+          </>
+        }
+      />
+    );
+    const { container, rerender } = render(chart(true));
+
+    rerender(chart(false));
+    drag(travellers(container)[1], 385, 5);
+
+    expect(zoomApi.viewport.x).toEqual({ start: 0, end: 0.25 });
+  });
+
   it('keeps a viewport that is already zoomed in deeper than maxZoom', () => {
     let deepZoomApi: UseZoomResult | undefined;
     function DeepProbe(): null {
