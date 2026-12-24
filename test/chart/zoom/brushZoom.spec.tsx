@@ -9,6 +9,7 @@ import type { BrushStartEndIndex } from '../../../src/context/brushUpdateContext
 import { useAppStateReader } from '../../../src/state/hooks';
 import type { RechartsRootState } from '../../../src/state/store';
 import { assertNotNull } from '../../helper/assertNotNull';
+import { mockChartScale } from '../../helper/mockChartScale';
 
 const data = Array.from({ length: 11 }, (_, i) => ({ name: `#${i}`, uv: 100 + i * 10 }));
 
@@ -191,6 +192,40 @@ describe('Brush in a chart with ZoomAndPan', () => {
 
     expect(zoomApi.viewport.x.start).toBeCloseTo(0);
     expect(zoomApi.viewport.x.end).toBeCloseTo(0.25);
+  });
+
+  describe('in a chart scaled with CSS', () => {
+    it('moves the slide by the distance the pointer moved on the chart', () => {
+      const { container } = render(<ZoomedChart />);
+      mockChartScale(container, 2);
+      setViewport({ start: 0.25, end: 0.5 });
+
+      // 76px on screen is 38px of the 380px rail
+      drag(slide(container), 100, 176);
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.35);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.6);
+    });
+
+    it('moves a traveller by the distance the pointer moved on the chart', () => {
+      const { container } = render(<ZoomedChart />);
+      mockChartScale(container, 0.5);
+
+      // 19px on screen is 38px of the 380px rail
+      drag(travellers(container)[0], 100, 119);
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.1);
+      expect(zoomApi.viewport.x.end).toBe(1);
+    });
+
+    it('ignores a scale of zero', () => {
+      const { container } = render(<ZoomedChart />);
+      mockChartScale(container, 0);
+
+      drag(travellers(container)[0], 100, 138);
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.1);
+    });
   });
 
   it('keeps a viewport that is already zoomed in deeper than maxZoom', () => {

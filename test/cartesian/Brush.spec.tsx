@@ -31,6 +31,7 @@ import { selectChartDataWithIndexes } from '../../src/state/selectors/dataSelect
 import { useIsPanorama } from '../../src/context/PanoramaContext';
 import { RechartsRootState } from '../../src/state/store';
 import { expectBrush } from '../helper/expectBrush';
+import { mockChartScale } from '../helper/mockChartScale';
 import { expectYAxisTicks } from '../helper/expectAxisTicks';
 import { expectLastCalledWith } from '../helper/expectLastCalledWith';
 import { userEventSetup } from '../helper/userEventSetup';
@@ -534,6 +535,55 @@ describe('<Brush />', () => {
     );
 
     expect(container.querySelectorAll('.recharts-layer.recharts-brush-texts')).toHaveLength(1);
+  });
+
+  describe('in a chart scaled with CSS', () => {
+    const renderScaled = (scale: number) => {
+      const { container } = render(
+        <LineChart width={400} height={300} data={data}>
+          <Line dataKey="value" isAnimationActive={false} />
+          <Brush x={0} width={400} travellerWidth={10} startIndex={2} endIndex={6} />
+        </LineChart>,
+      );
+      mockChartScale(container, scale);
+      const xs = () =>
+        Array.from(container.querySelectorAll('.recharts-brush-traveller rect'), rect =>
+          Number(rect.getAttribute('x')),
+        );
+      return { container, xs };
+    };
+
+    it.each([0.5, 1, 2])('moves a traveller by the distance the pointer moved on the chart at scale %s', scale => {
+      const { container, xs } = renderScaled(scale);
+      const [startBefore, endBefore] = xs();
+      assertNotNull(startBefore);
+      const traveller = container.querySelector('.recharts-brush-traveller');
+      assertNotNull(traveller);
+
+      fireEvent.mouseDown(traveller, { clientX: 100 });
+      fireEvent.mouseMove(window, { clientX: 100 + 20 * scale });
+      // A second move, because each one is measured from the one before
+      fireEvent.mouseMove(window, { clientX: 100 + 40 * scale });
+
+      expect(xs()[0]).toBeCloseTo(startBefore + 40);
+      expect(xs()[1]).toBe(endBefore);
+    });
+
+    it.each([0.5, 1, 2])('moves the slide by the distance the pointer moved on the chart at scale %s', scale => {
+      const { container, xs } = renderScaled(scale);
+      const [startBefore, endBefore] = xs();
+      assertNotNull(startBefore);
+      assertNotNull(endBefore);
+      const slide = container.querySelector('.recharts-brush-slide');
+      assertNotNull(slide);
+
+      fireEvent.mouseDown(slide, { clientX: 100 });
+      fireEvent.mouseMove(window, { clientX: 100 + 20 * scale });
+      fireEvent.mouseMove(window, { clientX: 100 + 40 * scale });
+
+      expect(xs()[0]).toBeCloseTo(startBefore + 40);
+      expect(xs()[1]).toBeCloseTo(endBefore + 40);
+    });
   });
 
   describe('Brush a11y features', () => {
