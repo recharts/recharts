@@ -28,6 +28,9 @@ import { useAppDispatch, useAppSelector, useAppStateReader } from '../state/hook
 import { ChartData } from '../state/chartDataSlice';
 import { setAxisViewport, setValueAxisFit } from '../state/zoomSlice';
 import { selectCategoricalDimension } from '../state/selectors/axisSelectors';
+import { selectIsOffScreen } from '../state/selectors/zoomOffScreenSelectors';
+import { noZoomAnimation, ZoomAnimationRegistryContext } from '../animation/zoomAnimationRegistry';
+import type { ZoomAnimation } from '../animation/zoomAnimationRegistry';
 import { selectIsZoomSupported } from '../state/selectors/zoomSelectors';
 import { selectDataPlacement, selectVisibleDataIndexes, valueAxisFit } from '../state/selectors/visibleDataSelectors';
 import { DataPlacement, viewportOfDataIndexes } from '../util/zoom/dataIndexViewport';
@@ -1255,12 +1258,18 @@ function useShowDataIndexes(): (indexes: BrushStartEndIndex) => void {
 }
 
 /**
+ * A Brush usually selects a small part of the data, so the series skip what is out of sight. The rest of the
+ * zoom-aware animation stays out of the bundle: this Brush moves in steps, and series animate each of them.
+ */
+const skipOffScreen: ZoomAnimation = { ...noZoomAnimation, selectIsOffScreen };
+
+const noDataIndexes: BrushStartEndIndex = { startIndex: 0, endIndex: 0 };
+
+/**
  * The Brush of a chart without `ZoomAndPan`. It selects whole data points, like it always has: its
  * travellers stop on data points, `gap` applies, and `onChange` reports the indexes. What it selects
  * is the zoom viewport of the categorical axis, so the Brush follows that viewport however it changes.
  */
-const noDataIndexes: BrushStartEndIndex = { startIndex: 0, endIndex: 0 };
-
 function BrushInternal(props: BrushInternalProps) {
   const chartData = useChartData();
   const dataIndexes = useAppSelector(selectVisibleDataIndexes) ?? noDataIndexes;
@@ -1271,6 +1280,14 @@ function BrushInternal(props: BrushInternalProps) {
   const { startIndex: startIndexFromProps, endIndex: endIndexFromProps, onChange: onChangeFromProps } = props;
   const dispatch = useAppDispatch();
   const hasValueAxisFit = useAppSelector(state => state.zoom.valueAxisFit != null);
+
+  const zoomAnimationRegistry = useContext(ZoomAnimationRegistryContext);
+  useLayoutEffect(() => {
+    // `ZoomAndPan` and `useZoom` register functions that do this and more, so do not replace theirs.
+    if (zoomAnimationRegistry.get() === noZoomAnimation) {
+      zoomAnimationRegistry.register(skipOffScreen);
+    }
+  }, [zoomAnimationRegistry]);
 
   useLayoutEffect(() => {
     // The value axis fits the selected data, as it did when the Brush sliced the data.

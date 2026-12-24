@@ -314,7 +314,6 @@
   "lib/util/getEveryNth.js",
   "lib/util/getMaxDotSize.js",
   "lib/util/getRelativeCoordinate.js",
-  "lib/util/getSliced.js",
   "lib/util/isDomainSpecifiedByUser.js",
   "lib/util/isWellBehavedNumber.js",
   "lib/util/payload",

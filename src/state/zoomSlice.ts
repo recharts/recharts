@@ -3,8 +3,6 @@ import { castDraft } from './castDraft';
 import type { ZoomGestureSettings } from '../chart/zoom/zoomGestureSettings';
 import { AxisViewport, FULL_VIEWPORT, ZoomViewport } from '../util/zoom/viewport';
 import type { RechartsRootState } from './store';
-import type { ChartData } from './chartDataSlice';
-import type { ChartDataInRange } from './selectors/dataSelectors';
 
 /**
  * The two spatial dimensions a cartesian chart can be zoomed along.
@@ -37,10 +35,8 @@ export type ZoomGestureKind = keyof ZoomGestureSettings;
  * synchronisation hands it to the charts with the same `syncId`.
  */
 export type ValueAxisFit = {
-  /** All the chart data, with the indexes of the first and the last visible data point. */
-  readonly selectDataInRange: (state: RechartsRootState) => ChartDataInRange;
-  /** Only the visible data points. */
-  readonly selectDataArray: (state: RechartsRootState) => ChartData;
+  /** The indexes of the visible data points, in ascending order. Not always a range: the data may not be sorted. */
+  readonly selectVisibleIndexes: (state: RechartsRootState) => ReadonlyArray<number>;
 };
 
 /**

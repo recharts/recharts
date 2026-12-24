@@ -48,7 +48,7 @@ import {
   TooltipEventType,
 } from '../../util/types';
 import { AppliedChartData, ChartData } from '../chartDataSlice';
-import { selectChartDataArray, selectChartDataInFullRange, selectChartDataState } from './dataSelectors';
+import { selectChartDataArray, selectChartDataState } from './dataSelectors';
 import { GraphicalItemSettings } from '../graphicalItemsSlice';
 import { ReferenceAreaSettings, ReferenceDotSettings, ReferenceLineSettings } from '../referenceElementsSlice';
 import { selectChartName, selectReverseStackOrder, selectStackOffsetType } from './rootPropsSelectors';
@@ -147,7 +147,7 @@ const selectAnyTooltipItemUsesChartData: (state: RechartsRootState) => boolean =
  * Data for tooltip: all of it. Zoom keeps all the data, and the Tooltip never displays inside the panorama.
  */
 export const selectTooltipDisplayedData: (state: RechartsRootState) => ChartData = createSelector(
-  [selectTooltipGraphicalItemsData, selectChartDataInFullRange],
+  [selectTooltipGraphicalItemsData, selectChartDataArray],
   combineDisplayedData,
 );
 
@@ -161,7 +161,7 @@ const selectAllTooltipAppliedValues: (state: RechartsRootState) => AppliedChartD
     selectTooltipDisplayedData,
     selectTooltipAxis,
     selectAllGraphicalItemsSettings,
-    selectChartDataInFullRange,
+    selectChartDataArray,
     selectAnyTooltipItemUsesChartData,
     selectTooltipGraphicalItemsData,
     selectChartLayout,
@@ -198,7 +198,7 @@ const selectTooltipStackGroups: (state: RechartsRootState) => Record<StackId, St
 const selectTooltipDomainOfStackGroups: (state: RechartsRootState) => NumberDomain | undefined = createSelector(
   [
     selectTooltipStackGroups,
-    selectChartDataInFullRange,
+    selectChartDataArray,
     selectTooltipAxisType,
     selectTooltipDomainFromUserPreferences,
     selectAllErrorBarSettings,

@@ -1,11 +1,7 @@
 import React from 'react';
 import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  selectChartDataArray,
-  selectChartDataInFullRange,
-  selectChartDataState,
-} from '../../../src/state/selectors/dataSelectors';
+import { selectChartDataArray, selectChartDataState } from '../../../src/state/selectors/dataSelectors';
 import { Area, BarChart, Brush, ComposedChart, Line, Scatter } from '../../../src';
 import { PageData } from '../../_data';
 import { ChartDataState, setChartData, setComputedData } from '../../../src/state/chartDataSlice';
@@ -36,18 +32,6 @@ describe('selectChartDataArray', () => {
     expect(empty).toEqual([]);
     store.dispatch(setComputedData({ nodes: [] }));
     expect(selectChartDataArray(store.getState())).toBe(empty);
-  });
-});
-
-describe('selectChartDataInFullRange', () => {
-  it('covers all the data', () => {
-    const store = createRechartsStore();
-    store.dispatch(setChartData([{ value: 1 }, { value: 2 }]));
-    expect(selectChartDataInFullRange(store.getState())).toEqual({
-      chartData: [{ value: 1 }, { value: 2 }],
-      dataStartIndex: 0,
-      dataEndIndex: Infinity,
-    });
   });
 });
 

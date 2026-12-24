@@ -231,9 +231,9 @@ describe('<Brush />', () => {
       const dotsInPanorama = selectAllDotsInPanorama(container);
       expect(dotsInPanorama).toHaveLength(data.length);
 
-      // The main chart keeps all of its dots, and its clip path hides the ones outside of the plot area.
+      // The main chart skips the dots far outside of the plot area, and its clip path hides the ones close to it.
       const dotsInMainChart = selectAllDotsInMainChart(container);
-      expect(dotsInMainChart).toHaveLength(data.length);
+      expect(dotsInMainChart.length).toBeLessThan(data.length);
       const plotLeft = 5;
       const visibleDots = Array.from(dotsInMainChart).filter(dot => Number(dot.getAttribute('cx')) >= plotLeft - 0.5);
       expect(visibleDots).toHaveLength(data.length - 6);

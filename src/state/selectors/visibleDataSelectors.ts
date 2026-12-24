@@ -1,7 +1,6 @@
 import { createSelector } from 'reselect';
 import type { RechartsRootState } from '../store';
 import { AxisId, defaultAxisId } from '../cartesianAxisSlice';
-import type { ChartData } from '../chartDataSlice';
 import type { ValueAxisFit } from '../zoomSlice';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import {
@@ -11,7 +10,7 @@ import {
   selectBaseAxis,
   selectCategoricalViewport,
 } from './axisSelectors';
-import { ChartDataInRange, selectChartDataArray } from './dataSelectors';
+import { selectChartDataArray } from './dataSelectors';
 import { getValueByDataKey } from '../../util/ChartUtils';
 import { isNumber } from '../../util/DataUtils';
 import { isFullViewport } from '../../util/zoom/viewport';
@@ -163,31 +162,25 @@ export function selectVisibleDataIndexes(state: RechartsRootState): DataIndexRan
   return selectZoomedDataIndexes(state);
 }
 
-const selectChartDataInVisibleRange: (state: RechartsRootState) => ChartDataInRange = createSelector(
-  [(state: RechartsRootState) => state.chartData.chartData, selectZoomedDataIndexes],
-  (chartData, { startIndex, endIndex }): ChartDataInRange => ({
-    chartData,
-    dataStartIndex: startIndex,
-    dataEndIndex: endIndex,
-  }),
-);
-
-const selectChartDataArrayInVisibleRange: (state: RechartsRootState) => ChartData = createSelector(
+const selectVisibleIndexes: (state: RechartsRootState) => ReadonlyArray<number> = createSelector(
   [selectChartDataArray, selectZoomedDataIndexes, selectDataPlacement, selectCategoricalViewport],
-  (data, { startIndex, endIndex }, placement, viewport): ChartData => {
-    const dataInRange = data.slice(startIndex, endIndex + 1);
+  (data, { startIndex, endIndex }, placement, viewport): ReadonlyArray<number> => {
+    if (data.length === 0) {
+      return [];
+    }
+    const indexes = Array.from({ length: endIndex - startIndex + 1 }, (_, offset) => startIndex + offset);
     // One data point is there also when none is inside of the viewport: then it is the nearest one.
     if (placement?.kind !== 'points' || startIndex === endIndex) {
-      return dataInRange;
+      return indexes;
     }
     // When the data is not sorted along the axis, points outside of the viewport can be between visible ones.
-    return dataInRange.filter((_, index) => isPositionInViewport(placement.positions[startIndex + index], viewport));
+    return indexes.filter(index => isPositionInViewport(placement.positions[index], viewport));
   },
   {
     // Most steps of a pan or a zoom show the same data points, and then the value axis stays as it is.
     memoizeOptions: {
-      resultEqualityCheck: (a: ChartData, b: ChartData) =>
-        a.length === b.length && a.every((entry, index) => entry === b[index]),
+      resultEqualityCheck: (a: ReadonlyArray<number>, b: ReadonlyArray<number>) =>
+        a.length === b.length && a.every((index, position) => index === b[position]),
     },
   },
 );
@@ -195,7 +188,4 @@ const selectChartDataArrayInVisibleRange: (state: RechartsRootState) => ChartDat
 /**
  * Makes the value axis fit the data visible in the zoom viewport. A Brush registers it.
  */
-export const valueAxisFit: ValueAxisFit = {
-  selectDataInRange: selectChartDataInVisibleRange,
-  selectDataArray: selectChartDataArrayInVisibleRange,
-};
+export const valueAxisFit: ValueAxisFit = { selectVisibleIndexes };

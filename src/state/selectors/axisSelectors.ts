@@ -37,12 +37,7 @@ import {
 } from '../cartesianAxisSlice';
 import { RechartsRootState } from '../store';
 import type { ValueAxisFit, ZoomDimension } from '../zoomSlice';
-import {
-  ChartDataInRange,
-  selectChartDataArray,
-  selectChartDataInFullRange,
-  selectChartDataState,
-} from './dataSelectors';
+import { selectChartDataArray, selectChartDataState } from './dataSelectors';
 import {
   isWellFormedNumberDomain,
   numericalDomainSpecifiedWithoutRequiringData,
@@ -483,48 +478,34 @@ const selectActiveValueAxisFit = (state: RechartsRootState): ValueAxisFit | unde
 };
 
 /**
- * For stacks, which are looked up by index: the chart data, with the range of indexes that the domain of the given axis covers: on the value
- * axis of a zoomed chart with a Brush, the data visible in the viewport of the categorical axis;
- * otherwise all of it. Items with data of their own are never sliced.
+ * The indexes of the chart data that the domain of the given axis covers: on the value axis of a zoomed
+ * chart with a Brush, the data visible in the viewport of the categorical axis. Otherwise `undefined`,
+ * which means all of it.
  */
-const selectChartDataInAxisDomain = (
+const selectDataIndexesInAxisDomain = (
   state: RechartsRootState,
   axisType: AllAxisTypes,
   _axisId: AxisId,
   isPanorama: boolean,
-): ChartDataInRange => {
-  const fit =
-    isPanorama || !isValueAxis(selectChartLayout(state), axisType) ? undefined : selectActiveValueAxisFit(state);
-  return fit == null ? selectChartDataInFullRange(state) : fit.selectDataInRange(state);
+): ReadonlyArray<number> | undefined => {
+  if (isPanorama || !isValueAxis(selectChartLayout(state), axisType)) {
+    return undefined;
+  }
+  return selectActiveValueAxisFit(state)?.selectVisibleIndexes(state);
 };
 
-const selectChartDataArrayInAxisDomain = (
-  state: RechartsRootState,
-  axisType: AllAxisTypes,
-  _axisId: AxisId,
-  isPanorama: boolean,
-): ChartData => {
-  const fit =
-    isPanorama || !isValueAxis(selectChartLayout(state), axisType) ? undefined : selectActiveValueAxisFit(state);
-  return fit == null ? selectChartDataArray(state) : fit.selectDataArray(state);
-};
-
-/** The chart data that the domain of the given axis covers, and only that, so all of it is in the range. */
-const selectOnlyChartDataInAxisDomain: (
+/** The chart data that the domain of the given axis covers. Items with data of their own are not part of it. */
+const selectChartDataArrayInAxisDomain: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
   isPanorama: boolean,
-) => ChartDataInRange = createSelector([selectChartDataArrayInAxisDomain], (chartData): ChartDataInRange => ({
-  chartData,
-  dataStartIndex: 0,
-  dataEndIndex: Infinity,
-}));
+) => ChartData = createSelector(
+  [selectChartDataArray, selectDataIndexesInAxisDomain],
+  (chartData, indexes): ChartData => indexes?.map(index => chartData[index]) ?? chartData,
+);
 
-export const combineDisplayedData = (
-  graphicalItemsData: ChartData,
-  { chartData = [], dataStartIndex, dataEndIndex }: ChartDataInRange,
-): ChartData => {
+export const combineDisplayedData = (graphicalItemsData: ChartData, chartData: ChartData): ChartData => {
   if (graphicalItemsData.length > 0) {
     /*
      * There is no slicing when data is defined on graphical items. Why?
@@ -539,7 +520,7 @@ export const combineDisplayedData = (
      */
     return graphicalItemsData;
   }
-  return chartData.slice(dataStartIndex, dataEndIndex + 1);
+  return chartData;
 };
 
 /**
@@ -555,7 +536,7 @@ export const selectDisplayedData: (
   axisId: AxisId,
   isPanorama: boolean,
 ) => ChartData = createSelector(
-  [selectCartesianGraphicalItemsData, selectOnlyChartDataInAxisDomain],
+  [selectCartesianGraphicalItemsData, selectChartDataArrayInAxisDomain],
   combineDisplayedData,
 );
 
@@ -596,7 +577,7 @@ export const combineAllAppliedValues = (
   displayedData: ChartData,
   axisSettings: BaseCartesianAxis,
   items: ReadonlyArray<GraphicalItemSettings>,
-  { chartData = [], dataStartIndex, dataEndIndex }: ChartDataInRange,
+  chartData: ChartData,
   anyItemUsesChartData: boolean,
   graphicalItemsData: ChartData,
   layout: LayoutType | undefined,
@@ -604,8 +585,7 @@ export const combineAllAppliedValues = (
 ): AppliedChartData => {
   const appliedValues = combineAppliedValues(displayedData, axisSettings, items, layout, axisType);
   if (anyItemUsesChartData && axisSettings?.dataKey != null && graphicalItemsData.length > 0) {
-    const chartDataSlice = chartData.slice(dataStartIndex, dataEndIndex + 1);
-    const chartAppliedValues: AppliedChartData = chartDataSlice
+    const chartAppliedValues: AppliedChartData = chartData
       .map(item => ({ value: getValueByDataKey(item, axisSettings.dataKey) }))
       .filter(av => av.value != null);
     return [...chartAppliedValues, ...appliedValues];
@@ -629,7 +609,7 @@ export const selectAllAppliedValues: (
     selectDisplayedData,
     selectBaseAxis,
     selectCartesianItemsSettings,
-    selectOnlyChartDataInAxisDomain,
+    selectChartDataArrayInAxisDomain,
     selectAnyCartesianItemsUsesChartData,
     selectCartesianGraphicalItemsData,
     selectChartLayout,
@@ -851,9 +831,10 @@ export const selectAllErrorBarSettings = (state: RechartsRootState): ErrorBarsSt
 function extendDomainToStackedErrorBars(
   domainOfStackGroups: NumberDomain | undefined,
   stackGroups: AllStackGroups | undefined,
-  { chartData, dataStartIndex, dataEndIndex }: ChartDataInRange,
+  chartData: ChartData,
   errorBars: ErrorBarsState,
   axisType: AllAxisTypes,
+  dataIndexes: ReadonlyArray<number> | undefined,
 ): NumberDomain | undefined {
   let [lowerEnd, upperEnd] = domainOfStackGroups ?? [Infinity, -Infinity];
   Object.values(stackGroups ?? {}).forEach(({ stackedData, graphicalItems }) => {
@@ -864,10 +845,13 @@ function extendDomainToStackedErrorBars(
       if (!relevantErrorBars?.length) {
         return;
       }
-      const entries = item.data?.length ? item.data : chartData?.slice(dataStartIndex, dataEndIndex + 1);
-      entries?.forEach((entry, index) => {
-        const stackedValue = stackedData[seriesIndex]?.[index + dataStartIndex];
-        getErrorDomainByDataKey(entry, stackedValue?.[1], relevantErrorBars).forEach(value => {
+      const hasOwnData = Boolean(item.data?.length);
+      const entries = (hasOwnData ? item.data : undefined) ?? chartData;
+      // The indexes are those of the chart data, so an item with data of its own is not limited to them.
+      const indexes = (hasOwnData ? undefined : dataIndexes) ?? entries.keys();
+      Array.from(indexes).forEach(index => {
+        const stackedValue = stackedData[seriesIndex]?.[index];
+        getErrorDomainByDataKey(entries[index], stackedValue?.[1], relevantErrorBars).forEach(value => {
           lowerEnd = Math.min(lowerEnd, value);
           upperEnd = Math.max(upperEnd, value);
         });
@@ -879,10 +863,12 @@ function extendDomainToStackedErrorBars(
 
 export const combineDomainOfStackGroups = (
   stackGroups: AllStackGroups | undefined,
-  chartDataInRange: ChartDataInRange,
+  chartData: ChartData,
   axisType: AllAxisTypes,
   domainFromUserPreference: NumberDomain | undefined,
   errorBars: ErrorBarsState,
+  /** The indexes of the data to include. All of it when `undefined`. */
+  dataIndexes?: ReadonlyArray<number>,
 ): NumberDomain | undefined => {
   if (domainFromUserPreference != null) {
     // User has specified a domain, so we respect that and we can skip computing anything else
@@ -893,11 +879,12 @@ export const combineDomainOfStackGroups = (
     return undefined;
   }
   return extendDomainToStackedErrorBars(
-    getDomainOfStackGroups(stackGroups, chartDataInRange.dataStartIndex, chartDataInRange.dataEndIndex),
+    getDomainOfStackGroups(stackGroups, dataIndexes),
     stackGroups,
-    chartDataInRange,
+    chartData,
     errorBars,
     axisType,
+    dataIndexes,
   );
 };
 
@@ -957,10 +944,11 @@ export const selectDomainOfStackGroups: (
 ) => NumberDomain | undefined = createSelector(
   [
     selectStackGroups,
-    selectChartDataInAxisDomain,
+    selectChartDataArray,
     pickAxisType,
     selectDomainFromUserPreference,
     selectAllErrorBarSettings,
+    selectDataIndexesInAxisDomain,
   ],
   combineDomainOfStackGroups,
   {

@@ -5,10 +5,13 @@ import {
   Bar,
   BarChart,
   Brush,
+  ComposedChart,
+  ErrorBar,
   Line,
   LineChart,
   RadialBar,
   RadialBarChart,
+  Scatter,
   usePlotArea,
   useYAxisDomain,
   useZoom,
@@ -17,6 +20,9 @@ import {
 } from '../../src';
 import type { UseZoomResult } from '../../src';
 import { assertNotNull } from '../helper/assertNotNull';
+import { createRechartsStore } from '../../src/state/store';
+import { setAxisViewport } from '../../src/state/zoomSlice';
+import { valueAxisFit } from '../../src/state/selectors/visibleDataSelectors';
 
 type Point = { x: number; uv: number };
 
@@ -108,6 +114,55 @@ describe('Brush without ZoomAndPan', () => {
       zoomX(0, 0.35);
       expect(yDomains.main).toEqual([0, 4]);
     });
+  });
+
+  it('fits the value axis of stacked bars and their error bars only to the visible points of unsorted data', () => {
+    const data = [
+      { x: 0, uv: 1, error: 1 },
+      { x: 100, uv: 1000, error: 500 },
+      { x: 20, uv: 3, error: 1 },
+      { x: 30, uv: 4, error: 2 },
+    ];
+    render(
+      <BarChart width={400} height={300} data={data}>
+        <XAxis type="number" dataKey="x" domain={[0, 100]} />
+        <YAxis />
+        <Bar dataKey="uv" stackId="a" isAnimationActive={false} />
+        <Bar dataKey="uv" stackId="a" isAnimationActive={false}>
+          <ErrorBar dataKey="error" isAnimationActive={false} />
+        </Bar>
+        <Brush />
+        <Probe />
+      </BarChart>,
+    );
+    zoomX(0, 0.35);
+    // two bars of 4 on top of each other, and an error of 2
+    expect(yDomains.main).toEqual([0, 10]);
+  });
+
+  it('renders only the elements in and near the selection', () => {
+    const { container, rerender } = render(<div />);
+    const chart = (brush: ReactNode) => (
+      <ComposedChart width={400} height={300} data={evenData(1000)}>
+        <XAxis dataKey="x" />
+        <Bar dataKey="uv" isAnimationActive={false} />
+        <Line dataKey="uv" isAnimationActive={false} dot />
+        <Scatter dataKey="uv" isAnimationActive={false} />
+        {brush}
+      </ComposedChart>
+    );
+    rerender(chart(<Brush startIndex={500} endIndex={519} />));
+    ['.recharts-bar-rectangle', '.recharts-line-dot', '.recharts-scatter-symbol'].forEach(selector => {
+      const { length } = container.querySelectorAll(selector);
+      expect(length).toBeGreaterThanOrEqual(20);
+      expect(length).toBeLessThan(40);
+    });
+  });
+
+  it('has no visible indexes when the data is empty but the chart is zoomed', () => {
+    const store = createRechartsStore();
+    store.dispatch(setAxisViewport({ dimension: 'x', viewport: { start: 0.2, end: 0.6 } }));
+    expect(valueAxisFit.selectVisibleIndexes(store.getState())).toEqual([]);
   });
 
   it('continues from its last selection when the data was empty in between', () => {

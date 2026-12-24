@@ -2,7 +2,7 @@ import { createSelector } from 'reselect';
 import { AppliedChartData, ChartData } from '../chartDataSlice';
 import { RechartsRootState } from '../store';
 import { AxisId, BaseCartesianAxis } from '../cartesianAxisSlice';
-import { selectChartDataArray, selectChartDataInFullRange, selectChartDataState } from './dataSelectors';
+import { selectChartDataArray, selectChartDataState } from './dataSelectors';
 import {
   AppliedChartDataWithErrorDomain,
   combineAppliedValues,
@@ -69,7 +69,7 @@ export const selectPolarDisplayedData: (
   state: RechartsRootState,
   axisType: PolarAxisType,
   polarAxisId: AxisId,
-) => ChartData = createSelector([selectPolarGraphicalItemsData, selectChartDataInFullRange], combineDisplayedData);
+) => ChartData = createSelector([selectPolarGraphicalItemsData, selectChartDataArray], combineDisplayedData);
 
 export const selectPolarAppliedValues: (
   state: RechartsRootState,
@@ -160,7 +160,7 @@ const selectDomainOfPolarStackGroups: (
 ) => NumberDomain | undefined = createSelector(
   [
     selectPolarStackGroups,
-    selectChartDataInFullRange,
+    selectChartDataArray,
     pickAxisType,
     selectDomainFromUserPreference,
     selectAllErrorBarSettings,

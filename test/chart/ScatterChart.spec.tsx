@@ -2227,9 +2227,9 @@ describe('Tooltip integration', () => {
           <Brush startIndex={3} endIndex={7} />
         </ScatterChart>,
       );
-      // The Brush zooms the chart, so all the points are drawn, and d0..d2 are left of the plot.
-      expect(container.querySelectorAll(scatterChartMouseHoverTooltipSelector)).toHaveLength(10);
-      showTooltip(container, `${scatterChartMouseHoverTooltipSelector}:nth-child(${point + 3})`);
+      // One more point on each side, d2 and d8, is close enough to the plot area to be drawn.
+      expect(container.querySelectorAll(scatterChartMouseHoverTooltipSelector)).toHaveLength(7);
+      showTooltip(container, `${scatterChartMouseHoverTooltipSelector}:nth-child(${point + 1})`);
       expectTooltipPayload(container, '', expected);
     });
 

@@ -417,7 +417,7 @@ describe('selectDisplayedData', () => {
         z: 1184,
       },
     ]);
-    expect(spy).toHaveBeenCalledTimes(3);
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 
   it('should return data defined in the chart root regardless of the axis ID match', () => {

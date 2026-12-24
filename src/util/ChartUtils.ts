@@ -37,7 +37,6 @@ import { ValueType } from '../component/DefaultTooltipContent';
 import { LegendSettings } from '../state/legendSlice';
 import { AxisRange, BaseAxisWithScale } from '../state/selectors/axisSelectors';
 import { StackGroup } from './stacks/stackTypes';
-import { getSliced } from './getSliced';
 import { isWellBehavedNumber } from './isWellBehavedNumber';
 import { RechartsScale } from './scale/RechartsScale';
 import { isOutsidePosition } from '../cartesian/getCartesianPosition';
@@ -631,8 +630,8 @@ const makeDomainFinite = (domain: NumberDomain): NumberDomain => {
 
 export const getDomainOfStackGroups = (
   stackGroups: Record<StackId, StackGroup> | undefined,
-  startIndex: number,
-  endIndex: number,
+  /** The indexes of the data to include. All of it when `undefined`. */
+  dataIndexes?: ReadonlyArray<number>,
 ): NumberDomain | undefined => {
   if (stackGroups == null || Object.keys(stackGroups).length === 0) {
     return undefined;
@@ -647,8 +646,7 @@ export const getDomainOfStackGroups = (
         const { stackedData } = group;
         const domain: NumberDomain = stackedData.reduce(
           (res: NumberDomain, entry): NumberDomain => {
-            const sliced = getSliced(entry, startIndex, endIndex);
-            const s = getDomainOfSingle(sliced);
+            const s = getDomainOfSingle(dataIndexes?.map(index => entry[index] ?? []) ?? entry);
             if (!isWellBehavedNumber(s[0]) || !isWellBehavedNumber(s[1])) {
               return res;
             }
