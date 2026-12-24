@@ -29,6 +29,7 @@ import { ChartData, setDataStartEndIndexes } from '../state/chartDataSlice';
 import { BrushSettings, setBrushSettings } from '../state/brushSlice';
 import { useUniqueId } from '../util/useUniqueId';
 import { PanoramaContextProvider } from '../context/PanoramaContext';
+import { useGetChartScaleX } from '../context/chartElementContext';
 import { BrushPanoramaSurface } from '../container/RootSurface';
 import { selectBrushDimensions } from '../state/selectors/brushSelectors';
 import { useBrushChartSynchronisation } from '../synchronisation/useChartSynchronisation';
@@ -834,6 +835,7 @@ function BrushWithState(props: BrushWithStateProps) {
    * instead of closing over the render they were created in.
    */
   const dragRef = useRef<DragState | null>(null);
+  const getChartScaleX = useGetChartScaleX();
   const propsRef = useRef(props);
   const scaleValuesRef = useRef(scaleValues);
   const scaleRef = useRef(scale);
@@ -893,7 +895,7 @@ function BrushWithState(props: BrushWithStateProps) {
         gap,
       } = propsRef.current;
       const { startX, endX } = current;
-      let delta = e.pageX - current.originX;
+      let delta = (e.pageX - current.originX) / getChartScaleX();
 
       if (delta > 0) {
         delta = Math.min(delta, bx + bwidth - tw - endX, bx + bwidth - tw - startX);
@@ -918,7 +920,7 @@ function BrushWithState(props: BrushWithStateProps) {
 
       updateDrag({ ...current, startX: startX + delta, endX: endX + delta, originX: e.pageX });
     },
-    [updateDrag],
+    [updateDrag, getChartScaleX],
   );
 
   const handleTravellerMove = useCallback(
@@ -927,7 +929,7 @@ function BrushWithState(props: BrushWithStateProps) {
       const prevValue = current[travellerId];
       const { x: bx, width: bwidth, travellerWidth: tw, onChange, gap, data: d } = propsRef.current;
 
-      let delta = e.pageX - current.originX;
+      let delta = (e.pageX - current.originX) / getChartScaleX();
       if (delta > 0) {
         delta = Math.min(delta, bx + bwidth - tw - prevValue);
       } else if (delta < 0) {
@@ -955,7 +957,7 @@ function BrushWithState(props: BrushWithStateProps) {
         onChange(newIndex);
       }
     },
-    [updateDrag],
+    [updateDrag, getChartScaleX],
   );
 
   const handleDrag = useCallback(
