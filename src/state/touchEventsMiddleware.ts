@@ -7,7 +7,7 @@ import {
 } from '@reduxjs/toolkit';
 import * as React from 'react';
 import { AppDispatch, RechartsRootState } from './store';
-import { setActiveMouseOverItemIndex, setMouseOverAxisIndex } from './tooltipSlice';
+import { mouseLeaveChart, setActiveMouseOverItemIndex, setMouseOverAxisIndex } from './tooltipSlice';
 import { selectActivePropsFromChartPointer } from './selectors/selectActivePropsFromChartPointer';
 
 import { getRelativeCoordinate } from '../util/getRelativeCoordinate';
@@ -66,6 +66,15 @@ export function createTouchEventMiddleware(): ListenerMiddlewareInstance<Rechart
         cancelPending();
       }
     },
+  });
+
+  /*
+   * A touchmove that is still waiting for its frame or timeout must not run after the tooltip was closed,
+   * otherwise it would show the tooltip again.
+   */
+  touchEventMiddleware.startListening({
+    actionCreator: mouseLeaveChart,
+    effect: cancelPending,
   });
 
   touchEventMiddleware.startListening({
