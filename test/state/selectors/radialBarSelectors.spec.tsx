@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { RadialBarChart, RadialBar } from '../../../src';
 import { createSelectorTestCase } from '../../helper/createSelectorTestCase';
 import { selectRadialBarSectors } from '../../../src/state/selectors/radialBarSelectors';
@@ -29,10 +29,16 @@ describe('selectRadialBarSectors', () => {
 
   const renderTestCase = createSelectorTestCase(({ children }) => (
     <RadialBarChart width={500} height={500} data={data}>
-      <RadialBar dataKey="pv" isAnimationActive={false} />
+      <RadialBar id="radial-bar-uv" dataKey="pv" isAnimationActive={false} />
       {children}
     </RadialBarChart>
   ));
+
+  it('should return one sector per data point', () => {
+    const { spy } = renderTestCase(state => selectRadialBarSectors(state, 0, 0, radialBarSettings, undefined));
+    const sectors = spy.mock.calls[spy.mock.calls.length - 1][0];
+    expect(sectors).toHaveLength(data.length);
+  });
 
   it('should return the same instance on re-render if inputs are stable', () => {
     assertStableBetweenRenders(renderTestCase, state =>
