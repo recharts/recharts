@@ -139,7 +139,27 @@ export const appendOffsetOfLegend = (
 
 const noOffset: OffsetVertical & OffsetHorizontal = { top: 0, right: 0, bottom: 0, left: 0 };
 
-const sides = ['top', 'right', 'bottom', 'left'] as const;
+/**
+ * @param settings settings of one Legend
+ * @returns the side of the chart where the Legend needs space, or null if it does not move the plot area
+ */
+const getLegendSide = ({
+  align,
+  verticalAlign,
+  layout,
+  position,
+}: LegendSettings): keyof (OffsetVertical & OffsetHorizontal) | null => {
+  if (position != null) {
+    return position === 'top' || position === 'right' || position === 'bottom' || position === 'left' ? position : null;
+  }
+  if ((layout === 'vertical' || (layout === 'horizontal' && verticalAlign === 'middle')) && align !== 'center') {
+    return align;
+  }
+  if ((layout === 'horizontal' || (layout === 'vertical' && align === 'center')) && verticalAlign !== 'middle') {
+    return verticalAlign;
+  }
+  return null;
+};
 
 /**
  * Computes how much space all Legends together need on each side of the chart.
@@ -149,17 +169,16 @@ const sides = ['top', 'right', 'bottom', 'left'] as const;
  * @returns space needed on each side, in pixels
  */
 export const getSpaceForLegends = (legends: ReadonlyArray<LegendRegistration>): OffsetVertical & OffsetHorizontal => {
-  const result = { ...noOffset };
+  const result: Partial<OffsetVertical & OffsetHorizontal> = {};
   legends.forEach(({ settings, size }) => {
-    const space = appendOffsetOfLegend(noOffset, settings, size);
-    sides.forEach(side => {
-      // Zero means that this Legend is on another side. Negative space is possible, with a negative Legend offset.
-      if (space[side] !== 0) {
-        result[side] = result[side] === 0 ? space[side] : Math.max(result[side], space[side]);
-      }
-    });
+    const side = getLegendSide(settings);
+    if (side != null) {
+      const space = appendOffsetOfLegend(noOffset, settings, size)[side];
+      // Space can be negative, if the Legend has a negative offset, so the first Legend must not compare with zero.
+      result[side] = Math.max(result[side] ?? space, space);
+    }
   });
-  return result;
+  return { ...noOffset, ...result };
 };
 
 export const isCategoricalAxis = (layout: LayoutType, axisType: AxisType) =>

@@ -3572,7 +3572,12 @@ describe('<Legend />', () => {
         </>,
       );
       expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ top: 5 + size.height, bottom: 5 + size.height }));
-      rerender(<Legend key="top" verticalAlign="top" />);
+      // Same Fragment, so that the top Legend stays mounted and does not register again.
+      rerender(
+        <>
+          <Legend key="top" verticalAlign="top" />
+        </>,
+      );
       expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ top: 5 + size.height, bottom: 5 }));
     });
 

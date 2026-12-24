@@ -164,4 +164,21 @@ describe('getSpaceForLegends', () => {
     const legend = { settings: { ...top, position: 'top' as const, offset: -15 }, size: { width: 100, height: 10 } };
     expect(getSpaceForLegends([legend])).toEqual({ ...noSpace, top: -5 });
   });
+
+  it('should count a legend that needs exactly zero space, when another one on the same side needs less', () => {
+    const size: Size = { width: 100, height: 10 };
+    const zero = { settings: { ...top, position: 'top' as const, offset: -10 }, size };
+    const negative = { settings: { ...top, position: 'top' as const, offset: -15 }, size };
+    expect(getSpaceForLegends([zero, negative])).toEqual(noSpace);
+    expect(getSpaceForLegends([negative, zero])).toEqual(noSpace);
+  });
+
+  it('should not need any space for legends inside of the plot area', () => {
+    const inside = {
+      settings: { ...top, position: 'insideTop' as const, offset: 5 },
+      size: { width: 100, height: 10 },
+    };
+    const middle: LegendSettings = { layout: 'horizontal', align: 'center', verticalAlign: 'middle' };
+    expect(getSpaceForLegends([inside, { settings: middle, size: { width: 100, height: 10 } }])).toEqual(noSpace);
+  });
 });
