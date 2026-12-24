@@ -536,11 +536,6 @@
       "count": 1
     }
   },
-  "src/state/selectors/combiners/combineRealScaleType.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "src/state/selectors/combiners/combineTooltipPayload.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
