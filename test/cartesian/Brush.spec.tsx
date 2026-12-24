@@ -1331,7 +1331,11 @@ describe('<Brush />', () => {
       const { container, getByRole } = render(<RefreshingChart />);
       const slidersBefore = container.querySelectorAll('.recharts-brush-traveller');
       expect(slidersBefore).toHaveLength(2);
-      const initialEndX = slidersBefore[1]?.getAttribute('x');
+      // The traveller itself is a group without an x attribute: the rectangle inside of it holds the position.
+      const initialEndRect = slidersBefore[1]?.querySelector('rect');
+      assertNotNull(initialEndRect);
+      const initialEndX = initialEndRect.getAttribute('x');
+      assertNotNull(initialEndX);
       expect(slidersBefore[0]?.getAttribute('aria-valuenow')).toBe('0');
       expect(slidersBefore[1]?.getAttribute('aria-valuenow')).toBe('2');
 
@@ -1343,7 +1347,7 @@ describe('<Brush />', () => {
       const slidersAfter = container.querySelectorAll('.recharts-brush-traveller');
       expect(slidersAfter[0]?.getAttribute('aria-valuenow')).toBe('0');
       expect(slidersAfter[1]?.getAttribute('aria-valuenow')).toBe('2');
-      expect(slidersAfter[1]?.getAttribute('x')).toBe(initialEndX);
+      expect(slidersAfter[1]?.querySelector('rect')?.getAttribute('x')).toBe(initialEndX);
 
       onChange.mockClear();
       const startTraveller = slidersAfter[0];
