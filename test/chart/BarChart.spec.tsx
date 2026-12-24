@@ -1572,6 +1572,7 @@ describe('<BarChart />', () => {
           barSize: undefined,
           dataKeys: ['uv'],
           stackId: undefined,
+          maxBarSize: 30,
         },
       ]);
 

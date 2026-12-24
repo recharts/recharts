@@ -129,6 +129,29 @@ describe('combineAllBarPositions', () => {
       ]);
     });
 
+    it('should return the same positions for every bar when only one has maxBarSize', () => {
+      const sizeList: SizeList = [{ ...sized, maxBarSize: 30 }, unsized];
+      const forEachBar = [30, undefined].map(childMaxBarSize =>
+        combineAllBarPositions(sizeList, undefined, 4, '10%', 100, 100, childMaxBarSize)?.map(p => p.position),
+      );
+      const expected = [
+        { offset: 10, size: 20 },
+        { offset: 34, size: 56 },
+      ];
+      expect(forEachBar).toEqual([expected, expected]);
+    });
+
+    it('should prefer the maxBarSize of the bar over the one of the chart', () => {
+      expect(getPositions([sized, { ...unsized, maxBarSize: 40 }], 30)).toEqual([
+        { offset: 18, size: 20 },
+        { offset: 42, size: 40 },
+      ]);
+    });
+
+    it('should size a bar with an infinite barSize like a bar without barSize', () => {
+      expect(getPositions([sized, { ...unsized, barSize: Infinity }])).toEqual(getPositions([sized, unsized]));
+    });
+
     it('should keep all bars visible when barSize leaves no free space', () => {
       expect(getPositions([{ ...sized, barSize: 100 }, unsized])).toEqual([
         { offset: 5, size: 45 },
