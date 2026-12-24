@@ -63,6 +63,7 @@ export const apiCates = [
       'useYAxisDomain',
       'useYAxisTicks',
       'ZAxis',
+      'AlignZero',
       'Brush',
       'CartesianAxis',
       'CartesianGrid',

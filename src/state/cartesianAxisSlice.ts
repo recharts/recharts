@@ -11,6 +11,7 @@ import {
 } from '../util/types';
 import { TickFormatter } from '../cartesian/CartesianAxis';
 import type { AxisRange } from './selectors/axisSelectors';
+import type { RechartsRootState } from './store';
 import { CustomScaleDefinition } from '../util/scale/CustomScaleDefinition';
 
 /**
@@ -178,16 +179,29 @@ export type ZAxisSettings = BaseCartesianAxis & {
   range: AxisRange;
 };
 
+/**
+ * Returns the ticks that line an axis up with others, or undefined if the axis keeps its own ticks.
+ * It must return the same array until the ticks change.
+ */
+export type TickAligner = (
+  state: RechartsRootState,
+  axisType: 'xAxis' | 'yAxis',
+  axisId: AxisId,
+  isPanorama: boolean,
+) => ReadonlyArray<number> | undefined;
+
 type AxisMapState = {
   xAxis: Record<AxisId, XAxisSettings>;
   yAxis: Record<AxisId, YAxisSettings>;
   zAxis: Record<AxisId, ZAxisSettings>;
+  tickAligners: ReadonlyArray<TickAligner>;
 };
 
 const initialState: AxisMapState = {
   xAxis: {},
   yAxis: {},
   zAxis: {},
+  tickAligners: [],
 };
 
 /**
@@ -270,6 +284,18 @@ const cartesianAxisSlice = createSlice({
       },
       prepare: prepareAutoBatched<ZAxisSettings>(),
     },
+    addTickAligner: {
+      reducer(state, action: PayloadAction<TickAligner>) {
+        state.tickAligners.push(action.payload);
+      },
+      prepare: prepareAutoBatched<TickAligner>(),
+    },
+    removeTickAligner: {
+      reducer(state, action: PayloadAction<TickAligner>) {
+        state.tickAligners = state.tickAligners.filter(aligner => aligner !== action.payload);
+      },
+      prepare: prepareAutoBatched<TickAligner>(),
+    },
     updateYAxisWidth(state, action: PayloadAction<{ id: AxisId; width: number }>) {
       const { id, width } = action.payload;
       const axis = state.yAxis[id];
@@ -331,6 +357,8 @@ export const {
   addZAxis,
   replaceZAxis,
   removeZAxis,
+  addTickAligner,
+  removeTickAligner,
   updateYAxisWidth,
   updateXAxisHeight,
 } = cartesianAxisSlice.actions;

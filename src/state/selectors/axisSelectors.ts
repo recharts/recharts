@@ -1419,7 +1419,7 @@ export const combineNiceTicks = (
   return undefined;
 };
 
-export const selectNiceTicks: (
+const selectUnalignedNiceTicks: (
   state: RechartsRootState,
   axisType: RenderableAxisType,
   axisId: AxisId,
@@ -1428,6 +1428,23 @@ export const selectNiceTicks: (
   [selectAxisDomain, selectRenderableAxisSettings, selectRealScaleType],
   combineNiceTicks,
 );
+
+export const selectNiceTicks = (
+  state: RechartsRootState,
+  axisType: RenderableAxisType,
+  axisId: AxisId,
+  isPanorama: boolean,
+): ReadonlyArray<number> | undefined => {
+  if (axisType === 'xAxis' || axisType === 'yAxis') {
+    for (const align of state.cartesianAxis.tickAligners) {
+      const ticks = align(state, axisType, axisId, isPanorama);
+      if (ticks != null) {
+        return ticks;
+      }
+    }
+  }
+  return selectUnalignedNiceTicks(state, axisType, axisId, isPanorama);
+};
 
 export const combineAxisDomainWithNiceTicks = (
   axisSettings: BaseCartesianAxis,
