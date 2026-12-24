@@ -1208,7 +1208,7 @@ export function computeArea({
         };
       }
       return {
-        x: x != null ? (xAxis.scale.map(x) ?? null) : null,
+        x: x != null && entry.x != null ? (xAxis.scale.map(x) ?? null) : null,
         y: entry.y,
         payload: entry.payload,
       };
