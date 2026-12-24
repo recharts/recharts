@@ -185,8 +185,7 @@ export interface XAxisProps<DataPointType = any, DataValueType = any> extends Om
    * To show every Nth tick, use `equidistantPreserveStart` or `equidistantPreserveEnd`.
    * Recharts chooses N and counts from the first or last tick, respectively.
    *
-   * During server-side rendering, string intervals show all ticks because label sizes are unavailable.
-   * Numeric intervals still apply.
+   * During server-side rendering, XAxis renders no ticks, regardless of the interval.
    *
    * @example <XAxis interval="equidistantPreserveEnd" />
    * @defaultValue preserveEnd
