@@ -1010,6 +1010,10 @@ export function computeRadialBarDataItems({
         endAngle = startAngle + pos.size;
         const deltaRadius = outerRadius - innerRadius;
         outerRadius += getMinPointSizeDelta(deltaRadius, minPointSize, domainLength);
+        if (outerRadius < innerRadius) {
+          // The bar grows towards the center, and a Sector can't have its outer radius inside of the inner one
+          [innerRadius, outerRadius] = [outerRadius, innerRadius];
+        }
       }
     }
 

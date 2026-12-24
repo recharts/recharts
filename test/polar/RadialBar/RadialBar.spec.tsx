@@ -619,28 +619,35 @@ describe('<RadialBar />', () => {
       },
     );
 
-    it('should keep a zero value bar inside of the plot area on a reversed radius axis', () => {
-      const shape = vi.fn(() => <g />);
-      render(
-        <RadialBarChart
-          layout="centric"
-          width={300}
-          height={300}
-          innerRadius={20}
-          outerRadius={100}
-          data={[{ value: 0 }]}
-        >
-          <PolarRadiusAxis type="number" domain={[0, 100]} reversed />
-          <PolarAngleAxis type="category" />
-          <RadialBar isAnimationActive={false} dataKey="value" minPointSize={10} shape={shape} />
-        </RadialBarChart>,
-      );
+    it.each([
+      { value: 0, reversed: true, innerRadius: 90, outerRadius: 100 },
+      { value: 50, reversed: true, innerRadius: 60, outerRadius: 100 },
+      { value: -50, reversed: false, innerRadius: 40, outerRadius: 60 },
+    ])(
+      'should render a bar that grows towards the center with value=$value and reversed=$reversed',
+      ({ value, reversed, innerRadius, outerRadius }) => {
+        const { container } = render(
+          <RadialBarChart
+            layout="centric"
+            width={300}
+            height={300}
+            innerRadius={20}
+            outerRadius={100}
+            data={[{ value }]}
+          >
+            <PolarRadiusAxis type="number" domain={[value < 0 ? -100 : 0, 100]} reversed={reversed} />
+            <PolarAngleAxis type="category" />
+            <RadialBar isAnimationActive={false} dataKey="value" minPointSize={10} />
+          </RadialBarChart>,
+        );
 
-      expect(shape).toHaveBeenLastCalledWith(
-        expect.objectContaining({ innerRadius: 100, outerRadius: 90 }),
-        expect.anything(),
-      );
-    });
+        const sectors = container.querySelectorAll('path.recharts-sector');
+        expect(sectors).toHaveLength(1);
+        const path = sectors[0]?.getAttribute('d');
+        expect(path).toContain(`A ${outerRadius},${outerRadius},`);
+        expect(path).toContain(`A ${innerRadius},${innerRadius},`);
+      },
+    );
   });
 
   describe('with configured axes', () => {

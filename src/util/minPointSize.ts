@@ -14,7 +14,9 @@ export const getSignedDomainLength = (scale: RechartsScale): number => {
   const first = domain[0];
   const last = domain[domain.length - 1];
   const length = (scale.map(last) ?? 0) - (scale.map(first) ?? 0);
-  return isNumber(first) && isNumber(last) && first > last ? -length : length;
+  // The domain of a time scale consists of Date objects
+  const isDescending = (isNumber(first) || first instanceof Date) && Number(first) > Number(last);
+  return isDescending ? -length : length;
 };
 
 /**
@@ -29,6 +31,6 @@ export const getMinPointSizeDelta = (size: number, minPointSize: number, positiv
   if (!(Math.abs(size) < Math.abs(minPointSize))) {
     return 0;
   }
-  const direction = mathSign(size || (positiveDirection < 0 ? -minPointSize : minPointSize));
+  const direction = mathSign(size) || (positiveDirection < 0 ? -1 : 1);
   return direction * (Math.abs(minPointSize) - Math.abs(size));
 };
