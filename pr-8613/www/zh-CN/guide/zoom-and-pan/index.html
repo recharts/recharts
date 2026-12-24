@@ -29,7 +29,7 @@
       rel="stylesheet"
       type="text/css"
     />
-    <script type="module" crossorigin src="/recharts/pr-8613/www/assets/index-DXoV58IJ.js"></script>
+    <script type="module" crossorigin src="/recharts/pr-8613/www/assets/index-ChvGJxLq.js"></script>
     <link rel="stylesheet" crossorigin href="/recharts/pr-8613/www/assets/index-IyvW6Fh5.css">
     <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
   </head>
@@ -437,9 +437,13 @@ const urlParam = &#x27;zoom&#x27;;
 
 // Reads `?zoom=0.2-0.6`. Returns null when the parameter is missing or is not a valid range.
 function readViewportFromUrl(): Viewport | null {
-  const value = new URLSearchParams(window.location.search).get(urlParam);
-  const [start, end] = (value ?? &#x27;&#x27;).split(&#x27;-&#x27;).map(Number);
-  if (start &gt;= 0 &amp;&amp; start &lt; end &amp;&amp; end &lt;= 1) {
+  const value = new URLSearchParams(window.location.search).get(urlParam) ?? &#x27;&#x27;;
+  // Exactly two numbers: the URL can be edited by hand, and `-0.2-0.6` must not become 0 to 0.2.
+  if (!/^\d+(\.\d+)?-\d+(\.\d+)?$/.test(value)) {
+    return null;
+  }
+  const [start, end] = value.split(&#x27;-&#x27;).map(Number);
+  if (start &lt; end &amp;&amp; end &lt;= 1) {
     return { x: { start, end }, y: fullView.y };
   }
   return null;
@@ -586,6 +590,6 @@ type ZoomViewport = { x?: AxisViewport; y?: AxisViewport };
   dataKey=&quot;uv&quot;
   dot={{ clipDot: false }}
   activeDot={{ clipDot: false }}
-/&gt;</pre><p>Set it in the object form of <code>dot</code> and <code>activeDot</code>. The same option applies when an axis has <code>allowDataOverflow</code>.</p></article></div></div></main><footer><p><span>Released under the </span><a href="https://opensource.org/licenses/MIT" target="_blank" rel="noreferrer">MIT License</a></p><p>Copyright (c) 2016-<!-- -->2026<!-- --> Recharts Group</p><p>Commit: <code title="0f8b5cbeb84ba83360acb83ad27848f40b2b7205">0f8b5cbe</code></p></footer></div></div>
+/&gt;</pre><p>Set it in the object form of <code>dot</code> and <code>activeDot</code>. The same option applies when an axis has <code>allowDataOverflow</code>.</p></article></div></div></main><footer><p><span>Released under the </span><a href="https://opensource.org/licenses/MIT" target="_blank" rel="noreferrer">MIT License</a></p><p>Copyright (c) 2016-<!-- -->2026<!-- --> Recharts Group</p><p>Commit: <code title="93b4256eb7c669152b5a3f3ac045e0e1441d238e">93b4256e</code></p></footer></div></div>
   </body>
 </html>
