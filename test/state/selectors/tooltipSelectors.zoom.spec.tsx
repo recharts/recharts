@@ -3,7 +3,7 @@ import { act } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Bar, BarChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppDispatch } from '../../../src/state/hooks';
-import { setMouseOverAxisIndex } from '../../../src/state/tooltipSlice';
+import { setMouseOverAxisPointer } from '../../../src/state/tooltipSlice';
 import { setAxisViewport } from '../../../src/state/zoomSlice';
 import { selectChartOffsetInternal } from '../../../src/state/selectors/selectChartOffsetInternal';
 import {
@@ -138,19 +138,23 @@ describe('tooltip selectors with zoom', () => {
     };
     const renderTestCase = createSelectorTestCase(createCartesianChart('horizontal', undefined, callbacks));
     const { spy } = renderTestCase(selectActiveTooltipCoordinate);
-    const stored = { x: 17, y: 83 };
+    const storedY = 83;
 
     const chartDispatch = dispatch;
     assertNotNull(chartDispatch);
     act(() => {
       chartDispatch(setAxisViewport({ dimension: 'x', viewport: { start: 0.25, end: 0.75 } }));
-      chartDispatch(setMouseOverAxisIndex({ activeIndex: '1', activeDataKey: undefined, activeCoordinate: stored }));
       vi.runOnlyPendingTimers();
     });
 
     const activeTick = ticks?.find(tick => tick.index === 1);
     assertNotNull(activeTick);
-    expect(getLastValue(spy)).toEqual({ x: activeTick.coordinate, y: stored.y });
+    act(() => {
+      chartDispatch(setMouseOverAxisPointer({ pointer: { relativeX: activeTick.coordinate, relativeY: storedY } }));
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(getLastValue(spy)).toEqual({ x: activeTick.coordinate, y: storedY });
   });
 
   it('keeps the stored perpendicular coordinate while following a zoomed vertical index', () => {
@@ -167,19 +171,23 @@ describe('tooltip selectors with zoom', () => {
     };
     const renderTestCase = createSelectorTestCase(createCartesianChart('vertical', undefined, callbacks));
     const { spy } = renderTestCase(selectActiveTooltipCoordinate);
-    const stored = { x: 71, y: 19 };
+    const storedX = 150;
 
     const chartDispatch = dispatch;
     assertNotNull(chartDispatch);
     act(() => {
       chartDispatch(setAxisViewport({ dimension: 'y', viewport: { start: 0.25, end: 0.75 } }));
-      chartDispatch(setMouseOverAxisIndex({ activeIndex: '2', activeDataKey: undefined, activeCoordinate: stored }));
       vi.runOnlyPendingTimers();
     });
 
     const activeTick = ticks?.find(tick => tick.index === 2);
     assertNotNull(activeTick);
-    expect(getLastValue(spy)).toEqual({ x: stored.x, y: activeTick.coordinate });
+    act(() => {
+      chartDispatch(setMouseOverAxisPointer({ pointer: { relativeX: storedX, relativeY: activeTick.coordinate } }));
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(getLastValue(spy)).toEqual({ x: storedX, y: activeTick.coordinate });
   });
 
   it('falls back to the default index coordinate without stored interaction coordinates', () => {

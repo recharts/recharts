@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, test, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { Store } from '@reduxjs/toolkit';
 import {
   selectActiveCoordinate,
@@ -9,18 +9,24 @@ import {
   selectTooltipPayload,
   selectTooltipPayloadConfigurations,
 } from '../../../src/state/selectors/selectors';
-import { createRechartsStore, RechartsRootState } from '../../../src/state/store';
+import { AppDispatch, createRechartsStore, RechartsRootState } from '../../../src/state/store';
 import { RechartsStoreProvider } from '../../../src/state/RechartsStoreProvider';
-import { RelativePointer, Coordinate, PolarCoordinate, TooltipEventType } from '../../../src/util/types';
-import { useAppSelector } from '../../../src/state/hooks';
+import {
+  RelativePointer,
+  Coordinate,
+  PolarCoordinate,
+  TooltipEventType,
+  isPolarCoordinate,
+} from '../../../src/util/types';
+import { useAppDispatch, useAppSelector, useAppStateReader } from '../../../src/state/hooks';
 import {
   addTooltipEntrySettings,
   mouseLeaveChart,
   mouseLeaveItem,
   setActiveClickItemIndex,
   setActiveMouseOverItemIndex,
-  setMouseClickAxisIndex,
-  setMouseOverAxisIndex,
+  setMouseClickAxisPointer,
+  setMouseOverAxisPointer,
   TooltipIndex,
   TooltipPayload,
   TooltipPayloadConfiguration,
@@ -35,7 +41,29 @@ import {
 import { TooltipTrigger } from '../../../src/chart/types';
 import { produceState } from '../../helper/produceState';
 import { arrayTooltipSearcher } from '../../../src/state/optionsSlice';
-import { Area, BarChart, ComposedChart, Line, LineChart, Pie, PieChart, Scatter } from '../../../src';
+import {
+  Area,
+  Bar,
+  BarChart,
+  ComposedChart,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
+  PolarAngleAxis,
+  PolarRadiusAxis,
+  Radar,
+  RadarChart,
+  RadialBar,
+  RadialBarChart,
+  Scatter,
+  Tooltip,
+  useZoom,
+  XAxis,
+  YAxis,
+} from '../../../src';
+import { polarToCartesian } from '../../../src/util/PolarUtils';
+import { selectPolarViewBox } from '../../../src/state/selectors/polarAxisSelectors';
 import { PageData } from '../../_data';
 import { pageData } from '../../../storybook/stories/data';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
@@ -45,6 +73,10 @@ import {
   useAppSelectorWithStableTest,
 } from '../../helper/selectorTestHelpers';
 import { selectActivePropsFromChartPointer } from '../../../src/state/selectors/selectActivePropsFromChartPointer';
+import { selectActiveTooltipIndex, selectTooltipAxisTicks } from '../../../src/state/selectors/tooltipSelectors';
+import { selectChartDataWithIndexes } from '../../../src/state/selectors/dataSelectors';
+import { KeyboardGestureConfig, useKeyboardGesture } from '../../../src/chart/zoom/keyboardGesture';
+import { zoomBindingsX } from '../../../src/chart/zoom/zoomBindingPresets';
 import { useTooltipEventType } from '../../../src/state/selectors/selectTooltipEventType';
 import { selectTooltipState } from '../../../src/state/selectors/selectTooltipState';
 import { combineTooltipPayload } from '../../../src/state/selectors/combiners/combineTooltipPayload';
@@ -150,6 +182,59 @@ const activeCoordinate: Coordinate = {
   x: 100,
   y: 200,
 };
+
+/**
+ * Renders a cartesian chart and returns its store so axis-pointer actions can be dispatched
+ * and selectors read directly.
+ */
+function renderLineChartStore(): {
+  dispatch: (action: Parameters<AppDispatch>[0]) => void;
+  readState: () => RechartsRootState;
+} {
+  let capturedDispatch: AppDispatch | undefined, capturedReadState: (() => RechartsRootState | undefined) | undefined;
+  const Probe = (): null => {
+    capturedDispatch = useAppDispatch();
+    capturedReadState = useAppStateReader();
+    return null;
+  };
+  render(
+    <LineChart width={100} height={100} data={PageData}>
+      <XAxis dataKey="name" />
+      <Line dataKey="uv" isAnimationActive={false} />
+      <Probe />
+    </LineChart>,
+  );
+  return {
+    dispatch: action => {
+      const dispatch = capturedDispatch;
+      if (dispatch == null) {
+        throw new Error('Chart store was not captured');
+      }
+      act(() => {
+        dispatch(action);
+      });
+    },
+    readState: () => {
+      const readState = capturedReadState;
+      if (readState == null) {
+        throw new Error('Chart store was not captured');
+      }
+      const state = readState();
+      if (state == null) {
+        throw new Error('Chart store was not captured');
+      }
+      return state;
+    },
+  };
+}
+
+function pointerOnTick(state: RechartsRootState, index: number): RelativePointer {
+  const tick = selectTooltipAxisTicks(state)?.find(item => item.index === index);
+  if (tick == null) {
+    throw new Error(`No tooltip tick at index ${index}`);
+  }
+  return { relativeX: tick.coordinate, relativeY: 30 };
+}
 
 describe('useTooltipEventType', () => {
   type TooltipEventTypeTestScenario = {
@@ -259,7 +344,7 @@ describe('selectTooltipPayload', () => {
     },
   );
 
-  it('should return settings and data from axis hover, if activeIndex is set for the item', () => {
+  it('should return settings and data for axis tooltip when an active index is set', () => {
     const store = createRechartsStore(preloadedState);
     const tooltipSettings1: TooltipPayloadConfiguration = {
       getPosition: noop,
@@ -304,17 +389,7 @@ describe('selectTooltipPayload', () => {
     store.dispatch(addTooltipEntrySettings(tooltipSettings1));
     store.dispatch(addTooltipEntrySettings(tooltipSettings2));
     expect(selectTooltipPayload(store.getState(), 'axis', 'hover', undefined)).toEqual(undefined);
-    store.dispatch(
-      setMouseOverAxisIndex({
-        activeIndex: '1',
-        activeDataKey: undefined,
-        activeCoordinate,
-      }),
-    );
-    expect(selectTooltipPayload(store.getState(), 'axis', 'hover', undefined)).toEqual([
-      expectedEntry1,
-      expectedEntry2,
-    ]);
+    expect(selectTooltipPayload(store.getState(), 'axis', 'hover', '1')).toEqual([expectedEntry1, expectedEntry2]);
   });
 
   it('should return settings and data if defaultIndex is provided', () => {
@@ -658,21 +733,17 @@ describe('selectActiveIndex', () => {
     const expected: TooltipIndex = '7';
     expect(selectActiveIndex(state, 'item', 'click', '11')).toBe(expected);
   });
-  it('should return axis hover index', () => {
-    const state = produceState(draft => {
-      draft.tooltip.axisInteraction.hover.active = true;
-      draft.tooltip.axisInteraction.hover.index = '7';
-    });
-    const expected: TooltipIndex = '7';
-    expect(selectActiveIndex(state, 'axis', 'hover', '13')).toBe(expected);
+  it('should return axis hover index resolved from the pointer', () => {
+    const { dispatch, readState } = renderLineChartStore();
+    dispatch(setMouseOverAxisPointer({ pointer: pointerOnTick(readState(), 1) }));
+    const expected: TooltipIndex = '1';
+    expect(selectActiveIndex(readState(), 'axis', 'hover', '13')).toBe(expected);
   });
-  it('should return axis click index', () => {
-    const state = produceState(draft => {
-      draft.tooltip.axisInteraction.click.active = true;
-      draft.tooltip.axisInteraction.click.index = '7';
-    });
-    const expected: TooltipIndex = '7';
-    expect(selectActiveIndex(state, 'axis', 'click', '17')).toBe(expected);
+  it('should return axis click index resolved from the pointer', () => {
+    const { dispatch, readState } = renderLineChartStore();
+    dispatch(setMouseClickAxisPointer({ pointer: pointerOnTick(readState(), 1) }));
+    const expected: TooltipIndex = '1';
+    expect(selectActiveIndex(readState(), 'axis', 'click', '17')).toBe(expected);
   });
 });
 
@@ -686,50 +757,32 @@ describe('selectActiveCoordinate', () => {
     expect(selectActiveCoordinate(initialState, 'item', 'click', undefined)).toBe(expected);
   });
 
-  it('should return coordinates when mouseOverAxisIndex is fired and stop returning them after mouseLeaveChart', () => {
-    const store = createRechartsStore(preloadedState);
+  it('should return coordinates when mouseOverAxisPointer is fired and keep them after mouseLeaveChart', () => {
+    const { dispatch, readState } = renderLineChartStore();
+    const pointer = pointerOnTick(readState(), 1);
+    const expected: Coordinate = { x: pointer.relativeX, y: pointer.relativeY };
+    expect(selectActiveCoordinate(createRechartsStore().getState(), 'axis', 'hover', undefined)).toBe(undefined);
 
-    const initialState = createRechartsStore().getState();
-    const expected: Coordinate | PolarCoordinate | undefined = { x: 100, y: 150 };
-    expect(selectActiveCoordinate(initialState, 'axis', 'hover', undefined)).toBe(undefined);
+    dispatch(setMouseOverAxisPointer({ pointer, activeCoordinate: expected }));
+    expect(selectActiveCoordinate(readState(), 'axis', 'hover', undefined)).toEqual(expected);
 
-    store.dispatch(
-      setMouseOverAxisIndex({
-        activeIndex: '1',
-        activeCoordinate: expected,
-        activeDataKey: undefined,
-      }),
-    );
-
-    expect(selectActiveCoordinate(store.getState(), 'axis', 'hover', undefined)).toBe(expected);
-
-    store.dispatch(mouseLeaveChart());
-
-    expect(selectActiveCoordinate(store.getState(), 'axis', 'hover', undefined)).toEqual({ x: 100, y: 150 });
-    // the selector stops returning the coordinates but they should still be present in store for the next animation
-    expect(store.getState().tooltip.axisInteraction.hover.coordinate).toEqual(expected);
+    dispatch(mouseLeaveChart());
+    expect(selectActiveCoordinate(readState(), 'axis', 'hover', undefined)).toEqual(expected);
+    // the pointer stays in store so the tooltip can animate from it after the pointer leaves
+    expect(readState().tooltip.axisInteraction.hover.pointer).toEqual(pointer);
   });
 
-  it('should return coordinates when mouseClickAxisIndex is fired and keep them after mouseLeaveChart', () => {
-    const store = createRechartsStore(preloadedState);
+  it('should return coordinates when mouseClickAxisPointer is fired and keep them after mouseLeaveChart', () => {
+    const { dispatch, readState } = renderLineChartStore();
+    const pointer = pointerOnTick(readState(), 1);
+    const expected: Coordinate = { x: pointer.relativeX, y: pointer.relativeY };
+    expect(selectActiveCoordinate(createRechartsStore().getState(), 'axis', 'click', undefined)).toBe(undefined);
 
-    const initialState = createRechartsStore().getState();
-    const expected: Coordinate | PolarCoordinate | undefined = { x: 100, y: 150 };
-    expect(selectActiveCoordinate(initialState, 'axis', 'click', undefined)).toBe(undefined);
+    dispatch(setMouseClickAxisPointer({ pointer, activeCoordinate: expected }));
+    expect(selectActiveCoordinate(readState(), 'axis', 'click', undefined)).toEqual(expected);
 
-    store.dispatch(
-      setMouseClickAxisIndex({
-        activeIndex: '1',
-        activeCoordinate: expected,
-        activeDataKey: undefined,
-      }),
-    );
-
-    expect(selectActiveCoordinate(store.getState(), 'axis', 'click', undefined)).toBe(expected);
-
-    store.dispatch(mouseLeaveChart());
-
-    expect(selectActiveCoordinate(store.getState(), 'axis', 'click', undefined)).toBe(expected);
+    dispatch(mouseLeaveChart());
+    expect(selectActiveCoordinate(readState(), 'axis', 'click', undefined)).toEqual(expected);
   });
 
   it('should return coordinates when mouseOverItemIndex is fired and keep them after mouseLeaveItem', () => {
@@ -867,7 +920,7 @@ describe('selectTooltipPayloadConfigurations', () => {
       }),
     );
     expect(selectTooltipPayloadConfigurations(exampleStore.getState(), 'item', 'hover', undefined)).toEqual([]);
-    exampleStore.dispatch(setMouseClickAxisIndex({ activeIndex: '1', activeDataKey: 'dataKey2' }));
+    exampleStore.dispatch(setMouseClickAxisPointer({ pointer: { relativeX: 0, relativeY: 0 } }));
     expect(selectTooltipPayloadConfigurations(exampleStore.getState(), 'item', 'hover', undefined)).toEqual([]);
   });
 
@@ -881,7 +934,7 @@ describe('selectTooltipPayloadConfigurations', () => {
       }),
     );
     expect(selectTooltipPayloadConfigurations(exampleStore.getState(), 'item', 'click', undefined)).toEqual([]);
-    exampleStore.dispatch(setMouseOverAxisIndex({ activeIndex: '1', activeDataKey: 'dataKey2' }));
+    exampleStore.dispatch(setMouseOverAxisPointer({ pointer: { relativeX: 0, relativeY: 0 } }));
     expect(selectTooltipPayloadConfigurations(exampleStore.getState(), 'item', 'click', undefined)).toEqual([]);
   });
 
@@ -978,13 +1031,7 @@ describe('selectIsTooltipActive', () => {
       it('should return false if user is clicking on an axis', () => {
         // in browser, this is difficult to reproduce - one usually has to mouse over first before clicking
         const store = createRechartsStore();
-        store.dispatch(
-          setMouseClickAxisIndex({
-            activeIndex: '1',
-            activeDataKey: 'dataKey1',
-            activeCoordinate,
-          }),
-        );
+        store.dispatch(setMouseClickAxisPointer({ pointer: { relativeX: 0, relativeY: 0 } }));
         expect(selectIsTooltipActive(store.getState(), tooltipEventType, trigger, undefined)).toEqual({
           isActive: false,
           activeIndex: null,
@@ -996,7 +1043,7 @@ describe('selectIsTooltipActive', () => {
       const tooltipEventType = 'item';
       it('should return true if user is hovering over a graphical item but not axis', () => {
         const store = createRechartsStore();
-        store.dispatch(setMouseOverAxisIndex({ activeIndex: '1', activeDataKey: undefined, activeCoordinate }));
+        store.dispatch(setMouseOverAxisPointer({ pointer: { relativeX: 0, relativeY: 0 } }));
         expect(selectIsTooltipActive(store.getState(), tooltipEventType, trigger, undefined)).toEqual({
           isActive: false,
           activeIndex: null,
@@ -1046,8 +1093,9 @@ describe('selectIsTooltipActive', () => {
       const tooltipEventType = 'axis';
       it(`should return true if user is hovering over an axis,
           and then continue returning true when user hovers over and then leaves a graphical item`, () => {
-        const store = createRechartsStore();
-        store.dispatch(
+        const { dispatch, readState } = renderLineChartStore();
+        const pointer = pointerOnTick(readState(), 1);
+        dispatch(
           setActiveMouseOverItemIndex({
             activeIndex: '1',
             activeDataKey: 'dataKey1',
@@ -1055,16 +1103,16 @@ describe('selectIsTooltipActive', () => {
             activeGraphicalItemId: 'foo',
           }),
         );
-        expect(selectIsTooltipActive(store.getState(), tooltipEventType, trigger, undefined)).toEqual({
+        expect(selectIsTooltipActive(readState(), tooltipEventType, trigger, undefined)).toEqual({
           isActive: false,
           activeIndex: null,
         });
-        store.dispatch(setMouseOverAxisIndex({ activeIndex: '1', activeDataKey: undefined, activeCoordinate }));
-        expect(selectIsTooltipActive(store.getState(), tooltipEventType, trigger, undefined)).toEqual({
+        dispatch(setMouseOverAxisPointer({ pointer }));
+        expect(selectIsTooltipActive(readState(), tooltipEventType, trigger, undefined)).toEqual({
           isActive: true,
           activeIndex: '1',
         });
-        store.dispatch(
+        dispatch(
           setActiveMouseOverItemIndex({
             activeIndex: '1',
             activeDataKey: 'dataKey1',
@@ -1072,12 +1120,12 @@ describe('selectIsTooltipActive', () => {
             activeGraphicalItemId: 'foo',
           }),
         );
-        expect(selectIsTooltipActive(store.getState(), tooltipEventType, trigger, undefined)).toEqual({
+        expect(selectIsTooltipActive(readState(), tooltipEventType, trigger, undefined)).toEqual({
           isActive: true,
           activeIndex: '1',
         });
-        store.dispatch(mouseLeaveItem());
-        expect(selectIsTooltipActive(store.getState(), tooltipEventType, trigger, undefined)).toEqual({
+        dispatch(mouseLeaveItem());
+        expect(selectIsTooltipActive(readState(), tooltipEventType, trigger, undefined)).toEqual({
           isActive: true,
           activeIndex: '1',
         });
@@ -1109,7 +1157,7 @@ describe('selectIsTooltipActive', () => {
 
       it('should return false if user is hovering over an axis', () => {
         const store = createRechartsStore();
-        store.dispatch(setMouseOverAxisIndex({ activeIndex: null, activeDataKey: undefined, activeCoordinate }));
+        store.dispatch(setMouseOverAxisPointer({ pointer: { relativeX: 0, relativeY: 0 } }));
         expect(selectIsTooltipActive(store.getState(), tooltipEventType, trigger, undefined)).toEqual({
           isActive: false,
           activeIndex: null,
@@ -1151,7 +1199,7 @@ describe('selectIsTooltipActive', () => {
           isActive: true,
           activeIndex: '2',
         });
-        store.dispatch(setMouseClickAxisIndex({ activeIndex: '1', activeDataKey: undefined, activeCoordinate }));
+        store.dispatch(setMouseClickAxisPointer({ pointer: { relativeX: 0, relativeY: 0 } }));
         expect(selectIsTooltipActive(store.getState(), tooltipEventType, trigger, undefined)).toEqual({
           isActive: true,
           activeIndex: '2',
@@ -1160,7 +1208,7 @@ describe('selectIsTooltipActive', () => {
 
       it('should return false if user is clicking on an axis', () => {
         const store = createRechartsStore();
-        store.dispatch(setMouseClickAxisIndex({ activeIndex: '1', activeDataKey: 'dataKey1', activeCoordinate }));
+        store.dispatch(setMouseClickAxisPointer({ pointer: { relativeX: 0, relativeY: 0 } }));
         expect(selectIsTooltipActive(store.getState(), tooltipEventType, trigger, undefined)).toEqual({
           isActive: false,
           activeIndex: null,
@@ -1171,35 +1219,23 @@ describe('selectIsTooltipActive', () => {
     describe('tooltipEventType: axis', () => {
       const tooltipEventType = 'axis';
       it('should return true if user is clicking on an axis, and continue returning true forever', () => {
-        const store = createRechartsStore();
-        store.dispatch(
-          setMouseClickAxisIndex({
-            activeIndex: '1',
-            activeDataKey: 'dataKey1',
-            activeCoordinate,
-          }),
-        );
-        expect(selectIsTooltipActive(store.getState(), tooltipEventType, trigger, undefined)).toEqual({
+        const { dispatch, readState } = renderLineChartStore();
+        dispatch(setMouseClickAxisPointer({ pointer: pointerOnTick(readState(), 1) }));
+        expect(selectIsTooltipActive(readState(), tooltipEventType, trigger, undefined)).toEqual({
           isActive: true,
           activeIndex: '1',
         });
-        store.dispatch(
-          setMouseClickAxisIndex({
-            activeIndex: '2',
-            activeDataKey: undefined,
-            activeCoordinate,
-          }),
-        );
-        expect(selectIsTooltipActive(store.getState(), tooltipEventType, trigger, undefined)).toEqual({
+        dispatch(setMouseClickAxisPointer({ pointer: pointerOnTick(readState(), 2) }));
+        expect(selectIsTooltipActive(readState(), tooltipEventType, trigger, undefined)).toEqual({
           isActive: true,
           activeIndex: '2',
         });
-        store.dispatch(mouseLeaveItem());
-        expect(selectIsTooltipActive(store.getState(), tooltipEventType, trigger, undefined)).toEqual({
+        dispatch(mouseLeaveItem());
+        expect(selectIsTooltipActive(readState(), tooltipEventType, trigger, undefined)).toEqual({
           isActive: true,
           activeIndex: '2',
         });
-        store.dispatch(
+        dispatch(
           setActiveClickItemIndex({
             activeIndex: '1',
             activeDataKey: 'dataKey1',
@@ -1207,7 +1243,7 @@ describe('selectIsTooltipActive', () => {
             activeGraphicalItemId: 'id-1',
           }),
         );
-        expect(selectIsTooltipActive(store.getState(), tooltipEventType, trigger, undefined)).toEqual({
+        expect(selectIsTooltipActive(readState(), tooltipEventType, trigger, undefined)).toEqual({
           isActive: true,
           activeIndex: '2',
         });
@@ -1265,6 +1301,782 @@ describe('selectActiveIndexFromChartPointer', () => {
         <Comp />
       </LineChart>,
     );
+  });
+});
+
+describe('selectActivePropsFromChartPointer on a specific axis', () => {
+  const data = [
+    { name: 'A', group: 'x', uv: 10 },
+    { name: 'B', group: 'x', uv: 20 },
+    { name: 'C', group: 'y', uv: 30 },
+    { name: 'D', group: 'y', uv: 40 },
+  ];
+  const pointer: RelativePointer = { relativeX: 92, relativeY: 30 };
+
+  it('should resolve the same pointer to a different index on each axis', () => {
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    const Probe = (): null => {
+      readState = useAppStateReader();
+      return null;
+    };
+    mockGetBoundingClientRect({ width: 300, height: 100 });
+    render(
+      <LineChart width={300} height={100} data={data}>
+        <XAxis xAxisId="names" dataKey="name" allowDuplicatedCategory={false} />
+        <XAxis xAxisId="groups" dataKey="group" allowDuplicatedCategory={false} />
+        <Line xAxisId="names" dataKey="uv" />
+        <Line xAxisId="groups" dataKey="uv" />
+        <Probe />
+      </LineChart>,
+    );
+    if (readState == null) {
+      throw new Error('Chart store was not captured');
+    }
+    const state = readState();
+    if (state == null) {
+      throw new Error('Chart store was not captured');
+    }
+    expect(selectActivePropsFromChartPointer(state, pointer, 'xAxis', 'names')?.activeIndex).toBe('1');
+    expect(selectActivePropsFromChartPointer(state, pointer, 'xAxis', 'groups')?.activeIndex).toBe('0');
+  });
+});
+
+describe('active axis tooltip when the tooltip axis has no ticks', () => {
+  it('should hide the tooltip instead of resolving the origin while chart data remains', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 400, height: 300 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    const Probe = (): null => {
+      readState = useAppStateReader();
+      return null;
+    };
+    const { container } = render(
+      <BarChart
+        width={400}
+        height={300}
+        data={[
+          { name: 'A', uv: 10 },
+          { name: 'B', uv: 20 },
+        ]}
+      >
+        <XAxis dataKey="missing" allowDuplicatedCategory={false} />
+        <YAxis />
+        <Tooltip isAnimationActive={false} />
+        <Bar dataKey="uv" isAnimationActive={false} />
+        <Probe />
+      </BarChart>,
+    );
+    const wrapper = container.querySelector('.recharts-wrapper');
+    if (wrapper == null) {
+      throw new Error('Chart did not render');
+    }
+    fireEvent.mouseOver(wrapper, { clientX: 200, clientY: 150 });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    const state = readState?.();
+    if (state == null) {
+      throw new Error('Chart store was not captured');
+    }
+    expect(selectTooltipAxisTicks(state)).toEqual([]);
+    expect(selectChartDataWithIndexes(state).chartData).toHaveLength(2);
+    expect(selectActiveIndex(state, 'axis', 'hover', undefined)).toBeNull();
+    expect(selectActiveCoordinate(state, 'axis', 'hover', undefined)).toBeUndefined();
+    expect(container.querySelector('.recharts-tooltip-wrapper')).toHaveStyle({ visibility: 'hidden' });
+  });
+});
+
+describe('active axis tooltip when ticks move under a stationary pointer', () => {
+  const data = [
+    { name: 'A', value: 10 },
+    { name: 'B', value: 20 },
+    { name: 'C', value: 30 },
+    { name: 'D', value: 40 },
+  ];
+  const keyboardConfig: KeyboardGestureConfig = {
+    bindings: zoomBindingsX.keyboard,
+    maxZoom: 25,
+    zoomFactor: 2,
+    panStep: 0.5,
+  };
+
+  function tooltipLabel(container: Element): string | null | undefined {
+    return container.querySelector('.recharts-tooltip-label')?.textContent;
+  }
+
+  function stateOrThrow(readState: (() => RechartsRootState | undefined) | undefined): RechartsRootState {
+    const state = readState?.();
+    if (state == null) {
+      throw new Error('Chart store was not captured');
+    }
+    return state;
+  }
+
+  function polarCoordinateOrThrow(readState: (() => RechartsRootState | undefined) | undefined): PolarCoordinate {
+    const coordinate = selectActiveCoordinate(stateOrThrow(readState), 'axis', 'hover', undefined);
+    if (coordinate == null || !isPolarCoordinate(coordinate)) {
+      throw new Error('Missing polar coordinate');
+    }
+    return coordinate;
+  }
+
+  function showTooltipAtPoint(
+    container: Element,
+    readState: (() => RechartsRootState | undefined) | undefined,
+    index: number,
+    clientY: number,
+    event: 'mouseOver' | 'click' = 'mouseOver',
+  ): void {
+    const tick = selectTooltipAxisTicks(stateOrThrow(readState))?.find(item => item.index === index);
+    const wrapper = container.querySelector('.recharts-wrapper');
+    if (tick == null || wrapper == null) {
+      throw new Error('Chart did not render');
+    }
+    fireEvent[event](wrapper, { clientX: tick.coordinate, clientY });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+  }
+
+  it('keeps a hovered tooltip on its data point when useZoom changes the viewport', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 320, height: 240 });
+    let readState: (() => RechartsRootState | undefined) | undefined, zoomApi: ReturnType<typeof useZoom> | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      zoomApi = useZoom();
+      return null;
+    }
+    const { container } = render(
+      <LineChart width={320} height={240} data={data}>
+        <XAxis dataKey="name" />
+        <YAxis />
+        <Tooltip isAnimationActive={false} />
+        <Line dataKey="value" isAnimationActive={false} />
+        <Probe />
+      </LineChart>,
+    );
+    showTooltipAtPoint(container, readState, 1, 100);
+    expect(tooltipLabel(container)).toBe('B');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+
+    act(() => {
+      zoomApi?.setViewport({ x: { start: 0.5, end: 1 } });
+    });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(tooltipLabel(container)).toBe('B');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+  });
+
+  it('keeps a click-triggered tooltip on its data point when useZoom changes the viewport', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 320, height: 240 });
+    let readState: (() => RechartsRootState | undefined) | undefined, zoomApi: ReturnType<typeof useZoom> | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      zoomApi = useZoom();
+      return null;
+    }
+    const { container } = render(
+      <LineChart width={320} height={240} data={data}>
+        <XAxis dataKey="name" />
+        <YAxis />
+        <Tooltip trigger="click" isAnimationActive={false} />
+        <Line dataKey="value" isAnimationActive={false} />
+        <Probe />
+      </LineChart>,
+    );
+    showTooltipAtPoint(container, readState, 1, 100, 'click');
+    expect(tooltipLabel(container)).toBe('B');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+
+    act(() => {
+      zoomApi?.setViewport({ x: { start: 0.5, end: 1 } });
+    });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(tooltipLabel(container)).toBe('B');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+  });
+
+  it('keeps an active-prop tooltip on its data point after the pointer leaves and the viewport changes', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 320, height: 240 });
+    let readState: (() => RechartsRootState | undefined) | undefined, zoomApi: ReturnType<typeof useZoom> | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      zoomApi = useZoom();
+      return null;
+    }
+    const { container } = render(
+      <LineChart width={320} height={240} data={data}>
+        <XAxis dataKey="name" />
+        <YAxis />
+        <Tooltip active isAnimationActive={false} />
+        <Line dataKey="value" isAnimationActive={false} />
+        <Probe />
+      </LineChart>,
+    );
+    showTooltipAtPoint(container, readState, 1, 100);
+    expect(tooltipLabel(container)).toBe('B');
+    const wrapper = container.querySelector('.recharts-wrapper');
+    if (wrapper == null) {
+      throw new Error('Chart did not render');
+    }
+    fireEvent.mouseLeave(wrapper);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    expect(tooltipLabel(container)).toBe('B');
+
+    act(() => {
+      zoomApi?.setViewport({ x: { start: 0.5, end: 1 } });
+    });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(tooltipLabel(container)).toBe('B');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+  });
+
+  it('keeps a hovered tooltip on its data point through a keyboard pan', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 320, height: 240 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function GestureProbe(): null {
+      useKeyboardGesture(keyboardConfig, { xAxisId: 0, yAxisId: 0 });
+      readState = useAppStateReader();
+      return null;
+    }
+    const { container } = render(
+      <LineChart width={320} height={240} data={data}>
+        <XAxis dataKey="name" />
+        <YAxis />
+        <Tooltip isAnimationActive={false} />
+        <Line dataKey="value" isAnimationActive={false} />
+        <GestureProbe />
+      </LineChart>,
+    );
+    const surface = container.querySelector<SVGSVGElement>('svg.recharts-surface');
+    if (surface == null) {
+      throw new Error('Chart did not render');
+    }
+    showTooltipAtPoint(container, readState, 2, 100);
+    expect(tooltipLabel(container)).toBe('C');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('2');
+
+    fireEvent.keyDown(surface, { key: '+' });
+    fireEvent.keyDown(surface, { key: 'ArrowRight', shiftKey: true });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(tooltipLabel(container)).toBe('C');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('2');
+  });
+
+  it('keeps a hovered tooltip on its data point when the chart gets smaller', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 10, height: 10 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ width }: { width: number }): React.ReactElement {
+      return (
+        <LineChart width={width} height={100} data={data} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+          <XAxis dataKey="name" />
+          <Line dataKey="value" isAnimationActive={false} />
+          <Tooltip isAnimationActive={false} />
+          <Probe />
+        </LineChart>
+      );
+    }
+    const { container, rerender } = render(<Chart width={400} />);
+    showTooltipAtPoint(container, readState, 1, 20);
+    expect(tooltipLabel(container)).toBe('B');
+
+    rerender(<Chart width={100} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(tooltipLabel(container)).toBe('B');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+  });
+
+  it('keeps a hovered tooltip on its data point when XAxis reversed changes', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 320, height: 240 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ reversed }: { reversed: boolean }): React.ReactElement {
+      return (
+        <LineChart width={320} height={240} data={data}>
+          <XAxis dataKey="name" reversed={reversed} />
+          <YAxis />
+          <Tooltip isAnimationActive={false} />
+          <Line dataKey="value" isAnimationActive={false} />
+          <Probe />
+        </LineChart>
+      );
+    }
+    const { container, rerender } = render(<Chart reversed={false} />);
+    showTooltipAtPoint(container, readState, 1, 100);
+    expect(tooltipLabel(container)).toBe('B');
+
+    rerender(<Chart reversed />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(tooltipLabel(container)).toBe('B');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+  });
+
+  it('keeps a hovered tooltip on its data point when chart data changes', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 320, height: 240 });
+    const sixRows = [
+      { name: 'A', value: 10 },
+      { name: 'B', value: 20 },
+      { name: 'C', value: 30 },
+      { name: 'D', value: 40 },
+      { name: 'E', value: 50 },
+      { name: 'F', value: 60 },
+    ];
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ rows }: { rows: typeof data }): React.ReactElement {
+      return (
+        <LineChart width={320} height={240} data={rows}>
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Tooltip isAnimationActive={false} />
+          <Line dataKey="value" isAnimationActive={false} />
+          <Probe />
+        </LineChart>
+      );
+    }
+    const { container, rerender } = render(<Chart rows={data} />);
+    showTooltipAtPoint(container, readState, 2, 100);
+    expect(tooltipLabel(container)).toBe('C');
+
+    rerender(<Chart rows={sixRows} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(tooltipLabel(container)).toBe('C');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('2');
+  });
+
+  it('keeps a hovered tooltip on its data point when chart data shrinks and grows back', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 320, height: 240 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ rows }: { rows: typeof data }): React.ReactElement {
+      return (
+        <LineChart width={320} height={240} data={rows}>
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Tooltip isAnimationActive={false} />
+          <Line dataKey="value" isAnimationActive={false} />
+          <Probe />
+        </LineChart>
+      );
+    }
+    const { container, rerender } = render(<Chart rows={data} />);
+    showTooltipAtPoint(container, readState, 2, 100);
+    expect(tooltipLabel(container)).toBe('C');
+
+    rerender(<Chart rows={data.slice(0, 1)} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    rerender(<Chart rows={data} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(tooltipLabel(container)).toBe('C');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('2');
+    const restoredTick = selectTooltipAxisTicks(stateOrThrow(readState))?.find(item => item.index === 2);
+    expect(selectActiveCoordinate(stateOrThrow(readState), 'axis', 'hover', undefined)).toEqual({
+      x: restoredTick?.coordinate,
+      y: 100,
+    });
+  });
+
+  it('keeps a clicked tooltip on its data point when chart data shrinks and grows past its length', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 320, height: 240 });
+    const sixRows = [...data, { name: 'E', value: 50 }, { name: 'F', value: 60 }];
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ rows }: { rows: typeof data }): React.ReactElement {
+      return (
+        <LineChart width={320} height={240} data={rows}>
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Tooltip trigger="click" isAnimationActive={false} />
+          <Line dataKey="value" isAnimationActive={false} />
+          <Probe />
+        </LineChart>
+      );
+    }
+    const { container, rerender } = render(<Chart rows={data} />);
+    showTooltipAtPoint(container, readState, 3, 100, 'click');
+    expect(tooltipLabel(container)).toBe('D');
+
+    rerender(<Chart rows={data.slice(0, 2)} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    rerender(<Chart rows={sixRows} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(tooltipLabel(container)).toBe('D');
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('3');
+  });
+
+  it('keeps the hovered data point for an active tooltip after leaving and changing the viewport', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 320, height: 240 });
+    let readState: (() => RechartsRootState | undefined) | undefined, zoomApi: ReturnType<typeof useZoom> | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      zoomApi = useZoom();
+      return null;
+    }
+    function Chart({ active }: { active: boolean }): React.ReactElement {
+      return (
+        <LineChart width={320} height={240} data={data}>
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Tooltip active={active} isAnimationActive={false} />
+          <Line dataKey="value" isAnimationActive={false} />
+          <Probe />
+        </LineChart>
+      );
+    }
+    const { container, rerender } = render(<Chart active={false} />);
+    showTooltipAtPoint(container, readState, 1, 100);
+    expect(tooltipLabel(container)).toBe('B');
+    const wrapper = container.querySelector('.recharts-wrapper');
+    if (wrapper == null) {
+      throw new Error('Chart did not render');
+    }
+    fireEvent.mouseLeave(wrapper);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    act(() => {
+      zoomApi?.setViewport({ x: { start: 0.5, end: 1 } });
+    });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    rerender(<Chart active />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+  });
+
+  it('keeps a RadarChart tooltip coordinate when only the Tooltip active prop changes', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 600, height: 600 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ active }: { active?: boolean }): React.ReactElement {
+      return (
+        <RadarChart width={600} height={600} data={data}>
+          <PolarAngleAxis dataKey="name" />
+          <PolarRadiusAxis />
+          <Radar dataKey="value" isAnimationActive={false} />
+          <Tooltip active={active} isAnimationActive={false} />
+          <Probe />
+        </RadarChart>
+      );
+    }
+    const { container, rerender } = render(<Chart active />);
+    const tick = selectTooltipAxisTicks(stateOrThrow(readState))?.find(item => item.index === 1);
+    const viewBox = selectPolarViewBox(stateOrThrow(readState));
+    if (tick == null || viewBox == null) {
+      throw new Error('Missing polar tick or viewBox');
+    }
+    const hoverRadius = viewBox.innerRadius + (viewBox.outerRadius - viewBox.innerRadius) * 0.85;
+    const point = polarToCartesian(viewBox.cx, viewBox.cy, hoverRadius, tick.coordinate);
+    const wrapper = container.querySelector('.recharts-wrapper');
+    if (wrapper == null) {
+      throw new Error('Chart did not render');
+    }
+    fireEvent.mouseOver(wrapper, { clientX: point.x, clientY: point.y });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    const before = selectActiveCoordinate(stateOrThrow(readState), 'axis', 'hover', undefined);
+
+    rerender(<Chart active={undefined} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(selectActiveCoordinate(stateOrThrow(readState), 'axis', 'hover', undefined)).toEqual(before);
+  });
+
+  it('keeps a RadialBarChart tooltip coordinate when only the Tooltip active prop changes', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 600, height: 600 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ active }: { active?: boolean }): React.ReactElement {
+      return (
+        <RadialBarChart width={600} height={600} data={data}>
+          <PolarAngleAxis type="number" domain={[0, 360]} />
+          <PolarRadiusAxis dataKey="name" type="category" />
+          <RadialBar dataKey="value" isAnimationActive={false} />
+          <Tooltip active={active} isAnimationActive={false} />
+          <Probe />
+        </RadialBarChart>
+      );
+    }
+    const { container, rerender } = render(<Chart active />);
+    const tick = selectTooltipAxisTicks(stateOrThrow(readState))?.find(item => item.index === 1);
+    const viewBox = selectPolarViewBox(stateOrThrow(readState));
+    if (tick == null || viewBox == null) {
+      throw new Error('Missing polar tick or viewBox');
+    }
+    const point = polarToCartesian(viewBox.cx, viewBox.cy, tick.coordinate, 90);
+    const wrapper = container.querySelector('.recharts-wrapper');
+    if (wrapper == null) {
+      throw new Error('Chart did not render');
+    }
+    fireEvent.mouseOver(wrapper, { clientX: point.x, clientY: point.y });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    const before = selectActiveCoordinate(stateOrThrow(readState), 'axis', 'hover', undefined);
+
+    rerender(<Chart active={undefined} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(selectActiveCoordinate(stateOrThrow(readState), 'axis', 'hover', undefined)).toEqual(before);
+  });
+
+  it('keeps the reanchored coordinate after the pointer leaves a chart with Tooltip active', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 10, height: 10 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ width }: { width: number }): React.ReactElement {
+      return (
+        <LineChart width={width} height={100} data={data} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Tooltip active isAnimationActive={false} />
+          <Line dataKey="value" isAnimationActive={false} />
+          <Probe />
+        </LineChart>
+      );
+    }
+    const { container, rerender } = render(<Chart width={400} />);
+    const wrapper = container.querySelector('.recharts-wrapper');
+    if (wrapper == null) {
+      throw new Error('Chart did not render');
+    }
+    const tick = selectTooltipAxisTicks(stateOrThrow(readState))?.find(item => item.index === 1);
+    if (tick == null) {
+      throw new Error('No tick 1');
+    }
+    fireEvent.mouseOver(wrapper, { clientX: tick.coordinate, clientY: 20 });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    const beforeResize = selectActiveCoordinate(stateOrThrow(readState), 'axis', 'hover', undefined);
+
+    rerender(<Chart width={100} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    const afterResize = selectActiveCoordinate(stateOrThrow(readState), 'axis', 'hover', undefined);
+    expect(afterResize).not.toEqual(beforeResize);
+
+    fireEvent.mouseLeave(wrapper);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    expect(selectActiveCoordinate(stateOrThrow(readState), 'axis', 'hover', undefined)).toEqual(afterResize);
+  });
+
+  it('keeps a RadarChart tooltip on its data point when the clamped radius lands on the new outerRadius', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 200, height: 200 });
+    const twelve = Array.from({ length: 12 }, (_, index) => ({ name: `n${index}`, value: 10 + index }));
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ outerRadius }: { outerRadius: string }): React.ReactElement {
+      return (
+        <RadarChart
+          width={200}
+          height={200}
+          margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+          data={twelve}
+          outerRadius={outerRadius}
+        >
+          <PolarAngleAxis dataKey="name" />
+          <PolarRadiusAxis />
+          <Radar dataKey="value" isAnimationActive={false} />
+          <Tooltip isAnimationActive={false} />
+          <Probe />
+        </RadarChart>
+      );
+    }
+    const { container, rerender } = render(<Chart outerRadius="80%" />);
+    const tick = selectTooltipAxisTicks(stateOrThrow(readState))?.find(
+      item => Math.abs((((item.coordinate % 360) + 360) % 360) - 30) < 1e-6,
+    );
+    const viewBox = selectPolarViewBox(stateOrThrow(readState));
+    const wrapper = container.querySelector('.recharts-wrapper');
+    if (tick == null || viewBox == null || wrapper == null) {
+      throw new Error('Missing polar tick, viewBox or wrapper');
+    }
+    const point = polarToCartesian(viewBox.cx, viewBox.cy, 60, tick.coordinate);
+    fireEvent.mouseOver(wrapper, { clientX: point.x, clientY: point.y });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe(String(tick.index));
+
+    rerender(<Chart outerRadius="40%" />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe(String(tick.index));
+    expect(polarCoordinateOrThrow(readState).radius).toBeCloseTo(40, 6);
+  });
+
+  it('keeps a RadialBarChart tooltip on its data point when the sector shrinks past the pointer angle', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 200, height: 200 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ endAngle }: { endAngle: number }): React.ReactElement {
+      return (
+        <RadialBarChart
+          width={200}
+          height={200}
+          margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+          data={data}
+          startAngle={0}
+          endAngle={endAngle}
+        >
+          <PolarAngleAxis type="number" domain={[0, 360]} />
+          <PolarRadiusAxis dataKey="name" type="category" />
+          <RadialBar dataKey="value" isAnimationActive={false} />
+          <Tooltip isAnimationActive={false} />
+          <Probe />
+        </RadialBarChart>
+      );
+    }
+    const { container, rerender } = render(<Chart endAngle={360} />);
+    const tick = selectTooltipAxisTicks(stateOrThrow(readState))?.find(item => item.index === 1);
+    const viewBox = selectPolarViewBox(stateOrThrow(readState));
+    const wrapper = container.querySelector('.recharts-wrapper');
+    if (tick == null || viewBox == null || wrapper == null) {
+      throw new Error('Missing polar tick, viewBox or wrapper');
+    }
+    const point = polarToCartesian(viewBox.cx, viewBox.cy, tick.coordinate, 270);
+    fireEvent.mouseOver(wrapper, { clientX: point.x, clientY: point.y });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+
+    rerender(<Chart endAngle={180} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+    const coordinate = polarCoordinateOrThrow(readState);
+    expect(coordinate.angle).toBeCloseTo(180, 6);
+    expect(coordinate.radius).toBeCloseTo(tick.coordinate, 6);
+  });
+
+  it('keeps a RadialBarChart pointer angle that remains inside the changed sector', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 200, height: 200 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ endAngle }: { endAngle: number }): React.ReactElement {
+      return (
+        <RadialBarChart
+          width={200}
+          height={200}
+          margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+          data={data}
+          startAngle={0}
+          endAngle={endAngle}
+        >
+          <PolarAngleAxis type="number" domain={[0, 360]} />
+          <PolarRadiusAxis dataKey="name" type="category" />
+          <RadialBar dataKey="value" isAnimationActive={false} />
+          <Tooltip isAnimationActive={false} />
+          <Probe />
+        </RadialBarChart>
+      );
+    }
+    const { container, rerender } = render(<Chart endAngle={360} />);
+    const tick = selectTooltipAxisTicks(stateOrThrow(readState))?.find(item => item.index === 1);
+    const viewBox = selectPolarViewBox(stateOrThrow(readState));
+    const wrapper = container.querySelector('.recharts-wrapper');
+    if (tick == null || viewBox == null || wrapper == null) {
+      throw new Error('Missing polar tick, viewBox or wrapper');
+    }
+    const point = polarToCartesian(viewBox.cx, viewBox.cy, tick.coordinate, 100);
+    fireEvent.mouseOver(wrapper, { clientX: point.x, clientY: point.y });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+    const before = polarCoordinateOrThrow(readState);
+    expect(before.angle).toBeGreaterThan(90);
+    expect(before.angle).toBeLessThan(110);
+
+    rerender(<Chart endAngle={180} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
+    expect(polarCoordinateOrThrow(readState).angle).toBeCloseTo(before.angle, 6);
   });
 });
 

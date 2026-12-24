@@ -2,7 +2,7 @@ import { createSlice, current, PayloadAction, prepareAutoBatched, Reducer } from
 import { castDraft } from './castDraft';
 import { TooltipTrigger } from '../chart/types';
 import type { NameType, Payload, ValueType } from '../component/DefaultTooltipContent';
-import { CartesianViewBoxRequired, Coordinate, DataKey, PolarCoordinate } from '../util/types';
+import { CartesianViewBoxRequired, Coordinate, DataKey, PolarCoordinate, RelativePointer } from '../util/types';
 import { AxisId } from './cartesianAxisSlice';
 import { GraphicalItemId } from './graphicalItemsSlice';
 
@@ -190,6 +190,12 @@ export type TooltipInteractionState = {
   coordinate: Coordinate | PolarCoordinate | undefined;
 };
 
+export type AxisInteractionState = {
+  active: boolean;
+  pointer: RelativePointer | undefined;
+  coordinate: Coordinate | PolarCoordinate | undefined;
+};
+export const noAxisInteraction: AxisInteractionState = { active: false, pointer: undefined, coordinate: undefined };
 export type TooltipSyncState = TooltipInteractionState & {
   /**
    * Tooltip synchronization is a feature that allows multiple charts to share the same interaction state.
@@ -241,8 +247,8 @@ export type TooltipState = {
    * Axis interaction is independent of item interaction so the state must also be independent.
    */
   axisInteraction: {
-    click: TooltipInteractionState;
-    hover: TooltipInteractionState;
+    click: AxisInteractionState;
+    hover: AxisInteractionState;
   };
   keyboardInteraction: TooltipInteractionState;
   /**
@@ -271,8 +277,8 @@ export const initialState: TooltipState = {
     hover: noInteraction,
   },
   axisInteraction: {
-    click: noInteraction,
-    hover: noInteraction,
+    click: noAxisInteraction,
+    hover: noAxisInteraction,
   },
   keyboardInteraction: noInteraction,
   syncInteraction: {
@@ -329,28 +335,9 @@ export type GraphicalItemTooltipActionPayload = {
 };
 
 export type AxisTooltipActionPayload = {
-  /**
-   * Each axis interaction must report the index of where the user is interacting.
-   */
-  activeIndex: TooltipIndex;
-  /**
-   * DataKey filter. An axis may or may not have a particular dataKey specified.
-   * This is undefined in case the user did not set a dataKey on the axis.
-   * In which case the dataKey is implied by the graphical item settings.
-   */
-  activeDataKey: DataKey<any> | undefined;
-  /**
-   This is the coordinate where Recharts think the tooltip should appear.
-   *
-   * Graphical items have a preference where to render the actual tooltip
-   * which is defined in the TooltipPayloadConfiguration.positions.
-   *
-   * This property is resolved by combining that preference with the actual user interaction coordinate.
-   * This is not the raw mouse coordinate! We don't store that currently in this slice.
-   *
-   * This can be undefined depending on the graphical item settings, and the tooltip searcher.
-   */
-  activeCoordinate?: Coordinate;
+  /** Pointer position relative to the chart wrapper; selectors resolve it per tooltip axis. */
+  pointer: RelativePointer;
+  activeCoordinate?: Coordinate | PolarCoordinate;
 };
 
 /**
@@ -446,23 +433,29 @@ const tooltipSlice = createSlice({
       state.itemInteraction.click.graphicalItemId = action.payload.activeGraphicalItemId;
       state.itemInteraction.click.coordinate = action.payload.activeCoordinate;
     },
-    setMouseOverAxisIndex(state, action: PayloadAction<AxisTooltipActionPayload>) {
+    setMouseOverAxisPointer(state, action: PayloadAction<AxisTooltipActionPayload>) {
       state.syncInteraction.active = false;
       state.syncInteraction.sourceViewBox = undefined;
       state.axisInteraction.hover.active = true;
       state.keyboardInteraction.active = false;
-      state.axisInteraction.hover.index = action.payload.activeIndex;
-      state.axisInteraction.hover.dataKey = action.payload.activeDataKey;
+      state.axisInteraction.hover.pointer = action.payload.pointer;
       state.axisInteraction.hover.coordinate = action.payload.activeCoordinate;
     },
-    setMouseClickAxisIndex(state, action: PayloadAction<AxisTooltipActionPayload>) {
+    setMouseClickAxisPointer(state, action: PayloadAction<AxisTooltipActionPayload>) {
       state.syncInteraction.active = false;
       state.syncInteraction.sourceViewBox = undefined;
       state.keyboardInteraction.active = false;
       state.axisInteraction.click.active = true;
-      state.axisInteraction.click.index = action.payload.activeIndex;
-      state.axisInteraction.click.dataKey = action.payload.activeDataKey;
+      state.axisInteraction.click.pointer = action.payload.pointer;
       state.axisInteraction.click.coordinate = action.payload.activeCoordinate;
+    },
+    setAxisInteractionPointer(
+      state,
+      action: PayloadAction<{ trigger: 'hover' | 'click'; pointer: RelativePointer; coordinate?: Coordinate }>,
+    ) {
+      state.axisInteraction[action.payload.trigger].pointer = action.payload.pointer;
+      state.axisInteraction[action.payload.trigger].coordinate =
+        action.payload.coordinate ?? state.axisInteraction[action.payload.trigger].coordinate;
     },
     setSyncInteraction(state, action: PayloadAction<TooltipSyncState>) {
       state.syncInteraction = action.payload;
@@ -484,8 +477,9 @@ export const {
   mouseLeaveItem,
   mouseLeaveChart,
   setActiveClickItemIndex,
-  setMouseOverAxisIndex,
-  setMouseClickAxisIndex,
+  setMouseOverAxisPointer,
+  setMouseClickAxisPointer,
+  setAxisInteractionPointer,
   setSyncInteraction,
   setKeyboardInteraction,
 } = tooltipSlice.actions;

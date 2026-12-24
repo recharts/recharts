@@ -37,7 +37,7 @@ import {
 import { selectActiveTooltipIndex, selectTooltipAxisTicks } from '../../../src/state/selectors/tooltipSelectors';
 import { barChartMouseHoverTooltipSelector } from '../../component/Tooltip/tooltipMouseHoverSelectors';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
-import { noInteraction, TooltipState } from '../../../src/state/tooltipSlice';
+import { noAxisInteraction, noInteraction, TooltipState } from '../../../src/state/tooltipSlice';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { BarSettings } from '../../../src/state/types/BarSettings';
 import { expectLastCalledWith } from '../../helper/expectLastCalledWith';
@@ -1756,8 +1756,8 @@ describe('mouse interactions in stacked bar: https://github.com/recharts/rechart
       const { container, spy } = renderTestCase(state => state.tooltip);
       const expectedStateBeforeHover: TooltipState = {
         axisInteraction: {
-          click: noInteraction,
-          hover: noInteraction,
+          click: noAxisInteraction,
+          hover: noAxisInteraction,
         },
         itemInteraction: {
           click: noInteraction,
@@ -1822,8 +1822,8 @@ describe('mouse interactions in stacked bar: https://github.com/recharts/rechart
 
       const expectedStateAfterHover: TooltipState = {
         axisInteraction: {
-          click: noInteraction,
-          hover: noInteraction,
+          click: noAxisInteraction,
+          hover: noAxisInteraction,
         },
         itemInteraction: {
           click: noInteraction,

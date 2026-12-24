@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
+import { selectActiveTooltipIndex } from '../../../src/state/selectors/tooltipSelectors';
 import { useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
 import { installPointerGesture, PointerGestureConfig } from '../../../src/chart/zoom/pointerGesture';
 import { assertNotNull } from '../../helper/assertNotNull';
@@ -56,7 +57,10 @@ function renderChart(): RenderedChart {
   return {
     wrapper,
     zoom: () => readState()?.zoom.viewport,
-    tooltipIndex: () => readState()?.tooltip.axisInteraction.hover.index ?? null,
+    tooltipIndex: () => {
+      const state = readState();
+      return state == null ? null : selectActiveTooltipIndex(state);
+    },
   };
 }
 

@@ -296,6 +296,7 @@ export const selectStackedMinPointSizeShift: (
         continue;
       }
       const minPointSizeProp = item.minPointSize;
+      const order = series.rowOrder;
       series.forEach((point, dataIndex) => {
         if (point == null) {
           return;
@@ -309,11 +310,13 @@ export const selectStackedMinPointSizeShift: (
         const minPointSize = minPointSizeCallback(minPointSizeProp)(point[1], dataIndex);
         if (Math.abs(minPointSize) > 0 && Math.abs(naturalSize) < Math.abs(minPointSize)) {
           const delta = mathSign(naturalSize || minPointSize) * (Math.abs(minPointSize) - Math.abs(naturalSize));
-          shifts[dataIndex] = (shifts[dataIndex] ?? 0) + delta;
+          const slot = order?.[dataIndex] ?? dataIndex;
+          shifts[slot] = (shifts[slot] ?? 0) + delta;
         }
       });
     }
-    return shifts;
+    const myOrder = stackedData[myIndex]?.rowOrder;
+    return stackedData[myIndex]?.map((_, dataIndex) => shifts[myOrder?.[dataIndex] ?? dataIndex] ?? 0);
   },
 );
 

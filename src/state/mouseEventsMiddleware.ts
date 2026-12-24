@@ -8,11 +8,20 @@ import {
   ThunkDispatch,
 } from '@reduxjs/toolkit';
 import { AppDispatch, RechartsRootState } from './store';
-import { mouseLeaveChart, setMouseClickAxisIndex, setMouseOverAxisIndex } from './tooltipSlice';
+import {
+  mouseLeaveChart,
+  setAxisInteractionPointer,
+  setMouseClickAxisPointer,
+  setMouseOverAxisPointer,
+} from './tooltipSlice';
 import { selectActivePropsFromChartPointer } from './selectors/selectActivePropsFromChartPointer';
 import { selectTooltipEventType } from './selectors/selectTooltipEventType';
+import { selectResolvedAxisInteractionState, selectTooltipAxisTicks } from './selectors/tooltipSelectors';
+import { selectPolarViewBox } from './selectors/polarAxisSelectors';
+import { selectChartLayout } from '../context/chartLayoutContext';
 
 import { getRelativeCoordinate } from '../util/getRelativeCoordinate';
+import { polarToCartesian } from '../util/PolarUtils';
 import { RelativePointer, HTMLMousePointer } from '../util/types';
 
 export const mouseClickAction = createAction<HTMLMousePointer>('mouseClick');
@@ -28,12 +37,12 @@ mouseClickMiddleware.startListening({
   actionCreator: mouseClickAction,
   effect: (action: PayloadAction<HTMLMousePointer>, listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>) => {
     const mousePointer = action.payload;
-    const activeProps = selectActivePropsFromChartPointer(listenerApi.getState(), getRelativeCoordinate(mousePointer));
+    const pointer = getRelativeCoordinate(mousePointer);
+    const activeProps = selectActivePropsFromChartPointer(listenerApi.getState(), pointer);
     if (activeProps?.activeIndex != null) {
       listenerApi.dispatch(
-        setMouseClickAxisIndex({
-          activeIndex: activeProps.activeIndex,
-          activeDataKey: undefined,
+        setMouseClickAxisPointer({
+          pointer,
           activeCoordinate: activeProps.activeCoordinate,
         }),
       );
@@ -43,6 +52,84 @@ mouseClickMiddleware.startListening({
 
 export const mouseMoveAction = createAction<HTMLMousePointer>('mouseMove');
 
+const tooltipPassiveSlices = new Set(['eventSettings', 'renderedTicks', 'tooltip', 'zIndex']);
+function geometryChanged(before: RechartsRootState, after: RechartsRootState): boolean {
+  const beforeSlices: Record<string, unknown> = before;
+  const afterSlices: Record<string, unknown> = after;
+  const changed = Object.keys(beforeSlices).some(
+    key => !tooltipPassiveSlices.has(key) && beforeSlices[key] !== afterSlices[key],
+  );
+  return changed || before.tooltip.settings !== after.tooltip.settings;
+}
+function clampToSector(angle: number, startAngle: number, endAngle: number): number {
+  const turn = Math.floor(Math.min(startAngle, endAngle) / 360) * 360;
+  const lower = Math.min(startAngle, endAngle) - turn;
+  const upper = Math.max(startAngle, endAngle) - turn;
+  const candidate = angle - Math.floor((angle - lower) / 360) * 360;
+  if (upper - lower >= 360 || candidate <= upper) return angle;
+  return candidate - upper <= lower + 360 - candidate ? upper : lower + 360;
+}
+function pointerForIndex(
+  before: RechartsRootState,
+  after: RechartsRootState,
+  index: string,
+  pointer: RelativePointer,
+): RelativePointer | undefined {
+  const tick = selectTooltipAxisTicks(after)?.find(entry => String(entry.index) === String(index));
+  if (tick == null) {
+    return undefined;
+  }
+  const layout = selectChartLayout(after);
+  if (layout === 'horizontal') {
+    return { relativeX: tick.coordinate, relativeY: pointer.relativeY };
+  }
+  if (layout === 'vertical') {
+    return { relativeX: pointer.relativeX, relativeY: tick.coordinate };
+  }
+  const viewBox = selectPolarViewBox(after);
+  const oldViewBox = selectPolarViewBox(before);
+  if (viewBox == null || oldViewBox == null) {
+    return undefined;
+  }
+  const dx = pointer.relativeX - oldViewBox.cx;
+  const dy = pointer.relativeY - oldViewBox.cy;
+  const radius =
+    layout === 'centric'
+      ? Math.min(viewBox.outerRadius, Math.max(viewBox.innerRadius, Math.hypot(dx, dy)))
+      : tick.coordinate;
+  const pointerAngle = (Math.atan2(-dy, dx) * 180) / Math.PI;
+  const angle =
+    layout === 'centric' ? tick.coordinate : clampToSector(pointerAngle, viewBox.startAngle, viewBox.endAngle);
+  const point = polarToCartesian(viewBox.cx, viewBox.cy, radius, angle);
+  return { relativeX: point.x, relativeY: point.y };
+}
+function reanchorAxisPointers(
+  listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>,
+  anchors: Map<'hover' | 'click', string | null | undefined>,
+): void {
+  const before = listenerApi.getOriginalState();
+  const after = listenerApi.getState();
+  (['hover', 'click'] as const).forEach(trigger => {
+    const previous = before.tooltip.axisInteraction[trigger];
+    const oldPointer = previous.pointer;
+    if (oldPointer == null) {
+      return;
+    }
+    const index = anchors.get(trigger) ?? selectResolvedAxisInteractionState(before)[trigger].index;
+    if (index == null) {
+      return;
+    }
+    anchors.set(trigger, index);
+    const pointer = pointerForIndex(before, after, index, oldPointer);
+    if (pointer == null || (pointer.relativeX === oldPointer.relativeX && pointer.relativeY === oldPointer.relativeY)) {
+      return;
+    }
+    const coordinate = previous.active
+      ? selectActivePropsFromChartPointer(after, pointer)?.activeCoordinate
+      : undefined;
+    listenerApi.dispatch(setAxisInteractionPointer({ trigger, pointer, coordinate }));
+  });
+}
 /**
  * Creates the middleware that throttles mousemove events and turns them into tooltip updates.
  *
@@ -53,6 +140,19 @@ export const mouseMoveAction = createAction<HTMLMousePointer>('mouseMove');
  */
 export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<RechartsRootState> {
   const mouseMoveMiddleware = createListenerMiddleware<RechartsRootState>();
+  const anchors = new Map<'hover' | 'click', string | null | undefined>();
+  mouseMoveMiddleware.startListening({
+    predicate: (_action, currentState, originalState) => geometryChanged(originalState, currentState),
+    effect: (_action, listenerApi) => {
+      reanchorAxisPointers(listenerApi, anchors);
+    },
+  });
+  mouseMoveMiddleware.startListening({
+    predicate: action => action.type === setMouseOverAxisPointer.type || action.type === setMouseClickAxisPointer.type,
+    effect: action => {
+      anchors.delete(action.type === setMouseClickAxisPointer.type ? 'click' : 'hover');
+    },
+  });
 
   /*
    * This single rafId is safe because:
@@ -134,9 +234,8 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
           const activeProps = selectActivePropsFromChartPointer(currentState, latestChartPointer);
           if (activeProps?.activeIndex != null) {
             listenerApi.dispatch(
-              setMouseOverAxisIndex({
-                activeIndex: activeProps.activeIndex,
-                activeDataKey: undefined,
+              setMouseOverAxisPointer({
+                pointer: latestChartPointer,
                 activeCoordinate: activeProps.activeCoordinate,
               }),
             );

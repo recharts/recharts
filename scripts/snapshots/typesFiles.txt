@@ -186,6 +186,7 @@
   "types/state/selectors/brushSelectors.d.ts",
   "types/state/selectors/combiners",
   "types/state/selectors/combiners/combineActiveLabel.d.ts",
+  "types/state/selectors/combiners/combineActiveProps.d.ts",
   "types/state/selectors/combiners/combineActiveTooltipIndex.d.ts",
   "types/state/selectors/combiners/combineAllBarPositions.d.ts",
   "types/state/selectors/combiners/combineAxisRangeWithReverse.d.ts",

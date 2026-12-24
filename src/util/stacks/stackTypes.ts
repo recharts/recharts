@@ -45,7 +45,7 @@ export type StackGroup = {
  * that this object will not know about.
  * The coordinates of the data points in the series already include the baseline of the previous series in the stack.
  */
-export type StackSeries = Series<StackDataPoint, StackSeriesIdentifier>;
+export type StackSeries = Series<StackDataPoint, StackSeriesIdentifier> & { readonly rowOrder?: ReadonlyArray<number> };
 
 /**
  * Stack data point is a tuple of two numbers:
