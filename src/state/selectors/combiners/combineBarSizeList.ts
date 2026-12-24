@@ -2,6 +2,7 @@ import { DefinitelyStackedGraphicalItem, isStacked, MaybeStackedGraphicalItem } 
 import { StackId } from '../../../util/ChartUtils';
 import { SizeList } from '../barSelectors';
 import { getPercentValue, isNullish } from '../../../util/DataUtils';
+import { isWellBehavedNumber } from '../../../util/isWellBehavedNumber';
 import { DataKey } from '../../../util/types';
 
 const getBarSize = (
@@ -40,7 +41,12 @@ export const combineBarSizeList = (
   const stackedSizeList: SizeList = Object.entries(groupByStack).map(([stackId, bars]): BarCategory => {
     const dataKeys = bars.map(b => b.dataKey);
     const barSize: number | undefined = getBarSize(globalSize, totalSize, bars[0]?.barSize);
-    const maxBarSize = allBars.find(b => b.stackId === stackId)?.maxBarSize;
+    // the whole stack has one width, so the smallest limit applies
+    const limits = allBars
+      .filter(b => b.stackId === stackId)
+      .map(b => b.maxBarSize)
+      .filter(isWellBehavedNumber);
+    const maxBarSize = limits.length > 0 ? Math.min(...limits) : undefined;
     return { stackId, dataKeys, barSize, maxBarSize };
   });
 

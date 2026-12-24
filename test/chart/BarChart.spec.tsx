@@ -1622,6 +1622,20 @@ describe('<BarChart />', () => {
       ]);
     });
 
+    test('applies the smallest maxBarSize of a stack to the whole stack when another bar has barSize', () => {
+      const { container } = render(
+        <BarChart width={110} height={50} data={onePointData}>
+          <XAxis dataKey="number" />
+          <Bar dataKey="uv" stackId="a" isAnimationActive={false} />
+          <Bar dataKey="uv" stackId="a" isAnimationActive={false} maxBarSize={30} />
+          <Bar dataKey="uv" isAnimationActive={false} barSize={20} />
+        </BarChart>,
+      );
+
+      const widths = Array.from(container.querySelectorAll('.recharts-rectangle'), bar => bar.getAttribute('width'));
+      expect(widths).toEqual(['30', '30', '20']);
+    });
+
     test('if graphical item barSize is larger than maxBarSize then the barSize should win', () => {
       const { container } = render(
         <BarChart width={100} height={50} data={onePointData}>
