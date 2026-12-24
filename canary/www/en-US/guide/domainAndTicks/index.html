@@ -29,7 +29,7 @@
       rel="stylesheet"
       type="text/css"
     />
-    <script type="module" crossorigin src="/recharts/canary/www/assets/index-DYm270wm.js"></script>
+    <script type="module" crossorigin src="/recharts/canary/www/assets/index-C_Y3qsfK.js"></script>
     <link rel="stylesheet" crossorigin href="/recharts/canary/www/assets/index-IyvW6Fh5.css">
     <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
   </head>
@@ -400,6 +400,8 @@ const solarSystem = [
 ];
 // #endregion
 
+const massDomain: [number, number] = [1e23, 2e27];
+
 export default function MassBarChartCustomYDomain({ defaultIndex }: { defaultIndex?: number }) {
   return (
     &lt;BarChart
@@ -414,7 +416,7 @@ export default function MassBarChartCustomYDomain({ defaultIndex }: { defaultInd
     &gt;
       &lt;XAxis dataKey=&quot;name&quot; /&gt;
       &lt;YAxis
-        domain={[1e23, 2e27]}
+        domain={massDomain}
         allowDataOverflow
         width={100}
         label={{ value: &#x27;Mass [kg]&#x27;, position: &#x27;insideLeft&#x27;, dx: 0, dy: 20, angle: -90 }}
@@ -700,6 +702,6 @@ export default function MassBarChartCustomTicks({ defaultIndex }: { defaultIndex
       &lt;RechartsDevtools /&gt;
     &lt;/BarChart&gt;
   );
-}</pre><div></div></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-Rhq9" style="height:100%;background:var(--color-bg);color:var(--color-text);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-Rhq9-annotations" style="height:100%;background:var(--color-surface-base);color:var(--color-text-1);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div style="padding:10px;height:100%;overflow:auto"><div style="display:flex;gap:12px;margin:1ex"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Rklhq9:" checked=""/>Autoplay Animations (default)</label><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Rklhq9:"/>Manual Animations</label></div></div></div></div></div></article></div></div></main><footer><p><span>Released under the </span><a href="https://opensource.org/licenses/MIT" target="_blank" rel="noreferrer">MIT License</a></p><p>Copyright (c) 2016-<!-- -->2026<!-- --> Recharts Group</p><p>Commit: <code title="0924345df979f958efbcaaac0fb27aa1d7744cc6">0924345d</code></p></footer></div></div>
+}</pre><div></div></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-Rhq9" style="height:100%;background:var(--color-bg);color:var(--color-text);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div id="recharts-devtools-portal-Rhq9-annotations" style="height:100%;background:var(--color-surface-base);color:var(--color-text-1);overflow:auto;padding:10px;display:block" class=""></div></div><div style="height:100%;display:none;overflow:hidden"><div style="padding:10px;height:100%;overflow:auto"><div style="display:flex;gap:12px;margin:1ex"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Rklhq9:" checked=""/>Autoplay Animations (default)</label><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input style="margin:0;width:16px;height:16px;cursor:pointer" type="radio" name=":Rklhq9:"/>Manual Animations</label></div></div></div></div></div></article></div></div></main><footer><p><span>Released under the </span><a href="https://opensource.org/licenses/MIT" target="_blank" rel="noreferrer">MIT License</a></p><p>Copyright (c) 2016-<!-- -->2026<!-- --> Recharts Group</p><p>Commit: <code title="5caf54f76f20b0b930dc87d48519a20ca3588c15">5caf54f7</code></p></footer></div></div>
   </body>
 </html>
