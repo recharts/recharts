@@ -15,7 +15,12 @@ import { ChartDataInRange, selectChartDataArray } from './dataSelectors';
 import { getValueByDataKey } from '../../util/ChartUtils';
 import { isNumber } from '../../util/DataUtils';
 import { isFullViewport } from '../../util/zoom/viewport';
-import { DataIndexRange, dataIndexesInViewport, DataPlacement } from '../../util/zoom/dataIndexViewport';
+import {
+  DataIndexRange,
+  dataIndexesInViewport,
+  DataPlacement,
+  isPositionInViewport,
+} from '../../util/zoom/dataIndexViewport';
 import type { RechartsScale } from '../../util/scale/RechartsScale';
 
 /*
@@ -25,18 +30,26 @@ import type { RechartsScale } from '../../util/scale/RechartsScale';
 
 /**
  * The categorical axis that the visible data is measured along, or `undefined` in a chart that cannot
- * zoom. A Brush does not name an axis, so this is the axis with the default id, like the axes use.
+ * zoom. A Brush does not name an axis, so this is the axis with the default id, like the axes use, or
+ * the first one when the chart has only axes with other ids.
  */
 type CategoricalZoomAxis = { axisType: 'xAxis' | 'yAxis'; axisId: AxisId };
 
+const pickAxisId = (axes: Record<AxisId, { id: AxisId }>): AxisId =>
+  (axes[defaultAxisId] ?? Object.values(axes)[0])?.id ?? defaultAxisId;
+
 const selectCategoricalZoomAxis: (state: RechartsRootState) => CategoricalZoomAxis | undefined = createSelector(
-  [selectChartLayout],
-  (layout): CategoricalZoomAxis | undefined => {
+  [
+    selectChartLayout,
+    (state: RechartsRootState) => state.cartesianAxis.xAxis,
+    (state: RechartsRootState) => state.cartesianAxis.yAxis,
+  ],
+  (layout, xAxes, yAxes): CategoricalZoomAxis | undefined => {
     if (layout === 'horizontal') {
-      return { axisType: 'xAxis', axisId: defaultAxisId };
+      return { axisType: 'xAxis', axisId: pickAxisId(xAxes) };
     }
     if (layout === 'vertical') {
-      return { axisType: 'yAxis', axisId: defaultAxisId };
+      return { axisType: 'yAxis', axisId: pickAxisId(yAxes) };
     }
     return undefined;
   },
@@ -160,8 +173,23 @@ const selectChartDataInVisibleRange: (state: RechartsRootState) => ChartDataInRa
 );
 
 const selectChartDataArrayInVisibleRange: (state: RechartsRootState) => ChartData = createSelector(
-  [selectChartDataInVisibleRange],
-  ({ chartData = [], dataStartIndex, dataEndIndex }): ChartData => chartData.slice(dataStartIndex, dataEndIndex + 1),
+  [selectChartDataArray, selectZoomedDataIndexes, selectDataPlacement, selectCategoricalViewport],
+  (data, { startIndex, endIndex }, placement, viewport): ChartData => {
+    const dataInRange = data.slice(startIndex, endIndex + 1);
+    // One data point is there also when none is inside of the viewport: then it is the nearest one.
+    if (placement?.kind !== 'points' || startIndex === endIndex) {
+      return dataInRange;
+    }
+    // When the data is not sorted along the axis, points outside of the viewport can be between visible ones.
+    return dataInRange.filter((_, index) => isPositionInViewport(placement.positions[startIndex + index], viewport));
+  },
+  {
+    // Most steps of a pan or a zoom show the same data points, and then the value axis stays as it is.
+    memoizeOptions: {
+      resultEqualityCheck: (a: ChartData, b: ChartData) =>
+        a.length === b.length && a.every((entry, index) => entry === b[index]),
+    },
+  },
 );
 
 /**

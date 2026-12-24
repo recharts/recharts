@@ -6,6 +6,7 @@ import {
   RenderableAxisSettings,
 } from '../../../src/state/selectors/axisSelectors';
 import { FULL_VIEWPORT } from '../../../src/util/zoom/viewport';
+import { assertNotNull } from '../../helper/assertNotNull';
 
 const createAxisSettings = (partial: Partial<RenderableAxisSettings>): RenderableAxisSettings => ({
   ...implicitXAxis,
@@ -199,29 +200,73 @@ describe('combineNiceTicksInViewport', () => {
   const niceTicks = [0, 250, 500, 750, 1000];
 
   it('keeps the ticks of an axis that is not zoomed, and of the panorama', () => {
-    expect(combineNiceTicksInViewport(niceTicks, axisSettings, [0, 1000], FULL_VIEWPORT, false)).toBe(niceTicks);
-    expect(combineNiceTicksInViewport(niceTicks, axisSettings, [0, 1000], { start: 0, end: 0.1 }, true)).toBe(
+    expect(combineNiceTicksInViewport(niceTicks, axisSettings, [0, 1000], FULL_VIEWPORT, false, 'linear')).toBe(
+      niceTicks,
+    );
+    expect(combineNiceTicksInViewport(niceTicks, axisSettings, [0, 1000], { start: 0, end: 0.1 }, true, 'linear')).toBe(
       niceTicks,
     );
   });
 
   it('keeps an axis without nice ticks without them', () => {
-    expect(combineNiceTicksInViewport(undefined, axisSettings, [0, 1000], { start: 0, end: 0.1 }, false)).toBe(
-      undefined,
-    );
+    expect(
+      combineNiceTicksInViewport(undefined, axisSettings, [0, 1000], { start: 0, end: 0.1 }, false, 'linear'),
+    ).toBe(undefined);
   });
 
   it('makes round ticks for the visible part of the domain', () => {
-    expect(combineNiceTicksInViewport(niceTicks, axisSettings, [0, 1000], { start: 0.1, end: 0.2 }, false)).toEqual([
-      100, 125, 150, 175, 200,
-    ]);
+    expect(
+      combineNiceTicksInViewport(niceTicks, axisSettings, [0, 1000], { start: 0.1, end: 0.2 }, false, 'linear'),
+    ).toEqual([100, 125, 150, 175, 200]);
   });
 
   it('keeps the same tick values while panning', () => {
-    const ticks = combineNiceTicksInViewport(niceTicks, axisSettings, [0, 1000], { start: 0.11, end: 0.21 }, false);
-    expect(ticks).toEqual([125, 150, 175, 200]);
-    expect(combineNiceTicksInViewport(niceTicks, axisSettings, [0, 1000], { start: 0.112, end: 0.212 }, false)).toEqual(
-      [125, 150, 175, 200],
+    const ticks = combineNiceTicksInViewport(
+      niceTicks,
+      axisSettings,
+      [0, 1000],
+      { start: 0.11, end: 0.21 },
+      false,
+      'linear',
     );
+    expect(ticks).toEqual([125, 150, 175, 200]);
+    expect(
+      combineNiceTicksInViewport(niceTicks, axisSettings, [0, 1000], { start: 0.112, end: 0.212 }, false, 'linear'),
+    ).toEqual([125, 150, 175, 200]);
+  });
+
+  it('keeps the ticks of a scale that is not linear, where a part of the axis is another part of the domain', () => {
+    const ticks = [1, 10, 100, 1000];
+    expect(combineNiceTicksInViewport(ticks, axisSettings, [1, 1000], { start: 0, end: 0.5 }, false, 'log')).toBe(
+      ticks,
+    );
+  });
+
+  it('uses the snap125 algorithm when the axis asks for it', () => {
+    const snap125 = createAxisSettings({ type: 'number', tickCount: 5, allowDecimals: true, niceTicks: 'snap125' });
+    expect(combineNiceTicksInViewport([0, 100], snap125, [0, 100], { start: 0, end: 0.1 }, false, 'linear')).toEqual([
+      0, 2.5, 5, 7.5, 10,
+    ]);
+  });
+
+  it('keeps ticks apart when the values are much larger than the step, such as timestamps', () => {
+    const start = 1700000000000;
+    const domain: [number, number] = [start, start + 100];
+    const ticks = combineNiceTicksInViewport([start], axisSettings, domain, { start: 0.1, end: 0.2 }, false, 'linear');
+    expect(ticks).toEqual([start + 10, start + 13, start + 16, start + 19]);
+  });
+
+  it('does not show floating point errors', () => {
+    expect(combineNiceTicksInViewport([0, 1], axisSettings, [0, 1], { start: 0, end: 0.4 }, false, 'linear')).toEqual([
+      0, 0.1, 0.2, 0.3, 0.4,
+    ]);
+  });
+
+  it('ends when the step is too small to change the value', () => {
+    const domain: [number, number] = [1e16, 1e16 + 100];
+    const ticks = combineNiceTicksInViewport([1e16], axisSettings, domain, { start: 0, end: 0.04 }, false, 'linear');
+    assertNotNull(ticks);
+    expect(ticks.length).toBeLessThanOrEqual(5);
+    expect(new Set(ticks).size).toBe(ticks.length);
   });
 });

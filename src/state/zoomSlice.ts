@@ -37,7 +37,9 @@ export type ZoomGestureKind = keyof ZoomGestureSettings;
  * synchronisation hands it to the charts with the same `syncId`.
  */
 export type ValueAxisFit = {
+  /** All the chart data, with the indexes of the first and the last visible data point. */
   readonly selectDataInRange: (state: RechartsRootState) => ChartDataInRange;
+  /** Only the visible data points. */
   readonly selectDataArray: (state: RechartsRootState) => ChartData;
 };
 

@@ -387,7 +387,7 @@ function useZoomChartSynchronisation(): void {
 
     const listener = (
       incomingSyncId: number | string,
-      incomingZoom: ZoomState,
+      incomingZoom: ZoomState | null,
       emitter: symbol,
       valueAxisFit: ValueAxisFit | null,
     ) => {
@@ -402,6 +402,9 @@ function useZoomChartSynchronisation(): void {
       // A chart synchronised with a Brush fits its value axis to the visible data, as the Brush's own chart does.
       if (valueAxisFit != null && state.zoom.valueAxisFit == null) {
         dispatch(setValueAxisFit(valueAxisFit));
+      }
+      if (incomingZoom == null) {
+        return;
       }
       // The sending chart's controls already clamped the viewport: follow both dimensions as sent.
       const next = changedZoomViewport(selectZoom(state), incomingZoom);
@@ -454,6 +457,17 @@ function useZoomChartSynchronisation(): void {
 
     eventCenter.emit(ZOOM_SYNC_EVENT, syncId, zoom, eventEmitterSymbol, readState()?.zoom.valueAxisFit ?? null);
   }, [eventEmitterSymbol, incomingSequence, readState, syncId, zoom]);
+
+  /*
+   * A Brush can mount when the charts are zoomed already. It changes how the value axis fits, but not the
+   * viewport, so this sends the fit alone: a viewport would reset the zoom of the other charts.
+   */
+  const valueAxisFit = useAppSelector(state => state.zoom.valueAxisFit);
+  useEffect(() => {
+    if (syncId != null && eventEmitterSymbol != null && valueAxisFit != null) {
+      eventCenter.emit(ZOOM_SYNC_EVENT, syncId, null, eventEmitterSymbol, valueAxisFit);
+    }
+  }, [eventEmitterSymbol, syncId, valueAxisFit]);
 }
 
 /**

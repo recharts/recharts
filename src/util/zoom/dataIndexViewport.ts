@@ -29,6 +29,11 @@ export type DataPlacement =
 
 export type DataIndexRange = { startIndex: number; endIndex: number };
 
+/** Whether a data point at this position is visible. One without a position (`NaN`) is not. */
+export function isPositionInViewport(position: number | undefined, viewport: AxisViewport): boolean {
+  return position != null && position >= viewport.start - TOLERANCE && position <= viewport.end + TOLERANCE;
+}
+
 /**
  * The data points inside the viewport, as the range of indexes that a Brush selects: a band counts
  * when part of it is visible, a point when it is visible. A viewport between two points selects the
@@ -57,7 +62,7 @@ export function dataIndexesInViewport(placement: DataPlacement, viewport: AxisVi
     if (!Number.isFinite(position)) {
       return;
     }
-    if (position >= viewport.start - TOLERANCE && position <= viewport.end + TOLERANCE) {
+    if (isPositionInViewport(position, viewport)) {
       if (startIndex === -1) {
         startIndex = index;
       }

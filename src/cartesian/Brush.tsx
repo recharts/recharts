@@ -1310,8 +1310,7 @@ function BrushInternal(props: BrushInternalProps) {
     }
     const state = readState();
     if (state == null || placement == null || chartData == null || chartData.length === 0) {
-      reported.current = null;
-      applied.current = null;
+      // What was selected stays remembered, so that data coming back after it was empty continues from it.
       return;
     }
     // Read from the store: an earlier child can move the viewport before the render that shows it.
@@ -1332,7 +1331,8 @@ function BrushInternal(props: BrushInternalProps) {
       const requested = { startIndex: Math.min(start, end), endIndex: Math.max(start, end) };
       showDataIndexes(requested);
       if (isControlled) {
-        reported.current = requested;
+        // Not `requested`: when the data is not sorted along the axis, more points can be between the requested ones.
+        reported.current = selectVisibleDataIndexes(readState() ?? state);
       }
     }
     const selected = selectVisibleDataIndexes(readState() ?? state);

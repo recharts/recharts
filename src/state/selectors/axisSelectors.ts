@@ -483,7 +483,7 @@ const selectActiveValueAxisFit = (state: RechartsRootState): ValueAxisFit | unde
 };
 
 /**
- * The chart data, with the range of indexes that the domain of the given axis covers: on the value
+ * For stacks, which are looked up by index: the chart data, with the range of indexes that the domain of the given axis covers: on the value
  * axis of a zoomed chart with a Brush, the data visible in the viewport of the categorical axis;
  * otherwise all of it. Items with data of their own are never sliced.
  */
@@ -508,6 +508,18 @@ const selectChartDataArrayInAxisDomain = (
     isPanorama || !isValueAxis(selectChartLayout(state), axisType) ? undefined : selectActiveValueAxisFit(state);
   return fit == null ? selectChartDataArray(state) : fit.selectDataArray(state);
 };
+
+/** The chart data that the domain of the given axis covers, and only that, so all of it is in the range. */
+const selectOnlyChartDataInAxisDomain: (
+  state: RechartsRootState,
+  axisType: AllAxisTypes,
+  axisId: AxisId,
+  isPanorama: boolean,
+) => ChartDataInRange = createSelector([selectChartDataArrayInAxisDomain], (chartData): ChartDataInRange => ({
+  chartData,
+  dataStartIndex: 0,
+  dataEndIndex: Infinity,
+}));
 
 export const combineDisplayedData = (
   graphicalItemsData: ChartData,
@@ -542,7 +554,10 @@ export const selectDisplayedData: (
   axisType: AllAxisTypes,
   axisId: AxisId,
   isPanorama: boolean,
-) => ChartData = createSelector([selectCartesianGraphicalItemsData, selectChartDataInAxisDomain], combineDisplayedData);
+) => ChartData = createSelector(
+  [selectCartesianGraphicalItemsData, selectOnlyChartDataInAxisDomain],
+  combineDisplayedData,
+);
 
 export const combineAppliedValues = (
   data: ChartData,
@@ -614,7 +629,7 @@ export const selectAllAppliedValues: (
     selectDisplayedData,
     selectBaseAxis,
     selectCartesianItemsSettings,
-    selectChartDataInAxisDomain,
+    selectOnlyChartDataInAxisDomain,
     selectAnyCartesianItemsUsesChartData,
     selectCartesianGraphicalItemsData,
     selectChartLayout,
@@ -2323,9 +2338,12 @@ export const combineNiceTicksInViewport = (
   domain: NumberDomain | CategoricalDomain | undefined,
   viewport: AxisViewport,
   isPanorama: boolean,
+  realScaleType: string | undefined,
 ): ReadonlyArray<number> | undefined => {
   if (
     niceTicks == null ||
+    // The viewport is a fraction of the axis, which is the same fraction of the domain only on a linear scale.
+    !(realScaleType === 'linear' || realScaleType === 'time' || realScaleType === 'utc') ||
     axisSettings?.tickCount == null ||
     isPanorama ||
     isFullViewport(viewport) ||
@@ -2347,17 +2365,26 @@ export const combineNiceTicksInViewport = (
     [0, high - low],
     axisSettings.tickCount,
     axisSettings.allowDecimals,
-    'adaptive',
+    axisSettings.niceTicks === 'snap125' ? 'snap125' : 'adaptive',
   );
   const step = (ticksOfWidth[1] ?? 0) - (ticksOfWidth[0] ?? 0);
   if (!(step > 0)) {
     return niceTicks;
   }
-  const tolerance = step * 1e-9;
+  const firstMultiple = Math.ceil(low / step - 1e-9);
+  const tickCount = Math.floor(high / step + 1e-9) - firstMultiple + 1;
+  /*
+   * Rounded, so that floating point errors do not show in the labels. The precision follows the step and
+   * not the value: a timestamp has more digits than its ticks are apart.
+   */
+  const decimals = Math.min(Math.max(4 - Math.floor(Math.log10(step)), 0), 100);
   const ticks: number[] = [];
-  for (let multiple = Math.ceil(low / step - 1e-9); multiple * step <= high + tolerance; multiple++) {
-    // Rounded, so that floating point errors do not show in the labels.
-    ticks.push(Number((multiple * step).toPrecision(12)));
+  // Counts the ticks, because adding 1 to a multiple above 2^53 can leave it as it is.
+  for (let index = 0; index < tickCount; index++) {
+    const tick = Number(((firstMultiple + index) * step).toFixed(decimals));
+    if (tick !== ticks[ticks.length - 1]) {
+      ticks.push(tick);
+    }
   }
   return ticks;
 };
@@ -2374,6 +2401,7 @@ const selectNiceTicksInViewport: (
     selectCheckedAxisDomain,
     selectViewportForAxisType,
     (_state: RechartsRootState, _axisType: RenderableAxisType, _axisId: AxisId, isPanorama: boolean) => isPanorama,
+    selectRealScaleType,
   ],
   combineNiceTicksInViewport,
 );

@@ -17,5 +17,10 @@ interface EventTypes {
    * `valueAxisFit` is how the sending chart fits its value axis to the visible data, so that the
    * receiving charts can fit theirs the same way without bundling the code themselves.
    */
-  [ZOOM_SYNC_EVENT](syncId: number | string, data: ZoomState, emitter: symbol, valueAxisFit: ValueAxisFit | null): void;
+  [ZOOM_SYNC_EVENT](
+    syncId: number | string,
+    data: ZoomState | null,
+    emitter: symbol,
+    valueAxisFit: ValueAxisFit | null,
+  ): void;
 }
