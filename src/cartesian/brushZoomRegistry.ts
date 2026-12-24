@@ -95,7 +95,7 @@ export function createBrushZoomRegistry(): BrushZoomRegistry {
   return {
     get: () => current,
     register: (id, registration) => {
-      // Re-inserting keeps a changed registration in its place, so the latest one still wins.
+      // Setting an id that is already registered keeps its place, so the one registered last still wins.
       registrations.set(id, registration);
       update();
     },
@@ -153,11 +153,19 @@ export function useBrushZoomRegistration(): BrushZoomRegistration | null {
 export function useRegisterBrushZoom(id: string, registration: BrushZoomRegistration, inert: boolean): void {
   const registry = useBrushZoomRegistry();
   const { Editor, maxZoom, xAxisId } = registration;
+  /*
+   * Two effects, so that a change of the settings updates the registration without removing it first.
+   * Removing it would move this control after the ones that mounted later, and the Brush would follow it.
+   */
   useLayoutEffect(() => {
     if (inert) {
       return undefined;
     }
-    registry.register(id, { Editor, maxZoom, xAxisId });
     return () => registry.unregister(id);
+  }, [registry, id, inert]);
+  useLayoutEffect(() => {
+    if (!inert) {
+      registry.register(id, { Editor, maxZoom, xAxisId });
+    }
   }, [registry, id, Editor, maxZoom, xAxisId, inert]);
 }
