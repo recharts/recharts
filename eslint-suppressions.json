@@ -83,9 +83,6 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 5
     },
-    "react-perf/jsx-no-new-function-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 3
     },
