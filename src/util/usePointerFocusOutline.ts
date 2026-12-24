@@ -14,7 +14,8 @@ function isFocusVisible(element: Element): boolean {
  */
 function isDefaultOutline(element: SVGElement): boolean {
   const { style } = element;
-  if (style.outlineStyle || style.outlineWidth || style.outlineColor) {
+  // With `outline: var(--name)` only the shorthand has a value. With separate properties it can be empty.
+  if (style.outline || style.outlineStyle || style.outlineWidth || style.outlineColor) {
     return false;
   }
   const { outline, outlineStyle } = getComputedStyle(element);
@@ -51,7 +52,11 @@ export function usePointerFocusOutline(): PointerFocusOutline {
 
   return useMemo(() => {
     const reset = () => {
-      elementWithHiddenOutline.current?.style.removeProperty('outline-style');
+      const style = elementWithHiddenOutline.current?.style;
+      // While the default outline is hidden, the application can set its own one, such as `outline: none`. Keep that.
+      if (style?.outlineStyle === 'none' && style.outline !== 'none') {
+        style.removeProperty('outline-style');
+      }
       elementWithHiddenOutline.current = null;
     };
     const update = (focusedElement: EventTarget) => {

@@ -84,3 +84,32 @@ testWithThemes('clicking a chart keeps an outline that comes from the applicatio
   await expect(surface).toHaveCSS('outline-style', 'auto');
   await expect(surface).toHaveCSS('outline-width', '2px');
 });
+
+testWithThemes(
+  'pressing a key keeps `outline: none` that the application sets after a click',
+  async ({ mountStory, page }) => {
+    const chart = await mountStory('focusOutline/focusOutline/BarChartWithBrush');
+    const surface = chart.locator('svg.recharts-surface');
+
+    await chart.click({ position: { x: 295, y: 5 } });
+    await expect(surface).toHaveCSS('outline-style', 'none');
+    await surface.evaluate(element => element.style.setProperty('outline', 'none'));
+
+    await page.keyboard.press('ArrowRight');
+    await expect(surface).toBeFocused();
+    await expect(surface).toHaveCSS('outline-style', 'none');
+  },
+);
+
+testWithThemes(
+  'an application can keep an outline that looks like the default one with !important',
+  async ({ mountStory, page }) => {
+    const chart = await mountStory('focusOutline/focusOutline/BarChartWithBrush');
+    const surface = chart.locator('svg.recharts-surface');
+    await page.addStyleTag({ content: 'svg:focus { outline: -webkit-focus-ring-color auto 5px !important; }' });
+
+    await chart.click({ position: { x: 295, y: 5 } });
+    await expect(surface).toBeFocused();
+    await expect(surface).toHaveCSS('outline-style', 'auto');
+  },
+);

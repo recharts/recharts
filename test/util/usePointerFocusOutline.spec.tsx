@@ -103,6 +103,28 @@ describe('usePointerFocusOutline', () => {
     expect(surface.style.outlineStyle).toBe('auto');
   });
 
+  it('should keep an inline outline that comes from the application and uses a CSS variable', () => {
+    styleSheet.textContent += ':root { --ring: 2px auto red; }';
+    mockFocusVisible(() => false);
+    const { surface } = renderChart();
+    surface.style.outline = 'var(--ring)';
+
+    act(() => surface.focus());
+    act(() => surface.blur());
+    expect(surface.style.outline).toBe('var(--ring)');
+  });
+
+  it('should keep an inline outline that the application sets while the default outline is hidden', () => {
+    mockFocusVisible(() => false);
+    const { surface } = renderChart();
+    act(() => surface.focus());
+    expect(surface.style.outlineStyle).toBe('none');
+
+    surface.style.outlineStyle = 'solid';
+    act(() => surface.blur());
+    expect(surface.style.outlineStyle).toBe('solid');
+  });
+
   it('should keep the outline when the browser does not support :focus-visible', () => {
     mockFocusVisible(() => {
       throw new DOMException('not a valid selector', 'SyntaxError');
