@@ -23,6 +23,7 @@ import {
   useZoomProjection,
 } from '../animation/zoomAnimationRegistry';
 import { IDENTITY_PROJECTION, projectNullablePosition, ZoomProjection } from '../util/zoom/projection';
+import { isWellBehavedNumber } from '../util/isWellBehavedNumber';
 import { useAnimationId } from '../util/useAnimationId';
 import { useAnimatedLineLength } from './useAnimatedLineLength';
 import {
@@ -668,27 +669,33 @@ function LineLabelListProvider({
   const getLabelListEntries = useMemo(
     () =>
       once(() =>
-        points?.map((point): CartesianLabelListEntry => {
+        points?.flatMap((point, originalDataIndex): ReadonlyArray<CartesianLabelListEntry> => {
+          if (!isWellBehavedNumber(point.x) || !isWellBehavedNumber(point.y)) {
+            return [];
+          }
           const viewBox: TrapezoidViewBox = {
-            x: point.x ?? 0,
-            y: point.y ?? 0,
+            x: point.x,
+            y: point.y,
             width: 0,
             lowerWidth: 0,
             upperWidth: 0,
             height: 0,
           };
-          return {
-            ...viewBox,
-            value: point.value,
-            payload: point.payload,
-            viewBox,
-            /*
-             * Line is not passing parentViewBox to the LabelList so the labels can escape - looks like a bug, should we pass parentViewBox?
-             * Or should this just be the root chart viewBox?
-             */
-            parentViewBox: undefined,
-            fill: undefined,
-          };
+          return [
+            {
+              ...viewBox,
+              value: point.value,
+              payload: point.payload,
+              viewBox,
+              /*
+               * Line is not passing parentViewBox to the LabelList so the labels can escape - looks like a bug, should we pass parentViewBox?
+               * Or should this just be the root chart viewBox?
+               */
+              parentViewBox: undefined,
+              fill: undefined,
+              originalDataIndex,
+            },
+          ];
         }),
       ),
     [points],

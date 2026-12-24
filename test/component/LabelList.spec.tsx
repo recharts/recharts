@@ -329,4 +329,70 @@ describe('<LabelList />', () => {
       );
     });
   });
+
+  describe('missing points', () => {
+    const getLabelTexts = (container: HTMLElement) =>
+      Array.from(container.querySelectorAll('.recharts-label')).map(el => el.textContent);
+
+    const missingData = [
+      { name: 'a', value: 10, other: 5 },
+      { name: 'b', value: null, other: 15 },
+      { name: 'c', value: 12, other: 8 },
+    ];
+
+    it('skips labels for missing points in Line', () => {
+      const { container } = render(
+        <LineChart width={300} height={200} data={missingData}>
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Line dataKey="value" isAnimationActive={false}>
+            <LabelList dataKey="name" />
+          </Line>
+        </LineChart>,
+      );
+      expect(getLabelTexts(container)).toEqual(['a', 'c']);
+    });
+
+    it('skips labels for missing points in Area', () => {
+      const { container } = render(
+        <AreaChart width={300} height={200} data={missingData}>
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Area dataKey="value" isAnimationActive={false}>
+            <LabelList dataKey="name" />
+          </Area>
+        </AreaChart>,
+      );
+      expect(getLabelTexts(container)).toEqual(['a', 'c']);
+    });
+
+    it('skips labels for missing points in stacked Area with label prop', () => {
+      const { container } = render(
+        <AreaChart width={300} height={200} data={missingData}>
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Area dataKey="value" stackId="1" label isAnimationActive={false} />
+        </AreaChart>,
+      );
+      expect(getLabelTexts(container)).toEqual(['10', '12']);
+    });
+
+    it('skips labels for missing points in Scatter', () => {
+      const scatterMissing = [
+        { name: 'a', x: 10, y: 10 },
+        { name: 'b', x: 20, y: null },
+        { name: 'c', x: 30, y: 12 },
+      ];
+      const { container } = render(
+        <ScatterChart width={300} height={200}>
+          <XAxis dataKey="x" type="number" />
+          <YAxis dataKey="y" type="number" />
+          <Scatter data={scatterMissing} isAnimationActive={false}>
+            <LabelList dataKey="name" />
+          </Scatter>
+        </ScatterChart>,
+      );
+      expect(getLabelTexts(container)).toEqual(['a', 'c']);
+    });
+  });
 });

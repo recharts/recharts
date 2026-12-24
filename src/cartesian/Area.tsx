@@ -13,6 +13,7 @@ import {
 import { Dots, DotsDotProps } from '../component/Dots';
 import { getLegendPayloadDot, getNoDotsLegendType } from '../shape/DotSymbol';
 import { interpolate, isNan, isNullish, isNumber, noop } from '../util/DataUtils';
+import { isWellBehavedNumber } from '../util/isWellBehavedNumber';
 import {
   getCateCoordinateOfLine,
   getNormalizedStackId,
@@ -659,23 +660,29 @@ function AreaLabelListProvider({
   const getLabelListEntries = useMemo(
     () =>
       once(() =>
-        points.map((point): CartesianLabelListEntry => {
+        points.flatMap((point, originalDataIndex): ReadonlyArray<CartesianLabelListEntry> => {
+          if (!isWellBehavedNumber(point.x) || !isWellBehavedNumber(point.y)) {
+            return [];
+          }
           const viewBox: TrapezoidViewBox = {
-            x: point.x ?? 0,
-            y: point.y ?? 0,
+            x: point.x,
+            y: point.y,
             width: 0,
             lowerWidth: 0,
             upperWidth: 0,
             height: 0,
           };
-          return {
-            ...viewBox,
-            value: point.value,
-            payload: point.payload,
-            parentViewBox: undefined,
-            viewBox,
-            fill: undefined,
-          };
+          return [
+            {
+              ...viewBox,
+              value: point.value,
+              payload: point.payload,
+              parentViewBox: undefined,
+              viewBox,
+              fill: undefined,
+              originalDataIndex,
+            },
+          ];
         }),
       ),
     [points],
