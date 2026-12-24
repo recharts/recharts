@@ -2377,11 +2377,13 @@ export const combineNiceTicksInViewport = (
    * Rounded, so that floating point errors do not show in the labels. The precision follows the step and
    * not the value: a timestamp has more digits than its ticks are apart.
    */
-  const decimals = Math.min(Math.max(4 - Math.floor(Math.log10(step)), 0), 100);
+  const decimals = Math.max(4 - Math.floor(Math.log10(step)), 0);
   const ticks: number[] = [];
   // Counts the ticks, because adding 1 to a multiple above 2^53 can leave it as it is.
   for (let index = 0; index < tickCount; index++) {
-    const tick = Number(((firstMultiple + index) * step).toFixed(decimals));
+    const multiple = (firstMultiple + index) * step;
+    // `toFixed` takes at most 100 decimals
+    const tick = decimals > 100 ? multiple : Number(multiple.toFixed(decimals));
     if (tick !== ticks[ticks.length - 1]) {
       ticks.push(tick);
     }

@@ -262,6 +262,13 @@ describe('combineNiceTicksInViewport', () => {
     ]);
   });
 
+  it('keeps ticks that are too small to round', () => {
+    const domain: [number, number] = [0, 8e-111];
+    const ticks = combineNiceTicksInViewport([0], axisSettings, domain, { start: 0.125, end: 0.25 }, false, 'linear');
+    assertNotNull(ticks);
+    expect(ticks.map(tick => Number((tick / 1e-111).toFixed(6)))).toEqual([1, 1.25, 1.5, 1.75, 2]);
+  });
+
   it('ends when the step is too small to change the value', () => {
     const domain: [number, number] = [1e16, 1e16 + 100];
     const ticks = combineNiceTicksInViewport([1e16], axisSettings, domain, { start: 0, end: 0.04 }, false, 'linear');
