@@ -598,6 +598,51 @@ describe('<RadialBar />', () => {
     });
   });
 
+  describe('minPointSize', () => {
+    it.each([
+      { startAngle: 0, endAngle: 360, reversed: false, expected: { startAngle: 0, endAngle: 10 } },
+      { startAngle: 0, endAngle: 360, reversed: true, expected: { startAngle: 360, endAngle: 350 } },
+      { startAngle: 180, endAngle: 0, reversed: false, expected: { startAngle: 180, endAngle: 170 } },
+      { startAngle: 180, endAngle: 0, reversed: true, expected: { startAngle: 0, endAngle: 10 } },
+    ])(
+      'should keep a zero value bar inside of the angle range from $startAngle to $endAngle when reversed=$reversed',
+      ({ startAngle, endAngle, reversed, expected }) => {
+        const shape = vi.fn(() => <g />);
+        render(
+          <RadialBarChart width={300} height={300} startAngle={startAngle} endAngle={endAngle} data={[{ value: 0 }]}>
+            <PolarAngleAxis type="number" domain={[0, 100]} reversed={reversed} />
+            <RadialBar isAnimationActive={false} dataKey="value" minPointSize={10} shape={shape} />
+          </RadialBarChart>,
+        );
+
+        expect(shape).toHaveBeenLastCalledWith(expect.objectContaining(expected), expect.anything());
+      },
+    );
+
+    it('should keep a zero value bar inside of the plot area on a reversed radius axis', () => {
+      const shape = vi.fn(() => <g />);
+      render(
+        <RadialBarChart
+          layout="centric"
+          width={300}
+          height={300}
+          innerRadius={20}
+          outerRadius={100}
+          data={[{ value: 0 }]}
+        >
+          <PolarRadiusAxis type="number" domain={[0, 100]} reversed />
+          <PolarAngleAxis type="category" />
+          <RadialBar isAnimationActive={false} dataKey="value" minPointSize={10} shape={shape} />
+        </RadialBarChart>,
+      );
+
+      expect(shape).toHaveBeenLastCalledWith(
+        expect.objectContaining({ innerRadius: 100, outerRadius: 90 }),
+        expect.anything(),
+      );
+    });
+  });
+
   describe('with configured axes', () => {
     const radialBarSettings: RadialBarSettings = {
       id: 'my-radial-bar',

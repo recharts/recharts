@@ -1257,6 +1257,47 @@ describe.each(chartsThatSupportBar)('<Bar /> as a child of $testName', ({ ChartE
       ]);
     });
 
+    it.each([
+      { layout: 'horizontal', reversed: false, expected: { x: '14', y: '90', width: '72', height: '5' } },
+      { layout: 'horizontal', reversed: true, expected: { x: '14', y: '10', width: '72', height: '-5' } },
+      { layout: 'vertical', reversed: false, expected: { x: '5', y: '14', width: '5', height: '72' } },
+      { layout: 'vertical', reversed: true, expected: { x: '95', y: '14', width: '-5', height: '72' } },
+    ] as const)(
+      'should keep a zero value bar inside of the plot area when layout=$layout and reversed=$reversed',
+      ({ layout, reversed, expected }) => {
+        const numericAxis = { type: 'number', domain: [0, 10], reversed, hide: true } as const;
+        const categoryAxis = { type: 'category', hide: true } as const;
+        const { container } = renderWithStrictMode(
+          <BarChart layout={layout} width={100} height={100} data={[{ value: 0 }]}>
+            <XAxis {...(layout === 'horizontal' ? categoryAxis : numericAxis)} />
+            <YAxis {...(layout === 'horizontal' ? numericAxis : categoryAxis)} />
+            <Bar isAnimationActive={false} minPointSize={5} dataKey="value" />
+          </BarChart>,
+        );
+
+        const [bar] = getAllBarPaths(container);
+        expect({
+          x: bar.getAttribute('x'),
+          y: bar.getAttribute('y'),
+          width: bar.getAttribute('width'),
+          height: bar.getAttribute('height'),
+        }).toEqual(expected);
+      },
+    );
+
+    it('should keep a zero value bar inside of the plot area when the domain is descending', () => {
+      const { container } = renderWithStrictMode(
+        <BarChart width={100} height={100} data={[{ value: 0 }]}>
+          <YAxis domain={[10, 0]} allowDataOverflow hide />
+          <Bar isAnimationActive={false} minPointSize={5} dataKey="value" />
+        </BarChart>,
+      );
+
+      const [bar] = getAllBarPaths(container);
+      expect(bar).toHaveAttribute('y', '10');
+      expect(bar).toHaveAttribute('height', '-5');
+    });
+
     it('should render with varying minPointSize as per function results', () => {
       const { container } = renderWithStrictMode(
         <ChartElement data={highLowData}>
@@ -1479,6 +1520,26 @@ describe('minPointSize in a stacked bar chart, https://github.com/recharts/recha
     expect(smallWidth).toBe(20);
     // the "big" segment starts exactly where the inflated "small" segment ends - no overlap, no gap.
     expect(bigX).toBeCloseTo(smallX + smallWidth, 5);
+  });
+
+  it('attaches the segments of a stack when a zero value is inflated on a reversed axis', () => {
+    const { container } = renderWithStrictMode(
+      <BarChart width={200} height={400} data={[{ name: 'a', zero: 0, big: 100 }]}>
+        <XAxis dataKey="name" />
+        <YAxis reversed />
+        <Bar dataKey="zero" stackId="s" minPointSize={20} isAnimationActive={false} />
+        <Bar dataKey="big" stackId="s" minPointSize={20} isAnimationActive={false} />
+      </BarChart>,
+    );
+
+    const [zeroSegment, bigSegment] = Array.from(getAllBarPaths(container)).map(path => ({
+      y: Number(path.getAttribute('y')),
+      height: Number(path.getAttribute('height')),
+    }));
+
+    // On a reversed axis bars grow down, so their height is negative and y is the bottom edge.
+    expect(zeroSegment).toEqual({ y: 25, height: -20 });
+    expect(bigSegment.y + bigSegment.height).toBe(25);
   });
 
   it('cascades the shift across more than two segments in the same stack', () => {
