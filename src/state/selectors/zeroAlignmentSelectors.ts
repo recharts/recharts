@@ -32,6 +32,17 @@ function selectAlignableAxis(
 const areAxesEqual = (a: ReadonlyArray<AlignableAxis>, b: ReadonlyArray<AlignableAxis>): boolean =>
   a.length === b.length && a.every((axis, i) => shallowEqual(axis, b[i]));
 
+/** The IDs of all axes in use. An axis without an XAxis or YAxis element is not in `cartesianAxis`, only in the items. */
+function selectAxisIds(
+  state: RechartsRootState,
+  axisType: 'xAxis' | 'yAxis',
+  isPanorama: boolean,
+): ReadonlyArray<AxisId> {
+  const axes = Object.values(state.cartesianAxis[axisType]);
+  const items = state.graphicalItems.cartesianItems.filter(item => item.isPanorama === isPanorama);
+  return [...new Set([...axes.map(axis => axis.id), ...items.map(item => item[`${axisType}Id`])])];
+}
+
 /** Aligns the axes with the given IDs. If undefined, then it aligns all axes in the direction of the values. */
 export function createZeroAligner(axisIds: ReadonlyArray<AxisId> | undefined): TickAligner {
   const alignChart = lruMemoize(getZeroAlignedTicks, areAxesEqual);
@@ -42,7 +53,7 @@ export function createZeroAligner(axisIds: ReadonlyArray<AxisId> | undefined): T
     if (axisType !== valueAxisType) {
       return undefined;
     }
-    const ids = axisIds ?? Object.values(state.cartesianAxis[valueAxisType]).map(({ id }) => id);
+    const ids = axisIds ?? selectAxisIds(state, valueAxisType, isPanorama);
     if (!ids.includes(axisId)) {
       return undefined;
     }

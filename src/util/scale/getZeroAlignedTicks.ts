@@ -39,7 +39,7 @@ export function getZeroAlignedTicks(
     return undefined;
   }
 
-  const stepCount = Math.max(3, ...axes.map(axis => axis.tickCount)) - 1;
+  const stepCount = Math.ceil(Math.max(3, ...axes.map(axis => axis.tickCount))) - 1;
   const hasBefore = extents.some(({ before }) => before > 0);
   const hasAfter = extents.some(({ after }) => after > 0);
   const oneSidedSplit = hasBefore ? stepCount : 0;
@@ -59,7 +59,7 @@ export function getZeroAlignedTicks(
       stretch += (step.toNumber() / (Math.max(before, 0) + Math.max(after, 0))) ** 2;
       return step;
     });
-    if (stretch < best.stretch) {
+    if (stepsBefore === firstSplit || stretch < best.stretch) {
       best = { stretch, stepsBefore, steps };
     }
   }

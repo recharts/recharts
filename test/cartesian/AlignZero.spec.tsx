@@ -73,6 +73,18 @@ describe('<AlignZero />', () => {
     ]);
   });
 
+  it('aligns an axis that has no YAxis element', () => {
+    const { container } = rechartsTestRender(
+      <ComposedChart width={600} height={410} data={data}>
+        <YAxis yAxisId="right" orientation="right" />
+        <Bar dataKey="profit" />
+        <Line yAxisId="right" dataKey="share" />
+        <AlignZero />
+      </ComposedChart>,
+    );
+    expect(getTicks(container)).toEqual([{ '-3': 405, '0': 305, '3': 205, '6': 105, '9': 5 }]);
+  });
+
   it('puts zero in the middle when one axis is negative and the other one is positive', () => {
     const { container } = renderChart(<AlignZero />, {}, [{ profit: -100, share: 100 }]);
     const ticks = { '-100': 405, '-50': 305, '0': 205, '50': 105, '100': 5 };
@@ -227,6 +239,23 @@ describe('<AlignZero />', () => {
     const [left, right] = getTicks(container);
     expect(left).toEqual({ '-10': 405, '-5': 305, '0': 205, '5': 105, '10': 5 });
     expect(right).toEqual({ '-2': 405, '-1': 305, '0': 205, '1': 105, '2': 5 });
+  });
+
+  it('aligns zero when tickCount is not an integer', () => {
+    const { container } = renderChart(<AlignZero />, { tickCount: 5.5, reversed: true });
+    const [left, right] = getTicks(container);
+    expect(right).toHaveProperty('0', left?.['0']);
+  });
+
+  it('aligns zero when the values are too small for the steps', () => {
+    const tiny = [
+      { profit: -9, share: -1e-160 },
+      { profit: 1, share: 1e-160 },
+    ];
+    const { container } = renderChart(<AlignZero />, { allowDecimals: false }, tiny);
+    const [left, right] = getTicks(container);
+    expect(left).toHaveProperty('0');
+    expect(right).toHaveProperty('0', left?.['0']);
   });
 
   it('aligns only the axes in axisIds', () => {
