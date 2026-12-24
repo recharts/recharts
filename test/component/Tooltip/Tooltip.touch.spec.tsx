@@ -27,6 +27,19 @@ function swipe(target: Element): void {
   fireEvent.touchEnd(target, { touches: [] });
 }
 
+/**
+ * After a tap, browsers send mouse events and a click.
+ *
+ * @param target the element that the finger lands on
+ */
+function tap(target: Element): void {
+  fireEvent.mouseMove(target, touchPoint);
+  act(() => {
+    vi.runOnlyPendingTimers();
+  });
+  fireEvent(target, new PointerEvent('click', { bubbles: true, pointerType: 'touch', ...touchPoint }));
+}
+
 function expectTooltipVisible(container: Element): void {
   expect(getTooltip(container)).toBeVisible();
 }
@@ -122,6 +135,37 @@ describe('Tooltip after a swipe on a touch screen', () => {
 
     fireEvent.pointerDown(target, { pointerType: 'touch' });
     fireEvent.pointerCancel(target, { pointerType: 'touch' });
+    expectTooltipVisible(container);
+
+    fireEvent.pointerDown(document.body, { pointerType: 'touch' });
+    expectTooltipNotVisible(container);
+  });
+
+  it.each([
+    { name: 'swipe', touch: swipe },
+    { name: 'tap', touch: tap },
+  ])('should stay open after a $name when the wrapper is replaced and the user touches the new one', ({ touch }) => {
+    const chart = (responsive: boolean) => (
+      <LineChart width={400} height={400} data={PageData} responsive={responsive}>
+        <Line dataKey="uv" isAnimationActive={false} />
+        <Tooltip isAnimationActive={false} />
+      </LineChart>
+    );
+    const { container, rerender } = render(chart(false));
+    const originalWrapper = container.querySelector('.recharts-wrapper');
+    const target = container.querySelector('.recharts-surface');
+    assertNotNull(target);
+    document.elementFromPoint = () => target;
+    touch(target);
+    expectTooltipVisible(container);
+
+    rerender(chart(true));
+    const newWrapper = container.querySelector('.recharts-wrapper');
+    assertNotNull(newWrapper);
+    expect(newWrapper).not.toBe(originalWrapper);
+    expectTooltipVisible(container);
+
+    fireEvent.pointerDown(newWrapper, { pointerType: 'touch' });
     expectTooltipVisible(container);
 
     fireEvent.pointerDown(document.body, { pointerType: 'touch' });

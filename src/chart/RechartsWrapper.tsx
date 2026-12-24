@@ -202,15 +202,19 @@ function getWrapperDivComponent(responsive: boolean) {
 /**
  * Waits for the next pointer interaction outside of the chart. Interactions inside of the chart do not end the wait.
  *
- * @param chart the chart wrapper element
+ * @param ownerDocument the document that the chart is in
+ * @param chartRef holds the chart wrapper element. Some props replace that element, so this reads it for every event.
  * @param callback called once, on the first pointer interaction outside of the chart
  * @returns a function that stops waiting
  */
-function onNextPointerOutside(chart: HTMLElement, callback: () => void): () => void {
-  const { ownerDocument } = chart;
+function onNextPointerOutside(
+  ownerDocument: Document,
+  chartRef: MutableRefObject<HTMLElement | null>,
+  callback: () => void,
+): () => void {
   let stop: () => void = noop;
   const listener = (event: PointerEvent) => {
-    if (event.composedPath().includes(chart)) {
+    if (chartRef.current != null && event.composedPath().includes(chartRef.current)) {
       return;
     }
     stop();
@@ -304,7 +308,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
           // A tap can generate a mouseleave as the browser restores the mouse cursor's hover target.
           // Keep the tapped value until a pointer interaction outside the chart.
           touchTap.current?.();
-          touchTap.current = onNextPointerOutside(e.currentTarget, () => {
+          touchTap.current = onNextPointerOutside(e.currentTarget.ownerDocument, containerRef, () => {
             touchTap.current = null;
             dispatch(mouseLeaveChart());
           });
@@ -437,7 +441,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
     const myOnTouchMove = useCallback(
       (e: React.TouchEvent<HTMLDivElement>) => {
         if (touchSwipe.current == null) {
-          touchSwipe.current = onNextPointerOutside(e.currentTarget, () => {
+          touchSwipe.current = onNextPointerOutside(e.currentTarget.ownerDocument, containerRef, () => {
             touchSwipe.current = null;
             dispatch(mouseLeaveChart());
           });
