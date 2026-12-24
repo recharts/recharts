@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1000318,
-    "totalSizeLabel": "976.87 KB",
-    "moduleCount": 372,
-    "generatedAt": "2026-12-23T13:39:56.292Z",
+    "totalSize": 1001204,
+    "totalSizeLabel": "977.74 KB",
+    "moduleCount": 373,
+    "generatedAt": "2026-12-24T14:09:50.813Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1954435,
-        "humanReadableSize": "1.86 MB",
+        "bytes": 1957109,
+        "humanReadableSize": "1.87 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1003277,
-        "humanReadableSize": "979.76 KB",
+        "bytes": 1004165,
+        "humanReadableSize": "980.63 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 318572,
-        "humanReadableSize": "311.11 KB",
+        "bytes": 318858,
+        "humanReadableSize": "311.38 KB",
         "reductionFromBaselinePercent": 68.25
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104801,
-        "humanReadableSize": "102.34 KB",
+        "bytes": 104897,
+        "humanReadableSize": "102.44 KB",
         "reductionFromBaselinePercent": 89.55
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1000318,
+      "value": 1001204,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 652671,
+          "value": 653557,
           "children": [
             {
               "name": "state",
@@ -1002,12 +1002,12 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 17137,
+              "value": 17518,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
                   "fullPath": "src/chart/RechartsWrapper.tsx",
-                  "value": 12479
+                  "value": 12860
                 },
                 {
                   "name": "CartesianChart.tsx",
@@ -1100,7 +1100,7 @@
             {
               "name": "context",
               "fullPath": "src/context",
-              "value": 9370,
+              "value": 9875,
               "children": [
                 {
                   "name": "chartLayoutContext.tsx",
@@ -1111,6 +1111,11 @@
                   "name": "chartDataContext.tsx",
                   "fullPath": "src/context/chartDataContext.tsx",
                   "value": 528
+                },
+                {
+                  "name": "chartElementContext.ts",
+                  "fullPath": "src/context/chartElementContext.ts",
+                  "value": 505
                 },
                 {
                   "name": "ErrorBarContext.tsx",
@@ -2559,45 +2564,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1000318,
-    "totalSizeLabel": "976.87 KB",
-    "moduleCount": 372,
-    "generatedAt": "2026-12-23T13:39:58.097Z",
+    "totalSize": 1001204,
+    "totalSizeLabel": "977.74 KB",
+    "moduleCount": 373,
+    "generatedAt": "2026-12-24T14:09:48.935Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1954435,
-        "humanReadableSize": "1.86 MB",
+        "bytes": 1957109,
+        "humanReadableSize": "1.87 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1003277,
-        "humanReadableSize": "979.76 KB",
+        "bytes": 1004165,
+        "humanReadableSize": "980.63 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 318572,
-        "humanReadableSize": "311.11 KB",
+        "bytes": 318858,
+        "humanReadableSize": "311.38 KB",
         "reductionFromBaselinePercent": 68.25
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104801,
-        "humanReadableSize": "102.34 KB",
+        "bytes": 104897,
+        "humanReadableSize": "102.44 KB",
         "reductionFromBaselinePercent": 89.55
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1000318,
+      "value": 1001204,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 652671,
+          "value": 653557,
           "children": [
             {
               "name": "state",
@@ -3560,12 +3565,12 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 17137,
+              "value": 17518,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
                   "fullPath": "src/chart/RechartsWrapper.tsx",
-                  "value": 12479
+                  "value": 12860
                 },
                 {
                   "name": "CartesianChart.tsx",
@@ -3658,7 +3663,7 @@
             {
               "name": "context",
               "fullPath": "src/context",
-              "value": 9370,
+              "value": 9875,
               "children": [
                 {
                   "name": "chartLayoutContext.tsx",
@@ -3669,6 +3674,11 @@
                   "name": "chartDataContext.tsx",
                   "fullPath": "src/context/chartDataContext.tsx",
                   "value": 528
+                },
+                {
+                  "name": "chartElementContext.ts",
+                  "fullPath": "src/context/chartElementContext.ts",
+                  "value": 505
                 },
                 {
                   "name": "ErrorBarContext.tsx",
