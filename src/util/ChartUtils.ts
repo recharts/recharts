@@ -34,7 +34,7 @@ import {
   AxisDomainTypeInput,
 } from './types';
 import { ValueType } from '../component/DefaultTooltipContent';
-import { LegendSettings } from '../state/legendSlice';
+import { LegendRegistration, LegendSettings } from '../state/legendSlice';
 import { AxisRange, BaseAxisWithScale } from '../state/selectors/axisSelectors';
 import { StackGroup } from './stacks/stackTypes';
 import { getSliced } from './getSliced';
@@ -135,6 +135,31 @@ export const appendOffsetOfLegend = (
   }
 
   return offset;
+};
+
+const noOffset: OffsetVertical & OffsetHorizontal = { top: 0, right: 0, bottom: 0, left: 0 };
+
+const sides = ['top', 'right', 'bottom', 'left'] as const;
+
+/**
+ * Computes how much space all Legends together need on each side of the chart.
+ * Legends on the same side render over each other, so each side only needs space for the largest one.
+ *
+ * @param legends all Legends in the chart
+ * @returns space needed on each side, in pixels
+ */
+export const getSpaceForLegends = (legends: ReadonlyArray<LegendRegistration>): OffsetVertical & OffsetHorizontal => {
+  const result = { ...noOffset };
+  legends.forEach(({ settings, size }) => {
+    const space = appendOffsetOfLegend(noOffset, settings, size);
+    sides.forEach(side => {
+      // Zero means that this Legend is on another side. Negative space is possible, with a negative Legend offset.
+      if (space[side] !== 0) {
+        result[side] = result[side] === 0 ? space[side] : Math.max(result[side], space[side]);
+      }
+    });
+  });
+  return result;
 };
 
 export const isCategoricalAxis = (layout: LayoutType, axisType: AxisType) =>

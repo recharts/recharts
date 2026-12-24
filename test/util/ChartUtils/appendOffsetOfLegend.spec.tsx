@@ -1,4 +1,4 @@
-import { appendOffsetOfLegend } from '../../../src/util/ChartUtils';
+import { appendOffsetOfLegend, getSpaceForLegends } from '../../../src/util/ChartUtils';
 import { OffsetHorizontal, OffsetVertical, Size } from '../../../src/util/types';
 import { LegendSettings } from '../../../src/state/legendSlice';
 
@@ -15,7 +15,6 @@ describe('appendOffsetOfLegend', () => {
       verticalAlign: 'bottom',
       layout: 'vertical',
       align: 'left',
-      itemSorter: 'value',
     };
     const size: Size = {
       width: 100,
@@ -33,7 +32,6 @@ describe('appendOffsetOfLegend', () => {
       layout: 'horizontal',
       verticalAlign: 'middle',
       align: 'left',
-      itemSorter: 'value',
     };
     const size: Size = {
       width: 100,
@@ -52,7 +50,6 @@ describe('appendOffsetOfLegend', () => {
       layout: 'horizontal',
       verticalAlign: 'middle',
       align: 'left',
-      itemSorter: 'value',
     };
     const size: Size = {
       width: 100,
@@ -68,7 +65,6 @@ describe('appendOffsetOfLegend', () => {
       align: 'left',
       layout: 'horizontal',
       verticalAlign: 'bottom',
-      itemSorter: 'value',
     };
     const size: Size = {
       width: 100,
@@ -83,7 +79,6 @@ describe('appendOffsetOfLegend', () => {
       align: 'center',
       layout: 'vertical',
       verticalAlign: 'bottom',
-      itemSorter: 'value',
     };
     const size: Size = {
       width: 100,
@@ -98,7 +93,6 @@ describe('appendOffsetOfLegend', () => {
       align: 'center',
       layout: 'vertical',
       verticalAlign: 'middle',
-      itemSorter: 'value',
     };
     const size: Size = {
       width: 100,
@@ -113,7 +107,6 @@ describe('appendOffsetOfLegend', () => {
       align: 'left',
       layout: 'horizontal',
       verticalAlign: 'middle',
-      itemSorter: 'value',
     };
     const size: Size = {
       width: 100,
@@ -129,7 +122,6 @@ describe('appendOffsetOfLegend', () => {
       align: 'center',
       layout: 'horizontal',
       verticalAlign: 'bottom',
-      itemSorter: 'value',
       position: 'bottom',
       offset: 30,
     };
@@ -139,5 +131,37 @@ describe('appendOffsetOfLegend', () => {
     };
 
     expect(appendOffsetOfLegend(emptyOffset, settings, size)).toEqual({ ...emptyOffset, bottom: 239 });
+  });
+});
+
+describe('getSpaceForLegends', () => {
+  const noSpace: OffsetVertical & OffsetHorizontal = { top: 0, right: 0, bottom: 0, left: 0 };
+  const top: LegendSettings = { layout: 'horizontal', align: 'center', verticalAlign: 'top' };
+  const bottom: LegendSettings = { layout: 'horizontal', align: 'center', verticalAlign: 'bottom' };
+  const right: LegendSettings = { layout: 'vertical', align: 'right', verticalAlign: 'middle' };
+
+  it('should not need any space when there are no legends', () => {
+    expect(getSpaceForLegends([])).toEqual(noSpace);
+  });
+
+  it('should add space on every side that has a legend', () => {
+    const result = getSpaceForLegends([
+      { settings: top, size: { width: 100, height: 20 } },
+      { settings: bottom, size: { width: 100, height: 30 } },
+      { settings: right, size: { width: 40, height: 50 } },
+    ]);
+    expect(result).toEqual({ top: 20, right: 40, bottom: 30, left: 0 });
+  });
+
+  it('should add space for the largest legend if several are on the same side, in any order', () => {
+    const small = { settings: bottom, size: { width: 100, height: 10 } };
+    const large = { settings: bottom, size: { width: 100, height: 30 } };
+    expect(getSpaceForLegends([small, large])).toEqual({ ...noSpace, bottom: 30 });
+    expect(getSpaceForLegends([large, small])).toEqual({ ...noSpace, bottom: 30 });
+  });
+
+  it('should keep a negative legend offset', () => {
+    const legend = { settings: { ...top, position: 'top' as const, offset: -15 }, size: { width: 100, height: 10 } };
+    expect(getSpaceForLegends([legend])).toEqual({ ...noSpace, top: -5 });
   });
 });
