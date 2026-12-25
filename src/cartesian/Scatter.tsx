@@ -1160,8 +1160,7 @@ const errorBarDataPointFormatter: ErrorBarDataPointFormatter<ScatterPointItem> =
     x: dataPoint.cx,
     y: dataPoint.cy,
     value: direction === 'x' ? Number(dataPoint.node.x) : Number(dataPoint.node.y),
-    // @ts-expect-error getValueByDataKey does not validate the output type
-    errorVal: getValueByDataKey(dataPoint, dataKey),
+    errorVal: getValueByDataKey(dataPoint.payload, dataKey),
   };
 };
 
