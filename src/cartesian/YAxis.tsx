@@ -291,7 +291,7 @@ function YAxisImpl(props: PropsWithDefaults) {
    * https://github.com/recharts/recharts/issues/6257
    */
   const synchronizedSettings = useAppSelector(state => selectYAxisSettingsNoDefaults(state, yAxisId));
-  const chartDataLengthEmpty = useAppSelector(state => !state.chartData.chartData?.length);
+  const hasTicks = Boolean(cartesianTickItems?.length);
 
   const resetYAxisWidth = useCallback(
     () => dispatch(updateYAxisWidth({ id: yAxisId, width: DEFAULT_Y_AXIS_WIDTH })),
@@ -302,10 +302,11 @@ function YAxisImpl(props: PropsWithDefaults) {
   stableResetYAxisWidth.current = resetYAxisWidth;
 
   useLayoutEffect(() => {
-    if (chartDataLengthEmpty === false && width === 'auto') {
+    // An empty axis can measure zero. Restart measurement when chart or series data supplies ticks.
+    if (hasTicks && width === 'auto') {
       stableResetYAxisWidth.current();
     }
-  }, [chartDataLengthEmpty, width, resetYAxisWidth]);
+  }, [hasTicks, width, resetYAxisWidth]);
 
   useLayoutEffect(() => {
     // No dynamic width calculation is done when width !== 'auto'
