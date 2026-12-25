@@ -303,3 +303,25 @@ describe('YAxis ticks', () => {
     });
   });
 });
+
+describe('YAxis when the data differs only by float noise', () => {
+  // 0.1 + 0.2 is 0.30000000000000004
+  const data = [{ v: 0.3 }, { v: 0.1 + 0.2 }];
+
+  const renderTestCase = createSelectorTestCase(({ children }) => (
+    <LineChart width={300} height={200} data={data}>
+      <YAxis domain={['auto', 'auto']} />
+      <Line dataKey="v" />
+      {children}
+    </LineChart>
+  ));
+
+  it('should render each tick once, without warnings about repeated keys', () => {
+    const { container } = renderTestCase();
+
+    expectYAxisTicks(container, [
+      { textContent: '0.3', x: '57', y: '195' },
+      { textContent: '0.30000000000000004', x: '57', y: '5' },
+    ]);
+  });
+});

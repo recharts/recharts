@@ -28,7 +28,7 @@ function getDigitCount(value: number) {
 
 /**
  * Get the data in the interval [start, end) with a fixed step.
- * Also handles JS calculation precision issues.
+ * Also handles JS calculation precision issues, and never returns the same number twice in a row.
  *
  * @param  {Decimal} start Start point
  * @param  {Decimal} end   End point, not included
@@ -42,7 +42,14 @@ function rangeStep(start: Decimal, end: Decimal, step: Decimal): Array<number> {
 
   // magic number to prevent infinite loop
   while (num.lt(end) && i < 100000) {
-    result.push(num.toNumber());
+    /*
+     * When the step is smaller than the gap between two neighbouring JS numbers,
+     * several Decimals convert to the same number. Keep only one of them.
+     */
+    const value = num.toNumber();
+    if (value !== result[result.length - 1]) {
+      result.push(value);
+    }
 
     const next = num.add(step);
     /*
