@@ -189,8 +189,8 @@ describe('zoom synchronisation', () => {
 
     act(() => {
       getChartDispatch('target')(setZoom({ x: { start: 0, end: 1 }, y: { start: 0.2, end: 0.6 } }));
-      eventCenter.emit(ZOOM_SYNC_EVENT, 'rapid-updates', intermediateViewport, Symbol('first-source'));
-      eventCenter.emit(ZOOM_SYNC_EVENT, 'rapid-updates', latestViewport, Symbol('second-source'));
+      eventCenter.emit(ZOOM_SYNC_EVENT, 'rapid-updates', intermediateViewport, Symbol('first-source'), null);
+      eventCenter.emit(ZOOM_SYNC_EVENT, 'rapid-updates', latestViewport, Symbol('second-source'), null);
     });
 
     expect(getZoomApi('target').viewport).toEqual(latestViewport);
