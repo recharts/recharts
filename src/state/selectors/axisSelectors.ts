@@ -77,7 +77,7 @@ import { pickAxisId } from './pickAxisId';
 import { combineAxisRangeWithReverse } from './combiners/combineAxisRangeWithReverse';
 import { DEFAULT_X_AXIS_HEIGHT, DEFAULT_Y_AXIS_WIDTH } from '../../util/Constants';
 import { getStackSeriesIdentifier } from '../../util/stacks/getStackSeriesIdentifier';
-import { AllStackGroups, StackGroup } from '../../util/stacks/stackTypes';
+import { AllStackGroups, StackGroup, StackSeries } from '../../util/stacks/stackTypes';
 import { combineDisplayedStackedData, DisplayedStackedData } from './combiners/combineDisplayedStackedData';
 import { isStackedGraphicalItem, type StackedGraphicalItem } from '../types/StackedGraphicalItem';
 import { ErrorBarsSettings, ErrorBarsState } from '../errorBarSlice';
@@ -768,8 +768,24 @@ export const selectDisplayedStackedData: (
   combineDisplayedStackedData,
 );
 
+/**
+ * Puts the points of a stack series in the order of the data of its graphical item,
+ * so that everyone can find the point of a data entry by the index of the entry.
+ */
+const alignSeriesWithItemData = (
+  series: StackSeries,
+  rowIndexes: ReadonlyArray<number> | undefined,
+  rowCount: number,
+): StackSeries => {
+  if (rowIndexes == null || (rowIndexes.length === rowCount && rowIndexes.every((row, index) => row === index))) {
+    return series;
+  }
+  const points = rowIndexes.map(row => series[row]).filter(isNotNil);
+  return Object.assign(points, { key: series.key, index: series.index });
+};
+
 export const combineStackGroups = (
-  displayedData: DisplayedStackedData,
+  { rows, rowIndexes }: DisplayedStackedData,
   items: ReadonlyArray<StackedGraphicalItem>,
   stackOffsetType: StackOffsetType,
   reverseStackOrder: boolean,
@@ -798,8 +814,10 @@ export const combineStackGroups = (
       return [
         stackId,
         {
-          // @ts-expect-error getStackedData requires that the input is array of objects, Recharts does not test for that
-          stackedData: getStackedData(displayedData, dataKeys, stackOffsetType),
+          // @ts-expect-error d3 types say that points refer to the input rows, but StackSeries describes only their values
+          stackedData: getStackedData(rows, dataKeys, stackOffsetType).map((series: StackSeries) =>
+            alignSeriesWithItemData(series, rowIndexes[series.key], rows.length),
+          ),
           graphicalItems: orderedGraphicalItems,
         },
       ];

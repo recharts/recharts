@@ -251,7 +251,7 @@ export const selectStackedDataOfItem: (
  * the stack) fixed and only extends the far edge - so a segment stacked on top of an inflated one would
  * otherwise start from the segment's *natural* (un-inflated) position and overlap it.
  *
- * This selector computes, per data index, how far the segments *before* this one in the stack were
+ * This selector computes, per index in the data of this item, how far the segments *before* this one in the stack were
  * pushed out by their own `minPointSize` inflation, so that this segment's whole rectangle can be
  * translated by the same amount and stay attached without overlapping.
  *
@@ -288,7 +288,8 @@ export const selectStackedMinPointSizeShift: (
     if (myIndex <= 0) {
       return undefined;
     }
-    const shifts: Array<number> = [];
+    // Each item has its own order of data, so points in the same stack are matched by the stacked row they come from.
+    const shiftOfRow = new Map<unknown, number>();
     for (let seriesIndex = 0; seriesIndex < myIndex; seriesIndex++) {
       const series = stackedData[seriesIndex];
       const item = graphicalItems[seriesIndex];
@@ -309,11 +310,11 @@ export const selectStackedMinPointSizeShift: (
         const minPointSize = minPointSizeCallback(minPointSizeProp)(point[1], dataIndex);
         if (Math.abs(minPointSize) > 0 && Math.abs(naturalSize) < Math.abs(minPointSize)) {
           const delta = mathSign(naturalSize || minPointSize) * (Math.abs(minPointSize) - Math.abs(naturalSize));
-          shifts[dataIndex] = (shifts[dataIndex] ?? 0) + delta;
+          shiftOfRow.set(point.data, (shiftOfRow.get(point.data) ?? 0) + delta);
         }
       });
     }
-    return shifts;
+    return stackedData[myIndex]?.map(point => shiftOfRow.get(point.data) ?? 0);
   },
 );
 
