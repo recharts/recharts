@@ -1355,13 +1355,46 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
         dataKey: nextProps.dataKey,
         nameKey: nextProps.nameKey,
       });
-      const formatRoot: TreemapNode = squarify(root, nextProps.aspectRatio, nextProps.nodeInset, nextProps.nodeGap);
+      // A change of size or spacing only needs a new layout, so the opened group of a nest Treemap stays open.
+      const keepOpenedGroup =
+        nextProps.type === 'nest' &&
+        prevState.prevType === 'nest' &&
+        nextProps.data === prevState.prevData &&
+        nextProps.dataKey === prevState.prevDataKey;
+
+      const nestIndex: Array<TreemapNode> = [root];
+      let currentRoot: TreemapNode = root;
+      let formatRoot: TreemapNode = squarify(root, nextProps.aspectRatio, nextProps.nodeInset, nextProps.nodeGap);
+
+      // Open the same groups again in the new tree, so that no entry keeps an old geometry or name.
+      for (const previous of keepOpenedGroup ? prevState.nestIndex.slice(1) : []) {
+        const node = formatRoot.children?.find(child => child.tooltipIndex === previous.tooltipIndex);
+        if (node == null) {
+          break;
+        }
+        currentRoot = computeNode({
+          depth: 0,
+          node: {
+            ...node,
+            x: 0,
+            y: 0,
+            width: nextProps.width,
+            height: getTreemapRenderHeight(nextProps.height, nextProps.type),
+          },
+          index: 0,
+          dataKey: nextProps.dataKey,
+          nameKey: nextProps.nameKey,
+          nestedActiveTooltipIndex: node.tooltipIndex,
+        });
+        formatRoot = squarify(currentRoot, nextProps.aspectRatio, nextProps.nodeInset, nextProps.nodeGap);
+        nestIndex.push(node);
+      }
 
       return {
         ...prevState,
         formatRoot,
-        currentRoot: root,
-        nestIndex: [root],
+        currentRoot,
+        nestIndex,
         prevAspectRatio: nextProps.aspectRatio,
         prevData: nextProps.data,
         prevWidth: nextProps.width,
