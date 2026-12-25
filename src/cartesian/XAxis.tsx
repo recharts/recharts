@@ -281,14 +281,14 @@ const XAxisImpl = (props: PropsWithDefaults) => {
    * https://github.com/recharts/recharts/issues/6257
    */
   const synchronizedSettings = useAppSelector(state => selectXAxisSettingsNoDefaults(state, xAxisId));
-  const chartDataLengthEmpty = useAppSelector(state => !state.chartData.chartData?.length);
+  const hasTicks = Boolean(cartesianTickItems?.length);
 
   useLayoutEffect(() => {
-    // Without data the axis is measured as 0 high and hidden, so start again from the default height.
-    if (chartDataLengthEmpty === false && height === 'auto') {
+    // An empty axis can measure zero. Restart measurement when chart or series data supplies ticks.
+    if (hasTicks && height === 'auto') {
       dispatch(updateXAxisHeight({ id: xAxisId, height: DEFAULT_X_AXIS_HEIGHT }));
     }
-  }, [chartDataLengthEmpty, height, dispatch, xAxisId]);
+  }, [hasTicks, height, dispatch, xAxisId]);
 
   useLayoutEffect(() => {
     // No dynamic height calculation is done when height !== 'auto'
