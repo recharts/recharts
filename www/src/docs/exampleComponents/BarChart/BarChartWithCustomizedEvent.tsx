@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { KeyboardEvent, useState } from 'react';
 import { Bar, BarChart, BarRectangleItem, BarShapeProps, Rectangle } from 'recharts';
 import { RechartsDevtools } from '@recharts/devtools';
 
@@ -49,6 +49,15 @@ const data = [
 ];
 // #endregion
 
+const handleKeyDown = (event: KeyboardEvent<SVGPathElement>) => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    if (!event.repeat) {
+      event.currentTarget.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    }
+  }
+};
+
 const MyCustomShape = (props: BarShapeProps) => {
   const [isActive, setIsActive] = useState(false);
   const toggle = () => {
@@ -63,14 +72,7 @@ const MyCustomShape = (props: BarShapeProps) => {
       aria-label={`${data[props.index].name}: ${props.value}`}
       aria-pressed={isActive}
       onClick={toggle}
-      onKeyDown={event => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          if (!event.repeat) {
-            toggle();
-          }
-        }
-      }}
+      onKeyDown={handleKeyDown}
       fillOpacity={fillOpacity}
     />
   );
