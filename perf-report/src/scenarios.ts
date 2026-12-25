@@ -20,6 +20,7 @@ export const scenarios: ReadonlyArray<Scenario> = [
   { story: 'perf/LargeData/LargeBarWithBrush', interaction: 'brush' },
   { story: 'perf/LargeData/LargeScatterWithBrush', interaction: 'brush' },
   { story: 'perf/LargeData/LargeLineWithDotsAndZoom', interaction: 'pan' },
+  { story: 'perf/LargeData/LargeLineWithErrorBarsAndZoom', interaction: 'pan' },
   { story: 'perf/LargeData/LargeAreaWithZoom', interaction: 'pan' },
   { story: 'perf/LargeData/LargeBarWithZoom', interaction: 'pan' },
   { story: 'perf/LargeData/LargeScatterWithZoom', interaction: 'pan' },
