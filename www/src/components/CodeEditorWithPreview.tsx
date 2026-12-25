@@ -1,4 +1,5 @@
 import React, { ComponentType, ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import * as ReactDOMScope from 'react-dom';
 import * as RechartsScope from 'recharts';
 import * as D3ShapeScope from 'd3-shape';
 import * as RechartsDevtoolsScope from '@recharts/devtools';
@@ -25,6 +26,8 @@ type CodeEditorWithPreviewProps<ControlsType> = {
   Component: ComponentType<ControlsType>;
   defaultControlsState?: ControlsType;
   levers?: ReadonlyArray<Lever<ControlsType>>;
+  /** Convert previously saved controls state before rendering the controls and preview. */
+  migrateControlsState?: (state: ControlsType) => ControlsType;
   /**
    * The source code of the component.
    */
@@ -55,6 +58,7 @@ const PreviewResult = React.memo(({ Component, isEditMode, codeToRun, Runner, co
     const scope = {
       import: {
         react: React,
+        'react-dom': ReactDOMScope,
         recharts: RechartsScope,
         'd3-shape': D3ShapeScope,
         '@recharts/devtools': RechartsDevtoolsScope,
@@ -82,6 +86,7 @@ export function CodeEditorWithPreview<T>({
   Component,
   defaultControlsState,
   levers,
+  migrateControlsState,
   sourceCode,
   stackBlitzTitle,
   analyticsLabel,
@@ -94,7 +99,14 @@ export function CodeEditorWithPreview<T>({
   const [Runner, setRunner] = useState<any>(null);
   const [activeTool, setActiveTool] = useState<ToolType>(defaultTool);
   const controlsStorageKey = encodeURIComponent(`${stackBlitzTitle}:levers-v1`);
-  const [controlsState, setControlsState] = useSessionStorageState<T | null>(controlsStorageKey, null);
+  const [savedControlsState, setControlsState] = useSessionStorageState<T | null>(controlsStorageKey, null);
+  const controlsState = useMemo(
+    () =>
+      savedControlsState != null && migrateControlsState != null
+        ? migrateControlsState(savedControlsState)
+        : savedControlsState,
+    [savedControlsState, migrateControlsState],
+  );
 
   // Lazy load react-runner when entering edit mode
   useEffect(() => {

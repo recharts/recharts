@@ -17,12 +17,13 @@ import { Layer } from '../container/Layer';
 import { LineDrawShape, LineDrawShapeProps } from './LineDrawShape';
 import {
   GeometryProjector,
+  useZoomAnimation,
   useZoomAwareAnimation,
   useZoomAwareInterpolator,
   useZoomProjection,
-} from '../animation/useZoomAwareAnimation';
+} from '../animation/zoomAnimationRegistry';
 import { IDENTITY_PROJECTION, projectNullablePosition, ZoomProjection } from '../util/zoom/projection';
-import { zoomedLineLengths } from './zoomedLineLength';
+import { useAnimationId } from '../util/useAnimationId';
 import { useAnimatedLineLength } from './useAnimatedLineLength';
 import {
   CartesianLabelListContextProvider,
@@ -36,7 +37,6 @@ import { getLegendPayloadDot, getNoDotsLegendType } from '../shape/DotSymbol';
 import { ErrorBarDataItem, ErrorBarDataPointFormatter } from './ErrorBar';
 import { interpolate, isNullish, noop } from '../util/DataUtils';
 import { clsx } from '../util/clsx';
-import { isClipDot } from '../util/ReactUtils';
 import { getCateCoordinateOfLine, getTooltipNameProp, getValueByDataKey } from '../util/ChartUtils';
 import {
   ActiveDotType,
@@ -76,7 +76,8 @@ import { RegisterGraphicalItemId } from '../context/RegisterGraphicalItemId';
 import { SetCartesianGraphicalItem } from '../state/SetGraphicalItem';
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
-import { getRadiusAndStrokeWidthFromDot } from '../util/getRadiusAndStrokeWidthFromDot';
+import { getMaxDotSize } from '../util/getMaxDotSize';
+import { useIsDotOffScreen } from './useIsDotOffScreen';
 import { Shape } from '../util/ActiveShapeUtils';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
 import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
@@ -102,9 +103,12 @@ import {
  * @since 3.9
  * @public
  */
-export interface LinePointItem {
+export interface LinePointItem<DataPointType = any> {
   readonly value: number;
-  readonly payload?: any;
+  /**
+   * The data point that this item represents.
+   */
+  readonly payload?: DataPointType;
   /**
    * Line coordinates can have gaps in them. We have `connectNulls` prop that allows to connect those gaps anyway.
    * What it means is that some points can have `null` x or y coordinates.
@@ -227,7 +231,7 @@ export interface LineProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<LinePointItem, CartesianLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<LinePointItem<DataPointType>, CartesianLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -246,7 +250,7 @@ export interface LineProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationMatchBy?: AnimationMatchByProp<LinePointItem>;
+  animationMatchBy?: AnimationMatchByProp<LinePointItem<DataPointType>>;
   className?: string;
   /**
    * Whether to connect the line across null points.
@@ -623,6 +627,7 @@ function LineDotsWrapper({
 }) {
   const { dot, dataKey, dotFill, needClip } = props;
   const { unthemedColors } = props;
+  const isOffScreen = useIsDotOffScreen(points, props);
 
   /*
    * Exclude ID from the props passed to the Dots component
@@ -643,6 +648,7 @@ function LineDotsWrapper({
       unthemedColors={unthemedColors}
       needClip={needClip}
       clipPathId={clipPathId}
+      isOffScreen={isOffScreen}
     />
   );
 }
@@ -695,6 +701,7 @@ function LineLabelListProvider({
 }
 
 function StaticCurve({
+  dotListKey,
   clipPathId,
   pathRef,
   points,
@@ -704,6 +711,7 @@ function StaticCurve({
   isEntrance,
   visibleLength,
 }: {
+  dotListKey: string;
   clipPathId: string;
   pathRef: RefObject<SVGPathElement>;
   points: ReadonlyArray<LinePointItem>;
@@ -740,7 +748,7 @@ function StaticCurve({
           shapeProps={curveProps}
         />
       )}
-      <LineDotsWrapper points={points} clipPathId={clipPathId} props={props} />
+      <LineDotsWrapper key={dotListKey} points={points} clipPathId={clipPathId} props={props} />
     </>
   );
 }
@@ -776,9 +784,13 @@ function CurveWithAnimation({
     xAxisId,
     yAxisId,
   } = props;
-  const totalLength = getTotalLength(pathRef.current);
+  const animationDisabled = isAnimationActive === false;
+  const totalLength = animationDisabled ? 0 : getTotalLength(pathRef.current);
+  const { lineLengths } = useZoomAnimation();
   const zoomProjection = useZoomProjection(xAxisId, yAxisId);
   const zoomAware = useZoomAwareAnimation(points, points, zoomProjection, projectLinePoints);
+  const hasCustomDots = React.isValidElement(props.dot) || typeof props.dot === 'function';
+  const dotListKey = useAnimationId(hasCustomDots ? zoomAware.animationInput : null, 'line-dots-');
   const zoomAwareInterpolate = useZoomAwareInterpolator(
     animationInterpolateFn,
     defaultLineAnimateItems,
@@ -789,6 +801,7 @@ function CurveWithAnimation({
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks(
     props.onAnimationStart,
     props.onAnimationEnd,
+    !animationDisabled,
   );
   const showLabels = !isAnimating;
   const getVisibleLength = useAnimatedLineLength(zoomAware.animationInput);
@@ -798,9 +811,15 @@ function CurveWithAnimation({
    * as they were measured until this renders again.
    */
   const renderedProjectionRef = useRef<ZoomProjection>(IDENTITY_PROJECTION);
+  const wasStatic = useRef(false);
   const measuredProjection = renderedProjectionRef.current;
+  if (wasStatic.current && !animationDisabled) {
+    // The path was already fully drawn when animation resumed.
+    getVisibleLength(1, totalLength);
+  }
   useLayoutEffect(() => {
     renderedProjectionRef.current = zoomProjection;
+    wasStatic.current = animationDisabled;
   });
 
   // Guard for totalLength: don't update previousPointsRef before SVG path is measured
@@ -823,6 +842,7 @@ function CurveWithAnimation({
         animationEasing={animationEasing}
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
+        staticFrame={animationInterpolateFn === defaultLineAnimateItems ? 'target' : 'interpolated'}
         animationInterpolateFn={zoomAwareInterpolate}
         animationMatchBy={animationMatchBy}
         shouldUpdatePreviousRef={shouldUpdatePreviousRef}
@@ -835,23 +855,16 @@ function CurveWithAnimation({
            * so isAnimating is already false. It must still reach getVisibleLength, or the hook never
            * learns that the line is fully drawn and the next data update draws it in again.
            */
-          const lineLength =
-            animationActive || animationElapsedTime >= 1
-              ? getVisibleLength(
-                  animationElapsedTime,
-                  zoomedLineLengths(
-                    totalLength,
-                    stepData,
-                    measuredProjection,
-                    zoomProjection,
-                    props.type,
-                    props.connectNulls,
-                  ),
-                )
-              : null;
+          const lineLength = animationDisabled
+            ? null
+            : getVisibleLength(
+                animationElapsedTime,
+                lineLengths(totalLength, stepData, measuredProjection, zoomProjection, props.type, props.connectNulls),
+              );
           const visibleLength = animationActive ? lineLength : null;
           return (
             <StaticCurve
+              dotListKey={dotListKey}
               props={props}
               points={zoomAware.toZoomed(stepData, animationElapsedTime)}
               clipPathId={clipPathId}
@@ -894,8 +907,7 @@ const errorBarDataPointFormatter: ErrorBarDataPointFormatter<LinePointItem> = (
 // eslint-disable-next-line react/prefer-stateless-function
 class LineWithState extends Component<InternalProps> {
   render() {
-    const { hide, dot, points, className, xAxisId, yAxisId, top, left, width, height, id, needClip, zIndex } =
-      this.props;
+    const { hide, dot, points, className, xAxisId, yAxisId, id, needClip, zIndex } = this.props;
 
     if (hide) {
       return null;
@@ -903,27 +915,22 @@ class LineWithState extends Component<InternalProps> {
 
     const layerClass = clsx('recharts-line', className);
     const clipPathId = id;
-    const { r, strokeWidth } = getRadiusAndStrokeWidthFromDot(dot);
-    const clipDot = isClipDot(dot);
-    const dotSize = r * 2 + strokeWidth;
-    const activePointsClipPath = needClip ? `url(#clipPath-${clipDot ? '' : 'dots-'}${clipPathId})` : undefined;
+    const dotSize = needClip
+      ? getMaxDotSize({
+          dot,
+          activeDot: this.props.activeDot,
+          seriesR: this.props.r,
+          seriesStrokeWidth: this.props.strokeWidth,
+          points,
+        })
+      : undefined;
 
     return (
       <ZIndexLayer zIndex={zIndex}>
         <Layer className={layerClass}>
           {needClip && (
             <defs>
-              <GraphicalItemClipPath clipPathId={clipPathId} xAxisId={xAxisId} yAxisId={yAxisId} />
-              {!clipDot && (
-                <clipPath id={`clipPath-dots-${clipPathId}`}>
-                  <rect
-                    x={left - dotSize / 2}
-                    y={top - dotSize / 2}
-                    width={width + dotSize}
-                    height={height + dotSize}
-                  />
-                </clipPath>
-              )}
+              <GraphicalItemClipPath clipPathId={clipPathId} xAxisId={xAxisId} yAxisId={yAxisId} dotSize={dotSize} />
             </defs>
           )}
           <SetErrorBarContext
@@ -944,7 +951,8 @@ class LineWithState extends Component<InternalProps> {
           points={points}
           mainColor={this.props.stroke}
           itemDataKey={this.props.dataKey}
-          clipPath={activePointsClipPath}
+          needClip={needClip}
+          clipPathId={clipPathId}
           themedActiveStyles={this.props.themedActiveStyles}
         />
       </ZIndexLayer>

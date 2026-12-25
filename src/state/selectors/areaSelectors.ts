@@ -11,7 +11,7 @@ import {
 import { RechartsRootState } from '../store';
 import { AxisId } from '../cartesianAxisSlice';
 import { selectChartLayout } from '../../context/chartLayoutContext';
-import { selectChartDataWithIndexesIfNotInPanoramaPosition3 } from './dataSelectors';
+import { selectChartDataState } from './dataSelectors';
 import { getBandSizeOfAxis, isCategoricalAxis, StackId } from '../../util/ChartUtils';
 import { isNotNil } from '../../util/DataUtils';
 import { ChartData } from '../chartDataSlice';
@@ -26,11 +26,14 @@ import { selectXAxisIdFromGraphicalItemId, selectYAxisIdFromGraphicalItemId } fr
  * @since 3.9
  * @public
  */
-export interface AreaPointItem extends NullableCoordinate {
+export interface AreaPointItem<DataPointType = any> extends NullableCoordinate {
   x: number | null;
   y: number | null;
   value?: ReadonlyArray<unknown>;
-  payload?: any;
+  /**
+   * The data point that this item represents.
+   */
+  payload?: DataPointType;
 }
 
 export type ComputedArea = {
@@ -172,7 +175,7 @@ export const selectArea: (
     selectXAxisTicks,
     selectYAxisTicks,
     selectGraphicalItemStackedData,
-    selectChartDataWithIndexesIfNotInPanoramaPosition3,
+    selectChartDataState,
     selectBandSize,
     selectSynchronisedAreaSettings,
     selectChartBaseValue,
@@ -185,7 +188,7 @@ export const selectArea: (
     xAxisTicks,
     yAxisTicks,
     stackedData: ReadonlyArray<StackDataPoint> | undefined,
-    { chartData, dataStartIndex, dataEndIndex },
+    { chartData },
     bandSize,
     areaSettings,
     chartBaseValue,
@@ -210,7 +213,7 @@ export const selectArea: (
     if (data && data.length > 0) {
       displayedData = data;
     } else {
-      displayedData = chartData?.slice(dataStartIndex, dataEndIndex + 1);
+      displayedData = chartData;
     }
 
     if (displayedData == null) {
@@ -223,7 +226,6 @@ export const selectArea: (
       yAxis,
       xAxisTicks,
       yAxisTicks,
-      dataStartIndex,
       areaSettings,
       stackedData,
       displayedData,

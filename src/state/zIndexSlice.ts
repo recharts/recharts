@@ -3,7 +3,7 @@
  * The state is a map from z-index numbers to element references.
  */
 import { createSlice, PayloadAction, prepareAutoBatched, Reducer } from '@reduxjs/toolkit';
-import { castDraft } from 'immer';
+import { castDraft } from './castDraft';
 
 import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
 

@@ -21,7 +21,7 @@ import { addAngleAxis, AngleAxisSettings, removeAngleAxis } from '../state/polar
 import { NiceTicksAlgorithm } from '../state/cartesianAxisSlice';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { selectPolarAngleAxisTicks, selectPolarAxisScale } from '../state/selectors/polarScaleSelectors';
-import { selectAngleAxis, selectPolarViewBox } from '../state/selectors/polarAxisSelectors';
+import { selectAngleAxis, selectMaxRadius, selectPolarViewBox } from '../state/selectors/polarAxisSelectors';
 import { defaultPolarAngleAxisProps } from './defaultPolarAngleAxisProps';
 import { useIsPanorama } from '../context/PanoramaContext';
 import { svgPropertiesNoEvents, svgPropertiesNoEventsFromUnknown } from '../util/svgPropertiesNoEvents';
@@ -30,7 +30,7 @@ import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
 import { RechartsScale } from '../util/scale/RechartsScale';
 import { CustomScaleDefinition } from '../util/scale/CustomScaleDefinition';
 import { usePolarChartLayout } from '../context/chartLayoutContext';
-import { noop } from '../util/DataUtils';
+import { getPercentValue, noop } from '../util/DataUtils';
 import { getAxisTypeBasedOnLayout } from '../util/getAxisTypeBasedOnLayout';
 import { clsx } from '../util/clsx';
 import { getClassNameFromUnknown } from '../util/getClassNameFromUnknown';
@@ -474,6 +474,7 @@ export const PolarAngleAxisWrapper: FunctionComponent<PropsWithDefaults> = (defa
   const { angleAxisId } = defaultsAndInputs;
 
   const viewBox = useAppSelector(selectPolarViewBox);
+  const maxRadius = useAppSelector(selectMaxRadius);
   const scale = useAppSelector(state => selectPolarAxisScale(state, 'angleAxis', angleAxisId));
   const isPanorama = useIsPanorama();
   const ticks = useAppSelector(state => selectPolarAngleAxisTicks(state, 'angleAxis', angleAxisId, isPanorama));
@@ -487,7 +488,8 @@ export const PolarAngleAxisWrapper: FunctionComponent<PropsWithDefaults> = (defa
     ...defaultsAndInputs,
     scale,
     ...viewBox,
-    radius: viewBox.outerRadius,
+    // The radius prop places the axis line and ticks; without it they sit on the chart's outer radius.
+    radius: getPercentValue(defaultsAndInputs.radius, maxRadius, viewBox.outerRadius),
     ticks,
   };
 
@@ -509,10 +511,14 @@ export const PolarAngleAxisWrapper: FunctionComponent<PropsWithDefaults> = (defa
 export function PolarAngleAxis<DataPointType = any, DataValueType = any>(
   outsideProps: Props<DataPointType, DataValueType>,
 ): React.ReactNode {
+  const isPanorama = useIsPanorama();
   const props: PropsWithDefaults<DataPointType, DataValueType> = resolveDefaultProps(
     outsideProps,
     defaultPolarAngleAxisProps,
   );
+  if (isPanorama) {
+    return null;
+  }
 
   return (
     <SetAngleAxisSettings
@@ -534,7 +540,8 @@ export function PolarAngleAxis<DataPointType = any, DataValueType = any>(
       tick={props.tick}
       domain={props.domain}
     >
-      <PolarAngleAxisWrapper {...props} />
+      {/* A hidden axis still sets up the scale of the chart, it only renders nothing */}
+      {props.hide ? null : <PolarAngleAxisWrapper {...props} />}
     </SetAngleAxisSettings>
   );
 }

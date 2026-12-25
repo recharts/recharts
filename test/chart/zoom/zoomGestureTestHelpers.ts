@@ -1,5 +1,11 @@
 import { Mock, vi } from 'vitest';
 import { PointerRegion, ZoomGestureApi } from '../../../src/chart/zoom/ZoomGestureApi';
+import { defaultZoomPointerBindings, ZoomPointerBindings } from '../../../src/chart/zoom/pointerGesture';
+
+/** The default pointer bindings with some actions replaced. */
+export function pointerBindings(overrides: Partial<ZoomPointerBindings> = {}): ZoomPointerBindings {
+  return { ...defaultZoomPointerBindings, ...overrides };
+}
 
 /**
  * The mocked plot area spans this many client pixels from the client origin, so a client coordinate
@@ -28,6 +34,7 @@ export function createMockZoomApi(): MockZoomApi {
   return {
     element,
     getOffset: vi.fn(() => ({ left: 0, top: 0, width: PLOT_SIZE, height: PLOT_SIZE })),
+    chartPixels: vi.fn((clientX: number, clientY: number) => ({ x: clientX, y: clientY })),
     plotFractions: vi.fn((clientX: number, clientY: number) => ({
       x: clampToPlot(clientX) / PLOT_SIZE,
       y: 1 - clampToPlot(clientY) / PLOT_SIZE,

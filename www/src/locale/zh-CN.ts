@@ -41,6 +41,7 @@ export const map = {
     activeIndex: '活动索引',
     sizes: '图表尺寸',
     zIndex: 'Z-Index 和图层',
+    panorama: 'Brush 缩略图',
     domainAndTicks: '定义域与刻度',
     axisTicks: '轴刻度',
     performance: '性能优化',

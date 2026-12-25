@@ -22,6 +22,7 @@ import { useReportScale } from '../util/useReportScale';
 import { ExternalMouseEvents } from './types';
 import { externalEventAction } from '../state/externalEventsMiddleware';
 import { touchEventAction, touchStartAction } from '../state/touchEventsMiddleware';
+import { ChartElementContext, createChartElementHost, MutableChartElementHost } from '../context/chartElementContext';
 import { TooltipPortalContext } from '../context/tooltipPortalContext';
 import { LegendPortalContext } from '../context/legendPortalContext';
 import { ReportChartSize } from '../context/chartLayoutContext';
@@ -220,6 +221,11 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
       dispatchTouchEvents = true,
     } = props;
     const containerRef: MutableRefObject<HTMLDivElement | null> = useRef<HTMLDivElement>(null);
+    const chartElementHostRef = useRef<MutableChartElementHost | null>(null);
+    if (chartElementHostRef.current == null) {
+      chartElementHostRef.current = createChartElementHost();
+    }
+    const chartElementHost = chartElementHostRef.current;
     const dispatch = useAppDispatch();
     const usesAxisHover = useAppSelector(
       state =>
@@ -256,8 +262,9 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
           setLegendPortal(node);
           containerRef.current = node;
         }
+        chartElementHost.setElement(node);
       },
-      [setScaleRef, ref, setTooltipPortal, setLegendPortal],
+      [setScaleRef, ref, setTooltipPortal, setLegendPortal, chartElementHost],
     );
 
     const myOnClick = useCallback(
@@ -457,8 +464,10 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
             onTouchStart={myOnTouchStart}
             ref={innerRef}
           >
-            <EventSynchronizer />
-            {children}
+            <ChartElementContext.Provider value={chartElementHost}>
+              <EventSynchronizer />
+              {children}
+            </ChartElementContext.Provider>
           </WrapperDiv>
         </LegendPortalContext.Provider>
       </TooltipPortalContext.Provider>

@@ -176,7 +176,7 @@ describe('Chart dimensions', () => {
           top: 11,
           width: 74,
         });
-        expect(spy).toHaveBeenCalledTimes(3);
+        expect(spy).toHaveBeenCalledTimes(2);
       });
 
       it('should return clipPath ID', () => {
@@ -220,7 +220,7 @@ describe('Chart dimensions', () => {
           x: 14,
           y: 147,
         });
-        expect(spy).toHaveBeenCalledTimes(3);
+        expect(spy).toHaveBeenCalledTimes(2);
       });
 
       it('should render two surfaces, one for main chart and another for panorama', () => {

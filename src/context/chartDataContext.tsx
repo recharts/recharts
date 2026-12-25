@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { ChartData, setChartData, setComputedData } from '../state/chartDataSlice';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { RechartsRootState } from '../state/store';
-import { BrushStartEndIndex } from './brushUpdateContext';
 import { useIsPanorama } from './PanoramaContext';
 
 export const ChartDataContextProvider = (props: { chartData: ChartData | undefined }): null => {
@@ -10,24 +9,21 @@ export const ChartDataContextProvider = (props: { chartData: ChartData | undefin
   const dispatch = useAppDispatch();
   const isPanorama = useIsPanorama();
   useEffect(() => {
-    if (!isPanorama) {
-      // Panorama mode reuses data from the main chart, so it must not overwrite it here.
-      dispatch(setChartData(chartData));
-    }
-  }, [chartData, dispatch, isPanorama]);
-
-  useEffect(() => {
     if (isPanorama) {
-      return undefined;
+      // Panorama mode reuses data from the main chart, so we must not overwrite it here.
+      return () => {
+        // there is nothing to clean up
+      };
     }
+    dispatch(setChartData(chartData));
     return () => {
       dispatch(setChartData(undefined));
     };
-  }, [dispatch, isPanorama]);
+  }, [chartData, dispatch, isPanorama]);
   return null;
 };
 
-export const SetComputedData = (props: { computedData: any }): null => {
+export const SetComputedData = (props: { computedData: unknown }): null => {
   const { computedData } = props;
   const dispatch = useAppDispatch();
   useEffect(() => {
@@ -61,17 +57,3 @@ const selectChartData = (state: RechartsRootState): ChartData | undefined => sta
  * @return data array for some charts and undefined for other
  */
 export const useChartData = (): ChartData | undefined => useAppSelector(selectChartData);
-
-const selectDataIndex = (state: RechartsRootState): BrushStartEndIndex => {
-  const { dataStartIndex, dataEndIndex } = state.chartData;
-  return { startIndex: dataStartIndex, endIndex: dataEndIndex };
-};
-
-/**
- * startIndex and endIndex are data boundaries, set through Brush.
- *
- * @return object with startIndex and endIndex
- */
-export const useDataIndex = () => {
-  return useAppSelector(selectDataIndex);
-};

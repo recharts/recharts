@@ -5,7 +5,7 @@ import { useAppSelector } from '../../../src/state/hooks';
 import { Bar, BarChart, Customized, XAxis, YAxis } from '../../../src';
 import { ExpectAxisDomain, expectXAxisTicks } from '../../helper/expectAxisTicks';
 import { expectBars } from '../../helper/expectBars';
-import { selectChartDataWithIndexes } from '../../../src/state/selectors/dataSelectors';
+import { selectChartDataState } from '../../../src/state/selectors/dataSelectors';
 import { selectTicksOfGraphicalItem } from '../../../src/state/selectors/axisSelectors';
 import {
   selectAllBarPositions,
@@ -115,7 +115,7 @@ describe('XAxis barSize', () => {
     const totalAxisSizeSpy = vi.fn();
 
     const Comp = (): null => {
-      chartDataSpy(useAppSelector(selectChartDataWithIndexes));
+      chartDataSpy(useAppSelector(selectChartDataState));
       yAxisTicksSpy(useAppSelector(state => selectTicksOfGraphicalItem(state, 'yAxis', 0, false)));
       barBandSizeSpy(useAppSelector(state => selectBarBandSize(state, 'my-bar-id', false)));
       barPositionsSpy(useAppSelector(state => selectAllBarPositions(state, 'my-bar-id', false)));
@@ -209,8 +209,6 @@ describe('XAxis barSize', () => {
         },
       ],
       computedData: undefined,
-      dataEndIndex: 0,
-      dataStartIndex: 0,
     });
     expect(chartDataSpy).toHaveBeenCalledTimes(3);
 

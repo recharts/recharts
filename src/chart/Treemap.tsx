@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { PureComponent, ReactNode, useCallback, useMemo, useState } from 'react';
-import omit from 'es-toolkit/compat/omit';
+import { omit } from 'es-toolkit';
 import get from 'es-toolkit/compat/get';
 
 import { Layer } from '../container/Layer';
@@ -19,6 +19,7 @@ import {
   DataKey,
   EventThrottlingProps,
   Margin,
+  NoInferDataPoint,
   Percent,
   RectanglePosition,
 } from '../util/types';
@@ -554,7 +555,7 @@ export interface Props<DataPointType extends TreemapDataType = TreemapDataType, 
    *
    * @defaultValue 'value'
    */
-  dataKey?: DataKey<DataPointType, DataValueType>;
+  dataKey?: DataKey<NoInferDataPoint<DataPointType>, DataValueType>;
 
   children?: ReactNode;
 

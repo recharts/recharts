@@ -10,6 +10,8 @@ const data = [
   { name: 'Jun', sales: 5500, target: 3500 },
 ];
 
+const salesDomain: [number, number] = [0, 7000];
+
 /**
  * This example demonstrates data-based coordinates.
  * The ReferenceLine at y={3500} uses a data value, not pixels.
@@ -21,7 +23,7 @@ export default function DataCoordinatesExample() {
     <LineChart width={500} height={300} data={data} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
       <CartesianGrid />
       <XAxis dataKey="name" />
-      <YAxis domain={[0, 7000]} />
+      <YAxis domain={salesDomain} />
       <Tooltip />
       <Line type="monotone" dataKey="sales" strokeWidth={2} />
 

@@ -1503,7 +1503,7 @@ describe('minPointSize in a stacked bar chart, https://github.com/recharts/recha
     expect(seg3.y + seg3.height).toBeCloseTo(seg2.y, 5);
   });
 
-  it('still avoids overlap when a Brush makes dataStartIndex non-zero', () => {
+  it('still avoids overlap when a Brush selects data after the first row', () => {
     const stackData = [
       { name: 'skipped', small: 50, big: 50 },
       { name: 'a', small: 1, big: 100 },
@@ -1519,7 +1519,8 @@ describe('minPointSize in a stacked bar chart, https://github.com/recharts/recha
       </BarChart>,
     );
 
-    const [smallSegment, bigSegment] = getAllBarPaths(container);
+    // The Brush zooms the chart, so it draws the bars of both rows: each series has the skipped row first.
+    const [, smallSegment, , bigSegment] = getAllBarPaths(container);
     const smallY = Number(smallSegment.getAttribute('y'));
     const smallHeight = Number(smallSegment.getAttribute('height'));
     const bigY = Number(bigSegment.getAttribute('y'));

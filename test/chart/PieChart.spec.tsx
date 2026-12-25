@@ -462,6 +462,7 @@ describe('<PieChart />', () => {
         {
           color: '#808080',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group A',
             value: 0,
@@ -472,6 +473,7 @@ describe('<PieChart />', () => {
         {
           color: '#808080',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group B',
             value: 0,
@@ -482,6 +484,7 @@ describe('<PieChart />', () => {
         {
           color: '#808080',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group C',
             value: 0,
@@ -492,6 +495,7 @@ describe('<PieChart />', () => {
         {
           color: '#808080',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group D',
             value: 0,
@@ -502,6 +506,7 @@ describe('<PieChart />', () => {
         {
           color: '#808080',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group E',
             value: 0,
@@ -512,6 +517,7 @@ describe('<PieChart />', () => {
         {
           color: '#808080',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group F',
             value: 0,
@@ -584,6 +590,7 @@ describe('<PieChart />', () => {
         {
           color: '#ff7300',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group A',
             v: 89,
@@ -595,6 +602,7 @@ describe('<PieChart />', () => {
         {
           color: '#ff7300',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group B',
             v: 100,
@@ -606,6 +614,7 @@ describe('<PieChart />', () => {
         {
           color: '#ff7300',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group C',
             v: 200,
@@ -617,6 +626,7 @@ describe('<PieChart />', () => {
         {
           color: '#ff7300',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group D',
             v: 20,
@@ -628,6 +638,7 @@ describe('<PieChart />', () => {
         {
           color: '#ff7300',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group E',
             v: 40,
@@ -639,6 +650,7 @@ describe('<PieChart />', () => {
         {
           color: '#ff7300',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group F',
             v: 60,

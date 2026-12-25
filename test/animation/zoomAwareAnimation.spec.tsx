@@ -1,8 +1,10 @@
-import React, { ComponentType, ReactNode, useState } from 'react';
+import React, { ComponentType, ReactNode, useContext, useLayoutEffect, useState } from 'react';
 import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Area, AreaChart, Bar, BarChart, Line, LineChart, Scatter, ScatterChart, XAxis, YAxis } from '../../src';
 import { useAppDispatch } from '../../src/state/hooks';
+import { useRegisterZoomAnimation, ZoomAnimationRegistryContext } from '../../src/animation/zoomAnimationRegistry';
+import { zoomAwareAnimation } from '../../src/animation/zoomAwareAnimation';
 import { setZoom, ZoomState } from '../../src/state/zoomSlice';
 import { FULL_VIEWPORT } from '../../src/util/zoom/viewport';
 import { AnimationInterpolateFn } from '../../src/animation/AnimatedItems';
@@ -33,7 +35,9 @@ type Reading = { position: number; value: number };
 
 let dispatchZoom: (zoom: ZoomState) => void = () => {};
 
+/** Zooms the chart like a zoom control does: series animate through zoom once one is mounted. */
 function ZoomDispatcher(): null {
+  useRegisterZoomAnimation(zoomAwareAnimation);
   const dispatch = useAppDispatch();
   dispatchZoom = next => dispatch(setZoom(next));
   return null;
@@ -410,5 +414,70 @@ describe('zoom-aware animation of scatter symbols', () => {
     await animationManager.completeAnimation();
 
     expect(midway).toBeCloseTo(shapeY[0] ?? NaN);
+  });
+});
+
+describe('zoom-aware animation registry', () => {
+  /** Zooms in a layout effect on mount, the way to start zoomed, with or without registering. */
+  function ZoomOnMount({ register }: { register: boolean }): null {
+    const registry = useContext(ZoomAnimationRegistryContext);
+    const dispatch = useAppDispatch();
+    useLayoutEffect(() => {
+      if (register) {
+        registry.register(zoomAwareAnimation);
+      }
+      dispatch(setZoom(ZOOM_X));
+    }, [dispatch, register, registry]);
+    return null;
+  }
+
+  function chartWithZoomOnMount(register: boolean) {
+    return function TestCase({ children }: { children: ReactNode }) {
+      const [zoomNow, setZoomNow] = useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setZoomNow(true)}>
+            Zoom
+          </button>
+          <LineChart data={PageData} width={100} height={100}>
+            <YAxis hide domain={[0, 10000]} />
+            <Line dataKey="uv" animationEasing="linear" onAnimationStart={onAnimationStart} />
+            {zoomNow && <ZoomOnMount register={register} />}
+          </LineChart>
+          {children}
+        </div>
+      );
+    };
+  }
+
+  beforeEach(() => {
+    onAnimationStart.mockClear();
+    mockGetTotalLength(100);
+  });
+
+  afterEach(() => {
+    restoreMockGetTotalLength();
+  });
+
+  it('animates the zoom of a chart without zoom controls, such as one zoomed through syncId', async () => {
+    const { container, animationManager } = createSelectorTestCase(chartWithZoomOnMount(false))();
+    await animationManager.completeAnimation();
+    expect(onAnimationStart).toHaveBeenCalledTimes(1);
+
+    clickButton(container);
+
+    expect(onAnimationStart).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a chart at rest when a zoom control that zooms on mount is added later', async () => {
+    const { container, animationManager } = createSelectorTestCase(chartWithZoomOnMount(true))();
+    await animationManager.completeAnimation();
+    const before = firstPathPoint(container, '.recharts-line-curve');
+
+    clickButton(container);
+
+    expect(onAnimationStart).toHaveBeenCalledTimes(1);
+    expect(animationManager.isAnimating()).toBe(false);
+    expect(firstPathPoint(container, '.recharts-line-curve').x).toBeCloseTo(zoomed(before.x));
   });
 });

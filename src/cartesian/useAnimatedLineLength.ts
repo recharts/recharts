@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react';
 import { round } from '../util/round';
-import { LineLengths, unzoomedLineLengths } from './zoomedLineLength';
+import { LineLengths, unzoomedLineLengths } from './lineLengths';
 
 /**
  * Tracks the animated visible length of a Line's SVG path across data changes.
