@@ -85,6 +85,53 @@ describe('<Text />', () => {
     expect(lines).toEqual([expected]);
   });
 
+  test.each([
+    [20, undefined, 'A…'],
+    ['20px', undefined, 'A…'],
+    [20, '10px', 'ABCD'],
+  ])('measures font-size %s with inline override %s', (fontSize, inlineFontSize, expected) => {
+    const measure = vi.spyOn(DOMUtils, 'getStringSize').mockImplementation((text, style) => {
+      const size = typeof style?.fontSize === 'string' ? Number.parseFloat(style.fontSize) : 10;
+      return { width: String(text).length * size, height: 17 };
+    });
+    const { container } = render(
+      <Surface width={300} height={300}>
+        <Text
+          width={50}
+          maxLines={1}
+          breakAll
+          fontSize={fontSize}
+          style={inlineFontSize && { fontSize: inlineFontSize }}
+        >
+          ABCD
+        </Text>
+      </Surface>,
+    );
+    measure.mockRestore();
+
+    expect(container.querySelector('text > tspan')).toHaveTextContent(expected);
+  });
+
+  test.each([
+    ['20', '20px'],
+    ['20.5', '20.5px'],
+    ['.5', '.5px'],
+    ['2em', '2em'],
+    ['20%', '20%'],
+    [' ', ' '],
+  ])('passes SVG fontSize %s to the CSS measurement as %s', (fontSize, expected) => {
+    const measure = vi.spyOn(DOMUtils, 'getStringSize').mockReturnValue(mockRect);
+    render(
+      <Surface width={300} height={300}>
+        <Text width={50} fontSize={fontSize}>
+          text
+        </Text>
+      </Surface>,
+    );
+
+    expect(measure).toHaveBeenCalledWith('text', expect.objectContaining({ fontSize: expected }));
+  });
+
   test('renders number children', () => {
     const { container } = render(
       <Surface width={300} height={300}>
