@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Size } from './types';
+import { isPositiveNumber } from './isWellBehavedNumber';
 
 /**
  * Which box of an element to measure.
@@ -84,6 +85,26 @@ export function getElementSize(element: HTMLElement, box: MeasuredBox): Size {
   return {
     width: Math.max(0, Math.round(element.clientWidth - horizontalPadding)),
     height: Math.max(0, Math.round(element.clientHeight - verticalPadding)),
+  };
+}
+
+/**
+ * Measures how much CSS transforms, on the element or on its ancestors, scale the element on the screen.
+ *
+ * `getBoundingClientRect()` includes that scale, so divide by it to get back to the layout size.
+ * Use this for elements where {@link getElementSize} does not work, for example SVG text.
+ *
+ * @param element the element to measure
+ * @returns horizontal and vertical scale. 1 if the element is not scaled, or if it has no size on the screen.
+ */
+export function getElementScale(element: HTMLElement): { scaleX: number; scaleY: number } {
+  const rect = element.getBoundingClientRect();
+  const { width, height } = getElementSize(element, 'border-box');
+  const scaleX = rect.width / width;
+  const scaleY = rect.height / height;
+  return {
+    scaleX: isPositiveNumber(scaleX) ? scaleX : 1,
+    scaleY: isPositiveNumber(scaleY) ? scaleY : 1,
   };
 }
 
