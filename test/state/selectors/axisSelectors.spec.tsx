@@ -1232,6 +1232,7 @@ describe('selectCalculatedPadding', () => {
     );
     expectLastCalledWith(spy, 0);
   });
+
 });
 
 describe('selectSmallestDistanceBetweenValues', () => {
@@ -1339,7 +1340,7 @@ describe('selectSmallestDistanceBetweenValues', () => {
     expectLastCalledWith(spy, Infinity);
   });
 
-  it('should return 0 if the data has two items with the same value', () => {
+  it('should ignore duplicate values and return the smallest positive distance', () => {
     const spy = vi.fn();
     const Comp = (): null => {
       const result = useAppSelectorWithStableTest(selector);
@@ -1352,7 +1353,7 @@ describe('selectSmallestDistanceBetweenValues', () => {
         <Comp />
       </BarChart>,
     );
-    expectLastCalledWith(spy, 0);
+    expectLastCalledWith(spy, 11 / 211);
   });
 });
 

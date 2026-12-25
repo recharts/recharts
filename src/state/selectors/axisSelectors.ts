@@ -1504,7 +1504,9 @@ export const selectSmallestDistanceBetweenValues: (
         continue;
       }
       const distance = next - curr;
-      smallestDistanceBetweenValues = Math.min(smallestDistanceBetweenValues, distance);
+      if (distance > 0) {
+        smallestDistanceBetweenValues = Math.min(smallestDistanceBetweenValues, distance);
+      }
     }
     return smallestDistanceBetweenValues / diff;
   },
@@ -1518,33 +1520,42 @@ const selectCalculatedPadding: (
   padding: string,
 ) => number = createSelector(
   selectSmallestDistanceBetweenValues,
-  selectChartLayout,
   selectBarCategoryGap,
   selectChartOffsetInternal,
+  (_state: RechartsRootState, axisType: RenderableAxisType) => axisType,
   (_1: unknown, _2: unknown, _3: unknown, _4: unknown, padding: string): string => padding,
   (
     smallestDistanceInPercent: number | undefined,
-    layout: LayoutType,
     barCategoryGap: number | string,
     offset: ChartOffsetInternal,
+    axisType: RenderableAxisType,
     padding: string,
   ): number => {
     if (!isWellBehavedNumber(smallestDistanceInPercent)) {
       return 0;
     }
-    const rangeWidth = layout === 'vertical' ? offset.height : offset.width;
-
-    if (padding === 'gap') {
-      return (smallestDistanceInPercent * rangeWidth) / 2;
+    // The padding shrinks the axis's own pixel range: X is measured along the
+    // width, Y along the height, whichever way the chart is laid out.
+    const rangeWidth = axisType === 'yAxis' ? offset.height : offset.width;
+    if (rangeWidth === 0) {
+      return 0;
     }
 
-    if (padding === 'no-gap') {
+    let paddingValue: number;
+    if (padding === 'gap') {
+      paddingValue = (smallestDistanceInPercent * rangeWidth) / 2;
+    } else if (padding === 'no-gap') {
       const gap = getPercentValue(barCategoryGap, smallestDistanceInPercent * rangeWidth);
       const halfBand = (smallestDistanceInPercent * rangeWidth) / 2;
-      return halfBand - gap - ((halfBand - gap) / rangeWidth) * gap;
+      paddingValue = halfBand - gap - ((halfBand - gap) / rangeWidth) * gap;
+    } else {
+      return 0;
     }
 
-    return 0;
+    // Padding is applied to both ends. When the smallest gap spans the whole
+    // domain (a ratio of 1), the calculated padding would collapse the axis
+    // range, so leave the axis unpadded instead.
+    return paddingValue * 2 >= rangeWidth ? 0 : paddingValue;
   },
 );
 
