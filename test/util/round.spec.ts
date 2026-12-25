@@ -49,6 +49,18 @@ describe('round', () => {
     expect(round(999999.999999, 4)).toBe(1000000);
   });
 
+  it('should return very large numbers unchanged instead of inventing digits', () => {
+    // 1e21 * 10 ** 4 is past the range where a number is an exact integer, so the
+    // divide-back used to add digits: 1e21 came out as 1.0000000000000001e+21.
+    expect(round(1e21)).toBe(1e21);
+    expect(round(1e21, 2)).toBe(1e21);
+    expect(String(round(1e21))).toBe('1e+21');
+  });
+
+  it('should not lengthen an exact coordinate in an SVG path', () => {
+    expect(roundTemplateLiteral`M${1e21},${0}`).toBe('M1e+21,0');
+  });
+
   it('should handle edge case rounding', () => {
     expect(round(1.5, 0)).toBe(2);
     expect(round(2.5, 0)).toBe(3);

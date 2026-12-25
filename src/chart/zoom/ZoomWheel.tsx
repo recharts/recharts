@@ -2,7 +2,8 @@ import * as React from 'react';
 import { useMemo } from 'react';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
 import { DEFAULT_MAX_ZOOM, DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
-import { useZoomGesture, useZoomGestureRegistration } from './useZoomApi';
+import { useZoomGesture, useZoomGestureRegistration, ZoomAxisIds } from './useZoomApi';
+import type { AxisId } from '../../state/cartesianAxisSlice';
 import { defaultZoomWheelBindings, installWheelGesture, ZoomWheelBindings } from './wheelGesture';
 import type { ZoomWheelGestureSettings } from './zoomGestureSettings';
 import { gestureRegions, useZoomGestureEnabled } from './zoomGestureComponent';
@@ -38,6 +39,19 @@ export type ZoomWheelProps = {
    * `defaultZoomWheelBindings`.
    */
   bindings?: ZoomWheelBindings;
+  /**
+   * The id of the XAxis whose direction these gestures follow: on a reversed axis, panning to the
+   * right moves toward the start of the data. Pass it whenever that XAxis has an `xAxisId`
+   * other than the default, even if it is the only one.
+   * @defaultValue 0
+   */
+  xAxisId?: AxisId;
+  /**
+   * The id of the YAxis whose direction these gestures follow. Pass it whenever that YAxis
+   * has a `yAxisId` other than the default, even if it is the only one.
+   * @defaultValue 0
+   */
+  yAxisId?: AxisId;
 };
 
 /**
@@ -49,10 +63,12 @@ export const zoomWheelDefaultProps = {
   panStep: 0.0015,
   axisInteractions: true,
   bindings: defaultZoomWheelBindings,
+  xAxisId: 0,
+  yAxisId: 0,
 } as const satisfies Partial<ZoomWheelProps>;
 
-function WheelGesture({ settings }: { settings: ZoomWheelGestureSettings }): null {
-  useZoomGesture(installWheelGesture, settings);
+function WheelGesture({ settings, xAxisId, yAxisId }: { settings: ZoomWheelGestureSettings } & ZoomAxisIds): null {
+  useZoomGesture(installWheelGesture, settings, { xAxisId, yAxisId });
   useZoomGestureRegistration('wheel', settings);
   return null;
 }
@@ -75,7 +91,7 @@ function WheelGesture({ settings }: { settings: ZoomWheelGestureSettings }): nul
  * @public
  */
 export function ZoomWheel(outsideProps: ZoomWheelProps) {
-  const { maxZoom, zoomFactor, panStep, axisInteractions, bindings } = resolveDefaultProps(
+  const { maxZoom, zoomFactor, panStep, axisInteractions, bindings, xAxisId, yAxisId } = resolveDefaultProps(
     outsideProps,
     zoomWheelDefaultProps,
   );
@@ -93,5 +109,5 @@ export function ZoomWheel(outsideProps: ZoomWheelProps) {
   if (!enabled) {
     return null;
   }
-  return <WheelGesture settings={settings} />;
+  return <WheelGesture settings={settings} xAxisId={xAxisId} yAxisId={yAxisId} />;
 }

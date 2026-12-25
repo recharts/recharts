@@ -37,7 +37,6 @@ import { getLegendPayloadDot, getNoDotsLegendType } from '../shape/DotSymbol';
 import { ErrorBarDataItem, ErrorBarDataPointFormatter } from './ErrorBar';
 import { interpolate, isNullish, noop } from '../util/DataUtils';
 import { clsx } from '../util/clsx';
-import { isClipDot } from '../util/ReactUtils';
 import { getCateCoordinateOfLine, getTooltipNameProp, getValueByDataKey } from '../util/ChartUtils';
 import {
   ActiveDotType,
@@ -77,7 +76,8 @@ import { RegisterGraphicalItemId } from '../context/RegisterGraphicalItemId';
 import { SetCartesianGraphicalItem } from '../state/SetGraphicalItem';
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
-import { getRadiusAndStrokeWidthFromDot } from '../util/getRadiusAndStrokeWidthFromDot';
+import { getMaxDotSize } from '../util/getMaxDotSize';
+import { useIsDotOffScreen } from './useIsDotOffScreen';
 import { Shape } from '../util/ActiveShapeUtils';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
 import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
@@ -627,6 +627,7 @@ function LineDotsWrapper({
 }) {
   const { dot, dataKey, dotFill, needClip } = props;
   const { unthemedColors } = props;
+  const isOffScreen = useIsDotOffScreen(points, props);
 
   /*
    * Exclude ID from the props passed to the Dots component
@@ -647,6 +648,7 @@ function LineDotsWrapper({
       unthemedColors={unthemedColors}
       needClip={needClip}
       clipPathId={clipPathId}
+      isOffScreen={isOffScreen}
     />
   );
 }
@@ -905,8 +907,7 @@ const errorBarDataPointFormatter: ErrorBarDataPointFormatter<LinePointItem> = (
 // eslint-disable-next-line react/prefer-stateless-function
 class LineWithState extends Component<InternalProps> {
   render() {
-    const { hide, dot, points, className, xAxisId, yAxisId, top, left, width, height, id, needClip, zIndex } =
-      this.props;
+    const { hide, dot, points, className, xAxisId, yAxisId, id, needClip, zIndex } = this.props;
 
     if (hide) {
       return null;
@@ -914,27 +915,22 @@ class LineWithState extends Component<InternalProps> {
 
     const layerClass = clsx('recharts-line', className);
     const clipPathId = id;
-    const { r, strokeWidth } = getRadiusAndStrokeWidthFromDot(dot);
-    const clipDot = isClipDot(dot);
-    const dotSize = r * 2 + strokeWidth;
-    const activePointsClipPath = needClip ? `url(#clipPath-${clipDot ? '' : 'dots-'}${clipPathId})` : undefined;
+    const dotSize = needClip
+      ? getMaxDotSize({
+          dot,
+          activeDot: this.props.activeDot,
+          seriesR: this.props.r,
+          seriesStrokeWidth: this.props.strokeWidth,
+          points,
+        })
+      : undefined;
 
     return (
       <ZIndexLayer zIndex={zIndex}>
         <Layer className={layerClass}>
           {needClip && (
             <defs>
-              <GraphicalItemClipPath clipPathId={clipPathId} xAxisId={xAxisId} yAxisId={yAxisId} />
-              {!clipDot && (
-                <clipPath id={`clipPath-dots-${clipPathId}`}>
-                  <rect
-                    x={left - dotSize / 2}
-                    y={top - dotSize / 2}
-                    width={width + dotSize}
-                    height={height + dotSize}
-                  />
-                </clipPath>
-              )}
+              <GraphicalItemClipPath clipPathId={clipPathId} xAxisId={xAxisId} yAxisId={yAxisId} dotSize={dotSize} />
             </defs>
           )}
           <SetErrorBarContext
@@ -955,7 +951,8 @@ class LineWithState extends Component<InternalProps> {
           points={points}
           mainColor={this.props.stroke}
           itemDataKey={this.props.dataKey}
-          clipPath={activePointsClipPath}
+          needClip={needClip}
+          clipPathId={clipPathId}
           themedActiveStyles={this.props.themedActiveStyles}
         />
       </ZIndexLayer>

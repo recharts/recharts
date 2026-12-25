@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { cloneElement, isValidElement } from 'react';
 import { ActiveDotProps, ActiveDotType, adaptEventHandlers, DataKey } from '../util/types';
-import { Dot } from '../shape/Dot';
+import { Dot, readClipDot } from '../shape/Dot';
 import { DotSymbol, getDotSymbol } from '../shape/DotSymbol';
 import { Layer } from '../container/Layer';
 import { useAppSelector } from '../state/hooks';
@@ -101,7 +101,15 @@ interface ActivePointsProps extends ZIndexable {
   itemDataKey: DataKey<any> | undefined;
   activeDot: ActiveDotType;
   themedActiveStyles?: ColorStyles2D;
-  clipPath?: string;
+  /**
+   * Whether clipping is needed (cartesian only)
+   */
+  needClip?: boolean;
+  /**
+   * Clip path ID (cartesian only). The active dot is clipped with `clipPath-${clipPathId}`, or with
+   * `clipPath-dots-${clipPathId}` when the `activeDot` option sets `clipDot: false`.
+   */
+  clipPathId?: string;
 }
 
 /**
@@ -115,7 +123,8 @@ export function ActivePoints({
   activeDot,
   themedActiveStyles,
   itemDataKey,
-  clipPath,
+  needClip,
+  clipPathId,
   zIndex = DefaultZIndexes.activeDot,
 }: ActivePointsProps) {
   const activeTooltipIndex = useAppSelector(selectActiveTooltipIndex);
@@ -129,6 +138,9 @@ export function ActivePoints({
   if (isNullish(activePoint)) {
     return null;
   }
+
+  const clipPath =
+    needClip && clipPathId != null ? `url(#clipPath-${readClipDot(activeDot) ? '' : 'dots-'}${clipPathId})` : undefined;
 
   return (
     <ZIndexLayer zIndex={zIndex}>

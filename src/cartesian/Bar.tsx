@@ -108,7 +108,9 @@ import { getActiveStyleOverrides, useThemedActiveStyles } from '../theme/activeS
 import {
   GeometryProjector,
   ItemsProjector,
+  OffScreenBox,
   SameItems,
+  useIsOffScreen,
   useZoomAwareAnimation,
   useZoomAwareInterpolator,
   useZoomProjection,
@@ -634,6 +636,25 @@ const SetBarTooltipEntrySettings = React.memo(
   },
 );
 
+type IsOffScreenBar = (box: OffScreenBox, ...shapes: ReadonlyArray<unknown>) => boolean;
+
+/**
+ * Finds the bars that zoom moved out of sight along the category axis. Along the value axis, bars
+ * reach from the base line to their value, so there are few to skip.
+ */
+function useIsBarOffScreen({
+  layout,
+  xAxisId,
+  yAxisId,
+}: Pick<InternalProps, 'layout' | 'xAxisId' | 'yAxisId'>): IsOffScreenBar | undefined {
+  const isOffScreen = useIsOffScreen(xAxisId, yAxisId);
+  return (
+    isOffScreen &&
+    (({ x, y, width, height, styles }, ...shapes) =>
+      isOffScreen(layout === 'vertical' ? { y, height, styles } : { x, width, styles }, ...shapes))
+  );
+}
+
 type BarBackgroundProps = {
   background?: ActiveShape<BarShapeProps, SVGPathElement>;
   data: ReadonlyArray<BarRectangleItem> | undefined;
@@ -666,6 +687,7 @@ function BarBackground(props: BarBackgroundProps) {
   const onMouseEnterFromContext = useMouseEnterItemDispatch(onMouseEnterFromProps, dataKey, allOtherBarProps.id);
   const onMouseLeaveFromContext = useMouseLeaveItemDispatch(onMouseLeaveFromProps);
   const onClickFromContext = useMouseClickItemDispatch(onItemClickFromProps, dataKey, allOtherBarProps.id);
+  const isBarOffScreen = useIsBarOffScreen(allOtherBarProps);
   if (!backgroundFromProps || data == null) {
     return null;
   }
@@ -675,7 +697,10 @@ function BarBackground(props: BarBackgroundProps) {
       {data.map((entry: BarRectangleItem, i: number) => {
         const { value, background: backgroundFromDataEntry, tooltipPosition, ...rest } = entry;
 
-        if (!backgroundFromDataEntry) {
+        if (
+          !backgroundFromDataEntry ||
+          isBarOffScreen?.({ ...backgroundFromDataEntry, styles: [backgroundThemeProps] }, backgroundFromProps)
+        ) {
           return null;
         }
 
@@ -941,6 +966,8 @@ function BarRectangles({
   const onMouseEnterFromContext = useMouseEnterItemDispatch(onMouseEnterFromProps, dataKey, id);
   const onMouseLeaveFromContext = useMouseLeaveItemDispatch(onMouseLeaveFromProps);
   const onClickFromContext = useMouseClickItemDispatch(onItemClickFromProps, dataKey, id);
+  const isBarOffScreen = useIsBarOffScreen(props);
+  const customShape = shape === defaultBarShape ? undefined : shape;
 
   if (!data) {
     return null;
@@ -949,6 +976,15 @@ function BarRectangles({
   return (
     <>
       {data.map((entry: BarRectangleItem, i: number) => {
+        if (
+          isBarOffScreen?.(
+            { x: entry.x, y: entry.y, width: entry.width, height: entry.height, styles: [props, entry] },
+            customShape,
+            activeBar,
+          )
+        ) {
+          return null;
+        }
         // a data entry with its own fill object paints with its own definition
         const paintedEntry =
           readEntryFill(entry.payload).fillObject == null
@@ -1390,7 +1426,6 @@ export function computeBarRectangles({
   offset,
   cells,
   parentViewBox,
-  dataStartIndex,
 }: {
   layout: 'horizontal' | 'vertical';
   barSettings: BarSettings;
@@ -1412,7 +1447,6 @@ export function computeBarRectangles({
   displayedData: ChartData;
   cells: ReadonlyArray<ReactElement> | undefined;
   parentViewBox: CartesianViewBoxRequired;
-  dataStartIndex: number;
 }): ReadonlyArray<BarRectangleItem> | undefined {
   const numericAxis = layout === 'horizontal' ? yAxis : xAxis;
   // @ts-expect-error this assumes that the domain is always numeric, but doesn't check for it
@@ -1425,8 +1459,7 @@ export function computeBarRectangles({
       let value, x: number | null, y, width, height, background: BarRectangleType;
 
       if (stackedData) {
-        // Use dataStartIndex to access the correct element in the full stackedData array
-        const untruncatedValue = stackedData[index + dataStartIndex];
+        const untruncatedValue = stackedData[index];
         if (untruncatedValue == null) {
           return null;
         }
@@ -1462,7 +1495,7 @@ export function computeBarRectangles({
         background = { x, y: offset.top, width, height: offset.height };
 
         if (stackedData && y != null) {
-          y -= stackedMinPointSizeShift?.[index + dataStartIndex] ?? 0;
+          y -= stackedMinPointSizeShift?.[index] ?? 0;
         }
 
         if (Math.abs(minPointSize) > 0 && Math.abs(height) < Math.abs(minPointSize)) {
@@ -1491,7 +1524,7 @@ export function computeBarRectangles({
         background = { x: offset.left, y, width: offset.width, height };
 
         if (stackedData) {
-          x += stackedMinPointSizeShift?.[index + dataStartIndex] ?? 0;
+          x += stackedMinPointSizeShift?.[index] ?? 0;
         }
 
         if (Math.abs(minPointSize) > 0 && Math.abs(width) < Math.abs(minPointSize)) {

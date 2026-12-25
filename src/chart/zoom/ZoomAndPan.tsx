@@ -1,7 +1,9 @@
 import * as React from 'react';
+import { useLayoutEffect } from 'react';
 import type { CSSProperties } from 'react';
 import { useIsPanorama } from '../../context/PanoramaContext';
-import { useAppSelector } from '../../state/hooks';
+import { useAppDispatch, useAppSelector } from '../../state/hooks';
+import { addFullValueDomainOwner, removeFullValueDomainOwner } from '../../state/zoomSlice';
 import { selectIsZoomSupported } from '../../state/selectors/zoomSelectors';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
 import { ZoomViewport } from '../../util/zoom/viewport';
@@ -19,6 +21,7 @@ import { ZoomWheel } from './ZoomWheel';
 import { ZoomPointer } from './ZoomPointer';
 import { ZoomKeyboard } from './ZoomKeyboard';
 import { ZoomTouch } from './ZoomTouch';
+import type { AxisId } from '../../state/cartesianAxisSlice';
 
 /**
  * Props for {@link ZoomAndPan}: which gestures are on and how they behave. The viewport itself is
@@ -94,6 +97,19 @@ export type ZoomAndPanProps = {
   selectionClassName?: string;
   /** Inline style of the drag selection rectangle. It wins over the theme. */
   selectionStyle?: CSSProperties;
+  /**
+   * The id of the XAxis whose direction these gestures follow: on a reversed axis, panning to the
+   * right moves toward the start of the data. A `Brush` follows this axis too. Pass it
+   * whenever that XAxis has an `xAxisId` other than the default, even if it is the only one.
+   * @defaultValue 0
+   */
+  xAxisId?: AxisId;
+  /**
+   * The id of the YAxis whose direction these gestures follow. Pass it whenever that YAxis
+   * has a `yAxisId` other than the default, even if it is the only one.
+   * @defaultValue 0
+   */
+  yAxisId?: AxisId;
 };
 
 /**
@@ -110,11 +126,30 @@ export const zoomAndPanDefaultProps = {
   keyboardPanStep: 0.1,
   touch: true,
   pinchThreshold: 12,
+  xAxisId: 0,
+  yAxisId: 0,
 } as const satisfies Partial<ZoomAndPanProps>;
 
 /** The bindings a gesture prop selects: the passed object, or the defaults for `true` and `false`. */
 function gestureBindings<Bindings extends object>(prop: boolean | Bindings, defaults: Bindings): Bindings {
   return typeof prop === 'object' ? prop : defaults;
+}
+
+/**
+ * Keeps the value axis at the domain of all the data while the chart is zoomed. Without
+ * `ZoomAndPan` the value axis fits the visible data, the way it always has with a `Brush`.
+ */
+function useKeepFullValueDomain(id: string, inert: boolean): void {
+  const dispatch = useAppDispatch();
+  useLayoutEffect(() => {
+    if (inert) {
+      return undefined;
+    }
+    dispatch(addFullValueDomainOwner(id));
+    return () => {
+      dispatch(removeFullValueDomainOwner(id));
+    };
+  }, [dispatch, id, inert]);
 }
 
 /**
@@ -128,8 +163,9 @@ function gestureBindings<Bindings extends object>(prop: boolean | Bindings, defa
  * and changes the viewport from your own code, for example to start zoomed in, to react to changes,
  * or to keep the viewport in your app's state.
  *
- * A `Brush` in the same chart becomes an overview of the zoom viewport: it shows all the data, its
- * window follows the viewport, and dragging the window or its travellers pans and zooms the x axis.
+ * A `Brush` in the same chart pans and zooms the x axis smoothly instead of stopping on data points.
+ * With `ZoomAndPan` the value axis keeps the domain of all the data while zoomed; without it, the value
+ * axis fits the visible data, the way it does with a `Brush`.
  *
  * Polar charts, `FunnelChart`, `Sankey`, `SunburstChart` and `Treemap` cannot be zoomed yet: there
  * this component does nothing, and input such as the mouse wheel is left to the page.
@@ -149,17 +185,21 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
   const props = resolveDefaultProps(outsideProps, zoomAndPanDefaultProps);
   // the Brush editor changes the viewport too, also with every gesture switched off
   useRegisterZoomAnimation(zoomAwareAnimation);
-  const { maxZoom, axisInteractions, zoomFactor, onSelect, selectionClassName, selectionStyle } = props;
+  const { maxZoom, axisInteractions, zoomFactor, onSelect, selectionClassName, selectionStyle, xAxisId, yAxisId } =
+    props;
   const isPanorama = useIsPanorama();
   const isZoomSupported = useAppSelector(selectIsZoomSupported);
   const brushZoomId = useId();
-  useRegisterBrushZoom(brushZoomId, { Editor: BrushZoomEditor, maxZoom }, isPanorama || !isZoomSupported);
+  useRegisterBrushZoom(brushZoomId, { Editor: BrushZoomEditor, maxZoom, xAxisId }, isPanorama || !isZoomSupported);
+  useKeepFullValueDomain(brushZoomId, isPanorama || !isZoomSupported);
 
   return (
     <>
       {props.wheel && (
         <ZoomWheel
           maxZoom={maxZoom}
+          xAxisId={xAxisId}
+          yAxisId={yAxisId}
           zoomFactor={zoomFactor}
           panStep={props.wheelPanStep}
           axisInteractions={axisInteractions}
@@ -169,6 +209,8 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
       {props.pointer && (
         <ZoomPointer
           maxZoom={maxZoom}
+          xAxisId={xAxisId}
+          yAxisId={yAxisId}
           zoomFactor={zoomFactor}
           axisInteractions={axisInteractions}
           bindings={gestureBindings(props.pointer, defaultZoomPointerBindings)}
@@ -180,6 +222,8 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
       {props.keyboard && (
         <ZoomKeyboard
           maxZoom={maxZoom}
+          xAxisId={xAxisId}
+          yAxisId={yAxisId}
           zoomFactor={zoomFactor}
           panStep={props.keyboardPanStep}
           bindings={gestureBindings(props.keyboard, defaultZoomKeyboardBindings)}
@@ -188,6 +232,8 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
       {props.touch && (
         <ZoomTouch
           maxZoom={maxZoom}
+          xAxisId={xAxisId}
+          yAxisId={yAxisId}
           zoomFactor={zoomFactor}
           axisInteractions={axisInteractions}
           pinchThreshold={props.pinchThreshold}

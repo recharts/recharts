@@ -15,7 +15,7 @@ import { defaultZoomPointerBindings } from '../../../src/chart/zoom/pointerGestu
 import { defaultZoomKeyboardBindings } from '../../../src/chart/zoom/keyboardGesture';
 import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
-import { selectZoomGestureSettings } from '../../../src/state/selectors/zoomSelectors';
+import { selectZoomGestureSettings } from '../../../src/chart/zoom/zoomGestureSelectors';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { splitZoomProps, ZoomTestProps } from '../../helper/splitZoomProps';
 import { userEventSetup } from '../../helper/userEventSetup';

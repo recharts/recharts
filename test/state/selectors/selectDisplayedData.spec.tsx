@@ -16,7 +16,7 @@ import {
   useAppSelectorWithStableTest,
 } from '../../helper/selectorTestHelpers';
 import { useIsPanorama } from '../../../src/context/PanoramaContext';
-import { BarChart, Brush, Line, LineChart, XAxis } from '../../../src';
+import { BarChart, Brush, Line, LineChart, XAxis, ZoomAndPan } from '../../../src';
 import { expectLastCalledWith } from '../../helper/expectLastCalledWith';
 import { setLegendSize } from '../../../src/state/legendSlice';
 import { expectXAxisTicks } from '../../helper/expectAxisTicks';
@@ -417,7 +417,7 @@ describe('selectDisplayedData', () => {
         z: 1184,
       },
     ]);
-    expect(spy).toHaveBeenCalledTimes(3);
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 
   it('should return data defined in the chart root regardless of the axis ID match', () => {
@@ -471,11 +471,10 @@ describe('selectDisplayedData', () => {
     expect(displayedDataSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('should slice chart root data by dataStartIndex and dataEndIndex', () => {
+  it('should not slice the data of the categorical axis when a Brush selects some of it', () => {
     const spy = vi.fn();
     const Comp = (): null => {
-      const result = useAppSelectorWithStableTest(selector);
-      spy(result);
+      spy(useAppSelectorWithStableTest(selector));
       return null;
     };
     render(
@@ -486,32 +485,41 @@ describe('selectDisplayedData', () => {
         <Comp />
       </LineChart>,
     );
-    expectLastCalledWith(spy, [
-      {
-        label: 'Iter: 1',
-        x: 245,
-        y: 672,
-        z: 1087,
-      },
-      {
-        label: 'Iter: 2',
-        x: 266,
-        y: 721,
-        z: 1631,
-      },
-      {
-        label: 'Iter: 3',
-        x: 140,
-        y: 446,
-        z: 1932,
-      },
-      {
-        label: 'Iter: 4',
-        x: 131,
-        y: 598,
-        z: 1184,
-      },
-    ]);
-    expect(spy).toHaveBeenCalledTimes(3);
+    expectLastCalledWith(spy, mockData);
+  });
+
+  it('should give the value axis the data that a Brush selects, so that the axis fits it', () => {
+    const spy = vi.fn();
+    const Comp = (): null => {
+      spy(useAppSelectorWithStableTest(state => selectDisplayedData(state, 'yAxis', defaultAxisId, false)));
+      return null;
+    };
+    render(
+      <LineChart data={mockData} width={100} height={100}>
+        <Line />
+        <Brush startIndex={1} endIndex={4} />
+        <XAxis dataKey="x" />
+        <Comp />
+      </LineChart>,
+    );
+    expectLastCalledWith(spy, mockData.slice(1, 5));
+  });
+
+  it('should give the value axis all the data in a chart with ZoomAndPan', () => {
+    const spy = vi.fn();
+    const Comp = (): null => {
+      spy(useAppSelectorWithStableTest(state => selectDisplayedData(state, 'yAxis', defaultAxisId, false)));
+      return null;
+    };
+    render(
+      <LineChart data={mockData} width={100} height={100}>
+        <Line />
+        <Brush startIndex={1} endIndex={4} />
+        <XAxis dataKey="x" />
+        <ZoomAndPan />
+        <Comp />
+      </LineChart>,
+    );
+    expectLastCalledWith(spy, mockData);
   });
 });

@@ -12,12 +12,8 @@ import {
 } from './state/selectors/axisSelectors';
 import { useAppDispatch, useAppSelector, useAppStateReader } from './state/hooks';
 import { useIsPanorama } from './context/PanoramaContext';
-import {
-  selectZoom,
-  selectIsZoomed,
-  selectIsZoomSupported,
-  selectZoomGestureSettings,
-} from './state/selectors/zoomSelectors';
+import { selectZoom, selectIsZoomed, selectIsZoomSupported } from './state/selectors/zoomSelectors';
+import { selectZoomGestureSettings } from './chart/zoom/zoomGestureSelectors';
 import type { ZoomGestureSettings } from './chart/zoom/zoomGestureSettings';
 import { setZoom, ZoomAxis, ZoomState } from './state/zoomSlice';
 import type { RechartsRootState } from './state/store';
@@ -665,8 +661,9 @@ export const useActiveTooltipDataPoints = <T = unknown>(): ReadonlyArray<T> | un
  *
  * The values of the domain are calculated based on the data and the `dataKey` of the axis.
  *
- * If the chart has a Brush, the domain will be filtered to the brushed indexes if the hook is used outside a Brush context,
- * and the full domain will be returned if the hook is used inside a Brush context.
+ * The domain covers all the data, also when a Brush or zoom shows only a part of it. The exception is the value axis
+ * of a chart with a Brush and without `ZoomAndPan`: its domain fits the visible data, unless the hook is used
+ * inside of the Brush.
  *
  * @param xAxisId The `xAxisId` of the X-axis. Defaults to `0` if not provided.
  * @returns The domain of the X-axis, or `undefined` if it cannot be calculated or if used outside a chart context.
@@ -687,7 +684,9 @@ export const useXAxisDomain = (xAxisId: AxisId = defaultAxisId): NumberDomain | 
  *
  * The values of the domain are calculated based on the data and the `dataKey` of the axis.
  *
- * Does not interact with Brushes, as Y-axes do not support brushing.
+ * The domain covers all the data, also when a Brush or zoom shows only a part of it. The exception is the value axis
+ * of a chart with a Brush and without `ZoomAndPan`: its domain fits the visible data, unless the hook is used
+ * inside of the Brush.
  *
  * @param yAxisId The `yAxisId` of the Y-axis. Defaults to `0` if not provided.
  * @returns The domain of the Y-axis, or `undefined` if it cannot be calculated or if used outside a chart context.

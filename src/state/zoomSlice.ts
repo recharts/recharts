@@ -1,6 +1,8 @@
 import { createSlice, PayloadAction, Reducer } from '@reduxjs/toolkit';
+import { castDraft } from './castDraft';
 import type { ZoomGestureSettings } from '../chart/zoom/zoomGestureSettings';
 import { AxisViewport, FULL_VIEWPORT, ZoomViewport } from '../util/zoom/viewport';
+import type { RechartsRootState } from './store';
 
 /**
  * The two spatial dimensions a cartesian chart can be zoomed along.
@@ -28,6 +30,16 @@ export type ZoomState = Required<ZoomViewport>;
 export type ZoomGestureKind = keyof ZoomGestureSettings;
 
 /**
+ * Selects the chart data that is visible in the viewport of the categorical axis, for the value axis
+ * to fit. A `Brush` registers it, so that only charts with a Brush bundle the code, and the zoom
+ * synchronisation hands it to the charts with the same `syncId`.
+ */
+export type ValueAxisFit = {
+  /** The indexes of the visible data points, in ascending order. Not always a range: the data may not be sorted. */
+  readonly selectVisibleIndexes: (state: RechartsRootState) => ReadonlyArray<number>;
+};
+
+/**
  * The settings of one installed gesture, registered under the `id` of the component that installed
  * it. Each `ZoomAndPan` registers its own gestures, so removing one leaves the others' in place.
  */
@@ -53,9 +65,20 @@ export type ZoomSliceState = {
   /**
    * The settings of the installed zoom gestures, registered by the gestures themselves and keyed by
    * the id of the registering component, in the order they were registered. Read them merged, with
-   * `selectZoomGestureSettings`.
+   * `selectZoomGestureSettings` in `chart/zoom/zoomGestureSelectors.ts`.
    */
   gestures: Record<string, ZoomGestureRegistration>;
+  /**
+   * The ids of the `ZoomAndPan` components in the chart. While there is one, the value axis keeps the
+   * domain of all the data when the chart is zoomed. Without one, the chart zooms the way a `Brush`
+   * always has: the value axis fits the data that is visible.
+   */
+  fullValueDomainOwners: Record<string, true>;
+  /**
+   * How the value axis fits the visible data, or `null` when it keeps the domain of all the data.
+   * Code, not data: it is registered once and stays.
+   */
+  valueAxisFit: ValueAxisFit | null;
 };
 
 const initialState: ZoomSliceState = {
@@ -64,6 +87,8 @@ const initialState: ZoomSliceState = {
     y: FULL_VIEWPORT,
   },
   gestures: {},
+  fullValueDomainOwners: {},
+  valueAxisFit: null,
 };
 
 /**
@@ -97,6 +122,16 @@ const zoomSlice = createSlice({
     removeZoomGestureRegistration(state: ZoomSliceState, action: PayloadAction<string>) {
       delete state.gestures[action.payload];
     },
+    /** Makes the value axis keep the domain of all the data while the component with this id is mounted. */
+    addFullValueDomainOwner(state: ZoomSliceState, action: PayloadAction<string>) {
+      state.fullValueDomainOwners[action.payload] = true;
+    },
+    removeFullValueDomainOwner(state: ZoomSliceState, action: PayloadAction<string>) {
+      delete state.fullValueDomainOwners[action.payload];
+    },
+    setValueAxisFit(state: ZoomSliceState, action: PayloadAction<ValueAxisFit>) {
+      state.valueAxisFit = castDraft(action.payload);
+    },
   },
 });
 
@@ -104,6 +139,9 @@ export const {
   setAxisViewport,
   setZoom,
   removeZoomGestureRegistration,
+  addFullValueDomainOwner,
+  removeFullValueDomainOwner,
+  setValueAxisFit,
   setZoomGestureRegistration: setAnyZoomGestureRegistration,
 } = zoomSlice.actions;
 export const setZoomGestureRegistration: SetZoomGestureRegistration = setAnyZoomGestureRegistration;

@@ -2,11 +2,13 @@ import type { ComponentType, MouseEvent, ReactNode, TouchEvent } from 'react';
 import { useContext, useLayoutEffect } from 'react';
 import { useSyncExternalStore } from 'use-sync-external-store/shim';
 import { RechartsReduxContext } from '../state/RechartsReduxContext';
+import type { AxisId } from '../state/cartesianAxisSlice';
+import type { OnBrushUpdate } from '../context/brushUpdateContext';
 
 /*
- * A Brush edits the zoom viewport instead of slicing the data when the chart has `ZoomAndPan`. The
- * code that edits the viewport is only needed by charts that can zoom, so the Brush does not import
- * it. Instead every chart has a registry, which starts empty, and `ZoomAndPan` registers the
+ * A Brush always edits the zoom viewport. Without `ZoomAndPan` it selects whole data points; with it,
+ * it moves smoothly between them. The code for the smooth editing is only needed by charts with
+ * `ZoomAndPan`, so the Brush does not import it. Instead every chart has a registry, which starts empty, and `ZoomAndPan` registers the
  * viewport editor while it is mounted. The Brush draws the same parts in both modes; only where
  * they are and what dragging them does comes from the editor.
  */
@@ -25,9 +27,9 @@ export type BrushZoomWindow = {
   startX: number;
   /** Pixel position of the left edge of the `endX` traveller. */
   endX: number;
-  /** The data index nearest to the `startX` traveller. */
+  /** The visible data index at the `startX` traveller. */
   startIndex: number;
-  /** The data index nearest to the `endX` traveller. */
+  /** The visible data index at the `endX` traveller. */
   endIndex: number;
   /** Whether a drag of the slide or of a traveller is in progress. */
   isDragging: boolean;
@@ -46,13 +48,28 @@ export type BrushZoomEditorProps = {
   dataLength: number;
   /** How far the Brush may zoom in, as a zoom factor. */
   maxZoom: number;
+  /** The XAxis whose data and direction the Brush follows. */
+  xAxisId: AxisId;
+  /**
+   * The data indexes to show. The viewport moves to them when the Brush mounts and whenever they
+   * change to indexes other than the ones the Brush already shows.
+   */
+  startIndex?: number;
+  endIndex?: number;
+  /** An arrow key moves a traveller to the next data index that is a multiple of `gap`, or to the last one. */
+  gap: number;
+  /** Called with the first and the last visible data index whenever they change, whatever moved the viewport. */
+  onChange?: OnBrushUpdate;
+  /** Called with the first and the last visible data index when a drag of the slide or of a traveller ends. */
+  onDragEnd?: OnBrushUpdate;
   children: (brushWindow: BrushZoomWindow) => ReactNode;
 };
 
-/** A registered viewport editor, and the zoom limit of the control that registered it. */
+/** A registered viewport editor, and the zoom limit and the XAxis of the control that registered it. */
 export type BrushZoomRegistration = {
   readonly Editor: ComponentType<BrushZoomEditorProps>;
   readonly maxZoom: number;
+  readonly xAxisId: AxisId;
 };
 
 /** The viewport editors of one chart. The one registered last is used. */
@@ -78,7 +95,7 @@ export function createBrushZoomRegistry(): BrushZoomRegistry {
   return {
     get: () => current,
     register: (id, registration) => {
-      // Re-inserting keeps a changed registration in its place, so the latest one still wins.
+      // Setting an id that is already registered keeps its place, so the one registered last still wins.
       registrations.set(id, registration);
       update();
     },
@@ -123,7 +140,7 @@ function useBrushZoomRegistry(): BrushZoomRegistry {
   return registry;
 }
 
-/** The viewport editor of the chart, or `null` when the Brush slices the data. */
+/** The viewport editor of the chart, or `null` when the Brush selects whole data points. */
 export function useBrushZoomRegistration(): BrushZoomRegistration | null {
   const registry = useBrushZoomRegistry();
   return useSyncExternalStore(registry.subscribe, registry.get, registry.get);
@@ -135,12 +152,20 @@ export function useBrushZoomRegistration(): BrushZoomRegistration | null {
  */
 export function useRegisterBrushZoom(id: string, registration: BrushZoomRegistration, inert: boolean): void {
   const registry = useBrushZoomRegistry();
-  const { Editor, maxZoom } = registration;
+  const { Editor, maxZoom, xAxisId } = registration;
+  /*
+   * Two effects, so that a change of the settings updates the registration without removing it first.
+   * Removing it would move this control after the ones that mounted later, and the Brush would follow it.
+   */
   useLayoutEffect(() => {
     if (inert) {
       return undefined;
     }
-    registry.register(id, { Editor, maxZoom });
     return () => registry.unregister(id);
-  }, [registry, id, Editor, maxZoom, inert]);
+  }, [registry, id, inert]);
+  useLayoutEffect(() => {
+    if (!inert) {
+      registry.register(id, { Editor, maxZoom, xAxisId });
+    }
+  }, [registry, id, Editor, maxZoom, xAxisId, inert]);
 }

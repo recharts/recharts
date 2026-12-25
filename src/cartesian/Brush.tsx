@@ -1,6 +1,6 @@
 import * as React from 'react';
 import {
-  PureComponent,
+  KeyboardEvent,
   ReactElement,
   ReactNode,
   SVGAttributes,
@@ -9,7 +9,9 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { scalePoint, ScalePoint } from 'victory-vendor/d3-scale';
@@ -21,16 +23,25 @@ import { isNumber, isNotNil } from '../util/DataUtils';
 import { clsx } from '../util/clsx';
 import { generatePrefixStyle } from '../util/CssPrefixUtils';
 import { DataConsumer, Padding } from '../util/types';
-import { useChartData, useDataIndex } from '../context/chartDataContext';
+import { useChartData } from '../context/chartDataContext';
 import { BrushStartEndIndex, BrushUpdateDispatchContext, OnBrushUpdate } from '../context/brushUpdateContext';
-import { useAppDispatch, useAppSelector } from '../state/hooks';
-import { ChartData, setDataStartEndIndexes } from '../state/chartDataSlice';
+import { useAppDispatch, useAppSelector, useAppStateReader } from '../state/hooks';
+import { ChartData } from '../state/chartDataSlice';
+import { setAxisViewport, setValueAxisFit } from '../state/zoomSlice';
+import { selectCategoricalDimension } from '../state/selectors/axisSelectors';
+import { selectIsOffScreen } from '../state/selectors/zoomOffScreenSelectors';
+import { noZoomAnimation, ZoomAnimationRegistryContext } from '../animation/zoomAnimationRegistry';
+import type { ZoomAnimation } from '../animation/zoomAnimationRegistry';
+import { selectIsZoomSupported } from '../state/selectors/zoomSelectors';
+import { selectDataPlacement, selectVisibleDataIndexes, valueAxisFit } from '../state/selectors/visibleDataSelectors';
+import { DataPlacement, viewportOfDataIndexes } from '../util/zoom/dataIndexViewport';
+import { viewportsEqual } from '../util/zoom/viewport';
 import { BrushSettings, setBrushSettings } from '../state/brushSlice';
 import { useUniqueId } from '../util/useUniqueId';
 import { PanoramaContextProvider } from '../context/PanoramaContext';
+import { useGetChartScaleX } from '../context/chartElementContext';
 import { BrushPanoramaSurface } from '../container/RootSurface';
 import { selectBrushDimensions } from '../state/selectors/brushSelectors';
-import { useBrushChartSynchronisation } from '../synchronisation/useChartSynchronisation';
 import { ColorStyles2D, useThemeFillObject, withFillColor } from '../theme/themeFill';
 import { useBackwardsCompatibleTheme } from '../theme/useBackwardsCompatibleTheme';
 import { useRechartsTheme } from '../theme/RechartsThemeContext';
@@ -121,6 +132,9 @@ export interface BrushProps<DataPointType, DataValueType> extends DataConsumer<D
   /**
    * Number of data points to skip between chart refreshes.
    *
+   * In a chart with `ZoomAndPan`, dragging moves smoothly, and an arrow key moves a traveller to the
+   * next data index that is a multiple of `gap`, or to the last one.
+   *
    * @defaultValue 1
    */
   gap?: number;
@@ -135,11 +149,19 @@ export interface BrushProps<DataPointType, DataValueType> extends DataConsumer<D
   /**
    * The default start index of brush.
    * If the option is not set, the start index will be 0.
+   *
+   * In a chart with `ZoomAndPan`, the zoom viewport starts from this data point, and moves to it
+   * when the prop changes to an index the Brush does not already show. If the option is not set, the
+   * Brush keeps its first index when data is added or removed.
    */
   startIndex?: number;
   /**
    * The default end index of brush.
    * If the option is not set, the end index will be calculated by the length of data.
+   *
+   * In a chart with `ZoomAndPan`, the zoom viewport ends at this data point, and moves to it
+   * when the prop changes to an index the Brush does not already show. If the option is not set, the
+   * Brush ends at the last data point again when data is added or removed.
    */
   endIndex?: number;
   /**
@@ -166,12 +188,21 @@ export interface BrushProps<DataPointType, DataValueType> extends DataConsumer<D
    */
   children?: ReactNode;
   /**
-   * The handler of changing the active scope of brush.
+   * The handler of changing the active scope of brush. It receives the first and the last selected
+   * data index whenever they change, whatever changed them: the Brush itself, `useZoom`, a chart with
+   * the same `syncId`, or new data. It is not called for the initial indexes, nor for indexes that
+   * `startIndex` and `endIndex` ask for.
+   *
+   * In a chart with `ZoomAndPan`, these are the first and the last data index visible in the zoom
+   * viewport, and gestures change them too. A viewport between two data points reports the one nearest
+   * to its middle.
    */
   onChange?: OnBrushUpdate;
   /**
    * The handler called when the user finishes dragging a traveller or the
    * brush slide, receiving the final startIndex and endIndex.
+   *
+   * In a chart with `ZoomAndPan`, these are the first and the last data index visible in the zoom viewport.
    */
   onDragEnd?: OnBrushUpdate;
   /**
@@ -364,6 +395,18 @@ function TravellerLayer({
 
   const ariaLabelBrush = ariaLabel || getAriaLabel(data, startIndex, endIndex, dataKey);
 
+  const handleKeyDown = useCallback(
+    (e: KeyboardEvent<SVGGElement>) => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      onTravellerMoveKeyboard(e.key === 'ArrowRight' ? 1 : -1, id);
+    },
+    [onTravellerMoveKeyboard, id],
+  );
+
   return (
     <Layer
       tabIndex={0}
@@ -378,14 +421,7 @@ function TravellerLayer({
       onMouseLeave={onMouseLeave}
       onMouseDown={onMouseDown}
       onTouchStart={onTouchStart}
-      onKeyDown={e => {
-        if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) {
-          return;
-        }
-        e.preventDefault();
-        e.stopPropagation();
-        onTravellerMoveKeyboard(e.key === 'ArrowRight' ? 1 : -1, id);
-      }}
+      onKeyDown={handleKeyDown}
       onFocus={onFocus}
       onBlur={onBlur}
       style={{ cursor: 'col-resize' }}
@@ -459,6 +495,10 @@ function getIndex({
     startIndex: minIndex - (minIndex % gap),
     endIndex: maxIndex === lastIndex ? lastIndex : maxIndex - (maxIndex % gap),
   };
+}
+
+function isSameIndexes(a: BrushStartEndIndex, b: BrushStartEndIndex): boolean {
+  return a.startIndex === b.startIndex && a.endIndex === b.endIndex;
 }
 
 function Background({
@@ -573,37 +613,6 @@ function Slide({
   );
 }
 
-interface State {
-  isTravellerMoving?: boolean;
-  isTravellerFocused?: boolean;
-  isSlideMoving?: boolean;
-  startX: number;
-  endX: number;
-  slideMoveStartX: number;
-  /**
-   * The traveller being dragged. Only meaningful while `isTravellerMoving`.
-   */
-  movingTravellerId: BrushTravellerId;
-  isTextActive?: boolean;
-  brushMoveStartX: number;
-
-  scale?: ScalePoint<number>;
-  scaleValues: number[];
-
-  prevData?: ChartData;
-  prevWidth?: number;
-  prevX?: number;
-  prevTravellerWidth?: number;
-
-  /**
-   * Used to prevent re-setting of traveller position unless controlled via props.
-   * This is not perfect as mouseout events will still cause the traveller to move position
-   * but only when start/endIndex are controlled via props.
-   * */
-  prevStartIndexControlledFromProps?: number;
-  prevEndIndexControlledFromProps?: number;
-}
-
 type TravellerProps = {
   x: number;
   y: number;
@@ -615,42 +624,28 @@ type TravellerProps = {
 
 const createScale = ({
   data,
-  startIndex,
-  endIndex,
   x,
   width,
   travellerWidth,
 }: {
   data: ChartData;
-  startIndex: number;
-  endIndex: number;
   x: number;
   width: number;
   travellerWidth: number;
 }) => {
-  const len = data.length;
   const scale = scalePoint<number>()
-    .domain(range(0, len))
+    .domain(range(0, data.length))
     .range([x, x + width - travellerWidth]);
   const scaleValues = scale
     .domain()
     .map(entry => scale(entry))
     .filter(isNotNil);
 
-  return {
-    isTextActive: false,
-    isSlideMoving: false,
-    isTravellerMoving: false,
-    isTravellerFocused: false,
-    startX: scale(startIndex),
-    endX: scale(endIndex),
-    scale,
-    scaleValues,
-  };
+  return { scale, scaleValues };
 };
 
 const isTouch = (e: TouchEvent<SVGElement> | React.MouseEvent<SVGElement>): e is TouchEvent<SVGElement> =>
-  (e as TouchEvent<SVGElement>).changedTouches && !!(e as TouchEvent<SVGElement>).changedTouches.length;
+  'changedTouches' in e && e.changedTouches != null && e.changedTouches.length > 0;
 
 type MouseOrTouchEvent = BrushPointerEvent;
 
@@ -659,7 +654,7 @@ type BrushWithStateProps = BrushInternalProps &
 
 /**
  * Draws the Brush: the background, the panorama, the slide between the travellers, the travellers
- * and the text next to them. The slicing Brush and the zoom mode Brush both draw with it; they differ
+ * and the text next to them. The Brush with and without `ZoomAndPan` both draw with it; they differ
  * in where the travellers are and in what dragging them does.
  */
 function BrushLayout({
@@ -815,422 +810,577 @@ function BrushLayout({
   );
 }
 
-class BrushWithState extends PureComponent<BrushWithStateProps, State> {
-  constructor(props: BrushWithStateProps) {
-    super(props);
+/**
+ * Where a traveller was last put by the user, by dragging or with the keyboard.
+ * It is only valid for the scale and the controlled index it was made for: when the data, the size
+ * or the controlled index of that traveller change, it goes back to its selected index.
+ */
+type SavedTravellerPosition = {
+  x: number;
+  scale: ScalePoint<number>;
+  controlledIndex: number | undefined;
+};
 
-    this.travellerDragStartHandlers = {
-      startX: this.handleTravellerDragStart.bind(this, 'startX'),
-      endX: this.handleTravellerDragStart.bind(this, 'endX'),
-    };
+type UserPositions = Partial<Record<BrushTravellerId, SavedTravellerPosition>>;
 
-    this.state = {
-      brushMoveStartX: 0,
-      movingTravellerId: 'startX',
-      endX: 0,
-      startX: 0,
-      slideMoveStartX: 0,
-      scaleValues: [],
-    };
-  }
+/**
+ * What the user is dragging, and where the travellers are while they drag.
+ */
+type DragState = {
+  kind: 'slide' | 'traveller';
+  /** The traveller being dragged. Only meaningful when `kind` is `traveller`. */
+  travellerId: BrushTravellerId;
+  /** Where the pointer was at the previous move, in page coordinates. */
+  originX: number;
+  startX: number;
+  endX: number;
+  /** The scale `startX` and `endX` are pixels of. */
+  scale: ScalePoint<number>;
+};
 
-  leaveTimer: number | null | undefined;
+function BrushWithState(props: BrushWithStateProps) {
+  const { x, y, width, data, startIndex, endIndex, travellerWidth } = props;
 
-  travellerDragStartHandlers: Record<BrushTravellerId, (event: MouseOrTouchEvent) => void>;
-
-  static getDerivedStateFromProps(nextProps: BrushWithStateProps, prevState: State): Partial<State> | null {
-    const {
-      data,
-      width,
-      x,
-      travellerWidth,
-      startIndex,
-      endIndex,
-      startIndexControlledFromProps,
-      endIndexControlledFromProps,
-    } = nextProps;
-
-    if (data !== prevState.prevData) {
-      const clampIndex = (index: number) => (data.length > 0 ? Math.max(0, Math.min(index, data.length - 1)) : 0);
-      const effectiveStartIndex =
-        startIndexControlledFromProps != null ? clampIndex(startIndexControlledFromProps) : startIndex;
-      const effectiveEndIndex =
-        endIndexControlledFromProps != null ? clampIndex(endIndexControlledFromProps) : endIndex;
-      return {
-        prevData: data,
-        prevTravellerWidth: travellerWidth,
-        prevX: x,
-        prevWidth: width,
-        prevStartIndexControlledFromProps: startIndexControlledFromProps,
-        prevEndIndexControlledFromProps: endIndexControlledFromProps,
-        ...createScale({
-          data,
-          width,
-          x,
-          travellerWidth,
-          startIndex: effectiveStartIndex,
-          endIndex: effectiveEndIndex,
-        }),
-      };
-    }
-    const prevScale = prevState.scale;
-    if (
-      prevScale &&
-      (width !== prevState.prevWidth || x !== prevState.prevX || travellerWidth !== prevState.prevTravellerWidth)
-    ) {
-      prevScale.range([x, x + width - travellerWidth]);
-
-      const scaleValues = prevScale
-        .domain()
-        .map(entry => prevScale(entry))
-        .filter(value => value != null);
-
-      return {
-        prevData: data,
-        prevTravellerWidth: travellerWidth,
-        prevX: x,
-        prevWidth: width,
-        startX: prevScale(nextProps.startIndex),
-        endX: prevScale(nextProps.endIndex),
-        scaleValues,
-      };
-    }
-
-    if (
-      prevState.scale &&
-      !prevState.isSlideMoving &&
-      !prevState.isTravellerMoving &&
-      !prevState.isTravellerFocused &&
-      !prevState.isTextActive
-    ) {
-      /*
-       * If the startIndex or endIndex are controlled from the outside,
-       * we need to keep the startX and end up to date.
-       * Also we do not want to do that while user is interacting in the brush,
-       * because this will trigger re-render and interrupt the drag&drop.
-       */
-      if (
-        startIndexControlledFromProps != null &&
-        prevState.prevStartIndexControlledFromProps !== startIndexControlledFromProps
-      ) {
-        return {
-          startX: prevState.scale(startIndexControlledFromProps),
-          prevStartIndexControlledFromProps: startIndexControlledFromProps,
-        };
-      }
-
-      if (
-        endIndexControlledFromProps != null &&
-        prevState.prevEndIndexControlledFromProps !== endIndexControlledFromProps
-      ) {
-        return {
-          endX: prevState.scale(endIndexControlledFromProps),
-          prevEndIndexControlledFromProps: endIndexControlledFromProps,
-        };
-      }
-    }
-
-    return null;
-  }
-
-  componentWillUnmount() {
-    if (this.leaveTimer) {
-      clearTimeout(this.leaveTimer);
-      this.leaveTimer = null;
-    }
-
-    this.detachDragEndListener();
-  }
-
-  handleDrag = (e: React.Touch | React.MouseEvent<SVGGElement> | MouseEvent) => {
-    if (this.leaveTimer) {
-      clearTimeout(this.leaveTimer);
-      this.leaveTimer = null;
-    }
-
-    if (this.state.isTravellerMoving) {
-      this.handleTravellerMove(e);
-    } else if (this.state.isSlideMoving) {
-      this.handleSlideDrag(e);
-    }
-  };
-
-  handleTouchMove = (e: TouchEvent<SVGGElement>) => {
-    const touch = e.changedTouches?.[0];
-    if (touch != null) {
-      this.handleDrag(touch);
-    }
-  };
-
-  attachDragEndListener() {
-    window.addEventListener('mouseup', this.handleDragEnd, true);
-    window.addEventListener('touchend', this.handleDragEnd, true);
-    window.addEventListener('mousemove', this.handleDrag, true);
-  }
-
-  detachDragEndListener() {
-    window.removeEventListener('mouseup', this.handleDragEnd, true);
-    window.removeEventListener('touchend', this.handleDragEnd, true);
-    window.removeEventListener('mousemove', this.handleDrag, true);
-  }
-
-  handleDragEnd = () => {
-    this.setState(
-      {
-        isTravellerMoving: false,
-        isSlideMoving: false,
-      },
-      () => {
-        const { endIndex, onDragEnd, startIndex } = this.props;
-        onDragEnd?.({
-          endIndex,
-          startIndex,
-        });
-      },
-    );
-    this.detachDragEndListener();
-  };
-
-  handleLeaveWrapper = () => {
-    if (this.state.isTravellerMoving || this.state.isSlideMoving) {
-      this.leaveTimer = window.setTimeout(this.handleDragEnd, this.props.leaveTimeOut);
-    }
-  };
-
-  handleEnterSlideOrTraveller = () => {
-    this.setState({
-      isTextActive: true,
-    });
-  };
-
-  handleLeaveSlideOrTraveller = () => {
-    this.setState({
-      isTextActive: false,
-    });
-  };
-
-  handleSlideDragStart = (e: MouseOrTouchEvent) => {
-    const event = isTouch(e) ? e.changedTouches[0] : e;
-    if (event == null) {
-      return;
-    }
-
-    this.setState({
-      isTravellerMoving: false,
-      isSlideMoving: true,
-      slideMoveStartX: event.pageX,
-    });
-
-    this.attachDragEndListener();
-  };
-
-  handleSlideDrag(e: React.Touch | React.MouseEvent<SVGGElement> | MouseEvent) {
-    const { slideMoveStartX, startX, endX, scaleValues } = this.state;
-    const { x, width, travellerWidth, startIndex, endIndex, onChange, data, gap } = this.props;
-    let delta = e.pageX - slideMoveStartX;
-
-    if (delta > 0) {
-      delta = Math.min(delta, x + width - travellerWidth - endX, x + width - travellerWidth - startX);
-    } else if (delta < 0) {
-      delta = Math.max(delta, x - startX, x - endX);
-    }
-    const newIndex = getIndex({
-      startX: startX + delta,
-      endX: endX + delta,
-      data,
-      gap,
-      scaleValues,
-    });
-
-    if (newIndex.startIndex !== startIndex || newIndex.endIndex !== endIndex) {
-      onChange(newIndex);
-    }
-
-    this.setState({
-      startX: startX + delta,
-      endX: endX + delta,
-      slideMoveStartX: e.pageX,
-    });
-  }
-
-  handleTravellerDragStart(id: BrushTravellerId, e: MouseOrTouchEvent) {
-    const event = isTouch(e) ? e.changedTouches[0] : e;
-    if (event == null) {
-      return;
-    }
-
-    this.setState({
-      isSlideMoving: false,
-      isTravellerMoving: true,
-      movingTravellerId: id,
-      brushMoveStartX: event.pageX,
-    });
-
-    this.attachDragEndListener();
-  }
-
-  handleTravellerMove(e: React.Touch | React.MouseEvent<SVGGElement> | MouseEvent) {
-    const { brushMoveStartX, movingTravellerId, endX, startX, scaleValues } = this.state;
-    const prevValue = this.state[movingTravellerId];
-
-    const { x, width, travellerWidth, onChange, gap, data } = this.props;
-    const params = { startX: this.state.startX, endX: this.state.endX, data, gap, scaleValues };
-
-    let delta = e.pageX - brushMoveStartX;
-    if (delta > 0) {
-      delta = Math.min(delta, x + width - travellerWidth - prevValue);
-    } else if (delta < 0) {
-      delta = Math.max(delta, x - prevValue);
-    }
-
-    params[movingTravellerId] = prevValue + delta;
-
-    const newIndex = getIndex(params);
-    const { startIndex, endIndex } = newIndex;
-    const isFullGap = () => {
-      const lastIndex = data.length - 1;
-      if (
-        (movingTravellerId === 'startX' && (endX > startX ? startIndex % gap === 0 : endIndex % gap === 0)) ||
-        (endX < startX && endIndex === lastIndex) ||
-        (movingTravellerId === 'endX' && (endX > startX ? endIndex % gap === 0 : startIndex % gap === 0)) ||
-        (endX > startX && endIndex === lastIndex)
-      ) {
-        return true;
-      }
-      return false;
-    };
-
-    this.setState(
-      // @ts-expect-error not sure why typescript is not happy with this, partial update is fine in React
-      {
-        [movingTravellerId]: prevValue + delta,
-        brushMoveStartX: e.pageX,
-      },
-      () => {
-        if (isFullGap()) {
-          onChange(newIndex);
-        }
-      },
-    );
-  }
-
-  handleTravellerMoveKeyboard = (direction: 1 | -1, id: BrushTravellerId) => {
-    const { data, gap, startIndex, endIndex } = this.props;
-    // scaleValues are a list of coordinates. For example: [65, 250, 435, 620, 805, 990].
-    const { scaleValues, startX, endX } = this.state;
-    // unless we search for the closest scaleValue to the current coordinate
-    // we need to move travelers via index when using the keyboard.
-    // The travellers can be dragged past each other, so the left one holds startIndex whatever its id.
-    const otherX = id === 'startX' ? endX : startX;
-    const isLeftTraveller = id === 'startX' ? startX <= endX : endX < startX;
-    const currentIndex = isLeftTraveller ? startIndex : endIndex;
-
-    // Step to the next index on the `gap` grid, as dragging does. The last index stays reachable.
-    const steppedIndex = currentIndex + direction;
-    const newIndex = Math.min(
-      (direction > 0 ? Math.ceil(steppedIndex / gap) : Math.floor(steppedIndex / gap)) * gap,
-      data.length - 1,
-    );
-    // undefined when the new index is outside of the data
-    const newScaleValue = scaleValues[newIndex];
-    if (newScaleValue == null || newIndex === currentIndex) {
-      return;
-    }
-
-    // Prevent travellers from being on top of each other or overlapping
-    if (isLeftTraveller ? newScaleValue >= otherX : newScaleValue <= otherX) {
-      return;
-    }
-
-    this.setState(
-      // @ts-expect-error not sure why typescript is not happy with this, partial update is fine in React
-      {
-        [id]: newScaleValue,
-      },
-      () => {
-        this.props.onChange(
-          getIndex({
-            startX: this.state.startX,
-            endX: this.state.endX,
-            data,
-            gap,
-            scaleValues,
-          }),
-        );
-      },
-    );
-  };
-
-  render() {
-    const { x, y, width, data, startIndex, endIndex } = this.props;
-    const { startX, endX, isTextActive, isSlideMoving, isTravellerMoving, isTravellerFocused } = this.state;
-    // The travellers can be dragged past each other, so the left one holds startIndex whatever its id.
-    const isStartTravellerLeft = startX <= endX;
-
-    return (
-      <BrushLayout
-        props={this.props}
-        x={x}
-        y={y}
-        width={width}
-        data={data}
-        startIndex={startIndex}
-        endIndex={endIndex}
-        startX={startX}
-        endX={endX}
-        startTravellerIndex={isStartTravellerLeft ? startIndex : endIndex}
-        endTravellerIndex={isStartTravellerLeft ? endIndex : startIndex}
-        isActive={isTextActive || isSlideMoving || isTravellerMoving || isTravellerFocused}
-        onLeaveWrapper={this.handleLeaveWrapper}
-        onTouchMove={this.handleTouchMove}
-        onEnterSlideOrTraveller={this.handleEnterSlideOrTraveller}
-        onLeaveSlideOrTraveller={this.handleLeaveSlideOrTraveller}
-        onSlideDragStart={this.handleSlideDragStart}
-        travellerDragStartHandlers={this.travellerDragStartHandlers}
-        onTravellerMoveKeyboard={this.handleTravellerMoveKeyboard}
-        onTravellerFocusChange={this.handleTravellerFocusChange}
-      />
-    );
-  }
-
-  handleTravellerFocusChange = (isTravellerFocused: boolean) => {
-    this.setState({ isTravellerFocused });
-  };
-}
-
-function BrushInternal(props: BrushInternalProps) {
-  const dispatch = useAppDispatch();
-  const chartData = useChartData();
-  const dataIndexes = useDataIndex();
-  const onChangeFromContext = useContext(BrushUpdateDispatchContext);
-  const onChangeFromProps = props.onChange;
-  const { startIndex: startIndexFromProps, endIndex: endIndexFromProps } = props;
-
-  useEffect(() => {
-    /*
-     * start and end index can be controlled from props, and we need them to stay up-to-date in the Redux state too.
-     * `chartData` is also a dependency here: whenever the chart data changes, `chartDataSlice` may reset
-     * `dataStartIndex` / `dataEndIndex` back to the full range. If the indices are controlled from props,
-     * this effect re-applies them so a controlled Brush selection is never silently clobbered by a data update.
-     */
-    dispatch(setDataStartEndIndexes({ startIndex: startIndexFromProps, endIndex: endIndexFromProps }));
-  }, [dispatch, endIndexFromProps, startIndexFromProps, chartData]);
-
-  useBrushChartSynchronisation();
-
-  const onChange = useCallback(
-    (nextState: BrushStartEndIndex) => {
-      if (nextState.startIndex !== dataIndexes?.startIndex || nextState.endIndex !== dataIndexes.endIndex) {
-        onChangeFromContext?.(nextState);
-        onChangeFromProps?.(nextState);
-        dispatch(setDataStartEndIndexes(nextState));
-      }
-    },
-    [onChangeFromProps, onChangeFromContext, dispatch, dataIndexes],
+  const { scale, scaleValues } = useMemo(
+    () => createScale({ data, x, width, travellerWidth }),
+    [data, x, width, travellerWidth],
   );
 
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const [userPositions, setUserPositions] = useState<UserPositions>({});
+  const [isTextActive, setIsTextActive] = useState(false);
+  const [isTravellerFocused, setIsTravellerFocused] = useState(false);
+
+  /*
+   * The drag handlers run from window listeners and timers, so they read the latest values from refs
+   * instead of closing over the render they were created in.
+   */
+  const dragRef = useRef<DragState | null>(null);
+  const getChartScaleX = useGetChartScaleX();
+  const propsRef = useRef(props);
+  const scaleValuesRef = useRef(scaleValues);
+  const scaleRef = useRef(scale);
+  const leaveTimerRef = useRef<number | null>(null);
+
+  // The travellers stay where the user left them. Each one is saved for the controlled index it had then.
+  const savePositions = useCallback((values: Partial<Record<BrushTravellerId, number>>, keepValid = false): void => {
+    const { startIndexControlledFromProps, endIndexControlledFromProps } = propsRef.current;
+    // React may run the state updater after another scale has committed, so the ref is read now
+    const scaleOfValues = scaleRef.current;
+    const save = (
+      px: number | undefined,
+      controlledIndex: number | undefined,
+      prev: SavedTravellerPosition | undefined,
+    ): SavedTravellerPosition | undefined => {
+      if (keepValid && prev?.scale === scaleOfValues && prev.controlledIndex === controlledIndex) {
+        return prev;
+      }
+      return px == null ? prev : { x: px, scale: scaleOfValues, controlledIndex };
+    };
+    setUserPositions(prev => ({
+      startX: save(values.startX, startIndexControlledFromProps, prev.startX),
+      endX: save(values.endX, endIndexControlledFromProps, prev.endX),
+    }));
+  }, []);
+
+  const updateDrag = useCallback(
+    (next: DragState | null): void => {
+      dragRef.current = next;
+      setDrag(next);
+      if (next?.kind === 'slide') {
+        savePositions({ startX: next.startX, endX: next.endX });
+      } else if (next != null) {
+        savePositions({ [next.travellerId]: next[next.travellerId] });
+      }
+    },
+    [savePositions],
+  );
+
+  const clearLeaveTimer = useCallback(() => {
+    if (leaveTimerRef.current) {
+      clearTimeout(leaveTimerRef.current);
+      leaveTimerRef.current = null;
+    }
+  }, []);
+
+  const handleSlideDrag = useCallback(
+    (current: DragState, e: React.Touch | React.MouseEvent<SVGGElement> | MouseEvent): void => {
+      const {
+        x: bx,
+        width: bwidth,
+        travellerWidth: tw,
+        startIndex: si,
+        endIndex: ei,
+        onChange,
+        data: d,
+        gap,
+      } = propsRef.current;
+      const { startX, endX } = current;
+      let delta = (e.pageX - current.originX) / getChartScaleX();
+
+      if (delta > 0) {
+        delta = Math.min(delta, bx + bwidth - tw - endX, bx + bwidth - tw - startX);
+      } else if (delta < 0) {
+        delta = Math.max(delta, bx - startX, bx - endX);
+      }
+      const newIndex = getIndex({
+        startX: startX + delta,
+        endX: endX + delta,
+        data: d,
+        gap,
+        scaleValues: scaleValuesRef.current,
+      });
+
+      if (newIndex.startIndex !== si || newIndex.endIndex !== ei) {
+        onChange(newIndex);
+        // onChange may have ended the drag, which must not be restored
+        if (dragRef.current !== current) {
+          return;
+        }
+      }
+
+      updateDrag({ ...current, startX: startX + delta, endX: endX + delta, originX: e.pageX });
+    },
+    [updateDrag, getChartScaleX],
+  );
+
+  const handleTravellerMove = useCallback(
+    (current: DragState, e: React.Touch | React.MouseEvent<SVGGElement> | MouseEvent): void => {
+      const { travellerId, startX, endX } = current;
+      const prevValue = current[travellerId];
+      const { x: bx, width: bwidth, travellerWidth: tw, onChange, gap, data: d } = propsRef.current;
+
+      let delta = (e.pageX - current.originX) / getChartScaleX();
+      if (delta > 0) {
+        delta = Math.min(delta, bx + bwidth - tw - prevValue);
+      } else if (delta < 0) {
+        delta = Math.max(delta, bx - prevValue);
+      }
+
+      const newIndex = getIndex({
+        startX,
+        endX,
+        data: d,
+        gap,
+        scaleValues: scaleValuesRef.current,
+        [travellerId]: prevValue + delta,
+      });
+      const { startIndex: newStartIndex, endIndex: newEndIndex } = newIndex;
+      const lastIndex = d.length - 1;
+      const isFullGap =
+        (travellerId === 'startX' && (endX > startX ? newStartIndex % gap === 0 : newEndIndex % gap === 0)) ||
+        (endX < startX && newEndIndex === lastIndex) ||
+        (travellerId === 'endX' && (endX > startX ? newEndIndex % gap === 0 : newStartIndex % gap === 0)) ||
+        (endX > startX && newEndIndex === lastIndex);
+
+      updateDrag({ ...current, [travellerId]: prevValue + delta, originX: e.pageX });
+      if (isFullGap) {
+        onChange(newIndex);
+      }
+    },
+    [updateDrag, getChartScaleX],
+  );
+
+  const handleDrag = useCallback(
+    (e: React.Touch | React.MouseEvent<SVGGElement> | MouseEvent): void => {
+      clearLeaveTimer();
+      let { current } = dragRef;
+      if (current != null && current.scale !== scaleRef.current) {
+        // the data or the size changed during the drag: the pixels belong to the old scale
+        const { startIndex: si, endIndex: ei } = propsRef.current;
+        current = {
+          ...current,
+          scale: scaleRef.current,
+          startX: scaleRef.current(si) ?? 0,
+          endX: scaleRef.current(ei) ?? 0,
+        };
+        dragRef.current = current;
+        // the saved positions belonged to the old scale too, including the one of the traveller that is not moving
+        savePositions({ startX: current.startX, endX: current.endX });
+      }
+      if (current?.kind === 'traveller') {
+        handleTravellerMove(current, e);
+      } else if (current?.kind === 'slide') {
+        handleSlideDrag(current, e);
+      }
+    },
+    [clearLeaveTimer, savePositions, handleSlideDrag, handleTravellerMove],
+  );
+
+  const handleTouchMove = useCallback(
+    (e: TouchEvent<SVGGElement>) => {
+      const touch = e.changedTouches?.[0];
+      if (touch != null) {
+        handleDrag(touch);
+      }
+    },
+    [handleDrag],
+  );
+
+  const handleDragEnd = useCallback(() => updateDrag(null), [updateDrag]);
+
+  const isDragging = drag != null;
+
+  // A layout effect, so the listeners exist before a quick release can happen.
+  useLayoutEffect(() => {
+    if (!isDragging) {
+      return undefined;
+    }
+    window.addEventListener('mouseup', handleDragEnd, true);
+    window.addEventListener('touchend', handleDragEnd, true);
+    window.addEventListener('mousemove', handleDrag, true);
+    return () => {
+      window.removeEventListener('mouseup', handleDragEnd, true);
+      window.removeEventListener('touchend', handleDragEnd, true);
+      window.removeEventListener('mousemove', handleDrag, true);
+    };
+  }, [isDragging, handleDrag, handleDragEnd]);
+
+  // Report the end of a drag once the final indexes have rendered.
+  const wasDraggingRef = useRef(false);
+  useEffect(() => {
+    if (isDragging) {
+      wasDraggingRef.current = true;
+    } else if (wasDraggingRef.current) {
+      wasDraggingRef.current = false;
+      propsRef.current.onDragEnd?.({
+        endIndex: propsRef.current.endIndex,
+        startIndex: propsRef.current.startIndex,
+      });
+    }
+  }, [isDragging]);
+
+  useEffect(() => clearLeaveTimer, [clearLeaveTimer]);
+
+  const handleLeaveWrapper = useCallback(() => {
+    if (dragRef.current != null) {
+      leaveTimerRef.current = window.setTimeout(handleDragEnd, propsRef.current.leaveTimeOut);
+    }
+  }, [handleDragEnd]);
+
+  const handleEnterSlideOrTraveller = useCallback(() => setIsTextActive(true), []);
+  const handleLeaveSlideOrTraveller = useCallback(() => setIsTextActive(false), []);
+
+  const resolveSavedPosition = (
+    saved: SavedTravellerPosition | undefined,
+    controlledIndex: number | undefined,
+  ): SavedTravellerPosition | undefined => {
+    if (saved == null || saved.scale !== scale) {
+      return undefined;
+    }
+    if (saved.controlledIndex === controlledIndex) {
+      return saved;
+    }
+    // The controlled index changed. A drag may have reported other indexes since, so go to the controlled one.
+    const controlledX = controlledIndex == null ? undefined : scale(controlledIndex);
+    return controlledX == null ? undefined : { x: controlledX, scale, controlledIndex };
+  };
+  const resolvedStart = resolveSavedPosition(userPositions.startX, props.startIndexControlledFromProps);
+  const resolvedEnd = resolveSavedPosition(userPositions.endX, props.endIndexControlledFromProps);
+  /*
+   * The selected indexes follow the zoom viewport, which can change from outside of the Brush: from
+   * `useZoom`, or from a chart with the same `syncId`. When they change while nothing is dragged, and
+   * the travellers no longer show them, the travellers go back to the selected indexes.
+   */
+  const [prevSelection, setPrevSelection] = useState<BrushStartEndIndex>({ startIndex, endIndex });
+  const isSelectionChanged = !isSameIndexes(prevSelection, { startIndex, endIndex });
+  const areSelectedAt = (startPosition: number, endPosition: number): boolean =>
+    isSameIndexes(getIndex({ startX: startPosition, endX: endPosition, scaleValues, gap: props.gap, data }), {
+      startIndex,
+      endIndex,
+    });
+  /*
+   * A change from outside during a drag stays pending until the drag ends, and only then moves the travellers.
+   * A change that matches the dragged travellers comes from the drag itself.
+   */
+  if (isSelectionChanged && (drag == null || areSelectedAt(drag.startX, drag.endX))) {
+    setPrevSelection({ startIndex, endIndex });
+  }
+  const isSavedSelectionShown =
+    !isSelectionChanged ||
+    drag != null ||
+    (resolvedStart == null && resolvedEnd == null) ||
+    areSelectedAt(resolvedStart?.x ?? scale(startIndex) ?? 0, resolvedEnd?.x ?? scale(endIndex) ?? 0);
+  const savedStart = isSavedSelectionShown ? resolvedStart : undefined;
+  const savedEnd = isSavedSelectionShown ? resolvedEnd : undefined;
+  if (savedStart !== userPositions.startX || savedEnd !== userPositions.endX) {
+    // Store the result, so an old position does not come back when the controlled index returns to its old value.
+    setUserPositions({ startX: savedStart, endX: savedEnd });
+  }
+  // a drag started on another scale has its pixels rebased on its next move
+  const activeDrag = drag != null && drag.scale === scale ? drag : null;
+  const startX = activeDrag?.startX ?? savedStart?.x ?? scale(startIndex) ?? 0;
+  const endX = activeDrag?.endX ?? savedEnd?.x ?? scale(endIndex) ?? 0;
+  const positionsRef = useRef({ startX, endX });
+
+  // Commit the render values here, so handlers and listeners never read values of a render that did not commit.
+  useLayoutEffect(() => {
+    propsRef.current = props;
+    scaleValuesRef.current = scaleValues;
+    scaleRef.current = scale;
+    positionsRef.current = { startX, endX };
+  });
+
+  const handleSlideDragStart = useCallback(
+    (e: MouseOrTouchEvent): void => {
+      const event = isTouch(e) ? e.changedTouches[0] : e;
+      if (event == null) {
+        return;
+      }
+      // Both travellers stay where they are when the drag ends, each for the controlled index it has now.
+      savePositions(positionsRef.current, true);
+      updateDrag({
+        kind: 'slide',
+        travellerId: 'startX',
+        originX: event.pageX,
+        scale: scaleRef.current,
+        ...positionsRef.current,
+      });
+    },
+    [updateDrag, savePositions],
+  );
+
+  const travellerDragStartHandlers = useMemo(() => {
+    const create =
+      (travellerId: BrushTravellerId): ((e: MouseOrTouchEvent) => void) =>
+      (e: MouseOrTouchEvent): void => {
+        const event = isTouch(e) ? e.changedTouches[0] : e;
+        if (event == null) {
+          return;
+        }
+        savePositions(positionsRef.current, true);
+        updateDrag({
+          kind: 'traveller',
+          travellerId,
+          originX: event.pageX,
+          scale: scaleRef.current,
+          ...positionsRef.current,
+        });
+      };
+    return { startX: create('startX'), endX: create('endX') };
+  }, [updateDrag, savePositions]);
+
+  const handleTravellerMoveKeyboard = useCallback(
+    (direction: 1 | -1, id: BrushTravellerId): void => {
+      const { data: d, gap, startIndex: si, endIndex: ei, onChange } = propsRef.current;
+      const values = scaleValuesRef.current;
+      const { startX: sx, endX: ex } = positionsRef.current;
+      // unless we search for the closest scaleValue to the current coordinate
+      // we need to move travelers via index when using the keyboard.
+      // The travellers can be dragged past each other, so the left one holds startIndex whatever its id.
+      const otherX = id === 'startX' ? ex : sx;
+      const isLeftTraveller = id === 'startX' ? sx <= ex : ex < sx;
+      const currentIndex = isLeftTraveller ? si : ei;
+
+      // Step to the next index on the `gap` grid, as dragging does. The last index stays reachable.
+      const steppedIndex = currentIndex + direction;
+      const newIndex = Math.min(
+        (direction > 0 ? Math.ceil(steppedIndex / gap) : Math.floor(steppedIndex / gap)) * gap,
+        d.length - 1,
+      );
+      // undefined when the new index is outside of the data
+      const newScaleValue = values[newIndex];
+      if (newScaleValue == null || newIndex === currentIndex) {
+        return;
+      }
+
+      // Prevent travellers from being on top of each other or overlapping
+      if (isLeftTraveller ? newScaleValue >= otherX : newScaleValue <= otherX) {
+        return;
+      }
+
+      const nextPositions = { startX: sx, endX: ex, [id]: newScaleValue };
+      const activeDragNow = dragRef.current;
+      if (activeDragNow != null) {
+        // the next pointer move continues from the accepted position
+        updateDrag({ ...activeDragNow, ...nextPositions, scale: scaleRef.current });
+      }
+      if (activeDragNow == null || activeDragNow.scale !== scaleRef.current) {
+        // The other traveller stays where it is rendered, not on the index that this move reports for it.
+        // During a drag it is saved already, and its rendered position may predate a controlled index change.
+        savePositions(positionsRef.current, true);
+      }
+      savePositions({ [id]: newScaleValue });
+      onChange(getIndex({ ...nextPositions, data: d, gap, scaleValues: values }));
+    },
+    [updateDrag, savePositions],
+  );
+
+  // The travellers can be dragged past each other, so the left one holds startIndex whatever its id.
+  const isStartTravellerLeft = startX <= endX;
+
+  return (
+    <BrushLayout
+      props={props}
+      x={x}
+      y={y}
+      width={width}
+      data={data}
+      startIndex={startIndex}
+      endIndex={endIndex}
+      startX={startX}
+      endX={endX}
+      startTravellerIndex={isStartTravellerLeft ? startIndex : endIndex}
+      endTravellerIndex={isStartTravellerLeft ? endIndex : startIndex}
+      isActive={isTextActive || isDragging || isTravellerFocused}
+      onLeaveWrapper={handleLeaveWrapper}
+      onTouchMove={handleTouchMove}
+      onEnterSlideOrTraveller={handleEnterSlideOrTraveller}
+      onLeaveSlideOrTraveller={handleLeaveSlideOrTraveller}
+      onSlideDragStart={handleSlideDragStart}
+      travellerDragStartHandlers={travellerDragStartHandlers}
+      onTravellerMoveKeyboard={handleTravellerMoveKeyboard}
+      onTravellerFocusChange={setIsTravellerFocused}
+    />
+  );
+}
+
+/**
+ * Shows the data from `startIndex` to `endIndex` by moving the zoom viewport of the categorical axis.
+ * The viewport is the only zoom state; the indexes are read back from it. A viewport that already shows
+ * these indexes stays where it is, so it does not snap to them.
+ */
+function useShowDataIndexes(): (indexes: BrushStartEndIndex) => void {
+  const dispatch = useAppDispatch();
+  const readState = useAppStateReader();
+  return useCallback(
+    (indexes: BrushStartEndIndex) => {
+      const state = readState();
+      if (state == null) {
+        return;
+      }
+      const placement = selectDataPlacement(state);
+      const dimension = selectCategoricalDimension(state);
+      if (placement == null || dimension == null || isSameIndexes(selectVisibleDataIndexes(state), indexes)) {
+        return;
+      }
+      const viewport = viewportOfDataIndexes(placement, indexes);
+      if (!viewportsEqual(state.zoom.viewport[dimension], viewport)) {
+        dispatch(setAxisViewport({ dimension, viewport }));
+      }
+    },
+    [dispatch, readState],
+  );
+}
+
+/**
+ * A Brush usually selects a small part of the data, so the series skip what is out of sight. The rest of the
+ * zoom-aware animation stays out of the bundle: this Brush moves in steps, and series animate each of them.
+ */
+const skipOffScreen: ZoomAnimation = { ...noZoomAnimation, selectIsOffScreen };
+
+const noDataIndexes: BrushStartEndIndex = { startIndex: 0, endIndex: 0 };
+
+/**
+ * The Brush of a chart without `ZoomAndPan`. It selects whole data points, like it always has: its
+ * travellers stop on data points, `gap` applies, and `onChange` reports the indexes. What it selects
+ * is the zoom viewport of the categorical axis, so the Brush follows that viewport however it changes.
+ */
+function BrushInternal(props: BrushInternalProps) {
+  const chartData = useChartData();
+  const dataIndexes = useAppSelector(selectVisibleDataIndexes) ?? noDataIndexes;
+  const placement = useAppSelector(selectDataPlacement);
+  const showDataIndexes = useShowDataIndexes();
+  const readState = useAppStateReader();
+  const onChangeFromContext = useContext(BrushUpdateDispatchContext);
+  const { startIndex: startIndexFromProps, endIndex: endIndexFromProps, onChange: onChangeFromProps } = props;
+  const dispatch = useAppDispatch();
+  const hasValueAxisFit = useAppSelector(state => state.zoom.valueAxisFit != null);
+
+  const zoomAnimationRegistry = useContext(ZoomAnimationRegistryContext);
+  useLayoutEffect(() => {
+    // `ZoomAndPan` and `useZoom` register functions that do this and more, so do not replace theirs.
+    if (zoomAnimationRegistry.get() === noZoomAnimation) {
+      zoomAnimationRegistry.register(skipOffScreen);
+    }
+  }, [zoomAnimationRegistry]);
+
+  useLayoutEffect(() => {
+    // The value axis fits the selected data, as it did when the Brush sliced the data.
+    if (!hasValueAxisFit) {
+      dispatch(setValueAxisFit(valueAxisFit));
+    }
+  }, [dispatch, hasValueAxisFit]);
+
+  /*
+   * `ZoomAndPan` registers in a layout effect, so a chart that has one still renders this Brush in its
+   * first commit. Wait for the next render, which comes before the browser paints: if this Brush is
+   * still here then, the viewport is its own to move.
+   */
+  const [isModeKnown, setIsModeKnown] = useState(false);
+  useLayoutEffect(() => setIsModeKnown(true), []);
+
+  /** The indexes last told to the app through `onChange`, or that its own props asked for. */
+  const reported = useRef<BrushStartEndIndex | null>(null);
+  /** What the indexes were last applied to. */
+  const applied = useRef<{
+    startIndex: number | undefined;
+    endIndex: number | undefined;
+    placement: DataPlacement;
+    chartData: ChartData;
+  } | null>(null);
+
+  /*
+   * One effect, so that moving the viewport always comes before reporting:
+   * - When the props change, or the data points move, the viewport moves to `startIndex` and `endIndex`.
+   *   Without them, the selection keeps its first index, and new data makes it end at the last data point.
+   *   A new array with its points in the same places moves nothing, so data written inline is fine.
+   * - `onChange` reports the selected indexes whenever they change, whatever moved the viewport: the
+   *   Brush, `useZoom` or a chart with the same `syncId`. Indexes that the props ask for are not reported.
+   */
+  useLayoutEffect(() => {
+    if (!isModeKnown) {
+      return;
+    }
+    const state = readState();
+    if (state == null || placement == null || chartData == null || chartData.length === 0) {
+      // What was selected stays remembered, so that data coming back after it was empty continues from it.
+      return;
+    }
+    // Read from the store: an earlier child can move the viewport before the render that shows it.
+    if (reported.current == null) {
+      reported.current = selectVisibleDataIndexes(state);
+    }
+    const previous = applied.current;
+    applied.current = { startIndex: startIndexFromProps, endIndex: endIndexFromProps, placement, chartData };
+    const isMoved = previous == null || previous.placement !== placement;
+    const isDataChanged = previous != null && previous.chartData !== chartData;
+    const isPropsChanged =
+      previous == null || previous.startIndex !== startIndexFromProps || previous.endIndex !== endIndexFromProps;
+    const isControlled = startIndexFromProps != null || endIndexFromProps != null;
+    if (isControlled ? isPropsChanged || isMoved : isMoved && isDataChanged) {
+      const lastIndex = chartData.length - 1;
+      const start = Math.min(Math.max(startIndexFromProps ?? reported.current.startIndex, 0), lastIndex);
+      const end = Math.min(Math.max(endIndexFromProps ?? lastIndex, 0), lastIndex);
+      const requested = { startIndex: Math.min(start, end), endIndex: Math.max(start, end) };
+      showDataIndexes(requested);
+      if (isControlled) {
+        // Not `requested`: when the data is not sorted along the axis, more points can be between the requested ones.
+        reported.current = selectVisibleDataIndexes(readState() ?? state);
+      }
+    }
+    const selected = selectVisibleDataIndexes(readState() ?? state);
+    if (!isSameIndexes(reported.current, selected)) {
+      reported.current = selected;
+      onChangeFromContext?.(selected);
+      onChangeFromProps?.(selected);
+    }
+    // `dataIndexes` is not read: it runs the effect again when the viewport moves.
+  }, [
+    isModeKnown,
+    dataIndexes,
+    placement,
+    chartData,
+    startIndexFromProps,
+    endIndexFromProps,
+    showDataIndexes,
+    readState,
+    onChangeFromContext,
+    onChangeFromProps,
+  ]);
+
   const brushDimensions = useAppSelector(selectBrushDimensions);
-  if (brushDimensions == null || dataIndexes == null || chartData == null || !chartData.length) {
+  if (brushDimensions == null || chartData == null || !chartData.length) {
     return null;
   }
 
@@ -1244,7 +1394,8 @@ function BrushInternal(props: BrushInternalProps) {
     width,
     startIndex,
     endIndex,
-    onChange,
+    // Moving the viewport is enough: the effect above reports the new indexes.
+    onChange: showDataIndexes,
   };
   return (
     <BrushWithState
@@ -1259,11 +1410,10 @@ function BrushInternal(props: BrushInternalProps) {
 /**
  * The Brush of a chart with `ZoomAndPan`: an overview of all the data with a window over the zoom
  * viewport. It follows the viewport however it changes, and dragging it changes the viewport, which
- * moves smoothly between data points instead of slicing the data.
+ * moves smoothly between data points instead of stopping on them.
  */
 function BrushZoomMode(props: BrushInternalProps & { registration: BrushZoomRegistration }) {
-  const { registration, travellerWidth } = props;
-  const dispatch = useAppDispatch();
+  const { registration, travellerWidth, startIndex, endIndex, gap, onChange, onDragEnd } = props;
   const chartData = useChartData();
   const brushDimensions = useAppSelector(selectBrushDimensions);
   const [isTextActive, setIsTextActive] = useState(false);
@@ -1271,27 +1421,27 @@ function BrushZoomMode(props: BrushInternalProps & { registration: BrushZoomRegi
   const onEnterSlideOrTraveller = useCallback(() => setIsTextActive(true), []);
   const onLeaveSlideOrTraveller = useCallback(() => setIsTextActive(false), []);
   const dataLength = chartData?.length ?? 0;
-  const dataStartIndex = useAppSelector(state => state.chartData.dataStartIndex);
-  const dataEndIndex = useAppSelector(state => state.chartData.dataEndIndex);
-
-  useEffect(() => {
-    /*
-     * The viewport decides what the chart shows, so the chart keeps all of its data. This runs again
-     * when something else slices it, such as a slicing Brush in a chart with the same `syncId`.
-     */
-    if (dataLength > 0 && (dataStartIndex !== 0 || dataEndIndex !== dataLength - 1)) {
-      dispatch(setDataStartEndIndexes({ startIndex: 0, endIndex: dataLength - 1 }));
-    }
-  }, [dispatch, dataLength, dataStartIndex, dataEndIndex]);
 
   if (brushDimensions == null || chartData == null || dataLength === 0) {
     return null;
   }
 
-  const { Editor, maxZoom } = registration;
+  const { Editor, maxZoom, xAxisId } = registration;
   const { x, y, width } = brushDimensions;
   return (
-    <Editor x={x} width={width} travellerWidth={travellerWidth} dataLength={dataLength} maxZoom={maxZoom}>
+    <Editor
+      x={x}
+      width={width}
+      travellerWidth={travellerWidth}
+      dataLength={dataLength}
+      maxZoom={maxZoom}
+      xAxisId={xAxisId}
+      startIndex={startIndex}
+      endIndex={endIndex}
+      gap={gap}
+      onChange={onChange}
+      onDragEnd={onDragEnd}
+    >
       {brushWindow => (
         <BrushLayout
           props={props}
@@ -1356,11 +1506,19 @@ export const defaultBrushProps = {
  * If a chart is synchronized with other charts using the `syncId` prop on the chart,
  * the brush will also synchronize the zooming and panning between all synchronized charts.
  *
- * In a chart with `ZoomAndPan`, the Brush edits the zoom viewport of the x axis instead of slicing the
- * data: its window follows the viewport however it changes, and dragging the window or its travellers
- * pans and zooms smoothly between data points, up to `maxZoom` of `ZoomAndPan`. The data stays whole,
- * so `startIndex`, `endIndex`, `gap`, `onChange` and `onDragEnd` have no effect there; read the
- * viewport with `useZoom` instead.
+ * The Brush zooms the chart: what it selects is the zoom viewport of the categorical axis, and the chart
+ * keeps all of its data. Its window follows the viewport however it changes, including from `useZoom`
+ * and from charts with the same `syncId`. In a chart that cannot zoom, such as a polar chart, the Brush
+ * renders nothing.
+ *
+ * Without `ZoomAndPan`, the Brush selects whole data points: its travellers stop on them, `gap`
+ * applies, `startIndex` and `endIndex` set the selection, and `onChange` reports it. The value axis
+ * fits the data in the selection.
+ *
+ * In a chart with `ZoomAndPan`, dragging the window or its travellers pans and zooms smoothly between
+ * data points along the x axis, up to `maxZoom` of `ZoomAndPan`, and the value axis keeps the domain
+ * of all the data. `startIndex` and `endIndex` set the viewport, and `onChange` and `onDragEnd` report
+ * the first and the last visible data index. Read the exact viewport with `useZoom`.
  *
  * @see {@link https://recharts.github.io/en-US/examples/BrushBarChart/ BarChart with Brush}
  * @see {@link https://recharts.github.io/en-US/examples/SynchronizedLineChart/ Synchronized Brush}
@@ -1404,6 +1562,11 @@ export function Brush<DataPointType = any, DataValueType = any>(
           stroke: outsideProps.stroke,
         };
   const zoomRegistration = useBrushZoomRegistration();
+  const isZoomSupported = useAppSelector(selectIsZoomSupported);
+  if (!isZoomSupported) {
+    // There is no viewport to move, so do not show controls that do nothing, or reserve space for them.
+    return null;
+  }
   return (
     <>
       <BrushSettingsDispatcher geometry={geometry} />

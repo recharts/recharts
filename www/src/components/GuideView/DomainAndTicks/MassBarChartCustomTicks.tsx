@@ -101,6 +101,8 @@ function kgToYottagram(value: TooltipValueType | undefined): string {
   return `${yottagram.toFixed(2)}`;
 }
 
+const massDomain: [number, number] = [1e22, 3e30];
+
 export default function MassBarChartCustomTicks({ defaultIndex }: { defaultIndex?: number }) {
   return (
     <BarChart
@@ -116,7 +118,7 @@ export default function MassBarChartCustomTicks({ defaultIndex }: { defaultIndex
       <XAxis dataKey="name" />
       <YAxis
         scale="log"
-        domain={[1e22, 3e30]}
+        domain={massDomain}
         tickFormatter={kgToYottagram}
         width={100}
         label={{ value: 'Mass log10[yottagram]', position: 'insideLeft', dx: 0, dy: 60, angle: -90 }}

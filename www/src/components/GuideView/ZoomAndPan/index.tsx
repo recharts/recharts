@@ -389,9 +389,12 @@ export function ZoomAndPanGuide() {
       <p>
         The Brush is horizontal, so it always edits the <code>x</code> viewport: the category axis of a horizontal
         chart, and the value axis of a <code>layout=&quot;vertical&quot;</code> one. In this mode it does not slice the
-        data, so <code>startIndex</code>, <code>endIndex</code>, <code>gap</code>, <code>onChange</code> and{' '}
-        <code>onDragEnd</code> have no effect; read the viewport with <code>useZoom()</code> instead. Without{' '}
-        <code>ZoomAndPan</code> the Brush slices the data as before.
+        data. <code>startIndex</code> and <code>endIndex</code> set the viewport to those data points.{' '}
+        <code>onChange</code> and <code>onDragEnd</code> report the first and the last visible data index, and{' '}
+        <code>onChange</code> also fires when a gesture or <code>useZoom()</code> moves it. Passing those indexes back
+        as <code>startIndex</code> and <code>endIndex</code> does not snap the viewport to the data points.{' '}
+        <code>gap</code> sets how far an arrow key moves an edge. Read the exact viewport with <code>useZoom()</code>.
+        Without <code>ZoomAndPan</code> the Brush selects whole data points.
       </p>
       <CodeEditorWithPreview
         Component={BrushOverviewExample}
@@ -471,8 +474,25 @@ type ZoomViewport = { x?: AxisViewport; y?: AxisViewport };
         path hides what falls outside. The tooltip uses the same scales too, so it stays on the right data point.
       </p>
       <p>
-        This is different from a <LinkToApi>Brush</LinkToApi> without <code>ZoomAndPan</code>, which filters the data to
-        an index range. That Brush moves by whole data points; zoom moves smoothly, also between categories.
+        This is different from a <LinkToApi>Brush</LinkToApi> without <code>ZoomAndPan</code>, which selects an index
+        range. That Brush moves by whole data points; zoom moves smoothly, also between categories.
+      </p>
+
+      <h3>Dots at the edge</h3>
+      <p>
+        The dots of a <LinkToApi>Line</LinkToApi> or an <LinkToApi>Area</LinkToApi> are clipped like the line itself, so
+        a dot on a data point at the edge of the plot area is cut in half. Set <code>clipDot</code> to{' '}
+        <code>false</code> to draw such dots whole. They then reach past the plot area by half a dot, along the zoomed
+        axes only. The active dot has its own <code>clipDot</code> option.
+      </p>
+      <pre>{`<Line
+  dataKey="uv"
+  dot={{ clipDot: false }}
+  activeDot={{ clipDot: false }}
+/>`}</pre>
+      <p>
+        Set it in the object form of <code>dot</code> and <code>activeDot</code>. The same option applies when an axis
+        has <code>allowDataOverflow</code>.
       </p>
     </article>
   );

@@ -3,7 +3,8 @@ import { CSSProperties, useMemo, useRef } from 'react';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
 import { DEFAULT_MAX_ZOOM, DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
 import type { ZoomViewport } from '../../util/zoom/viewport';
-import { useZoomGesture, useZoomGestureRegistration } from './useZoomApi';
+import { useZoomGesture, useZoomGestureRegistration, ZoomAxisIds } from './useZoomApi';
+import type { AxisId } from '../../state/cartesianAxisSlice';
 import {
   defaultZoomPointerBindings,
   installPointerGesture,
@@ -56,6 +57,19 @@ export type ZoomPointerProps = {
   selectionClassName?: string;
   /** Inline style of the drag selection rectangle. It wins over the theme. */
   selectionStyle?: CSSProperties;
+  /**
+   * The id of the XAxis whose direction these gestures follow: on a reversed axis, panning to the
+   * right moves toward the start of the data. Pass it whenever that XAxis has an `xAxisId`
+   * other than the default, even if it is the only one.
+   * @defaultValue 0
+   */
+  xAxisId?: AxisId;
+  /**
+   * The id of the YAxis whose direction these gestures follow. Pass it whenever that YAxis
+   * has a `yAxisId` other than the default, even if it is the only one.
+   * @defaultValue 0
+   */
+  yAxisId?: AxisId;
 };
 
 /**
@@ -66,12 +80,16 @@ export const zoomPointerDefaultProps = {
   zoomFactor: DEFAULT_ZOOM_FACTOR,
   axisInteractions: true,
   bindings: defaultZoomPointerBindings,
+  xAxisId: 0,
+  yAxisId: 0,
 } as const satisfies Partial<ZoomPointerProps>;
 
 function PointerGesture({
   settings,
   config,
   doubleClickConfig,
+  xAxisId,
+  yAxisId,
   className,
   style,
 }: {
@@ -80,10 +98,11 @@ function PointerGesture({
   doubleClickConfig: DoubleClickGestureConfig;
   className: string | undefined;
   style: CSSProperties | undefined;
-}) {
-  const selection = useZoomGesture(installPointerGesture, config);
+} & ZoomAxisIds) {
+  const axisIds = { xAxisId, yAxisId };
+  const selection = useZoomGesture(installPointerGesture, config, axisIds);
   useZoomGestureRegistration('pointer', settings);
-  useZoomGesture(installDoubleClickGesture, doubleClickConfig);
+  useZoomGesture(installDoubleClickGesture, doubleClickConfig, axisIds);
   return <SelectionOverlay selection={selection} className={className} style={style} />;
 }
 
@@ -102,7 +121,7 @@ function PointerGesture({
  */
 export function ZoomPointer(outsideProps: ZoomPointerProps) {
   const props = resolveDefaultProps(outsideProps, zoomPointerDefaultProps);
-  const { maxZoom, zoomFactor, axisInteractions, bindings, onSelect } = props;
+  const { maxZoom, zoomFactor, axisInteractions, bindings, onSelect, xAxisId, yAxisId } = props;
   const enabled = useZoomGestureEnabled();
   // shared by the drag and the double-click, which must tell a double-click from the end of a drag
   const pointerState = useRef<PointerGestureState>({ lastPointer: null, dragged: false }).current;
@@ -128,6 +147,8 @@ export function ZoomPointer(outsideProps: ZoomPointerProps) {
       settings={settings}
       config={config}
       doubleClickConfig={doubleClickConfig}
+      xAxisId={xAxisId}
+      yAxisId={yAxisId}
       className={props.selectionClassName}
       style={props.selectionStyle}
     />

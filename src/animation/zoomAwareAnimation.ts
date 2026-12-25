@@ -1,4 +1,5 @@
 import { selectZoomProjection } from '../state/selectors/zoomProjectionSelectors';
+import { selectIsOffScreen } from '../state/selectors/zoomOffScreenSelectors';
 import { isIdentityProjection, ZoomProjection } from '../util/zoom/projection';
 import { geometriesEqual, invertProjection } from '../util/zoom/projectionMath';
 import { zoomedLineLengths } from '../cartesian/zoomedLineLength';
@@ -145,4 +146,5 @@ export const zoomAwareAnimation: ZoomAnimation = {
   step: zoomAwareStep,
   interpolator: zoomAwareInterpolator,
   lineLengths: zoomedLineLengths,
+  selectIsOffScreen,
 };
