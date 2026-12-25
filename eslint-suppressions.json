@@ -936,11 +936,6 @@
       "count": 4
     }
   },
-  "test/helper/expectLegendLabels.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "test/helper/expectScale.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
@@ -1085,11 +1080,6 @@
     },
     "@typescript-eslint/no-explicit-any": {
       "count": 4
-    }
-  },
-  "test/util/getSliced.spec.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
     }
   },
   "test/util/svgPropertiesNoEvents.spec.tsx": {

@@ -6,6 +6,11 @@ export function assertHasLegend(container: Element): ReadonlyArray<Element> {
   return Array.from(container.querySelectorAll('.recharts-default-legend .recharts-legend-item'));
 }
 
+function getTextColor(legend: Element): string | undefined {
+  const text = legend.querySelector('.recharts-legend-item-text');
+  return text instanceof HTMLElement ? text.style.color : undefined;
+}
+
 export function expectLegendLabels(
   container: Element,
   expectedLabels: null | ReadonlyArray<{
@@ -27,9 +32,7 @@ export function expectLegendLabels(
 
   const actualLabels = assertHasLegend(container).map(legend => ({
     textContent: legend.textContent,
-    textColor: expectsColor
-      ? (legend.querySelector('.recharts-legend-item-text') as HTMLElement)?.style.color
-      : undefined,
+    textColor: expectsColor ? getTextColor(legend) : undefined,
     fill: legend.querySelector('.recharts-legend-icon')?.getAttribute('fill'),
     stroke: expectsStroke ? legend.querySelector('.recharts-legend-icon')?.getAttribute('stroke') : undefined,
   }));
