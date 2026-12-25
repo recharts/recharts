@@ -12,7 +12,7 @@ export type BarRectangleProps = BarShapeProps & {
   onMouseEnter?: (e: React.MouseEvent<SVGPathElement, MouseEvent>) => void;
   onMouseLeave?: (e: React.MouseEvent<SVGPathElement, MouseEvent>) => void;
   onClick?: (e: React.MouseEvent<SVGPathElement, MouseEvent>) => void;
-  dataKey: DataKey<any> | undefined;
+  dataKey: DataKey<unknown> | undefined;
 } & ShapeAnimationProps &
   Omit<RectangleProps, 'onAnimationStart' | 'onAnimationEnd'>;
 

@@ -40,13 +40,14 @@ export type ZoomKeyboardProps = {
   bindings?: ZoomKeyboardBindings;
   /**
    * The id of the XAxis whose direction these gestures follow: on a reversed axis, panning to the
-   * right moves toward the start of the data. Required when the chart has more than one XAxis.
+   * right moves toward the start of the data. Pass it whenever that XAxis has an `xAxisId`
+   * other than the default, even if it is the only one.
    * @defaultValue 0
    */
   xAxisId?: AxisId;
   /**
-   * The id of the YAxis whose direction these gestures follow. Required when the chart has more
-   * than one YAxis.
+   * The id of the YAxis whose direction these gestures follow. Pass it whenever that YAxis
+   * has a `yAxisId` other than the default, even if it is the only one.
    * @defaultValue 0
    */
   yAxisId?: AxisId;
