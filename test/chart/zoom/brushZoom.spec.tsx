@@ -9,6 +9,9 @@ import type { BrushStartEndIndex } from '../../../src/context/brushUpdateContext
 import { useAppStateReader } from '../../../src/state/hooks';
 import type { RechartsRootState } from '../../../src/state/store';
 import { assertNotNull } from '../../helper/assertNotNull';
+import { mockChartScale } from '../../helper/mockChartScale';
+import { selectAxisDomain } from '../../../src/state/selectors/axisSelectors';
+import { selectVisibleDataIndexes } from '../../../src/state/selectors/visibleDataSelectors';
 
 const data = Array.from({ length: 11 }, (_, i) => ({ name: `#${i}`, uv: 100 + i * 10 }));
 
@@ -81,6 +84,16 @@ function drag(element: Element, fromX: number, toX: number) {
   fireEvent.mouseUp(window, { clientX: toX });
 }
 
+function visibleDataIndexes() {
+  const state = readState();
+  return state == null ? undefined : selectVisibleDataIndexes(state);
+}
+
+function yAxisDomain() {
+  const state = readState();
+  return state == null ? undefined : selectAxisDomain(state, 'yAxis', 0, false);
+}
+
 function setViewport(x: { start: number; end: number }) {
   act(() => {
     zoomApi.setViewport({ x });
@@ -104,12 +117,12 @@ describe('Brush in a chart with ZoomAndPan', () => {
     expect(endX).toBeCloseTo(RAIL_START + 0.625 * RAIL_LENGTH);
   });
 
-  it('keeps all the data in the chart: the viewport, not the Brush, decides what is visible', () => {
+  it('keeps the value axis at the domain of all the data', () => {
     render(<ZoomedChart brush={<Brush startIndex={2} endIndex={5} />} />);
 
     setViewport({ start: 0.2, end: 0.5 });
 
-    expect(readState()?.chartData).toMatchObject({ dataStartIndex: 0, dataEndIndex: data.length - 1 });
+    expect(yAxisDomain()).toEqual([0, 200]);
   });
 
   it('shows all the data in the panorama however far the chart is zoomed', () => {
@@ -191,6 +204,44 @@ describe('Brush in a chart with ZoomAndPan', () => {
 
     expect(zoomApi.viewport.x.start).toBeCloseTo(0);
     expect(zoomApi.viewport.x.end).toBeCloseTo(0.25);
+  });
+
+  it('keeps following the zoom control that mounted last when the settings of another one change', () => {
+    const chart = (firstMaxZoom: number) => (
+      <ZoomedChart
+        zoom={
+          <>
+            <ZoomAndPan maxZoom={firstMaxZoom} />
+            <ZoomAndPan maxZoom={2} />
+          </>
+        }
+      />
+    );
+    const { container, rerender } = render(chart(4));
+
+    rerender(chart(5));
+    drag(travellers(container)[1], 385, 5);
+
+    expect(zoomApi.viewport.x).toEqual({ start: 0, end: 0.5 });
+  });
+
+  it('follows the remaining zoom control when the one that mounted last unmounts', () => {
+    const chart = (showLast: boolean) => (
+      <ZoomedChart
+        zoom={
+          <>
+            <ZoomAndPan maxZoom={4} />
+            {showLast && <ZoomAndPan maxZoom={2} />}
+          </>
+        }
+      />
+    );
+    const { container, rerender } = render(chart(true));
+
+    rerender(chart(false));
+    drag(travellers(container)[1], 385, 5);
+
+    expect(zoomApi.viewport.x).toEqual({ start: 0, end: 0.25 });
   });
 
   it('keeps a viewport that is already zoomed in deeper than maxZoom', () => {
@@ -705,7 +756,7 @@ describe('Brush in a chart with ZoomAndPan', () => {
     expect(otherZoomApi?.viewport.x.start).toBeCloseTo(0.5);
   });
 
-  it('keeps all of its data when a slicing Brush in a chart with the same syncId moves', () => {
+  it('follows the viewport when a Brush without ZoomAndPan in a chart with the same syncId moves', () => {
     const { container } = render(
       <>
         <ZoomedChart syncId="brush-zoom-slicing" />
@@ -721,8 +772,9 @@ describe('Brush in a chart with ZoomAndPan', () => {
 
     fireEvent.keyDown(slicingTraveller, { key: 'ArrowRight' });
 
-    expect(readState()?.chartData).toMatchObject({ dataStartIndex: 0, dataEndIndex: data.length - 1 });
-    expect(container.querySelectorAll('.recharts-line-curve').length).toBeGreaterThan(0);
+    expect(zoomApi.viewport.x.start).toBeCloseTo(0.3);
+    expect(zoomApi.viewport.x.end).toBeCloseTo(0.5);
+    expect(yAxisDomain()).toEqual([0, 200]);
   });
 
   it('follows a viewport that a synchronised chart changes', () => {
@@ -794,8 +846,28 @@ describe('Brush props in a chart with ZoomAndPan', () => {
       const [start, end] = travellers(container);
       expect(start.getAttribute('aria-valuenow')).toBe('2');
       expect(end.getAttribute('aria-valuenow')).toBe('5');
-      expect(readState()?.chartData).toMatchObject({ dataStartIndex: 0, dataEndIndex: data.length - 1 });
     });
+
+    it.each(['before', 'after'])(
+      'leave the y viewport of a vertical chart alone, with ZoomAndPan %s the Brush',
+      order => {
+        render(
+          <LineChart width={400} height={300} data={data} layout="vertical">
+            <XAxis type="number" dataKey="uv" domain={[100, 200]} />
+            <YAxis dataKey="name" type="category" hide />
+            <Line dataKey="uv" isAnimationActive={false} />
+            {order === 'before' && <ZoomAndPan />}
+            <Brush startIndex={2} endIndex={5} />
+            {order === 'after' && <ZoomAndPan />}
+            <Probe />
+          </LineChart>,
+        );
+
+        expect(zoomApi.viewport.y).toEqual({ start: 0, end: 1 });
+        expect(zoomApi.viewport.x.start).toBeCloseTo(0.2);
+        expect(zoomApi.viewport.x.end).toBeCloseTo(0.5);
+      },
+    );
 
     it('end the viewport at the last data point when only startIndex is set', () => {
       render(<ZoomedChart brush={<Brush startIndex={4} />} />);
@@ -958,7 +1030,29 @@ describe('Brush props in a chart with ZoomAndPan', () => {
       expect(zoomApi.viewport.x.end).toBeCloseTo(0.35);
     });
 
-    it('keep the first index and end at the last one when data is appended and neither is set', () => {
+    it('keep the first index and follow the last point when data is appended and neither is set', () => {
+      const onChange = vi.fn();
+      const chart = (length: number) => (
+        <LineChart width={400} height={300} data={Array.from({ length }, (_, i) => ({ name: `#${i}`, uv: i }))}>
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <ZoomAndPan />
+          <Brush onChange={onChange} />
+          <Probe />
+        </LineChart>
+      );
+      const { rerender } = render(chart(11));
+      setViewport({ start: 0.2, end: 1 });
+      onChange.mockClear();
+
+      rerender(chart(21));
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.1);
+      expect(zoomApi.viewport.x.end).toBe(1);
+      expect(onChange.mock.calls).toEqual([[{ startIndex: 2, endIndex: 20 }]]);
+    });
+
+    it('keep an end before the last point when data is appended and neither is set', () => {
       const onChange = vi.fn();
       const chart = (length: number) => (
         <LineChart width={400} height={300} data={Array.from({ length }, (_, i) => ({ name: `#${i}`, uv: i }))}>
@@ -971,13 +1065,14 @@ describe('Brush props in a chart with ZoomAndPan', () => {
       );
       const { rerender } = render(chart(11));
       setViewport({ start: 0.2, end: 0.5 });
+      expect(onChange).toHaveBeenLastCalledWith({ startIndex: 2, endIndex: 5 });
       onChange.mockClear();
 
       rerender(chart(21));
 
       expect(zoomApi.viewport.x.start).toBeCloseTo(0.1);
-      expect(zoomApi.viewport.x.end).toBe(1);
-      expect(onChange.mock.calls).toEqual([[{ startIndex: 2, endIndex: 20 }]]);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.25);
+      expect(onChange).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -1288,6 +1383,40 @@ describe('Brush props in a chart with ZoomAndPan', () => {
     });
   });
 
+  describe('in a chart scaled with CSS', () => {
+    it('moves the slide by the distance the pointer moved on the chart', () => {
+      const { container } = render(<ZoomedChart />);
+      mockChartScale(container, 2);
+      setViewport({ start: 0.25, end: 0.5 });
+
+      // 76px on screen is 38px of the 380px rail
+      drag(slide(container), 100, 176);
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.35);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.6);
+    });
+
+    it('moves a traveller by the distance the pointer moved on the chart', () => {
+      const { container } = render(<ZoomedChart />);
+      mockChartScale(container, 0.5);
+
+      // 19px on screen is 38px of the 380px rail
+      drag(travellers(container)[0], 100, 119);
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.1);
+      expect(zoomApi.viewport.x.end).toBe(1);
+    });
+
+    it('ignores a scale of zero', () => {
+      const { container } = render(<ZoomedChart />);
+      mockChartScale(container, 0);
+
+      drag(travellers(container)[0], 100, 138);
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.1);
+    });
+  });
+
   describe('gap', () => {
     it('moves a traveller to the next data index that is a multiple of gap per arrow key', () => {
       const { container } = render(<ZoomedChart brush={<Brush travellerWidth={TRAVELLER_WIDTH} gap={3} />} />);
@@ -1327,29 +1456,43 @@ describe('Brush without ZoomAndPan', () => {
     expect(container.querySelectorAll('.recharts-brush')).toHaveLength(0);
   });
 
-  it('slices the data and ignores the zoom viewport', () => {
+  it('shows the data from startIndex to endIndex by zooming, and fits the value axis to it', () => {
     const { container } = render(<ZoomedChart zoom={null} brush={<Brush startIndex={2} endIndex={5} />} />);
 
-    setViewport({ start: 0.5, end: 1 });
-
-    expect(readState()?.chartData).toMatchObject({ dataStartIndex: 2, dataEndIndex: 5 });
+    expect(zoomApi.viewport.x.start).toBeCloseTo(0.2);
+    expect(zoomApi.viewport.x.end).toBeCloseTo(0.5);
+    expect(readState()?.chartData.chartData).toBe(data);
+    expect(yAxisDomain()).toEqual([0, 150]);
     const [start, end] = travellers(container);
     expect(start.getAttribute('aria-valuenow')).toBe('2');
     expect(end.getAttribute('aria-valuenow')).toBe('5');
   });
 
-  it('slices the data again once ZoomAndPan unmounts', () => {
+  it('follows the zoom viewport however it changes', () => {
+    const { container } = render(<ZoomedChart zoom={null} brush={<Brush startIndex={2} endIndex={5} />} />);
+
+    setViewport({ start: 0.5, end: 1 });
+
+    expect(visibleDataIndexes()).toEqual({ startIndex: 5, endIndex: 10 });
+    const [start, end] = travellers(container);
+    expect(start.getAttribute('aria-valuenow')).toBe('5');
+    expect(end.getAttribute('aria-valuenow')).toBe('10');
+    expect(yAxisDomain()).toEqual([0, 200]);
+  });
+
+  it('keeps the viewport, and selects the data in it, once ZoomAndPan unmounts', () => {
     const { container, rerender } = render(<ZoomedChart />);
     setViewport({ start: 0.2, end: 0.6 });
     expect(travellers(container)[0].getAttribute('aria-valuenow')).toBe('2');
 
     rerender(<ZoomedChart zoom={null} />);
 
-    expect(travellers(container)[0].getAttribute('aria-valuenow')).toBe('0');
-    expect(travellers(container)[1].getAttribute('aria-valuenow')).toBe(String(data.length - 1));
+    expect(travellers(container)[0].getAttribute('aria-valuenow')).toBe('2');
+    expect(travellers(container)[1].getAttribute('aria-valuenow')).toBe('6');
+    expect(yAxisDomain()).toEqual([0, 160]);
   });
 
-  it('stays a slicing Brush when a ZoomAndPan is only inside its panorama', () => {
+  it('keeps selecting whole data points when a ZoomAndPan is only inside its panorama', () => {
     render(
       <ZoomedChart
         zoom={null}
@@ -1364,6 +1507,7 @@ describe('Brush without ZoomAndPan', () => {
       />,
     );
 
-    expect(readState()?.chartData).toMatchObject({ dataStartIndex: 1, dataEndIndex: 3 });
+    expect(visibleDataIndexes()).toEqual({ startIndex: 1, endIndex: 3 });
+    expect(yAxisDomain()).toEqual([0, 130]);
   });
 });

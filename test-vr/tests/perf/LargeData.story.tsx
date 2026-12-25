@@ -5,6 +5,7 @@ import {
   Bar,
   BarChart,
   Brush,
+  ErrorBar,
   Line,
   LineChart,
   Scatter,
@@ -47,12 +48,16 @@ const renderBrush = (points: number) => {
   return <Brush dataKey="name" startIndex={startIndex} endIndex={startIndex + Math.floor(points * 0.1)} />;
 };
 
-const LineSeries = ({ points = DEFAULT_POINTS, dot = false, children }: SeriesProps & { dot?: boolean }) => (
+type LineSeriesProps = SeriesProps & { dot?: boolean; errorBar?: React.ReactNode };
+
+const LineSeries = ({ points = DEFAULT_POINTS, dot = false, errorBar, children }: LineSeriesProps) => (
   <LineChart {...size} data={useData(points)}>
     <XAxis dataKey="name" />
     <YAxis />
     <Tooltip />
-    <Line dataKey="value" dot={dot} isAnimationActive={false} />
+    <Line dataKey="value" dot={dot} isAnimationActive={false}>
+      {errorBar}
+    </Line>
     {children}
   </LineChart>
 );
@@ -113,6 +118,12 @@ export const LargeScatterWithBrush = ({ points = DEFAULT_POINTS }: LargeDataProp
 
 export const LargeLineWithDotsAndZoom = ({ points }: LargeDataProps) => (
   <LineSeries points={points} dot>
+    <ZoomAndPan />
+  </LineSeries>
+);
+
+export const LargeLineWithErrorBarsAndZoom = ({ points }: LargeDataProps) => (
+  <LineSeries points={points} errorBar={<ErrorBar dataKey={() => 5} isAnimationActive={false} />}>
     <ZoomAndPan />
   </LineSeries>
 );

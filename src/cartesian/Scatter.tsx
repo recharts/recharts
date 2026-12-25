@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { MutableRefObject, ReactElement, ReactNode, SVGProps, useMemo, useRef } from 'react';
+import { once } from 'es-toolkit';
 
 import { Layer } from '../container/Layer';
 import {
@@ -543,7 +544,8 @@ const SetScatterTooltipEntrySettings = React.memo(
     id,
   }: InputRequiredToComputeTooltipEntrySettings) => {
     const tooltipEntrySettings: TooltipPayloadConfiguration = {
-      dataDefinedOnItem: points?.map((p: ScatterPointItem) => p.tooltipPayload),
+      // Frozen, because the store freezes what it is given: it would walk through the payload of every point.
+      dataDefinedOnItem: points && Object.freeze(points.map((p: ScatterPointItem) => p.tooltipPayload)),
       getPosition: index => points?.[Number(index)]?.tooltipPosition,
       settings: {
         stroke,
@@ -671,55 +673,60 @@ function ScatterLabelListProvider({
   children: ReactNode;
 }) {
   const chartViewBox = useViewBox();
-  const labelListEntries: ReadonlyArray<CartesianLabelListEntry> = useMemo(() => {
-    return points?.flatMap((point, index): CartesianLabelListEntry | [] => {
-      // A missing value has no position, so there is nowhere to put its label.
-      if (point.x == null || point.y == null) {
-        return [];
-      }
-      const viewBox: TrapezoidViewBox = {
-        /*
-         * Scatter label uses x and y as the reference point for the label,
-         * not cx and cy.
-         */
-        x: point.x,
-        /*
-         * Scatter label uses x and y as the reference point for the label,
-         * not cx and cy.
-         */
-        y: point.y,
-        width: point.width,
-        height: point.height,
-        lowerWidth: point.width,
-        upperWidth: point.width,
-      };
-      return {
-        ...viewBox,
-        /*
-         * Here we put undefined because Scatter shows two values usually, one for X and one for Y.
-         * LabelList will see this undefined and will use its own `dataKey` prop to determine which value to show,
-         * using the payload below.
-         */
-        value: undefined,
-        payload: point.payload,
-        viewBox,
-        parentViewBox: chartViewBox,
-        fill: undefined,
-        originalDataIndex: index,
-      };
-    });
-  }, [chartViewBox, points]);
+  // Most Scatters have no labels, and this list is as long as the data: build it only when a LabelList reads it.
+  const getLabelListEntries = useMemo(
+    () =>
+      once(() =>
+        points?.flatMap((point, index): CartesianLabelListEntry | [] => {
+          // A missing value has no position, so there is nowhere to put its label.
+          if (point.x == null || point.y == null) {
+            return [];
+          }
+          const viewBox: TrapezoidViewBox = {
+            /*
+             * Scatter label uses x and y as the reference point for the label,
+             * not cx and cy.
+             */
+            x: point.x,
+            /*
+             * Scatter label uses x and y as the reference point for the label,
+             * not cx and cy.
+             */
+            y: point.y,
+            width: point.width,
+            height: point.height,
+            lowerWidth: point.width,
+            upperWidth: point.width,
+          };
+          return {
+            ...viewBox,
+            /*
+             * Here we put undefined because Scatter shows two values usually, one for X and one for Y.
+             * LabelList will see this undefined and will use its own `dataKey` prop to determine which value to show,
+             * using the payload below.
+             */
+            value: undefined,
+            payload: point.payload,
+            viewBox,
+            parentViewBox: chartViewBox,
+            fill: undefined,
+            originalDataIndex: index,
+          };
+        }),
+      ),
+    [chartViewBox, points],
+  );
   const labelColors: DataLabelColors = useMemo(
     () => ({
       hasFilledShapes: false,
       getShapeColors: (index: number) =>
-        getEntryShapeColors(labelListEntries[index]?.payload, seriesFill, seriesStroke, unthemedColors),
+        getEntryShapeColors(getLabelListEntries()?.[index]?.payload, seriesFill, seriesStroke, unthemedColors),
     }),
-    [labelListEntries, seriesFill, seriesStroke, unthemedColors],
+    [getLabelListEntries, seriesFill, seriesStroke, unthemedColors],
   );
 
   return (
-    <CartesianLabelListContextProvider value={showLabels ? labelListEntries : undefined}>
+    <CartesianLabelListContextProvider value={showLabels ? getLabelListEntries : undefined}>
       <DataLabelColorsContextProvider value={labelColors}>{children}</DataLabelColorsContextProvider>
     </CartesianLabelListContextProvider>
   );
@@ -1133,24 +1140,30 @@ export function computeScatterPoints({
      * `id` from a data entry is never spread on rendered elements to avoid duplicate DOM ids.
      * The raw entry, id included, stays available through `payload`.
      */
-    const entryWithoutId: Record<string, unknown> = typeof entry === 'object' && entry !== null ? { ...entry } : {};
-    delete entryWithoutId.id;
+    // `Object.assign` is faster than object spread, see `computeBarRectangles`.
+    // eslint-disable-next-line prefer-object-spread
+    const item: { id?: unknown } = Object.assign({}, typeof entry === 'object' ? entry : null);
+    if ('id' in item) {
+      delete item.id;
+    }
     return withEntryFillColor<ScatterPointItem>(
-      {
-        ...entryWithoutId,
-        cx,
-        cy,
-        x: cx == null ? undefined : cx - radius,
-        y: cy == null ? undefined : cy - radius,
-        width: 2 * radius,
-        height: 2 * radius,
-        size,
-        node: { x, y, z },
-        tooltipPayload,
-        tooltipPosition: { x: cx, y: cy },
-        payload: entry,
-        ...(cells && cells[index] && cells[index].props),
-      },
+      Object.assign(
+        item,
+        {
+          cx,
+          cy,
+          x: cx == null ? undefined : cx - radius,
+          y: cy == null ? undefined : cy - radius,
+          width: 2 * radius,
+          height: 2 * radius,
+          size,
+          node: { x, y, z },
+          tooltipPayload,
+          tooltipPosition: { x: cx, y: cy },
+          payload: entry,
+        },
+        cells?.[index]?.props,
+      ),
       entry,
     );
   });
