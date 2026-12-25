@@ -2,9 +2,18 @@ import { createSelector } from 'reselect';
 import type { RechartsRootState } from '../store';
 import type { NormalizedStackId } from '../../util/ChartUtils';
 import type { BarSettings } from '../types/BarSettings';
-import { selectUnfilteredCartesianItems } from './axisSelectors';
+import {
+  implicitXAxis,
+  implicitYAxis,
+  selectUnfilteredCartesianItems,
+  selectXAxisRange,
+  selectXAxisSettings,
+  selectYAxisRange,
+  selectYAxisSettings,
+} from './axisSelectors';
 import type { CartesianGraphicalItemSettings } from '../graphicalItemsSlice';
 import { selectBarRectangles } from './barSelectors';
+import { isFullViewport } from '../../util/zoom/viewport';
 
 const pickStackId = (state: RechartsRootState, stackId: NormalizedStackId): NormalizedStackId => stackId;
 
@@ -29,10 +38,6 @@ export const selectAllBarsInStack: (
       .filter(i => !i.hide);
   },
 );
-
-const selectAllBarIdsInStack = createSelector([selectAllBarsInStack], allBars => {
-  return allBars.map(bar => bar.id);
-});
 
 export type BarStackItem = {
   x: number;
@@ -67,18 +72,65 @@ export const expandRectangle = (
   return { x, y, width, height };
 };
 
+const clampToBounds = (value: number, min: number, max: number): number => Math.min(Math.max(value, min), max);
+
+const clampRectangleToAxisRanges = (
+  rect: BarStackItem,
+  xRange: readonly [number, number] | undefined,
+  yRange: readonly [number, number] | undefined,
+): BarStackItem | undefined => {
+  let minX = Math.min(rect.x, rect.x + rect.width);
+  let maxX = Math.max(rect.x, rect.x + rect.width);
+  let minY = Math.min(rect.y, rect.y + rect.height);
+  let maxY = Math.max(rect.y, rect.y + rect.height);
+
+  if (xRange != null) {
+    const boundMinX = Math.min(xRange[0], xRange[1]);
+    const boundMaxX = Math.max(xRange[0], xRange[1]);
+    if (maxX < boundMinX || minX > boundMaxX) {
+      return undefined;
+    }
+    minX = clampToBounds(minX, boundMinX, boundMaxX);
+    maxX = clampToBounds(maxX, boundMinX, boundMaxX);
+  }
+
+  if (yRange != null) {
+    const boundMinY = Math.min(yRange[0], yRange[1]);
+    const boundMaxY = Math.max(yRange[0], yRange[1]);
+    if (maxY < boundMinY || minY > boundMaxY) {
+      return undefined;
+    }
+    minY = clampToBounds(minY, boundMinY, boundMaxY);
+    maxY = clampToBounds(maxY, boundMinY, boundMaxY);
+  }
+
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+};
+
 const combineStackRects: (
   state: RechartsRootState,
   stackId: NormalizedStackId,
   isPanorama: boolean,
 ) => ReadonlyArray<BarStackItem | undefined> = (state, stackId, isPanorama) => {
-  const allBarIds = selectAllBarIdsInStack(state, stackId, isPanorama);
+  const allBars = selectAllBarsInStack(state, stackId, isPanorama);
+  const zoomedX = !isPanorama && !isFullViewport(state.zoom.viewport.x);
+  const zoomedY = !isPanorama && !isFullViewport(state.zoom.viewport.y);
   const stackRects: Array<BarStackItem | undefined> = [];
-  allBarIds.forEach(barId => {
-    const rectangles = selectBarRectangles(state, barId, isPanorama, undefined);
+  allBars.forEach(bar => {
+    const xAxis = selectXAxisSettings(state, bar.xAxisId);
+    const yAxis = selectYAxisSettings(state, bar.yAxisId);
+    const needClipX = (xAxis?.allowDataOverflow ?? implicitXAxis.allowDataOverflow) || zoomedX;
+    const needClipY = (yAxis?.allowDataOverflow ?? implicitYAxis.allowDataOverflow) || zoomedY;
+    const xRange = needClipX ? selectXAxisRange(state, bar.xAxisId, isPanorama) : undefined;
+    const yRange = needClipY ? selectYAxisRange(state, bar.yAxisId, isPanorama) : undefined;
+    const rectangles = selectBarRectangles(state, bar.id, isPanorama, undefined);
     rectangles?.forEach(rect => {
+      const boundedRect = clampRectangleToAxisRanges(rect, xRange, yRange);
+      if (boundedRect == null) {
+        return;
+      }
       const rectIndex = rect.originalDataIndex;
-      stackRects[rectIndex] = expandRectangle(stackRects[rectIndex], rect);
+      stackRects[rectIndex] = expandRectangle(stackRects[rectIndex], boundedRect);
     });
   });
   return stackRects;
