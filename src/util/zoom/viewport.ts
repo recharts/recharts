@@ -1,13 +1,10 @@
 /**
- * Zoom viewport math.
+ * The zoom viewport as every chart sees it: its types, and the little that the axis and tooltip
+ * selectors need to draw a zoomed axis.
  *
- * This module is the pure, dependency-free foundation of the cartesian zoom/pan feature.
- * It has no knowledge of React, Redux, d3 or the DOM - it only manipulates a normalized
- * description of "how much of an axis is currently visible".
- *
- * Keeping the maths isolated here means it can be unit tested exhaustively and reused by
- * the Redux slice, the (future) interaction layer and the axis selectors without any of
- * them depending on each other.
+ * This module is bundled with every chart, so it holds only what rendering needs. The maths that
+ * change a viewport (clamping, panning, zooming) are in `viewportMath.ts`, which only the zoom
+ * controls import.
  */
 
 /**
@@ -18,8 +15,8 @@
  * Fractions, rather than pixels, stay correct when the chart resizes, and work the same for linear,
  * band and point scales.
  *
- * The type does not guarantee a valid window. Input from outside goes through {@link clampViewport},
- * so the viewports the chart stores and returns are within `[0, 1]`, ordered, and not empty.
+ * The type does not guarantee a valid window. The zoom controls clamp what they write, so the
+ * viewports the chart stores and returns are within `[0, 1]`, ordered, and not empty.
  *
  * @experimental
  * @public
@@ -42,50 +39,7 @@ export type ZoomViewport = { x?: AxisViewport; y?: AxisViewport };
  */
 export const FULL_VIEWPORT: AxisViewport = { start: 0, end: 1 };
 
-/**
- * The smallest width a viewport is allowed to shrink to.
- * This prevents the viewport from collapsing to zero width (which would make the
- * derived zoom factor infinite) when zooming in very far.
- */
-export const MIN_VIEWPORT_WIDTH = 1e-4;
-
-/**
- * Whether a pixel range runs from a high to a low coordinate - i.e. the axis' domain minimum sits at
- * the far (bottom / right) edge, and increasing the domain value moves *toward* pixel `0`.
- *
- * True for a normal value y axis: SVG y grows downward, but the domain grows upward, so the range
- * comes out as e.g. `[400, 5]`. False for a normal x axis or a vertical-layout category y axis. Also
- * picks up an explicit `reversed` axis, since callers pass a range already adjusted for it (see
- * `selectAxisRangeWithReverse`).
- *
- * This is a screen-space-vs-domain-space orientation flag, not a data transform: it does not change
- * any values. The zoom api uses it so that gestures can work in screen directions only.
- */
-export function isRangeFlipped(range: readonly [number, number] | undefined): boolean {
-  if (range == null) {
-    return false;
-  }
-  const [start, end] = range;
-  return start > end;
-}
-
 const EPSILON = 1e-9;
-
-/**
- * Clamps a single ratio into the `[0, 1]` range. `NaN` collapses to `0`.
- */
-export function clampRatio(ratio: number): number {
-  if (Number.isNaN(ratio)) {
-    return 0;
-  }
-  if (ratio < 0) {
-    return 0;
-  }
-  if (ratio > 1) {
-    return 1;
-  }
-  return ratio;
-}
 
 /**
  * The visible fraction of the axis, i.e. `end - start`.
@@ -104,82 +58,28 @@ export function isFullViewport(viewport: AxisViewport): boolean {
 }
 
 /**
- * Returns `true` when two viewports are equal within a small tolerance. Used to break controlled
- * vs internal-state update loops where floating-point drift would otherwise make them differ.
+ * Returns `true` when two viewports are equal within a small tolerance. The zoom state stores what it is
+ * given, so writers use this to skip a change that would only replace the viewport with an equal one.
  */
 export function viewportsEqual(a: AxisViewport, b: AxisViewport): boolean {
   return Math.abs(a.start - b.start) < 1e-6 && Math.abs(a.end - b.end) < 1e-6;
 }
 
 /**
- * Normalizes an arbitrary, possibly invalid, viewport into a valid one:
- * - both ratios are clamped into `[0, 1]`,
- * - the start is guaranteed to be before the end (they are swapped if reversed),
- * - the width is guaranteed to be at least {@link MIN_VIEWPORT_WIDTH}.
- *
- * Every public helper and every reducer runs its result through this function so the rest
- * of the codebase can assume a viewport is always well-formed.
+ * The viewport to store when `next` is written over `current`, or `null` when nothing changes. A
+ * dimension whose viewport is equal keeps its current object, so selectors that read only that
+ * dimension do not run again.
  */
-export function clampViewport(viewport: AxisViewport): AxisViewport {
-  let start = clampRatio(viewport.start);
-  let end = clampRatio(viewport.end);
-
-  if (end < start) {
-    [start, end] = [end, start];
+export function changedZoomViewport(
+  current: Required<ZoomViewport>,
+  next: Required<ZoomViewport>,
+): Required<ZoomViewport> | null {
+  const xEqual = viewportsEqual(current.x, next.x);
+  const yEqual = viewportsEqual(current.y, next.y);
+  if (xEqual && yEqual) {
+    return null;
   }
-
-  if (end - start < MIN_VIEWPORT_WIDTH) {
-    // Expand around the midpoint, then nudge back inside [0, 1] if we ran off an edge.
-    const mid = (start + end) / 2;
-    start = Math.max(0, mid - MIN_VIEWPORT_WIDTH / 2);
-    end = Math.min(1, start + MIN_VIEWPORT_WIDTH);
-    start = Math.max(0, end - MIN_VIEWPORT_WIDTH);
-  }
-
-  return { start, end };
-}
-
-/**
- * Slides the viewport along the axis by `deltaRatio` without changing its width.
- *
- * The window is kept fully inside `[0, 1]`, so panning past either edge simply stops at
- * the edge instead of revealing empty space beyond the axis.
- *
- * @param viewport   the current viewport (assumed valid)
- * @param deltaRatio how far to slide, in axis fractions. Positive moves towards the end.
- */
-export function panViewport(viewport: AxisViewport, deltaRatio: number): AxisViewport {
-  const width = getViewportWidth(viewport);
-  const maxStart = Math.max(0, 1 - width);
-  const start = Math.max(0, Math.min(maxStart, viewport.start + deltaRatio));
-  return clampViewport({ start, end: start + width });
-}
-
-/**
- * Zooms the viewport by `factor` while keeping the point at `focusRatio` visually fixed.
- *
- * - `factor > 1` zooms in (the visible width shrinks), `factor < 1` zooms out.
- * - `focusRatio` is an absolute fraction of the axis (`0`..`1`), typically the position of
- *   the mouse cursor. After zooming, the same data point stays under the cursor.
- *
- * The result is clamped so the width never drops below {@link MIN_VIEWPORT_WIDTH} nor grows
- * past the full axis, and so the window stays inside `[0, 1]`.
- */
-export function zoomViewportAround(viewport: AxisViewport, factor: number, focusRatio: number): AxisViewport {
-  if (!Number.isFinite(factor) || factor <= 0) {
-    return viewport;
-  }
-
-  const width = getViewportWidth(viewport);
-  const newWidth = Math.max(MIN_VIEWPORT_WIDTH, Math.min(1, width / factor));
-  const focus = clampRatio(focusRatio);
-
-  // Keep the focus point at the same relative position inside the window.
-  const relative = width <= 0 ? 0.5 : (focus - viewport.start) / width;
-  const maxStart = Math.max(0, 1 - newWidth);
-  const start = Math.max(0, Math.min(maxStart, focus - relative * newWidth));
-
-  return clampViewport({ start, end: start + newWidth });
+  return { x: xEqual ? current.x : next.x, y: yEqual ? current.y : next.y };
 }
 
 /**

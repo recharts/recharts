@@ -7,6 +7,7 @@ import { useAppSelector } from '../../src/state/hooks';
 import { pageData } from '../../storybook/stories/data';
 import { selectArea } from '../../src/state/selectors/areaSelectors';
 import { selectTicksOfAxis } from '../../src/state/selectors/axisSelectors';
+import { selectVisibleDataIndexes } from '../../src/state/selectors/visibleDataSelectors';
 import { mockGetBoundingClientRect } from '../helper/mockGetBoundingClientRect';
 import { useChartHeight, useChartWidth, useViewBox } from '../../src/context/chartLayoutContext';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
@@ -685,7 +686,7 @@ describe('AreaChart', () => {
     ));
 
     test('should only show the last data when the brush travelers all moved to the right', () => {
-      const { container } = renderTestCase();
+      const { container, spy } = renderTestCase(selectVisibleDataIndexes);
 
       const leftBrushTraveler = container.querySelector('.recharts-brush-traveller');
       assertNotNull(leftBrushTraveler);
@@ -695,11 +696,11 @@ describe('AreaChart', () => {
       fireEvent.mouseUp(window);
 
       expect(leftBrushTraveler?.firstChild).toHaveAttribute('x', '390'); // not sure why the drag end at x: 390
-      expect(container.querySelectorAll('.recharts-area-dot')).toHaveLength(1);
+      expectLastCalledWith(spy, { startIndex: data.length - 1, endIndex: data.length - 1 });
     });
 
     test('should only show the first data when the brush travelers all moved to the left', () => {
-      const { container } = renderTestCase();
+      const { container, spy } = renderTestCase(selectVisibleDataIndexes);
 
       const rightBrushTraveler = container.querySelectorAll('.recharts-brush-traveller')[1];
       assertNotNull(rightBrushTraveler);
@@ -709,7 +710,7 @@ describe('AreaChart', () => {
 
       // not sure why the drag ended at x: 65, but it did close to the 1st point but not 2nd
       expect(rightBrushTraveler?.firstChild).toHaveAttribute('x', '65');
-      expect(container.querySelectorAll('.recharts-area-dot')).toHaveLength(1);
+      expectLastCalledWith(spy, { startIndex: 0, endIndex: 0 });
     });
   });
 

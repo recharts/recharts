@@ -1,0 +1,241 @@
+import React, { ReactNode, useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render } from '@testing-library/react';
+import { Bar, BarChart, Brush, Line, LineChart, useZoom, XAxis, YAxis } from '../../src';
+import type { UseZoomResult } from '../../src';
+import { assertNotNull } from '../helper/assertNotNull';
+
+type Point = { x: number; uv: number };
+type Indexes = { startIndex?: number; endIndex?: number };
+
+const evenData: ReadonlyArray<Point> = Array.from({ length: 11 }, (_, i) => ({ x: i, uv: 100 + i }));
+const unevenData: ReadonlyArray<Point> = [0, 10, 20, 30, 100].map(x => ({ x, uv: x }));
+
+const zoomApis: Record<string, UseZoomResult> = {};
+
+function Probe({ name = 'main' }: { name?: string }): null {
+  zoomApis[name] = useZoom();
+  return null;
+}
+
+function viewport(name = 'main') {
+  const api = zoomApis[name];
+  assertNotNull(api);
+  return api.viewport;
+}
+
+function zoomX(start: number, end: number, name = 'main') {
+  act(() => zoomApis[name]?.setViewport({ x: { start, end } }));
+}
+
+function Chart({
+  children,
+  data = evenData,
+  name,
+  syncId,
+}: {
+  children?: ReactNode;
+  data?: ReadonlyArray<Point>;
+  name?: string;
+  syncId?: string;
+}) {
+  return (
+    <LineChart width={400} height={300} data={data} syncId={syncId}>
+      <XAxis dataKey="x" />
+      <Line dataKey="uv" isAnimationActive={false} />
+      <Probe name={name} />
+      {children}
+    </LineChart>
+  );
+}
+
+function startTraveller(container: Element): Element {
+  const traveller = container.querySelector('.recharts-brush-traveller');
+  assertNotNull(traveller);
+  return traveller;
+}
+
+describe('onChange of a Brush without ZoomAndPan', () => {
+  it('is not called on mount', () => {
+    const onChange = vi.fn();
+    render(
+      <Chart>
+        <Brush onChange={onChange} />
+      </Chart>,
+    );
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('is not called for indexes that the props ask for', () => {
+    const onChange = vi.fn();
+    const chart = (indexes: Indexes) => (
+      <Chart>
+        <Brush onChange={onChange} {...indexes} />
+      </Chart>
+    );
+    const { rerender } = render(chart({ startIndex: 2, endIndex: 6 }));
+    expect(viewport().x.start).toBeCloseTo(0.2);
+    rerender(chart({ startIndex: 3, endIndex: 8 }));
+    expect(viewport().x.start).toBeCloseTo(0.3);
+    expect(viewport().x.end).toBeCloseTo(0.8);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('reports a viewport that useZoom changes, once, and only when the indexes change', () => {
+    const onChange = vi.fn();
+    render(
+      <Chart>
+        <Brush onChange={onChange} />
+      </Chart>,
+    );
+    zoomX(0.18, 0.62);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: 6 });
+    zoomX(0.17, 0.63);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a drag once per change of the indexes', () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <Chart>
+        <Brush onChange={onChange} />
+      </Chart>,
+    );
+    fireEvent.mouseDown(startTraveller(container), { clientX: 0 });
+    fireEvent.mouseMove(window, { clientX: 80 });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    fireEvent.mouseMove(window, { clientX: 81 });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    fireEvent.mouseMove(window, { clientX: 160 });
+    fireEvent.mouseUp(window);
+    expect(onChange.mock.calls).toEqual([[{ startIndex: 2, endIndex: 10 }], [{ startIndex: 4, endIndex: 10 }]]);
+  });
+
+  it('reports changes in a chart with the same syncId, once in each chart', () => {
+    const onChange = vi.fn();
+    const onOtherChange = vi.fn();
+    const { container } = render(
+      <>
+        <Chart syncId="brush-on-change" name="first">
+          <Brush onChange={onChange} />
+        </Chart>
+        <Chart syncId="brush-on-change" name="second">
+          <Brush onChange={onOtherChange} />
+        </Chart>
+      </>,
+    );
+    fireEvent.mouseDown(startTraveller(container), { clientX: 0 });
+    fireEvent.mouseMove(window, { clientX: 80 });
+    fireEvent.mouseUp(window);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: 10 });
+    expect(onOtherChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: 10 });
+
+    zoomX(0.3, 0.7, 'second');
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(onChange).toHaveBeenLastCalledWith({ startIndex: 3, endIndex: 7 });
+    expect(onOtherChange).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not move the viewport when the app passes the reported indexes back', () => {
+    const onChange = vi.fn();
+    function Controlled() {
+      const [indexes, setIndexes] = useState<Indexes>({ startIndex: 0, endIndex: 10 });
+      return (
+        // the data is a new array in every render, like data written inline
+        <Chart data={evenData.map(point => ({ ...point }))}>
+          <Brush
+            {...indexes}
+            onChange={next => {
+              onChange(next);
+              setIndexes(next);
+            }}
+          />
+        </Chart>
+      );
+    }
+    render(<Controlled />);
+    zoomX(0.18, 0.62);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: 6 });
+    expect(viewport().x).toEqual({ start: 0.18, end: 0.62 });
+  });
+
+  it('reports the new indexes when data is added and the props do not ask for them', () => {
+    const onChange = vi.fn();
+    const chart = (data: ReadonlyArray<Point>) => (
+      <Chart data={data}>
+        <Brush onChange={onChange} />
+      </Chart>
+    );
+    const { rerender } = render(chart(evenData.slice(0, 6)));
+    zoomX(0.4, 0.8);
+    expect(onChange).toHaveBeenLastCalledWith({ startIndex: 2, endIndex: 4 });
+    onChange.mockClear();
+    rerender(chart(evenData));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: 10 });
+  });
+
+  it('is not called when data is added and the props ask for the same indexes', () => {
+    const onChange = vi.fn();
+    const chart = (data: ReadonlyArray<Point>) => (
+      <Chart data={data}>
+        <Brush startIndex={1} endIndex={3} onChange={onChange} />
+      </Chart>
+    );
+    const { rerender } = render(chart(evenData.slice(0, 6)));
+    rerender(chart(evenData));
+    expect(viewport().x.start).toBeCloseTo(0.1);
+    expect(viewport().x.end).toBeCloseTo(0.3);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('startIndex and endIndex on a number axis', () => {
+  describe.each([false, true])('when reversed is %s', reversed => {
+    it('show the data points along x, and keep reporting them while zooming', () => {
+      const onChange = vi.fn();
+      render(
+        <LineChart width={400} height={300} data={unevenData}>
+          <XAxis type="number" dataKey="x" domain={[0, 100]} reversed={reversed} />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Brush startIndex={1} endIndex={3} onChange={onChange} />
+          <Probe />
+        </LineChart>,
+      );
+      expect(viewport().x.start).toBeCloseTo(0.1);
+      expect(viewport().x.end).toBeCloseTo(0.3);
+      expect(onChange).not.toHaveBeenCalled();
+
+      zoomX(0.15, 0.35);
+      expect(viewport().x).toEqual({ start: 0.15, end: 0.35 });
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: 3 });
+    });
+
+    it('show the data points along y in the vertical layout', () => {
+      render(
+        <BarChart layout="vertical" width={400} height={300} data={unevenData}>
+          <XAxis type="number" />
+          <YAxis type="number" dataKey="x" domain={[0, 100]} reversed={reversed} />
+          <Bar dataKey="uv" isAnimationActive={false} />
+          <Brush startIndex={1} endIndex={3} />
+          <Probe />
+        </BarChart>,
+      );
+      expect(viewport().y.start).toBeCloseTo(0.1);
+      expect(viewport().y.end).toBeCloseTo(0.3);
+      expect(viewport().x).toEqual({ start: 0, end: 1 });
+    });
+  });
+
+  it('show the right end of the axis when the data descends', () => {
+    render(
+      <LineChart width={400} height={300} data={[...unevenData].reverse()}>
+        <XAxis type="number" dataKey="x" domain={[0, 100]} />
+        <Line dataKey="uv" isAnimationActive={false} />
+        <Brush startIndex={0} endIndex={2} />
+        <Probe />
+      </LineChart>,
+    );
+    expect(viewport().x.start).toBeCloseTo(0.2);
+    expect(viewport().x.end).toBe(1);
+  });
+});

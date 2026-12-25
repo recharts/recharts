@@ -40,8 +40,9 @@ describe('getUniqPayload', () => {
   });
 
   it('should use iteratee if it is a function', () => {
-    const customIteratee = (o: ExamplePayload) => o.value;
+    const customIteratee = vi.fn((o: ExamplePayload) => o.value);
     const result = getUniqPayload(payload, customIteratee, defaultUniqBy);
+    expect(customIteratee.mock.calls).toEqual(payload.map(entry => [entry]));
     expect(result).toEqual([
       {
         name: 'a',

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { useAppDispatch, useAppSelector, useAppStateReader } from '../state/hooks';
 import { selectEventEmitter, selectSyncId, selectSyncMethod } from '../state/selectors/rootPropsSelectors';
-import { BRUSH_SYNC_EVENT, eventCenter, TOOLTIP_SYNC_EVENT, ZOOM_SYNC_EVENT } from '../util/Events';
+import { eventCenter, TOOLTIP_SYNC_EVENT, ZOOM_SYNC_EVENT } from '../util/Events';
 import { createEventEmitter } from '../state/optionsSlice';
 import { setSyncInteraction, TooltipIndex, TooltipSyncState } from '../state/tooltipSlice';
 import { selectTooltipDataKey } from '../state/selectors/selectors';
@@ -11,21 +11,12 @@ import { TooltipTrigger } from '../chart/types';
 import { selectActiveTooltipGraphicalItemId, selectTooltipAxisTicks } from '../state/selectors/tooltipSelectors';
 import { selectSynchronisedTooltipState } from './syncSelectors';
 import { useChartLayout, useViewBox } from '../context/chartLayoutContext';
-import { BrushStartEndIndex } from '../context/brushUpdateContext';
-import { setDataStartEndIndexes } from '../state/chartDataSlice';
 import { ActiveLabel, MouseHandlerDataParam } from './types';
 import { noop } from '../util/DataUtils';
-import { setZoom } from '../state/zoomSlice';
-import type { ZoomState } from '../state/zoomSlice';
-import { clampDimensionToLimits } from '../util/zoom/zoomActions';
-import { viewportsEqual } from '../util/zoom/viewport';
-import {
-  selectControlledZoomViewport,
-  selectIsZoomSupported,
-  selectSharedZoomAxis,
-  selectSharedZoomLimits,
-  selectZoom,
-} from '../state/selectors/zoomSelectors';
+import { setValueAxisFit, setZoom } from '../state/zoomSlice';
+import type { ValueAxisFit, ZoomState } from '../state/zoomSlice';
+import { changedZoomViewport, viewportsEqual } from '../util/zoom/viewport';
+import { selectIsZoomSupported, selectZoom } from '../state/selectors/zoomSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
 
 function zoomStatesEqual(a: ZoomState, b: ZoomState): boolean {
@@ -33,7 +24,6 @@ function zoomStatesEqual(a: ZoomState, b: ZoomState): boolean {
 }
 
 type IncomingZoomUpdate = {
-  kind: 'controlled' | 'uncontrolled';
   viewport: ZoomState;
   sequence: number;
 };
@@ -235,37 +225,6 @@ function useTooltipSyncEventsListener() {
 }
 
 /**
- * Listens for brush sync events from other charts and updates this chart's
- * data start/end indexes to match, keeping brush positions synchronised.
- */
-function useBrushSyncEventsListener() {
-  const mySyncId = useAppSelector(selectSyncId);
-  const myEventEmitter = useAppSelector(selectEventEmitter);
-  const dispatch = useAppDispatch();
-  useEffect(() => {
-    if (mySyncId == null) {
-      // This chart is not synchronised with any other chart so we don't need to listen for any events.
-      return noop;
-    }
-
-    const listener = (incomingSyncId: number | string, action: BrushStartEndIndex, emitter: symbol) => {
-      if (myEventEmitter === emitter) {
-        // We don't want to dispatch actions that we sent ourselves.
-        return;
-      }
-      if (mySyncId === incomingSyncId) {
-        dispatch(setDataStartEndIndexes(action));
-      }
-    };
-    eventCenter.on(BRUSH_SYNC_EVENT, listener);
-
-    return () => {
-      eventCenter.off(BRUSH_SYNC_EVENT, listener);
-    };
-  }, [dispatch, myEventEmitter, mySyncId]);
-}
-
-/**
  * Will send events to other charts.
  * If syncId is undefined, no events will be sent.
  *
@@ -391,37 +350,15 @@ export function useTooltipChartSynchronisation(
 }
 
 /**
- * Emits brush sync events to other charts when the brush start/end indexes change.
- * If syncId is undefined, no events will be sent.
- */
-export function useBrushChartSynchronisation() {
-  const syncId = useAppSelector(selectSyncId);
-  const eventEmitterSymbol = useAppSelector(selectEventEmitter);
-  const brushStartIndex = useAppSelector(state => state.chartData.dataStartIndex);
-  const brushEndIndex = useAppSelector(state => state.chartData.dataEndIndex);
-
-  useEffect(() => {
-    if (syncId == null || brushStartIndex == null || brushEndIndex == null || eventEmitterSymbol == null) {
-      return;
-    }
-    const syncAction: BrushStartEndIndex = { startIndex: brushStartIndex, endIndex: brushEndIndex };
-    eventCenter.emit(BRUSH_SYNC_EVENT, syncId, syncAction, eventEmitterSymbol);
-  }, [brushEndIndex, brushStartIndex, eventEmitterSymbol, syncId]);
-}
-
-/**
  * Keeps the semantic zoom viewport in step for charts that share a `syncId`.
  *
- * Each receiver applies its own chart-level axis and limit configuration when available. Incoming
- * updates carry their clamped viewport and a sequence so only the matching passive observation is
- * suppressed. The sequence also lets a controlled receiver propose and roll an incoming viewport
- * back before passive effects run, even when that transaction produces no net state change.
+ * A receiver shows the viewport as sent: the sending chart's controls already clamped it. Incoming
+ * updates carry a sequence so only the matching passive observation is suppressed.
  */
 function useZoomChartSynchronisation(): void {
   const syncId = useAppSelector(selectSyncId);
   const eventEmitterSymbol = useAppSelector(selectEventEmitter);
   const zoom = useAppSelector(selectZoom);
-  const controlledViewport = useAppSelector(selectControlledZoomViewport);
   const isZoomSupported = useAppSelector(selectIsZoomSupported);
   const isPanorama = useIsPanorama();
   const dispatch = useAppDispatch();
@@ -437,7 +374,7 @@ function useZoomChartSynchronisation(): void {
       return;
     }
     didInitializeSyncBaselineRef.current = true;
-    const initializedZoom = readState()?.zoom;
+    const initializedZoom = readState()?.zoom.viewport;
     if (initializedZoom != null) {
       lastObservedZoomRef.current = initializedZoom;
     }
@@ -448,7 +385,12 @@ function useZoomChartSynchronisation(): void {
       return noop;
     }
 
-    const listener = (incomingSyncId: number | string, incomingZoom: ZoomState, emitter: symbol) => {
+    const listener = (
+      incomingSyncId: number | string,
+      incomingZoom: ZoomState | null,
+      emitter: symbol,
+      valueAxisFit: ValueAxisFit | null,
+    ) => {
       if (eventEmitterSymbol === emitter || incomingSyncId !== syncId) {
         return;
       }
@@ -457,32 +399,22 @@ function useZoomChartSynchronisation(): void {
       if (state == null) {
         return;
       }
-      const current = selectZoom(state);
-      const liveAxis = selectSharedZoomAxis(state);
-      const liveLimits = selectSharedZoomLimits(state);
-      const controlled = selectControlledZoomViewport(state);
-      const xEnabled = liveAxis == null || liveAxis === 'x' || liveAxis === 'xy';
-      const yEnabled = liveAxis == null || liveAxis === 'y' || liveAxis === 'xy';
-      let nextX = current.x;
-      let nextY = current.y;
-      if (xEnabled) {
-        nextX = liveLimits == null ? incomingZoom.x : clampDimensionToLimits(incomingZoom.x, liveLimits);
+      // A chart synchronised with a Brush fits its value axis to the visible data, as the Brush's own chart does.
+      if (valueAxisFit != null && state.zoom.valueAxisFit == null) {
+        dispatch(setValueAxisFit(valueAxisFit));
       }
-      if (yEnabled) {
-        nextY = liveLimits == null ? incomingZoom.y : clampDimensionToLimits(incomingZoom.y, liveLimits);
+      if (incomingZoom == null) {
+        return;
       }
-      const next: ZoomState = {
-        x: nextX,
-        y: nextY,
-      };
-      if (zoomStatesEqual(current, next)) {
+      // The sending chart's controls already clamped the viewport: follow both dimensions as sent.
+      const next = changedZoomViewport(selectZoom(state), incomingZoom);
+      if (next == null) {
         return;
       }
 
       const sequence = incomingSequenceRef.current + 1;
       incomingSequenceRef.current = sequence;
       incomingUpdateRef.current = {
-        kind: controlled == null ? 'uncontrolled' : 'controlled',
         viewport: next,
         sequence,
       };
@@ -500,7 +432,7 @@ function useZoomChartSynchronisation(): void {
     if (zoom == null) {
       return;
     }
-    const currentZoom = readState()?.zoom;
+    const currentZoom = readState()?.zoom.viewport;
     if (currentZoom == null || !zoomStatesEqual(currentZoom, zoom)) {
       return;
     }
@@ -513,18 +445,8 @@ function useZoomChartSynchronisation(): void {
     lastObservedZoomRef.current = zoom;
 
     if (incomingUpdate != null) {
-      if (incomingUpdate.kind === 'uncontrolled') {
-        if (zoomStatesEqual(incomingUpdate.viewport, zoom)) {
-          incomingUpdateRef.current = null;
-          return;
-        }
-        incomingUpdateRef.current = null;
-      } else {
-        // A controlled receiver can render the proposal and its rollback in separate commits. Keep
-        // suppressing both until the store has settled on the controlled prop.
-        if (controlledViewport == null || zoomStatesEqual(controlledViewport, zoom)) {
-          incomingUpdateRef.current = null;
-        }
+      incomingUpdateRef.current = null;
+      if (zoomStatesEqual(incomingUpdate.viewport, zoom)) {
         return;
       }
     }
@@ -533,8 +455,19 @@ function useZoomChartSynchronisation(): void {
       return;
     }
 
-    eventCenter.emit(ZOOM_SYNC_EVENT, syncId, zoom, eventEmitterSymbol);
-  }, [controlledViewport, eventEmitterSymbol, incomingSequence, readState, syncId, zoom]);
+    eventCenter.emit(ZOOM_SYNC_EVENT, syncId, zoom, eventEmitterSymbol, readState()?.zoom.valueAxisFit ?? null);
+  }, [eventEmitterSymbol, incomingSequence, readState, syncId, zoom]);
+
+  /*
+   * A Brush can mount when the charts are zoomed already. It changes how the value axis fits, but not the
+   * viewport, so this sends the fit alone: a viewport would reset the zoom of the other charts.
+   */
+  const valueAxisFit = useAppSelector(state => state.zoom.valueAxisFit);
+  useEffect(() => {
+    if (syncId != null && eventEmitterSymbol != null && valueAxisFit != null) {
+      eventCenter.emit(ZOOM_SYNC_EVENT, syncId, null, eventEmitterSymbol, valueAxisFit);
+    }
+  }, [eventEmitterSymbol, syncId, valueAxisFit]);
 }
 
 /**
@@ -552,6 +485,5 @@ export function useSynchronisedEventsFromOtherCharts() {
   }, [dispatch]);
 
   useTooltipSyncEventsListener();
-  useBrushSyncEventsListener();
   useZoomChartSynchronisation();
 }

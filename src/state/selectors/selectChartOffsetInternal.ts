@@ -16,8 +16,9 @@ import { selectChartHeight, selectChartWidth, selectMargin } from './containerSe
 import { selectAllXAxes, selectAllYAxes } from './selectAllAxes';
 import { DEFAULT_X_AXIS_HEIGHT, DEFAULT_Y_AXIS_WIDTH } from '../../util/Constants';
 import { RechartsRootState } from '../store';
+import { selectBrushSettings } from '../brushSlice';
 
-export const selectBrushHeight = (state: RechartsRootState) => state.brush.height;
+export const selectBrushHeight = (state: RechartsRootState) => selectBrushSettings(state).height;
 
 export function selectLeftAxesOffset(state: RechartsRootState): number {
   const yAxes = selectAllYAxes(state);

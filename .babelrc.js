@@ -1,15 +1,18 @@
 const env = process.env.NODE_ENV;
 
+const plugins = ['babel-plugin-dev-expression'];
+
+if (env !== 'es6' && env !== 'commonjs') {
+  plugins.push([
+    'transform-define',
+    {
+      'process.env.NODE_ENV': env,
+    },
+  ]);
+}
+
 module.exports = {
-  plugins: [
-    'babel-plugin-dev-expression',
-    [
-      'transform-define',
-      {
-        'process.env.NODE_ENV': env,
-      },
-    ],
-  ],
+  plugins,
   presets: [
     [
       '@babel/preset-env',

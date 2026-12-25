@@ -1,6 +1,6 @@
 import React, { ComponentType, ReactNode } from 'react';
-import { beforeEach, describe, expect, it, test } from 'vitest';
-import { fireEvent, queryByText, render } from '@testing-library/react';
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { act, fireEvent, queryByText, render } from '@testing-library/react';
 
 import {
   Area,
@@ -1036,6 +1036,44 @@ describe('Tooltip synchronization', () => {
     });
   });
 
+  describe('in two LineCharts with allowDuplicatedCategory=false', () => {
+    const renderTestCase = createSynchronisedSelectorTestCase(
+      ({ children }) => (
+        <LineChart width={400} height={400} data={PageData} syncId="example-sync-id">
+          <Line isAnimationActive={false} dataKey="uv" />
+          <XAxis dataKey="name" allowDuplicatedCategory={false} />
+          <Tooltip />
+          {children}
+        </LineChart>
+      ),
+      ({ children }) => (
+        <LineChart width={400} height={400} data={PageData} syncId="example-sync-id">
+          <Line isAnimationActive={false} dataKey="pv" />
+          <XAxis dataKey="name" allowDuplicatedCategory={false} />
+          <Tooltip />
+          {children}
+        </LineChart>
+      ),
+    );
+
+    // https://github.com/recharts/recharts/issues/3498
+    it('should show both tooltips when hovering over either chart', () => {
+      const { wrapperA, wrapperB, debug } = renderTestCase();
+
+      showTooltip(wrapperA, lineChartMouseHoverTooltipSelector, debug);
+      expectTooltipPayload(wrapperA, 'Page C', ['uv : 300']);
+      expectTooltipPayload(wrapperB, 'Page C', ['pv : 1398']);
+
+      hideTooltip(wrapperA, lineChartMouseHoverTooltipSelector);
+      expectTooltipNotVisible(wrapperA);
+      expectTooltipNotVisible(wrapperB);
+
+      showTooltip(wrapperB, lineChartMouseHoverTooltipSelector, debug);
+      expectTooltipPayload(wrapperA, 'Page C', ['uv : 300']);
+      expectTooltipPayload(wrapperB, 'Page C', ['pv : 1398']);
+    });
+  });
+
   describe('when a synchronised chart unmounts', () => {
     function Charts({
       showA = true,
@@ -1114,6 +1152,12 @@ describe('Tooltip synchronization', () => {
   });
 });
 
+function getXAxisLabels(chart: Element): ReadonlyArray<string | null> {
+  return Array.from(chart.querySelectorAll('.recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value')).map(
+    tick => tick.textContent,
+  );
+}
+
 describe('brush synchronization', () => {
   it('Should synchronize the data selected by (a single) Brush', async () => {
     const { container } = render(
@@ -1151,6 +1195,50 @@ describe('brush synchronization', () => {
 
     expect(queryByText(firstChart, 'Page A')).not.toBeInTheDocument();
     expect(queryByText(secondChart, 'Page A')).not.toBeInTheDocument();
+  });
+
+  // https://github.com/recharts/recharts/issues/2479
+  it('should synchronize the selection when dragging the Brush slide over a chart with Tooltip', () => {
+    mockGetBoundingClientRect({ width: 100, height: 100 });
+    const { container } = render(
+      <>
+        <LineChart width={600} height={300} data={PageData} syncId="brushSync">
+          <XAxis dataKey="name" interval={0} />
+          <Tooltip />
+          <Line dataKey="pv" isAnimationActive={false} />
+          <Brush dataKey="name" startIndex={3} endIndex={5} />
+        </LineChart>
+        <LineChart width={600} height={300} data={PageData} syncId="brushSync">
+          <XAxis dataKey="name" interval={0} />
+          <Tooltip />
+          <Line dataKey="uv" isAnimationActive={false} />
+        </LineChart>
+      </>,
+    );
+    const [firstChart, secondChart] = container.querySelectorAll('.recharts-wrapper');
+    assertNotNull(firstChart);
+    assertNotNull(secondChart);
+
+    expect(getXAxisLabels(firstChart)).toEqual(['Page D', 'Page E', 'Page F']);
+    expect(getXAxisLabels(secondChart)).toEqual(['Page D', 'Page E', 'Page F']);
+
+    const slide = container.querySelector('.recharts-brush-slide');
+    assertNotNull(slide);
+    fireEvent.mouseDown(slide, { clientX: 450, clientY: 280 });
+    [350, 250, 150, 50].forEach(clientX => {
+      fireEvent.mouseMove(slide, { clientX, clientY: 280 });
+      // The pointer drifts from the Brush into the plot area, so both charts show a Tooltip while the slide moves.
+      fireEvent.mouseMove(firstChart, { clientX, clientY: 100 });
+      act(() => {
+        vi.runOnlyPendingTimers();
+      });
+      expect(getTooltip(firstChart)).toBeVisible();
+      expect(getTooltip(secondChart)).toBeVisible();
+    });
+    fireEvent.mouseUp(slide);
+
+    expect(getXAxisLabels(firstChart)).toEqual(['Page A', 'Page B', 'Page C']);
+    expect(getXAxisLabels(secondChart)).toEqual(['Page A', 'Page B', 'Page C']);
   });
 });
 

@@ -1401,4 +1401,29 @@ describe('<PolarRadiusAxis />', () => {
       expect(formatter).toHaveBeenNthCalledWith(8, 'iPhone 5se', 7);
     });
   });
+
+  describe('with hide', () => {
+    const renderTestCase = createSelectorTestCase(({ children }) => (
+      <RadarChart width={500} height={500} data={exampleRadarData}>
+        <Radar dataKey="value" isAnimationActive={false} />
+        <PolarRadiusAxis dataKey="value" domain={[0, 2000]} label="test" hide />
+        {children}
+      </RadarChart>
+    ));
+
+    it('should not render the axis line, ticks or label', () => {
+      const { container } = renderTestCase();
+      expect(container.querySelector('.recharts-polar-radius-axis')).toBeNull();
+      expectRadiusAxisTicks(container, []);
+      expectRadiusAxisLabel(container, null);
+    });
+
+    it('should still apply its domain to the chart', () => {
+      const { spy } = renderTestCase(state => selectPolarAxisScale(state, 'radiusAxis', 0));
+      expectLastCalledWithScale(spy, {
+        domain: [0, 2000],
+        range: [0, 196],
+      });
+    });
+  });
 });

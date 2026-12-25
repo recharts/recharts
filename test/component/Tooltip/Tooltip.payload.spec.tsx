@@ -63,7 +63,7 @@ import {
   selectTooltipPayload,
   selectTooltipPayloadConfigurations,
 } from '../../../src/state/selectors/selectors';
-import { selectChartDataWithIndexes } from '../../../src/state/selectors/dataSelectors';
+import { selectChartDataState } from '../../../src/state/selectors/dataSelectors';
 import {
   selectAllGraphicalItemsSettings,
   selectAllUnfilteredGraphicalItems,
@@ -958,12 +958,10 @@ describe('Tooltip payload', () => {
       ]);
     });
 
-    it('should select dataStartIndex and dataEndIndex', () => {
-      const { spy } = renderTestCase(selectChartDataWithIndexes);
+    it('should select the chart data', () => {
+      const { spy } = renderTestCase(selectChartDataState);
       expectLastCalledWith(spy, {
         chartData: undefined,
-        dataEndIndex: 0,
-        dataStartIndex: 0,
         computedData: undefined,
       });
     });
@@ -1297,8 +1295,8 @@ describe('Tooltip payload', () => {
       expectLastCalledWith(spy, 0);
     });
 
-    it('should select dataStartIndex and dataEndIndex', () => {
-      const { spy } = renderTestCase(selectChartDataWithIndexes);
+    it('should select the chart data', () => {
+      const { spy } = renderTestCase(selectChartDataState);
       expectLastCalledWith(spy, {
         chartData: [
           {
@@ -1339,8 +1337,6 @@ describe('Tooltip payload', () => {
           },
         ],
         computedData: undefined,
-        dataEndIndex: 5,
-        dataStartIndex: 0,
       });
     });
 
@@ -1467,11 +1463,56 @@ describe('Tooltip payload', () => {
     );
   });
 
-  /*
-   * I cannot find any meaningful difference that the payloadUniqBy prop makes.
-   * If you can think of a test case please add.
-   */
-  describe.todo('payloadUniqBy prop');
+  describe('payloadUniqBy prop', () => {
+    const data = [
+      { name: 'a', uv: 1 },
+      { name: 'b', uv: 3 },
+      { name: 'c', uv: 5 },
+    ];
+
+    function renderAreaAndLineWithSameDataKey(tooltip: ReactNode) {
+      return render(
+        <ComposedChart width={400} height={400} data={data}>
+          <XAxis dataKey="name" />
+          <Area dataKey="uv" />
+          <Line dataKey="uv" />
+          {tooltip}
+        </ComposedChart>,
+      );
+    }
+
+    it.each([undefined, true, false])(
+      'should show both items without payloadUniqBy when filterNull = %s',
+      filterNull => {
+        const { container } = renderAreaAndLineWithSameDataKey(<Tooltip filterNull={filterNull} />);
+
+        showTooltip(container, composedChartMouseHoverTooltipSelector);
+
+        expectTooltipPayload(container, 'b', ['uv : 3', 'uv : 3']);
+      },
+    );
+
+    it.each([undefined, true, false])(
+      'should show one item per dataKey with payloadUniqBy when filterNull = %s',
+      filterNull => {
+        const { container } = renderAreaAndLineWithSameDataKey(<Tooltip filterNull={filterNull} payloadUniqBy />);
+
+        showTooltip(container, composedChartMouseHoverTooltipSelector);
+
+        expectTooltipPayload(container, 'b', ['uv : 3']);
+      },
+    );
+
+    it.each([undefined, true, false])('should use a custom payloadUniqBy function when filterNull = %s', filterNull => {
+      const { container } = renderAreaAndLineWithSameDataKey(
+        <Tooltip filterNull={filterNull} payloadUniqBy={entry => entry.value} />,
+      );
+
+      showTooltip(container, composedChartMouseHoverTooltipSelector);
+
+      expectTooltipPayload(container, 'b', ['uv : 3']);
+    });
+  });
 
   it('should contain payload data from multiple datasets', () => {
     const lineData1 = [
@@ -1526,6 +1567,23 @@ describe('Tooltip payload', () => {
     );
 
     expectTooltipPayload(container, '5/10/2023', ['value : 13']);
+  });
+
+  // https://github.com/recharts/recharts/issues/4108
+  it('should contain the hovered row in a BarChart with allowDuplicatedCategory=false', () => {
+    const { container } = render(
+      <BarChart width={400} height={400} data={PageData}>
+        <XAxis type="category" dataKey="name" allowDuplicatedCategory={false} />
+        <Bar dataKey="uv" isAnimationActive={false} />
+        <Tooltip />
+      </BarChart>,
+    );
+
+    showTooltipOnCoordinate(container, barChartMouseHoverTooltipSelector, { clientX: 20, clientY: 200 });
+    expectTooltipPayload(container, 'Page A', ['uv : 400']);
+
+    showTooltipOnCoordinate(container, barChartMouseHoverTooltipSelector, { clientX: 380, clientY: 200 });
+    expectTooltipPayload(container, 'Page F', ['uv : 189']);
   });
 
   it('should find the row by label when an item has no row at the active index', () => {
