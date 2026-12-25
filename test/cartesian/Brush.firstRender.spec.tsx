@@ -1,9 +1,10 @@
 import React, { StrictMode, useState } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render } from '@testing-library/react';
 import { Bar, BarChart, BarShapeProps, Brush, Scatter, ScatterChart, useZoom, XAxis, ZoomAndPan } from '../../src';
 import { noop } from '../../src/util/DataUtils';
 import { useAppSelector } from '../../src/state/hooks';
+import type { TooltipPayloadConfiguration } from '../../src/state/tooltipSlice';
 
 type Point = { x: number; uv: number };
 
@@ -171,7 +172,7 @@ describe('first render of a Brush with startIndex and endIndex', () => {
 
 describe('Tooltip payload of a Scatter', () => {
   it('is stored without walking through the payload of every point', () => {
-    const stored = vi.fn();
+    const stored = vi.fn<(payloads: ReadonlyArray<TooltipPayloadConfiguration> | undefined) => void>();
     const Probe = (): null => {
       stored(useAppSelector(state => state.tooltip.tooltipItemPayloads));
       return null;
@@ -183,9 +184,11 @@ describe('Tooltip payload of a Scatter', () => {
         <Probe />
       </ScatterChart>,
     );
-    const payloads = stored.mock.lastCall?.[0][0].dataDefinedOnItem;
+    const payloads = stored.mock.lastCall?.[0]?.[0]?.dataDefinedOnItem;
+    assert(Array.isArray(payloads));
     expect(payloads).toHaveLength(10);
+    const firstPayload: unknown = payloads[0];
     // The store freezes everything it walks through.
-    expect(Object.isFrozen(payloads[0])).toBe(false);
+    expect(Object.isFrozen(firstPayload)).toBe(false);
   });
 });
