@@ -31,7 +31,6 @@ import {
   getTooltipNameProp,
   getValueByDataKey,
   StackId,
-  truncateByDomain,
 } from '../util/ChartUtils';
 import {
   ActiveShape,
@@ -51,7 +50,14 @@ import {
   TooltipType,
   TrapezoidViewBox,
 } from '../util/types';
-import { BarRectangle, BarRectangleProps, defaultBarShape, MinPointSize, minPointSizeCallback } from '../util/BarUtils';
+import {
+  BarRectangle,
+  BarRectangleProps,
+  defaultBarShape,
+  mapBarValueRange,
+  MinPointSize,
+  minPointSizeCallback,
+} from '../util/BarUtils';
 import type { LegendPayload } from '../component/DefaultLegendContent';
 import { Formatter } from '../component/DefaultTooltipContent';
 import {
@@ -803,9 +809,11 @@ function BarRectangleWithActiveState(
     entry: BarRectangleItem;
     index: number;
     dataKey: Props['dataKey'];
+    plotClipPath: string | undefined;
   },
 ) {
-  const { shape, activeBar, baseProps, entryStyleOverrides, themedActiveStyles, entry, index, dataKey } = props;
+  const { shape, activeBar, baseProps, entryStyleOverrides, themedActiveStyles, entry, index, dataKey, plotClipPath } =
+    props;
   const activeIndex = useAppSelector(selectActiveTooltipIndex);
   const activeDataKey = useAppSelector(selectActiveTooltipDataKey);
   /*
@@ -909,9 +917,10 @@ function BarRectangleWithActiveState(
   );
 
   if (shouldRenderInLayer) {
+    const clippedContent = <BarStackClipLayer index={entry.originalDataIndex}>{content}</BarStackClipLayer>;
     return (
       <ZIndexLayer zIndex={DefaultZIndexes.activeBar}>
-        <BarStackClipLayer index={entry.originalDataIndex}>{content}</BarStackClipLayer>
+        {plotClipPath ? <Layer clipPath={plotClipPath}>{clippedContent}</Layer> : clippedContent}
       </ZIndexLayer>
     );
   }
@@ -957,7 +966,8 @@ function BarRectangles({
   props: BarRectanglesProps;
 }) {
   const { id, ...svgProps } = svgPropertiesNoEvents(props) ?? {};
-  const { shape, dataKey, activeBar, unthemedColors, themedActiveStyles, paintFill } = props;
+  const { shape, dataKey, activeBar, unthemedColors, themedActiveStyles, paintFill, needClip } = props;
+  const plotClipPath = needClip ? `url(#clipPath-${id})` : undefined;
   // `fill` is the base color, for labels, Legend and Tooltip. The shapes paint with the pattern or gradient.
   const baseProps = paintFill == null ? svgProps : { ...svgProps, fill: paintFill };
 
@@ -1019,6 +1029,7 @@ function BarRectangles({
                 entry={paintedEntry}
                 index={i}
                 dataKey={dataKey}
+                plotClipPath={plotClipPath}
                 animationElapsedTime={animationElapsedTime}
                 isAnimating={isAnimating}
                 isEntrance={isEntrance}
@@ -1454,8 +1465,6 @@ export function computeBarRectangles({
   parentViewBox: CartesianViewBoxRequired;
 }): ReadonlyArray<BarRectangleItem> | undefined {
   const numericAxis = layout === 'horizontal' ? yAxis : xAxis;
-  // @ts-expect-error this assumes that the domain is always numeric, but doesn't check for it
-  const stackedDomain: ReadonlyArray<number> = stackedData ? numericAxis.scale.domain() : null;
   const baseValue = getBaseValueOfBar({ numericAxis });
   const stackedBarStart: number | undefined = numericAxis.scale.map(baseValue);
 
@@ -1468,7 +1477,7 @@ export function computeBarRectangles({
         if (untruncatedValue == null) {
           return null;
         }
-        value = truncateByDomain(untruncatedValue, stackedDomain);
+        value = [untruncatedValue[0], untruncatedValue[1]];
       } else {
         value = getValueByDataKey(entry, dataKey);
 
@@ -1480,11 +1489,11 @@ export function computeBarRectangles({
       const minPointSize = minPointSizeCallback(minPointSizeProp)(value[1], index);
 
       if (layout === 'horizontal') {
-        const baseValueScale = yAxis.scale.map(value[0]);
-        const currentValueScale = yAxis.scale.map(value[1]);
-        if (baseValueScale == null || currentValueScale == null) {
+        const mapped = mapBarValueRange(yAxis.scale, value);
+        if (mapped == null) {
           return null;
         }
+        const [baseValueScale, currentValueScale] = mapped;
         x = getCateCoordinateOfBar({
           axis: xAxis,
           ticks: xAxisTicks,
@@ -1510,11 +1519,11 @@ export function computeBarRectangles({
           height += delta;
         }
       } else {
-        const baseValueScale = xAxis.scale.map(value[0]);
-        const currentValueScale = xAxis.scale.map(value[1]);
-        if (baseValueScale == null || currentValueScale == null) {
+        const mapped = mapBarValueRange(xAxis.scale, value);
+        if (mapped == null) {
           return null;
         }
+        const [baseValueScale, currentValueScale] = mapped;
         x = baseValueScale;
         y = getCateCoordinateOfBar({
           axis: yAxis,
