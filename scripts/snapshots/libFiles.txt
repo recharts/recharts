@@ -44,6 +44,7 @@
   "lib/cartesian/useBrushWindow.js",
   "lib/cartesian/useIsDotOffScreen.js",
   "lib/cartesian/zoomedLineLength.js",
+  "lib/cartesian/zoomedTicks.js",
   "lib/chart",
   "lib/chart/AreaChart.js",
   "lib/chart/BarChart.js",

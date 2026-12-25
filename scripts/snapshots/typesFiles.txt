@@ -44,6 +44,7 @@
   "types/cartesian/useBrushWindow.d.ts",
   "types/cartesian/useIsDotOffScreen.d.ts",
   "types/cartesian/zoomedLineLength.d.ts",
+  "types/cartesian/zoomedTicks.d.ts",
   "types/chart",
   "types/chart/AreaChart.d.ts",
   "types/chart/BarChart.d.ts",

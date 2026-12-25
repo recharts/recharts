@@ -44,6 +44,7 @@
   "es6/cartesian/useBrushWindow.js",
   "es6/cartesian/useIsDotOffScreen.js",
   "es6/cartesian/zoomedLineLength.js",
+  "es6/cartesian/zoomedTicks.js",
   "es6/chart",
   "es6/chart/AreaChart.js",
   "es6/chart/BarChart.js",
