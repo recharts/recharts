@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { ComponentProps } from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, Mock, test, vi } from 'vitest';
 import { createSelector } from 'reselect';
@@ -1587,6 +1587,64 @@ describe('<RadialBar />', () => {
       );
       expect(container.querySelectorAll('.recharts-radial-bar-sector')).toHaveLength(0);
     });
+  });
+});
+
+describe('RadialBar background in layout=centric', () => {
+  const renderCentricChart = (
+    background: RadialBarProps['background'],
+    chartProps: Partial<ComponentProps<typeof RadialBarChart>> = {},
+  ) =>
+    rechartsTestRender(
+      <RadialBarChart
+        width={200}
+        height={200}
+        innerRadius={20}
+        outerRadius={80}
+        layout="centric"
+        data={[{ uv: 40 }, { uv: 60 }]}
+        {...chartProps}
+      >
+        <PolarRadiusAxis type="number" domain={[0, 100]} />
+        <PolarAngleAxis type="category" />
+        <RadialBar background={background} dataKey="uv" barSize={90} isAnimationActive={false} />
+      </RadialBarChart>,
+    );
+
+  it('should render a background sector behind each bar', () => {
+    const { container } = renderCentricChart(true);
+
+    expect(container.querySelectorAll('.recharts-radial-bar-background-sector')).toHaveLength(2);
+  });
+
+  it('should span the whole radius at the angle of the bar', () => {
+    const background = vi.fn(() => null);
+    renderCentricChart(background);
+
+    expect(background).toHaveBeenCalledTimes(2);
+    const radii = { cx: 100, cy: 100, innerRadius: 20, outerRadius: 80 };
+    expect(background).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ ...radii, startAngle: 45, endAngle: 135 }),
+      0,
+    );
+    expect(background).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ ...radii, startAngle: 225, endAngle: 315 }),
+      1,
+    );
+  });
+
+  it('should render a background sector for a missing value', () => {
+    const { container } = renderCentricChart(true, { data: [{ uv: 40 }, { uv: null }] });
+
+    expect(container.querySelectorAll('.recharts-radial-bar-background-sector')).toHaveLength(2);
+  });
+
+  it('should render a background sector when innerRadius is larger than outerRadius', () => {
+    const { container } = renderCentricChart(true, { innerRadius: 80, outerRadius: 20 });
+
+    expect(container.querySelectorAll('.recharts-radial-bar-background-sector')).toHaveLength(2);
   });
 });
 
