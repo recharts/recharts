@@ -170,6 +170,16 @@ describe('numerical domain', () => {
             <Customized component={<ExpectAxisDomain assert={spy} axisType="xAxis" />} />
           </Component>,
         );
+        if (allowDataOverflow) {
+          expectLastCalledWith(spy, [-55, 180]);
+          expectXAxisTicks(container, [
+            { textContent: '0', x: '72.87234042553192', y: '273' },
+            { textContent: '60', x: '146.91489361702128', y: '273' },
+            { textContent: '120', x: '220.95744680851064', y: '273' },
+            { textContent: '180', x: '295', y: '273' },
+          ]);
+          return;
+        }
         expectXAxisTicks(container, [
           {
             textContent: '-60',
@@ -208,6 +218,16 @@ describe('numerical domain', () => {
             <Customized component={<ExpectAxisDomain assert={spy} axisType="xAxis" />} />
           </Component>,
         );
+        if (allowDataOverflow) {
+          expectLastCalledWith(spy, [0, 555]);
+          expectXAxisTicks(container, [
+            { textContent: '0', x: '5', y: '273' },
+            { textContent: '150', x: '83.37837837837839', y: '273' },
+            { textContent: '300', x: '161.75675675675677', y: '273' },
+            { textContent: '450', x: '240.13513513513513', y: '273' },
+          ]);
+          return;
+        }
         expectXAxisTicks(container, [
           {
             textContent: '0',

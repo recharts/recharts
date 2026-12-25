@@ -1437,51 +1437,29 @@ export const combineNiceTicks = (
   axisSettings: RenderableAxisSettings,
   realScaleType: string | undefined,
 ): ReadonlyArray<number> | undefined => {
-  const { niceTicks } = axisSettings;
-
-  if (niceTicks === 'none') {
+  const { niceTicks, tickCount, allowDecimals, allowDataOverflow, type } = axisSettings;
+  const algorithm = niceTicks === 'auto' && realScaleType === 'linear' ? 'adaptive' : niceTicks;
+  if ((algorithm !== 'adaptive' && algorithm !== 'snap125') || !tickCount || !isWellFormedNumberDomain(axisDomain)) {
     return undefined;
   }
 
   const domainDefinition: AxisDomain = getDomainDefinition(axisSettings);
-  const hasDomainAutoKeyword =
-    Array.isArray(domainDefinition) && (domainDefinition[0] === 'auto' || domainDefinition[1] === 'auto');
-
-  if (
-    (niceTicks === 'snap125' || niceTicks === 'adaptive') &&
-    axisSettings != null &&
-    axisSettings.tickCount &&
-    isWellFormedNumberDomain(axisDomain)
-  ) {
-    if (hasDomainAutoKeyword) {
-      return getNiceTickValues(axisDomain, axisSettings.tickCount, axisSettings.allowDecimals, niceTicks);
+  if (Array.isArray(domainDefinition) && (domainDefinition[0] === 'auto' || domainDefinition[1] === 'auto')) {
+    const ticks = getNiceTickValues(axisDomain, tickCount, allowDecimals, algorithm);
+    if (!allowDataOverflow) {
+      return ticks;
     }
-    if (axisSettings.type === 'number') {
-      return getTickValuesFixedDomain(
-        axisDomain as NumberDomain,
-        axisSettings.tickCount,
-        axisSettings.allowDecimals,
-        niceTicks,
-      );
-    }
+    const [lowerBound, upperBound] =
+      axisDomain[0] <= axisDomain[1] ? domainDefinition : [domainDefinition[1], domainDefinition[0]];
+    return ticks.filter(
+      tick =>
+        (!isWellBehavedNumber(lowerBound) || tick >= lowerBound) &&
+        (!isWellBehavedNumber(upperBound) || tick <= upperBound),
+    );
   }
 
-  if (niceTicks === 'auto' && realScaleType === 'linear' && axisSettings != null && axisSettings.tickCount) {
-    // Current magic-selector behaviour: apply nice ticks when the domain contains
-    // an 'auto' keyword (may extend the domain), or for any fixed number-type axis.
-    // Always uses the space-efficient algorithm (adaptive).
-    if (hasDomainAutoKeyword && isWellFormedNumberDomain(axisDomain)) {
-      return getNiceTickValues(axisDomain, axisSettings.tickCount, axisSettings.allowDecimals, 'adaptive');
-    }
-
-    if (axisSettings.type === 'number' && isWellFormedNumberDomain(axisDomain)) {
-      return getTickValuesFixedDomain(
-        axisDomain as NumberDomain,
-        axisSettings.tickCount,
-        axisSettings.allowDecimals,
-        'adaptive',
-      );
-    }
+  if (type === 'number') {
+    return getTickValuesFixedDomain(axisDomain, tickCount, allowDecimals, algorithm);
   }
 
   return undefined;
@@ -1516,11 +1494,19 @@ export const combineAxisDomainWithNiceTicks = (
     Array.isArray(niceTicks) &&
     niceTicks.length > 0
   ) {
-    const minFromDomain = domain[0];
-    const minFromTicks = niceTicks[0] ?? 0;
-    const maxFromDomain = domain[1];
-    const maxFromTicks = niceTicks[niceTicks.length - 1] ?? 0;
-    return [Math.min(minFromDomain, minFromTicks), Math.max(maxFromDomain, maxFromTicks)];
+    const [start, end] = domain;
+    const firstTick = niceTicks[0] ?? 0;
+    const lastTick = niceTicks[niceTicks.length - 1] ?? 0;
+    if (start > end && axisSettings.allowDataOverflow) {
+      const domainDefinition = axisSettings.domain ?? defaultNumericDomain;
+      if (Array.isArray(domainDefinition) && (domainDefinition[0] === 'auto' || domainDefinition[1] === 'auto')) {
+        return [
+          domainDefinition[0] === 'auto' ? Math.max(start, firstTick) : start,
+          domainDefinition[1] === 'auto' ? Math.min(end, lastTick) : end,
+        ];
+      }
+    }
+    return [Math.min(start, firstTick), Math.max(end, lastTick)];
   }
   return domain;
 };
