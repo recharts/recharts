@@ -150,7 +150,10 @@ type PointerPress = {
   dragged: boolean;
 };
 
-type PointerGeometry = Pick<ZoomGestureGeometry, 'getOffset' | 'plotFractions' | 'plotPixels' | 'pointerRegion'>;
+type PointerGeometry = Pick<
+  ZoomGestureGeometry,
+  'getOffset' | 'chartPixels' | 'plotFractions' | 'plotPixels' | 'pointerRegion'
+>;
 
 function isPointerEvent(event: Event): event is PointerEvent {
   return 'pointerId' in event;

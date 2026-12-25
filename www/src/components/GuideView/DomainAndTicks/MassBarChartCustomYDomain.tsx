@@ -92,6 +92,8 @@ const solarSystem = [
 ];
 // #endregion
 
+const massDomain: [number, number] = [1e23, 2e27];
+
 export default function MassBarChartCustomYDomain({ defaultIndex }: { defaultIndex?: number }) {
   return (
     <BarChart
@@ -106,7 +108,7 @@ export default function MassBarChartCustomYDomain({ defaultIndex }: { defaultInd
     >
       <XAxis dataKey="name" />
       <YAxis
-        domain={[1e23, 2e27]}
+        domain={massDomain}
         allowDataOverflow
         width={100}
         label={{ value: 'Mass [kg]', position: 'insideLeft', dx: 0, dy: 20, angle: -90 }}

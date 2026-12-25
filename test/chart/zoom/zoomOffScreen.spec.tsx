@@ -11,6 +11,7 @@ import {
   Cell,
   Brush,
   Dot,
+  ErrorBar,
   Line,
   LineChart,
   Scatter,
@@ -55,6 +56,18 @@ function renderBars(bar: ReactNode, children?: ReactNode) {
       <Probe />
       {children}
     </BarChart>,
+  );
+}
+
+function renderScatter(scatter: ReactNode) {
+  return render(
+    <ScatterChart {...size} data={data}>
+      <XAxis type="number" dataKey="x" domain={[0, 100]} hide />
+      <YAxis type="number" dataKey="y" domain={[0, 100]} hide />
+      {scatter}
+      <ZoomAndPan />
+      <Probe />
+    </ScatterChart>,
   );
 }
 
@@ -282,18 +295,6 @@ describe('elements outside of the zoomed plot area', () => {
       expect(count(container, '.recharts-scatter-symbol')).toBe(0);
     });
 
-    function renderScatter(scatter: ReactNode) {
-      return render(
-        <ScatterChart {...size} data={data}>
-          <XAxis type="number" dataKey="x" domain={[0, 100]} hide />
-          <YAxis type="number" dataKey="y" domain={[0, 100]} hide />
-          {scatter}
-          <ZoomAndPan />
-          <Probe />
-        </ScatterChart>,
-      );
-    }
-
     it.each([
       { name: 'shape', scatter: <Scatter shape={{ size: 40000 }} isAnimationActive={false} /> },
       { name: 'activeShape', scatter: <Scatter activeShape={{ size: 40000 }} isAnimationActive={false} /> },
@@ -503,6 +504,133 @@ describe('elements outside of the zoomed plot area', () => {
       );
       // a custom dot is kept up to one view of 400 px away
       expect(dotsKeptPerSide(container, '.custom')).toBe(10);
+    });
+  });
+
+  describe('ErrorBar', () => {
+    const errorBar = <ErrorBar dataKey={() => 2} isAnimationActive={false} />;
+
+    it('are not rendered on a Line, and come back when the chart zooms out', () => {
+      const { container } = render(
+        <LineChart {...size} data={data}>
+          <XAxis type="number" dataKey="x" domain={[0, 100]} hide />
+          <Line dataKey="uv" isAnimationActive={false}>
+            {errorBar}
+          </Line>
+          <ZoomAndPan />
+          <Probe />
+        </LineChart>,
+      );
+      expect(count(container, '.recharts-errorBar')).toBe(COUNT);
+      setViewport({ x: { start: 0.5, end: 0.6 } });
+      // 11 points from 50 to 60, and one 40 px away on each side
+      expect(count(container, '.recharts-errorBar')).toBe(13);
+      setViewport({ x: { start: 0, end: 1 } });
+      expect(count(container, '.recharts-errorBar')).toBe(COUNT);
+    });
+
+    it('are not rendered on a Bar', () => {
+      const { container } = renderBars(
+        <Bar dataKey="uv" isAnimationActive={false}>
+          {errorBar}
+        </Bar>,
+      );
+      setViewport({ x: { start: 0.5, end: 0.6 } });
+      const xs = Array.from(container.querySelectorAll('.recharts-errorBar line:nth-child(2)')).map(line =>
+        Number(line.getAttribute('x1')),
+      );
+      // 10 bars are visible, 40 px apart, with the error bar in the middle of each. One more is near on each side.
+      expect(xs.filter(x => x >= PLOT_START && x < PLOT_END)).toHaveLength(10);
+      expect(xs).toHaveLength(12);
+    });
+
+    it('are not rendered on a Bar of a vertical chart', () => {
+      const { container } = render(
+        <BarChart {...size} data={data} layout="vertical">
+          <XAxis type="number" hide />
+          <YAxis type="category" dataKey="name" hide />
+          <Bar dataKey="uv" isAnimationActive={false}>
+            {errorBar}
+          </Bar>
+          <ZoomAndPan />
+          <Probe />
+        </BarChart>,
+      );
+      setViewport({ y: { start: 0.5, end: 0.6 } });
+      expect(count(container, '.recharts-errorBar')).toBe(12);
+    });
+
+    it.each([
+      // each error bar goes from its point to the next one, so on the left side one more reaches near the plot
+      { direction: 'x', expected: 14 },
+      { direction: 'y', expected: 13 },
+    ] as const)('are skipped along both axes on a Scatter with direction $direction', ({ direction, expected }) => {
+      const { container } = renderScatter(
+        <Scatter isAnimationActive={false}>
+          <ErrorBar dataKey={() => [0, 1]} direction={direction} isAnimationActive={false} />
+        </Scatter>,
+      );
+      setViewport({ x: { start: 0.5, end: 0.6 } });
+      expect(count(container, '.recharts-errorBar')).toBe(expected);
+
+      // y grows with x, so the points in the visible part of x are far outside of this part of y
+      setViewport({ y: { start: 0.1, end: 0.2 } });
+      expect(count(container, '.recharts-errorBar')).toBe(0);
+    });
+
+    it.each([
+      { direction: 'x', viewport: { x: { start: 0.5, end: 0.6 } } },
+      { direction: 'y', viewport: { y: { start: 0.5, end: 0.6 } } },
+    ] as const)('are kept when they reach the plot from a point outside, with direction $direction', testCase => {
+      const { container } = renderScatter(
+        <Scatter
+          // only the point at 10 has an error large enough to reach the visible part, from 50 to 60
+          data={data.map(entry => ({ ...entry, error: entry.x === 10 ? [0, 45] : [0, 1] }))}
+          isAnimationActive={false}
+        >
+          <ErrorBar dataKey="error" direction={testCase.direction} isAnimationActive={false} />
+        </Scatter>,
+      );
+      setViewport(testCase.viewport);
+      // the 14 in and near the plot, and the one that reaches in
+      expect(count(container, '.recharts-errorBar')).toBe(15);
+    });
+
+    it.each([
+      { name: 'ends', props: { width: 200 } },
+      { name: 'thick lines', props: { strokeWidth: 200 } },
+    ])('are kept when their $name reach the plot', ({ props }) => {
+      const { container } = renderScatter(
+        <Scatter isAnimationActive={false}>
+          <ErrorBar dataKey={() => 2} direction="y" isAnimationActive={false} {...props} />
+        </Scatter>,
+      );
+      setViewport({ x: { start: 0.5, end: 0.6 } });
+      // 200 px is 5 points on each side
+      expect(count(container, '.recharts-errorBar')).toBeGreaterThanOrEqual(21);
+      expect(count(container, '.recharts-errorBar')).toBeLessThan(COUNT);
+    });
+
+    it('are all rendered when a transform can move them', () => {
+      const { container } = renderScatter(
+        <Scatter isAnimationActive={false}>
+          <ErrorBar dataKey={() => 2} direction="y" transform="translate(9 0)" isAnimationActive={false} />
+        </Scatter>,
+      );
+      setViewport({ x: { start: 0.5, end: 0.6 } });
+      expect(count(container, '.recharts-errorBar')).toBe(COUNT);
+    });
+
+    it('are all rendered in the panorama of a Brush', () => {
+      const bar = (
+        <Bar dataKey="uv" isAnimationActive={false}>
+          {errorBar}
+        </Bar>
+      );
+      const { container } = renderBars(bar, <Brush>{bar}</Brush>);
+      setViewport({ x: { start: 0.5, end: 0.6 } });
+      expect(count(container, '.recharts-brush .recharts-errorBar')).toBe(COUNT);
+      expect(count(container, '.recharts-errorBar')).toBe(COUNT + 12);
     });
   });
 });

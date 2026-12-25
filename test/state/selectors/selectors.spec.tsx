@@ -26,12 +26,7 @@ import {
   TooltipPayloadConfiguration,
   TooltipPayloadEntry,
 } from '../../../src/state/tooltipSlice';
-import {
-  ChartDataState,
-  initialChartDataState,
-  setChartData,
-  setDataStartEndIndexes,
-} from '../../../src/state/chartDataSlice';
+import { ChartDataState, initialChartDataState, setChartData } from '../../../src/state/chartDataSlice';
 import { TooltipTrigger } from '../../../src/chart/types';
 import { produceState } from '../../helper/produceState';
 import { arrayTooltipSearcher } from '../../../src/state/optionsSlice';
@@ -443,11 +438,7 @@ describe('selectTooltipPayload', () => {
         activeGraphicalItemId: tooltipSettings.settings.graphicalItemId,
       }),
     );
-    store.dispatch(setDataStartEndIndexes({ startIndex: 1, endIndex: 10 }));
-    /*
-     * Brush start and end indexes address the chart-level data array.
-     * The item's own data is used as given, so index 0 is its first entry.
-     */
+    // The item's own data is used as given, so index 0 is its first entry.
     const expectedEntry: TooltipPayloadEntry = {
       name: 1,
       dataKey: 'y',
@@ -541,8 +532,6 @@ describe('selectTooltipPayload', () => {
         { name: 'Page B', pv: 200 },
         { name: 'Page A', pv: 300 },
       ],
-      dataStartIndex: 0,
-      dataEndIndex: 2,
     };
     const tooltipPayloadConfiguration: TooltipPayloadConfiguration = {
       settings: {
@@ -578,8 +567,6 @@ describe('selectTooltipPayload', () => {
         { name: 'Page B', pv: 200 },
         { name: 'Page A', pv: 300 },
       ],
-      dataStartIndex: 0,
-      dataEndIndex: 2,
     };
     const tooltipPayloadConfiguration: TooltipPayloadConfiguration = {
       settings: {
