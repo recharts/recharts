@@ -1,0 +1,375 @@
+import type { MouseEvent as ReactMouseEvent, TouchEvent as ReactTouchEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { BrushStartEndIndex, OnBrushUpdate } from '../context/brushUpdateContext';
+import { useChartData } from '../context/chartDataContext';
+import { useGetChartScaleX } from '../context/chartElementContext';
+import type { ChartData } from '../state/chartDataSlice';
+import { useAppDispatch, useAppSelector, useAppStateReader } from '../state/hooks';
+import { selectCategoricalDimension, selectCategoricalViewport } from '../state/selectors/axisSelectors';
+import {
+  isSamePlacement,
+  selectActiveZoomControl,
+  selectDataPlacement,
+  selectIsBrushFlipped,
+  selectNarrowestBrushWidth,
+  selectVisibleDataIndexes,
+} from '../state/selectors/visibleDataSelectors';
+import type { RechartsRootState } from '../state/store';
+import { setAxisViewport } from '../state/zoomSlice';
+import {
+  dataIndexesInViewport,
+  dataIndexExtent,
+  DataPlacement,
+  endIndexAfterDataChange,
+  nextDataEdge,
+  viewportOfDataIndexes,
+} from '../util/zoom/dataIndexViewport';
+import { AxisViewport, FULL_VIEWPORT, getViewportWidth, viewportsEqual } from '../util/zoom/viewport';
+import { panViewport } from '../util/zoom/viewportMath';
+import { axisViewportToPixelWindow } from '../util/zoom/viewportWindow';
+import { clampDimensionToMaxZoom } from '../util/zoom/zoomActions';
+
+/*
+ * What a Brush selects is the zoom viewport of the categorical axis. The viewport is the only state:
+ * these hooks draw the window of the Brush over it, change it when the user moves the window, and
+ * translate it from and to the data indexes in the props of the Brush.
+ */
+
+/** `startX` is always the left traveller: the travellers cannot be moved past each other. */
+export type BrushTravellerId = 'startX' | 'endX';
+
+export type BrushPointerEvent = ReactMouseEvent<SVGGElement> | ReactTouchEvent<SVGGElement>;
+
+function isSameIndexes(a: BrushStartEndIndex, b: BrushStartEndIndex): boolean {
+  return a.startIndex === b.startIndex && a.endIndex === b.endIndex;
+}
+
+function useWriteViewport(): (state: RechartsRootState, viewport: AxisViewport) => void {
+  const dispatch = useAppDispatch();
+  return useCallback(
+    (state, viewport) => {
+      const dimension = selectCategoricalDimension(state);
+      if (dimension != null && !viewportsEqual(state.zoom.viewport[dimension], viewport)) {
+        dispatch(setAxisViewport({ dimension, viewport }));
+      }
+    },
+    [dispatch],
+  );
+}
+
+/**
+ * Moves the viewport to `startIndex` and `endIndex`, and reports the visible data indexes to `onChange`.
+ *
+ * One function does both, so that moving the viewport always comes before reporting:
+ * - When the props change, or the data points move along the axis, the viewport moves to the data points
+ *   that the props ask for, unless it shows them already. An app that passes back what `onChange`
+ *   reported therefore does not snap a smooth drag to the data points.
+ * - Without `startIndex` the Brush keeps its first index. Without `endIndex`, new data only moves an end
+ *   that was on the last data point. Without either, only new data moves the viewport. A new array with
+ *   its points in the same places moves nothing, so data written inline is fine.
+ * - `onChange` reports the indexes whenever they change, whatever moved the viewport: the Brush, a
+ *   gesture, `useZoom` or a chart with the same `syncId`. Indexes that the props ask for are not reported.
+ */
+export function useBrushIndexes({
+  startIndex,
+  endIndex,
+  onChange,
+}: {
+  startIndex: number | undefined;
+  endIndex: number | undefined;
+  onChange: OnBrushUpdate | undefined;
+}): void {
+  const readState = useAppStateReader();
+  const writeViewport = useWriteViewport();
+  const visibleDataIndexes = useAppSelector(selectVisibleDataIndexes);
+  const currentPlacement = useAppSelector(selectDataPlacement);
+  const chartData = useChartData();
+
+  /** The indexes last told to the app through `onChange`, or that its own props asked for. */
+  const reported = useRef<BrushStartEndIndex | null>(null);
+  /** What the indexes were last applied to. */
+  const applied = useRef<{
+    startIndex: number | undefined;
+    endIndex: number | undefined;
+    placement: DataPlacement;
+    data: ChartData;
+  } | null>(null);
+
+  const showAndReport = useCallback((): void => {
+    // Read from the store: an earlier child can move the viewport before the render that shows it.
+    const state = readState();
+    const placement = state == null ? undefined : selectDataPlacement(state);
+    const data = state?.chartData.chartData;
+    if (state == null || placement == null || data == null || data.length === 0) {
+      // The axis has no scale yet, or the data is empty. Data that comes back continues from the last indexes.
+      return;
+    }
+    let visible: BrushStartEndIndex = selectVisibleDataIndexes(state);
+    if (reported.current == null) {
+      reported.current = visible;
+    }
+    const previous = applied.current;
+    applied.current = { startIndex, endIndex, placement, data };
+    // Not by reference: the data in the store is empty for a moment whenever the chart gets a new array.
+    const isMoved = previous == null || !isSamePlacement(previous.placement, placement);
+    const isDataChanged = previous != null && previous.data !== data && isMoved;
+    const isPropsChanged = previous == null || previous.startIndex !== startIndex || previous.endIndex !== endIndex;
+    const isControlled = startIndex != null || endIndex != null;
+
+    if (isControlled ? isPropsChanged || isMoved : isDataChanged) {
+      // The viewport shows other indexes of the new data, so the first one before it is the last reported one.
+      const from = startIndex ?? (isDataChanged ? reported.current : visible).startIndex;
+      const lastIndex = data.length - 1;
+      const defaultEnd = isDataChanged
+        ? endIndexAfterDataChange(reported.current.endIndex, previous.data.length, data.length)
+        : lastIndex;
+      // A `startIndex` past the kept end shows the data up to the last point.
+      const to = endIndex ?? (defaultEnd < from ? lastIndex : defaultEnd);
+      const requested = viewportOfDataIndexes(placement, { startIndex: from, endIndex: to });
+      /*
+       * These can be more than the props ask for, when data points share a category or are not sorted along the axis.
+       * When the viewport shows just what the props ask for, it stays: the user dragged it there.
+       */
+      const requestedIndexes = isSameIndexes(visible, { startIndex: from, endIndex: to })
+        ? visible
+        : dataIndexesInViewport(placement, requested);
+      if (isControlled) {
+        reported.current = requestedIndexes;
+      }
+      if (!isSameIndexes(visible, requestedIndexes)) {
+        const control = selectActiveZoomControl(state);
+        // `maxZoom` can widen the range, and then the Brush shows other indexes than requested, and reports them.
+        const next = control == null ? requested : clampDimensionToMaxZoom(requested, control.maxZoom);
+        writeViewport(state, next);
+        visible = dataIndexesInViewport(placement, next);
+      }
+    }
+    if (!isSameIndexes(reported.current, visible)) {
+      reported.current = visible;
+      onChange?.(visible);
+    }
+  }, [startIndex, endIndex, onChange, readState, writeViewport]);
+
+  /*
+   * The axes, the series and `ZoomAndPan` get into the store in layout effects, and the data in an effect of a
+   * component that comes before the chart's children. React runs all effects of a commit before it renders again,
+   * so here the store has everything that the next render draws. Moving the viewport now makes that render draw only
+   * the selection. Without this, a chart that mounts or gets its data draws all of the data first, only for the
+   * layout effect below to replace it. It runs after every render, to not miss new data.
+   * It is also always the first to apply the indexes: the layout effects of a `ZoomAndPan` that comes after the
+   * Brush run later than those of the Brush, which would not know its `maxZoom` yet.
+   */
+  useEffect(showAndReport);
+
+  useLayoutEffect(() => {
+    if (applied.current != null) {
+      showAndReport();
+    }
+    // The selected values are not read: they run the effect again when the viewport or the data changes.
+  }, [visibleDataIndexes, currentPlacement, chartData, showAndReport]);
+}
+
+/** Moves one edge of the viewport, up to `minWidth` from the other edge, which keeps its exact value. */
+function moveEdge(viewport: AxisViewport, edge: keyof AxisViewport, to: number, minWidth: number): AxisViewport {
+  if (to === viewport[edge]) {
+    return viewport;
+  }
+  if (edge === 'start') {
+    return { start: Math.min(Math.max(to, 0), viewport.end - minWidth), end: viewport.end };
+  }
+  return { start: viewport.start, end: Math.max(Math.min(to, 1), viewport.start + minWidth) };
+}
+
+/** A viewport already zoomed in deeper than the Brush can, for example by `useZoom` with a higher limit, keeps its depth. */
+function narrowestWidth(state: RechartsRootState, viewport: AxisViewport): number {
+  return Math.min(selectNarrowestBrushWidth(state), getViewportWidth(viewport));
+}
+
+/** On a flipped axis the left traveller is over the end of the viewport. */
+function edgeOfTraveller(id: BrushTravellerId, isFlipped: boolean): keyof AxisViewport {
+  return (id === 'startX') === isFlipped ? 'end' : 'start';
+}
+
+function pageXOf(event: MouseEvent | TouchEvent | BrushPointerEvent): number | undefined {
+  return 'changedTouches' in event ? event.changedTouches[0]?.pageX : event.pageX;
+}
+
+type Drag = {
+  target: 'slide' | BrushTravellerId;
+  startPageX: number;
+  /** The viewport when the drag started: every move of what is dragged is measured from it, so nothing drifts. */
+  viewport: AxisViewport;
+};
+
+/** Where the window of the Brush is, and the handlers that move it. */
+export type BrushWindow = {
+  /** Pixel position of the left edge of the left traveller. */
+  startX: number;
+  /** Pixel position of the left edge of the right traveller. */
+  endX: number;
+  /** The visible data index at the left traveller. */
+  leftIndex: number;
+  /** The visible data index at the right traveller. */
+  rightIndex: number;
+  isDragging: boolean;
+  onSlideDragStart: (event: BrushPointerEvent) => void;
+  travellerDragStartHandlers: Record<BrushTravellerId, (event: BrushPointerEvent) => void>;
+  onTravellerMoveKeyboard: (direction: -1 | 1, id: BrushTravellerId) => void;
+};
+
+/** Whether the last visible data point is at the left end: on a flipped axis, or when the data descends along it. */
+function isLastIndexLeft(
+  placement: DataPlacement | undefined,
+  { startIndex, endIndex }: BrushStartEndIndex,
+  isFlipped: boolean,
+): boolean {
+  if (placement == null) {
+    return isFlipped;
+  }
+  const distance = dataIndexExtent(placement, endIndex).start - dataIndexExtent(placement, startIndex).start;
+  // `NaN` when one of the data points is not on the axis.
+  return distance < 0 ? !isFlipped : isFlipped;
+}
+
+const noDataIndexes: BrushStartEndIndex = { startIndex: 0, endIndex: 0 };
+
+/**
+ * Draws the window of the Brush over the viewport, and lets the user move it: dragging the slide pans,
+ * and dragging a traveller or moving it with the arrow keys zooms.
+ */
+export function useBrushWindow({
+  x,
+  width,
+  gap,
+  onDragEnd,
+}: {
+  /** Pixel position of a traveller at the left end of the Brush. */
+  x: number;
+  /** How far a traveller moves from one end of the Brush to the other, in pixels. */
+  width: number;
+  gap: number;
+  onDragEnd: OnBrushUpdate | undefined;
+}): BrushWindow {
+  const readState = useAppStateReader();
+  const writeViewport = useWriteViewport();
+  const getChartScaleX = useGetChartScaleX();
+  const viewport = useAppSelector(selectCategoricalViewport) ?? FULL_VIEWPORT;
+  const isFlipped = useAppSelector(selectIsBrushFlipped) ?? false;
+  const placement = useAppSelector(selectDataPlacement);
+  const visible = useAppSelector(selectVisibleDataIndexes) ?? noDataIndexes;
+
+  const dragRef = useRef<Drag | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  // Read at event time, so the window listeners need not be attached again when these change.
+  const latest = useRef({ width, gap, onDragEnd });
+  useLayoutEffect(() => {
+    latest.current = { width, gap, onDragEnd };
+  });
+
+  const onMove = useCallback(
+    (event: MouseEvent | TouchEvent) => {
+      const drag = dragRef.current;
+      const pageX = pageXOf(event);
+      const state = readState();
+      if (drag == null || pageX == null || state == null || latest.current.width <= 0) {
+        return;
+      }
+      // The Brush is in chart pixels, and the pointer in screen pixels.
+      const right = (pageX - drag.startPageX) / getChartScaleX() / latest.current.width;
+      const isFlippedNow = selectIsBrushFlipped(state);
+      const delta = isFlippedNow ? -right : right;
+      if (drag.target === 'slide') {
+        writeViewport(state, panViewport(drag.viewport, delta));
+      } else {
+        const edge = edgeOfTraveller(drag.target, isFlippedNow);
+        // The other edge is the current one: new props or data can move it during the drag.
+        const current = selectCategoricalViewport(state);
+        // Something else can also have zoomed in deeper than the Brush can since the drag started.
+        const minWidth = Math.min(narrowestWidth(state, drag.viewport), getViewportWidth(current));
+        writeViewport(state, moveEdge(current, edge, drag.viewport[edge] + delta, minWidth));
+      }
+    },
+    [readState, writeViewport, getChartScaleX],
+  );
+
+  const onEnd = useCallback(() => {
+    const wasDragging = dragRef.current != null;
+    dragRef.current = null;
+    setIsDragging(false);
+    window.removeEventListener('mousemove', onMove, true);
+    window.removeEventListener('touchmove', onMove, true);
+    window.removeEventListener('mouseup', onEnd, true);
+    window.removeEventListener('touchend', onEnd, true);
+    window.removeEventListener('touchcancel', onEnd, true);
+    const state = readState();
+    if (wasDragging && state != null) {
+      latest.current.onDragEnd?.(selectVisibleDataIndexes(state));
+    }
+  }, [onMove, readState]);
+
+  // Stop listening when the Brush unmounts in the middle of a drag. The drag did not end, so `onDragEnd` is not called.
+  useEffect(
+    () => () => {
+      dragRef.current = null;
+      onEnd();
+    },
+    [onEnd],
+  );
+
+  const startDrag = useCallback(
+    (target: Drag['target'], event: BrushPointerEvent) => {
+      const pageX = pageXOf(event);
+      const state = readState();
+      if (pageX == null || state == null) {
+        return;
+      }
+      dragRef.current = { target, startPageX: pageX, viewport: selectCategoricalViewport(state) };
+      setIsDragging(true);
+      window.addEventListener('mousemove', onMove, true);
+      window.addEventListener('touchmove', onMove, true);
+      window.addEventListener('mouseup', onEnd, true);
+      window.addEventListener('touchend', onEnd, true);
+      window.addEventListener('touchcancel', onEnd, true);
+    },
+    [readState, onMove, onEnd],
+  );
+
+  const onSlideDragStart = useCallback((event: BrushPointerEvent) => startDrag('slide', event), [startDrag]);
+  const travellerDragStartHandlers = useMemo(
+    (): BrushWindow['travellerDragStartHandlers'] => ({
+      startX: event => startDrag('startX', event),
+      endX: event => startDrag('endX', event),
+    }),
+    [startDrag],
+  );
+
+  const onTravellerMoveKeyboard = useCallback(
+    (direction: -1 | 1, id: BrushTravellerId) => {
+      const state = readState();
+      const placementNow = state == null ? undefined : selectDataPlacement(state);
+      if (state == null || placementNow == null) {
+        return;
+      }
+      const current = selectCategoricalViewport(state);
+      const isFlippedNow = selectIsBrushFlipped(state);
+      const edge = edgeOfTraveller(id, isFlippedNow);
+      const axisDirection = isFlippedNow === direction > 0 ? -1 : 1;
+      const to = nextDataEdge(placementNow, edge, current[edge], axisDirection, latest.current.gap);
+      writeViewport(state, moveEdge(current, edge, to, narrowestWidth(state, current)));
+    },
+    [readState, writeViewport],
+  );
+
+  const pixels = axisViewportToPixelWindow(viewport, x, width, isFlipped);
+  const isSwapped = isLastIndexLeft(placement, visible, isFlipped);
+  return {
+    startX: pixels.start,
+    endX: pixels.end,
+    leftIndex: isSwapped ? visible.endIndex : visible.startIndex,
+    rightIndex: isSwapped ? visible.startIndex : visible.endIndex,
+    isDragging,
+    onSlideDragStart,
+    travellerDragStartHandlers,
+    onTravellerMoveKeyboard,
+  };
+}

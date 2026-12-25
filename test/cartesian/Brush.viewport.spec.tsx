@@ -1,4 +1,4 @@
-import React, { ReactNode } from 'react';
+import React, { ReactNode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
 import {
@@ -17,6 +17,7 @@ import {
   useZoom,
   XAxis,
   YAxis,
+  ZoomWheel,
 } from '../../src';
 import type { UseZoomResult } from '../../src';
 import { assertNotNull } from '../helper/assertNotNull';
@@ -215,7 +216,7 @@ describe('Brush without ZoomAndPan', () => {
     });
   });
 
-  it('moves the travellers to a selection that changed during a drag when the drag ends', () => {
+  it('follows a viewport that changes from outside during a drag', () => {
     const onDragEnd = vi.fn();
     const chart = (
       <LineChart width={400} height={300} data={evenData(11)}>
@@ -236,15 +237,160 @@ describe('Brush without ZoomAndPan', () => {
 
     fireEvent.mouseDown(slide, { clientX: 200 });
     zoomX(0.4, 0.8);
-    expect(positions(container)).toEqual(before);
+    const after = positions(container);
     fireEvent.mouseUp(window);
 
     expect(onDragEnd).toHaveBeenCalledExactlyOnceWith({ startIndex: 4, endIndex: 8 });
     const [startBefore = NaN, endBefore = NaN] = before;
-    const [start = NaN, end = NaN] = positions(container);
+    const [start = NaN, end = NaN] = after;
+    expect(positions(container)).toEqual(after);
     const twoIndexes = (endBefore - startBefore) / 2;
     expect(start - startBefore).toBeCloseTo(twoIndexes, 0);
     expect(end - endBefore).toBeCloseTo(twoIndexes, 0);
+  });
+
+  describe('dragging', () => {
+    const renderBars = (props: { reversed?: boolean; zoom?: ReactNode } = {}) =>
+      render(
+        <BarChart width={400} height={300} data={evenData(10)}>
+          <XAxis dataKey="x" reversed={props.reversed} />
+          <Bar dataKey="uv" isAnimationActive={false} />
+          {/* 380px between the ends of the Brush */}
+          <Brush travellerWidth={10} />
+          {props.zoom}
+          <Probe />
+        </BarChart>,
+      );
+    const dragTraveller = (container: Element, index: 0 | 1, distance: number) => {
+      const traveller = container.querySelectorAll('.recharts-brush-traveller')[index];
+      assertNotNull(traveller);
+      fireEvent.mouseDown(traveller, { clientX: 200 });
+      fireEvent.mouseMove(window, { clientX: 200 + distance });
+      fireEvent.mouseUp(window);
+    };
+
+    it('moves smoothly between data points', () => {
+      const { container } = renderBars();
+      dragTraveller(container, 0, 95);
+      expect(getApi().viewport.x.start).toBeCloseTo(0.25);
+    });
+
+    it('does not zoom in further than one data point', () => {
+      const { container } = renderBars();
+      dragTraveller(container, 0, 1000);
+      expect(getApi().viewport.x.start).toBeCloseTo(0.9);
+      expect(getApi().viewport.x.end).toBe(1);
+    });
+
+    it('moves the end of the viewport with the left traveller on a reversed axis', () => {
+      const { container } = renderBars({ reversed: true });
+      dragTraveller(container, 0, 95);
+      expect(getApi().viewport.x.start).toBe(0);
+      expect(getApi().viewport.x.end).toBeCloseTo(0.75);
+    });
+
+    it('works the same next to a single zoom gesture', () => {
+      const { container } = renderBars({ zoom: <ZoomWheel /> });
+      dragTraveller(container, 1, -95);
+      expect(getApi().viewport.x.end).toBeCloseTo(0.75);
+    });
+
+    it('keeps the other edge where new props moved it during the drag', () => {
+      const chart = (endIndex: number) => (
+        <BarChart width={400} height={300} data={evenData(10)}>
+          <Bar dataKey="uv" isAnimationActive={false} />
+          <Brush travellerWidth={10} startIndex={2} endIndex={endIndex} />
+          <Probe />
+        </BarChart>
+      );
+      const { container, rerender } = render(chart(5));
+      const traveller = container.querySelector('.recharts-brush-traveller');
+      assertNotNull(traveller);
+      fireEvent.mouseDown(traveller, { clientX: 100 });
+      rerender(chart(7));
+      fireEvent.mouseMove(window, { clientX: 100 - 38 });
+      expect(getApi().viewport.x.start).toBeCloseTo(0.1);
+      expect(getApi().viewport.x.end).toBeCloseTo(0.8);
+    });
+  });
+
+  it('keeps both ends on the axis when something else zooms in deep during a drag', () => {
+    const { container } = render(
+      <BarChart width={400} height={300} data={evenData(10)}>
+        <Bar dataKey="uv" isAnimationActive={false} />
+        <Brush travellerWidth={10} />
+        <Probe />
+      </BarChart>,
+    );
+    const traveller = container.querySelector('.recharts-brush-traveller');
+    assertNotNull(traveller);
+    fireEvent.mouseDown(traveller, { clientX: 100 });
+    zoomX(0, 0.05);
+    fireEvent.mouseMove(window, { clientX: 200 });
+    expect(getApi().viewport.x.start).toBeCloseTo(0);
+    expect(getApi().viewport.x.end).toBeCloseTo(0.05);
+  });
+
+  it('does not snap a controlled Brush to the data points when the data is not sorted along the axis', () => {
+    const unsorted = [0, 80, 20, 70, 100].map(x => ({ x, uv: 1 }));
+    const onChange = vi.fn();
+    const Controlled = () => {
+      const [range, setRange] = useState<{ startIndex?: number; endIndex?: number }>({});
+      return (
+        <LineChart width={400} height={300} data={unsorted}>
+          <XAxis dataKey="x" type="number" domain={[0, 100]} />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Brush
+            {...range}
+            onChange={next => {
+              onChange(next);
+              setRange(next);
+            }}
+          />
+          <Probe />
+        </LineChart>
+      );
+    };
+    render(<Controlled />);
+    zoomX(0, 0.3);
+    expect(getApi().viewport.x).toEqual({ start: 0, end: 0.3 });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 0, endIndex: 2 });
+  });
+
+  it('applies the indexes again when a missing data entry gets a place on the axis', () => {
+    const chart = (third: { name: string; uv: number } | undefined) => {
+      const names: Array<{ name: string; uv: number } | undefined> = [
+        { name: 'A', uv: 1 },
+        { name: 'B', uv: 1 },
+        third,
+      ];
+      return (
+        <BarChart width={400} height={300} data={names}>
+          <XAxis dataKey="name" allowDuplicatedCategory={false} />
+          <Bar dataKey="uv" isAnimationActive={false} />
+          <Brush startIndex={2} endIndex={2} />
+          <Probe />
+        </BarChart>
+      );
+    };
+    const { rerender } = render(chart(undefined));
+    rerender(chart({ name: 'B', uv: 1 }));
+    expect(getApi().viewport.x).toEqual({ start: 0.5, end: 1 });
+  });
+
+  it('keeps the zoom when the chart renders again with an equal array of data that shares categories', () => {
+    const chart = () => (
+      <BarChart width={400} height={300} data={['A', 'A', 'B', 'C', 'C'].map(name => ({ name, uv: 1 }))}>
+        <XAxis dataKey="name" allowDuplicatedCategory={false} />
+        <Bar dataKey="uv" isAnimationActive={false} />
+        <Brush />
+        <Probe />
+      </BarChart>
+    );
+    const { rerender } = render(chart());
+    zoomX(0.1, 0.5);
+    rerender(chart());
+    expect(getApi().viewport.x).toEqual({ start: 0.1, end: 0.5 });
   });
 
   it('renders only the elements in and near the selection', () => {

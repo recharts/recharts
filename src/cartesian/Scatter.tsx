@@ -966,7 +966,14 @@ function SymbolsWithAnimation({
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks();
   const layout = useCartesianChartLayout();
   const zoomProjection = useZoomProjection(props.xAxisId, props.yAxisId);
-  const zoomAware = useZoomAwareAnimation(points, props, zoomProjection, projectScatterPoints);
+  const zoomAware = useZoomAwareAnimation(
+    points,
+    props,
+    zoomProjection,
+    projectScatterPoints,
+    undefined,
+    isAnimationActive === false,
+  );
   /*
    * No shortcut for the default interpolator: it moves the symbol centers but keeps `x` and `y` of the
    * target, while the projection moves `x` and `y` by how far their center moves, so the two only agree
@@ -977,6 +984,7 @@ function SymbolsWithAnimation({
     undefined,
     zoomProjection,
     projectScatterPoints,
+    isAnimationActive === false,
   );
 
   if (layout == null) return null;
