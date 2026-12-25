@@ -179,6 +179,16 @@ export function AnimatedItems<ItemType, LayoutType extends CartesianLayout | Pol
     }
   }, [staticItems, previousItemsRef]);
 
+  /*
+   * A new animation cycle must never unmount the rendered children: browsers do not fire
+   * `mouseleave`/`mouseout` for a DOM node that is removed while hovered, so remounting the
+   * animated items (for example when a hover handler re-renders the chart and starts a new cycle)
+   * leaves tooltips and mouse-event driven styling stuck in their hovered state.
+   * https://github.com/recharts/recharts/issues/5805
+   *
+   * `JavascriptAnimate` restarts its timeline in place when `animationId` changes, so the children
+   * keep their DOM nodes and only their props update.
+   */
   return (
     <JavascriptAnimate
       animationId={animationId}
@@ -188,7 +198,6 @@ export function AnimatedItems<ItemType, LayoutType extends CartesianLayout | Pol
       easing={animationEasing}
       onAnimationEnd={onAnimationEnd}
       onAnimationStart={onAnimationStart}
-      key={props.staticFrame == null ? animationId : undefined}
     >
       {(animationElapsedTime: number) => {
         const isEntrance = rawPrevItems == null;
