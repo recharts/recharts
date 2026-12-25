@@ -36,17 +36,14 @@ import {
   ZAxisSettings,
 } from '../cartesianAxisSlice';
 import { RechartsRootState } from '../store';
-import {
-  selectChartDataWithIndexes,
-  selectChartDataWithIndexesIfNotInPanoramaPosition4,
-  selectChartDataSliceIfNotInPanorama,
-} from './dataSelectors';
+import type { ValueAxisFit, ZoomDimension } from '../zoomSlice';
+import { selectChartDataArray, selectChartDataState } from './dataSelectors';
 import {
   isWellFormedNumberDomain,
   numericalDomainSpecifiedWithoutRequiringData,
   parseNumericalUserDomain,
 } from '../../util/isDomainSpecifiedByUser';
-import { AppliedChartData, ChartData, ChartDataState, getBrushSliceIndexes } from '../chartDataSlice';
+import { AppliedChartData, ChartData } from '../chartDataSlice';
 import { getPercentValue, hasDuplicate, isNotNil, isNumOrStr, mathSign } from '../../util/DataUtils';
 import {
   BaseCartesianGraphicalItemSettings,
@@ -436,10 +433,79 @@ export const selectCartesianGraphicalItemsData: (
   },
 });
 
-export const combineDisplayedData = (
-  graphicalItemsData: ChartData,
-  { chartData = [], dataStartIndex, dataEndIndex }: ChartDataState,
-): ChartData => {
+/**
+ * The zoom dimension of the categorical axis: `x` in a horizontal chart, `y` in a vertical one, and
+ * `undefined` in a chart that cannot zoom.
+ */
+export const selectCategoricalDimension = (state: RechartsRootState): ZoomDimension | undefined => {
+  const layout = selectChartLayout(state);
+  if (layout === 'horizontal') {
+    return 'x';
+  }
+  if (layout === 'vertical') {
+    return 'y';
+  }
+  return undefined;
+};
+
+/**
+ * The viewport of the categorical axis: along `x` in a horizontal chart, along `y` in a vertical one.
+ */
+export const selectCategoricalViewport = (state: RechartsRootState): AxisViewport => {
+  const dimension = selectCategoricalDimension(state);
+  return dimension == null ? FULL_VIEWPORT : state.zoom.viewport[dimension];
+};
+
+/*
+ * Zoom keeps all the data and stretches the axis range, so the viewport decides what is visible. A
+ * Brush used to slice the data instead, and then the value axis fitted the data in the slice. To keep
+ * that, a Brush registers a `ValueAxisFit`, and the value axis fits the data visible in the viewport
+ * of the categorical axis, unless the chart has `ZoomAndPan`, whose zoom keeps the value axis as it is.
+ * Charts without a Brush do not bundle the code that finds the visible data.
+ */
+
+/** How the value axis fits the visible data, or `undefined` when it keeps the domain of all the data. */
+const selectActiveValueAxisFit = (state: RechartsRootState): ValueAxisFit | undefined => {
+  const fit = state.zoom.valueAxisFit;
+  if (
+    fit == null ||
+    isFullViewport(selectCategoricalViewport(state)) ||
+    Object.keys(state.zoom.fullValueDomainOwners).length > 0
+  ) {
+    return undefined;
+  }
+  return fit;
+};
+
+/**
+ * The indexes of the chart data that the domain of the given axis covers: on the value axis of a zoomed
+ * chart with a Brush, the data visible in the viewport of the categorical axis. Otherwise `undefined`,
+ * which means all of it.
+ */
+const selectDataIndexesInAxisDomain = (
+  state: RechartsRootState,
+  axisType: AllAxisTypes,
+  _axisId: AxisId,
+  isPanorama: boolean,
+): ReadonlyArray<number> | undefined => {
+  if (isPanorama || !isValueAxis(selectChartLayout(state), axisType)) {
+    return undefined;
+  }
+  return selectActiveValueAxisFit(state)?.selectVisibleIndexes(state);
+};
+
+/** The chart data that the domain of the given axis covers. Items with data of their own are not part of it. */
+const selectChartDataArrayInAxisDomain: (
+  state: RechartsRootState,
+  axisType: AllAxisTypes,
+  axisId: AxisId,
+  isPanorama: boolean,
+) => ChartData = createSelector(
+  [selectChartDataArray, selectDataIndexesInAxisDomain],
+  (chartData, indexes): ChartData => indexes?.map(index => chartData[index]) ?? chartData,
+);
+
+export const combineDisplayedData = (graphicalItemsData: ChartData, chartData: ChartData): ChartData => {
   if (graphicalItemsData.length > 0) {
     /*
      * There is no slicing when data is defined on graphical items. Why?
@@ -448,17 +514,13 @@ export const combineDisplayedData = (
      * So Brush will never show up in a Scatter chart for example.
      * This is something we will need to fix.
      *
-     * Now, when the root chart data is not defined, the dataEndIndex is 0,
-     * which means the itemsData will be sliced to an empty array anyway.
-     * But that's an implementation detail, and we can fix that too.
-     *
      * Also, in absence of Axis dataKey, we use the dataKey from each item, respectively.
      * This is the usual pattern for numerical axis, that is the one where bars go up:
      * users don't specify any dataKey by default and expect the axis to "just match the data".
      */
     return graphicalItemsData;
   }
-  return chartData.slice(dataStartIndex, dataEndIndex + 1);
+  return chartData;
 };
 
 /**
@@ -474,7 +536,7 @@ export const selectDisplayedData: (
   axisId: AxisId,
   isPanorama: boolean,
 ) => ChartData = createSelector(
-  [selectCartesianGraphicalItemsData, selectChartDataWithIndexesIfNotInPanoramaPosition4],
+  [selectCartesianGraphicalItemsData, selectChartDataArrayInAxisDomain],
   combineDisplayedData,
 );
 
@@ -515,7 +577,7 @@ export const combineAllAppliedValues = (
   displayedData: ChartData,
   axisSettings: BaseCartesianAxis,
   items: ReadonlyArray<GraphicalItemSettings>,
-  { chartData = [], dataStartIndex, dataEndIndex }: ChartDataState,
+  chartData: ChartData,
   anyItemUsesChartData: boolean,
   graphicalItemsData: ChartData,
   layout: LayoutType | undefined,
@@ -523,8 +585,7 @@ export const combineAllAppliedValues = (
 ): AppliedChartData => {
   const appliedValues = combineAppliedValues(displayedData, axisSettings, items, layout, axisType);
   if (anyItemUsesChartData && axisSettings?.dataKey != null && graphicalItemsData.length > 0) {
-    const chartDataSlice = chartData.slice(dataStartIndex, dataEndIndex + 1);
-    const chartAppliedValues: AppliedChartData = chartDataSlice
+    const chartAppliedValues: AppliedChartData = chartData
       .map(item => ({ value: getValueByDataKey(item, axisSettings.dataKey) }))
       .filter(av => av.value != null);
     return [...chartAppliedValues, ...appliedValues];
@@ -548,7 +609,7 @@ export const selectAllAppliedValues: (
     selectDisplayedData,
     selectBaseAxis,
     selectCartesianItemsSettings,
-    selectChartDataWithIndexesIfNotInPanoramaPosition4,
+    selectChartDataArrayInAxisDomain,
     selectAnyCartesianItemsUsesChartData,
     selectCartesianGraphicalItemsData,
     selectChartLayout,
@@ -703,7 +764,7 @@ export const selectDisplayedStackedData: (
   axisId: AxisId,
   isPanorama: boolean,
 ) => DisplayedStackedData = createSelector(
-  [selectStackedCartesianItemsSettings, selectChartDataWithIndexesIfNotInPanoramaPosition4, selectTooltipAxis],
+  [selectStackedCartesianItemsSettings, selectChartDataState, selectTooltipAxis],
   combineDisplayedStackedData,
 );
 
@@ -770,9 +831,10 @@ export const selectAllErrorBarSettings = (state: RechartsRootState): ErrorBarsSt
 function extendDomainToStackedErrorBars(
   domainOfStackGroups: NumberDomain | undefined,
   stackGroups: AllStackGroups | undefined,
-  { chartData, dataStartIndex, dataEndIndex }: ChartDataState,
+  chartData: ChartData,
   errorBars: ErrorBarsState,
   axisType: AllAxisTypes,
+  dataIndexes: ReadonlyArray<number> | undefined,
 ): NumberDomain | undefined {
   let [lowerEnd, upperEnd] = domainOfStackGroups ?? [Infinity, -Infinity];
   Object.values(stackGroups ?? {}).forEach(({ stackedData, graphicalItems }) => {
@@ -783,10 +845,13 @@ function extendDomainToStackedErrorBars(
       if (!relevantErrorBars?.length) {
         return;
       }
-      const entries = item.data?.length ? item.data : chartData?.slice(dataStartIndex, dataEndIndex + 1);
-      entries?.forEach((entry, index) => {
-        const stackedValue = stackedData[seriesIndex]?.[index + dataStartIndex];
-        getErrorDomainByDataKey(entry, stackedValue?.[1], relevantErrorBars).forEach(value => {
+      const hasOwnData = Boolean(item.data?.length);
+      const entries = (hasOwnData ? item.data : undefined) ?? chartData;
+      // The indexes are those of the chart data, so an item with data of its own is not limited to them.
+      const indexes = (hasOwnData ? undefined : dataIndexes) ?? entries.keys();
+      Array.from(indexes).forEach(index => {
+        const stackedValue = stackedData[seriesIndex]?.[index];
+        getErrorDomainByDataKey(entries[index], stackedValue?.[1], relevantErrorBars).forEach(value => {
           lowerEnd = Math.min(lowerEnd, value);
           upperEnd = Math.max(upperEnd, value);
         });
@@ -798,10 +863,12 @@ function extendDomainToStackedErrorBars(
 
 export const combineDomainOfStackGroups = (
   stackGroups: AllStackGroups | undefined,
-  chartDataState: ChartDataState,
+  chartData: ChartData,
   axisType: AllAxisTypes,
   domainFromUserPreference: NumberDomain | undefined,
   errorBars: ErrorBarsState,
+  /** The indexes of the data to include. All of it when `undefined`. */
+  dataIndexes?: ReadonlyArray<number>,
 ): NumberDomain | undefined => {
   if (domainFromUserPreference != null) {
     // User has specified a domain, so we respect that and we can skip computing anything else
@@ -811,13 +878,13 @@ export const combineDomainOfStackGroups = (
     // ZAxis ignores stacks
     return undefined;
   }
-  const [startIndex, endIndex] = getBrushSliceIndexes(chartDataState);
   return extendDomainToStackedErrorBars(
-    getDomainOfStackGroups(stackGroups, startIndex, endIndex),
+    getDomainOfStackGroups(stackGroups, dataIndexes),
     stackGroups,
-    chartDataState,
+    chartData,
     errorBars,
     axisType,
+    dataIndexes,
   );
 };
 
@@ -877,10 +944,11 @@ export const selectDomainOfStackGroups: (
 ) => NumberDomain | undefined = createSelector(
   [
     selectStackGroups,
-    selectChartDataWithIndexes,
+    selectChartDataArray,
     pickAxisType,
     selectDomainFromUserPreference,
     selectAllErrorBarSettings,
+    selectDataIndexesInAxisDomain,
   ],
   combineDomainOfStackGroups,
   {
@@ -998,7 +1066,7 @@ const selectDomainOfAllAppliedNumericalValuesIncludingErrorValues: (
     selectCartesianItemsSettingsExceptStacked,
     selectAllErrorBarSettings,
     pickAxisType,
-    selectChartDataSliceIfNotInPanorama,
+    selectChartDataArrayInAxisDomain,
     selectChartLayout,
   ],
   combineDomainOfAllAppliedNumericalValuesIncludingErrorValues,
@@ -1815,7 +1883,10 @@ export const selectAxisScale: (
   axisType: RenderableAxisType,
   axisId: AxisId,
   isPanorama: boolean,
-) => RechartsScale | undefined = createSelector([selectConfiguredScale], rechartsScaleFactory);
+) => RechartsScale | undefined = createSelector(
+  [selectConfiguredScale, selectAxisRangeWithReverse],
+  (scale, visibleRange) => rechartsScaleFactory(scale, visibleRange),
+);
 
 export const selectAxisInverseScale: (
   state: RechartsRootState,
@@ -2260,6 +2331,88 @@ export const combineAxisTicks = (
     })
     .filter(isNotNil);
 };
+/**
+ * The nice ticks of a zoomed number axis are made for the part of the domain that is visible, so a
+ * zoomed axis has as many ticks as one that is not, at round values for what it shows. The same
+ * values stay ticks while the viewport pans. A Brush that sliced the data gave the axis ticks for the
+ * visible data in the same way.
+ */
+export const combineNiceTicksInViewport = (
+  niceTicks: ReadonlyArray<number> | undefined,
+  axisSettings: RenderableAxisSettings | undefined,
+  domain: NumberDomain | CategoricalDomain | undefined,
+  viewport: AxisViewport,
+  isPanorama: boolean,
+  realScaleType: string | undefined,
+): ReadonlyArray<number> | undefined => {
+  if (
+    niceTicks == null ||
+    // The viewport is a fraction of the axis, which is the same fraction of the domain only on a linear scale.
+    !(realScaleType === 'linear' || realScaleType === 'time' || realScaleType === 'utc') ||
+    axisSettings?.tickCount == null ||
+    isPanorama ||
+    isFullViewport(viewport) ||
+    !isWellFormedNumberDomain(domain)
+  ) {
+    return niceTicks;
+  }
+  const [domainStart, domainEnd] = domain;
+  const span = domainEnd - domainStart;
+  const visibleStart = domainStart + viewport.start * span;
+  const visibleEnd = domainStart + viewport.end * span;
+  const low = Math.min(visibleStart, visibleEnd);
+  const high = Math.max(visibleStart, visibleEnd);
+  /*
+   * The step comes from the width of the visible part alone, and the ticks are its multiples, so a
+   * pan keeps the same tick values and only a zoom changes them.
+   */
+  const ticksOfWidth = getNiceTickValues(
+    [0, high - low],
+    axisSettings.tickCount,
+    axisSettings.allowDecimals,
+    axisSettings.niceTicks === 'snap125' ? 'snap125' : 'adaptive',
+  );
+  const step = (ticksOfWidth[1] ?? 0) - (ticksOfWidth[0] ?? 0);
+  if (!(step > 0)) {
+    return niceTicks;
+  }
+  const firstMultiple = Math.ceil(low / step - 1e-9);
+  const tickCount = Math.floor(high / step + 1e-9) - firstMultiple + 1;
+  /*
+   * Rounded, so that floating point errors do not show in the labels. The precision follows the step and
+   * not the value: a timestamp has more digits than its ticks are apart.
+   */
+  const decimals = Math.max(4 - Math.floor(Math.log10(step)), 0);
+  const ticks: number[] = [];
+  // Counts the ticks, because adding 1 to a multiple above 2^53 can leave it as it is.
+  for (let index = 0; index < tickCount; index++) {
+    const multiple = (firstMultiple + index) * step;
+    // `toFixed` takes at most 100 decimals
+    const tick = decimals > 100 ? multiple : Number(multiple.toFixed(decimals));
+    if (tick !== ticks[ticks.length - 1]) {
+      ticks.push(tick);
+    }
+  }
+  return ticks;
+};
+
+const selectNiceTicksInViewport: (
+  state: RechartsRootState,
+  axisType: RenderableAxisType,
+  axisId: AxisId,
+  isPanorama: boolean,
+) => ReadonlyArray<number> | undefined = createSelector(
+  [
+    selectNiceTicks,
+    selectRenderableAxisSettings,
+    selectCheckedAxisDomain,
+    selectViewportForAxisType,
+    (_state: RechartsRootState, _axisType: RenderableAxisType, _axisId: AxisId, isPanorama: boolean) => isPanorama,
+    selectRealScaleType,
+  ],
+  combineNiceTicksInViewport,
+);
+
 const selectUnfilteredTicksOfAxis: (
   state: RechartsRootState,
   axisType: RenderableAxisType,
@@ -2271,7 +2424,7 @@ const selectUnfilteredTicksOfAxis: (
     selectRenderableAxisSettings,
     selectRealScaleType,
     selectAxisScale,
-    selectNiceTicks,
+    selectNiceTicksInViewport,
     selectAxisRange,
     selectDuplicateDomain,
     selectCategoricalDomain,

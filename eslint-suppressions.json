@@ -83,9 +83,6 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 5
     },
-    "react-perf/jsx-no-new-function-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 3
     },
@@ -539,11 +536,6 @@
       "count": 1
     }
   },
-  "src/state/selectors/combiners/combineRealScaleType.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "src/state/selectors/combiners/combineTooltipPayload.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
@@ -632,11 +624,6 @@
       "count": 1
     }
   },
-  "src/util/BarUtils.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/util/ChartUtils.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 6
@@ -705,11 +692,6 @@
     },
     "@typescript-eslint/no-explicit-any": {
       "count": 25
-    }
-  },
-  "src/util/useEffectiveDataKey.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
     }
   },
   "src/util/useId.ts": {
@@ -1267,9 +1249,6 @@
     }
   },
   "www/src/components/GuideView/DomainAndTicks/MassBarChartCustomYDomain.tsx": {
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 2
     }

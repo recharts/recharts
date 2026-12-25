@@ -15,6 +15,7 @@ import type {
 } from '../../cartesian/brushZoomRegistry';
 import { isDimensionFlipped } from './useZoomApi';
 import { useChartData } from '../../context/chartDataContext';
+import { useGetChartScaleX } from '../../context/chartElementContext';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import { selectAxisScale, selectXAxisSettingsNoDefaults } from '../../state/selectors/axisSelectors';
 import type { AxisId } from '../../state/cartesianAxisSlice';
@@ -394,6 +395,7 @@ export function BrushZoomEditor({
 }: BrushZoomEditorProps) {
   const dispatch = useAppDispatch();
   const readState = useAppStateReader();
+  const getChartScaleX = useGetChartScaleX();
   const viewport = useAppSelector(state => state.zoom.viewport[DIMENSION]) ?? FULL_VIEWPORT;
   const flipped = useAppSelector(state => isDimensionFlipped(state, DIMENSION, xAxisId)) ?? false;
   const rail: Rail = { start: x, length: Math.max(width - travellerWidth, 0), flipped };
@@ -427,7 +429,8 @@ export function BrushZoomEditor({
       if (currentRail.length <= 0) {
         return;
       }
-      const delta = pageX - drag.startPageX;
+      // The rail is in chart pixels, and the pointer in screen pixels.
+      const delta = (pageX - drag.startPageX) / getChartScaleX();
       if (drag.target === 'slide') {
         const ratio = (currentRail.flipped ? -delta : delta) / currentRail.length;
         write(panViewport(drag.viewport, ratio));
@@ -435,7 +438,7 @@ export function BrushZoomEditor({
         write(moveTraveller(drag.viewport, drag.target, delta, currentRail, currentMaxZoom));
       }
     },
-    [write],
+    [write, getChartScaleX],
   );
 
   const onEnd = useCallback(() => {
