@@ -879,6 +879,7 @@ function AreaWithAnimation({
       onAnimationStart={handleAnimationStart}
       onAnimationEnd={handleAnimationEnd}
       animationInterpolateFn={zoomAwareInterpolate}
+      isFinalFrameTarget={animationInterpolateFn === defaultAreaAnimateItems}
       animationMatchBy={animationMatchBy}
       layout={layout}
     >
