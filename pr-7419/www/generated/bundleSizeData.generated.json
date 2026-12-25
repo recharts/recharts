@@ -4,11 +4,11 @@
     "totalSize": 1001204,
     "totalSizeLabel": "977.74 KB",
     "moduleCount": 373,
-    "generatedAt": "2026-12-24T14:09:50.813Z",
+    "generatedAt": "2026-12-25T13:40:57.980Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1957109,
+        "bytes": 1958552,
         "humanReadableSize": "1.87 MB",
         "reductionFromBaselinePercent": 0
       },
@@ -26,7 +26,7 @@
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104897,
+        "bytes": 104899,
         "humanReadableSize": "102.44 KB",
         "reductionFromBaselinePercent": 89.55
       }
@@ -2567,11 +2567,11 @@
     "totalSize": 1001204,
     "totalSizeLabel": "977.74 KB",
     "moduleCount": 373,
-    "generatedAt": "2026-12-24T14:09:48.935Z",
+    "generatedAt": "2026-12-25T13:40:59.844Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1957109,
+        "bytes": 1958552,
         "humanReadableSize": "1.87 MB",
         "reductionFromBaselinePercent": 0
       },
@@ -2589,7 +2589,7 @@
       },
       {
         "stage": "minified+gzip",
-        "bytes": 104897,
+        "bytes": 104899,
         "humanReadableSize": "102.44 KB",
         "reductionFromBaselinePercent": 89.55
       }

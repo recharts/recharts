@@ -1,1 +1,0 @@
-import{c as e,d as t}from"./entry-CvbSno75.js";import{W as n}from"./RechartsWrapper-DwWnJ7dO.js";import{t as r}from"./CartesianChart-CunWjfQS.js";var i=t(e()),a=[`axis`],o=i.forwardRef((e,t)=>i.createElement(r,{chartName:`ComposedChart`,defaultTooltipEventType:`axis`,validateTooltipEventTypes:a,tooltipPayloadSearcher:n,categoricalChartProps:e,ref:t}));export{o as t};
