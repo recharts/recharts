@@ -5,6 +5,7 @@ import type { BarSettings } from '../types/BarSettings';
 import {
   implicitXAxis,
   implicitYAxis,
+  selectAxisWithScale,
   selectUnfilteredCartesianItems,
   selectXAxisRange,
   selectXAxisSettings,
@@ -12,7 +13,11 @@ import {
   selectYAxisSettings,
 } from './axisSelectors';
 import type { CartesianGraphicalItemSettings } from '../graphicalItemsSlice';
-import { selectBarRectangles } from './barSelectors';
+import { selectBarRectangles, selectStackedMinPointSizeShift } from './barSelectors';
+import { selectChartDataWithIndexesIfNotInPanoramaPosition3 } from './dataSelectors';
+import { selectChartLayout } from '../../context/chartLayoutContext';
+import { isNan, mathSign } from '../../util/DataUtils';
+import { mapBarValueRange, minPointSizeCallback } from '../../util/BarUtils';
 import { isFullViewport } from '../../util/zoom/viewport';
 
 const pickStackId = (state: RechartsRootState, stackId: NormalizedStackId): NormalizedStackId => stackId;
@@ -74,37 +79,25 @@ export const expandRectangle = (
 
 const clampToBounds = (value: number, min: number, max: number): number => Math.min(Math.max(value, min), max);
 
-const clampRectangleToAxisRanges = (
-  rect: BarStackItem,
-  xRange: readonly [number, number] | undefined,
-  yRange: readonly [number, number] | undefined,
-): BarStackItem | undefined => {
-  let minX = Math.min(rect.x, rect.x + rect.width);
-  let maxX = Math.max(rect.x, rect.x + rect.width);
-  let minY = Math.min(rect.y, rect.y + rect.height);
-  let maxY = Math.max(rect.y, rect.y + rect.height);
+const clampIntervalToRange = (
+  endpointA: number,
+  endpointB: number,
+  range: readonly [number, number] | undefined,
+): [number, number] | undefined => {
+  let min = Math.min(endpointA, endpointB);
+  let max = Math.max(endpointA, endpointB);
 
-  if (xRange != null) {
-    const boundMinX = Math.min(xRange[0], xRange[1]);
-    const boundMaxX = Math.max(xRange[0], xRange[1]);
-    if (maxX < boundMinX || minX > boundMaxX) {
+  if (range != null) {
+    const boundMin = Math.min(range[0], range[1]);
+    const boundMax = Math.max(range[0], range[1]);
+    if (max < boundMin || min > boundMax) {
       return undefined;
     }
-    minX = clampToBounds(minX, boundMinX, boundMaxX);
-    maxX = clampToBounds(maxX, boundMinX, boundMaxX);
+    min = clampToBounds(min, boundMin, boundMax);
+    max = clampToBounds(max, boundMin, boundMax);
   }
 
-  if (yRange != null) {
-    const boundMinY = Math.min(yRange[0], yRange[1]);
-    const boundMaxY = Math.max(yRange[0], yRange[1]);
-    if (maxY < boundMinY || minY > boundMaxY) {
-      return undefined;
-    }
-    minY = clampToBounds(minY, boundMinY, boundMaxY);
-    maxY = clampToBounds(maxY, boundMinY, boundMaxY);
-  }
-
-  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+  return [min, max];
 };
 
 const combineStackRects: (
@@ -113,6 +106,8 @@ const combineStackRects: (
   isPanorama: boolean,
 ) => ReadonlyArray<BarStackItem | undefined> = (state, stackId, isPanorama) => {
   const allBars = selectAllBarsInStack(state, stackId, isPanorama);
+  const layout = selectChartLayout(state);
+  const { dataStartIndex } = selectChartDataWithIndexesIfNotInPanoramaPosition3(state, stackId, isPanorama);
   const zoomedX = !isPanorama && !isFullViewport(state.zoom.viewport.x);
   const zoomedY = !isPanorama && !isFullViewport(state.zoom.viewport.y);
   const stackRects: Array<BarStackItem | undefined> = [];
@@ -123,12 +118,63 @@ const combineStackRects: (
     const needClipY = (yAxis?.allowDataOverflow ?? implicitYAxis.allowDataOverflow) || zoomedY;
     const xRange = needClipX ? selectXAxisRange(state, bar.xAxisId, isPanorama) : undefined;
     const yRange = needClipY ? selectYAxisRange(state, bar.yAxisId, isPanorama) : undefined;
+    const numericAxis =
+      layout === 'horizontal'
+        ? selectAxisWithScale(state, 'yAxis', bar.yAxisId, isPanorama)
+        : selectAxisWithScale(state, 'xAxis', bar.xAxisId, isPanorama);
+    const stackedMinPointSizeShift = selectStackedMinPointSizeShift(state, bar.id, isPanorama);
     const rectangles = selectBarRectangles(state, bar.id, isPanorama, undefined);
     rectangles?.forEach(rect => {
-      const boundedRect = clampRectangleToAxisRanges(rect, xRange, yRange);
-      if (boundedRect == null) {
+      let xStart = rect.x;
+      let xEnd = rect.x + rect.width;
+      let yStart = rect.y;
+      let yEnd = rect.y + rect.height;
+
+      if (numericAxis?.scale != null && Array.isArray(rect.value)) {
+        const mapped = mapBarValueRange(numericAxis.scale, rect.value);
+        if (mapped != null) {
+          const [baseValueScale, currentValueScale] = mapped;
+          const shift = stackedMinPointSizeShift?.[rect.originalDataIndex + dataStartIndex] ?? 0;
+          const minPointSize = minPointSizeCallback(bar.minPointSize)(rect.value[1], rect.originalDataIndex);
+          if (layout === 'horizontal' && yRange != null) {
+            const mappedBase = baseValueScale - shift;
+            let mappedCurrent = currentValueScale - shift;
+            const computedHeight = baseValueScale - currentValueScale;
+            const height = isNan(computedHeight) ? 0 : computedHeight;
+            if (Math.abs(minPointSize) > 0 && Math.abs(height) < Math.abs(minPointSize)) {
+              const delta = mathSign(height || minPointSize) * (Math.abs(minPointSize) - Math.abs(height));
+              mappedCurrent -= delta;
+            }
+            yStart = mappedBase;
+            yEnd = mappedCurrent;
+          } else if (layout === 'vertical' && xRange != null) {
+            const mappedBase = baseValueScale + shift;
+            let mappedCurrent = currentValueScale + shift;
+            const width = currentValueScale - baseValueScale;
+            if (Math.abs(minPointSize) > 0 && Math.abs(width) < Math.abs(minPointSize)) {
+              const delta = mathSign(width || minPointSize) * (Math.abs(minPointSize) - Math.abs(width));
+              mappedCurrent += delta;
+            }
+            xStart = mappedBase;
+            xEnd = mappedCurrent;
+          }
+        }
+      }
+
+      const clampedX = clampIntervalToRange(xStart, xEnd, xRange);
+      if (clampedX == null) {
         return;
       }
+      const clampedY = clampIntervalToRange(yStart, yEnd, yRange);
+      if (clampedY == null) {
+        return;
+      }
+      const boundedRect: BarStackItem = {
+        x: clampedX[0],
+        y: clampedY[0],
+        width: clampedX[1] - clampedX[0],
+        height: clampedY[1] - clampedY[0],
+      };
       const rectIndex = rect.originalDataIndex;
       stackRects[rectIndex] = expandRectangle(stackRects[rectIndex], boundedRect);
     });

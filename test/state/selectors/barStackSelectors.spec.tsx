@@ -908,6 +908,8 @@ describe('BarStack Selectors', () => {
        */
       expect(result).toEqual({ x: 10, y: 25, width: 90, height: 75 });
     });
+  });
+
   describe('with allowDataOverflow on numeric axis', () => {
     const overflowData = [
       { name: 'A', uv: 50, pv: 1e10 },
@@ -940,7 +942,7 @@ describe('BarStack Selectors', () => {
       expect(Number.isFinite(secondRect.y)).toBe(true);
       expect(Number.isFinite(secondRect.width)).toBe(true);
       expect(Number.isFinite(secondRect.height)).toBe(true);
-      expect(secondRect.y).toBeGreaterThanOrEqual(5);
+      expect(secondRect.y).toBe(5);
       expect(secondRect.y + secondRect.height).toBe(195);
     });
   });
