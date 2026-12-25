@@ -11,7 +11,10 @@ import { FULL_VIEWPORT, isFullViewport } from './viewport';
 const TOLERANCE = 1e-9;
 
 function dataLength(placement: DataPlacement): number {
-  return placement.kind === 'bands' ? placement.count : placement.positions.length;
+  if (placement.kind === 'points') {
+    return placement.positions.length;
+  }
+  return placement.bandOfIndex?.length ?? placement.count;
 }
 
 function clampIndex(index: number, length: number): number {
@@ -20,18 +23,34 @@ function clampIndex(index: number, length: number): number {
 
 /**
  * Where the chart data is along the categorical axis, as fractions of that axis like a viewport:
- * - `bands`: each data point fills one cell of `1 / count`, as on a band axis, such as with a Bar.
+ * - `bands`: each data point fills one cell of `1 / count`, as on a band axis, such as with a Bar. They are in
+ *   the order of the data, unless `bandOfIndex` says which band each one is in, or `NaN` when it is in none.
+ *   Data points that share a category share its band.
  * - `points`: each data point is at one position, or `NaN` when it has none.
  */
 export type DataPlacement =
-  | { readonly kind: 'bands'; readonly count: number }
+  | { readonly kind: 'bands'; readonly count: number; readonly bandOfIndex?: ReadonlyArray<number> }
   | { readonly kind: 'points'; readonly positions: ReadonlyArray<number> };
 
 export type DataIndexRange = { startIndex: number; endIndex: number };
 
-/** Whether a data point at this position is visible. One without a position (`NaN`) is not. */
-export function isPositionInViewport(position: number | undefined, viewport: AxisViewport): boolean {
-  return position != null && position >= viewport.start - TOLERANCE && position <= viewport.end + TOLERANCE;
+/** Whether a data point is visible. One without a position or a band is not. */
+export function isDataIndexInViewport(placement: DataPlacement, index: number, viewport: AxisViewport): boolean {
+  if (placement.kind === 'bands') {
+    const { count, bandOfIndex } = placement;
+    const band = bandOfIndex == null ? index : (bandOfIndex[index] ?? NaN);
+    return (band + 1) / count > viewport.start + TOLERANCE && band / count < viewport.end - TOLERANCE;
+  }
+  const position = placement.positions[index] ?? NaN;
+  return position >= viewport.start - TOLERANCE && position <= viewport.end + TOLERANCE;
+}
+
+/** The middle of a data point, or `NaN` when it is not on the axis. */
+function middleOfDataIndex(placement: DataPlacement, index: number): number {
+  if (placement.kind === 'bands') {
+    return ((placement.bandOfIndex?.[index] ?? NaN) + 0.5) / placement.count;
+  }
+  return placement.positions[index] ?? NaN;
 }
 
 /**
@@ -47,7 +66,7 @@ export function dataIndexesInViewport(placement: DataPlacement, viewport: AxisVi
   if (isFullViewport(viewport)) {
     return { startIndex: 0, endIndex: length - 1 };
   }
-  if (placement.kind === 'bands') {
+  if (placement.kind === 'bands' && placement.bandOfIndex == null) {
     const { count } = placement;
     const startIndex = clampIndex(Math.floor(viewport.start * count + TOLERANCE), count);
     const endIndex = clampIndex(Math.ceil(viewport.end * count - TOLERANCE) - 1, count);
@@ -58,22 +77,20 @@ export function dataIndexesInViewport(placement: DataPlacement, viewport: AxisVi
   let nearestIndex = 0;
   let nearestDistance = Infinity;
   const middle = (viewport.start + viewport.end) / 2;
-  placement.positions.forEach((position, index) => {
-    if (!Number.isFinite(position)) {
-      return;
-    }
-    if (isPositionInViewport(position, viewport)) {
+  for (let index = 0; index < length; index++) {
+    if (isDataIndexInViewport(placement, index, viewport)) {
       if (startIndex === -1) {
         startIndex = index;
       }
       endIndex = index;
     }
-    const distance = Math.abs(position - middle);
+    // Never true for a data point that is not on the axis, because its distance is `NaN`.
+    const distance = Math.abs(middleOfDataIndex(placement, index) - middle);
     if (distance < nearestDistance) {
       nearestIndex = index;
       nearestDistance = distance;
     }
-  });
+  }
   if (startIndex === -1) {
     return { startIndex: nearestIndex, endIndex: nearestIndex };
   }
@@ -108,7 +125,11 @@ export function viewportOfDataIndexes(placement: DataPlacement, range: DataIndex
     return FULL_VIEWPORT;
   }
   if (placement.kind === 'bands') {
-    return { start: first / placement.count, end: (last + 1) / placement.count };
+    const { count, bandOfIndex } = placement;
+    const bands = bandOfIndex?.slice(first, last + 1).filter(Number.isFinite) ?? [first, last];
+    return bands.length === 0
+      ? FULL_VIEWPORT
+      : { start: Math.min(...bands) / count, end: (Math.max(...bands) + 1) / count };
   }
   const selected = placement.positions.slice(first, last + 1).filter(Number.isFinite);
   if (selected.length === 0) {

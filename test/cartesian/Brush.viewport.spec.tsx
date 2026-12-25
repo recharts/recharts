@@ -1,6 +1,6 @@
 import React, { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import {
   Bar,
   BarChart,
@@ -138,6 +138,113 @@ describe('Brush without ZoomAndPan', () => {
     zoomX(0, 0.35);
     // two bars of 4 on top of each other, and an error of 2
     expect(yDomains.main).toEqual([0, 10]);
+  });
+
+  it('does not limit stacked items with data of their own to the visible indexes of the chart data', () => {
+    const toData = (values: ReadonlyArray<[x: number, uv: number]>) => values.map(([x, uv]) => ({ x, uv }));
+    const chartData = toData([
+      [0, 1],
+      [100, 1],
+      [20, 1],
+      [30, 1],
+    ]);
+    const ownData = toData([
+      [0, 1],
+      [10, 1000],
+      [20, 2],
+      [30, 3],
+    ]);
+    render(
+      <BarChart width={400} height={300} data={chartData}>
+        <XAxis type="number" dataKey="x" domain={[0, 100]} />
+        <YAxis />
+        <Bar dataKey="uv" stackId="own" data={ownData} isAnimationActive={false} />
+        <Brush />
+        <Probe />
+      </BarChart>,
+    );
+    zoomX(0, 0.35);
+    expect(yDomains.main).toEqual([0, 1000]);
+  });
+
+  describe('when data points share a category', () => {
+    const data = ['A', 'A', 'B', 'C', 'C'].map((name, i) => ({ name, uv: name === 'B' ? 5 : 100 + i }));
+
+    it.each([
+      {
+        name: 'bands',
+        Chart: BarChart,
+        series: <Bar dataKey="uv" isAnimationActive={false} />,
+        start: 1 / 3,
+        end: 2 / 3,
+      },
+      {
+        name: 'points',
+        Chart: LineChart,
+        series: <Line dataKey="uv" isAnimationActive={false} />,
+        start: 0.4,
+        end: 0.6,
+      },
+    ])('selects and fits only the visible categories on an axis with $name', ({ Chart, series, start, end }) => {
+      const onChange = vi.fn();
+      render(
+        <Chart width={400} height={300} data={data}>
+          <XAxis dataKey="name" allowDuplicatedCategory={false} />
+          <YAxis />
+          {series}
+          <Brush onChange={onChange} />
+          <Probe />
+        </Chart>,
+      );
+      zoomX(start, end);
+      expect(onChange).toHaveBeenLastCalledWith({ startIndex: 2, endIndex: 2 });
+      expect(yDomains.main).toEqual([0, 5]);
+    });
+
+    it('shows whole categories for the requested indexes', () => {
+      render(
+        <BarChart width={400} height={300} data={data}>
+          <XAxis dataKey="name" allowDuplicatedCategory={false} />
+          <Bar dataKey="uv" isAnimationActive={false} />
+          <Brush startIndex={2} endIndex={3} />
+          <Probe />
+        </BarChart>,
+      );
+      expect(getApi().viewport.x.start).toBeCloseTo(1 / 3);
+      expect(getApi().viewport.x.end).toBe(1);
+    });
+  });
+
+  it('moves the travellers to a selection that changed during a drag when the drag ends', () => {
+    const onDragEnd = vi.fn();
+    const chart = (
+      <LineChart width={400} height={300} data={evenData(11)}>
+        <Line dataKey="uv" isAnimationActive={false} />
+        <Brush startIndex={2} endIndex={6} onDragEnd={onDragEnd} />
+        <Probe />
+      </LineChart>
+    );
+    const positions = (container: Element) =>
+      Array.from(container.querySelectorAll('.recharts-brush-traveller rect:first-child')).map(rect =>
+        Number(rect.getAttribute('x')),
+      );
+    const { container } = render(chart);
+    const slide = container.querySelector('.recharts-brush-slide');
+    assertNotNull(slide);
+    const before = positions(container);
+    expect(before).toHaveLength(2);
+
+    fireEvent.mouseDown(slide, { clientX: 200 });
+    zoomX(0.4, 0.8);
+    expect(positions(container)).toEqual(before);
+    fireEvent.mouseUp(window);
+
+    expect(onDragEnd).toHaveBeenCalledExactlyOnceWith({ startIndex: 4, endIndex: 8 });
+    const [startBefore = NaN, endBefore = NaN] = before;
+    const [start = NaN, end = NaN] = positions(container);
+    const twoIndexes = (endBefore - startBefore) / 2;
+    expect(start - startBefore).toBeCloseTo(twoIndexes, 0);
+    expect(end - endBefore).toBeCloseTo(twoIndexes, 0);
   });
 
   it('renders only the elements in and near the selection', () => {

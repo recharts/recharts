@@ -5,6 +5,7 @@ import type { ValueAxisFit } from '../zoomSlice';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import {
   AllAxisSettings,
+  selectAxisDomain,
   selectAxisRangeWithReverse,
   selectAxisScale,
   selectBaseAxis,
@@ -12,13 +13,14 @@ import {
 } from './axisSelectors';
 import { selectChartDataArray } from './dataSelectors';
 import { getValueByDataKey } from '../../util/ChartUtils';
+import type { CategoricalDomain, NumberDomain } from '../../util/types';
 import { isNumber } from '../../util/DataUtils';
 import { isFullViewport } from '../../util/zoom/viewport';
 import {
   DataIndexRange,
   dataIndexesInViewport,
   DataPlacement,
-  isPositionInViewport,
+  isDataIndexInViewport,
 } from '../../util/zoom/dataIndexViewport';
 import type { RechartsScale } from '../../util/scale/RechartsScale';
 
@@ -59,6 +61,11 @@ const selectCategoricalZoomAxisSettings = (state: RechartsRootState): AllAxisSet
   return axis == null ? undefined : selectBaseAxis(state, axis.axisType, axis.axisId);
 };
 
+const selectCategoricalZoomAxisDomain = (state: RechartsRootState): NumberDomain | CategoricalDomain | undefined => {
+  const axis = selectCategoricalZoomAxis(state);
+  return axis == null ? undefined : selectAxisDomain(state, axis.axisType, axis.axisId, false);
+};
+
 const selectCategoricalZoomAxisScale = (state: RechartsRootState): RechartsScale | undefined => {
   const axis = selectCategoricalZoomAxis(state);
   return axis == null ? undefined : selectAxisScale(state, axis.axisType, axis.axisId, false);
@@ -83,7 +90,7 @@ function isSamePlacement(a: DataPlacement | undefined, b: DataPlacement | undefi
     return true;
   }
   if (a?.kind === 'bands' && b?.kind === 'bands') {
-    return a.count === b.count;
+    return a.count === b.count && a.bandOfIndex === b.bandOfIndex;
   }
   if (a?.kind !== 'points' || b?.kind !== 'points' || a.positions.length !== b.positions.length) {
     return false;
@@ -93,6 +100,34 @@ function isSamePlacement(a: DataPlacement | undefined, b: DataPlacement | undefi
     return Number.isNaN(position) ? Number.isNaN(other) : Math.abs(position - other) <= POSITION_TOLERANCE;
   });
 }
+
+const toCategoryKey = (value: unknown): unknown => (value instanceof Date ? value.getTime() : value);
+
+/**
+ * With `allowDuplicatedCategory={false}`, the data points with the same category share one place on the axis.
+ * Finds the place of each data point, or `undefined` when each has its own, in the order of the data.
+ */
+const selectSharedCategories: (
+  state: RechartsRootState,
+) => { count: number; categoryOfIndex: ReadonlyArray<number> } | undefined = createSelector(
+  [selectChartDataArray, selectCategoricalZoomAxisSettings, selectCategoricalZoomAxisDomain],
+  (data, axis, domain) => {
+    if (axis?.type !== 'category' || axis.dataKey == null || axis.allowDuplicatedCategory || domain == null) {
+      return undefined;
+    }
+    const places = new Map<unknown, number>();
+    domain.forEach((category: unknown) => {
+      const key = toCategoryKey(category);
+      if (!places.has(key)) {
+        places.set(key, places.size);
+      }
+    });
+    return {
+      count: places.size,
+      categoryOfIndex: data.map(entry => places.get(toCategoryKey(getValueByDataKey(entry, axis.dataKey))) ?? NaN),
+    };
+  },
+);
 
 /**
  * Where the chart data is along the categorical axis, for translating between data indexes and the
@@ -105,8 +140,9 @@ export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | 
     selectCategoricalZoomAxisSettings,
     selectCategoricalZoomAxisScale,
     selectIsCategoricalZoomAxisFlipped,
+    selectSharedCategories,
   ],
-  (data, axis, scale, isFlipped): DataPlacement | undefined => {
+  (data, axis, scale, isFlipped, sharedCategories): DataPlacement | undefined => {
     if (axis == null || scale == null) {
       return undefined;
     }
@@ -127,7 +163,16 @@ export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | 
       return { kind: 'points', positions };
     }
     if ((scale.bandwidth?.() ?? 0) > 0) {
-      return { kind: 'bands', count: data.length };
+      return sharedCategories == null
+        ? { kind: 'bands', count: data.length }
+        : { kind: 'bands', count: sharedCategories.count, bandOfIndex: sharedCategories.categoryOfIndex };
+    }
+    if (sharedCategories != null) {
+      const { count, categoryOfIndex } = sharedCategories;
+      return {
+        kind: 'points',
+        positions: categoryOfIndex.map(category => (count > 1 ? category / (count - 1) : category + 0.5)),
+      };
     }
     return { kind: 'points', positions: data.map((_, index) => (data.length > 1 ? index / (data.length - 1) : 0.5)) };
   },
@@ -170,11 +215,11 @@ const selectVisibleIndexes: (state: RechartsRootState) => ReadonlyArray<number> 
     }
     const indexes = Array.from({ length: endIndex - startIndex + 1 }, (_, offset) => startIndex + offset);
     // One data point is there also when none is inside of the viewport: then it is the nearest one.
-    if (placement?.kind !== 'points' || startIndex === endIndex) {
+    if (placement == null || startIndex === endIndex) {
       return indexes;
     }
     // When the data is not sorted along the axis, points outside of the viewport can be between visible ones.
-    return indexes.filter(index => isPositionInViewport(placement.positions[index], viewport));
+    return indexes.filter(index => isDataIndexInViewport(placement, index, viewport));
   },
   {
     // Most steps of a pan or a zoom show the same data points, and then the value axis stays as it is.

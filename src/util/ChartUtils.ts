@@ -630,7 +630,7 @@ const makeDomainFinite = (domain: NumberDomain): NumberDomain => {
 
 export const getDomainOfStackGroups = (
   stackGroups: Record<StackId, StackGroup> | undefined,
-  /** The indexes of the data to include. All of it when `undefined`. */
+  /** The indexes of the chart data to include. All of it when `undefined`. */
   dataIndexes?: ReadonlyArray<number>,
 ): NumberDomain | undefined => {
   if (stackGroups == null || Object.keys(stackGroups).length === 0) {
@@ -643,10 +643,12 @@ export const getDomainOfStackGroups = (
         if (!group) {
           return result;
         }
-        const { stackedData } = group;
+        const { stackedData, graphicalItems } = group;
         const domain: NumberDomain = stackedData.reduce(
-          (res: NumberDomain, entry): NumberDomain => {
-            const s = getDomainOfSingle(dataIndexes?.map(index => entry[index] ?? []) ?? entry);
+          (res: NumberDomain, entry, seriesIndex): NumberDomain => {
+            // An item with data of its own is not limited to the indexes of the chart data.
+            const indexes = graphicalItems?.[seriesIndex]?.data?.length ? undefined : dataIndexes;
+            const s = getDomainOfSingle(indexes?.map(index => entry[index] ?? []) ?? entry);
             if (!isWellBehavedNumber(s[0]) || !isWellBehavedNumber(s[1])) {
               return res;
             }

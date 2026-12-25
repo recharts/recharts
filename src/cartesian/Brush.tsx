@@ -1078,23 +1078,23 @@ function BrushWithState(props: BrushWithStateProps) {
    */
   const [prevSelection, setPrevSelection] = useState<BrushStartEndIndex>({ startIndex, endIndex });
   const isSelectionChanged = !isSameIndexes(prevSelection, { startIndex, endIndex });
-  if (isSelectionChanged) {
+  const areSelectedAt = (startPosition: number, endPosition: number): boolean =>
+    isSameIndexes(getIndex({ startX: startPosition, endX: endPosition, scaleValues, gap: props.gap, data }), {
+      startIndex,
+      endIndex,
+    });
+  /*
+   * A change from outside during a drag stays pending until the drag ends, and only then moves the travellers.
+   * A change that matches the dragged travellers comes from the drag itself.
+   */
+  if (isSelectionChanged && (drag == null || areSelectedAt(drag.startX, drag.endX))) {
     setPrevSelection({ startIndex, endIndex });
   }
   const isSavedSelectionShown =
     !isSelectionChanged ||
     drag != null ||
     (resolvedStart == null && resolvedEnd == null) ||
-    isSameIndexes(
-      getIndex({
-        startX: resolvedStart?.x ?? scale(startIndex) ?? 0,
-        endX: resolvedEnd?.x ?? scale(endIndex) ?? 0,
-        scaleValues,
-        gap: props.gap,
-        data,
-      }),
-      { startIndex, endIndex },
-    );
+    areSelectedAt(resolvedStart?.x ?? scale(startIndex) ?? 0, resolvedEnd?.x ?? scale(endIndex) ?? 0);
   const savedStart = isSavedSelectionShown ? resolvedStart : undefined;
   const savedEnd = isSavedSelectionShown ? resolvedEnd : undefined;
   if (savedStart !== userPositions.startX || savedEnd !== userPositions.endX) {

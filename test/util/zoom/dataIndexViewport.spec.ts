@@ -84,3 +84,21 @@ describe('dataIndexesInViewport', () => {
     }
   });
 });
+
+describe('bands shared by several data points', () => {
+  // the last data point has no category
+  const shared: DataPlacement = { kind: 'bands', count: 3, bandOfIndex: [0, 0, 1, 2, 0, NaN] };
+
+  it('selects the data points in the visible bands', () => {
+    expect(dataIndexesInViewport(shared, { start: 1 / 3, end: 2 / 3 })).toEqual({ startIndex: 2, endIndex: 2 });
+    expect(dataIndexesInViewport(shared, { start: 1 / 3, end: 1 })).toEqual({ startIndex: 2, endIndex: 3 });
+    // the first band has data points that are not next to each other
+    expect(dataIndexesInViewport(shared, { start: 0, end: 1 / 3 })).toEqual({ startIndex: 0, endIndex: 4 });
+  });
+
+  it('shows the bands of the selected data points', () => {
+    expect(viewportOfDataIndexes(shared, { startIndex: 2, endIndex: 3 })).toEqual({ start: 1 / 3, end: 1 });
+    expect(viewportOfDataIndexes(shared, { startIndex: 0, endIndex: 1 })).toEqual({ start: 0, end: 1 / 3 });
+    expect(viewportOfDataIndexes(shared, { startIndex: 5, endIndex: 5 })).toEqual(FULL_VIEWPORT);
+  });
+});
