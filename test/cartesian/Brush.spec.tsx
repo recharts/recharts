@@ -531,6 +531,60 @@ describe('<Brush />', () => {
     expect(container.querySelectorAll('.recharts-layer.recharts-brush-texts')).toHaveLength(1);
   });
 
+  test('a synchronized brush follows the other brush handle while idle', () => {
+    const onTargetChange = vi.fn();
+    function SynchronizedCharts() {
+      return (
+        <>
+          <div data-testid="source-chart">
+            <LineChart width={400} height={100} data={data} syncId="brush-handles">
+              <Line dataKey="value" isAnimationActive={false} />
+              <Brush dataKey="name" />
+            </LineChart>
+          </div>
+          <div data-testid="target-chart">
+            <LineChart width={400} height={100} data={data} syncId="brush-handles">
+              <Line dataKey="value" isAnimationActive={false} />
+              <Brush dataKey="name" onChange={onTargetChange} />
+            </LineChart>
+          </div>
+        </>
+      );
+    }
+
+    const { rerender } = render(<SynchronizedCharts />);
+    const source = screen.getByTestId('source-chart').querySelector('.recharts-brush-traveller');
+    const target = screen.getByTestId('target-chart').querySelector('.recharts-brush-traveller');
+    assertNotNull(source);
+    assertNotNull(target);
+
+    const sourceHandle = source.querySelector('rect');
+    const targetHandle = target.querySelector('rect');
+    assertNotNull(sourceHandle);
+    assertNotNull(targetHandle);
+
+    const startX = targetHandle.getAttribute('x');
+    expect(source.getAttribute('aria-valuenow')).toBe('0');
+    fireEvent.mouseDown(source, { clientX: 5 });
+    fireEvent.mouseMove(source, { clientX: 205 });
+
+    expect(sourceHandle.getAttribute('x')).toBe('205');
+    expect(source.getAttribute('aria-valuenow')).not.toBe('0');
+    expect(target.getAttribute('aria-valuenow')).toBe(source.getAttribute('aria-valuenow'));
+    expect(targetHandle.getAttribute('x')).not.toBe(startX);
+
+    fireEvent.mouseUp(window);
+    expect(sourceHandle.getAttribute('x')).toBe('205');
+
+    // onChange also reports indexes that arrive from a synchronized chart
+    expect(onTargetChange).toHaveBeenCalledTimes(1);
+    const syncedX = targetHandle.getAttribute('x');
+    rerender(<SynchronizedCharts />);
+    expect(sourceHandle.getAttribute('x')).toBe('205');
+    expect(targetHandle.getAttribute('x')).toBe(syncedX);
+    expect(onTargetChange).toHaveBeenCalledTimes(1);
+  });
+
   describe('in a chart scaled with CSS', () => {
     const renderScaled = (scale: number) => {
       const { container } = render(
