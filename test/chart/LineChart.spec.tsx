@@ -1687,6 +1687,10 @@ describe('<LineChart /> - Rendering two line charts with syncId', () => {
 
   describe('when syncMethod=<function>', () => {
     const syncMethodFunction = (tooltipTicks: ReadonlyArray<TickItem>, data: MouseHandlerDataParam) => {
+      if (data.activeTooltipIndex != null) {
+        expect(typeof data.activeTooltipIndex).toBe('string');
+        expect(typeof data.activeIndex).toBe('string');
+      }
       return (Number(data.activeTooltipIndex) + 1) % tooltipTicks.length;
     };
 
