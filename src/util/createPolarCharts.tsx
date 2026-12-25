@@ -10,7 +10,7 @@ import { Props as RadarProps } from '../polar/Radar';
 import { Props as PieProps } from '../polar/Pie';
 import { PolarChartProps } from './types';
 import { TooltipProps } from '../component/Tooltip';
-import { NameType, ValueType } from '../component/DefaultTooltipContent';
+import { ValueType } from '../component/DefaultTooltipContent';
 
 /**
  * @since 3.8
@@ -31,7 +31,7 @@ export type TypedCentricChartContext<TData, TCategorical, TNumerical, TComponent
             : K extends 'Pie'
               ? React.ComponentType<PieProps<TData, TNumerical>>
               : K extends 'Tooltip'
-                ? React.ComponentType<TooltipProps<Extract<TNumerical, ValueType>, Extract<keyof TData, NameType>>>
+                ? React.ComponentType<TooltipProps<Extract<TNumerical, ValueType>>>
                 : TComponents[K];
   },
   'RadialBar' | 'RadialBarChart' | 'Pie' | 'PieChart'
@@ -57,7 +57,7 @@ export type TypedRadialChartContext<TData, TCategorical, TNumerical, TComponents
             : K extends 'Pie'
               ? React.ComponentType<PieProps<TData, TNumerical>>
               : K extends 'Tooltip'
-                ? React.ComponentType<TooltipProps<Extract<TNumerical, ValueType>, Extract<keyof TData, NameType>>>
+                ? React.ComponentType<TooltipProps<Extract<TNumerical, ValueType>>>
                 : TComponents[K];
   },
   'Radar' | 'RadarChart'

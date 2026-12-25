@@ -18,7 +18,7 @@ import { Props as FunnelProps } from '../cartesian/Funnel';
 import { Props as BrushProps } from '../cartesian/Brush';
 import { CartesianChartProps } from './types';
 import { TooltipProps } from '../component/Tooltip';
-import { NameType, ValueType } from '../component/DefaultTooltipContent';
+import { ValueType } from '../component/DefaultTooltipContent';
 
 /**
  * @since 3.8
@@ -47,7 +47,7 @@ export type TypedHorizontalChartContext<TData, TCategorical, TNumerical, TCompon
                 : K extends 'Scatter'
                   ? React.ComponentType<ScatterProps<TData, TNumerical>>
                   : K extends 'Tooltip'
-                    ? React.ComponentType<TooltipProps<Extract<TNumerical, ValueType>, Extract<keyof TData, NameType>>>
+                    ? React.ComponentType<TooltipProps<Extract<TNumerical, ValueType>>>
                     : K extends 'Brush'
                       ? React.ComponentType<BrushProps<TData, TCategorical>>
                       : TComponents[K];
@@ -84,7 +84,7 @@ export type TypedVerticalChartContext<TData, TCategorical, TNumerical, TComponen
                 : K extends 'Funnel'
                   ? React.ComponentType<FunnelProps<TData, TNumerical>>
                   : K extends 'Tooltip'
-                    ? React.ComponentType<TooltipProps<Extract<TNumerical, ValueType>, Extract<keyof TData, NameType>>>
+                    ? React.ComponentType<TooltipProps<Extract<TNumerical, ValueType>>>
                     : K extends 'Brush'
                       ? React.ComponentType<BrushProps<TData, TCategorical>>
                       : TComponents[K];
