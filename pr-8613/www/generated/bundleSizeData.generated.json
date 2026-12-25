@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1001998,
-    "totalSizeLabel": "978.51 KB",
+    "totalSize": 1002209,
+    "totalSizeLabel": "978.72 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-24T21:03:00.907Z",
+    "generatedAt": "2026-12-25T10:49:15.473Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1972467,
-        "humanReadableSize": "1.88 MB",
+        "bytes": 1977222,
+        "humanReadableSize": "1.89 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1004957,
-        "humanReadableSize": "981.40 KB",
+        "bytes": 1005168,
+        "humanReadableSize": "981.61 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 318727,
-        "humanReadableSize": "311.26 KB",
-        "reductionFromBaselinePercent": 68.28
+        "bytes": 318778,
+        "humanReadableSize": "311.31 KB",
+        "reductionFromBaselinePercent": 68.29
       },
       {
         "stage": "minified+gzip",
-        "bytes": 105065,
-        "humanReadableSize": "102.60 KB",
-        "reductionFromBaselinePercent": 89.55
+        "bytes": 105092,
+        "humanReadableSize": "102.63 KB",
+        "reductionFromBaselinePercent": 89.54
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1001998,
+      "value": 1002209,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 654351,
+          "value": 654562,
           "children": [
             {
               "name": "state",
@@ -462,7 +462,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 128344,
+              "value": 128555,
               "children": [
                 {
                   "name": "scale",
@@ -501,7 +501,7 @@
                 {
                   "name": "ChartUtils.ts",
                   "fullPath": "src/util/ChartUtils.ts",
-                  "value": 14416
+                  "value": 14627
                 },
                 {
                   "name": "useElementSize.ts",
@@ -2559,45 +2559,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1001998,
-    "totalSizeLabel": "978.51 KB",
+    "totalSize": 1002209,
+    "totalSizeLabel": "978.72 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-24T21:03:03.304Z",
+    "generatedAt": "2026-12-25T10:49:13.169Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1972467,
-        "humanReadableSize": "1.88 MB",
+        "bytes": 1977222,
+        "humanReadableSize": "1.89 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1004957,
-        "humanReadableSize": "981.40 KB",
+        "bytes": 1005168,
+        "humanReadableSize": "981.61 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 318727,
-        "humanReadableSize": "311.26 KB",
-        "reductionFromBaselinePercent": 68.28
+        "bytes": 318778,
+        "humanReadableSize": "311.31 KB",
+        "reductionFromBaselinePercent": 68.29
       },
       {
         "stage": "minified+gzip",
-        "bytes": 105065,
-        "humanReadableSize": "102.60 KB",
-        "reductionFromBaselinePercent": 89.55
+        "bytes": 105092,
+        "humanReadableSize": "102.63 KB",
+        "reductionFromBaselinePercent": 89.54
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1001998,
+      "value": 1002209,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 654351,
+          "value": 654562,
           "children": [
             {
               "name": "state",
@@ -3020,7 +3020,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 128344,
+              "value": 128555,
               "children": [
                 {
                   "name": "scale",
@@ -3059,7 +3059,7 @@
                 {
                   "name": "ChartUtils.ts",
                   "fullPath": "src/util/ChartUtils.ts",
-                  "value": 14416
+                  "value": 14627
                 },
                 {
                   "name": "useElementSize.ts",
