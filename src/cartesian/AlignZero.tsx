@@ -41,6 +41,7 @@ function AlignZeroImpl({ axisIds }: AlignZeroProps) {
  *
  * To do that, it extends the domains so that each one includes zero, also a domain from the `domain` prop.
  * All aligned axes get the same number of ticks, the highest `tickCount` of them (at least 3), and the ticks line up too.
+ * An axis with the `ticks` prop keeps its own ticks.
  * The axes must have the same `padding`. If zero is already at the same end of all axes, then nothing changes.
  *
  * It does not change a categorical axis, an axis with a custom scale or a scale that is not linear,

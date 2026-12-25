@@ -16,6 +16,12 @@ function getExtent({ min, max, reversed }: AlignableAxis): { before: number; aft
   return reversed ? { before: max, after: -min } : { before: -min, after: max };
 }
 
+// If all values of an axis are zero, then its ticks go from zero upwards
+const isZeroAtStart = ({ min, max, reversed }: AlignableAxis): boolean =>
+  reversed ? max === 0 && min < 0 : min === 0 && max >= 0;
+
+const isZeroAtEnd = (axis: AlignableAxis): boolean => isZeroAtStart({ ...axis, reversed: !axis.reversed });
+
 const getRoughStep = (extent: number, stepCount: number): number => (extent > 0 ? extent / stepCount : 0);
 
 /**
@@ -30,15 +36,11 @@ const getRoughStep = (extent: number, stepCount: number): number => (extent > 0 
 export function getZeroAlignedTicks(
   axes: ReadonlyArray<AlignableAxis>,
 ): ReadonlyArray<ReadonlyArray<number>> | undefined {
-  const extents = axes.map(getExtent);
-  if (
-    axes.length < 2 ||
-    extents.every(({ before, after }) => before === 0 && after > 0) ||
-    extents.every(({ before, after }) => after === 0 && before > 0)
-  ) {
+  if (axes.length < 2 || axes.every(isZeroAtStart) || axes.every(isZeroAtEnd)) {
     return undefined;
   }
 
+  const extents = axes.map(getExtent);
   const stepCount = Math.ceil(Math.max(3, ...axes.map(axis => axis.tickCount))) - 1;
   const hasBefore = extents.some(({ before }) => before > 0);
   const hasAfter = extents.some(({ after }) => after > 0);

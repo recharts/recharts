@@ -241,6 +241,26 @@ describe('<AlignZero />', () => {
     expect(right).toEqual({ '-2': 405, '-1': 305, '0': 205, '1': 105, '2': 5 });
   });
 
+  it.each([false, true])(
+    'changes nothing when one axis is zero and the other one starts at zero, reversed: %s',
+    reversed => {
+      const chart = (alignment: ReactNode) => (
+        <BarChart width={600} height={410} data={[{ profit: 90, share: 0 }]}>
+          <YAxis yAxisId="left" tickCount={3} reversed={reversed} />
+          <YAxis yAxisId="right" orientation="right" reversed={reversed} />
+          <Bar yAxisId="left" dataKey="profit" />
+          <Bar yAxisId="right" dataKey="share" />
+          {alignment}
+        </BarChart>
+      );
+      const { container, rerender } = rechartsTestRender(chart(null));
+      const ticks = getTicks(container);
+      expect(ticks[0]).toHaveProperty('45');
+      rerender(chart(<AlignZero />));
+      expect(getTicks(container)).toEqual(ticks);
+    },
+  );
+
   it('aligns zero when tickCount is not an integer', () => {
     const { container } = renderChart(<AlignZero />, { tickCount: 5.5, reversed: true });
     const [left, right] = getTicks(container);
