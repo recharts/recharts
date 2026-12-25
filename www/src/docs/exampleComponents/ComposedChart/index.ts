@@ -14,6 +14,8 @@ import { ChartExample } from '../types.ts';
 import ComposedChartNavExample from './ComposedChartNavExample';
 import TargetPriceChart from './TargetPriceChart.tsx';
 import targetPriceChartSource from './TargetPriceChart.tsx?raw';
+import AlignZeroChart from './AlignZeroChart.tsx';
+import alignZeroChartSource from './AlignZeroChart.tsx?raw';
 
 export { ComposedChartNavExample };
 
@@ -52,5 +54,10 @@ export const composedChartExamples = {
     Component: TargetPriceChart,
     sourceCode: targetPriceChartSource,
     name: 'Target Price Chart with active Label',
+  },
+  AlignZeroChart: {
+    Component: AlignZeroChart,
+    sourceCode: alignZeroChartSource,
+    name: 'Two Y Axes With Zero At The Same Height',
   },
 } satisfies Record<string, ChartExample>;

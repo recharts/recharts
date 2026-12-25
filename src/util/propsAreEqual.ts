@@ -10,6 +10,7 @@ const propsToShallowCompare = new Set<string>([
   'activeLabel',
   'activeShape',
   'allowEscapeViewBox',
+  'axisIds',
   'background',
   'cursor',
   'dot',
