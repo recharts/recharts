@@ -29,6 +29,19 @@ describe('PolarAngleAxis with strong typing', () => {
       </RadialBarChart>,
     );
   });
+
+  it('should allow ticks to be numbers and strings, and reject TickItem objects', () => {
+    const tickItems: ReadonlyArray<TickItem> = [{ value: 50, coordinate: 90, index: 0, offset: 0 }];
+    rechartsTestRender(
+      <RadialBarChart data={data} width={400} height={400}>
+        <PolarAngleAxis angleAxisId="numbers" type="number" ticks={[0, 50, 100]} />
+        <PolarAngleAxis angleAxisId="strings" type="category" dataKey="name" ticks={['a', 'b']} />
+        {/* @ts-expect-error TypeScript is correct here - ticks are the values, without coordinates */}
+        <PolarAngleAxis angleAxisId="objects" type="number" ticks={tickItems} />
+        <RadialBar dataKey="value" />
+      </RadialBarChart>,
+    );
+  });
 });
 
 describe('PolarAngleAxis event handlers', () => {

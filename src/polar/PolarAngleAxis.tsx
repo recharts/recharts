@@ -8,6 +8,7 @@ import {
   adaptEventsOfChild,
   AxisDomain,
   AxisDomainTypeInput,
+  AxisTick,
   BaseTickContentProps,
   EvaluatedAxisDomainType,
   PresentationAttributesAdaptChildEvent,
@@ -184,9 +185,12 @@ export interface PolarAngleAxisProps<DataPointType = any, DataValueType = any>
    */
   tickSize?: number;
   /**
-   * The array of every tick's value and angle.
+   * Ticks can be any type when the axis is the type of category
+   * Ticks must be numbers when the axis is the type of number
+   *
+   * @see {@link https://recharts.github.io/guide/axisTicks/}
    */
-  ticks?: ReadonlyArray<TickItem>;
+  ticks?: ReadonlyArray<AxisTick>;
   /**
    * The type of axis.
    *
@@ -268,7 +272,7 @@ type PropsWithDefaults<DataPointType = any, DataValueType = any> = RequiresDefau
   typeof defaultPolarAngleAxisProps
 >;
 
-type InternalPolarAngleAxisProps = Omit<PropsWithDefaults, 'scale'> & {
+type InternalPolarAngleAxisProps = Omit<PropsWithDefaults, 'scale' | 'ticks'> & {
   cx: number;
   cy: number;
   radius: number;
@@ -535,7 +539,6 @@ export function PolarAngleAxis<DataPointType = any, DataValueType = any>(
       allowDecimals={props.allowDecimals}
       tickCount={props.tickCount}
       niceTicks={props.niceTicks ?? 'auto'}
-      // @ts-expect-error the type does not match. Is RadiusAxis really expecting what it says?
       ticks={props.ticks}
       tick={props.tick}
       domain={props.domain}
