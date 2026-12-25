@@ -20,6 +20,7 @@ import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
 import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
 import { Styles1D } from '../theme/RechartsTheme';
 import { useBackwardsCompatibleTheme } from '../theme/useBackwardsCompatibleTheme';
+import { useIsOffScreen } from '../animation/zoomAnimationRegistry';
 
 export interface ErrorBarDataItem {
   x: number | undefined;
@@ -145,6 +146,7 @@ function ErrorBarImpl(props: ErrorBarInternalProps) {
 
   const xAxis = useXAxis(xAxisId);
   const yAxis = useYAxis(yAxisId);
+  const isOffScreen = useIsOffScreen(xAxisId, yAxisId);
 
   if (xAxis?.scale == null || yAxis?.scale == null || data == null) {
     return null;
@@ -222,7 +224,13 @@ function ErrorBarImpl(props: ErrorBarInternalProps) {
       }
     }
 
-    if (lineCoordinates.length === 0) {
+    const middleLine = lineCoordinates[1];
+    if (middleLine == null) {
+      return null;
+    }
+
+    const { x1, y1, x2, y2 } = middleLine;
+    if (isOffScreen?.({ x: x1, y: y1, width: x2 - x1, height: y2 - y1, reach: Math.abs(width), styles: [props] })) {
       return null;
     }
 
