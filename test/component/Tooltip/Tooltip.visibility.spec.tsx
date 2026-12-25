@@ -37,6 +37,7 @@ import {
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
 import { exampleSankeyData, exampleSunburstData, exampleTreemapData, PageData } from '../../_data';
 import {
+  expectTooltipCoordinate,
   expectTooltipNotVisible,
   expectTooltipPayload,
   getTooltip,
@@ -349,7 +350,7 @@ const SankeyTestCase: TooltipVisibilityTestCase = {
   ),
   mouseHoverSelector: sankeyNodeMouseHoverTooltipSelector,
   expectedTransform: 'transform: translate(35px, 114.892px);',
-  tooltipIndex: '0',
+  tooltipIndex: 'node-0',
 };
 
 const ScatterChartTestCase: TooltipVisibilityTestCase = {
@@ -713,13 +714,7 @@ describe('Tooltip visibility', () => {
       });
 
       describe('defaultIndex prop', () => {
-        it('should show tooltip from the beginning if defaultIndex is set to a valid value', context => {
-          if (name === 'Sankey') {
-            /*
-             * Sankey chart won't work with numerical indexes and it will need a different format
-             */
-            context.skip();
-          }
+        it('should show tooltip from the beginning if defaultIndex is set to a valid value', () => {
           const { container } = render(
             <Wrapper>
               <Tooltip defaultIndex={tooltipIndex} />
@@ -801,6 +796,27 @@ describe('Tooltip visibility', () => {
       });
     },
   );
+
+  describe('Sankey defaultIndex', () => {
+    const data = {
+      nodes: [{ name: 'A' }, { name: 'B' }],
+      links: [{ source: 0, target: 1, value: 100 }],
+    };
+
+    it.each([
+      { defaultIndex: 'node-0', payload: 'A : 100', position: { x: 20, y: 210 } },
+      { defaultIndex: 'link-0', payload: 'A - B : 100', position: { x: 210, y: 210 } },
+    ])('should show $defaultIndex at its position before interaction', ({ defaultIndex, payload, position }) => {
+      const { container } = render(
+        <Sankey width={400} height={400} data={data}>
+          <Tooltip defaultIndex={defaultIndex} />
+        </Sankey>,
+      );
+
+      expect(getTooltip(container)).toHaveTextContent(payload);
+      expectTooltipCoordinate(container, position);
+    });
+  });
 
   describe(`as a child of vertical LineChart`, () => {
     const renderTestCase = createSelectorTestCase(({ children }) => (
