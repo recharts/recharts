@@ -2,6 +2,7 @@ import * as React from 'react';
 import { isValidElement, ReactElement, SVGProps, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { clsx } from '../util/clsx';
 import { isLabelContentAFunction } from '../component/Label';
+import { TextVerticalAnchor } from '../component/Text';
 import { useCartesianChartLayout } from '../context/chartLayoutContext';
 import { useIsPanorama } from '../context/PanoramaContext';
 import {
@@ -210,6 +211,19 @@ export interface YAxisProps<DataPointType = any, DataValueType = any> extends Om
    * Letter spacing is used to calculate the width of the ticks, which in turn is used to determine how many ticks are rendered without overlapping.
    */
   letterSpacing?: number | string;
+  /**
+   * Vertical text alignment of the tick labels, relative to the end of the tick line.
+   * - 'start': the label is below that point
+   * - 'middle': the label is vertically centered on that point
+   * - 'end': the label is above that point
+   *
+   * When the labels are rotated with `angle`, they rotate around this point too.
+   * If undefined, it is calculated from `orientation` and `mirror`.
+   *
+   * @example <YAxis verticalAnchor="end" />
+   * @since 3.12
+   */
+  verticalAnchor?: TextVerticalAnchor;
   /**
    * Controls how Recharts calculates "nice" tick values for this axis.
    * Options: `'none'`, `'auto'`, `'adaptive'`, `'snap125'`.

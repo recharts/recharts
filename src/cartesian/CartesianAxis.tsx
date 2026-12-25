@@ -7,7 +7,14 @@ import { SVGProps, useState, useRef, useCallback, forwardRef, useImperativeHandl
 import get from 'es-toolkit/compat/get';
 import { isEqual } from 'es-toolkit';
 import { Layer } from '../container/Layer';
-import { Text, Props as TextProps, TextAnchor, TextVerticalAnchor, isValidTextAnchor } from '../component/Text';
+import {
+  Text,
+  Props as TextProps,
+  TextAnchor,
+  TextVerticalAnchor,
+  isValidTextAnchor,
+  isValidTextVerticalAnchor,
+} from '../component/Text';
 import { CartesianLabelContextProvider, ImplicitLabelType, CartesianLabelFromLabelProp } from '../component/Label';
 import { isNumber, noop } from '../util/DataUtils';
 import {
@@ -92,6 +99,13 @@ export interface CartesianAxisProps extends ZIndexable {
   interval?: AxisInterval;
   /** Angle in which ticks will be rendered. */
   angle?: number;
+  /**
+   * Which part of the tick label is placed at the end of the tick line. The label rotates around this point too.
+   * If undefined, it is calculated from `orientation` and `mirror`.
+   *
+   * @since 3.12
+   */
+  verticalAnchor?: TextVerticalAnchor;
   /**
    * CartesianAxis reads scale internally and this prop is ignored since 3.0
    * @deprecated
@@ -296,6 +310,24 @@ function getTickVerticalAnchor(orientation: Orientation, mirror: boolean): TextV
   }
 }
 
+/**
+ * The `tick` object has priority over the axis prop, the same as with the other text props.
+ */
+function getUserVerticalAnchor(
+  tick: Props['tick'],
+  axisVerticalAnchor: TextVerticalAnchor | undefined,
+): TextVerticalAnchor | undefined {
+  if (
+    tick != null &&
+    typeof tick === 'object' &&
+    'verticalAnchor' in tick &&
+    isValidTextVerticalAnchor(tick.verticalAnchor)
+  ) {
+    return tick.verticalAnchor;
+  }
+  return axisVerticalAnchor;
+}
+
 function TickItem(props: { option: Props['tick']; tickProps: TextProps; value: string }) {
   const { option, tickProps, value } = props;
   let tickItem;
@@ -406,6 +438,7 @@ type TicksProps = {
   tickTextProps?: Props['tickTextProps'];
   ticks?: ReadonlyArray<CartesianTickItem>;
   unit?: Props['unit'];
+  verticalAnchor?: Props['verticalAnchor'];
   width: number;
   x: number;
   y: number;
@@ -436,6 +469,7 @@ const Ticks = forwardRef<SVGGElement, TicksProps>((props: TicksProps, ref) => {
     tickTextProps,
     ticks = [],
     unit,
+    verticalAnchor: axisVerticalAnchor,
     width,
     x,
     y,
@@ -448,7 +482,8 @@ const Ticks = forwardRef<SVGGElement, TicksProps>((props: TicksProps, ref) => {
   const textAnchor: TextAnchor = isValidTextAnchor(axisProps.textAnchor)
     ? axisProps.textAnchor
     : getTickTextAnchor(orientation, mirror);
-  const verticalAnchor: TextVerticalAnchor = getTickVerticalAnchor(orientation, mirror);
+  const verticalAnchor: TextVerticalAnchor =
+    getUserVerticalAnchor(tick, axisVerticalAnchor) ?? getTickVerticalAnchor(orientation, mirror);
   let tickLinePropsObject: SVGProps<SVGLineElement> = {};
   if (typeof tickLine === 'object') {
     tickLinePropsObject = tickLine;
@@ -649,6 +684,7 @@ const CartesianAxisComponent = forwardRef<CartesianAxisRef, InternalProps>((prop
           tickTextProps={props.tickTextProps}
           ticks={ticks}
           unit={props.unit}
+          verticalAnchor={props.verticalAnchor}
           width={props.width}
           x={props.x}
           y={props.y}
