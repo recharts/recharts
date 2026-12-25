@@ -46,14 +46,14 @@ mouseClickMiddleware.startListening({
     }
     const isAwayFromData =
       activeProps?.activeIndex == null || selectTooltipEventType(state, state.tooltip.settings.shared) === 'item';
-    state.referenceElements.tooltips?.trackPointer(listenerApi, 'click', chartPointer, isAwayFromData);
+    state.tooltipTargets?.trackPointer(listenerApi, 'click', chartPointer, isAwayFromData);
   },
 });
 
 mouseClickMiddleware.startListening({
   actionCreator: setActiveClickItemIndex,
   effect: (_action, listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>) => {
-    listenerApi.getState().referenceElements.tooltips?.trackItemClick(listenerApi);
+    listenerApi.getState().tooltipTargets?.trackItemClick(listenerApi);
   },
 });
 
@@ -98,7 +98,7 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
         timeoutId = null;
       }
       latestChartPointer = null;
-      listenerApi.getState().referenceElements.tooltips?.trackPointer(listenerApi, 'hover', undefined);
+      listenerApi.getState().tooltipTargets?.trackPointer(listenerApi, 'hover', undefined);
     },
   });
 
@@ -163,8 +163,8 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
             listenerApi.dispatch(mouseLeaveChart());
           }
         }
-        // after mouseLeaveChart, because a reference element can be outside of the axis range
-        listenerApi.getState().referenceElements.tooltips?.trackPointer(listenerApi, 'hover', chartPointer);
+        // after mouseLeaveChart, because a shape can be outside of the axis range
+        listenerApi.getState().tooltipTargets?.trackPointer(listenerApi, 'hover', chartPointer);
         rafId = null;
         timeoutId = null;
       };

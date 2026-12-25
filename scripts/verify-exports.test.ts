@@ -371,7 +371,7 @@ const WRAPPED_COMPONENTS = [
   'ReferenceAreaProps',
   'ReferenceDotProps',
   'ReferenceLineProps',
-  'ReferenceTooltipProps',
+  'TooltipEntryProps',
   'ResponsiveContainerProps',
   'SankeyProps',
   'ScatterProps',

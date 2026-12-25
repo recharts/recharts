@@ -21,6 +21,8 @@ export type {
 } from './component/DefaultLegendContent';
 export { Tooltip } from './component/Tooltip';
 export type { TooltipProps, TooltipContentProps, ContentType as TooltipContentType } from './component/Tooltip';
+export { TooltipEntry } from './component/TooltipEntry';
+export type { TooltipEntryProps } from './component/TooltipEntry';
 export type { TooltipIndex, TooltipPayload } from './state/tooltipSlice';
 export { DefaultTooltipContent } from './component/DefaultTooltipContent';
 export type {
@@ -140,8 +142,6 @@ export { ReferenceDot } from './cartesian/ReferenceDot';
 export type { Props as ReferenceDotProps } from './cartesian/ReferenceDot';
 export { ReferenceArea } from './cartesian/ReferenceArea';
 export type { Props as ReferenceAreaProps } from './cartesian/ReferenceArea';
-export { ReferenceTooltip } from './cartesian/ReferenceTooltip';
-export type { ReferenceTooltipProps } from './cartesian/ReferenceTooltip';
 export { CartesianAxis } from './cartesian/CartesianAxis';
 export type { Props as CartesianAxisProps, Orientation, Unit } from './cartesian/CartesianAxis';
 export { CartesianGrid } from './cartesian/CartesianGrid';

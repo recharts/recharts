@@ -561,7 +561,7 @@ export const CARTESIAN_COMPONENT_NAMES = [
   'ReferenceLine',
   'ReferenceDot',
   'ReferenceArea',
-  'ReferenceTooltip',
+  'TooltipEntry',
   'CartesianAxis',
   'CartesianGrid',
   'Funnel',

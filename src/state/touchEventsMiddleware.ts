@@ -117,7 +117,7 @@ export function createTouchEventMiddleware(): ListenerMiddlewareInstance<Rechart
 
           const latestTouchPointer = latestChartPointers?.[0];
           const currentState = listenerApi.getState();
-          const { tooltips } = currentState.referenceElements;
+          const { tooltipTargets } = currentState;
           const tooltipEventType = selectTooltipEventType(currentState, currentState.tooltip.settings.shared);
           if (tooltipEventType === 'axis') {
             if (latestTouchPointer == null) {
@@ -133,16 +133,19 @@ export function createTouchEventMiddleware(): ListenerMiddlewareInstance<Rechart
                 }),
               );
             }
-            tooltips?.trackPointer(listenerApi, 'hover', latestTouchPointer, activeProps?.activeIndex == null);
+            tooltipTargets?.trackPointer(listenerApi, 'hover', latestTouchPointer, activeProps?.activeIndex == null);
           } else if (tooltipEventType === 'item') {
-            // The items of the charts that have reference elements do not react to a moving finger
-            tooltips?.trackPointer(listenerApi, 'hover', latestTouchPointer, true);
             const touch = latestTouchEvent.touches[0];
             if (touch == null) {
               return;
             }
             const { ownerDocument } = latestTouchEvent.currentTarget;
             const target = ownerDocument.elementFromPoint?.(touch.clientX, touch.clientY);
+            tooltipTargets?.trackTouchedItem(
+              listenerApi,
+              latestTouchPointer,
+              target != null && target === latestTouchEvent.target ? target : undefined,
+            );
             if (!target || !target.getAttribute) {
               return;
             }

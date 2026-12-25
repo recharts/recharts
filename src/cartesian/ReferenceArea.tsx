@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ReactElement, useEffect } from 'react';
+import { ReactElement, useEffect, useRef } from 'react';
 import { clsx } from '../util/clsx';
 import { Layer } from '../container/Layer';
 import { CartesianLabelContextProvider, CartesianLabelFromLabelProp, ImplicitLabelType } from '../component/Label';
@@ -13,7 +13,7 @@ import { addArea, ReferenceAreaSettings, removeArea } from '../state/referenceEl
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { selectAxisScale } from '../state/selectors/axisSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
-import { ReferenceElementContextProvider } from '../context/referenceElementContext';
+import { THIN_SHAPE_SIZE, TooltipTargetProvider } from '../context/tooltipTargetContext';
 
 import { useClipPathId } from '../container/ClipPathProvider';
 import { Coordinate, RectanglePosition } from '../util/types';
@@ -258,6 +258,7 @@ function ReferenceAreaImpl(
   },
 ) {
   const { x1, x2, y1, y2, className, shape, xAxisId, yAxisId } = props;
+  const elementRef = useRef<SVGGElement>(null);
   const clipPathId = useClipPathId();
   const isPanorama = useIsPanorama();
   const xAxisScale = useAppSelector(state => selectAxisScale(state, 'xAxis', xAxisId, isPanorama));
@@ -290,22 +291,18 @@ function ReferenceAreaImpl(
 
   return (
     <ZIndexLayer zIndex={props.zIndex}>
-      <Layer className={clsx('recharts-reference-area', className)}>
+      <Layer className={clsx('recharts-reference-area', className)} ref={elementRef}>
         {fillDefinition != null && <defs>{fillDefinition}</defs>}
         {renderRect(shape, { clipPath, ...svgPropertiesAndEvents(props), fill: props.paintFill, ...rect })}
         {rect != null && (
           <CartesianLabelContextProvider {...rect} lowerWidth={rect.width} upperWidth={rect.width}>
             <CartesianLabelFromLabelProp label={props.label} />
-            <ReferenceElementContextProvider
-              x1={rect.x}
-              y1={rect.y}
-              x2={rect.x + rect.width}
-              y2={rect.y + rect.height}
-              radius={undefined}
-              isClipped={isOverflowHidden}
+            <TooltipTargetProvider
+              elementRef={elementRef}
+              tolerance={(THIN_SHAPE_SIZE - Math.min(Math.abs(rect.width), Math.abs(rect.height))) / 2}
             >
               {props.children}
-            </ReferenceElementContextProvider>
+            </TooltipTargetProvider>
           </CartesianLabelContextProvider>
         )}
       </Layer>
@@ -343,7 +340,7 @@ type PropsWithDefaults = RequiresDefaultProps<StringFillProps, typeof referenceA
  * consider using the {@link Rectangle} component instead.
  *
  * @provides CartesianLabelContext
- * @provides ReferenceElementContext
+ * @provides TooltipTargetContext
  * @consumes CartesianChartContext
  * @public
  */

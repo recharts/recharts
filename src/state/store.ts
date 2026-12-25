@@ -1,6 +1,7 @@
 import { Action, autoBatchEnhancer, combineReducers, configureStore, Dispatch, Reducer, Store } from '@reduxjs/toolkit';
 import { optionsReducer } from './optionsSlice';
 import { tooltipReducer } from './tooltipSlice';
+import { tooltipTargetsReducer } from './tooltipTargetsSlice';
 import { chartDataReducer } from './chartDataSlice';
 import { chartLayoutReducer } from './layoutSlice';
 import { createMouseMoveMiddleware, mouseClickMiddleware } from './mouseEventsMiddleware';
@@ -39,6 +40,7 @@ export type RechartsRootState = {
   renderedTicks: ReturnType<typeof renderedTicksReducer>;
   rootProps: ReturnType<typeof rootPropsReducer>;
   tooltip: ReturnType<typeof tooltipReducer>;
+  tooltipTargets: ReturnType<typeof tooltipTargetsReducer>;
   zIndex: ReturnType<typeof zIndexReducer>;
   zoom: ReturnType<typeof zoomReducer>;
 };
@@ -59,6 +61,7 @@ const rootReducer: Reducer<RechartsRootState> = combineReducers({
   renderedTicks: renderedTicksReducer,
   rootProps: rootPropsReducer,
   tooltip: tooltipReducer,
+  tooltipTargets: tooltipTargetsReducer,
   zIndex: zIndexReducer,
   zoom: zoomReducer,
 });

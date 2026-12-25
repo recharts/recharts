@@ -9,7 +9,7 @@ import {
   Line,
   LineChart,
   ReferenceArea,
-  ReferenceTooltip,
+  TooltipEntry,
   Scatter,
   ScatterChart,
   Tooltip,
@@ -131,10 +131,10 @@ export const LargeLineWithErrorBarsAndZoom = ({ points }: LargeDataProps) => (
 );
 
 /** The ReferenceArea covers the plot from the top to the bottom of the Y axis, so every step of the hover is on it. */
-export const LargeLineWithReferenceTooltip = ({ points }: LargeDataProps) => (
+export const LargeLineWithTooltipEntry = ({ points }: LargeDataProps) => (
   <LineSeries points={points}>
     <ReferenceArea y2={0}>
-      <ReferenceTooltip name="Everything" value="here" />
+      <TooltipEntry name="Everything" value="here" />
     </ReferenceArea>
   </LineSeries>
 );

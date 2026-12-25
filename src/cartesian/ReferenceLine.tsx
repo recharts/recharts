@@ -2,7 +2,7 @@
  * @fileOverview Reference Line
  */
 import * as React from 'react';
-import { ReactElement, SVGProps, useEffect } from 'react';
+import { ReactElement, SVGProps, useEffect, useRef } from 'react';
 import { clsx } from '../util/clsx';
 import { Layer } from '../container/Layer';
 import { CartesianLabelContextProvider, CartesianLabelFromLabelProp, ImplicitLabelType } from '../component/Label';
@@ -15,7 +15,7 @@ import { addLine, ReferenceLineSettings, removeLine } from '../state/referenceEl
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { selectAxisScale, selectXAxisSettings, selectYAxisSettings } from '../state/selectors/axisSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
-import { ReferenceElementContextProvider } from '../context/referenceElementContext';
+import { THIN_SHAPE_SIZE, TooltipTargetProvider } from '../context/tooltipTargetContext';
 
 import { useClipPathId } from '../container/ClipPathProvider';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
@@ -307,6 +307,7 @@ function ReportReferenceLine(props: ReferenceLineSettings): null {
 
 function ReferenceLineImpl(props: PropsWithDefaults) {
   const { xAxisId, yAxisId, shape, className, ifOverflow } = props;
+  const elementRef = useRef<SVGGElement>(null);
 
   const isPanorama = useIsPanorama();
   const clipPathId = useClipPathId();
@@ -357,20 +358,13 @@ function ReferenceLineImpl(props: PropsWithDefaults) {
 
   return (
     <ZIndexLayer zIndex={props.zIndex}>
-      <Layer className={clsx('recharts-reference-line', className)}>
+      <Layer className={clsx('recharts-reference-line', className)} ref={elementRef}>
         {renderLine(shape, lineProps)}
         <CartesianLabelContextProvider {...rect} lowerWidth={rect.width} upperWidth={rect.width}>
           <CartesianLabelFromLabelProp label={props.label} />
-          <ReferenceElementContextProvider
-            x1={x1}
-            y1={y1}
-            x2={x2}
-            y2={y2}
-            radius={(parseFloat(String(props.strokeWidth)) || 0) / 2}
-            isClipped={ifOverflow === 'hidden'}
-          >
+          <TooltipTargetProvider elementRef={elementRef} tolerance={THIN_SHAPE_SIZE / 2}>
             {props.children}
-          </ReferenceElementContextProvider>
+          </TooltipTargetProvider>
         </CartesianLabelContextProvider>
       </Layer>
     </ZIndexLayer>
@@ -407,7 +401,7 @@ type PropsWithDefaults = RequiresDefaultProps<Props, typeof referenceLineDefault
  * consider using the {@link https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Element/line line SVG element} instead.
  *
  * @provides CartesianLabelContext
- * @provides ReferenceElementContext
+ * @provides TooltipTargetContext
  * @consumes CartesianChartContext
  * @public
  */

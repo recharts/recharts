@@ -5,7 +5,7 @@ import CustomizedLabelLineChart from './CustomizedLabelLineChart';
 import DashedLineChart from './DashedLineChart';
 import LineChartConnectNulls from './LineChartConnectNulls';
 import LineChartWithReferenceLines from './LineChartWithReferenceLines';
-import LineChartWithReferenceTooltips from './LineChartWithReferenceTooltips';
+import LineChartWithTooltipEntries from './LineChartWithTooltipEntries';
 import LineChartWithXAxisPadding from './LineChartWithXAxisPadding';
 import SimpleLineChart from './SimpleLineChart';
 import SynchronizedLineChart from './SynchronizedLineChart';
@@ -23,7 +23,7 @@ import customizedLabelLineChartSource from './CustomizedLabelLineChart?raw';
 import dashedLineChartSource from './DashedLineChart?raw';
 import lineChartConnectNullsSource from './LineChartConnectNulls?raw';
 import lineChartWithReferenceLinesSource from './LineChartWithReferenceLines?raw';
-import lineChartWithReferenceTooltipsSource from './LineChartWithReferenceTooltips?raw';
+import lineChartWithTooltipEntriesSource from './LineChartWithTooltipEntries?raw';
 import lineChartWithXAxisPaddingSource from './LineChartWithXAxisPadding?raw';
 import simpleLineChartSource from './SimpleLineChart?raw';
 import synchronizedLineChartSource from './SynchronizedLineChart?raw';
@@ -102,9 +102,9 @@ export const lineChartExamples = {
     name: 'Line Chart With Reference Lines',
     description: 'Line chart with reference lines highlighting specific X and Y values.',
   },
-  LineChartWithReferenceTooltips: {
-    Component: LineChartWithReferenceTooltips,
-    sourceCode: lineChartWithReferenceTooltipsSource,
+  LineChartWithTooltipEntries: {
+    Component: LineChartWithTooltipEntries,
+    sourceCode: lineChartWithTooltipEntriesSource,
     name: 'Line Chart With Tooltips On Reference Elements',
     description: 'Line chart where reference lines and a reference area add their own Tooltip entries.',
   },

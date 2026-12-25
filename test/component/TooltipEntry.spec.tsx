@@ -1,14 +1,16 @@
-import React, { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import React, { ReactNode, useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent } from '@testing-library/react';
 import {
+  Bar,
+  BarChart,
   Brush,
   Line,
   LineChart,
   ReferenceArea,
   ReferenceDot,
   ReferenceLine,
-  ReferenceTooltip,
+  TooltipEntry,
   Scatter,
   ScatterChart,
   Tooltip,
@@ -20,11 +22,7 @@ import { useAppSelector } from '../../src/state/hooks';
 import { rechartsTestRender } from '../helper/createSelectorTestCase';
 import { mockGetBoundingClientRect } from '../helper/mockGetBoundingClientRect';
 import { assertNotNull } from '../helper/assertNotNull';
-import {
-  expectTooltipCoordinate,
-  expectTooltipNotVisible,
-  expectTooltipPayload,
-} from '../component/Tooltip/tooltipTestHelpers';
+import { expectTooltipCoordinate, expectTooltipNotVisible, expectTooltipPayload } from './Tooltip/tooltipTestHelpers';
 
 const data = [
   { x: 0, y: 20 },
@@ -41,6 +39,39 @@ const axes = (
   </>
 );
 
+/** jsdom has no layout. The tests in test-vr cover which shapes the browser finds. */
+function mockElementsFromPoint() {
+  const isBetween = (value: number, start: number, end: number) => value >= start - 0.5 && value <= end + 0.5;
+  document.elementsFromPoint = (x, y) =>
+    Array.from(
+      document.querySelectorAll(
+        '.recharts-reference-line-line, .recharts-reference-area-rect, .recharts-reference-dot-dot',
+      ),
+    ).filter(shape => {
+      const [x1 = 0, x2 = 0, y1 = 0, y2 = 0, left = 0, width = 0, top = 0, height = 0, cx = 0, cy = 0, r = 0] = [
+        'x1',
+        'x2',
+        'y1',
+        'y2',
+        'x',
+        'width',
+        'y',
+        'height',
+        'cx',
+        'cy',
+        'r',
+      ].map(name => Number(shape.getAttribute(name)));
+      if (shape.tagName === 'line') {
+        return isBetween(x, x1, x2) && isBetween(y, y1, y2);
+      }
+      return shape.tagName === 'circle'
+        ? Math.hypot(x - cx, y - cy) <= r
+        : isBetween(x, left, left + width) && isBetween(y, top, top + height);
+    });
+  document.elementFromPoint = (x, y) =>
+    document.elementsFromPoint(x, y)[0] ?? document.querySelector('.recharts-surface');
+}
+
 function renderChart(chart: ReactNode) {
   const { container, rerender } = rechartsTestRender(chart);
   const wrapper = container.querySelector('.recharts-wrapper');
@@ -52,8 +83,10 @@ function renderChart(chart: ReactNode) {
     });
   };
   const touch = (...touches: ReadonlyArray<{ clientX: number; clientY: number }>) => {
-    fireEvent.touchStart(wrapper, { touches });
-    fireEvent.touchMove(wrapper, { touches });
+    const touched = document.elementFromPoint(touches[0].clientX, touches[0].clientY);
+    assertNotNull(touched);
+    fireEvent.touchStart(touched, { touches });
+    fireEvent.touchMove(touched, { touches });
     act(() => {
       vi.runOnlyPendingTimers();
     });
@@ -90,22 +123,28 @@ const lineChart = (children: ReactNode) => (
 
 const target = (
   <ReferenceLine y={50}>
-    <ReferenceTooltip name="Target" value={50} unit=" ms" color="red" />
+    <TooltipEntry name="Target" value={50} unit=" ms" color="red" />
   </ReferenceLine>
 );
 
-describe('ReferenceTooltip', () => {
+describe('TooltipEntry', () => {
   beforeEach(() => {
     mockGetBoundingClientRect({ width: 10, height: 10 });
+    mockElementsFromPoint();
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'elementsFromPoint');
+    Reflect.deleteProperty(document, 'elementFromPoint');
   });
 
   it('should show the entry while the pointer is on a ReferenceLine', () => {
     const { container, wrapper, fire } = renderChart(scatterChart(target));
     expectTooltipNotVisible(container);
 
-    fire('mouseMove', 100, 203);
+    fire('mouseMove', 100, 200);
     expectTooltipPayload(container, '', ['Target : 50 ms']);
-    expectTooltipCoordinate(container, { x: 110, y: 213 });
+    expectTooltipCoordinate(container, { x: 110, y: 210 });
 
     fire('mouseMove', 100, 230);
     expectTooltipNotVisible(container);
@@ -115,42 +154,15 @@ describe('ReferenceTooltip', () => {
     expectTooltipNotVisible(container);
   });
 
-  it('should follow a segment and neither its bounding box nor the line beyond its ends', () => {
-    const { container, fire } = renderChart(
-      scatterChart(
-        <ReferenceLine
-          segment={[
-            { x: 20, y: 20 },
-            { x: 80, y: 80 },
-          ]}
-        >
-          <ReferenceTooltip name="Trend" value="up" />
-        </ReferenceLine>,
-      ),
-    );
-
-    fire('mouseMove', 100, 300);
-    expectTooltipPayload(container, '', ['Trend : up']);
-
-    fire('mouseMove', 100, 100);
-    expectTooltipNotVisible(container);
-
-    fire('mouseMove', 40, 360);
-    expectTooltipNotVisible(container);
-
-    fire('mouseMove', 360, 40);
-    expectTooltipNotVisible(container);
-  });
-
   it('should show the entry of a ReferenceArea and of a ReferenceDot', () => {
     const { container, fire } = renderChart(
       scatterChart(
         <>
           <ReferenceArea x1={10} x2={30} y1={60} y2={80}>
-            <ReferenceTooltip name="Downtime" value={[10, 30]} />
+            <TooltipEntry name="Downtime" value={[10, 30]} />
           </ReferenceArea>
           <ReferenceDot x={75} y={25} r={40}>
-            <ReferenceTooltip name="Release" value="v2" />
+            <TooltipEntry name="Release" value="v2" />
           </ReferenceDot>
         </>,
       ),
@@ -172,7 +184,7 @@ describe('ReferenceTooltip', () => {
   it('should show all reference elements at the pointer, until they unmount', () => {
     const zone = (
       <ReferenceArea y1={40} y2={60}>
-        <ReferenceTooltip name="Zone" value="40 to 60" />
+        <TooltipEntry name="Zone" value="40 to 60" />
       </ReferenceArea>
     );
     const { container, fire, rerender } = renderChart(
@@ -200,7 +212,7 @@ describe('ReferenceTooltip', () => {
     const lineAt = (y: number, name: string) =>
       scatterChart(
         <ReferenceLine y={y}>
-          <ReferenceTooltip name={name} value={y} />
+          <TooltipEntry name={name} value={y} />
         </ReferenceLine>,
       );
     const { container, fire, rerender } = renderChart(lineAt(50, 'Target'));
@@ -214,24 +226,76 @@ describe('ReferenceTooltip', () => {
     expectTooltipNotVisible(container);
   });
 
-  it('should react outside of the plot area only if the reference element is visible there', () => {
+  it('should show an entry that is added while the pointer stays', () => {
+    let showEntry = () => {};
+    const LateEntry = () => {
+      const [isShown, setIsShown] = useState(false);
+      showEntry = () => setIsShown(true);
+      return isShown && <TooltipEntry name="Late" value={1} />;
+    };
+    const { container, fire } = renderChart(
+      scatterChart(
+        <>
+          {target}
+          <ReferenceLine y={50}>
+            <LateEntry />
+          </ReferenceLine>
+        </>,
+      ),
+    );
+    fire('mouseMove', 100, 200);
+    expectTooltipPayload(container, '', ['Target : 50 ms']);
+
+    act(() => showEntry());
+    expectTooltipPayload(container, '', ['Late : 1', 'Target : 50 ms']);
+  });
+
+  it('should keep the order of entries without a name while the pointer moves', () => {
+    mockGetBoundingClientRect({ width: 400, height: 400, right: 400, bottom: 400 });
+    const { container, fire } = renderChart(
+      scatterChart(
+        <>
+          <ReferenceLine y={50}>
+            <TooltipEntry value="line" />
+          </ReferenceLine>
+          <ReferenceArea y1={40} y2={60}>
+            <TooltipEntry value="area" />
+          </ReferenceArea>
+        </>,
+      ),
+    );
+
+    fire('mouseMove', 100, 200);
+    expectTooltipPayload(container, '', ['line', 'area']);
+
+    fire('mouseMove', 100, 202);
+    expectTooltipPayload(container, '', ['line', 'area']);
+  });
+
+  it('should ask the browser only once for all the reference elements', () => {
+    const { fire } = renderChart(
+      scatterChart(
+        <>
+          {target}
+          {target}
+          {target}
+        </>,
+      ),
+    );
+    const elementsFromPoint = vi.spyOn(document, 'elementsFromPoint');
+    fire('mouseMove', 100, 300);
+    expect(elementsFromPoint).toHaveBeenCalledTimes(1);
+  });
+
+  it('should show no cursor at a reference element outside of the plot area', () => {
     const { container, fire } = renderChart(
       <LineChart {...chartProps} margin={{ top: 100, right: 0, bottom: 0, left: 0 }}>
         {axes}
         <Line dataKey="y" isAnimationActive={false} />
         <Tooltip isAnimationActive={false} />
-        <ReferenceLine y={110} ifOverflow="visible" strokeWidth={30}>
-          <ReferenceTooltip name="Visible" value={110} />
+        <ReferenceLine y={110} ifOverflow="visible">
+          <TooltipEntry name="Visible" value={110} />
         </ReferenceLine>
-        <ReferenceLine y={101} ifOverflow="hidden">
-          <ReferenceTooltip name="Hidden" value={101} />
-        </ReferenceLine>
-        <ReferenceArea x1={80} x2={100} y1={90} y2={120} ifOverflow="hidden">
-          <ReferenceTooltip name="Clipped area" value={90} />
-        </ReferenceArea>
-        <ReferenceDot x={0} y={100} r={40} ifOverflow="hidden">
-          <ReferenceTooltip name="Clipped dot" value={100} />
-        </ReferenceDot>
       </LineChart>,
     );
 
@@ -239,20 +303,7 @@ describe('ReferenceTooltip', () => {
     expectTooltipPayload(container, '50', ['y : 60']);
     expect(container.querySelector('.recharts-tooltip-cursor')).toBeInTheDocument();
 
-    fire('mouseMove', 200, 98);
-    expectTooltipNotVisible(container);
-
-    fire('mouseMove', 390, 105);
-    expectTooltipPayload(container, '100', ['Clipped area : 90', 'y : 40']);
-    fire('mouseMove', 390, 98);
-    expectTooltipNotVisible(container);
-
-    fire('mouseMove', 10, 105);
-    expectTooltipPayload(container, '0', ['Clipped dot : 100', 'y : 20']);
-    fire('mouseMove', 10, 98);
-    expectTooltipNotVisible(container);
-
-    fire('mouseMove', 200, 82);
+    fire('mouseMove', 200, 70);
     expectTooltipPayload(container, '', ['Visible : 110']);
     expect(container.querySelector('.recharts-tooltip-cursor')).not.toBeInTheDocument();
   });
@@ -326,7 +377,7 @@ describe('ReferenceTooltip', () => {
     expectTooltipPayload(container, '50', ['Target : 50 ms', 'y : 60']);
   });
 
-  it('should replace the data of a tapped point when the finger moves to the reference element', () => {
+  it('should replace the data of a tapped point when a finger touches the reference element', () => {
     const { container, touch } = renderChart(scatterChart(target));
     fireEvent.mouseEnter(container.querySelectorAll('.recharts-scatter-symbol')[1]);
     expectTooltipPayload(container, '', ['x : 50', 'y : 60']);
@@ -336,6 +387,67 @@ describe('ReferenceTooltip', () => {
 
     touch({ clientX: 100, clientY: 300 });
     expectTooltipNotVisible(container);
+  });
+
+  it('should replace the data of a tapped point when a finger touches a ReferenceLine without an entry', () => {
+    const { container, touch } = renderChart(
+      scatterChart(
+        <>
+          <ReferenceLine y={50} />
+          {target}
+        </>,
+      ),
+    );
+    fireEvent.mouseEnter(container.querySelectorAll('.recharts-scatter-symbol')[1]);
+
+    touch({ clientX: 100, clientY: 200 });
+    expectTooltipPayload(container, '', ['Target : 50 ms']);
+  });
+
+  it('should keep the data of a tapped point until the finger moves away from that point', () => {
+    const { container } = renderChart(
+      scatterChart(
+        <ReferenceLine y={60}>
+          <TooltipEntry name="Limit" value={60} />
+        </ReferenceLine>,
+      ),
+    );
+    const point = container.querySelectorAll('.recharts-scatter-symbol')[1];
+    assertNotNull(point);
+    const moveFinger = (clientX: number) => {
+      fireEvent.touchMove(point, { touches: [{ clientX, clientY: 160 }] });
+      act(() => {
+        vi.runOnlyPendingTimers();
+      });
+    };
+    vi.spyOn(document, 'elementFromPoint').mockReturnValueOnce(point);
+    fireEvent.mouseEnter(point);
+    moveFinger(200);
+    expectTooltipPayload(container, '', ['Limit : 60', 'x : 50', 'y : 60']);
+
+    moveFinger(300);
+    expectTooltipPayload(container, '', ['Limit : 60']);
+  });
+
+  it('should keep the data of a tapped bar that has an activeBar', () => {
+    const { container } = renderChart(
+      <BarChart {...chartProps}>
+        <XAxis dataKey="x" hide />
+        <YAxis domain={[0, 100]} hide />
+        <Bar dataKey="y" activeBar isAnimationActive={false} />
+        <Tooltip shared={false} isAnimationActive={false} />
+        {target}
+      </BarChart>,
+    );
+    fireEvent.mouseEnter(container.querySelectorAll('.recharts-bar-rectangle')[1]);
+    const activeBar = container.querySelector('.recharts-zIndex-layer_1000 path');
+    assertNotNull(activeBar);
+    vi.spyOn(document, 'elementFromPoint').mockReturnValueOnce(activeBar);
+    fireEvent.touchMove(activeBar, { touches: [{ clientX: 200, clientY: 200 }] });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    expectTooltipPayload(container, '', ['Target : 50 ms', 'y : 60']);
   });
 
   it('should replace the data that the keyboard selected before a finger taps the reference element', () => {
@@ -367,17 +479,14 @@ describe('ReferenceTooltip', () => {
 
   it('should keep the clicked reference element when the chart changes', () => {
     const limit = (y: number) => (
-      <ReferenceLine y={y} ifOverflow="hidden">
-        <ReferenceTooltip name="Limit" value={y} />
+      <ReferenceLine y={y}>
+        <TooltipEntry name="Limit" value={y} />
       </ReferenceLine>
     );
     const { container, fire, rerender } = renderChart(scatterChart(limit(50), { trigger: 'click' }));
     fire('click', 100, 200);
     rerender(scatterChart(limit(80), { trigger: 'click' }));
     expectTooltipPayload(container, '', ['Limit : 80']);
-
-    rerender(scatterChart(limit(150), { trigger: 'click' }));
-    expectTooltipNotVisible(container);
 
     fire('click', 100, 300);
     rerender(scatterChart(limit(25), { trigger: 'click' }));
@@ -401,7 +510,7 @@ describe('ReferenceTooltip', () => {
     const { container } = renderChart(
       scatterChart(
         <ReferenceLine y={60}>
-          <ReferenceTooltip name="Limit" value={60} />
+          <TooltipEntry name="Limit" value={60} />
         </ReferenceLine>,
         { trigger: 'click' },
       ),
@@ -463,7 +572,7 @@ describe('ReferenceTooltip', () => {
   });
 
   it('should do nothing outside of a reference element', () => {
-    const { container, fire } = renderChart(scatterChart(<ReferenceTooltip value={1} />));
+    const { container, fire } = renderChart(scatterChart(<TooltipEntry value={1} />));
     fire('mouseMove', 100, 200);
     expectTooltipNotVisible(container);
   });
@@ -496,7 +605,7 @@ describe('ReferenceTooltip', () => {
         <Line dataKey="y" isAnimationActive={false} />
         <Tooltip isAnimationActive={false} content={content} />
         <ReferenceLine y={110} ifOverflow="visible">
-          <ReferenceTooltip value={110} />
+          <TooltipEntry value={110} />
         </ReferenceLine>
       </LineChart>,
     );
@@ -571,10 +680,10 @@ describe('ReferenceTooltip', () => {
     expect(content).not.toHaveBeenCalled();
   });
 
-  it('should store the pointer only in a chart with a ReferenceTooltip', () => {
+  it('should store the pointer only in a chart with a TooltipEntry', () => {
     const storeSpy = vi.fn();
     const StoreReader = () => {
-      storeSpy(useAppSelector(state => state.referenceElements.tooltips));
+      storeSpy(useAppSelector(state => state.tooltipTargets));
       return null;
     };
     const { fire, rerender } = renderChart(

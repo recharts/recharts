@@ -28,7 +28,7 @@ import { TooltipTrigger } from '../chart/types';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { setTooltipSettingsState, TooltipIndex, TooltipPayload, TooltipPayloadEntry } from '../state/tooltipSlice';
 import { AxisId } from '../state/cartesianAxisSlice';
-import { ActiveReferenceTooltips } from '../state/referenceElementsSlice';
+import { ActiveTooltipTargets } from '../state/tooltipTargetsSlice';
 import { useTooltipChartSynchronisation } from '../synchronisation/useChartSynchronisation';
 import { useTooltipEventType } from '../state/selectors/selectTooltipEventType';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
@@ -271,7 +271,7 @@ export type TooltipProps<TValue extends ValueType = ValueType, TName extends Nam
 };
 
 const emptyPayload: TooltipPayload = [];
-const noReferenceTooltips: ActiveReferenceTooltips = { entries: emptyPayload, coordinate: undefined };
+const noTooltipTargets: ActiveTooltipTargets = { entries: emptyPayload, coordinate: undefined };
 
 export const defaultTooltipProps = {
   allowEscapeViewBox: { x: false, y: false },
@@ -373,24 +373,24 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
    *
    * If the `active` prop is not defined then it will show and hide based on mouse or keyboard activity.
    */
-  const { entries: referenceEntries, coordinate: referenceCoordinate } =
+  const { entries: targetEntries, coordinate: targetCoordinate } =
     useAppSelector(state =>
       activeFromProps === false
         ? undefined
-        : state.referenceElements.tooltips?.selectActive(state, tooltipEventType, trigger, isActive ?? false),
-    ) ?? noReferenceTooltips;
-  const [lastReferenceCoordinate, setLastReferenceCoordinate] = useState<Coordinate | undefined>();
-  const isDataActive: boolean = referenceCoordinate == null && (activeFromProps ?? isActive ?? false);
-  const finalIsActive: boolean = isDataActive || referenceEntries.length > 0;
+        : state.tooltipTargets?.selectActive(state, tooltipEventType, trigger, isActive ?? false),
+    ) ?? noTooltipTargets;
+  const [lastTargetCoordinate, setLastTargetCoordinate] = useState<Coordinate | undefined>();
+  const isDataActive: boolean = targetCoordinate == null && (activeFromProps ?? isActive ?? false);
+  const finalIsActive: boolean = isDataActive || targetEntries.length > 0;
   const [lastBoundingBox, updateBoundingBox] = useElementSize({
     box: 'border-box',
     initialSize: { width: 0, height: 0 },
     observe: true,
     // Ignore 1px changes, which could otherwise loop: the size of the element changes the layout around it
     threshold: 1,
-    extraDependencies: [payload, finalIsActive, referenceEntries],
+    extraDependencies: [payload, finalIsActive, targetEntries],
   });
-  const finalLabel = tooltipEventType === 'axis' && referenceCoordinate == null ? labelFromRedux : undefined;
+  const finalLabel = tooltipEventType === 'axis' && targetCoordinate == null ? labelFromRedux : undefined;
 
   useTooltipChartSynchronisation(tooltipEventType, trigger, coordinate, finalLabel, activeIndex, isDataActive);
 
@@ -416,23 +416,22 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
       defaultUniqBy,
     );
   }
-  const contentPayload: TooltipPayload =
-    referenceEntries.length > 0 ? [...finalPayload, ...referenceEntries] : finalPayload;
+  const contentPayload: TooltipPayload = targetEntries.length > 0 ? [...finalPayload, ...targetEntries] : finalPayload;
   const hasPayload = contentPayload.length > 0;
 
   // A Tooltip hides where it was, so that it does not animate in from another place the next time
   const isShown = finalIsActive && (hasPayload || isActive === true);
-  if (isShown && referenceCoordinate !== lastReferenceCoordinate) {
-    setLastReferenceCoordinate(referenceCoordinate);
+  if (isShown && targetCoordinate !== lastTargetCoordinate) {
+    setLastTargetCoordinate(targetCoordinate);
   }
-  const finalCoordinate = lastReferenceCoordinate ?? coordinate;
+  const finalCoordinate = lastTargetCoordinate ?? coordinate;
 
   const tooltipContentProps: TooltipContentProps = {
     ...props,
     payload: contentPayload,
     label: finalLabel,
     active: finalIsActive,
-    activeIndex: referenceCoordinate == null ? activeIndex : null,
+    activeIndex: targetCoordinate == null ? activeIndex : null,
     coordinate: finalCoordinate,
     accessibilityLayer,
   };

@@ -15,7 +15,7 @@ import { radialBarApiExamples } from './RadialBarChart';
 import { referenceAreaApiExamples } from './ReferenceArea';
 import { referenceDotApiExamples } from './ReferenceDot';
 import { referenceLineApiExamples } from './ReferenceLine';
-import { referenceTooltipApiExamples } from './ReferenceTooltip';
+import { tooltipEntryApiExamples } from './TooltipEntry';
 import { responsiveContainerApiExamples } from './ResponsiveContainer';
 import { sankeyApiExamples } from './SankeyChart';
 import { symbolsApiExamples } from './Symbols';
@@ -60,7 +60,7 @@ export const allApiExamples: Record<string, ReadonlyArray<ChartExample>> = {
   Cell: cellApiExamples,
   Legend: legendApiExamples,
   ReferenceLine: referenceLineApiExamples,
-  ReferenceTooltip: referenceTooltipApiExamples,
+  TooltipEntry: tooltipEntryApiExamples,
   ReferenceDot: referenceDotApiExamples,
   ReferenceArea: referenceAreaApiExamples,
   ErrorBar: errorBarApiExamples,

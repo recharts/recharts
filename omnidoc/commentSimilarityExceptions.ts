@@ -458,9 +458,9 @@ export const commentSimilarityExceptions: ReadonlyArray<CommentSimilarityGroup> 
     reason: 'RechartsThemeProvider.axis contains axis theme styles rather than selecting zoom dimensions.',
   },
   {
-    components: ['ReferenceTooltip'],
+    components: ['TooltipEntry'],
     props: ['value'],
     reason:
-      'A Label renders its value as text. ReferenceTooltip gives its value to the Tooltip, which can also show a range.',
+      'A Label renders its value as text. TooltipEntry gives its value to the Tooltip, which can also show a range.',
   },
 ];
