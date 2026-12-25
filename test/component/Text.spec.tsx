@@ -149,6 +149,55 @@ describe('<Text />', () => {
     expect(tspan).toHaveAttribute('dy', '0.355em');
   });
 
+  describe('verticalAnchor="middle" with several lines', () => {
+    function renderThreeLines(props: { lineHeight?: number | string; capHeight?: number | string }) {
+      // Every word is 25px wide in the mock, so width={30} puts each word on its own line.
+      const { container } = render(
+        <Surface width={300} height={300}>
+          <Text x={10} y={50} width={30} verticalAnchor="middle" {...props}>
+            aaaa bbbb cccc
+          </Text>
+        </Surface>,
+      );
+      const tspans = container.querySelectorAll('tspan');
+      expect(tspans).toHaveLength(3);
+      return tspans;
+    }
+
+    test('moves the first line up by a whole line when lineHeight is in em', () => {
+      const tspans = renderThreeLines({ lineHeight: '1em' });
+
+      expect(tspans[0]).toHaveAttribute('dy', '-0.645em');
+      expect(tspans[0]).not.toHaveAttribute('y');
+    });
+
+    test.each([20, '20px'])('moves the first line up by a whole line when lineHeight is %s', lineHeight => {
+      const tspans = renderThreeLines({ lineHeight });
+
+      // (3 - 1) / 2 lines of 20px up, then half the default capHeight of 0.71em down
+      expect(tspans[0]).toHaveAttribute('y', '30');
+      expect(tspans[0]).toHaveAttribute('dy', '0.355em');
+      expect(tspans[1]).not.toHaveAttribute('y');
+      expect(tspans[1]).toHaveAttribute('dy', String(lineHeight));
+      expect(tspans[2]).not.toHaveAttribute('y');
+      expect(tspans[2]).toHaveAttribute('dy', String(lineHeight));
+    });
+
+    test('moves the first line down by half the capHeight when capHeight is in px', () => {
+      const tspans = renderThreeLines({ capHeight: 10 });
+
+      expect(tspans[0]).toHaveAttribute('y', '55');
+      expect(tspans[0]).toHaveAttribute('dy', '-1em');
+    });
+
+    test('renders an empty dy when neither lineHeight nor capHeight is in px', () => {
+      const tspans = renderThreeLines({ lineHeight: '1em', capHeight: '1rem' });
+
+      expect(tspans[0]).toHaveAttribute('dy', '');
+      expect(tspans[0]).not.toHaveAttribute('y');
+    });
+  });
+
   describe('textPath interactions', () => {
     const pathData = 'M0,0 A10,10,0,1,0,20,0';
 
