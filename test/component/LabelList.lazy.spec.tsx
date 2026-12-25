@@ -1,9 +1,11 @@
 import React, { ReactNode } from 'react';
 import { act, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, Mock, vi } from 'vitest';
-import { Area, ComposedChart, LabelList, Line } from '../../src';
+import { Area, Bar, ComposedChart, LabelList, Line, Scatter } from '../../src';
 import * as lineSelectors from '../../src/state/selectors/lineSelectors';
 import * as areaSelectors from '../../src/state/selectors/areaSelectors';
+import * as barSelectors from '../../src/state/selectors/barSelectors';
+import * as scatterSelectors from '../../src/state/selectors/scatterSelectors';
 import { Props as LabelListProps } from '../../src/component/LabelList';
 import { mockGetBoundingClientRect } from '../helper/mockGetBoundingClientRect';
 
@@ -138,5 +140,53 @@ describe.each(['Line', 'Area'] as const)('%s lazy label entries', series => {
     act(() => vi.runOnlyPendingTimers());
     expect(container.querySelector('.recharts-label')).toHaveTextContent('84');
     expect(next.readValue).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe.each(['Bar', 'Scatter'] as const)('%s lazy label entries', series => {
+  /** Counts how many times something reads the payload of one item. Drawing the item reads it too. */
+  function countReads(children?: ReactNode): number {
+    const readPayload = vi.fn(() => ({ value: 42 }));
+    const item = {
+      x: 100,
+      y: 100,
+      cx: 105,
+      cy: 105,
+      width: 10,
+      height: 10,
+      value: 42,
+      size: 64,
+      node: { x: 1, y: 42, z: '-' },
+      tooltipPayload: [],
+      tooltipPosition: { x: 105, y: 105 },
+      background: { x: 100, y: 0, width: 10, height: 300 },
+      parentViewBox: { x: 0, y: 0, width: 400, height: 300 },
+      originalDataIndex: 0,
+      stackedBarStart: 300,
+      get payload() {
+        return readPayload();
+      },
+    };
+    vi.spyOn(barSelectors, 'selectBarRectangles').mockReturnValue([item]);
+    vi.spyOn(scatterSelectors, 'selectScatterPoints').mockReturnValue([item]);
+    const Series = series === 'Bar' ? Bar : Scatter;
+    const { container, unmount } = render(
+      <ComposedChart width={400} height={300}>
+        <Series dataKey="value" isAnimationActive={false}>
+          {children}
+        </Series>
+      </ComposedChart>,
+    );
+    expect(container.querySelectorAll('.recharts-label')).toHaveLength(React.Children.count(children));
+    unmount();
+    return readPayload.mock.calls.length;
+  }
+
+  it('builds the entries only for a consumer', () => {
+    mockGetBoundingClientRect({ width: 400, height: 300 });
+    const label = <LabelList key="1" valueAccessor={() => 'label'} fill="red" />;
+    const withoutLabels = countReads();
+    const withLabels = countReads([label]);
+    expect(withLabels).toBeGreaterThan(withoutLabels);
   });
 });

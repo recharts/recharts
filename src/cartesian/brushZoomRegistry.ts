@@ -127,7 +127,8 @@ const noRegistry: BrushZoomRegistry = {
  */
 const registries = new WeakMap<object, BrushZoomRegistry>();
 
-function useBrushZoomRegistry(): BrushZoomRegistry {
+/** The viewport editors of the chart. Reading it in an effect tells what is registered now, not in the last render. */
+export function useBrushZoomRegistry(): BrushZoomRegistry {
   const context = useContext(RechartsReduxContext);
   if (context == null) {
     return noRegistry;
