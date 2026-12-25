@@ -15,6 +15,7 @@ import { addLine, ReferenceLineSettings, removeLine } from '../state/referenceEl
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { selectAxisScale, selectXAxisSettings, selectYAxisSettings } from '../state/selectors/axisSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
+import { ReferenceElementContextProvider } from '../context/referenceElementContext';
 
 import { useClipPathId } from '../container/ClipPathProvider';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
@@ -360,7 +361,16 @@ function ReferenceLineImpl(props: PropsWithDefaults) {
         {renderLine(shape, lineProps)}
         <CartesianLabelContextProvider {...rect} lowerWidth={rect.width} upperWidth={rect.width}>
           <CartesianLabelFromLabelProp label={props.label} />
-          {props.children}
+          <ReferenceElementContextProvider
+            x1={x1}
+            y1={y1}
+            x2={x2}
+            y2={y2}
+            radius={(parseFloat(String(props.strokeWidth)) || 0) / 2}
+            isClipped={ifOverflow === 'hidden'}
+          >
+            {props.children}
+          </ReferenceElementContextProvider>
         </CartesianLabelContextProvider>
       </Layer>
     </ZIndexLayer>
@@ -397,6 +407,7 @@ type PropsWithDefaults = RequiresDefaultProps<Props, typeof referenceLineDefault
  * consider using the {@link https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Element/line line SVG element} instead.
  *
  * @provides CartesianLabelContext
+ * @provides ReferenceElementContext
  * @consumes CartesianChartContext
  * @public
  */

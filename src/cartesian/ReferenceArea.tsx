@@ -13,6 +13,7 @@ import { addArea, ReferenceAreaSettings, removeArea } from '../state/referenceEl
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { selectAxisScale } from '../state/selectors/axisSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
+import { ReferenceElementContextProvider } from '../context/referenceElementContext';
 
 import { useClipPathId } from '../container/ClipPathProvider';
 import { Coordinate, RectanglePosition } from '../util/types';
@@ -295,7 +296,16 @@ function ReferenceAreaImpl(
         {rect != null && (
           <CartesianLabelContextProvider {...rect} lowerWidth={rect.width} upperWidth={rect.width}>
             <CartesianLabelFromLabelProp label={props.label} />
-            {props.children}
+            <ReferenceElementContextProvider
+              x1={rect.x}
+              y1={rect.y}
+              x2={rect.x + rect.width}
+              y2={rect.y + rect.height}
+              radius={undefined}
+              isClipped={isOverflowHidden}
+            >
+              {props.children}
+            </ReferenceElementContextProvider>
           </CartesianLabelContextProvider>
         )}
       </Layer>
@@ -333,6 +343,7 @@ type PropsWithDefaults = RequiresDefaultProps<StringFillProps, typeof referenceA
  * consider using the {@link Rectangle} component instead.
  *
  * @provides CartesianLabelContext
+ * @provides ReferenceElementContext
  * @consumes CartesianChartContext
  * @public
  */

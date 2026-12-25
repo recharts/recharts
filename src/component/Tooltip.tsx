@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { CSSProperties, ReactElement, ReactNode, useEffect } from 'react';
+import { CSSProperties, ReactElement, ReactNode, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   DefaultTooltipContent,
@@ -28,6 +28,7 @@ import { TooltipTrigger } from '../chart/types';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { setTooltipSettingsState, TooltipIndex, TooltipPayload, TooltipPayloadEntry } from '../state/tooltipSlice';
 import { AxisId } from '../state/cartesianAxisSlice';
+import { ActiveReferenceTooltips } from '../state/referenceElementsSlice';
 import { useTooltipChartSynchronisation } from '../synchronisation/useChartSynchronisation';
 import { useTooltipEventType } from '../state/selectors/selectTooltipEventType';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
@@ -270,6 +271,7 @@ export type TooltipProps<TValue extends ValueType = ValueType, TName extends Nam
 };
 
 const emptyPayload: TooltipPayload = [];
+const noReferenceTooltips: ActiveReferenceTooltips = { entries: emptyPayload, coordinate: undefined };
 
 export const defaultTooltipProps = {
   allowEscapeViewBox: { x: false, y: false },
@@ -371,18 +373,26 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
    *
    * If the `active` prop is not defined then it will show and hide based on mouse or keyboard activity.
    */
-  const finalIsActive: boolean = activeFromProps ?? isActive ?? false;
+  const { entries: referenceEntries, coordinate: referenceCoordinate } =
+    useAppSelector(state =>
+      activeFromProps === false
+        ? undefined
+        : state.referenceElements.tooltips?.selectActive(state, tooltipEventType, trigger, isActive ?? false),
+    ) ?? noReferenceTooltips;
+  const [lastReferenceCoordinate, setLastReferenceCoordinate] = useState<Coordinate | undefined>();
+  const isDataActive: boolean = referenceCoordinate == null && (activeFromProps ?? isActive ?? false);
+  const finalIsActive: boolean = isDataActive || referenceEntries.length > 0;
   const [lastBoundingBox, updateBoundingBox] = useElementSize({
     box: 'border-box',
     initialSize: { width: 0, height: 0 },
     observe: true,
     // Ignore 1px changes, which could otherwise loop: the size of the element changes the layout around it
     threshold: 1,
-    extraDependencies: [payload, finalIsActive],
+    extraDependencies: [payload, finalIsActive, referenceEntries],
   });
-  const finalLabel = tooltipEventType === 'axis' ? labelFromRedux : undefined;
+  const finalLabel = tooltipEventType === 'axis' && referenceCoordinate == null ? labelFromRedux : undefined;
 
-  useTooltipChartSynchronisation(tooltipEventType, trigger, coordinate, finalLabel, activeIndex, finalIsActive);
+  useTooltipChartSynchronisation(tooltipEventType, trigger, coordinate, finalLabel, activeIndex, isDataActive);
 
   const tooltipPortal = portalFromProps ?? tooltipPortalFromContext;
   if (tooltipPortal == null || viewBox == null || tooltipEventType == null) {
@@ -390,7 +400,7 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
   }
 
   let finalPayload: TooltipPayload = payload ?? emptyPayload;
-  if (!finalIsActive) {
+  if (!isDataActive) {
     finalPayload = emptyPayload;
   }
 
@@ -406,15 +416,24 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
       defaultUniqBy,
     );
   }
-  const hasPayload = finalPayload.length > 0;
+  const contentPayload: TooltipPayload =
+    referenceEntries.length > 0 ? [...finalPayload, ...referenceEntries] : finalPayload;
+  const hasPayload = contentPayload.length > 0;
+
+  // A Tooltip hides where it was, so that it does not animate in from another place the next time
+  const isShown = finalIsActive && (hasPayload || isActive === true);
+  if (isShown && referenceCoordinate !== lastReferenceCoordinate) {
+    setLastReferenceCoordinate(referenceCoordinate);
+  }
+  const finalCoordinate = lastReferenceCoordinate ?? coordinate;
 
   const tooltipContentProps: TooltipContentProps = {
     ...props,
-    payload: finalPayload,
+    payload: contentPayload,
     label: finalLabel,
     active: finalIsActive,
-    activeIndex,
-    coordinate,
+    activeIndex: referenceCoordinate == null ? activeIndex : null,
+    coordinate: finalCoordinate,
     accessibilityLayer,
   };
 
@@ -425,7 +444,7 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
       animationEasing={animationEasing}
       isAnimationActive={isAnimationActive}
       active={finalIsActive}
-      coordinate={coordinate}
+      coordinate={finalCoordinate}
       hasPayload={hasPayload}
       offset={offset}
       position={position}
@@ -445,7 +464,7 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
     <>
       {/* Tooltip the HTML element renders through a React portal so that it escapes clipping, and it renders on top of everything else */}
       {createPortal(tooltipElement, tooltipPortal)}
-      {finalIsActive && (
+      {isDataActive && (
         <Cursor
           cursor={cursor}
           tooltipEventType={tooltipEventType}

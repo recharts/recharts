@@ -11,6 +11,7 @@ import { addDot, ReferenceDotSettings, removeDot } from '../state/referenceEleme
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { selectAxisScale } from '../state/selectors/axisSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
+import { ReferenceElementContextProvider } from '../context/referenceElementContext';
 
 import { useClipPathId } from '../container/ClipPathProvider';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
@@ -262,7 +263,16 @@ function ReferenceDotImpl(
           lowerWidth={2 * r}
         >
           <CartesianLabelFromLabelProp label={props.label} />
-          {props.children}
+          <ReferenceElementContextProvider
+            x1={cx}
+            y1={cy}
+            x2={cx}
+            y2={cy}
+            radius={r}
+            isClipped={ifOverflow === 'hidden'}
+          >
+            {props.children}
+          </ReferenceElementContextProvider>
         </CartesianLabelContextProvider>
       </Layer>
     </ZIndexLayer>
@@ -299,6 +309,7 @@ type PropsWithDefaults = RequiresDefaultProps<StringFillProps, typeof referenceD
  * consider using the {@link Dot} component instead.
  *
  * @provides CartesianLabelContext
+ * @provides ReferenceElementContext
  * @consumes CartesianChartContext
  * @public
  */

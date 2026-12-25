@@ -115,10 +115,11 @@ export function createTouchEventMiddleware(): ListenerMiddlewareInstance<Rechart
             return;
           }
 
+          const latestTouchPointer = latestChartPointers?.[0];
           const currentState = listenerApi.getState();
+          const { tooltips } = currentState.referenceElements;
           const tooltipEventType = selectTooltipEventType(currentState, currentState.tooltip.settings.shared);
           if (tooltipEventType === 'axis') {
-            const latestTouchPointer = latestChartPointers?.[0];
             if (latestTouchPointer == null) {
               return;
             }
@@ -132,7 +133,10 @@ export function createTouchEventMiddleware(): ListenerMiddlewareInstance<Rechart
                 }),
               );
             }
+            tooltips?.trackPointer(listenerApi, 'hover', latestTouchPointer, activeProps?.activeIndex == null);
           } else if (tooltipEventType === 'item') {
+            // The items of the charts that have reference elements do not react to a moving finger
+            tooltips?.trackPointer(listenerApi, 'hover', latestTouchPointer, true);
             const touch = latestTouchEvent.touches[0];
             if (touch == null) {
               return;

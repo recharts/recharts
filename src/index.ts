@@ -140,6 +140,8 @@ export { ReferenceDot } from './cartesian/ReferenceDot';
 export type { Props as ReferenceDotProps } from './cartesian/ReferenceDot';
 export { ReferenceArea } from './cartesian/ReferenceArea';
 export type { Props as ReferenceAreaProps } from './cartesian/ReferenceArea';
+export { ReferenceTooltip } from './cartesian/ReferenceTooltip';
+export type { ReferenceTooltipProps } from './cartesian/ReferenceTooltip';
 export { CartesianAxis } from './cartesian/CartesianAxis';
 export type { Props as CartesianAxisProps, Orientation, Unit } from './cartesian/CartesianAxis';
 export { CartesianGrid } from './cartesian/CartesianGrid';

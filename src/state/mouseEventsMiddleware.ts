@@ -8,7 +8,12 @@ import {
   ThunkDispatch,
 } from '@reduxjs/toolkit';
 import { AppDispatch, RechartsRootState } from './store';
-import { mouseLeaveChart, setMouseClickAxisIndex, setMouseOverAxisIndex } from './tooltipSlice';
+import {
+  mouseLeaveChart,
+  setActiveClickItemIndex,
+  setMouseClickAxisIndex,
+  setMouseOverAxisIndex,
+} from './tooltipSlice';
 import { selectActivePropsFromChartPointer } from './selectors/selectActivePropsFromChartPointer';
 import { selectTooltipEventType } from './selectors/selectTooltipEventType';
 
@@ -27,8 +32,9 @@ export const mouseClickMiddleware: ListenerMiddlewareInstance<
 mouseClickMiddleware.startListening({
   actionCreator: mouseClickAction,
   effect: (action: PayloadAction<HTMLMousePointer>, listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>) => {
-    const mousePointer = action.payload;
-    const activeProps = selectActivePropsFromChartPointer(listenerApi.getState(), getRelativeCoordinate(mousePointer));
+    const chartPointer = getRelativeCoordinate(action.payload);
+    const state = listenerApi.getState();
+    const activeProps = selectActivePropsFromChartPointer(state, chartPointer);
     if (activeProps?.activeIndex != null) {
       listenerApi.dispatch(
         setMouseClickAxisIndex({
@@ -38,6 +44,16 @@ mouseClickMiddleware.startListening({
         }),
       );
     }
+    const isAwayFromData =
+      activeProps?.activeIndex == null || selectTooltipEventType(state, state.tooltip.settings.shared) === 'item';
+    state.referenceElements.tooltips?.trackPointer(listenerApi, 'click', chartPointer, isAwayFromData);
+  },
+});
+
+mouseClickMiddleware.startListening({
+  actionCreator: setActiveClickItemIndex,
+  effect: (_action, listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>) => {
+    listenerApi.getState().referenceElements.tooltips?.trackItemClick(listenerApi);
   },
 });
 
@@ -72,7 +88,7 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
    */
   mouseMoveMiddleware.startListening({
     actionCreator: mouseLeaveChart,
-    effect: () => {
+    effect: (_action, listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>) => {
       if (rafId !== null) {
         cancelAnimationFrame(rafId);
         rafId = null;
@@ -82,6 +98,7 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
         timeoutId = null;
       }
       latestChartPointer = null;
+      listenerApi.getState().referenceElements.tooltips?.trackPointer(listenerApi, 'hover', undefined);
     },
   });
 
@@ -120,7 +137,8 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
          */
         const currentState = listenerApi.getState();
         const tooltipEventType = selectTooltipEventType(currentState, currentState.tooltip.settings.shared);
-        if (!latestChartPointer) {
+        const chartPointer = latestChartPointer;
+        if (!chartPointer) {
           rafId = null;
           timeoutId = null;
           return;
@@ -131,7 +149,7 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
          * Graphical items have its own mouse events handling mechanism where they attach events directly to the items.
          */
         if (tooltipEventType === 'axis') {
-          const activeProps = selectActivePropsFromChartPointer(currentState, latestChartPointer);
+          const activeProps = selectActivePropsFromChartPointer(currentState, chartPointer);
           if (activeProps?.activeIndex != null) {
             listenerApi.dispatch(
               setMouseOverAxisIndex({
@@ -145,6 +163,8 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
             listenerApi.dispatch(mouseLeaveChart());
           }
         }
+        // after mouseLeaveChart, because a reference element can be outside of the axis range
+        listenerApi.getState().referenceElements.tooltips?.trackPointer(listenerApi, 'hover', chartPointer);
         rafId = null;
         timeoutId = null;
       };
