@@ -57,6 +57,7 @@ export type TooltipPayloadSearcher<T = unknown> = (
   index: TooltipIndex,
   computedData?: unknown,
   nameKey?: DataKey<any>,
+  dataKey?: TooltipEntrySettings['dataKey'],
 ) => T | undefined;
 
 export type TooltipPayloadConfiguration = {

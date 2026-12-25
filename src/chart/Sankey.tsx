@@ -37,6 +37,7 @@ import {
   setActiveMouseOverItemIndex,
   TooltipIndex,
   TooltipPayloadConfiguration,
+  TooltipPayloadEntry,
   TooltipPayloadSearcher,
 } from '../state/tooltipSlice';
 import { SetTooltipEntrySettings } from '../state/SetTooltipEntrySettings';
@@ -723,6 +724,7 @@ const getPayloadOfTooltip = (
   item: { payload: SankeyNode | SankeyLink } & PaintedProps,
   type: SankeyElementType,
   nameKey: DataKey<SankeyLink | SankeyNode, string> | undefined,
+  dataKey: DataKey<SankeyLink> | undefined,
 ): SankeyTooltipPayload | undefined => {
   const { payload } = item;
   if (type === 'node') {
@@ -742,7 +744,7 @@ const getPayloadOfTooltip = (
     return {
       payload,
       name: `${sourceName} - ${targetName}`,
-      value: getValueByDataKey(payload, 'value'),
+      value: getValueByDataKey(payload, dataKey),
       color: getRenderedPaint(item, 'stroke'),
     };
   }
@@ -755,7 +757,8 @@ export const sankeyPayloadSearcher: TooltipPayloadSearcher = (
   activeIndex: TooltipIndex,
   computedData?: unknown,
   nameKey?,
-): SankeyTooltipPayload | undefined => {
+  dataKey?,
+): ReadonlyArray<Partial<TooltipPayloadEntry>> | undefined => {
   if (activeIndex == null || typeof activeIndex !== 'string') {
     return undefined;
   }
@@ -766,9 +769,17 @@ export const sankeyPayloadSearcher: TooltipPayloadSearcher = (
   const [targetType, index] = splitIndex;
   const item = get(computedData, `${targetType}s[${index}]`);
   if (item) {
-    // @ts-expect-error nameKey type does not match SankeyElementType
-    const payload = getPayloadOfTooltip(item, targetType as SankeyElementType, nameKey);
-    return payload;
+    // @ts-expect-error nameKey and dataKey types do not match SankeyNode and SankeyLink
+    const payload = getPayloadOfTooltip(item, targetType as SankeyElementType, nameKey, dataKey);
+    if (payload == null) {
+      return undefined;
+    }
+    /*
+     * The name and value are already resolved here. An array makes the tooltip take them as they are,
+     * instead of reading nameKey and dataKey again from the wrapper object that does not have them.
+     */
+    const name = payload.name == null ? undefined : String(payload.name);
+    return [{ name, color: payload.color, unit: '', dataKey: 'value', payload }];
   }
   return undefined;
 };

@@ -142,7 +142,7 @@ export const combineTooltipPayload = (
       tooltipEventType === 'axis'
     ) {
       // A category can repeat, so the row at the active index wins when it has the active label.
-      const entryAtIndex = tooltipPayloadSearcher(sliced, activeIndex, computedData, finalNameKey);
+      const entryAtIndex = tooltipPayloadSearcher(sliced, activeIndex, computedData, finalNameKey, finalDataKey);
       tooltipPayload =
         findEntryInArray([entryAtIndex], tooltipAxisDataKey, activeLabel) ??
         findEntryInArray(sliced, tooltipAxisDataKey, activeLabel);
@@ -153,7 +153,7 @@ export const combineTooltipPayload = (
        * The above approach (with findEntryInArray) is the correct one, but it only works
        * if the axis dataKey is defined explicitly, and if the data is an array of objects.
        */
-      tooltipPayload = tooltipPayloadSearcher(sliced, activeIndex, computedData, finalNameKey);
+      tooltipPayload = tooltipPayloadSearcher(sliced, activeIndex, computedData, finalNameKey, finalDataKey);
     }
 
     if (Array.isArray(tooltipPayload)) {
