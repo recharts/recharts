@@ -1714,4 +1714,33 @@ describe('<Treemap type="nest" /> layout changes', () => {
     fireEvent.click(rootBreadcrumb);
     expect(getByText('Other')).toBeInTheDocument();
   });
+
+  test('rebuilds the breadcrumb entries with the new size and nameKey', () => {
+    const labelled = [
+      { label: 'Group', children: [{ name: 'A', label: 'Alpha', value: 2 }] },
+      { label: 'Other', value: 3 },
+    ];
+    const entries = vi.fn((item: { width: number; name: string }) => <span>{item.name}</span>);
+    const nested = (width: number, nameKey: string) => (
+      <Treemap
+        width={width}
+        height={250}
+        type="nest"
+        data={labelled}
+        dataKey="value"
+        nameKey={nameKey}
+        nestIndexContent={entries}
+        isAnimationActive={false}
+      />
+    );
+    const { getByText, rerender } = render(nested(500, 'label'));
+    fireEvent.click(getByText('Group'));
+
+    entries.mockClear();
+    rerender(nested(1000, 'name'));
+
+    // The group takes 2/5 of the chart at the top level.
+    expect(entries.mock.lastCall?.[0].width).toBeCloseTo(400, -1);
+    expect(getByText('A')).toBeInTheDocument();
+  });
 });

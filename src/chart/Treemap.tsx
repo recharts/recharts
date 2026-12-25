@@ -1360,33 +1360,35 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
         nextProps.type === 'nest' &&
         prevState.prevType === 'nest' &&
         nextProps.data === prevState.prevData &&
-        nextProps.dataKey === prevState.prevDataKey &&
-        prevState.nestIndex.length > 1;
-      const nestIndex: Array<TreemapNode> = keepOpenedGroup ? [root, ...prevState.nestIndex.slice(1)] : [root];
-      const openedNode = keepOpenedGroup ? nestIndex[nestIndex.length - 1] : undefined;
-      const currentRoot: TreemapNode =
-        openedNode == null
-          ? root
-          : computeNode({
-              depth: 0,
-              node: {
-                ...openedNode,
-                x: 0,
-                y: 0,
-                width: nextProps.width,
-                height: getTreemapRenderHeight(nextProps.height, nextProps.type),
-              },
-              index: 0,
-              dataKey: nextProps.dataKey,
-              nameKey: nextProps.nameKey,
-              nestedActiveTooltipIndex: openedNode.tooltipIndex,
-            });
-      const formatRoot: TreemapNode = squarify(
-        currentRoot,
-        nextProps.aspectRatio,
-        nextProps.nodeInset,
-        nextProps.nodeGap,
-      );
+        nextProps.dataKey === prevState.prevDataKey;
+
+      const nestIndex: Array<TreemapNode> = [root];
+      let currentRoot: TreemapNode = root;
+      let formatRoot: TreemapNode = squarify(root, nextProps.aspectRatio, nextProps.nodeInset, nextProps.nodeGap);
+
+      // Open the same groups again in the new tree, so that no entry keeps an old geometry or name.
+      for (const previous of keepOpenedGroup ? prevState.nestIndex.slice(1) : []) {
+        const node = formatRoot.children?.find(child => child.tooltipIndex === previous.tooltipIndex);
+        if (node == null) {
+          break;
+        }
+        currentRoot = computeNode({
+          depth: 0,
+          node: {
+            ...node,
+            x: 0,
+            y: 0,
+            width: nextProps.width,
+            height: getTreemapRenderHeight(nextProps.height, nextProps.type),
+          },
+          index: 0,
+          dataKey: nextProps.dataKey,
+          nameKey: nextProps.nameKey,
+          nestedActiveTooltipIndex: node.tooltipIndex,
+        });
+        formatRoot = squarify(currentRoot, nextProps.aspectRatio, nextProps.nodeInset, nextProps.nodeGap);
+        nestIndex.push(node);
+      }
 
       return {
         ...prevState,
