@@ -3075,6 +3075,49 @@ describe('<PolarAngleAxis />', () => {
     });
   });
 
+  describe('domain props', () => {
+    const data = [
+      { uv: 50, pv: 400 },
+      { uv: 200, pv: 800 },
+    ];
+
+    const renderDomain = (axisProps: {
+      domain?: [number, number];
+      allowDataOverflow?: boolean;
+      includeHidden?: boolean;
+    }) => {
+      const domainSpy = vi.fn();
+      const Comp = (): null => {
+        domainSpy(useAppSelectorWithStableTest(state => selectPolarAxisDomain(state, 'angleAxis', 0)));
+        return null;
+      };
+      const { container } = render(
+        <RadialBarChart width={500} height={500} data={data}>
+          <RadialBar dataKey="uv" isAnimationActive={false} />
+          <RadialBar dataKey="pv" isAnimationActive={false} hide />
+          <PolarAngleAxis type="number" {...axisProps} />
+          <Comp />
+        </RadialBarChart>,
+      );
+      return { container, domainSpy };
+    };
+
+    it('should extend the domain to fit the data by default', () => {
+      const { domainSpy } = renderDomain({ domain: [0, 100] });
+      expect(domainSpy).toHaveBeenLastCalledWith([0, 200]);
+    });
+
+    it('should keep the domain when allowDataOverflow is set', () => {
+      const { domainSpy } = renderDomain({ domain: [0, 100], allowDataOverflow: true });
+      expect(domainSpy).toHaveBeenLastCalledWith([0, 100]);
+    });
+
+    it('should include hidden items in the domain when includeHidden is set', () => {
+      const { domainSpy } = renderDomain({ includeHidden: true });
+      expect(domainSpy).toHaveBeenLastCalledWith([0, 800]);
+    });
+  });
+
   describe('with hide', () => {
     const renderTestCase = createSelectorTestCase(({ children }) => (
       <RadialBarChart width={500} height={500} data={PageData}>
