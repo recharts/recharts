@@ -226,7 +226,7 @@ describe('<Brush />', () => {
       fireEvent.mouseMove(slider, { clientX: 200 });
       fireEvent.mouseUp(slider);
 
-      expectLastCalledWith(spy, { startIndex: 6, endIndex: data.length - 1 });
+      expectLastCalledWith(spy, { startIndex: 7, endIndex: data.length - 1 });
 
       const dotsInPanorama = selectAllDotsInPanorama(container);
       expect(dotsInPanorama).toHaveLength(data.length);
@@ -236,7 +236,7 @@ describe('<Brush />', () => {
       expect(dotsInMainChart.length).toBeLessThan(data.length);
       const plotLeft = 5;
       const visibleDots = Array.from(dotsInMainChart).filter(dot => Number(dot.getAttribute('cx')) >= plotLeft - 0.5);
-      expect(visibleDots).toHaveLength(data.length - 6);
+      expect(visibleDots).toHaveLength(data.length - 7);
     });
   });
 
@@ -568,19 +568,19 @@ describe('<Brush />', () => {
     fireEvent.mouseDown(source, { clientX: 5 });
     fireEvent.mouseMove(source, { clientX: 205 });
 
-    expect(sourceHandle.getAttribute('x')).toBe('205');
+    expect(Number(sourceHandle.getAttribute('x'))).toBeCloseTo(205);
     expect(source.getAttribute('aria-valuenow')).not.toBe('0');
     expect(target.getAttribute('aria-valuenow')).toBe(source.getAttribute('aria-valuenow'));
     expect(targetHandle.getAttribute('x')).not.toBe(startX);
 
     fireEvent.mouseUp(window);
-    expect(sourceHandle.getAttribute('x')).toBe('205');
+    expect(Number(sourceHandle.getAttribute('x'))).toBeCloseTo(205);
 
     // onChange also reports indexes that arrive from a synchronized chart
     expect(onTargetChange).toHaveBeenCalledTimes(1);
     const syncedX = targetHandle.getAttribute('x');
     rerender(<SynchronizedCharts />);
-    expect(sourceHandle.getAttribute('x')).toBe('205');
+    expect(Number(sourceHandle.getAttribute('x'))).toBeCloseTo(205);
     expect(targetHandle.getAttribute('x')).toBe(syncedX);
     expect(onTargetChange).toHaveBeenCalledTimes(1);
   });
@@ -748,7 +748,7 @@ describe('<Brush />', () => {
       const traveller = container.querySelector('.recharts-brush-traveller') as SVGGElement;
 
       fireEvent.mouseDown(traveller);
-      fireEvent.mouseMove(traveller, { clientX: 30 });
+      fireEvent.mouseMove(traveller, { clientX: 20 });
       fireEvent.mouseUp(traveller);
 
       fireEvent.focus(traveller);
@@ -775,7 +775,7 @@ describe('<Brush />', () => {
       });
     });
 
-    test('Travellers should move by one step with the keyboard after being dragged past each other', () => {
+    test('Travellers should move by one step with the keyboard after being dragged onto each other', () => {
       const onChange = vi.fn();
       const { container } = render(
         <BarChart width={400} height={100} data={data}>
@@ -796,22 +796,16 @@ describe('<Brush />', () => {
       assertNotNull(leftTraveller);
       assertNotNull(rightTraveller);
 
-      // drag the left traveller past the right one, so the dragged traveller now holds the end index
       fireEvent.mouseDown(leftTraveller);
       fireEvent.mouseMove(leftTraveller, { clientX: 250 });
       fireEvent.mouseUp(leftTraveller);
-      expectLastCalledWith(onChange, { startIndex: 6, endIndex: 10 });
+      expectLastCalledWith(onChange, { startIndex: 6, endIndex: 6 });
 
       fireEvent.keyDown(leftTraveller, { key: 'ArrowLeft' });
-      expectLastCalledWith(onChange, { startIndex: 6, endIndex: 9 });
+      expectLastCalledWith(onChange, { startIndex: 5, endIndex: 6 });
 
-      fireEvent.keyDown(leftTraveller, { key: 'ArrowRight' });
-      fireEvent.keyDown(leftTraveller, { key: 'ArrowRight' });
-      expectLastCalledWith(onChange, { startIndex: 6, endIndex: 11 });
-
-      // the other traveller now holds the start index
-      fireEvent.keyDown(rightTraveller, { key: 'ArrowLeft' });
-      expectLastCalledWith(onChange, { startIndex: 5, endIndex: 11 });
+      fireEvent.keyDown(rightTraveller, { key: 'ArrowRight' });
+      expectLastCalledWith(onChange, { startIndex: 5, endIndex: 7 });
     });
 
     test('Travellers should report the data index they sit on as their slider value', () => {
@@ -834,11 +828,11 @@ describe('<Brush />', () => {
       fireEvent.keyDown(leftTraveller, { key: 'ArrowRight' });
       expect(valuesOf(leftTraveller)).toEqual(['3', 'D']);
 
-      // drag the left traveller past the right one, so the dragged traveller now holds the end index
+      // the left traveller stops at the right one
       fireEvent.mouseDown(leftTraveller);
       fireEvent.mouseMove(leftTraveller, { clientX: 250 });
       fireEvent.mouseUp(leftTraveller);
-      expect(valuesOf(leftTraveller)).toEqual(['11', 'L']);
+      expect(valuesOf(leftTraveller)).toEqual(['6', 'G']);
       expect(valuesOf(rightTraveller)).toEqual(['6', 'G']);
     });
 
@@ -964,9 +958,8 @@ describe('<Brush />', () => {
   });
 
   describe('the traveller that the user is not moving', () => {
-    // 11 points on a 100px range: one index every 10px, starting at x=100
+    // 11 bars on a 100px range, starting at x=100
     const elevenPoints = Array.from({ length: 11 }, (_, value) => ({ value }));
-    // With gap=2 the index 3 is off the gap grid, so reading the start traveller back from the reported indexes moves it
     const chart = (width: number, startIndex = 3) => (
       <BarChart width={400} height={100} data={elevenPoints}>
         <Brush x={100} y={50} width={width} height={40} gap={2} startIndex={startIndex} endIndex={8} />
@@ -978,8 +971,9 @@ describe('<Brush />', () => {
       });
     const travellerPositions = (container: Element) =>
       Array.from(container.querySelectorAll('.recharts-brush-traveller rect')).map(rect =>
-        Number(rect.getAttribute('x')),
+        Number(Number(rect.getAttribute('x')).toFixed(2)),
       );
+    const barEdge = (edge: number, width = 100) => Number((100 + (edge / elevenPoints.length) * width).toFixed(2));
     const getEndTraveller = (container: Element) => {
       const traveller = container.querySelectorAll('.recharts-brush-traveller')[1];
       assertNotNull(traveller);
@@ -989,11 +983,11 @@ describe('<Brush />', () => {
     test('should stay in place when the other one is moved with the keyboard', () => {
       const { container } = render(chart(105));
       runTimers();
-      expect(travellerPositions(container)).toEqual([130, 180]);
+      expect(travellerPositions(container)).toEqual([barEdge(3), barEdge(9)]);
 
       fireEvent.keyDown(getEndTraveller(container), { key: 'ArrowRight' });
       runTimers();
-      expect(travellerPositions(container)).toEqual([130, 200]);
+      expect(travellerPositions(container)).toEqual([barEdge(3), 200]);
     });
 
     test('should stay in place after the other one is dragged, when the Brush resized during the drag', () => {
@@ -1003,15 +997,15 @@ describe('<Brush />', () => {
       fireEvent.mouseDown(getEndTraveller(container));
       rerender(chart(205));
       runTimers();
-      expect(travellerPositions(container)).toEqual([160, 260]);
+      expect(travellerPositions(container)).toEqual([barEdge(3, 200), barEdge(9, 200)]);
 
       fireEvent.mouseMove(window, { clientX: -1 });
       runTimers();
-      expect(travellerPositions(container)).toEqual([160, 259]);
+      expect(travellerPositions(container)).toEqual([barEdge(3, 200), barEdge(9, 200) - 1]);
 
       fireEvent.mouseUp(window);
       runTimers();
-      expect(travellerPositions(container)).toEqual([160, 259]);
+      expect(travellerPositions(container)).toEqual([barEdge(3, 200), barEdge(9, 200) - 1]);
     });
 
     test('should move to its new controlled index when that changed during the drag', () => {
@@ -1026,7 +1020,7 @@ describe('<Brush />', () => {
       runTimers();
       fireEvent.mouseUp(window);
       runTimers();
-      expect(travellerPositions(container)[0]).toBe(150);
+      expect(travellerPositions(container)[0]).toBe(barEdge(5));
     });
   });
 
@@ -1078,9 +1072,9 @@ describe('<Brush />', () => {
 
       // Every move passes more data points, so the start index follows the mouse instead of
       // snapping back to its initial value after the first onChange.
-      expect(startIndexes).toEqual([1, 3, 4, 6]);
+      expect(startIndexes).toEqual([1, 3, 5, 7]);
       // Same selection as the uncontrolled Brush dragged by the same distance (see 'with panorama').
-      expect(selectedRange).toHaveTextContent(`6-${data.length - 1}`);
+      expect(selectedRange).toHaveTextContent(`7-${data.length - 1}`);
     });
   });
 
@@ -1503,7 +1497,8 @@ describe('<Brush />', () => {
   });
 
   describe('interactions', () => {
-    // 14 data points between x=100 and x=495 put the data points about 30px apart
+    // 14 bars between x=100 and x=495
+    const barWidth = 395 / 14;
     function renderBrush(props: BrushProps = {}) {
       const onChange = vi.fn();
       const onDragEnd = vi.fn();
@@ -1539,10 +1534,10 @@ describe('<Brush />', () => {
         const { slide, onChange } = renderBrush({ startIndex: 3, endIndex: 6 });
 
         fireEvent.mouseDown(slide, { clientX: 200 });
-        fireEvent.mouseMove(window, { clientX: 170 });
+        fireEvent.mouseMove(window, { clientX: 200 - barWidth });
         expectLastCalledWith(onChange, { startIndex: 2, endIndex: 5 });
 
-        fireEvent.mouseMove(window, { clientX: 231 });
+        fireEvent.mouseMove(window, { clientX: 200 + barWidth });
         expectLastCalledWith(onChange, { startIndex: 4, endIndex: 7 });
       });
 
@@ -1576,26 +1571,26 @@ describe('<Brush />', () => {
         expect(brushTexts(container)).toBeNull();
       });
 
-      test('should keep following a traveller that was dragged past the other one', () => {
+      test('should stop the start traveller at the end one, and follow it back', () => {
         const { startTraveller, onChange } = renderBrush({ startIndex: 2, endIndex: 6 });
 
         fireEvent.mouseDown(startTraveller, { clientX: 0 });
         fireEvent.mouseMove(window, { clientX: 250 });
-        expectLastCalledWith(onChange, { startIndex: 6, endIndex: 10 });
+        expectLastCalledWith(onChange, { startIndex: 6, endIndex: 6 });
 
-        fireEvent.mouseMove(window, { clientX: 280 });
-        expectLastCalledWith(onChange, { startIndex: 6, endIndex: 11 });
+        fireEvent.mouseMove(window, { clientX: barWidth });
+        expectLastCalledWith(onChange, { startIndex: 3, endIndex: 6 });
       });
 
-      test('should keep following the end traveller after it was dragged past the start one', () => {
+      test('should stop the end traveller at the start one, and follow it back', () => {
         const { endTraveller, onChange } = renderBrush({ startIndex: 6, endIndex: 10 });
 
         fireEvent.mouseDown(endTraveller, { clientX: 300 });
         fireEvent.mouseMove(window, { clientX: 100 });
-        expectLastCalledWith(onChange, { startIndex: 3, endIndex: 6 });
+        expectLastCalledWith(onChange, { startIndex: 6, endIndex: 6 });
 
-        fireEvent.mouseMove(window, { clientX: 70 });
-        expectLastCalledWith(onChange, { startIndex: 2, endIndex: 6 });
+        fireEvent.mouseMove(window, { clientX: 300 - barWidth });
+        expectLastCalledWith(onChange, { startIndex: 6, endIndex: 9 });
       });
 
       test('should let the end traveller reach the last index when it is not on the gap grid', () => {
@@ -1607,8 +1602,7 @@ describe('<Brush />', () => {
         expectLastCalledWith(onChange, { startIndex: 2, endIndex: 13 });
       });
 
-      test('should not call onChange while a traveller is between two steps of the gap', () => {
-        // both travellers sit on the last index, which is not a multiple of the gap
+      test('should not call onChange when a traveller is pressed but not moved', () => {
         const { startTraveller, onChange } = renderBrush({ gap: 2, startIndex: 13, endIndex: 13 });
 
         fireEvent.mouseDown(startTraveller, { clientX: 200 });
@@ -1634,7 +1628,7 @@ describe('<Brush />', () => {
         const { slide, onChange } = renderBrush({ startIndex: 3, endIndex: 6 });
 
         fireEvent.touchStart(slide, { changedTouches: [{ pageX: 200 }] });
-        fireEvent.touchMove(slide, { changedTouches: [{ pageX: 231 }] });
+        fireEvent.touchMove(slide, { changedTouches: [{ pageX: 200 + barWidth }] });
 
         expectLastCalledWith(onChange, { startIndex: 4, endIndex: 7 });
       });
@@ -1657,60 +1651,17 @@ describe('<Brush />', () => {
       });
     });
 
-    describe('when the mouse leaves the brush', () => {
-      const wait = (ms: number) =>
-        act(
-          () =>
-            new Promise<void>(resolve => {
-              setTimeout(resolve, ms);
-            }),
-        );
+    test('should keep dragging when the mouse leaves the brush, until it is released', () => {
+      const { brush, startTraveller, onChange, onDragEnd } = renderBrush();
 
-      test('should end the drag after leaveTimeOut', async () => {
-        const { brush, slide, onDragEnd } = renderBrush({ leaveTimeOut: 20 });
+      fireEvent.mouseDown(startTraveller, { clientX: 100 });
+      fireEvent.mouseLeave(brush);
+      fireEvent.mouseMove(window, { clientX: 161 });
+      expectLastCalledWith(onChange, { startIndex: 2, endIndex: 13 });
+      expect(onDragEnd).not.toHaveBeenCalled();
 
-        fireEvent.mouseDown(slide, { clientX: 200 });
-        fireEvent.mouseLeave(brush);
-        expect(onDragEnd).not.toHaveBeenCalled();
-
-        await waitFor(() => expect(onDragEnd).toHaveBeenCalledExactlyOnceWith({ startIndex: 0, endIndex: 13 }));
-      });
-
-      test('should keep dragging if the mouse moves again before leaveTimeOut', async () => {
-        const { brush, startTraveller, onDragEnd } = renderBrush({ leaveTimeOut: 20 });
-
-        fireEvent.mouseDown(startTraveller, { clientX: 100 });
-        fireEvent.mouseLeave(brush);
-        fireEvent.mouseMove(window, { clientX: 161 });
-        await wait(50);
-
-        expect(onDragEnd).not.toHaveBeenCalled();
-      });
-
-      test('should not end a drag when nothing is being dragged', async () => {
-        const { brush, onDragEnd } = renderBrush({ leaveTimeOut: 20 });
-
-        fireEvent.mouseLeave(brush);
-        await wait(50);
-
-        expect(onDragEnd).not.toHaveBeenCalled();
-      });
-
-      test('should clear the pending timer on unmount', () => {
-        const { brush, slide, unmount, onDragEnd } = renderBrush({ leaveTimeOut: 500 });
-        const setTimeoutSpy = vi.spyOn(window, 'setTimeout');
-        const clearTimeoutSpy = vi.spyOn(window, 'clearTimeout');
-
-        fireEvent.mouseDown(slide, { clientX: 200 });
-        fireEvent.mouseLeave(brush);
-        const timerIndex = setTimeoutSpy.mock.calls.findIndex(([, delay]) => delay === 500);
-        const timer = setTimeoutSpy.mock.results[timerIndex]?.value;
-        expect(timer).toBeDefined();
-        unmount();
-
-        expect(clearTimeoutSpy).toHaveBeenCalledWith(timer);
-        expect(onDragEnd).not.toHaveBeenCalled();
-      });
+      fireEvent.mouseUp(window);
+      expect(onDragEnd).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: 13 });
     });
 
     describe('with the keyboard', () => {
@@ -1733,7 +1684,7 @@ describe('<Brush />', () => {
       });
 
       test('should not move a traveller on top of the other one', () => {
-        const { startTraveller, endTraveller, onChange } = renderBrush({ startIndex: 3, endIndex: 4 });
+        const { startTraveller, endTraveller, onChange } = renderBrush({ startIndex: 3, endIndex: 3 });
 
         fireEvent.keyDown(startTraveller, { key: 'ArrowRight' });
         fireEvent.keyDown(endTraveller, { key: 'ArrowLeft' });

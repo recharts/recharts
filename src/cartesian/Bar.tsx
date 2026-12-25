@@ -1194,12 +1194,14 @@ function RectanglesWithAnimation({
     zoomProjection,
     layout === 'vertical' ? projectHorizontalBars : projectVerticalBars,
     sameBars,
+    isAnimationActive === false,
   );
   const zoomAwareInterpolate = useZoomAwareInterpolator(
     animationInterpolateFn,
     defaultBarAnimateItems,
     zoomProjection,
     layout === 'vertical' ? projectHorizontalBarItems : projectVerticalBarItems,
+    isAnimationActive === false,
   );
 
   return (

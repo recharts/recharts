@@ -3,7 +3,7 @@ import { useLayoutEffect } from 'react';
 import type { CSSProperties } from 'react';
 import { useIsPanorama } from '../../context/PanoramaContext';
 import { useAppDispatch, useAppSelector } from '../../state/hooks';
-import { addFullValueDomainOwner, removeFullValueDomainOwner } from '../../state/zoomSlice';
+import { removeZoomControl, setZoomControl } from '../../state/zoomSlice';
 import { selectIsZoomSupported } from '../../state/selectors/zoomSelectors';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
 import { ZoomViewport } from '../../util/zoom/viewport';
@@ -12,16 +12,15 @@ import { defaultZoomWheelBindings, ZoomWheelBindings } from './wheelGesture';
 import { defaultZoomPointerBindings, ZoomPointerBindings } from './pointerGesture';
 import { defaultZoomKeyboardBindings, ZoomKeyboardBindings } from './keyboardGesture';
 import { defaultZoomTouchBindings, ZoomTouchBindings } from './touchGesture';
-import { useRegisterBrushZoom } from '../../cartesian/brushZoomRegistry';
 import { useRegisterZoomAnimation } from '../../animation/zoomAnimationRegistry';
 import { zoomAwareAnimation } from '../../animation/zoomAwareAnimation';
 import { useId } from '../../util/useId';
-import { BrushZoomEditor } from './brushZoomEditor';
 import { ZoomWheel } from './ZoomWheel';
 import { ZoomPointer } from './ZoomPointer';
 import { ZoomKeyboard } from './ZoomKeyboard';
 import { ZoomTouch } from './ZoomTouch';
 import type { AxisId } from '../../state/cartesianAxisSlice';
+import type { ZoomControl } from '../../state/zoomSlice';
 
 /**
  * Props for {@link ZoomAndPan}: which gestures are on and how they behave. The viewport itself is
@@ -99,14 +98,14 @@ export type ZoomAndPanProps = {
   selectionStyle?: CSSProperties;
   /**
    * The id of the XAxis whose direction these gestures follow: on a reversed axis, panning to the
-   * right moves toward the start of the data. A `Brush` follows this axis too. Pass it
+   * right moves toward the start of the data. A `Brush` in a horizontal chart follows this axis too. Pass it
    * whenever that XAxis has an `xAxisId` other than the default, even if it is the only one.
    * @defaultValue 0
    */
   xAxisId?: AxisId;
   /**
    * The id of the YAxis whose direction these gestures follow. Pass it whenever that YAxis
-   * has a `yAxisId` other than the default, even if it is the only one.
+   * has a `yAxisId` other than the default, even if it is the only one. A `Brush` in a vertical chart follows it too.
    * @defaultValue 0
    */
   yAxisId?: AxisId;
@@ -136,20 +135,29 @@ function gestureBindings<Bindings extends object>(prop: boolean | Bindings, defa
 }
 
 /**
- * Keeps the value axis at the domain of all the data while the chart is zoomed. Without
- * `ZoomAndPan` the value axis fits the visible data, the way it always has with a `Brush`.
+ * Registers the control while it is mounted. This keeps the value axis at the domain of all the data while
+ * the chart is zoomed, and tells a `Brush` how far to zoom and which axes to follow.
  */
-function useKeepFullValueDomain(id: string, inert: boolean): void {
+function useRegisterZoomControl({ maxZoom, xAxisId, yAxisId }: ZoomControl, inert: boolean): void {
+  const id = useId();
   const dispatch = useAppDispatch();
+  /*
+   * Two effects, so that a change of the settings updates the control without removing it first.
+   * Removing it would move this control after the ones that mounted later, and the Brush would follow it.
+   */
   useLayoutEffect(() => {
     if (inert) {
       return undefined;
     }
-    dispatch(addFullValueDomainOwner(id));
     return () => {
-      dispatch(removeFullValueDomainOwner(id));
+      dispatch(removeZoomControl(id));
     };
   }, [dispatch, id, inert]);
+  useLayoutEffect(() => {
+    if (!inert) {
+      dispatch(setZoomControl({ id, control: { maxZoom, xAxisId, yAxisId } }));
+    }
+  }, [dispatch, id, maxZoom, xAxisId, yAxisId, inert]);
 }
 
 /**
@@ -163,9 +171,9 @@ function useKeepFullValueDomain(id: string, inert: boolean): void {
  * and changes the viewport from your own code, for example to start zoomed in, to react to changes,
  * or to keep the viewport in your app's state.
  *
- * A `Brush` in the same chart pans and zooms the x axis smoothly instead of stopping on data points.
- * With `ZoomAndPan` the value axis keeps the domain of all the data while zoomed; without it, the value
- * axis fits the visible data, the way it does with a `Brush`.
+ * A `Brush` in the same chart shows and changes the same viewport, and zooms in up to `maxZoom`. With
+ * `ZoomAndPan` the value axis keeps the domain of all the data while zoomed; in a chart with only a
+ * `Brush`, the value axis fits the visible data.
  *
  * Polar charts, `FunnelChart`, `Sankey`, `SunburstChart` and `Treemap` cannot be zoomed yet: there
  * this component does nothing, and input such as the mouse wheel is left to the page.
@@ -183,15 +191,12 @@ function useKeepFullValueDomain(id: string, inert: boolean): void {
  */
 export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
   const props = resolveDefaultProps(outsideProps, zoomAndPanDefaultProps);
-  // the Brush editor changes the viewport too, also with every gesture switched off
   useRegisterZoomAnimation(zoomAwareAnimation);
   const { maxZoom, axisInteractions, zoomFactor, onSelect, selectionClassName, selectionStyle, xAxisId, yAxisId } =
     props;
   const isPanorama = useIsPanorama();
   const isZoomSupported = useAppSelector(selectIsZoomSupported);
-  const brushZoomId = useId();
-  useRegisterBrushZoom(brushZoomId, { Editor: BrushZoomEditor, maxZoom, xAxisId }, isPanorama || !isZoomSupported);
-  useKeepFullValueDomain(brushZoomId, isPanorama || !isZoomSupported);
+  useRegisterZoomControl({ maxZoom, xAxisId, yAxisId }, isPanorama || !isZoomSupported);
 
   return (
     <>

@@ -102,11 +102,11 @@ describe('onChange of a Brush without ZoomAndPan', () => {
       </Chart>,
     );
     fireEvent.mouseDown(startTraveller(container), { clientX: 0 });
-    fireEvent.mouseMove(window, { clientX: 80 });
+    fireEvent.mouseMove(window, { clientX: 76 });
     expect(onChange).toHaveBeenCalledTimes(1);
-    fireEvent.mouseMove(window, { clientX: 81 });
+    fireEvent.mouseMove(window, { clientX: 77 });
     expect(onChange).toHaveBeenCalledTimes(1);
-    fireEvent.mouseMove(window, { clientX: 160 });
+    fireEvent.mouseMove(window, { clientX: 150 });
     fireEvent.mouseUp(window);
     expect(onChange.mock.calls).toEqual([[{ startIndex: 2, endIndex: 10 }], [{ startIndex: 4, endIndex: 10 }]]);
   });
@@ -125,7 +125,7 @@ describe('onChange of a Brush without ZoomAndPan', () => {
       </>,
     );
     fireEvent.mouseDown(startTraveller(container), { clientX: 0 });
-    fireEvent.mouseMove(window, { clientX: 80 });
+    fireEvent.mouseMove(window, { clientX: 76 });
     fireEvent.mouseUp(window);
     expect(onChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: 10 });
     expect(onOtherChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: 10 });

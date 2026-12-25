@@ -467,11 +467,7 @@ export const selectCategoricalViewport = (state: RechartsRootState): AxisViewpor
 /** How the value axis fits the visible data, or `undefined` when it keeps the domain of all the data. */
 const selectActiveValueAxisFit = (state: RechartsRootState): ValueAxisFit | undefined => {
   const fit = state.zoom.valueAxisFit;
-  if (
-    fit == null ||
-    isFullViewport(selectCategoricalViewport(state)) ||
-    Object.keys(state.zoom.fullValueDomainOwners).length > 0
-  ) {
+  if (fit == null || isFullViewport(selectCategoricalViewport(state)) || Object.keys(state.zoom.controls).length > 0) {
     return undefined;
   }
   return fit;

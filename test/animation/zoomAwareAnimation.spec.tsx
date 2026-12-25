@@ -1,11 +1,11 @@
-import React, { ComponentType, ReactNode, useContext, useLayoutEffect, useState } from 'react';
-import { act } from '@testing-library/react';
+import React, { ComponentType, ReactNode, useLayoutEffect, useState } from 'react';
+import { act, fireEvent } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Area, AreaChart, Bar, BarChart, Line, LineChart, Scatter, ScatterChart, XAxis, YAxis } from '../../src';
+import { Area, AreaChart, Bar, BarChart, Brush, Line, LineChart, Scatter, ScatterChart, XAxis, YAxis } from '../../src';
 import { useAppDispatch } from '../../src/state/hooks';
-import { useRegisterZoomAnimation, ZoomAnimationRegistryContext } from '../../src/animation/zoomAnimationRegistry';
+import { useRegisterZoomAnimation } from '../../src/animation/zoomAnimationRegistry';
 import { zoomAwareAnimation } from '../../src/animation/zoomAwareAnimation';
-import { setZoom, ZoomState } from '../../src/state/zoomSlice';
+import { setZoom, setZoomAnimation, ZoomState } from '../../src/state/zoomSlice';
 import { FULL_VIEWPORT } from '../../src/util/zoom/viewport';
 import { AnimationInterpolateFn } from '../../src/animation/AnimatedItems';
 import { BarRectangleItem } from '../../src/cartesian/Bar';
@@ -275,6 +275,141 @@ describe.each(series)('zoom-aware animation of $name', ({ TestCase, zoom, read, 
   });
 });
 
+describe('zoom of a series with the animation switched off', () => {
+  type SwitchedProps = { isActive: boolean; variant: 'a' | 'b' };
+  const switched = (Series: ComponentType<SwitchedProps>): ComponentType<{ children: ReactNode }> =>
+    function TestCase({ children }: { children: ReactNode }) {
+      const [isActive, setIsActive] = useState(false);
+      const [variant, setVariant] = useState<'a' | 'b'>('a');
+      return (
+        <div>
+          <button type="button" onClick={() => setIsActive(true)}>
+            Animate
+          </button>
+          <input type="checkbox" onChange={() => setVariant('b')} />
+          <Series isActive={isActive} variant={variant} />
+          {children}
+        </div>
+      );
+    };
+
+  const cases: ReadonlyArray<{
+    name: string;
+    TestCase: ComponentType<{ children: ReactNode }>;
+    read: (container: Element) => Point;
+  }> = [
+    {
+      name: 'Line',
+      TestCase: switched(({ isActive, variant }) => (
+        <LineChart data={PageData} width={100} height={100}>
+          <YAxis hide domain={[0, 10000]} />
+          <Line dataKey={variant === 'a' ? 'uv' : 'pv'} isAnimationActive={isActive} animationEasing="linear" />
+          <ZoomDispatcher />
+        </LineChart>
+      )),
+      read: container => firstPathPoint(container, '.recharts-line-curve'),
+    },
+    {
+      name: 'Area',
+      TestCase: switched(({ isActive, variant }) => (
+        <AreaChart data={PageData} width={100} height={100}>
+          <YAxis hide domain={[0, 10000]} />
+          <Area dataKey={variant === 'a' ? 'uv' : 'pv'} isAnimationActive={isActive} animationEasing="linear" />
+          <ZoomDispatcher />
+        </AreaChart>
+      )),
+      read: container => firstPathPoint(container, '.recharts-area-curve'),
+    },
+    {
+      name: 'Bar',
+      TestCase: switched(({ isActive, variant }) => (
+        <BarChart data={PageData} width={100} height={100}>
+          <YAxis hide domain={[0, 10000]} />
+          <Bar dataKey={variant === 'a' ? 'uv' : 'pv'} isAnimationActive={isActive} animationEasing="linear" />
+          <ZoomDispatcher />
+        </BarChart>
+      )),
+      read: firstBar,
+    },
+    {
+      name: 'Scatter',
+      TestCase: switched(({ isActive, variant }) => (
+        <ScatterChart width={100} height={100}>
+          <XAxis dataKey="x" type="number" hide domain={[0, 5]} />
+          <YAxis dataKey="y" type="number" hide domain={[0, 500]} />
+          <Scatter data={variant === 'a' ? scatterA : scatterB} isAnimationActive={isActive} animationEasing="linear" />
+          <ZoomDispatcher />
+        </ScatterChart>
+      )),
+      read: firstSymbol,
+    },
+  ];
+
+  beforeEach(() => mockGetTotalLength(100));
+  afterEach(() => restoreMockGetTotalLength());
+
+  it.each(cases)('$name follows the zoom, and stays in place when its animation is switched on', async testCase => {
+    const { container, animationManager } = createSelectorTestCase(testCase.TestCase)();
+    const before = testCase.read(container);
+    applyZoom(ZOOM_X);
+    const zoomedPoint = testCase.read(container);
+    expect(zoomedPoint.x).toBeCloseTo(zoomed(before.x));
+    expect(zoomedPoint.y).toBeCloseTo(before.y);
+
+    clickButton(container);
+    if (animationManager.isAnimating()) {
+      await animationManager.setAnimationProgress(0.5);
+    }
+    expect(testCase.read(container).x).toBeCloseTo(zoomedPoint.x);
+    expect(testCase.read(container).y).toBeCloseTo(zoomedPoint.y);
+    if (animationManager.isAnimating()) {
+      await animationManager.completeAnimation();
+    }
+
+    // A later change of the data animates from where the series is.
+    const checkbox = container.querySelector('input');
+    assertNotNull(checkbox);
+    fireEvent.click(checkbox);
+    await animationManager.setAnimationProgress(0.5);
+    const halfway = testCase.read(container);
+    await animationManager.completeAnimation();
+    const after = testCase.read(container);
+    expect(halfway.x).toBeCloseTo(zoomedPoint.x);
+    expect(halfway.y).toBeCloseTo((zoomedPoint.y + after.y) / 2);
+    expect(after.y).not.toBeCloseTo(zoomedPoint.y);
+  });
+
+  it('does not bring the items back to their un-zoomed positions', () => {
+    const project = vi.fn((points: ReadonlyArray<Point>) => points);
+    const projection = { x: { scale: 2, offset: -50 }, y: { scale: 1, offset: 0 } };
+    const points: ReadonlyArray<Point> = [{ x: 1, y: 2 }];
+    const { animation } = zoomAwareAnimation.step(null, points, points, projection, project, undefined, true);
+    expect(animation.geometry).toBe(points);
+    expect(animation.toZoomed(points, 1)).toBe(points);
+    expect(project).not.toHaveBeenCalled();
+  });
+
+  it('keeps the elements in the document when a Brush moves the value axis', () => {
+    const { container } = createSelectorTestCase(({ children }) => (
+      <BarChart data={PageData} width={400} height={300}>
+        <Bar dataKey="uv" isAnimationActive={false} />
+        <Brush />
+        {children}
+      </BarChart>
+    ))();
+    const lastBar = () => Array.from(container.querySelectorAll('.recharts-bar-rectangle path')).pop();
+    const bar = lastBar();
+    assertNotNull(bar);
+    const height = bar.getAttribute('height');
+    const traveller = container.querySelector('.recharts-brush-traveller');
+    assertNotNull(traveller);
+    fireEvent.mouseDown(traveller, { clientX: 0 });
+    fireEvent.mouseMove(window, { clientX: 280 });
+    expect(lastBar()).toBe(bar);
+    expect(bar.getAttribute('height')).not.toBe(height);
+  });
+});
+
 describe('zoom-aware animation of bars sized in pixels', () => {
   /*
    * A fixed `barSize` and the `barGap` between grouped bars stay the same number of pixels while the
@@ -420,14 +555,13 @@ describe('zoom-aware animation of scatter symbols', () => {
 describe('zoom-aware animation registry', () => {
   /** Zooms in a layout effect on mount, the way to start zoomed, with or without registering. */
   function ZoomOnMount({ register }: { register: boolean }): null {
-    const registry = useContext(ZoomAnimationRegistryContext);
     const dispatch = useAppDispatch();
     useLayoutEffect(() => {
       if (register) {
-        registry.register(zoomAwareAnimation);
+        dispatch(setZoomAnimation(zoomAwareAnimation));
       }
       dispatch(setZoom(ZOOM_X));
-    }, [dispatch, register, registry]);
+    }, [dispatch, register]);
     return null;
   }
 
@@ -459,7 +593,7 @@ describe('zoom-aware animation registry', () => {
     restoreMockGetTotalLength();
   });
 
-  it('animates the zoom of a chart without zoom controls, such as one zoomed through syncId', async () => {
+  it('animates the zoom of a chart when no zoom control registered', async () => {
     const { container, animationManager } = createSelectorTestCase(chartWithZoomOnMount(false))();
     await animationManager.completeAnimation();
     expect(onAnimationStart).toHaveBeenCalledTimes(1);
@@ -467,6 +601,36 @@ describe('zoom-aware animation registry', () => {
     clickButton(container);
 
     expect(onAnimationStart).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a chart without zoom controls at rest when a Brush in a chart with the same syncId moves', async () => {
+    const onTargetAnimationStart = vi.fn();
+    const { container, animationManager } = createSelectorTestCase(({ children }) => (
+      <>
+        <LineChart data={PageData} width={100} height={100} syncId="brush-animation">
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Brush />
+        </LineChart>
+        <LineChart className="target" data={PageData} width={100} height={100} syncId="brush-animation">
+          <YAxis hide domain={[0, 10000]} />
+          <Line dataKey="uv" animationEasing="linear" onAnimationStart={onTargetAnimationStart} />
+          {children}
+        </LineChart>
+      </>
+    ))();
+    await animationManager.completeAnimation();
+    const before = firstPathPoint(container, '.target .recharts-line-curve');
+    onTargetAnimationStart.mockClear();
+    const traveller = container.querySelector('.recharts-brush-traveller');
+    assertNotNull(traveller);
+
+    fireEvent.mouseDown(traveller, { clientX: 0 });
+    fireEvent.mouseMove(window, { clientX: 20 });
+    fireEvent.mouseMove(window, { clientX: 30 });
+
+    expect(firstPathPoint(container, '.target .recharts-line-curve').x).toBeLessThan(before.x);
+    expect(onTargetAnimationStart).not.toHaveBeenCalled();
+    expect(animationManager.isAnimating()).toBe(false);
   });
 
   it('keeps a chart at rest when a zoom control that zooms on mount is added later', async () => {
