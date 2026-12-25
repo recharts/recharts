@@ -54,6 +54,7 @@ import {
   BrushTravellerId,
   BrushZoomRegistration,
   useBrushZoomRegistration,
+  useBrushZoomRegistry,
 } from './brushZoomRegistry';
 
 /**
@@ -1288,6 +1289,7 @@ function BrushInternal(props: BrushInternalProps) {
   const dispatch = useAppDispatch();
   const hasValueAxisFit = useAppSelector(state => state.zoom.valueAxisFit != null);
 
+  const brushZoomRegistry = useBrushZoomRegistry();
   const zoomAnimationRegistry = useContext(ZoomAnimationRegistryContext);
   useLayoutEffect(() => {
     // `ZoomAndPan` and `useZoom` register functions that do this and more, so do not replace theirs.
@@ -1322,67 +1324,84 @@ function BrushInternal(props: BrushInternalProps) {
   } | null>(null);
 
   /*
-   * One effect, so that moving the viewport always comes before reporting:
+   * One function, so that moving the viewport always comes before reporting:
    * - When the props change, or the data points move, the viewport moves to `startIndex` and `endIndex`.
    *   Without them, the selection keeps its first index, and new data only moves an end that was on the last point.
    *   A new array with its points in the same places moves nothing, so data written inline is fine.
    * - `onChange` reports the selected indexes whenever they change, whatever moved the viewport: the
    *   Brush, `useZoom` or a chart with the same `syncId`. Indexes that the props ask for are not reported.
    */
-  useLayoutEffect(() => {
-    if (!isModeKnown) {
-      return;
-    }
-    const state = readState();
-    if (state == null || placement == null || chartData == null || chartData.length === 0) {
-      // What was selected stays remembered, so that data coming back after it was empty continues from it.
-      return;
-    }
-    // Read from the store: an earlier child can move the viewport before the render that shows it.
-    if (reported.current == null) {
-      reported.current = selectVisibleDataIndexes(state);
-    }
-    const previous = applied.current;
-    applied.current = { startIndex: startIndexFromProps, endIndex: endIndexFromProps, placement, chartData };
-    const isMoved = previous == null || previous.placement !== placement;
-    const isDataChanged = previous != null && previous.chartData !== chartData;
-    const isPropsChanged =
-      previous == null || previous.startIndex !== startIndexFromProps || previous.endIndex !== endIndexFromProps;
-    const isControlled = startIndexFromProps != null || endIndexFromProps != null;
-    if (isControlled ? isPropsChanged || isMoved : isMoved && isDataChanged) {
-      const lastIndex = chartData.length - 1;
-      const start = Math.min(Math.max(startIndexFromProps ?? reported.current.startIndex, 0), lastIndex);
-      const defaultEnd = isDataChanged
-        ? endIndexAfterDataChange(reported.current.endIndex, previous.chartData.length, chartData.length)
-        : lastIndex;
-      // A `startIndex` past the kept end shows the data up to the last point.
-      const end = Math.min(Math.max(endIndexFromProps ?? (defaultEnd < start ? lastIndex : defaultEnd), 0), lastIndex);
-      const requested = { startIndex: Math.min(start, end), endIndex: Math.max(start, end) };
-      showDataIndexes(requested);
-      if (isControlled) {
-        // Not `requested`: when the data is not sorted along the axis, more points can be between the requested ones.
-        reported.current = selectVisibleDataIndexes(readState() ?? state);
+  const showAndReport = useCallback(
+    (currentPlacement: DataPlacement | undefined, currentData: ChartData | undefined): void => {
+      const state = readState();
+      if (state == null || currentPlacement == null || currentData == null || currentData.length === 0) {
+        // What was selected stays remembered, so that data coming back after it was empty continues from it.
+        return;
       }
+      // Read from the store: an earlier child can move the viewport before the render that shows it.
+      if (reported.current == null) {
+        reported.current = selectVisibleDataIndexes(state);
+      }
+      const previous = applied.current;
+      applied.current = {
+        startIndex: startIndexFromProps,
+        endIndex: endIndexFromProps,
+        placement: currentPlacement,
+        chartData: currentData,
+      };
+      const isMoved = previous == null || previous.placement !== currentPlacement;
+      const isDataChanged = previous != null && previous.chartData !== currentData;
+      const isPropsChanged =
+        previous == null || previous.startIndex !== startIndexFromProps || previous.endIndex !== endIndexFromProps;
+      const isControlled = startIndexFromProps != null || endIndexFromProps != null;
+      if (isControlled ? isPropsChanged || isMoved : isMoved && isDataChanged) {
+        const lastIndex = currentData.length - 1;
+        const start = Math.min(Math.max(startIndexFromProps ?? reported.current.startIndex, 0), lastIndex);
+        const defaultEnd = isDataChanged
+          ? endIndexAfterDataChange(reported.current.endIndex, previous.chartData.length, currentData.length)
+          : lastIndex;
+        // A `startIndex` past the kept end shows the data up to the last point.
+        const end = Math.min(
+          Math.max(endIndexFromProps ?? (defaultEnd < start ? lastIndex : defaultEnd), 0),
+          lastIndex,
+        );
+        const requested = { startIndex: Math.min(start, end), endIndex: Math.max(start, end) };
+        showDataIndexes(requested);
+        if (isControlled) {
+          // Not `requested`: when the data is not sorted along the axis, more points can be between the requested ones.
+          reported.current = selectVisibleDataIndexes(readState() ?? state);
+        }
+      }
+      const selected = selectVisibleDataIndexes(readState() ?? state);
+      if (!isSameIndexes(reported.current, selected)) {
+        reported.current = selected;
+        onChangeFromContext?.(selected);
+        onChangeFromProps?.(selected);
+      }
+    },
+    [startIndexFromProps, endIndexFromProps, showDataIndexes, readState, onChangeFromContext, onChangeFromProps],
+  );
+
+  /*
+   * The axes and the series get into the store in layout effects, and the data in an effect of a component that
+   * comes before the chart's children. React runs all effects of a commit before it renders again, so here the store
+   * has everything that the next render draws, and tells whether there is a `ZoomAndPan`. Moving the viewport now
+   * makes that render draw only the selection. Without this, a chart that mounts or gets its data draws all of the
+   * data first, only for the layout effect below to replace it. It runs after every render, to not miss new data.
+   */
+  useEffect(() => {
+    const state = readState();
+    if (state != null && brushZoomRegistry.get() == null) {
+      showAndReport(selectDataPlacement(state), state.chartData.chartData);
     }
-    const selected = selectVisibleDataIndexes(readState() ?? state);
-    if (!isSameIndexes(reported.current, selected)) {
-      reported.current = selected;
-      onChangeFromContext?.(selected);
-      onChangeFromProps?.(selected);
+  });
+
+  useLayoutEffect(() => {
+    if (isModeKnown) {
+      showAndReport(placement, chartData);
     }
     // `dataIndexes` is not read: it runs the effect again when the viewport moves.
-  }, [
-    isModeKnown,
-    dataIndexes,
-    placement,
-    chartData,
-    startIndexFromProps,
-    endIndexFromProps,
-    showDataIndexes,
-    readState,
-    onChangeFromContext,
-    onChangeFromProps,
-  ]);
+  }, [isModeKnown, dataIndexes, placement, chartData, showAndReport]);
 
   const brushDimensions = useAppSelector(selectBrushDimensions);
   if (brushDimensions == null || chartData == null || !chartData.length) {

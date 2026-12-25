@@ -72,7 +72,7 @@ export const getPercentValue = (
       return defaultValue;
     }
     const index = percent.indexOf('%');
-    value = (totalValue * parseFloat((percent as string).slice(0, index))) / 100;
+    value = (totalValue * parseFloat(percent.slice(0, index))) / 100;
   } else {
     value = +percent;
   }

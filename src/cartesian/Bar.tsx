@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { omit } from 'es-toolkit';
+import { omit, once } from 'es-toolkit';
 import {
   Key,
   MutableRefObject,
@@ -758,31 +758,36 @@ function BarLabelListProvider({
     }),
     [rects, fill, stroke, unthemedColors],
   );
-  const labelListEntries: ReadonlyArray<CartesianLabelListEntry> | undefined = rects?.map(
-    (entry: BarRectangleItem): CartesianLabelListEntry => {
-      const viewBox: TrapezoidViewBox = {
-        x: entry.x,
-        y: entry.y,
-        width: entry.width,
-        lowerWidth: entry.width,
-        upperWidth: entry.width,
-        height: entry.height,
-      };
-      return {
-        ...viewBox,
-        value: entry.value,
-        payload: entry.payload,
-        parentViewBox: entry.parentViewBox,
-        viewBox,
-        fill: entry.fill,
-        // rects skip bars without a size, so the position in rects is not the index of the data entry
-        originalDataIndex: entry.originalDataIndex,
-      };
-    },
+  // Most Bars have no labels, and this list is as long as the data: build it only when a LabelList reads it.
+  const getLabelListEntries = React.useMemo(
+    () =>
+      once(() =>
+        rects?.map((entry: BarRectangleItem): CartesianLabelListEntry => {
+          const viewBox: TrapezoidViewBox = {
+            x: entry.x,
+            y: entry.y,
+            width: entry.width,
+            lowerWidth: entry.width,
+            upperWidth: entry.width,
+            height: entry.height,
+          };
+          return {
+            ...viewBox,
+            value: entry.value,
+            payload: entry.payload,
+            parentViewBox: entry.parentViewBox,
+            viewBox,
+            fill: entry.fill,
+            // rects skip bars without a size, so the position in rects is not the index of the data entry
+            originalDataIndex: entry.originalDataIndex,
+          };
+        }),
+      ),
+    [rects],
   );
 
   return (
-    <CartesianLabelListContextProvider value={showLabels ? labelListEntries : undefined}>
+    <CartesianLabelListContextProvider value={showLabels ? getLabelListEntries : undefined}>
       <DataLabelColorsContextProvider value={labelColors}>{children}</DataLabelColorsContextProvider>
     </CartesianLabelListContextProvider>
   );
@@ -1554,22 +1559,30 @@ export function computeBarRectangles({
        * The raw entry, id included, stays available through `payload`.
        */
       const entryWithoutId = entry != null && typeof entry === 'object' && 'id' in entry ? omit(entry, ['id']) : entry;
-      const barRectangleItem: BarRectangleItem = {
-        // @ts-expect-error spread of unknown type
-        ...entryWithoutId,
-        stackedBarStart,
-        x,
-        y,
-        width,
-        height,
-        value: stackedData ? value : value[1],
-        payload: entry,
-        background,
-        tooltipPosition: { x: x + width / 2, y: y + height / 2 },
-        parentViewBox,
-        originalDataIndex: index,
-        ...(cells && cells[index] && cells[index].props),
-      } satisfies BarRectangleItem;
+      /*
+       * `Object.assign` instead of object spread, here and in the Scatter: this runs for every data entry on every
+       * step of a zoom, and the helper that the build turns spread into is several times slower.
+       */
+      // eslint-disable-next-line prefer-object-spread
+      const barRectangleItem: BarRectangleItem = Object.assign(
+        {},
+        entryWithoutId,
+        {
+          // @ts-expect-error the scale returns undefined for a base value outside of its domain
+          stackedBarStart,
+          x,
+          y,
+          width,
+          height,
+          value: stackedData ? value : value[1],
+          payload: entry,
+          background,
+          tooltipPosition: { x: x + width / 2, y: y + height / 2 },
+          parentViewBox,
+          originalDataIndex: index,
+        } satisfies BarRectangleItem,
+        cells?.[index]?.props,
+      );
 
       return withEntryFillColor(barRectangleItem, entry);
     })
