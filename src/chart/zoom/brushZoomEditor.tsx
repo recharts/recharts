@@ -4,7 +4,12 @@ import { setAxisViewport } from '../../state/zoomSlice';
 import { AxisViewport, FULL_VIEWPORT, getViewportWidth, viewportsEqual } from '../../util/zoom/viewport';
 import { MIN_VIEWPORT_WIDTH, panViewport } from '../../util/zoom/viewportMath';
 import { axisViewportToPixelWindow } from '../../util/zoom/viewportWindow';
-import { dataIndexesInViewport, DataPlacement, viewportOfDataIndexes } from '../../util/zoom/dataIndexViewport';
+import {
+  dataIndexesInViewport,
+  DataPlacement,
+  endIndexAfterDataChange,
+  viewportOfDataIndexes,
+} from '../../util/zoom/dataIndexViewport';
 import { clampDimensionToMaxZoom } from '../../util/zoom/zoomActions';
 import type { BrushStartEndIndex } from '../../context/brushUpdateContext';
 import type {
@@ -535,8 +540,9 @@ export function BrushZoomEditor({
    * - When the props change, or the data points move, the viewport moves to `startIndex` and
    *   `endIndex`, but only if the Brush shows other indexes. An app that passes back what `onChange`
    *   reported therefore does not snap a smooth drag or a wheel zoom to the data points. Without
-   *   `startIndex` the Brush keeps its first index, and without `endIndex` it ends at the last one.
-   * - Without either prop, new data does the same: the first index stays and the last one is shown.
+   *   `startIndex` the Brush keeps its first index. Without `endIndex`, new data only moves an end
+   *   that was on the last data point.
+   * - Without either prop, new data does the same.
    * - `onChange` reports the indexes whenever they change, whatever changed the viewport: the Brush,
    *   a gesture, `useZoom` or a chart with the same `syncId`. Indexes from the props are not reported.
    * Data can arrive a render after the props that go with it. Its points then move, and the props are
@@ -566,7 +572,11 @@ export function BrushZoomEditor({
     if (isControlled ? isPropsChanged || isMoved : isDataChanged) {
       // After a data change the viewport shows other indexes; the first one before it is the last reported one.
       const a = clampIndex(startIndex ?? (isDataChanged ? reported.current : next).startIndex, dataLength);
-      const b = clampIndex(endIndex ?? dataLength - 1, dataLength);
+      const defaultEnd = isDataChanged
+        ? endIndexAfterDataChange(reported.current.endIndex, previous.data?.length ?? 0, dataLength)
+        : dataLength - 1;
+      // A `startIndex` past the kept end shows the data up to the last point.
+      const b = clampIndex(endIndex ?? (defaultEnd < a ? dataLength - 1 : defaultEnd), dataLength);
       const requested = { startIndex: Math.min(a, b), endIndex: Math.max(a, b) };
       if (isControlled) {
         // The app already knows these indexes: they are its own props.

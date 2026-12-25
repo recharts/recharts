@@ -34,7 +34,7 @@ import { noZoomAnimation, ZoomAnimationRegistryContext } from '../animation/zoom
 import type { ZoomAnimation } from '../animation/zoomAnimationRegistry';
 import { selectIsZoomSupported } from '../state/selectors/zoomSelectors';
 import { selectDataPlacement, selectVisibleDataIndexes, valueAxisFit } from '../state/selectors/visibleDataSelectors';
-import { DataPlacement, viewportOfDataIndexes } from '../util/zoom/dataIndexViewport';
+import { DataPlacement, endIndexAfterDataChange, viewportOfDataIndexes } from '../util/zoom/dataIndexViewport';
 import { viewportsEqual } from '../util/zoom/viewport';
 import { BrushSettings, setBrushSettings } from '../state/brushSlice';
 import { useUniqueId } from '../util/useUniqueId';
@@ -159,10 +159,11 @@ export interface BrushProps<DataPointType, DataValueType> extends DataConsumer<D
   /**
    * The default end index of brush.
    * If the option is not set, the end index will be calculated by the length of data.
+   * When data is added or removed, an end on the last data point stays on the last data point,
+   * and any other end keeps its index.
    *
    * In a chart with `ZoomAndPan`, the zoom viewport ends at this data point, and moves to it
-   * when the prop changes to an index the Brush does not already show. If the option is not set, the
-   * Brush ends at the last data point again when data is added or removed.
+   * when the prop changes to an index the Brush does not already show.
    */
   endIndex?: number;
   /**
@@ -1325,7 +1326,7 @@ function BrushInternal(props: BrushInternalProps) {
   /*
    * One function, so that moving the viewport always comes before reporting:
    * - When the props change, or the data points move, the viewport moves to `startIndex` and `endIndex`.
-   *   Without them, the selection keeps its first index, and new data makes it end at the last data point.
+   *   Without them, the selection keeps its first index, and new data only moves an end that was on the last point.
    *   A new array with its points in the same places moves nothing, so data written inline is fine.
    * - `onChange` reports the selected indexes whenever they change, whatever moved the viewport: the
    *   Brush, `useZoom` or a chart with the same `syncId`. Indexes that the props ask for are not reported.
@@ -1356,7 +1357,14 @@ function BrushInternal(props: BrushInternalProps) {
       if (isControlled ? isPropsChanged || isMoved : isMoved && isDataChanged) {
         const lastIndex = currentData.length - 1;
         const start = Math.min(Math.max(startIndexFromProps ?? reported.current.startIndex, 0), lastIndex);
-        const end = Math.min(Math.max(endIndexFromProps ?? lastIndex, 0), lastIndex);
+        const defaultEnd = isDataChanged
+          ? endIndexAfterDataChange(reported.current.endIndex, previous.chartData.length, currentData.length)
+          : lastIndex;
+        // A `startIndex` past the kept end shows the data up to the last point.
+        const end = Math.min(
+          Math.max(endIndexFromProps ?? (defaultEnd < start ? lastIndex : defaultEnd), 0),
+          lastIndex,
+        );
         const requested = { startIndex: Math.min(start, end), endIndex: Math.max(start, end) };
         showDataIndexes(requested);
         if (isControlled) {

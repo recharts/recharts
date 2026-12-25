@@ -282,8 +282,8 @@ describe('Brush without ZoomAndPan', () => {
       </LineChart>
     );
     const { rerender } = render(chart(11));
-    zoomX(0.2, 0.6);
-    expect(onChange).toHaveBeenLastCalledWith({ startIndex: 2, endIndex: 6 });
+    zoomX(0.2, 1);
+    expect(onChange).toHaveBeenLastCalledWith({ startIndex: 2, endIndex: 10 });
 
     rerender(chart(0));
     expect(onChange).toHaveBeenCalledTimes(1);

@@ -34,6 +34,14 @@ export type DataPlacement =
 
 export type DataIndexRange = { startIndex: number; endIndex: number };
 
+/**
+ * Where a Brush without an `endIndex` prop ends after the data changed. An end on the last data point follows
+ * the data, so that new points are shown. Any other end was chosen by the user and stays.
+ */
+export function endIndexAfterDataChange(previousEndIndex: number, previousLength: number, length: number): number {
+  return previousEndIndex < previousLength - 1 ? previousEndIndex : length - 1;
+}
+
 /** Whether a data point is visible. One without a position or a band is not. */
 export function isDataIndexInViewport(placement: DataPlacement, index: number, viewport: AxisViewport): boolean {
   if (placement.kind === 'bands') {

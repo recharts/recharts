@@ -159,7 +159,22 @@ describe('onChange of a Brush without ZoomAndPan', () => {
     expect(viewport().x).toEqual({ start: 0.18, end: 0.62 });
   });
 
-  it('reports the new indexes when data is added and the props do not ask for them', () => {
+  it('moves an end on the last data point to the new last one when data is added', () => {
+    const onChange = vi.fn();
+    const chart = (data: ReadonlyArray<Point>) => (
+      <Chart data={data}>
+        <Brush onChange={onChange} />
+      </Chart>
+    );
+    const { rerender } = render(chart(evenData.slice(0, 6)));
+    zoomX(0.4, 1);
+    expect(onChange).toHaveBeenLastCalledWith({ startIndex: 2, endIndex: 5 });
+    onChange.mockClear();
+    rerender(chart(evenData));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: 10 });
+  });
+
+  it('keeps an end before the last data point when data is added', () => {
     const onChange = vi.fn();
     const chart = (data: ReadonlyArray<Point>) => (
       <Chart data={data}>
@@ -171,7 +186,23 @@ describe('onChange of a Brush without ZoomAndPan', () => {
     expect(onChange).toHaveBeenLastCalledWith({ startIndex: 2, endIndex: 4 });
     onChange.mockClear();
     rerender(chart(evenData));
-    expect(onChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: 10 });
+    // Points 2 to 4 of 11
+    expect(viewport().x.start).toBeCloseTo(0.2);
+    expect(viewport().x.end).toBeCloseTo(0.4);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('shows the data up to the last point when startIndex moves past the kept end', () => {
+    const chart = (data: ReadonlyArray<Point>, startIndex: number) => (
+      <Chart data={data}>
+        <Brush startIndex={startIndex} />
+      </Chart>
+    );
+    const { rerender } = render(chart(evenData.slice(0, 6), 1));
+    zoomX(0.2, 0.6);
+    rerender(chart(evenData, 6));
+    expect(viewport().x.start).toBeCloseTo(0.6);
+    expect(viewport().x.end).toBe(1);
   });
 
   it('is not called when data is added and the props ask for the same indexes', () => {

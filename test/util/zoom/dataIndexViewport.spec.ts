@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DataPlacement, dataIndexesInViewport, viewportOfDataIndexes } from '../../../src/util/zoom/dataIndexViewport';
+import {
+  DataPlacement,
+  dataIndexesInViewport,
+  viewportOfDataIndexes,
+  endIndexAfterDataChange,
+} from '../../../src/util/zoom/dataIndexViewport';
 import { FULL_VIEWPORT } from '../../../src/util/zoom/viewport';
 
 const bands: DataPlacement = { kind: 'bands', count: 10 };
@@ -100,5 +105,16 @@ describe('bands shared by several data points', () => {
     expect(viewportOfDataIndexes(shared, { startIndex: 2, endIndex: 3 })).toEqual({ start: 1 / 3, end: 1 });
     expect(viewportOfDataIndexes(shared, { startIndex: 0, endIndex: 1 })).toEqual({ start: 0, end: 1 / 3 });
     expect(viewportOfDataIndexes(shared, { startIndex: 5, endIndex: 5 })).toEqual(FULL_VIEWPORT);
+  });
+});
+
+describe('endIndexAfterDataChange', () => {
+  it.each([
+    ['follows the data from the last point', 4, 5, 8, 7],
+    ['keeps an end before the last point', 2, 5, 8, 2],
+    ['follows the data from the only point', 0, 1, 3, 2],
+    ['goes to the last point when there was no data before', 0, 0, 3, 2],
+  ])('%s', (_name, previousEndIndex, previousLength, length, expected) => {
+    expect(endIndexAfterDataChange(previousEndIndex, previousLength, length)).toBe(expected);
   });
 });

@@ -1030,7 +1030,29 @@ describe('Brush props in a chart with ZoomAndPan', () => {
       expect(zoomApi.viewport.x.end).toBeCloseTo(0.35);
     });
 
-    it('keep the first index and end at the last one when data is appended and neither is set', () => {
+    it('keep the first index and follow the last point when data is appended and neither is set', () => {
+      const onChange = vi.fn();
+      const chart = (length: number) => (
+        <LineChart width={400} height={300} data={Array.from({ length }, (_, i) => ({ name: `#${i}`, uv: i }))}>
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <ZoomAndPan />
+          <Brush onChange={onChange} />
+          <Probe />
+        </LineChart>
+      );
+      const { rerender } = render(chart(11));
+      setViewport({ start: 0.2, end: 1 });
+      onChange.mockClear();
+
+      rerender(chart(21));
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.1);
+      expect(zoomApi.viewport.x.end).toBe(1);
+      expect(onChange.mock.calls).toEqual([[{ startIndex: 2, endIndex: 20 }]]);
+    });
+
+    it('keep an end before the last point when data is appended and neither is set', () => {
       const onChange = vi.fn();
       const chart = (length: number) => (
         <LineChart width={400} height={300} data={Array.from({ length }, (_, i) => ({ name: `#${i}`, uv: i }))}>
@@ -1043,13 +1065,14 @@ describe('Brush props in a chart with ZoomAndPan', () => {
       );
       const { rerender } = render(chart(11));
       setViewport({ start: 0.2, end: 0.5 });
+      expect(onChange).toHaveBeenLastCalledWith({ startIndex: 2, endIndex: 5 });
       onChange.mockClear();
 
       rerender(chart(21));
 
       expect(zoomApi.viewport.x.start).toBeCloseTo(0.1);
-      expect(zoomApi.viewport.x.end).toBe(1);
-      expect(onChange.mock.calls).toEqual([[{ startIndex: 2, endIndex: 20 }]]);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.25);
+      expect(onChange).not.toHaveBeenCalled();
     });
 
     it.each([
