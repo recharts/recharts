@@ -38,6 +38,7 @@ import { DataPlacement, endIndexAfterDataChange, viewportOfDataIndexes } from '.
 import { viewportsEqual } from '../util/zoom/viewport';
 import { BrushSettings, setBrushSettings } from '../state/brushSlice';
 import { useUniqueId } from '../util/useUniqueId';
+import { useBrushSelectionSynchronisation } from '../synchronisation/useChartSynchronisation';
 import { PanoramaContextProvider } from '../context/PanoramaContext';
 import { useGetChartScaleX } from '../context/chartElementContext';
 import { BrushPanoramaSurface } from '../container/RootSurface';
@@ -1290,6 +1291,8 @@ function BrushInternal(props: BrushInternalProps) {
   const hasValueAxisFit = useAppSelector(state => state.zoom.valueAxisFit != null);
 
   const brushZoomRegistry = useBrushZoomRegistry();
+  useBrushSelectionSynchronisation();
+
   const zoomAnimationRegistry = useContext(ZoomAnimationRegistryContext);
   useLayoutEffect(() => {
     // `ZoomAndPan` and `useZoom` register functions that do this and more, so do not replace theirs.
