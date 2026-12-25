@@ -1,55 +1,55 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1004054,
-    "totalSizeLabel": "980.52 KB",
+    "totalSize": 1004108,
+    "totalSizeLabel": "980.57 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-25T15:02:58.638Z",
+    "generatedAt": "2026-12-25T17:20:01.083Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1980654,
+        "bytes": 1983464,
         "humanReadableSize": "1.89 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1007013,
-        "humanReadableSize": "983.41 KB",
+        "bytes": 1007067,
+        "humanReadableSize": "983.46 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 319165,
-        "humanReadableSize": "311.68 KB",
+        "bytes": 319101,
+        "humanReadableSize": "311.62 KB",
         "reductionFromBaselinePercent": 68.31
       },
       {
         "stage": "minified+gzip",
-        "bytes": 105249,
-        "humanReadableSize": "102.78 KB",
+        "bytes": 105228,
+        "humanReadableSize": "102.76 KB",
         "reductionFromBaselinePercent": 89.55
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1004054,
+      "value": 1004108,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 656407,
+          "value": 656461,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 208205,
+              "value": 208140,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 131471,
+                  "value": 131406,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -59,7 +59,7 @@
                     {
                       "name": "combiners",
                       "fullPath": "src/state/selectors/combiners",
-                      "value": 26117,
+                      "value": 26052,
                       "children": [
                         {
                           "name": "combineTooltipPayload.ts",
@@ -109,7 +109,7 @@
                         {
                           "name": "combineRealScaleType.ts",
                           "fullPath": "src/state/selectors/combiners/combineRealScaleType.ts",
-                          "value": 756
+                          "value": 691
                         },
                         {
                           "name": "combineInverseScaleFunction.ts",
@@ -462,7 +462,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 128726,
+              "value": 128845,
               "children": [
                 {
                   "name": "scale",
@@ -671,6 +671,11 @@
                   "value": 651
                 },
                 {
+                  "name": "useId.ts",
+                  "fullPath": "src/util/useId.ts",
+                  "value": 648
+                },
+                {
                   "name": "LogUtils.ts",
                   "fullPath": "src/util/LogUtils.ts",
                   "value": 647
@@ -679,11 +684,6 @@
                   "name": "Constants.ts",
                   "fullPath": "src/util/Constants.ts",
                   "value": 633
-                },
-                {
-                  "name": "useId.ts",
-                  "fullPath": "src/util/useId.ts",
-                  "value": 529
                 },
                 {
                   "name": "payload",
@@ -2559,55 +2559,55 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1004054,
-    "totalSizeLabel": "980.52 KB",
+    "totalSize": 1004108,
+    "totalSizeLabel": "980.57 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-25T15:03:00.029Z",
+    "generatedAt": "2026-12-25T17:19:59.595Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1980654,
+        "bytes": 1983464,
         "humanReadableSize": "1.89 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1007013,
-        "humanReadableSize": "983.41 KB",
+        "bytes": 1007067,
+        "humanReadableSize": "983.46 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 319165,
-        "humanReadableSize": "311.68 KB",
+        "bytes": 319101,
+        "humanReadableSize": "311.62 KB",
         "reductionFromBaselinePercent": 68.31
       },
       {
         "stage": "minified+gzip",
-        "bytes": 105249,
-        "humanReadableSize": "102.78 KB",
+        "bytes": 105228,
+        "humanReadableSize": "102.76 KB",
         "reductionFromBaselinePercent": 89.55
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1004054,
+      "value": 1004108,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 656407,
+          "value": 656461,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 208205,
+              "value": 208140,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 131471,
+                  "value": 131406,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -2617,7 +2617,7 @@
                     {
                       "name": "combiners",
                       "fullPath": "src/state/selectors/combiners",
-                      "value": 26117,
+                      "value": 26052,
                       "children": [
                         {
                           "name": "combineTooltipPayload.ts",
@@ -2667,7 +2667,7 @@
                         {
                           "name": "combineRealScaleType.ts",
                           "fullPath": "src/state/selectors/combiners/combineRealScaleType.ts",
-                          "value": 756
+                          "value": 691
                         },
                         {
                           "name": "combineInverseScaleFunction.ts",
@@ -3020,7 +3020,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 128726,
+              "value": 128845,
               "children": [
                 {
                   "name": "scale",
@@ -3229,6 +3229,11 @@
                   "value": 651
                 },
                 {
+                  "name": "useId.ts",
+                  "fullPath": "src/util/useId.ts",
+                  "value": 648
+                },
+                {
                   "name": "LogUtils.ts",
                   "fullPath": "src/util/LogUtils.ts",
                   "value": 647
@@ -3237,11 +3242,6 @@
                   "name": "Constants.ts",
                   "fullPath": "src/util/Constants.ts",
                   "value": 633
-                },
-                {
-                  "name": "useId.ts",
-                  "fullPath": "src/util/useId.ts",
-                  "value": 529
                 },
                 {
                   "name": "payload",
