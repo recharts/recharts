@@ -91,6 +91,7 @@ import {
 import { useBackwardsCompatibleTheme } from '../theme/useBackwardsCompatibleTheme';
 import { useGraphicalItemIdentity, useGraphicalItemThemeFill } from '../theme/useGraphicalItemIdentity';
 import { useEffectiveDataKey } from '../util/useEffectiveDataKey';
+import { RechartsScale } from '../util/scale/RechartsScale';
 import {
   getEntryColor,
   getEntryShapeColors,
@@ -881,6 +882,17 @@ type PropsWithDefaults<DataPointType = any, DataValueType = any> = RequiresDefau
   typeof defaultRadialBarProps
 >;
 
+/**
+ * With `allowDataOverflow`, values can be outside of the axis domain. Their bars stop at the end of the axis.
+ */
+function clampToRange(angle: number | undefined, scale: RechartsScale): number | undefined {
+  if (angle == null) {
+    return undefined;
+  }
+  const [first, last] = [scale.rangeMin(), scale.rangeMax()];
+  return Math.min(Math.max(angle, Math.min(first, last)), Math.max(first, last));
+}
+
 export function computeRadialBarDataItems({
   displayedData,
   stackedData,
@@ -952,8 +964,8 @@ export function computeRadialBarDataItems({
     }
 
     if (layout === 'radial') {
-      startAngle = angleAxis.scale.map(value[0]) ?? rootStartAngle;
-      const valueAngle = angleAxis.scale.map(value[1]);
+      startAngle = clampToRange(angleAxis.scale.map(value[0]), angleAxis.scale) ?? rootStartAngle;
+      const valueAngle = clampToRange(angleAxis.scale.map(value[1]), angleAxis.scale);
       endAngle = valueAngle ?? startAngle;
       innerRadius = getCateCoordinateOfBar({
         axis: radiusAxis,

@@ -13,6 +13,7 @@ import {
 } from '../../../src';
 import { exampleRadarData, PageData, pageDataWithFillColor } from '../../_data';
 import { assertNotNull } from '../../helper/assertNotNull';
+import { expectRadialBars, getRadialBarPaths } from '../../helper/expectRadialBars';
 import { AngleAxisSettings } from '../../../src/state/polarAxisSlice';
 import {
   implicitAngleAxis,
@@ -3110,6 +3111,19 @@ describe('<PolarAngleAxis />', () => {
     it('should keep the domain when allowDataOverflow is set', () => {
       const { domainSpy } = renderDomain({ domain: [0, 100], allowDataOverflow: true });
       expect(domainSpy).toHaveBeenLastCalledWith([0, 100]);
+    });
+
+    it('should end the bar at the end of the axis when its value is above the domain', () => {
+      const renderHalfCircle = (uv: number) =>
+        render(
+          <RadialBarChart width={500} height={500} data={[{ uv }]} startAngle={180} endAngle={0}>
+            <RadialBar dataKey="uv" isAnimationActive={false} />
+            <PolarAngleAxis type="number" domain={[0, 100]} allowDataOverflow />
+          </RadialBarChart>,
+        ).container;
+      const barsAtMaximum = getRadialBarPaths(renderHalfCircle(100));
+      expect(barsAtMaximum).toHaveLength(1);
+      expectRadialBars(renderHalfCircle(200), barsAtMaximum);
     });
 
     it('should include hidden items in the domain when includeHidden is set', () => {
