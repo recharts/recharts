@@ -39,6 +39,7 @@ import { dataWithSpecialNameAndFillProperties, numericalData } from '../../_data
 import { createSelectorTestCase, rechartsTestRender } from '../../helper/createSelectorTestCase';
 import { CartesianLayout, Size } from '../../../src/util/types';
 import { assertHasLegend, expectLegendLabels } from '../../helper/expectLegendLabels';
+import { userEventSetup } from '../../helper/userEventSetup';
 import { expectLastCalledWith } from '../../helper/expectLastCalledWith';
 import { HorizontalAlignmentType, VerticalAlignmentType } from '../../../src/component/DefaultLegendContent';
 
@@ -3366,6 +3367,68 @@ describe('<Legend />', () => {
     it('should render legend', () => {
       const { container } = renderTestCase();
       expectLegendLabels(container, [{ fill: undefined, textContent: 'value' }]);
+    });
+  });
+
+  describe('keyboard focus', () => {
+    it('lets users tab between items and passes the entry and index to focus and blur handlers', async () => {
+      const user = userEventSetup();
+      const onFocus = vi.fn();
+      const onBlur = vi.fn();
+      const { container } = rechartsTestRender(
+        <LineChart width={500} height={300} data={numericalData} tabIndex={-1}>
+          <Legend onFocus={onFocus} onBlur={onBlur} />
+          <Line dataKey="percent" />
+          <Line dataKey="value" />
+        </LineChart>,
+      );
+      const items = container.querySelectorAll('.recharts-legend-item');
+
+      await user.tab();
+      expect(items[0]).toHaveFocus();
+      expect(onFocus).toHaveBeenCalledWith(
+        expect.objectContaining({ dataKey: 'percent' }),
+        0,
+        expect.objectContaining({ type: 'focus' }),
+      );
+
+      await user.tab();
+      expect(items[1]).toHaveFocus();
+      expect(onBlur).toHaveBeenCalledWith(
+        expect.objectContaining({ dataKey: 'percent' }),
+        0,
+        expect.objectContaining({ type: 'blur' }),
+      );
+      expect(onFocus).toHaveBeenLastCalledWith(
+        expect.objectContaining({ dataKey: 'value' }),
+        1,
+        expect.objectContaining({ type: 'focus' }),
+      );
+    });
+
+    it.each(['onFocus', 'onBlur', 'onFocusCapture', 'onBlurCapture'])(
+      'adds a tab stop when only %s is provided',
+      handler => {
+        const { container } = rechartsTestRender(
+          <LineChart width={500} height={300} data={numericalData}>
+            <Legend {...{ [handler]: vi.fn() }} />
+            <Line dataKey="value" />
+          </LineChart>,
+        );
+
+        expect(container.querySelector('.recharts-legend-item')).toHaveAttribute('tabindex', '0');
+      },
+    );
+
+    it('keeps items out of the tab order without focus or blur handlers', () => {
+      const { container } = rechartsTestRender(
+        <LineChart width={500} height={300} data={numericalData}>
+          <Legend onMouseEnter={vi.fn()} />
+          <Line dataKey="value" />
+        </LineChart>,
+      );
+
+      expect(container.querySelector('.recharts-legend-item')).not.toHaveAttribute('tabindex');
     });
   });
 
