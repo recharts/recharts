@@ -886,6 +886,71 @@ describe('<ErrorBar />', () => {
     });
   });
 
+  describe('animation origin', () => {
+    const data = [
+      { name: 'food', uv: 60, uvError: 15 },
+      { name: 'cosmetic', uv: -80, uvError: 10 },
+    ];
+
+    /**
+     * The error is the same on both sides here, so the data value sits in the middle of each whisker.
+     */
+    function expectErrorBarsToGrowFromTheirMiddle(container: HTMLElement) {
+      const errorBars = container.querySelectorAll('.recharts-errorBar');
+      expect(errorBars).toHaveLength(data.length);
+      errorBars.forEach(errorBar => {
+        const lines = errorBar.querySelectorAll('line');
+        const middleLine = lines[1];
+        assertNotNull(middleLine);
+        const middleOf = (a: string, b: string) =>
+          (Number(middleLine.getAttribute(a)) + Number(middleLine.getAttribute(b))) / 2;
+        lines.forEach(line => {
+          const [originX, originY] = line.style.transformOrigin.split(' ').map(parseFloat);
+          expect(originX).toBeCloseTo(middleOf('x1', 'x2'));
+          expect(originY).toBeCloseTo(middleOf('y1', 'y2'));
+        });
+      });
+    }
+
+    it('should be the data point in Line', () => {
+      const { container } = createSelectorTestCase(() => (
+        <LineChart data={data} width={500} height={500}>
+          <Line isAnimationActive={false} dataKey="uv">
+            <ErrorBar isAnimationActive dataKey="uvError" />
+          </Line>
+        </LineChart>
+      ))();
+
+      expectErrorBarsToGrowFromTheirMiddle(container);
+    });
+
+    it('should be the end of the bar in a horizontal BarChart', () => {
+      const { container } = createSelectorTestCase(() => (
+        <BarChart data={data} width={500} height={500}>
+          <Bar isAnimationActive={false} dataKey="uv">
+            <ErrorBar isAnimationActive dataKey="uvError" />
+          </Bar>
+        </BarChart>
+      ))();
+
+      expectErrorBarsToGrowFromTheirMiddle(container);
+    });
+
+    it('should be the end of the bar in a vertical BarChart', () => {
+      const { container } = createSelectorTestCase(() => (
+        <BarChart layout="vertical" data={data} width={500} height={500}>
+          <XAxis type="number" />
+          <YAxis type="category" dataKey="name" />
+          <Bar isAnimationActive={false} dataKey="uv">
+            <ErrorBar isAnimationActive dataKey="uvError" />
+          </Bar>
+        </BarChart>
+      ))();
+
+      expectErrorBarsToGrowFromTheirMiddle(container);
+    });
+  });
+
   it('renders two ErrorBars in ScatterChart, one for XAxis another for YAxis', () => {
     const renderTestCase = createSelectorTestCase(() => (
       <ScatterChart width={500} height={500}>
