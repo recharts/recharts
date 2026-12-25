@@ -13,7 +13,10 @@ export const useIdFallback = (): string => {
 };
 
 /*
- * This weird syntax is used to avoid a build-time error in React 17 and earlier when building with Webpack.
+ * React.useId does not exist in React 17 and earlier. The name is in a variable because writing React.useId directly
+ * causes a build-time error there when building with Webpack.
  * See https://github.com/webpack/webpack/issues/14814
  */
-export const useId: () => string = ((React as any)['useId'.toString()] as () => string) ?? useIdFallback;
+const useIdKey = 'useId';
+const reactUseId: (() => string) | undefined = React[useIdKey];
+export const useId: () => string = reactUseId ?? useIdFallback;
