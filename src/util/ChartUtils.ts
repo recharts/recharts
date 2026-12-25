@@ -12,7 +12,7 @@ import {
   stackOrderNone,
 } from 'victory-vendor/d3-shape';
 
-import { findEntryInArray, isNan, isNotNil, isNullish, isNumber, isNumOrStr } from './DataUtils';
+import { isNan, isNotNil, isNullish, isNumber, isNumOrStr } from './DataUtils';
 
 import { TooltipEntrySettings, TooltipPayloadEntry } from '../state/tooltipSlice';
 import {
@@ -201,6 +201,30 @@ export type AxisPropsNeededForTicksGenerator = {
   type?: 'number' | 'category';
 };
 
+export function getDuplicateDomainIndexMap(
+  duplicateDomain: ReadonlyArray<unknown> | undefined,
+): Map<unknown, number> | undefined {
+  if (!duplicateDomain) {
+    return undefined;
+  }
+  const indexMap = new Map<unknown, number>();
+  for (let i = 0; i < duplicateDomain.length; i += 1) {
+    const value = duplicateDomain[i];
+    // Array.prototype.indexOf uses ===, so NaN never matches and first occurrence wins.
+    if (!Number.isNaN(value) && !indexMap.has(value)) {
+      indexMap.set(value, i);
+    }
+  }
+  return indexMap;
+}
+
+export function getIndexInDuplicateDomain(indexMap: Map<unknown, number>, entry: unknown): number {
+  if (Number.isNaN(entry)) {
+    return -1;
+  }
+  return indexMap.get(entry) ?? -1;
+}
+
 /**
  * Of on four almost identical implementations of tick generation.
  * The four horsemen of tick generation are:
@@ -244,9 +268,12 @@ export const getTicksOfAxis = (
 
   // The ticks set by user should only affect the ticks adjacent to axis line
   if (isGrid && (ticks || niceTicks)) {
+    const duplicateDomainIndexMap = getDuplicateDomainIndexMap(duplicateDomain);
     const result = (ticks || niceTicks || [])
       .map((entry: AxisTick, index: number): TickItem | null => {
-        const scaleContent = duplicateDomain ? duplicateDomain.indexOf(entry) : entry;
+        const scaleContent = duplicateDomainIndexMap
+          ? getIndexInDuplicateDomain(duplicateDomainIndexMap, entry)
+          : entry;
 
         const scaled = scale.map(scaleContent);
         if (!isWellBehavedNumber(scaled)) {
@@ -504,6 +531,62 @@ export function getNormalizedStackId(publicStackId: StackId | undefined): Normal
   return publicStackId == null ? undefined : String(publicStackId);
 }
 
+type TickValueIndex = {
+  byValue: Map<unknown, TickItem>;
+  byDateTime: Map<number, TickItem> | undefined;
+};
+
+const tickValueIndexCache = new WeakMap<ReadonlyArray<TickItem>, TickValueIndex>();
+
+function getTickValueIndex(ticks: ReadonlyArray<TickItem>): TickValueIndex {
+  const cached = tickValueIndexCache.get(ticks);
+  if (cached != null) {
+    return cached;
+  }
+  const byValue = new Map<unknown, TickItem>();
+  let byDateTime: Map<number, TickItem> | undefined;
+  for (let i = 0; i < ticks.length; i += 1) {
+    const tick = ticks[i];
+    if (tick) {
+      const value: unknown = tick.value;
+      if (!Number.isNaN(value) && !byValue.has(value)) {
+        byValue.set(value, tick);
+      }
+      if (value instanceof Date) {
+        const time = value.getTime();
+        if (!Number.isNaN(time)) {
+          if (byDateTime == null) {
+            byDateTime = new Map<number, TickItem>();
+          }
+          if (!byDateTime.has(time)) {
+            byDateTime.set(time, tick);
+          }
+        }
+      }
+    }
+  }
+  const index: TickValueIndex = { byValue, byDateTime };
+  tickValueIndexCache.set(ticks, index);
+  return index;
+}
+
+function findTickByValue(ticks: ReadonlyArray<TickItem>, category: unknown): TickItem | undefined {
+  if (!ticks.length || Number.isNaN(category)) {
+    return undefined;
+  }
+  const { byValue, byDateTime } = getTickValueIndex(ticks);
+  if (category instanceof Date) {
+    const time = category.getTime();
+    if (!Number.isNaN(time)) {
+      const dateMatch = byDateTime?.get(time);
+      if (dateMatch != null) {
+        return dateMatch;
+      }
+    }
+  }
+  return byValue.get(category);
+}
+
 // The category domain skips rows without a valid category, so the tick at a row's index can belong to another row.
 function getCateTickOfEntry<T>(
   dataKey: DataKey<T> | undefined,
@@ -519,7 +602,7 @@ function getCateTickOfEntry<T>(
   if (tickAtIndex?.value === category) {
     return tickAtIndex;
   }
-  return ticks && findEntryInArray(ticks, 'value', category);
+  return ticks && findTickByValue(ticks, category);
 }
 
 export function getCateCoordinateOfLine<T extends Record<string, unknown>>({
