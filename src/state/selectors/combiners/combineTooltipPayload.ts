@@ -9,7 +9,7 @@ import {
 } from '../../tooltipSlice';
 import { ChartData, ChartDataState } from '../../chartDataSlice';
 import { DataKey, TooltipEventType } from '../../../util/types';
-import { findEntryInArray } from '../../../util/DataUtils';
+import { findActiveRowIndex } from '../../../util/DataUtils';
 import { getTooltipEntry, getValueByDataKey } from '../../../util/ChartUtils';
 import { ActiveLabel } from '../../../synchronisation/types';
 
@@ -118,8 +118,8 @@ export const combineTooltipPayload = (
       tooltipAxisDataKey &&
       Array.isArray(sliced) &&
       /*
-       * findEntryInArray won't work for Scatter because Scatter provides an array of arrays
-       * as tooltip payloads and findEntryInArray is not prepared to handle that.
+       * findActiveRowIndex won't work for Scatter because Scatter provides an array of arrays
+       * as tooltip payloads and findActiveRowIndex is not prepared to handle that.
        * Sad but also ScatterChart only allows 'item' tooltipEventType
        * and also this is only a problem if there are multiple Scatters and each has its own data array
        * so let's fix that some other time.
@@ -141,16 +141,12 @@ export const combineTooltipPayload = (
        */
       tooltipEventType === 'axis'
     ) {
-      // A category can repeat, so the row at the active index wins when it has the active label.
-      const entryAtIndex = tooltipPayloadSearcher(sliced, activeIndex, computedData, finalNameKey);
-      tooltipPayload =
-        findEntryInArray([entryAtIndex], tooltipAxisDataKey, activeLabel) ??
-        findEntryInArray(sliced, tooltipAxisDataKey, activeLabel);
+      tooltipPayload = sliced[findActiveRowIndex(sliced, Number(activeIndex), tooltipAxisDataKey, activeLabel)];
     } else {
       /*
        * This is a problem because it assumes that the index is pointing to the displayed data
        * which it isn't because the index is pointing to the tooltip ticks array.
-       * The above approach (with findEntryInArray) is the correct one, but it only works
+       * The above approach (with findActiveRowIndex) is the correct one, but it only works
        * if the axis dataKey is defined explicitly, and if the data is an array of objects.
        */
       tooltipPayload = tooltipPayloadSearcher(sliced, activeIndex, computedData, finalNameKey);

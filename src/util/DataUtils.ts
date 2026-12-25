@@ -156,6 +156,21 @@ export function interpolate(
   return end;
 }
 
+function entryHasValue<T>(
+  entry: T,
+  specifiedKey: number | string | ((entry: T) => unknown),
+  specifiedValue: unknown,
+): boolean {
+  if (!entry) {
+    return false;
+  }
+  const value = typeof specifiedKey === 'function' ? specifiedKey(entry) : get(entry, specifiedKey);
+  return (
+    value === specifiedValue ||
+    (value instanceof Date && specifiedValue instanceof Date && value.getTime() === specifiedValue.getTime())
+  );
+}
+
 export function findEntryInArray<T>(
   ary: ReadonlyArray<T>,
   specifiedKey: number | string | ((entry: T) => unknown),
@@ -165,16 +180,34 @@ export function findEntryInArray<T>(
     return undefined;
   }
 
-  return ary.find(entry => {
-    if (!entry) {
-      return false;
-    }
-    const value = typeof specifiedKey === 'function' ? specifiedKey(entry) : get(entry, specifiedKey);
-    return (
-      value === specifiedValue ||
-      (value instanceof Date && specifiedValue instanceof Date && value.getTime() === specifiedValue.getTime())
-    );
-  });
+  return ary.find(entry => entryHasValue(entry, specifiedKey, specifiedValue));
+}
+
+/**
+ * Finds which data row an axis tooltip describes.
+ *
+ * The active index of an axis tooltip counts the ticks of the axis, and that can be a different order than the data:
+ * `allowDuplicatedCategory={false}` makes one tick for all rows of a category, and items can have their own data.
+ * So the row must have the category of the active tick. A category can repeat: then the row at the active index wins,
+ * and otherwise the first row of that category.
+ *
+ * @param data rows of one graphical item
+ * @param activeIndex index of the active tick
+ * @param categoryKey dataKey of the axis
+ * @param activeLabel category of the active tick
+ * @returns index in the data, or -1 if no row has the active category
+ */
+export function findActiveRowIndex<T>(
+  data: ReadonlyArray<T>,
+  activeIndex: number,
+  categoryKey: number | string | ((entry: T) => unknown),
+  activeLabel: unknown,
+): number {
+  const rowAtIndex = data[activeIndex];
+  if (rowAtIndex != null && entryHasValue(rowAtIndex, categoryKey, activeLabel)) {
+    return activeIndex;
+  }
+  return data.findIndex(entry => entryHasValue(entry, categoryKey, activeLabel));
 }
 
 type LinearRegressionResult = {
