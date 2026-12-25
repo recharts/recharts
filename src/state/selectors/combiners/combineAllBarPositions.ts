@@ -10,6 +10,7 @@ function getBarPositions(
   bandSize: number,
   sizeList: SizeList,
   maxBarSize: number | undefined,
+  globalMaxBarSize: number | undefined,
 ): ReadonlyArray<BarWithPosition> | undefined {
   const len = sizeList.length;
   if (len < 1) {
@@ -21,19 +22,33 @@ function getBarPositions(
   let result: ReadonlyArray<BarWithPosition>;
   const initialValue: ReadonlyArray<BarWithPosition> = [];
 
-  // whether is barSize set by user
-  // Okay but why does it check only for the first element? What if the first element is set but others are not?
-  if (isWellBehavedNumber(sizeList[0]?.barSize)) {
+  const explicitSizes = sizeList.map(entry => entry.barSize).filter(isWellBehavedNumber);
+  if (explicitSizes.length > 0) {
     let useFull = false;
     let fullBarSize: number = bandSize / len;
-    let sum = sizeList.reduce((res, entry) => res + (entry.barSize || 0), 0);
+    let sum = explicitSizes.reduce((res, size) => res + size, 0);
     sum += (len - 1) * realBarGap;
 
-    if (sum >= bandSize) {
+    // bars without barSize share the space that the explicitly sized bars leave free
+    const autoSizedCount = len - explicitSizes.length;
+    const freeSpace = bandSize - 2 * getPercentValue(barCategoryGap, bandSize, 0, true) - sum;
+    const hasRoomForAutoSized = autoSizedCount > 0 && freeSpace > 0;
+    const autoSize = hasRoomForAutoSized ? freeSpace / autoSizedCount : fullBarSize;
+    // positions are calculated once per Bar, so every entry needs its own limit here for the results to agree
+    const sizes = sizeList.map(entry => {
+      if (isWellBehavedNumber(entry.barSize)) {
+        return entry.barSize;
+      }
+      const limit = entry.maxBarSize ?? globalMaxBarSize;
+      return isWellBehavedNumber(limit) ? Math.min(autoSize, limit) : autoSize;
+    });
+    sum = sizes.reduce((res, size) => res + size, (len - 1) * realBarGap);
+
+    if (!hasRoomForAutoSized && sum >= bandSize) {
       sum -= (len - 1) * realBarGap;
       realBarGap = 0;
     }
-    if (sum >= bandSize && fullBarSize > 0) {
+    if (!hasRoomForAutoSized && sum >= bandSize && fullBarSize > 0) {
       useFull = true;
       fullBarSize *= 0.9;
       sum = len * fullBarSize;
@@ -43,13 +58,13 @@ function getBarPositions(
     let prev: BarPositionPosition = { offset: offset - realBarGap, size: 0 };
 
     result = sizeList.reduce(
-      (res: ReadonlyArray<BarWithPosition>, entry: BarCategory): ReadonlyArray<BarWithPosition> => {
+      (res: ReadonlyArray<BarWithPosition>, entry: BarCategory, i): ReadonlyArray<BarWithPosition> => {
         const newPosition: BarWithPosition = {
           stackId: entry.stackId,
           dataKeys: entry.dataKeys,
           position: {
             offset: prev.offset + prev.size + realBarGap,
-            size: useFull ? fullBarSize : (entry.barSize ?? 0),
+            size: useFull ? fullBarSize : (sizes[i] ?? 0),
           },
         };
         const newRes: Array<BarWithPosition> = [...res, newPosition];
@@ -108,6 +123,7 @@ export const combineAllBarPositions = (
     barBandSize !== bandSize ? barBandSize : bandSize,
     sizeList,
     maxBarSize,
+    globalMaxBarSize,
   );
 
   if (barBandSize !== bandSize && allBarPositions != null) {
