@@ -6,7 +6,7 @@ import { BaseCartesianGraphicalItemSettings } from '../graphicalItemsSlice';
 export type ScatterSettings = BaseCartesianGraphicalItemSettings & {
   type: 'scatter';
   data: ChartData | undefined;
-  dataKey: DataKey<any> | undefined;
+  dataKey: DataKey<unknown> | undefined;
   tooltipType: TooltipType | undefined;
   name: string | number | undefined;
 };

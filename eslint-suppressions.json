@@ -581,11 +581,6 @@
       "count": 2
     }
   },
-  "src/state/types/ScatterSettings.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/state/types/StackedGraphicalItem.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
