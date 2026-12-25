@@ -1355,13 +1355,44 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
         dataKey: nextProps.dataKey,
         nameKey: nextProps.nameKey,
       });
-      const formatRoot: TreemapNode = squarify(root, nextProps.aspectRatio, nextProps.nodeInset, nextProps.nodeGap);
+      // A change of size or spacing only needs a new layout, so the opened group of a nest Treemap stays open.
+      const keepOpenedGroup =
+        nextProps.type === 'nest' &&
+        prevState.prevType === 'nest' &&
+        nextProps.data === prevState.prevData &&
+        nextProps.dataKey === prevState.prevDataKey &&
+        prevState.nestIndex.length > 1;
+      const nestIndex: Array<TreemapNode> = keepOpenedGroup ? [root, ...prevState.nestIndex.slice(1)] : [root];
+      const openedNode = keepOpenedGroup ? nestIndex[nestIndex.length - 1] : undefined;
+      const currentRoot: TreemapNode =
+        openedNode == null
+          ? root
+          : computeNode({
+              depth: 0,
+              node: {
+                ...openedNode,
+                x: 0,
+                y: 0,
+                width: nextProps.width,
+                height: getTreemapRenderHeight(nextProps.height, nextProps.type),
+              },
+              index: 0,
+              dataKey: nextProps.dataKey,
+              nameKey: nextProps.nameKey,
+              nestedActiveTooltipIndex: openedNode.tooltipIndex,
+            });
+      const formatRoot: TreemapNode = squarify(
+        currentRoot,
+        nextProps.aspectRatio,
+        nextProps.nodeInset,
+        nextProps.nodeGap,
+      );
 
       return {
         ...prevState,
         formatRoot,
-        currentRoot: root,
-        nestIndex: [root],
+        currentRoot,
+        nestIndex,
         prevAspectRatio: nextProps.aspectRatio,
         prevData: nextProps.data,
         prevWidth: nextProps.width,

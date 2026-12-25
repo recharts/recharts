@@ -1674,3 +1674,44 @@ describe('<Treemap /> labels without extra contexts', () => {
     expect(readLabelTexts(container)).toEqual(['Group']);
   });
 });
+
+describe('<Treemap type="nest" /> layout changes', () => {
+  const data = [
+    {
+      name: 'Group',
+      children: [
+        { name: 'A', value: 2 },
+        { name: 'B', value: 1 },
+      ],
+    },
+    { name: 'Other', value: 3 },
+  ];
+  const chart = (width: number, nodeGap: number = 0) => (
+    <Treemap
+      width={width}
+      height={250}
+      nodeGap={nodeGap}
+      type="nest"
+      data={data}
+      dataKey="value"
+      isAnimationActive={false}
+    />
+  );
+
+  test('keeps the opened group when the size or spacing changes', () => {
+    const { container, getByText, queryByText, rerender } = render(chart(400));
+    fireEvent.click(getByText('Group'));
+
+    rerender(chart(600));
+    rerender(chart(600, 4));
+
+    expect(queryByText('Other')).not.toBeInTheDocument();
+    expect(getByText('A')).toBeInTheDocument();
+    expect(container.querySelectorAll('.recharts-treemap-nest-index-box')).toHaveLength(2);
+
+    const rootBreadcrumb = container.querySelector('.recharts-treemap-nest-index-box');
+    assertNotNull(rootBreadcrumb);
+    fireEvent.click(rootBreadcrumb);
+    expect(getByText('Other')).toBeInTheDocument();
+  });
+});
