@@ -12,6 +12,7 @@ import {
   useState,
 } from 'react';
 import { clsx } from '../util/clsx';
+import { noop } from '../util/DataUtils';
 import { mouseLeaveChart } from '../state/tooltipSlice';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { selectTooltipEventType } from '../state/selectors/selectTooltipEventType';
@@ -198,6 +199,36 @@ function getWrapperDivComponent(responsive: boolean) {
   return responsive ? ResponsiveDiv : NonResponsiveDiv;
 }
 
+/**
+ * Waits for the next pointer interaction outside of the chart. Interactions inside of the chart do not end the wait.
+ *
+ * @param ownerDocument the document that the chart is in
+ * @param chartRef holds the chart wrapper element. Some props replace that element, so this reads it for every event.
+ * @param callback called once, on the first pointer interaction outside of the chart
+ * @returns a function that stops waiting
+ */
+function onNextPointerOutside(
+  ownerDocument: Document,
+  chartRef: MutableRefObject<HTMLElement | null>,
+  callback: () => void,
+): () => void {
+  let stop: () => void = noop;
+  const listener = (event: PointerEvent) => {
+    if (chartRef.current != null && event.composedPath().includes(chartRef.current)) {
+      return;
+    }
+    stop();
+    callback();
+  };
+  stop = () => {
+    ownerDocument.removeEventListener('pointerdown', listener, true);
+    ownerDocument.removeEventListener('pointermove', listener, true);
+  };
+  ownerDocument.addEventListener('pointerdown', listener, true);
+  ownerDocument.addEventListener('pointermove', listener, true);
+  return stop;
+}
+
 export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapperProps>(
   (props: RechartsWrapperProps, ref: Ref<HTMLDivElement | null>) => {
     const {
@@ -232,11 +263,15 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
         state.tooltip.settings.trigger === 'hover' &&
         selectTooltipEventType(state, state.tooltip.settings.shared) === 'axis',
     );
-    const touchTap = useRef<AbortController | null>(null);
+    // These hold the functions that stop waiting for a pointer outside of the chart, or null when not waiting.
+    const touchTap = useRef<(() => void) | null>(null);
+    const touchSwipe = useRef<(() => void) | null>(null);
     useEffect(() => {
       return () => {
-        touchTap.current?.abort();
+        touchTap.current?.();
         touchTap.current = null;
+        touchSwipe.current?.();
+        touchSwipe.current = null;
       };
     }, []);
     const accessibilityLayerIsEnabled = useAppSelector(state => state.rootProps.accessibilityLayer !== false);
@@ -272,21 +307,11 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
         if (usesAxisHover && 'pointerType' in e.nativeEvent && e.nativeEvent.pointerType === 'touch') {
           // A tap can generate a mouseleave as the browser restores the mouse cursor's hover target.
           // Keep the tapped value until a pointer interaction outside the chart.
-          const chart = e.currentTarget;
-          touchTap.current?.abort();
-          const controller = new AbortController();
-          touchTap.current = controller;
-          const releaseTap = (event: PointerEvent) => {
-            if (event.composedPath().includes(chart)) {
-              return;
-            }
-            controller.abort();
+          touchTap.current?.();
+          touchTap.current = onNextPointerOutside(e.currentTarget.ownerDocument, containerRef, () => {
             touchTap.current = null;
             dispatch(mouseLeaveChart());
-          };
-          const options = { capture: true, signal: controller.signal };
-          chart.ownerDocument.addEventListener('pointerdown', releaseTap, options);
-          chart.ownerDocument.addEventListener('pointermove', releaseTap, options);
+          });
         }
         dispatch(mouseClickAction(e));
         dispatch(externalEventAction({ handler: onClick, reactEvent: e }));
@@ -409,9 +434,18 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
      * So we need to figure out which element the user is touching
      * ourselves. Fortunately, there's a convenient method for that:
      * https://developer.mozilla.org/en-US/docs/Web/API/Document/elementFromPoint
+     *
+     * After a swipe, browsers send neither a click nor a mouseleave. The tooltip stays open so that the user
+     * can read it once the finger is up, and the next pointer interaction outside of the chart closes it.
      */
     const myOnTouchMove = useCallback(
       (e: React.TouchEvent<HTMLDivElement>) => {
+        if (touchSwipe.current == null) {
+          touchSwipe.current = onNextPointerOutside(e.currentTarget.ownerDocument, containerRef, () => {
+            touchSwipe.current = null;
+            dispatch(mouseLeaveChart());
+          });
+        }
         if (dispatchTouchEvents) {
           dispatch(touchEventAction(e));
         }
