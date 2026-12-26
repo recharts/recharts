@@ -1,7 +1,8 @@
 import * as React from 'react';
+import { act } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { createSelectorTestCase, rechartsTestRender } from '../helper/createSelectorTestCase';
-import { Bar, BarChart, BarStack, RechartsThemeProvider, XAxis, YAxis } from '../../src';
+import { Bar, BarChart, BarStack, matchByDataKey, RechartsThemeProvider, XAxis, YAxis } from '../../src';
 import { getAllBars } from '../helper/expectBars';
 import { PageData } from '../_data';
 import { inflateRadius, useBarStackClipPathUrl, useStackId } from '../../src/cartesian/BarStack';
@@ -44,6 +45,66 @@ const stackRects200x200 = [
 ] as const;
 
 describe('BarStack', () => {
+  it.each(['horizontal', 'vertical'] as const)(
+    'does not clip an exiting %s bar to the category that took its data index',
+    async layout => {
+      const base = [
+        { month: 'Jan', sales: 10 },
+        { month: 'Feb', sales: 10 },
+        { month: 'Mar', sales: 10 },
+      ];
+      const data = [
+        { month: 'Jan', sales: 15, fill: 'orange' },
+        { month: 'Mar', sales: 5, fill: 'teal' },
+      ];
+      const renderTestCase = createSelectorTestCase(() => {
+        const [sales, setSales] = React.useState(data);
+        return (
+          <>
+            <button type="button" onClick={() => setSales(data.slice(1))}>
+              Remove January
+            </button>
+            <BarChart width={300} height={300} layout={layout}>
+              {layout === 'horizontal' ? (
+                <XAxis dataKey="month" allowDuplicatedCategory={false} />
+              ) : (
+                <XAxis type="number" domain={[0, 30]} />
+              )}
+              {layout === 'horizontal' ? (
+                <YAxis domain={[0, 30]} />
+              ) : (
+                <YAxis type="category" dataKey="month" allowDuplicatedCategory={false} />
+              )}
+              <BarStack radius={8}>
+                <Bar data={base} dataKey="sales" isAnimationActive={false} />
+                <Bar data={sales} dataKey="sales" isAnimationActive animationMatchBy={matchByDataKey('month')} />
+              </BarStack>
+            </BarChart>
+          </>
+        );
+      });
+      const { container, animationManager } = renderTestCase();
+      await animationManager.completeAnimation();
+      const button = container.querySelector('button');
+      assertNotNull(button);
+      act(() => button.click());
+      await animationManager.setAnimationProgress(0.5);
+
+      const exiting = container.querySelector('path[fill="orange"]');
+      assertNotNull(exiting);
+      const dimension = layout === 'horizontal' ? 'height' : 'width';
+      expect(Number(exiting.getAttribute(dimension))).toBeGreaterThan(0);
+      expect(exiting.closest('.recharts-bar-rectangle')).not.toHaveAttribute('clip-path');
+      const clips = container.querySelectorAll('[id^="recharts-bar-stack-clip-path"]');
+      expect(container.querySelector('path[fill="teal"]')?.closest('.recharts-bar-rectangle')).toHaveAttribute(
+        'clip-path',
+        `url(#${clips[2].id})`,
+      );
+      await animationManager.completeAnimation();
+      expect(container.querySelector('path[fill="orange"]')).toBeNull();
+    },
+  );
+
   it.each(['horizontal', 'vertical'] as const)(
     'clips each %s stack by category when Bars have their own data in different orders',
     layout => {

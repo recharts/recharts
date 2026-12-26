@@ -796,7 +796,7 @@ function BarLabelListProvider({
 
 function BarRectangleWithActiveState(
   props: ShapeAnimationProps & {
-    clipIndex: number;
+    clipIndex: number | undefined;
     shape: ActiveShape<BarShapeProps, SVGPathElement>;
     activeBar: ActiveShape<BarShapeProps, SVGPathElement>;
     baseProps: WithoutId<SVGPropsNoEvents<BarRectanglesProps>>;
@@ -948,6 +948,9 @@ function BarRectangleNeverActive(
   );
 }
 
+// Removed rectangles keep their old data index, which can now belong to a different stack row.
+const exitingBar = Symbol('exitingBar');
+
 function BarRectangles({
   data,
   props,
@@ -1002,7 +1005,8 @@ function BarRectangles({
           readEntryFill(entry.payload).fillObject == null
             ? entry
             : { ...entry, fill: getFillUrl(getEntryFillId(id, entry.originalDataIndex)) };
-        const clipIndex = rowIndexes?.[entry.originalDataIndex] ?? entry.originalDataIndex;
+        const clipIndex =
+          exitingBar in entry ? undefined : (rowIndexes?.[entry.originalDataIndex] ?? entry.originalDataIndex);
         return (
           <BarStackClipLayer
             index={clipIndex}
@@ -1077,12 +1081,13 @@ const defaultBarAnimateItems: AnimationInterpolateFn<BarRectangleItem, Cartesian
         return [
           {
             ...item.prev,
+            [exitingBar]: true,
             height: interpolate(item.prev.height, 0, animationElapsedTime),
             y: interpolate(item.prev.y, item.prev.y + item.prev.height, animationElapsedTime),
           },
         ];
       }
-      return [{ ...item.prev, width: interpolate(item.prev.width, 0, animationElapsedTime) }];
+      return [{ ...item.prev, [exitingBar]: true, width: interpolate(item.prev.width, 0, animationElapsedTime) }];
     }
     if (item.status === 'matched') {
       return [
