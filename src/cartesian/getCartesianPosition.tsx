@@ -14,6 +14,14 @@ export type CartesianLabelPosition =
   | 'left'
   | 'right'
   | 'bottom'
+  | 'topLeft'
+  | 'topRight'
+  | 'rightTop'
+  | 'rightBottom'
+  | 'bottomRight'
+  | 'bottomLeft'
+  | 'leftBottom'
+  | 'leftTop'
   | 'inside'
   | 'outside'
   | 'insideLeft'
@@ -127,58 +135,104 @@ export const getCartesianPosition = (options: GetCartesianPositionOptions): Calc
   // The user has asserted that parentViewBox will be CartesianViewBoxRequired if present.
   const parentViewBox = parentViewBoxFromOptions;
 
-  if (position === 'top') {
+  if (position === 'top' || position === 'topLeft' || position === 'topRight') {
     const result: CalculatedCartesianPosition = {
       x: upperX + upperWidth / 2,
       y: y - verticalOffset,
       horizontalAnchor: 'middle',
       verticalAnchor: verticalEnd,
     };
+    if (position === 'topLeft') {
+      result.x = upperX;
+      result.horizontalAnchor = horizontalStart;
+    }
+    if (position === 'topRight') {
+      result.x = upperX + upperWidth;
+      result.horizontalAnchor = horizontalEnd;
+    }
 
     if (clamp && parentViewBox) {
       result.height = Math.max(y - parentViewBox.y, 0);
-      result.width = upperWidth;
+      result.width = Math.abs(upperWidth);
     }
     return result;
   }
 
-  if (position === 'bottom') {
+  if (position === 'bottom' || position === 'bottomLeft' || position === 'bottomRight') {
     const result: CalculatedCartesianPosition = {
       x: lowerX + lowerWidth / 2,
       y: y + height + verticalOffset,
       horizontalAnchor: 'middle',
       verticalAnchor: verticalStart,
     };
+    if (position === 'bottomLeft') {
+      result.x = lowerX;
+      result.horizontalAnchor = horizontalStart;
+    }
+    if (position === 'bottomRight') {
+      result.x = lowerX + lowerWidth;
+      result.horizontalAnchor = horizontalEnd;
+    }
     if (clamp && parentViewBox) {
       result.height = Math.max(parentViewBox.y + parentViewBox.height - (y + height), 0);
-      result.width = lowerWidth;
+      result.width = Math.abs(lowerWidth);
     }
     return result;
   }
 
-  if (position === 'left') {
+  if (position === 'left' || position === 'leftTop' || position === 'leftBottom') {
     const result: CalculatedCartesianPosition = {
       x: middleX - horizontalOffset,
       y: y + height / 2,
       horizontalAnchor: horizontalEnd,
       verticalAnchor: 'middle',
     };
+    if (position === 'leftTop') {
+      result.x = upperX - horizontalOffset;
+      result.y = y;
+      result.verticalAnchor = verticalStart;
+    }
+    if (position === 'leftBottom') {
+      result.x = lowerX - horizontalOffset;
+      result.y = y + height;
+      result.verticalAnchor = verticalEnd;
+    }
     if (clamp && parentViewBox) {
-      result.width = Math.max(result.x - parentViewBox.x, 0);
+      result.width = Math.max(
+        result.horizontalAnchor === 'start'
+          ? parentViewBox.x + parentViewBox.width - result.x
+          : result.x - parentViewBox.x,
+        0,
+      );
       result.height = height;
     }
     return result;
   }
 
-  if (position === 'right') {
+  if (position === 'right' || position === 'rightTop' || position === 'rightBottom') {
     const result: CalculatedCartesianPosition = {
       x: middleX + midHeightWidth + horizontalOffset,
       y: y + height / 2,
       horizontalAnchor: horizontalStart,
       verticalAnchor: 'middle',
     };
+    if (position === 'rightTop') {
+      result.x = upperX + upperWidth + horizontalOffset;
+      result.y = y;
+      result.verticalAnchor = verticalStart;
+    }
+    if (position === 'rightBottom') {
+      result.x = lowerX + lowerWidth + horizontalOffset;
+      result.y = y + height;
+      result.verticalAnchor = verticalEnd;
+    }
     if (clamp && parentViewBox) {
-      result.width = Math.max(parentViewBox.x + parentViewBox.width - result.x, 0);
+      result.width = Math.max(
+        result.horizontalAnchor === 'start'
+          ? parentViewBox.x + parentViewBox.width - result.x
+          : result.x - parentViewBox.x,
+        0,
+      );
       result.height = height;
     }
     return result;
@@ -293,10 +347,23 @@ export const getCartesianPosition = (options: GetCartesianPositionOptions): Calc
   };
 };
 
-const absolutePositions: ReadonlyArray<CartesianPosition> = ['top', 'left', 'right', 'bottom'];
+const absolutePositions: ReadonlyArray<CartesianLabelPosition> = [
+  'top',
+  'left',
+  'right',
+  'bottom',
+  'topLeft',
+  'topRight',
+  'rightTop',
+  'rightBottom',
+  'bottomRight',
+  'bottomLeft',
+  'leftBottom',
+  'leftTop',
+];
 
 /**
- * Returns true for positions outside of the view box: `top`, `left`, `right`, `bottom`, and `{ x, y }` objects.
+ * Returns true for positions outside the view box, including edge-aligned positions and `{ x, y }` objects.
  * Every other position, including no position, is inside of the view box.
  * Label positions that {@link getCartesianPosition} does not know, such as `outside`, render at the center.
  *

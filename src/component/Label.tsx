@@ -87,6 +87,7 @@ interface LabelProps extends ZIndexable {
   offset?: number;
   /**
    * The position of label relative to the view box.
+   * Cartesian positions such as `topLeft` and `rightBottom` place labels outside an edge, aligned to its corner.
    *
    * @defaultValue middle
    */
