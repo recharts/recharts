@@ -1265,7 +1265,7 @@ const errorBarDataPointFormatter: ErrorBarDataPointFormatter<BarRectangleItem> =
     y: dataPoint.y,
     value,
     // getValueByDataKey does not validate the output type
-    errorVal: getValueByDataKey(dataPoint, dataKey),
+    errorVal: getValueByDataKey(dataPoint.payload, dataKey),
   };
 };
 
