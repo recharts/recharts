@@ -1469,7 +1469,7 @@
   },
   "www/src/docs/exampleComponents/BarChart/BarChartWithCustomizedEvent.tsx": {
     "react-perf/jsx-no-new-function-as-prop": {
-      "count": 2
+      "count": 1
     },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 1
