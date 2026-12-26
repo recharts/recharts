@@ -90,6 +90,18 @@ function selectFinalData(dataDefinedOnItem: unknown, dataDefinedOnChart: ChartDa
   return dataDefinedOnChart;
 }
 
+/**
+ * Most graphical items provide their data rows. Scatter provides a list of tooltip entries for each row instead,
+ * one for each of its axes, and all of them have the row in `payload`.
+ */
+function getDataRow(entry: unknown): unknown {
+  if (!Array.isArray(entry)) {
+    return entry;
+  }
+  const firstItem: unknown = entry[0];
+  return firstItem != null && typeof firstItem === 'object' && 'payload' in firstItem ? firstItem.payload : undefined;
+}
+
 export const combineTooltipPayload = (
   tooltipPayloadConfigurations: ReadonlyArray<TooltipPayloadConfiguration>,
   activeIndex: TooltipIndex,
@@ -118,14 +130,6 @@ export const combineTooltipPayload = (
       tooltipAxisDataKey &&
       Array.isArray(sliced) &&
       /*
-       * findActiveRowIndex won't work for Scatter because Scatter provides an array of arrays
-       * as tooltip payloads and findActiveRowIndex is not prepared to handle that.
-       * Sad but also ScatterChart only allows 'item' tooltipEventType
-       * and also this is only a problem if there are multiple Scatters and each has its own data array
-       * so let's fix that some other time.
-       */
-      !Array.isArray(sliced[0]) &&
-      /*
        * If the tooltipEventType is 'axis', we should search for the dataKey in the sliced data
        * because thanks to allowDuplicatedCategory=false, the order of elements in the array
        * no longer matches the order of elements in the original data
@@ -141,7 +145,8 @@ export const combineTooltipPayload = (
        */
       tooltipEventType === 'axis'
     ) {
-      tooltipPayload = sliced[findActiveRowIndex(sliced, Number(activeIndex), tooltipAxisDataKey, activeLabel)];
+      const getCategory = (entry: unknown): unknown => getValueByDataKey(getDataRow(entry), tooltipAxisDataKey);
+      tooltipPayload = sliced[findActiveRowIndex(sliced, Number(activeIndex), getCategory, activeLabel)];
     } else {
       /*
        * This is a problem because it assumes that the index is pointing to the displayed data
