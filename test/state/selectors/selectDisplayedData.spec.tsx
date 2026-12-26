@@ -18,7 +18,7 @@ import {
 import { useIsPanorama } from '../../../src/context/PanoramaContext';
 import { BarChart, Brush, Line, LineChart, XAxis, ZoomAndPan } from '../../../src';
 import { expectLastCalledWith } from '../../helper/expectLastCalledWith';
-import { setLegendSize } from '../../../src/state/legendSlice';
+import { setLegend } from '../../../src/state/legendSlice';
 import { expectXAxisTicks } from '../../helper/expectAxisTicks';
 import { createSelectorTestCase } from '../../helper/createSelectorTestCase';
 
@@ -142,7 +142,13 @@ describe('selectDisplayedData', () => {
   it('should not recompute when an irrelevant property in the state changes', () => {
     const store = createRechartsStore();
     const result1 = selectDisplayedData(store.getState(), 'xAxis', '0', false);
-    store.dispatch(setLegendSize({ width: 10, height: 20 }));
+    store.dispatch(
+      setLegend({
+        id: 'legend',
+        settings: { layout: 'horizontal', align: 'center', verticalAlign: 'bottom' },
+        size: { width: 10, height: 20 },
+      }),
+    );
     const result2 = selectDisplayedData(store.getState(), 'xAxis', '0', false);
     expect(result1).toBe(result2);
   });

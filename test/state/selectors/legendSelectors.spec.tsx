@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 
-import { LegendSettings } from '../../../src/state/legendSlice';
+import { LegendRegistration } from '../../../src/state/legendSlice';
 import { BarChart, Legend, LegendPayload } from '../../../src';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
 import {
@@ -10,75 +10,36 @@ import {
   shouldReturnUndefinedOutOfContext,
   useAppSelectorWithStableTest,
 } from '../../helper/selectorTestHelpers';
-import {
-  selectLegendPayload,
-  selectLegendSettings,
-  selectLegendSize,
-} from '../../../src/state/selectors/legendSelectors';
+import { selectAllLegends, selectLegendPayload } from '../../../src/state/selectors/legendSelectors';
 import { Size } from '../../../src/util/types';
 
-describe('selectLegendSettings', () => {
-  shouldReturnUndefinedOutOfContext(selectLegendSettings);
-  shouldReturnFromInitialState(selectLegendSettings, {
-    layout: 'horizontal',
-    align: 'center',
-    verticalAlign: 'bottom',
-    itemSorter: 'value',
-    position: undefined,
-    offset: 0,
-  });
+describe('selectAllLegends', () => {
+  shouldReturnUndefinedOutOfContext(selectAllLegends);
+  shouldReturnFromInitialState(selectAllLegends, {});
 
-  it('should return Legend settings', () => {
-    const legendSettingsSpy = vi.fn();
+  it('should return settings and size of each Legend', () => {
+    const legendsSpy = vi.fn();
     const Comp = (): null => {
-      const legend = useAppSelectorWithStableTest(selectLegendSettings);
-      legendSettingsSpy(legend);
+      legendsSpy(useAppSelectorWithStableTest(selectAllLegends));
       return null;
     };
     mockGetBoundingClientRect({ width: 17, height: 71 });
     render(
       <BarChart width={100} height={100}>
         <Legend align="left" layout="vertical" verticalAlign="top" />
+        <Legend position="right" offset={5} />
         <Comp />
       </BarChart>,
     );
-    const expected: LegendSettings = {
-      align: 'left',
-      layout: 'vertical',
-      verticalAlign: 'top',
-      itemSorter: 'value',
-      position: undefined,
-      offset: 0,
-    };
-    expect(legendSettingsSpy).toHaveBeenLastCalledWith(expected);
-    expect(legendSettingsSpy).toHaveBeenCalledTimes(3);
-  });
-});
-
-describe('selectLegendSize', () => {
-  shouldReturnUndefinedOutOfContext(selectLegendSize);
-  shouldReturnFromInitialState(selectLegendSize, {
-    width: 0,
-    height: 0,
-  });
-
-  it('should return Legend size', () => {
-    const legendSettingsSpy = vi.fn();
-    const Comp = (): null => {
-      const legend = useAppSelectorWithStableTest(selectLegendSize);
-      legendSettingsSpy(legend);
-      return null;
-    };
-    mockGetBoundingClientRect({ width: 17, height: 71 });
-    render(
-      <BarChart width={100} height={100}>
-        <Legend align="left" layout="vertical" verticalAlign="top" />
-        <Comp />
-      </BarChart>,
-    );
-    const expected: Size = { width: 17, height: 71 };
-    expect(legendSettingsSpy).toHaveBeenLastCalledWith(expected);
-    expect(legendSettingsSpy).toHaveBeenCalledTimes(2);
+    const size: Size = { width: 17, height: 71 };
+    const lastLegends: Record<string, LegendRegistration> = legendsSpy.mock.lastCall?.[0];
+    expect(Object.values(lastLegends)).toEqual([
+      { settings: { align: 'left', layout: 'vertical', verticalAlign: 'top', position: undefined, offset: 0 }, size },
+      {
+        settings: { align: 'center', layout: 'vertical', verticalAlign: 'bottom', position: 'right', offset: 5 },
+        size,
+      },
+    ]);
   });
 });
 
@@ -102,6 +63,6 @@ describe('selectLegendPayload', () => {
     );
     const expected: ReadonlyArray<LegendPayload> = [];
     expect(legendPayloadSpy).toHaveBeenLastCalledWith(expected);
-    expect(legendPayloadSpy).toHaveBeenCalledTimes(3);
+    expect(legendPayloadSpy).toHaveBeenCalledTimes(1);
   });
 });

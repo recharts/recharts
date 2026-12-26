@@ -1,4 +1,4 @@
-import React, { CSSProperties, useState } from 'react';
+import React, { ReactNode, CSSProperties, useState } from 'react';
 import { fireEvent } from '@testing-library/react';
 import { describe, expect, it, Mock, test, vi } from 'vitest';
 import {
@@ -34,7 +34,8 @@ import { assertNotNull } from '../../helper/assertNotNull';
 import { expectBars } from '../../helper/expectBars';
 import { useAppSelector } from '../../../src/state/hooks';
 import { selectAxisRangeWithReverse } from '../../../src/state/selectors/axisSelectors';
-import { selectLegendPayload, selectLegendSize } from '../../../src/state/selectors/legendSelectors';
+import { selectAllLegends, selectLegendPayload } from '../../../src/state/selectors/legendSelectors';
+import { selectChartOffsetInternal } from '../../../src/state/selectors/selectChartOffsetInternal';
 import { dataWithSpecialNameAndFillProperties, numericalData } from '../../_data';
 import { createSelectorTestCase, rechartsTestRender } from '../../helper/createSelectorTestCase';
 import { CartesianLayout, Size } from '../../../src/util/types';
@@ -1925,7 +1926,7 @@ describe('<Legend />', () => {
             spy(offset);
           },
         )();
-        expect(spy).toHaveBeenCalledTimes(3);
+        expect(spy).toHaveBeenCalledTimes(1);
         expectLastCalledWith(spy, {
           brushBottom: 5,
           top: 5,
@@ -1954,7 +1955,7 @@ describe('<Legend />', () => {
             spy(offset);
           },
         )();
-        expect(spy).toHaveBeenCalledTimes(3);
+        expect(spy).toHaveBeenCalledTimes(2);
         expectLastCalledWith(spy, {
           brushBottom: 5,
           top: 5,
@@ -1983,7 +1984,7 @@ describe('<Legend />', () => {
             spy(offset);
           },
         )();
-        expect(spy).toHaveBeenCalledTimes(3);
+        expect(spy).toHaveBeenCalledTimes(2);
         expectLastCalledWith(spy, {
           brushBottom: 5,
           top: 5,
@@ -3498,7 +3499,8 @@ describe('<Legend />', () => {
       mockGetBoundingClientRect({ width: 3, height: 11 });
       const legendSpy = vi.fn();
       const Comp = (): null => {
-        legendSpy(useAppSelector(selectLegendSize));
+        const legends = useAppSelector(selectAllLegends);
+        legendSpy(Object.values(legends ?? {}).map(legend => legend.size));
         return null;
       };
 
@@ -3513,8 +3515,8 @@ describe('<Legend />', () => {
         height: 11,
         width: 3,
       };
-      expect(legendSpy).toHaveBeenLastCalledWith(expectedAfterFirstRender);
-      expect(legendSpy).toHaveBeenCalledTimes(2);
+      expect(legendSpy).toHaveBeenLastCalledWith([expectedAfterFirstRender]);
+      expect(legendSpy).toHaveBeenCalledTimes(3);
 
       rerender(
         <BarChart width={500} height={500} data={numericalData}>
@@ -3522,14 +3524,114 @@ describe('<Legend />', () => {
         </BarChart>,
       );
 
-      const expectedAfterSecondRender: Size = {
-        height: 0,
-        width: 0,
+      expect(legendSpy).toHaveBeenLastCalledWith([]);
+      expect(legendSpy).toHaveBeenCalledTimes(5);
+    });
+  });
+
+  describe('multiple Legends in one chart', () => {
+    const size: Size = { width: 30, height: 20 };
+
+    beforeEach(() => {
+      mockGetBoundingClientRect(size);
+    });
+
+    const renderOffset = (legends: ReactNode) => {
+      const spy = vi.fn();
+      const Comp = (): null => {
+        spy(useAppSelector(selectChartOffsetInternal));
+        return null;
       };
-      // The rerender first renders with the previous size, then again once the Legend size is removed from the store.
-      expect(legendSpy).toHaveBeenNthCalledWith(3, expectedAfterFirstRender);
-      expect(legendSpy).toHaveBeenLastCalledWith(expectedAfterSecondRender);
-      expect(legendSpy).toHaveBeenCalledTimes(4);
+      const getChart = (children: ReactNode) => (
+        <LineChart width={500} height={400} data={numericalData}>
+          {children}
+          <Line dataKey="percent" isAnimationActive={false} />
+          <Comp />
+        </LineChart>
+      );
+      const { rerender } = rechartsTestRender(getChart(legends));
+      return { spy, rerender: (nextLegends: ReactNode) => rerender(getChart(nextLegends)) };
+    };
+
+    it('should make space for each Legend, on the side where it renders', () => {
+      const { spy } = renderOffset(
+        <>
+          <Legend verticalAlign="top" />
+          <Legend verticalAlign="bottom" />
+          <Legend layout="vertical" align="right" verticalAlign="middle" />
+        </>,
+      );
+      expectLastCalledWith(spy, {
+        brushBottom: 5,
+        top: 5 + size.height,
+        right: 5 + size.width,
+        bottom: 5 + size.height,
+        left: 5,
+        width: 490 - size.width,
+        height: 390 - 2 * size.height,
+      });
+    });
+
+    it('should make space for a Legend regardless of what other Legends are doing', () => {
+      const { spy } = renderOffset(
+        <>
+          <Legend position="top" offset={7} />
+          <Legend position="insideTopLeft" />
+        </>,
+      );
+      expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ top: 5 + size.height + 7, bottom: 5 }));
+    });
+
+    it('should only release the space of the Legend that was removed', () => {
+      const { spy, rerender } = renderOffset(
+        <>
+          <Legend key="top" verticalAlign="top" />
+          <Legend key="bottom" verticalAlign="bottom" />
+        </>,
+      );
+      expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ top: 5 + size.height, bottom: 5 + size.height }));
+      // Same Fragment, so that the top Legend stays mounted and does not register again.
+      rerender(
+        <>
+          <Legend key="top" verticalAlign="top" />
+        </>,
+      );
+      expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ top: 5 + size.height, bottom: 5 }));
+    });
+
+    it('should make space for each Legend in a polar chart', () => {
+      const spy = vi.fn();
+      const Comp = (): null => {
+        spy(useAppSelector(selectChartOffsetInternal));
+        return null;
+      };
+      rechartsTestRender(
+        <PieChart width={500} height={400}>
+          <Legend verticalAlign="top" />
+          <Legend verticalAlign="bottom" />
+          <Pie data={numericalData} dataKey="percent" isAnimationActive={false} />
+          <Comp />
+        </PieChart>,
+      );
+      expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ top: 5 + size.height, bottom: 5 + size.height }));
+    });
+
+    it('should sort items in each Legend by its own itemSorter', () => {
+      const { container } = rechartsTestRender(
+        <LineChart width={500} height={400} data={numericalData}>
+          <Legend verticalAlign="top" itemSorter="dataKey" />
+          <Legend verticalAlign="bottom" itemSorter="value" />
+          <Line dataKey="percent" name="B" />
+          <Line dataKey="value" name="A" />
+        </LineChart>,
+      );
+      const labels = Array.from(container.querySelectorAll('.recharts-default-legend')).map(legend =>
+        Array.from(legend.querySelectorAll('.recharts-legend-item')).map(item => item.textContent),
+      );
+      expect(labels).toEqual([
+        ['B', 'A'],
+        ['A', 'B'],
+      ]);
     });
   });
 });

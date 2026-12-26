@@ -1,17 +1,19 @@
 import { createSelector } from 'reselect';
 
-import { selectLegendSettings, selectLegendSize } from './legendSelectors';
+import {
+  selectLegendSpaceBottom,
+  selectLegendSpaceLeft,
+  selectLegendSpaceRight,
+  selectLegendSpaceTop,
+} from './legendSelectors';
 import {
   CartesianViewBoxRequired,
   ChartOffsetInternal,
   Margin,
   OffsetHorizontal,
   OffsetVertical,
-  Size,
 } from '../../util/types';
 import { XAxisSettings, YAxisSettings } from '../cartesianAxisSlice';
-import { LegendSettings } from '../legendSlice';
-import { appendOffsetOfLegend } from '../../util/ChartUtils';
 import { selectChartHeight, selectChartWidth, selectMargin } from './containerSelectors';
 import { selectAllXAxes, selectAllYAxes } from './selectAllAxes';
 import { DEFAULT_X_AXIS_HEIGHT, DEFAULT_Y_AXIS_WIDTH } from '../../util/Constants';
@@ -80,8 +82,10 @@ export const selectChartOffsetInternal: (state: RechartsRootState) => ChartOffse
     selectRightAxesOffset,
     selectTopAxesOffset,
     selectBottomAxesOffset,
-    selectLegendSettings,
-    selectLegendSize,
+    selectLegendSpaceTop,
+    selectLegendSpaceRight,
+    selectLegendSpaceBottom,
+    selectLegendSpaceLeft,
   ],
   (
     chartWidth: number,
@@ -92,8 +96,10 @@ export const selectChartOffsetInternal: (state: RechartsRootState) => ChartOffse
     rightAxesOffset: number,
     topAxesOffset: number,
     bottomAxesOffset: number,
-    legendSettings: LegendSettings,
-    legendSize: Size,
+    legendSpaceTop: number,
+    legendSpaceRight: number,
+    legendSpaceBottom: number,
+    legendSpaceLeft: number,
   ): ChartOffsetInternal => {
     const offsetH: OffsetHorizontal = {
       left: (margin.left || 0) + leftAxesOffset,
@@ -105,13 +111,16 @@ export const selectChartOffsetInternal: (state: RechartsRootState) => ChartOffse
       bottom: (margin.bottom || 0) + bottomAxesOffset,
     };
 
-    let offset = { ...offsetV, ...offsetH };
+    const offset = { ...offsetV, ...offsetH };
 
     const brushBottom = offset.bottom;
 
     offset.bottom += brushHeight;
 
-    offset = appendOffsetOfLegend(offset, legendSettings, legendSize);
+    offset.top += legendSpaceTop;
+    offset.right += legendSpaceRight;
+    offset.bottom += legendSpaceBottom;
+    offset.left += legendSpaceLeft;
 
     const offsetWidth = chartWidth - offset.left - offset.right;
     const offsetHeight = chartHeight - offset.top - offset.bottom;
