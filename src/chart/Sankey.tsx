@@ -280,6 +280,19 @@ type LinkDataItemDy = LinkDataItem & { dy: number; sy?: number; ty?: number };
  */
 export type SankeyVerticalAlign = 'justify' | 'top';
 
+/**
+ * If the gaps of the densest column take the whole height or more, there is no room left for its nodes,
+ * and the node and link sizes would come out as zero or negative.
+ * In that case the gaps are shrunk so that they take half of the height.
+ */
+const getFittingNodePadding = (depthTree: SankeyNode[][], height: number, nodePadding: number): number => {
+  const maxGapCount = Math.max(0, ...depthTree.map(nodes => (sumBy(nodes, getValue) === 0 ? 0 : nodes.length - 1)));
+  if (maxGapCount === 0 || maxGapCount * nodePadding < height) {
+    return nodePadding;
+  }
+  return height / (2 * maxGapCount);
+};
+
 const updateYOfTree = (
   depthTree: SankeyNode[][],
   height: number,
@@ -626,7 +639,7 @@ export const computeData = ({
   height,
   iterations,
   nodeWidth,
-  nodePadding,
+  nodePadding: requestedNodePadding,
   sort,
   verticalAlign,
   align,
@@ -647,6 +660,7 @@ export const computeData = ({
   const { links } = data;
   const { tree } = getNodesTree(data, width, nodeWidth, align);
   const depthTree = getDepthTree(tree);
+  const nodePadding = getFittingNodePadding(depthTree, height, requestedNodePadding);
   const linksWithDy: Array<LinkDataItemDy> = updateYOfTree(depthTree, height, nodePadding, links, verticalAlign);
 
   resolveCollisions(depthTree, height, nodePadding, sort);

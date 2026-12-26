@@ -1049,6 +1049,49 @@ describe('<Sankey />', () => {
     });
   });
 
+  describe('columns whose node padding does not fit in the chart height', () => {
+    const nodes = Array.from({ length: 12 }, (_, i) => ({ name: i === 0 ? 'Root' : `Target ${i}` }));
+    const links = Array.from({ length: 11 }, (_, i) => ({ source: 0, target: i + 1, value: 10 }));
+
+    it('renders nodes and links with positive sizes', () => {
+      const { container } = render(<Sankey width={300} height={150} nodePadding={20} data={{ nodes, links }} />);
+
+      const nodeElements = container.querySelectorAll('.recharts-sankey-node');
+      const linkElements = container.querySelectorAll('.recharts-sankey-link');
+      expect(nodeElements).toHaveLength(12);
+      expect(linkElements).toHaveLength(11);
+      nodeElements.forEach(node => {
+        expect(readSvgNumber(node, 'height')).toBeGreaterThan(0);
+      });
+      linkElements.forEach(link => {
+        expect(readSvgNumber(link, 'stroke-width')).toBeGreaterThan(0);
+      });
+    });
+
+    it.each(['justify', 'top'] as const)('keeps every node inside the chart with verticalAlign=%s', verticalAlign => {
+      const { nodes: computedNodes, links: computedLinks } = computeData({
+        data: { nodes, links },
+        width: 300,
+        height: 150,
+        iterations: 32,
+        nodeWidth: 10,
+        nodePadding: 20,
+        sort: true,
+        verticalAlign,
+        align: 'justify',
+      });
+
+      computedNodes.forEach(node => {
+        expect(node.dy).toBeGreaterThan(0);
+        expect(node.y).toBeGreaterThanOrEqual(0);
+        expect(node.y + node.dy).toBeLessThanOrEqual(150);
+      });
+      computedLinks.forEach(link => {
+        expect(link.dy).toBeGreaterThan(0);
+      });
+    });
+  });
+
   describe('parallel links with the same value', () => {
     const nodes = [{ name: 'a' }, { name: 'b' }, { name: 'c' }];
     const withParallelLinks = {
