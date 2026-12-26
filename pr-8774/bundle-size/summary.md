@@ -1,7 +1,7 @@
 <!-- recharts-bundle-size-report -->
 ### Bundle size
 
-From `c6b9365` (main) (before) to `9874d5b` (PR #8774) (after): 18 bigger, 5 unchanged. Sizes are minified and gzipped. [Open the full report](https://recharts.github.io/recharts/pr-8774/bundle-size/).
+From `c8ce900` (main) (before) to `cdf8e94` (PR #8774) (after): 18 bigger, 5 unchanged. Sizes are minified and gzipped. [Open the full report](https://recharts.github.io/recharts/pr-8774/bundle-size/).
 
 | Bundle | main (before) | PR #8774 (after) | Change |
 | --- | ---: | ---: | ---: |
