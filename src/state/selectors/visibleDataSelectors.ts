@@ -9,6 +9,7 @@ import {
   selectAxisRangeWithReverse,
   selectAxisScale,
   selectBaseAxis,
+  selectCartesianGraphicalItemsData,
   selectCategoricalViewport,
 } from './axisSelectors';
 import { selectChartDataArray } from './dataSelectors';
@@ -73,6 +74,11 @@ const selectCategoricalZoomAxisDomain = (state: RechartsRootState): NumberDomain
   return axis == null ? undefined : selectAxisDomain(state, axis.axisType, axis.axisId, false);
 };
 
+const selectHasSeriesData = (state: RechartsRootState): boolean => {
+  const axis = selectCategoricalZoomAxis(state);
+  return axis != null && selectCartesianGraphicalItemsData(state, axis.axisType, axis.axisId).length > 0;
+};
+
 const selectCategoricalZoomAxisScale = (state: RechartsRootState): RechartsScale | undefined => {
   const axis = selectCategoricalZoomAxis(state);
   return axis == null ? undefined : selectAxisScale(state, axis.axisType, axis.axisId, false);
@@ -124,15 +130,19 @@ export function isSamePlacement(a: DataPlacement | undefined, b: DataPlacement |
 const toCategoryKey = (value: unknown): unknown => (value instanceof Date ? value.getTime() : value);
 
 /**
- * With `allowDuplicatedCategory={false}`, the data points with the same category share one place on the axis.
- * Finds the place of each data point, or `undefined` when each has its own, in the order of the data.
+ * A category axis can skip rows without a category, or give several rows the same place when
+ * `allowDuplicatedCategory` is false. Map each data index to its place, or `NaN` if it has none.
  */
-const selectSharedCategories: (
+const selectCategoryMapping: (
   state: RechartsRootState,
 ) => { count: number; categoryOfIndex: ReadonlyArray<number> } | undefined = createSelector(
-  [selectChartDataArray, selectCategoricalZoomAxisSettings, selectCategoricalZoomAxisDomain],
-  (data, axis, domain) => {
-    if (axis?.type !== 'category' || axis.dataKey == null || axis.allowDuplicatedCategory || domain == null) {
+  [selectChartDataArray, selectCategoricalZoomAxisSettings, selectCategoricalZoomAxisDomain, selectHasSeriesData],
+  (data, axis, domain, hasSeriesData) => {
+    if (axis?.type !== 'category' || axis.dataKey == null || domain == null) {
+      return undefined;
+    }
+    // A shorter domain means the axis skipped rows only when it comes from the chart data, not a series.
+    if (axis.allowDuplicatedCategory && (hasSeriesData || domain.length >= data.length)) {
       return undefined;
     }
     const places = new Map<unknown, number>();
@@ -160,9 +170,9 @@ export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | 
     selectCategoricalZoomAxisSettings,
     selectCategoricalZoomAxisScale,
     selectIsCategoricalZoomAxisFlipped,
-    selectSharedCategories,
+    selectCategoryMapping,
   ],
-  (data, axis, scale, isFlipped, sharedCategories): DataPlacement | undefined => {
+  (data, axis, scale, isFlipped, categoryMapping): DataPlacement | undefined => {
     if (axis == null || scale == null) {
       return undefined;
     }
@@ -183,12 +193,12 @@ export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | 
       return { kind: 'points', positions };
     }
     if ((scale.bandwidth?.() ?? 0) > 0) {
-      return sharedCategories == null
+      return categoryMapping == null
         ? { kind: 'bands', count: data.length }
-        : { kind: 'bands', count: sharedCategories.count, bandOfIndex: sharedCategories.categoryOfIndex };
+        : { kind: 'bands', count: categoryMapping.count, bandOfIndex: categoryMapping.categoryOfIndex };
     }
-    if (sharedCategories != null) {
-      const { count, categoryOfIndex } = sharedCategories;
+    if (categoryMapping != null) {
+      const { count, categoryOfIndex } = categoryMapping;
       return {
         kind: 'points',
         positions: categoryOfIndex.map(category => (count > 1 ? category / (count - 1) : category + 0.5)),

@@ -168,6 +168,48 @@ describe('Brush without ZoomAndPan', () => {
     expect(yDomains.main).toEqual([0, 1000]);
   });
 
+  it.each([
+    { name: 'bands', Chart: BarChart, series: <Bar dataKey="uv" isAnimationActive={false} />, start: 1 / 3 },
+    { name: 'points', Chart: LineChart, series: <Line dataKey="uv" isAnimationActive={false} />, start: 1 / 2 },
+  ])('skips a row without a category when moving the traveller on an axis with $name', ({ Chart, series, start }) => {
+    const data = [{ name: 'A', uv: 100 }, { uv: 1000 }, { name: 'B', uv: 3 }, { name: 'C', uv: 4 }];
+    const onChange = vi.fn();
+    const { container } = render(
+      <Chart width={400} height={300} data={data}>
+        <XAxis dataKey="name" />
+        <YAxis />
+        {series}
+        <Brush dataKey="name" onChange={onChange} />
+        <Probe />
+      </Chart>,
+    );
+    const traveller = container.querySelector('.recharts-brush-traveller');
+    assertNotNull(traveller);
+    fireEvent.keyDown(traveller, { key: 'ArrowRight' });
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: 3 });
+    expect(traveller).toHaveAttribute('aria-valuetext', 'B');
+    expect(getApi().viewport.x.start).toBeCloseTo(start);
+    expect(yDomains.main).toEqual([0, 4]);
+  });
+
+  it('keeps the chart indexes when a Bar supplies a shorter array with repeated categories', () => {
+    const data = ['A', 'B', 'B', 'C'].map(name => ({ name, uv: 1 }));
+    const onChange = vi.fn();
+    const { container } = render(
+      <BarChart width={400} height={300} data={data}>
+        <XAxis dataKey="name" />
+        <Bar dataKey="uv" data={data.slice(0, 3)} isAnimationActive={false} />
+        <Brush dataKey="name" onChange={onChange} />
+      </BarChart>,
+    );
+    const traveller = container.querySelector('.recharts-brush-traveller');
+    assertNotNull(traveller);
+    fireEvent.keyDown(traveller, { key: 'ArrowRight' });
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 1, endIndex: 3 });
+  });
+
   describe('when data points share a category', () => {
     const data = ['A', 'A', 'B', 'C', 'C'].map((name, i) => ({ name, uv: name === 'B' ? 5 : 100 + i }));
 
