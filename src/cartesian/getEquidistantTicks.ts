@@ -10,70 +10,45 @@ export function getEquidistantTicks(
   ticks: ReadonlyArray<CartesianTickItem>,
   minTickGap: number,
 ): ReadonlyArray<CartesianTickItem> {
-  // If the ticks are readonly, then the slice might not be necessary
-  const result = (ticks || []).slice();
+  const head = ticks[0];
+  if (head == null) {
+    return [];
+  }
 
-  const { start: initialStart, end } = boundaries;
-  let index = 0;
-  // Premature optimisation idea 1: Estimate a lower bound, and start from there.
-  // For now, start from every tick
+  // Every candidate includes the first tick. Measure it and move its label inside
+  // the start boundary once, then retry only the ticks that follow it.
+  const headSize = getTickSize(head, 0);
+  const headGap = sign * (head.coordinate - (sign * headSize) / 2 - boundaries.start);
+  const headCoord = headGap < 0 ? head.coordinate - headGap * sign : head.coordinate;
+  const initialStart = headCoord + sign * (headSize / 2 + minTickGap);
+
   let stepsize = 1;
+  let index = stepsize;
   let start = initialStart;
-  let headCoord: number | undefined;
 
-  while (stepsize <= result.length) {
-    // Given stepsize, evaluate whether every stepsize-th tick can be shown.
-    // If it can not, then increase the stepsize by 1, and try again.
-
-    const entry = ticks?.[index];
-
-    // Break condition - If we have evaluated all the ticks, then we are done.
+  while (stepsize <= ticks.length) {
+    const entry = ticks[index];
     if (entry === undefined) {
       const shownTicks = getEveryNth(ticks, stepsize);
-      const head = shownTicks[0];
-      if (headCoord == null || head == null) {
-        return shownTicks;
-      }
-      return [{ ...head, tickCoord: headCoord }, ...shownTicks.slice(1)];
+      return headGap < 0 ? [{ ...head, tickCoord: headCoord }, ...shownTicks.slice(1)] : shownTicks;
     }
 
-    // Check if the element collides with the next element
     const i = index;
     let size: number | undefined;
     const getSize = () => {
       if (size === undefined) {
         size = getTickSize(entry, i);
       }
-
       return size;
     };
 
-    let tickCoord = entry.coordinate;
-
-    if (index === 0) {
-      // The first tick sits in the middle of the first band, so its label can hang over the start
-      // boundary; move it inwards, the same way getTicksStart does for `preserveStart`.
-      const headGap = sign * (tickCoord - (sign * getSize()) / 2 - start);
-      if (headGap < 0) {
-        tickCoord -= headGap * sign;
-        headCoord = tickCoord;
-      }
-    }
-
-    // We will always show the first tick.
-    const isShow = index === 0 || isVisible(sign, tickCoord, getSize, start, end);
-
-    if (!isShow) {
-      // Start all over with a larger stepsize
-      index = 0;
-      start = initialStart;
-      stepsize += 1;
-    }
-
-    if (isShow) {
-      // If it can be shown, update the start
-      start = tickCoord + sign * (getSize() / 2 + minTickGap);
+    if (isVisible(sign, entry.coordinate, getSize, start, boundaries.end)) {
+      start = entry.coordinate + sign * (getSize() / 2 + minTickGap);
       index += stepsize;
+    } else {
+      stepsize += 1;
+      index = stepsize;
+      start = initialStart;
     }
   }
 

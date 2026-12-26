@@ -11,6 +11,28 @@ describe('getEquidistantTicks', () => {
     expect(result).toEqual([]);
   });
 
+  it('measures the first label only once when retrying larger steps on a reversed axis', () => {
+    const ticks = Array.from({ length: 8 }, (_, index) => ({
+      value: index,
+      coordinate: 80 - index * 10,
+      index,
+      offset: 0,
+    }));
+    let firstMeasurements = 0;
+    const measure = (_tick: CartesianTickItem, index: number) => {
+      if (index === 0) {
+        firstMeasurements += 1;
+      }
+      return 20;
+    };
+
+    const result = getEquidistantTicks(-1, { start: 80, end: 0 }, measure, ticks, 0);
+
+    expect(result.map(t => t.value)).toEqual([0, 3, 6]);
+    expect(result[0].tickCoord).toBe(70);
+    expect(firstMeasurements).toBe(1);
+  });
+
   test.each([
     { ticksThatFit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], resultingTicks: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
     { ticksThatFit: [0, 1, 2, 3, 4, 5, 6, 7, 8], resultingTicks: [0, 2, 4, 6, 8] },
