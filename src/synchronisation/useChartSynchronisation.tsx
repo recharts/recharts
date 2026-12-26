@@ -289,33 +289,48 @@ function useBrushSyncEventsListener() {
       return noop;
     }
 
+    const applyIncomingBrushRange = (action: BrushStartEndIndex) => {
+      const { controlsStartIndex, controlsEndIndex } = getControlledBrushEndpoints(myEventEmitter);
+      const chartDataState = readState()?.chartData;
+      const currentStartIndex = chartDataState?.dataStartIndex;
+      const currentEndIndex = chartDataState?.dataEndIndex;
+
+      if (!controlsStartIndex && !controlsEndIndex) {
+        if (action.startIndex === currentStartIndex && action.endIndex === currentEndIndex) {
+          return;
+        }
+        dispatch(setDataStartEndIndexes(action));
+      } else if (!controlsStartIndex) {
+        if (
+          action.startIndex !== currentStartIndex &&
+          (currentEndIndex == null || action.startIndex <= currentEndIndex)
+        ) {
+          dispatch(setDataStartEndIndexes({ startIndex: action.startIndex }));
+        }
+      } else if (!controlsEndIndex) {
+        if (
+          action.endIndex !== currentEndIndex &&
+          (currentStartIndex == null || action.endIndex >= currentStartIndex)
+        ) {
+          dispatch(setDataStartEndIndexes({ endIndex: action.endIndex }));
+        }
+      }
+    };
+
     const listener = (incomingSyncId: number | string, action: BrushStartEndIndex, emitter: symbol) => {
       if (myEventEmitter === emitter) {
         // We don't want to dispatch actions that we sent ourselves.
         return;
       }
       if (mySyncId === incomingSyncId) {
-        dispatch(setDataStartEndIndexes(action));
+        applyIncomingBrushRange(action);
       }
     };
     eventCenter.on(BRUSH_SYNC_EVENT, listener);
 
     const latestBrushSync = getLatestBrushSync(mySyncId);
     if (latestBrushSync != null && latestBrushSync.emitter !== myEventEmitter) {
-      const { controlsStartIndex, controlsEndIndex } = getControlledBrushEndpoints(myEventEmitter);
-      if (!controlsStartIndex && !controlsEndIndex) {
-        dispatch(setDataStartEndIndexes(latestBrushSync.action));
-      } else if (!controlsStartIndex) {
-        const currentEndIndex = readState()?.chartData.dataEndIndex;
-        if (currentEndIndex == null || latestBrushSync.action.startIndex <= currentEndIndex) {
-          dispatch(setDataStartEndIndexes({ startIndex: latestBrushSync.action.startIndex }));
-        }
-      } else if (!controlsEndIndex) {
-        const currentStartIndex = readState()?.chartData.dataStartIndex;
-        if (currentStartIndex == null || latestBrushSync.action.endIndex >= currentStartIndex) {
-          dispatch(setDataStartEndIndexes({ endIndex: latestBrushSync.action.endIndex }));
-        }
-      }
+      applyIncomingBrushRange(latestBrushSync.action);
     }
 
     return () => {

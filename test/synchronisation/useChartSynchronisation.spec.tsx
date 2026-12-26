@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, Mock, beforeEach } from 'vitest';
 import React from 'react';
-import { act, queryByText, render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { eventCenter, TOOLTIP_SYNC_EVENT } from '../../src/util/Events';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
 import { Bar, BarChart, Brush, Line, LineChart, Tooltip, XAxis } from '../../src';
@@ -208,6 +208,11 @@ describe('useBrushChartSynchronisation', () => {
     });
   };
 
+  const getXAxisTickLabels = (chart: Element): Array<string | null> =>
+    Array.from(chart.querySelectorAll('.recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value')).map(
+      tick => tick.textContent,
+    );
+
   beforeEach(() => {
     mockGetBoundingClientRect({ width: 100, height: 100 });
   });
@@ -242,11 +247,7 @@ describe('useBrushChartSynchronisation', () => {
       throw new Error('Expected second chart wrapper to be rendered');
     }
 
-    expect(queryByText(secondChart, 'Page A')).not.toBeInTheDocument();
-    expect(queryByText(secondChart, 'Page B')).not.toBeInTheDocument();
-    expect(queryByText(secondChart, 'Page C')).toBeInTheDocument();
-    expect(queryByText(secondChart, 'Page E')).toBeInTheDocument();
-    expect(queryByText(secondChart, 'Page F')).not.toBeInTheDocument();
+    expect(getXAxisTickLabels(secondChart)).toEqual(['Page C', 'Page D', 'Page E']);
   });
 
   it('should clear cached Brush sync state when the source chart unmounts', () => {
@@ -274,8 +275,7 @@ describe('useBrushChartSynchronisation', () => {
       throw new Error('Expected chart wrapper to be rendered');
     }
 
-    expect(queryByText(chart, 'Page A')).toBeInTheDocument();
-    expect(queryByText(chart, 'Page F')).toBeInTheDocument();
+    expect(getXAxisTickLabels(chart)).toEqual(['Page A', 'Page B', 'Page C', 'Page D', 'Page E', 'Page F']);
   });
 
   it('should preserve the surviving Brush cached range when the latest Brush unmounts', () => {
@@ -323,11 +323,7 @@ describe('useBrushChartSynchronisation', () => {
       throw new Error('Expected late-mounting chart wrapper to be rendered');
     }
 
-    expect(queryByText(lateChart, 'Page A')).not.toBeInTheDocument();
-    expect(queryByText(lateChart, 'Page B')).not.toBeInTheDocument();
-    expect(queryByText(lateChart, 'Page C')).toBeInTheDocument();
-    expect(queryByText(lateChart, 'Page E')).toBeInTheDocument();
-    expect(queryByText(lateChart, 'Page F')).not.toBeInTheDocument();
+    expect(getXAxisTickLabels(lateChart)).toEqual(['Page C', 'Page D', 'Page E']);
   });
 
   it('should preserve the cached range when one of two Brushes in the same chart unmounts', () => {
@@ -369,11 +365,7 @@ describe('useBrushChartSynchronisation', () => {
       throw new Error('Expected late-mounting chart wrapper to be rendered');
     }
 
-    expect(queryByText(lateChart, 'Page A')).not.toBeInTheDocument();
-    expect(queryByText(lateChart, 'Page B')).not.toBeInTheDocument();
-    expect(queryByText(lateChart, 'Page C')).toBeInTheDocument();
-    expect(queryByText(lateChart, 'Page E')).toBeInTheDocument();
-    expect(queryByText(lateChart, 'Page F')).not.toBeInTheDocument();
+    expect(getXAxisTickLabels(lateChart)).toEqual(['Page C', 'Page D', 'Page E']);
   });
 
   it('should reapply the cached Brush range when a late chart receives its data after mount', () => {
@@ -404,11 +396,7 @@ describe('useBrushChartSynchronisation', () => {
       throw new Error('Expected late chart wrapper to be rendered');
     }
 
-    expect(queryByText(lateChart, 'Page A')).not.toBeInTheDocument();
-    expect(queryByText(lateChart, 'Page B')).not.toBeInTheDocument();
-    expect(queryByText(lateChart, 'Page C')).toBeInTheDocument();
-    expect(queryByText(lateChart, 'Page E')).toBeInTheDocument();
-    expect(queryByText(lateChart, 'Page F')).not.toBeInTheDocument();
+    expect(getXAxisTickLabels(lateChart)).toEqual(['Page C', 'Page D', 'Page E']);
   });
 
   it('should not replay a cached sibling range over a controlled Brush when chart data changes', () => {
@@ -440,11 +428,7 @@ describe('useBrushChartSynchronisation', () => {
       throw new Error('Expected controlled chart wrapper to be rendered');
     }
 
-    expect(queryByText(controlledChart, 'Page A')).not.toBeInTheDocument();
-    expect(queryByText(controlledChart, 'Page B')).not.toBeInTheDocument();
-    expect(queryByText(controlledChart, 'Page C')).toBeInTheDocument();
-    expect(queryByText(controlledChart, 'Page E')).toBeInTheDocument();
-    expect(queryByText(controlledChart, 'Page F')).not.toBeInTheDocument();
+    expect(getXAxisTickLabels(controlledChart)).toEqual(['Page C', 'Page D', 'Page E']);
   });
 
   it('should replay only the uncontrolled endpoint when a controlled Brush sets only startIndex', () => {
@@ -476,11 +460,7 @@ describe('useBrushChartSynchronisation', () => {
       throw new Error('Expected controlled chart wrapper to be rendered');
     }
 
-    expect(queryByText(controlledChart, 'Page A')).not.toBeInTheDocument();
-    expect(queryByText(controlledChart, 'Page B')).not.toBeInTheDocument();
-    expect(queryByText(controlledChart, 'Page C')).toBeInTheDocument();
-    expect(queryByText(controlledChart, 'Page E')).toBeInTheDocument();
-    expect(queryByText(controlledChart, 'Page F')).not.toBeInTheDocument();
+    expect(getXAxisTickLabels(controlledChart)).toEqual(['Page C', 'Page D', 'Page E']);
   });
 
   it('should not replay an uncontrolled endpoint that would invert a partially controlled Brush range', () => {
@@ -512,9 +492,6 @@ describe('useBrushChartSynchronisation', () => {
       throw new Error('Expected controlled chart wrapper to be rendered');
     }
 
-    expect(queryByText(controlledChart, 'Page A')).not.toBeInTheDocument();
-    expect(queryByText(controlledChart, 'Page C')).not.toBeInTheDocument();
-    expect(queryByText(controlledChart, 'Page E')).toBeInTheDocument();
-    expect(queryByText(controlledChart, 'Page F')).toBeInTheDocument();
+    expect(getXAxisTickLabels(controlledChart)).toEqual(['Page E', 'Page F']);
   });
 });
