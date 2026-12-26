@@ -19,6 +19,8 @@ import {
   RadialBar,
   RadialBarChart,
   ResponsiveContainer,
+  Scatter,
+  ScatterChart,
   Tooltip,
   XAxis,
   YAxis,
@@ -255,6 +257,44 @@ export const SynchronisedWithDataOnItem = {
           ))}
           <Brush />
         </LineChart>
+      </>
+    );
+  },
+  args: {
+    syncMethod: 'index',
+    syncId: 'my-sync-id',
+  },
+};
+
+const accounts = [
+  { account: 'Acme', deals: 12, winRate: 62, discount: 21 },
+  { account: 'Globex', deals: 25, winRate: 48, discount: 9 },
+  { account: 'Initech', deals: 38, winRate: 35, discount: 4 },
+  { account: 'Umbrella', deals: 51, winRate: 27, discount: 16 },
+];
+
+/**
+ * The same account is at a different height in each chart.
+ * Hover a point: the tooltip of the other chart is on the point of the same account.
+ */
+export const SynchronisedScatterCharts = {
+  render: (args: Args) => {
+    return (
+      <>
+        <ScatterChart {...args} width={500} height={250}>
+          <CartesianGrid strokeDasharray="3 3" />
+          <XAxis dataKey="deals" type="number" name="Deals" />
+          <YAxis dataKey="winRate" type="number" name="Win rate" unit="%" />
+          <Tooltip cursor={{ strokeDasharray: '3 3' }} />
+          <Scatter name="Accounts" data={accounts} fill={purple} />
+        </ScatterChart>
+        <ScatterChart {...args} width={500} height={250}>
+          <CartesianGrid strokeDasharray="3 3" />
+          <XAxis dataKey="deals" type="number" name="Deals" />
+          <YAxis dataKey="discount" type="number" name="Discount" unit="%" />
+          <Tooltip cursor={{ strokeDasharray: '3 3' }} />
+          <Scatter name="Accounts" data={accounts} fill={green} />
+        </ScatterChart>
       </>
     );
   },
