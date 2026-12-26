@@ -562,9 +562,12 @@ describe('<Radar />', () => {
       { subject: 'Art', score: 70, range: [40, 70] },
     ];
 
-    function renderRadar(props: Partial<RadarProps>) {
+    function renderRadar(
+      props: Partial<RadarProps>,
+      chartData: ReadonlyArray<{ subject: string; score: number | null }> = data,
+    ) {
       return render(
-        <RadarChart width={400} height={400} data={data}>
+        <RadarChart width={400} height={400} data={chartData}>
           <PolarAngleAxis dataKey="subject" />
           <PolarRadiusAxis domain={[0, 100]} />
           <Radar dataKey="score" dot isAnimationActive={false} {...props} />
@@ -576,6 +579,14 @@ describe('<Radar />', () => {
       const { container } = renderRadar({ connectNulls: false });
 
       expectRadarPolygons(container, [{ d: 'M200,75.2L293.6,200M90.8,200L200,75.2', fill: 'none', fillOpacity: null }]);
+      expect(getRadarDots(container)).toHaveLength(3);
+    });
+
+    it('should leave a gap when the first value is null', () => {
+      const firstIsNull = data.map((entry, index) => ({ ...entry, score: index === 0 ? null : 50 }));
+      const { container } = renderRadar({ connectNulls: false }, firstIsNull);
+
+      expectRadarPolygons(container, [{ d: 'M278,200L200,278L122,200', fill: 'none', fillOpacity: null }]);
       expect(getRadarDots(container)).toHaveLength(3);
     });
 
