@@ -5,7 +5,7 @@ import { useAppSelector } from '../../../src/state/hooks';
 import { selectAxisRangeWithReverse, selectTicksOfGraphicalItem } from '../../../src/state/selectors/axisSelectors';
 import { selectBarBandSize } from '../../../src/state/selectors/barSelectors';
 import { selectChartOffsetInternal } from '../../../src/state/selectors/selectChartOffsetInternal';
-import { Bar, BarChart, Customized, XAxis, YAxis } from '../../../src';
+import { Bar, BarChart, Customized, Line, LineChart, XAxis, YAxis } from '../../../src';
 import { ExpectAxisDomain, expectXAxisTicks } from '../../helper/expectAxisTicks';
 import { expectBars } from '../../helper/expectBars';
 import { expectLastCalledWith } from '../../helper/expectLastCalledWith';
@@ -728,4 +728,126 @@ describe('XAxis padding', () => {
       },
     );
   });
+});
+
+describe('XAxis padding with duplicate values', () => {
+  const duplicateData = [
+    { x: 10, y: 100 },
+    { x: 10, y: 140 },
+    { x: 20, y: 200 },
+    { x: 30, y: 150 },
+  ];
+
+  it.each(['gap', 'no-gap'] as const)(
+    'should keep the edge padding for padding=%s when two data points share the same x',
+    padding => {
+      const { container } = render(
+        <BarChart width={300} height={210} data={duplicateData}>
+          <Bar dataKey="y" barSize={36} isAnimationActive={false} />
+          <XAxis dataKey="x" type="number" domain={['dataMin', 'dataMax']} padding={padding} />
+          <YAxis />
+        </BarChart>,
+      );
+
+      const bars = Array.from(container.querySelectorAll('.recharts-bar-rectangle path')).map(path => ({
+        x: Number(path.getAttribute('x')),
+        width: Number(path.getAttribute('width')),
+      }));
+      const chartLeft = 65;
+      const chartRight = 295;
+      const leftmostBar = bars.reduce((a, b) => (a.x < b.x ? a : b));
+      const rightmostBar = bars.reduce((a, b) => (a.x > b.x ? a : b));
+      expect(leftmostBar.x).toBeGreaterThan(chartLeft);
+      expect(rightmostBar.x + rightmostBar.width).toBeLessThan(chartRight);
+    },
+  );
+});
+
+describe('XAxis padding with two distinct values', () => {
+  const twoDistinctValues = [
+    { x: 10, y: 100 },
+    { x: 20, y: 200 },
+  ];
+  const twoDistinctValuesWithDuplicate = [{ x: 10, y: 140 }, ...twoDistinctValues];
+
+  const renderAndGetRange = (
+    chartData: ReadonlyArray<{ x: number; y: number }>,
+    padding: 'gap' | 'no-gap',
+    barCategoryGap: string,
+  ) => {
+    const rangeSpy = vi.fn();
+    const Comp = (): null => {
+      rangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'xAxis', 0, false)));
+      return null;
+    };
+    const { container } = render(
+      <BarChart width={300} height={210} data={chartData} barCategoryGap={barCategoryGap}>
+        <Bar dataKey="y" isAnimationActive={false} />
+        <XAxis dataKey="x" type="number" domain={['dataMin', 'dataMax']} ticks={[10, 20]} padding={padding} />
+        <YAxis />
+        <Comp />
+      </BarChart>,
+    );
+    return { container, rangeSpy };
+  };
+
+  describe.each([
+    { name: 'without duplicates', chartData: twoDistinctValues },
+    { name: 'with a duplicate', chartData: twoDistinctValuesWithDuplicate },
+  ])('$name', ({ chartData }) => {
+    it.each([
+      { padding: 'gap', barCategoryGap: '10%' },
+      { padding: 'no-gap', barCategoryGap: '0%' },
+    ] as const)(
+      'should keep both values at distinct coordinates when padding=$padding and barCategoryGap=$barCategoryGap',
+      ({ padding, barCategoryGap }) => {
+        const { container, rangeSpy } = renderAndGetRange(chartData, padding, barCategoryGap);
+
+        expectLastCalledWith(rangeSpy, [122.5, 237.5]);
+        expectXAxisTicks(container, [
+          { textContent: '10', x: '122.5', y: '183' },
+          { textContent: '20', x: '237.5', y: '183' },
+        ]);
+      },
+    );
+  });
+
+  it.each(['gap', 'no-gap'] as const)(
+    'should keep both values at distinct coordinates in a tall vertical chart when padding=%s',
+    padding => {
+      const rangeSpy = vi.fn();
+      const Comp = (): null => {
+        rangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'xAxis', 0, false)));
+        return null;
+      };
+      const { container } = render(
+        <LineChart
+          layout="vertical"
+          width={100}
+          height={430}
+          data={twoDistinctValuesWithDuplicate}
+          margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+          barCategoryGap="0%"
+        >
+          <Line dataKey="x" isAnimationActive={false} />
+          <XAxis
+            dataKey="x"
+            type="number"
+            domain={['dataMin', 'dataMax']}
+            ticks={[10, 20]}
+            interval={0}
+            padding={padding}
+          />
+          <YAxis dataKey="y" type="category" hide />
+          <Comp />
+        </LineChart>,
+      );
+
+      expectLastCalledWith(rangeSpy, [25, 75]);
+      expectXAxisTicks(container, [
+        { textContent: '10', x: '25', y: '408' },
+        { textContent: '20', x: '75', y: '408' },
+      ]);
+    },
+  );
 });

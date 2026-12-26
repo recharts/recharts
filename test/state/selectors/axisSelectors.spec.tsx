@@ -1339,7 +1339,52 @@ describe('selectSmallestDistanceBetweenValues', () => {
     expectLastCalledWith(spy, Infinity);
   });
 
-  it('should return 0 if the data has two items with the same value', () => {
+  it('should ignore duplicate values and return the smallest distance between distinct values', () => {
+    const spy = vi.fn();
+    const Comp = (): null => {
+      const result = useAppSelectorWithStableTest(selector);
+      spy(result);
+      return null;
+    };
+    const data = [
+      { x: 10, y: 100 },
+      { x: 10, y: 140 },
+      { x: 20, y: 200 },
+      { x: 30, y: 150 },
+    ];
+    render(
+      <BarChart data={data} width={300} height={210}>
+        <XAxis dataKey="x" type="number" />
+        <Comp />
+      </BarChart>,
+    );
+    expectLastCalledWith(spy, 0.5);
+  });
+
+  it('should return Infinity, if all the values are the same', () => {
+    const spy = vi.fn();
+    const Comp = (): null => {
+      const result = useAppSelectorWithStableTest(selector);
+      spy(result);
+      return null;
+    };
+    render(
+      <BarChart
+        data={[
+          { x: 10, y: 100 },
+          { x: 10, y: 140 },
+        ]}
+        width={300}
+        height={210}
+      >
+        <XAxis dataKey="x" type="number" />
+        <Comp />
+      </BarChart>,
+    );
+    expectLastCalledWith(spy, Infinity);
+  });
+
+  it('should skip zero distances if the data has two items with the same value', () => {
     const spy = vi.fn();
     const Comp = (): null => {
       const result = useAppSelectorWithStableTest(selector);
@@ -1352,7 +1397,7 @@ describe('selectSmallestDistanceBetweenValues', () => {
         <Comp />
       </BarChart>,
     );
-    expectLastCalledWith(spy, 0);
+    expectLastCalledWith(spy, 0.052132701421800945);
   });
 });
 
