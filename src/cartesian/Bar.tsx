@@ -89,7 +89,7 @@ import { getZIndexFromUnknown } from '../zIndex/getZIndexFromUnknown';
 import { propsAreEqual } from '../util/propsAreEqual';
 import { useCells } from '../util/useCells';
 import { AxisId } from '../state/cartesianAxisSlice';
-import { BarStackClipLayer, useStackId } from './BarStack';
+import { BarStackClipLayer, useBarStackIndexes, useStackId } from './BarStack';
 import { GraphicalItemId } from '../state/graphicalItemsSlice';
 import { ChartData } from '../state/chartDataSlice';
 import { ColorStyles2D } from '../theme/themeFill';
@@ -172,7 +172,7 @@ export interface BarRectangleItem<DataPointType = any> extends Omit<RectanglePro
   stackedBarStart: number;
   /**
    * Stable pre-filter index within the currently displayed data slice.
-   * Used for matching with activeIndex from tooltip and for BarStack clip-path indexing.
+   * Used for matching with activeIndex from tooltip and for finding the BarStack clip-path.
    */
   originalDataIndex: number;
 }
@@ -802,6 +802,7 @@ function BarRectangleWithActiveState(
     themedActiveStyles: ColorStyles2D | undefined;
     entry: BarRectangleItem;
     index: number;
+    stackIndex: number;
     dataKey: Props['dataKey'];
   },
 ) {
@@ -911,7 +912,7 @@ function BarRectangleWithActiveState(
   if (shouldRenderInLayer) {
     return (
       <ZIndexLayer zIndex={DefaultZIndexes.activeBar}>
-        <BarStackClipLayer index={entry.originalDataIndex}>{content}</BarStackClipLayer>
+        <BarStackClipLayer index={props.stackIndex}>{content}</BarStackClipLayer>
       </ZIndexLayer>
     );
   }
@@ -973,6 +974,7 @@ function BarRectangles({
   const onClickFromContext = useMouseClickItemDispatch(onItemClickFromProps, dataKey, id);
   const isBarOffScreen = useIsBarOffScreen(props);
   const customShape = shape === defaultBarShape ? undefined : shape;
+  const stackIndexes = useBarStackIndexes(id);
 
   if (!data) {
     return null;
@@ -995,9 +997,10 @@ function BarRectangles({
           readEntryFill(entry.payload).fillObject == null
             ? entry
             : { ...entry, fill: getFillUrl(getEntryFillId(id, entry.originalDataIndex)) };
+        const stackIndex = stackIndexes?.[entry.originalDataIndex] ?? entry.originalDataIndex;
         return (
           <BarStackClipLayer
-            index={entry.originalDataIndex}
+            index={stackIndex}
             /*
              * Key by position only. x and y change on every animation frame, so a key built from
              * them remounts every rectangle on every frame (#8064). The index alone is unique (#5415).
@@ -1018,6 +1021,7 @@ function BarRectangles({
                 themedActiveStyles={themedActiveStyles}
                 entry={paintedEntry}
                 index={i}
+                stackIndex={stackIndex}
                 dataKey={dataKey}
                 animationElapsedTime={animationElapsedTime}
                 isAnimating={isAnimating}
@@ -1543,7 +1547,7 @@ export function computeBarRectangles({
 
       /*
        * Filter out 0-dimension rectangles early to avoid creating unnecessary component trees.
-       * BarStack clip-paths use originalDataIndex, so sparse filtered arrays remain index-stable.
+       * BarStack finds the clip-paths by originalDataIndex, so sparse filtered arrays remain index-stable.
        * Bars with a custom shape are not filtered out: the custom renderer may still draw something
        * visible at zero-dimension positions (e.g. horizontal lines in a BoxPlot).
        */

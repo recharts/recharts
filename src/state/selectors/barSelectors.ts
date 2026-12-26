@@ -6,6 +6,7 @@ import {
   BaseAxisWithScale,
   selectAxisWithScale,
   selectCartesianAxisSize,
+  selectDisplayedStackedData,
   selectStackGroups,
   selectTicksOfGraphicalItem,
   selectUnfilteredCartesianItems,
@@ -41,6 +42,7 @@ import { combineAllBarPositions } from './combiners/combineAllBarPositions';
 import { combineStackedData } from './combiners/combineStackedData';
 import { selectXAxisIdFromGraphicalItemId, selectYAxisIdFromGraphicalItemId } from './graphicalItemSelectors';
 import { combineBarPosition } from './combiners/combineBarPosition';
+import { getStackSeriesIdentifier } from '../../util/stacks/getStackSeriesIdentifier';
 
 const pickIsPanorama = (_state: RechartsRootState, _id: GraphicalItemId, isPanorama: boolean): boolean => isPanorama;
 
@@ -105,6 +107,28 @@ const selectBarStackGroups = (
     return selectStackGroups(state, 'yAxis', yAxisId, isPanorama);
   }
   return selectStackGroups(state, 'xAxis', xAxisId, isPanorama);
+};
+
+/**
+ * For each entry in the data of this Bar, the index of the stack that it belongs to.
+ * All Bars with the same stackId share these indexes, even when each has its own data in a different order.
+ */
+export const selectStackIndexesOfBar = (
+  state: RechartsRootState,
+  id: GraphicalItemId,
+  isPanorama: boolean,
+): ReadonlyArray<number> | undefined => {
+  const xAxisId = selectXAxisIdFromGraphicalItemId(state, id);
+  const yAxisId = selectYAxisIdFromGraphicalItemId(state, id);
+  const barSettings = selectSynchronisedBarSettings(state, id);
+  if (xAxisId == null || yAxisId == null || barSettings == null) {
+    return undefined;
+  }
+  const { rowIndexes } =
+    selectChartLayout(state) === 'horizontal'
+      ? selectDisplayedStackedData(state, 'yAxis', yAxisId, isPanorama)
+      : selectDisplayedStackedData(state, 'xAxis', xAxisId, isPanorama);
+  return rowIndexes[getStackSeriesIdentifier(barSettings)];
 };
 
 export const selectBarCartesianAxisSize = (state: RechartsRootState, id: GraphicalItemId) => {
