@@ -1035,6 +1035,97 @@ describe('PieSectorData and PieSectorDataItem type should include data propertie
     });
   });
 
+  describe('when paddingAngle is larger than the arc can hold', () => {
+    const renderPaddingOverflowTestCase = (startAngle: number, endAngle: number) =>
+      createSelectorTestCase(({ children }) => (
+        <PieChart width={400} height={400}>
+          <Pie
+            dataKey="value"
+            data={[
+              { name: 'A', value: 1 },
+              { name: 'B', value: 1 },
+              { name: 'C', value: 1 },
+              { name: 'D', value: 1 },
+            ]}
+            cx={200}
+            cy={200}
+            outerRadius={80}
+            startAngle={startAngle}
+            endAngle={endAngle}
+            paddingAngle={100}
+            id="pie-id"
+          />
+          {children}
+        </PieChart>
+      ));
+
+    it('should shrink the padding to fit a semicircle instead of drawing the sectors backwards', () => {
+      // 3 gaps of 100° do not fit in 180°, so each gap is 60° and the sectors get no angle
+      const { spy } = renderPaddingOverflowTestCase(180, 0)(state => selectPieSectors(state, 'pie-id', []));
+      const sectors = spy.mock.lastCall?.[0];
+      assertNotNull(sectors);
+      expect(sectors.map(({ startAngle, endAngle, paddingAngle }) => ({ startAngle, endAngle, paddingAngle }))).toEqual(
+        [
+          { startAngle: 180, endAngle: 180, paddingAngle: -60 },
+          { startAngle: 120, endAngle: 120, paddingAngle: -60 },
+          { startAngle: 60, endAngle: 60, paddingAngle: -60 },
+          { startAngle: 0, endAngle: 0, paddingAngle: -60 },
+        ],
+      );
+    });
+
+    it('should shrink the padding to fit a full circle instead of drawing the sectors backwards', () => {
+      // 4 gaps of 100° do not fit in 360°, so each gap is 90° and the sectors get no angle
+      const { spy } = renderPaddingOverflowTestCase(0, 360)(state => selectPieSectors(state, 'pie-id', []));
+      const sectors = spy.mock.lastCall?.[0];
+      assertNotNull(sectors);
+      expect(sectors.map(({ startAngle, endAngle, paddingAngle }) => ({ startAngle, endAngle, paddingAngle }))).toEqual(
+        [
+          { startAngle: 0, endAngle: 0, paddingAngle: 90 },
+          { startAngle: 90, endAngle: 90, paddingAngle: 90 },
+          { startAngle: 180, endAngle: 180, paddingAngle: 90 },
+          { startAngle: 270, endAngle: 270, paddingAngle: 90 },
+        ],
+      );
+    });
+
+    const renderSaturatedPaddingTestCase = (count: number, startAngle: number, endAngle: number) =>
+      createSelectorTestCase(({ children }) => (
+        <PieChart width={400} height={400}>
+          <Pie
+            dataKey="value"
+            data={Array.from({ length: count }, (_, i) => ({ name: `item-${i}`, value: 1 }))}
+            cx={200}
+            cy={200}
+            outerRadius={80}
+            startAngle={startAngle}
+            endAngle={endAngle}
+            paddingAngle={100}
+            id="pie-id"
+          />
+          {children}
+        </PieChart>
+      ));
+
+    it('should give every sector exactly zero angle when 11 gaps fill a 100° arc', () => {
+      // 11 * (100 / 11) is 100.00000000000001 in floating point, which would sweep the sectors backwards
+      const { spy } = renderSaturatedPaddingTestCase(12, 0, 100)(state => selectPieSectors(state, 'pie-id', []));
+      const sectors = spy.mock.lastCall?.[0];
+      assertNotNull(sectors);
+      expect(sectors).toHaveLength(12);
+      sectors.forEach(({ startAngle, endAngle }) => expect(endAngle).toBe(startAngle));
+    });
+
+    it('should give every sector exactly zero angle when 39 gaps fill a full circle', () => {
+      // 39 * (360 / 39) is 359.99999999999994 in floating point, which would leave each sector a tiny sweep
+      const { spy } = renderSaturatedPaddingTestCase(39, 0, 360)(state => selectPieSectors(state, 'pie-id', []));
+      const sectors = spy.mock.lastCall?.[0];
+      assertNotNull(sectors);
+      expect(sectors).toHaveLength(39);
+      sectors.forEach(({ startAngle, endAngle }) => expect(endAngle).toBe(startAngle));
+    });
+  });
+
   describe('when maxRadius is set', () => {
     // https://github.com/recharts/recharts/issues/4885
     // maxRadius should cap the radius that percentage-based innerRadius/outerRadius resolve against,

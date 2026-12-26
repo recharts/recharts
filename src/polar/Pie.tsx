@@ -1087,10 +1087,21 @@ export function computePieSectors({
   const deltaAngle = parseDeltaAngle(startAngle, endAngle);
   const absDeltaAngle = Math.abs(deltaAngle);
   const notZeroItemCount = displayedData.filter(entry => isNonZeroNumber(getValueByDataKey(entry, dataKey, 0))).length;
-  const paddingAngle = notZeroItemCount <= 1 ? 0 : (pieSettings.paddingAngle ?? 0);
+  const paddingCount = absDeltaAngle >= 360 ? notZeroItemCount : notZeroItemCount - 1;
+  // The gaps can take at most the whole arc: more would leave a negative angle for the sectors,
+  // and they would be drawn backwards, outside of startAngle and endAngle.
+  const requestedPaddingAngle = pieSettings.paddingAngle ?? 0;
+  const paddingFillsArc = notZeroItemCount > 1 && paddingCount * requestedPaddingAngle >= absDeltaAngle;
+  let paddingAngle = notZeroItemCount <= 1 ? 0 : requestedPaddingAngle;
+  let totalPaddingAngle = paddingCount * paddingAngle;
+  if (paddingFillsArc) {
+    paddingAngle = absDeltaAngle / paddingCount;
+    // paddingCount * paddingAngle can round to just above or below the arc, which would give the
+    // sectors a tiny backwards or forwards sweep, so the gaps take exactly the whole arc.
+    totalPaddingAngle = absDeltaAngle;
+  }
 
   const firstNonZeroIndex = displayedData.findIndex(entry => isNonZeroNumber(getValueByDataKey(entry, dataKey, 0)));
-  const totalPaddingAngle = (absDeltaAngle >= 360 ? notZeroItemCount : notZeroItemCount - 1) * paddingAngle;
 
   const sum = displayedData.reduce((result: number, entry: any) => {
     const val = getValueByDataKey(entry, dataKey, 0);
