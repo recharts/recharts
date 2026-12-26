@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import type { RechartsRootState } from '../state/store';
 import { setZoomAnimation } from '../state/zoomSlice';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { type PanoramaId, usePanoramaId } from '../context/PanoramaContext';
 import type { AxisId } from '../state/cartesianAxisSlice';
 import { IDENTITY_PROJECTION, ZoomProjection } from '../util/zoom/projection';
 import { LineLengths, unzoomedLineLengths } from '../cartesian/lineLengths';
@@ -133,7 +133,7 @@ type AxisSelector<T, Args extends ReadonlyArray<unknown> = []> = (
   state: RechartsRootState,
   axisType: 'xAxis' | 'yAxis',
   axisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
   ...args: Args
 ) => T;
 
@@ -147,7 +147,7 @@ export type ZoomAnimation = {
     state: RechartsRootState,
     xAxisId: AxisId,
     yAxisId: AxisId,
-    isPanorama: boolean,
+    isPanorama: PanoramaId,
   ) => ZoomProjection;
   readonly step: <Geometry>(
     previous: ZoomAnimationMemory<Geometry> | null,
@@ -181,7 +181,7 @@ export type ZoomAnimation = {
     state: RechartsRootState,
     xAxisId: AxisId,
     yAxisId: AxisId,
-    isPanorama: boolean,
+    isPanorama: PanoramaId,
   ) => IsOffScreen | undefined;
   /**
    * All ticks of an axis, for `selectTickChoosers` to choose from. Without it, an axis selects its visible ticks.
@@ -250,7 +250,7 @@ export function useRegisterZoomAnimation(zoomAnimation: ZoomAnimation): void {
  */
 export function useZoomProjection(xAxisId: AxisId, yAxisId: AxisId): ZoomProjection {
   const { selectProjection } = useZoomAnimation();
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return useAppSelector(state => selectProjection(state, xAxisId, yAxisId, isPanorama)) ?? IDENTITY_PROJECTION;
 }
 
@@ -265,7 +265,7 @@ export function useZoomProjection(xAxisId: AxisId, yAxisId: AxisId): ZoomProject
  */
 export function useIsOffScreen(xAxisId: AxisId, yAxisId: AxisId): IsOffScreen | undefined {
   const { selectIsOffScreen } = useZoomAnimation();
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return useAppSelector(state => selectIsOffScreen(state, xAxisId, yAxisId, isPanorama));
 }
 
@@ -281,7 +281,7 @@ export function useTickChoosers(
   const { selectTickChoosers } = useZoomAnimation();
   // Measuring labels is slow, so remember their sizes for as long as the component lives.
   const [sizeCache] = useState((): LabelSizeCache => new Map());
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return useAppSelector(state =>
     axisType == null || axisId == null ? undefined : selectTickChoosers(state, axisType, axisId, isPanorama, sizeCache),
   );
