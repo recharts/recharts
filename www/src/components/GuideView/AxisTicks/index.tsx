@@ -3,6 +3,8 @@ import AxisTicksPlayground, { axisTicksDefaultState, axisTicksLevers } from './N
 import axisTicksPlaygroundSource from './NiceTicksPlayground?raw';
 import CustomAxisTicks, { customAxisTicksDefaultState, customAxisTicksLevers } from './CustomAxisTicks.tsx';
 import customAxisTicksSource from './CustomAxisTicks.tsx?raw';
+import CompactAxisTicks from './CompactAxisTicks';
+import compactAxisTicksSource from './CompactAxisTicks?raw';
 
 export function AxisTicks() {
   return (
@@ -64,24 +66,17 @@ export function AxisTicks() {
       <h2>Shorten large numbers on an axis</h2>
       <p>
         Use <code>tickFormatter</code> to change the labels while keeping the original numbers in your data and domain.
-        For example, this formatter displays 1,250 as <code>1.25K</code> and 2,400,000 as <code>2.4M</code>.
+        The X axis below shows 600,000 views as <code>600K</code> and 2,400,000 views as <code>2.4M</code>.
       </p>
-      <pre>{`const compact = new Intl.NumberFormat(
-  'en-US',
-  {
-    notation: 'compact',
-    maximumSignificantDigits: 3,
-  },
-);
-
-<XAxis
-  type="number"
-  dataKey="x"
-  tickFormatter={compact.format}
-/>`}</pre>
+      <CodeEditorWithPreview
+        Component={CompactAxisTicks}
+        sourceCode={compactAxisTicksSource}
+        stackBlitzTitle="Compact Axis Ticks Example"
+        defaultTool="source"
+      />
       <p>
-        Choose the locale for your audience. If two nearby ticks round to the same label, increase{' '}
-        <code>maximumSignificantDigits</code>.
+        Try setting <code>maximumSignificantDigits</code> to <code>1</code>. Both 1,800,000 and 2,400,000 round to{' '}
+        <code>2M</code>. Increase the precision to keep nearby labels distinct and choose the locale for your audience.
       </p>
     </article>
   );
