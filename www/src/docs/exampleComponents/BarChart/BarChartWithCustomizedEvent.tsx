@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { KeyboardEvent, useCallback, useState } from 'react';
 import { Bar, BarChart, BarRectangleItem, BarShapeProps, Rectangle } from 'recharts';
 import { RechartsDevtools } from '@recharts/devtools';
 
@@ -51,17 +51,39 @@ const data = [
 
 const MyCustomShape = (props: BarShapeProps) => {
   const [isActive, setIsActive] = useState(false);
-  const handleMouseClick = () => {
+  const toggle = useCallback(() => {
     setIsActive(curr => !curr);
-  };
+  }, []);
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent<SVGPathElement>) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        if (!event.repeat) {
+          toggle();
+        }
+      }
+    },
+    [toggle],
+  );
   const fillOpacity = isActive ? 1 : 0.5;
-  return <Rectangle {...props} onClick={handleMouseClick} fillOpacity={fillOpacity} />;
+  return (
+    <Rectangle
+      {...props}
+      role="button"
+      tabIndex={0}
+      aria-label={`${data[props.index].name}: ${props.value}`}
+      aria-pressed={isActive}
+      onClick={toggle}
+      onKeyDown={handleKeyDown}
+      fillOpacity={fillOpacity}
+    />
+  );
 };
 
 const BarChartWithCustomizedEvent = () => {
   return (
     <>
-      <p>Click each rectangle </p>
+      <p>Click a bar or focus it and press Enter or Space to toggle it.</p>
       <BarChart
         style={{ width: '100%', maxWidth: '700px', maxHeight: '30vh', aspectRatio: 1.618 }}
         responsive
