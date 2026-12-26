@@ -251,7 +251,7 @@ export const getNiceTickValues = (
   }
 
   if (cormin === cormax) {
-    return getTickOfSingleValue(cormin, tickCount, allowDecimals);
+    return getTickOfSingleValue(cormin, count, allowDecimals);
   }
 
   const stepFn = niceTicksMode === 'snap125' ? getSnap125Step : getAdaptiveStep;
