@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import React from 'react';
+import { render } from '@testing-library/react';
 import { createSelectorTestCase } from '../../helper/createSelectorTestCase';
 import { Bar, BarChart, Line, LineChart, Pie, PieChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { PageData } from '../../_data';
@@ -128,6 +129,20 @@ describe('defaultIndex', () => {
       const { container } = renderTestCase();
       expectTooltipPayload(container, 'Page D', ['uv : 200']);
     });
+  });
+
+  it('should not highlight the default index after the Tooltip is removed', () => {
+    const renderChart = (showTooltipComponent: boolean) => (
+      <LineChart width={400} height={400} data={PageData}>
+        <Line dataKey="uv" isAnimationActive={false} />
+        {showTooltipComponent && <Tooltip defaultIndex={3} />}
+      </LineChart>
+    );
+    const { container, rerender } = render(renderChart(true));
+    expect(container.querySelectorAll('.recharts-active-dot')).toHaveLength(1);
+
+    rerender(renderChart(false));
+    expect(container.querySelectorAll('.recharts-active-dot')).toHaveLength(0);
   });
 
   describe('in PieChart', () => {

@@ -26,7 +26,13 @@ import {
 import { useTooltipPortal } from '../context/tooltipPortalContext';
 import { TooltipTrigger } from '../chart/types';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
-import { setTooltipSettingsState, TooltipIndex, TooltipPayload, TooltipPayloadEntry } from '../state/tooltipSlice';
+import {
+  initialState,
+  setTooltipSettingsState,
+  TooltipIndex,
+  TooltipPayload,
+  TooltipPayloadEntry,
+} from '../state/tooltipSlice';
 import { AxisId } from '../state/cartesianAxisSlice';
 import { useTooltipChartSynchronisation } from '../synchronisation/useChartSynchronisation';
 import { useTooltipEventType } from '../state/selectors/selectTooltipEventType';
@@ -344,6 +350,12 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
       }),
     );
   }, [dispatch, shared, trigger, axisId, activeFromProps, defaultIndexAsString]);
+
+  useEffect(() => {
+    return () => {
+      dispatch(setTooltipSettingsState(initialState.settings));
+    };
+  }, [dispatch]);
 
   const viewBox = useViewBox();
   const accessibilityLayer = useAccessibilityLayer();
