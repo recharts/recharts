@@ -58,7 +58,7 @@ import { BaseAxisWithScale } from '../state/selectors/axisSelectors';
 import { ChartData } from '../state/chartDataSlice';
 import { selectRadialBarLegendPayload, selectRadialBarSectors } from '../state/selectors/radialBarSelectors';
 import { useAppSelector } from '../state/hooks';
-import { selectActiveTooltipIndex } from '../state/selectors/tooltipSelectors';
+import { selectActiveRowIndex } from '../state/selectors/activeRowSelectors';
 import { SetPolarLegendPayload } from '../state/SetLegendPayload';
 import type { LegendPayload } from '../component/DefaultLegendContent';
 import { AnimatedItems, AnimationInterpolateFn, useAnimationCallbacks } from '../animation/AnimatedItems';
@@ -201,7 +201,7 @@ function RadialBarSectors({
   // `fill` stays the base color for labels; the shapes paint with the definition
   const baseProps = fillObject == null ? svgProps : { ...svgProps, fill: getFillUrl(getSeriesFillId(id)) };
 
-  const activeIndex = useAppSelector(selectActiveTooltipIndex);
+  const activeIndex = useAppSelector(state => selectActiveRowIndex(state, id));
   const {
     onMouseEnter: onMouseEnterFromProps,
     onClick: onItemClickFromProps,

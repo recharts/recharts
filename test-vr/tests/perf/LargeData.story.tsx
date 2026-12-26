@@ -72,12 +72,12 @@ const AreaSeries = ({ points = DEFAULT_POINTS, children }: SeriesProps) => (
   </AreaChart>
 );
 
-const BarSeries = ({ points = DEFAULT_POINTS, children }: SeriesProps) => (
+const BarSeries = ({ points = DEFAULT_POINTS, activeBar, children }: SeriesProps & { activeBar?: boolean }) => (
   <BarChart {...size} data={useData(points)}>
     <XAxis dataKey="name" />
     <YAxis />
     <Tooltip />
-    <Bar dataKey="value" isAnimationActive={false} />
+    <Bar dataKey="value" isAnimationActive={false} activeBar={activeBar} />
     {children}
   </BarChart>
 );
@@ -95,6 +95,8 @@ const ScatterSeries = ({ points = DEFAULT_POINTS, children }: SeriesProps) => (
 export const LargeLine = ({ points }: LargeDataProps) => <LineSeries points={points} />;
 
 export const LargeBar = ({ points }: LargeDataProps) => <BarSeries points={points} />;
+
+export const LargeBarWithActiveBar = ({ points }: LargeDataProps) => <BarSeries points={points} activeBar />;
 
 export const LargeScatter = ({ points }: LargeDataProps) => <ScatterSeries points={points} />;
 
