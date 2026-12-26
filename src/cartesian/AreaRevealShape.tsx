@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { createContext, MutableRefObject, useContext, useLayoutEffect, useRef } from 'react';
 import { isNumber } from '../util/DataUtils';
 import { Curve, BaseLineType, Props as CurveProps } from '../shape/Curve';
 import { CartesianLayout, LayoutType, ShapeAnimationProps } from '../util/types';
@@ -99,20 +100,42 @@ function RevealClipRect({ alpha, layout, points, baseLine, strokeWidth }: ClipRe
 }
 
 /**
+ * Remembers how much of the Area was revealed last, from 0 to 1.
+ * Every animation mounts a new shape, and when new data interrupts the entrance then the new shape continues from here.
+ */
+export const RevealedRatioContext = createContext<MutableRefObject<number> | null>(null);
+
+/**
+ * @returns how much of the area to reveal, or null if there is nothing to hide
+ */
+function useVisibleRatio(isAnimating: boolean, isEntrance: boolean, animationElapsedTime: number): number | null {
+  const revealedRatioRef = useContext(RevealedRatioContext);
+  const startingRatio = useRef(revealedRatioRef?.current ?? 0).current;
+  const isInterrupted = startingRatio > 0 && revealedRatioRef != null && revealedRatioRef.current < 1;
+
+  let visibleRatio: number | null = null;
+  if (isAnimating || animationElapsedTime < 1) {
+    if (isEntrance) {
+      visibleRatio = animationElapsedTime;
+    } else if (isInterrupted) {
+      visibleRatio = Math.min(startingRatio + animationElapsedTime, 1);
+    }
+  }
+
+  useLayoutEffect(() => {
+    if (revealedRatioRef != null) {
+      revealedRatioRef.current = visibleRatio ?? 1;
+    }
+  }, [revealedRatioRef, visibleRatio]);
+
+  return visibleRatio;
+}
+
+/**
  * @since 3.9
  * @public
  */
-export type AreaRevealShapeProps = CurveProps &
-  ShapeAnimationProps & {
-    layout?: LayoutType;
-    isRange?: boolean;
-    /**
-     * How much of the area is revealed during the entrance animation, from 0 to 1.
-     * The same as `animationElapsedTime`, unless new data interrupted the entrance: then the elapsed time
-     * starts from 0 again, and the ratio continues from where it was.
-     */
-    visibleRatio?: number;
-  };
+export type AreaRevealShapeProps = CurveProps & ShapeAnimationProps & { layout?: LayoutType; isRange?: boolean };
 
 /**
  * The default shape for Area that reveals the chart with a left-to-right (or top-to-bottom)
@@ -143,7 +166,6 @@ export function AreaRevealShape(props: AreaRevealShapeProps): React.ReactElement
     animationElapsedTime = 1,
     isAnimating = false,
     isEntrance = false,
-    visibleRatio = animationElapsedTime,
     layout: layoutProp,
     isRange,
     stroke,
@@ -153,6 +175,7 @@ export function AreaRevealShape(props: AreaRevealShapeProps): React.ReactElement
   const layout: CartesianLayout = layoutProp === 'vertical' ? 'vertical' : 'horizontal';
   const finalConnectNulls = connectNulls ?? false;
   const clipId = useId();
+  const visibleRatio = useVisibleRatio(isAnimating, isEntrance, animationElapsedTime);
 
   const { id, baseLine, ...propsWithoutIdBaseline } = restProps;
   const strokeSvgProps = svgPropertiesNoEvents(propsWithoutIdBaseline);
@@ -195,7 +218,7 @@ export function AreaRevealShape(props: AreaRevealShapeProps): React.ReactElement
     />
   );
 
-  if (isEntrance && (isAnimating || animationElapsedTime < 1)) {
+  if (visibleRatio != null) {
     return (
       <Layer>
         <defs>

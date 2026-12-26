@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { MutableRefObject, PureComponent, ReactElement, ReactNode, useCallback, useMemo, useRef } from 'react';
+import { MutableRefObject, PureComponent, ReactElement, ReactNode, useMemo, useRef } from 'react';
 import { once } from 'es-toolkit';
 import { BaseLineType, CurveType, Props as CurveProps } from '../shape/Curve';
 import { Layer } from '../container/Layer';
@@ -69,7 +69,7 @@ import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
 import { propsAreEqual } from '../util/propsAreEqual';
 import { AxisId } from '../state/cartesianAxisSlice';
 import { StackDataPoint } from '../util/stacks/stackTypes';
-import { AreaRevealShape, AreaRevealShapeProps } from './AreaRevealShape';
+import { AreaRevealShape, AreaRevealShapeProps, RevealedRatioContext } from './AreaRevealShape';
 import { ColorGraphicalItemStyle, ColorStyles2D } from '../theme/themeFill';
 import { RechartsFill } from '../fill/RechartsFill';
 import {
@@ -696,7 +696,6 @@ function StaticArea({
   animationElapsedTime,
   isAnimating,
   isEntrance,
-  visibleRatio,
 }: {
   points: ReadonlyArray<AreaPointItem>;
   baseLine: BaseLineType | undefined;
@@ -706,7 +705,6 @@ function StaticArea({
   animationElapsedTime: number;
   isAnimating: boolean;
   isEntrance: boolean;
-  visibleRatio: number;
 }) {
   const { layout, type, stroke, connectNulls, isRange, shape } = props;
 
@@ -727,7 +725,6 @@ function StaticArea({
     animationElapsedTime,
     isAnimating,
     isEntrance,
-    visibleRatio,
   };
 
   return (
@@ -803,31 +800,6 @@ const projectHorizontalArea: GeometryProjector<AreaGeometry> = (geometry, projec
 const projectVerticalArea: GeometryProjector<AreaGeometry> = (geometry, projection) =>
   projectAreaGeometry(geometry, projection, 'x');
 
-/**
- * Tracks how much of the Area is revealed, so that an interrupted entrance animation continues from there.
- *
- * @param animationInput when this changes by reference, a new animation starts from the current ratio
- * @returns function that returns the ratio from 0 to 1, or null once the whole Area was revealed
- */
-function useVisibleRatio(animationInput: unknown): (animationElapsedTime: number) => number | null {
-  const startingRatioRef = useRef(0);
-  const visibleRatioRef = useRef(0);
-  const prevInputRef = useRef(animationInput);
-
-  if (prevInputRef.current !== animationInput) {
-    startingRatioRef.current = visibleRatioRef.current;
-    prevInputRef.current = animationInput;
-  }
-
-  return useCallback((animationElapsedTime: number) => {
-    if (visibleRatioRef.current >= 1) {
-      return null;
-    }
-    visibleRatioRef.current = Math.min(startingRatioRef.current + animationElapsedTime, 1);
-    return visibleRatioRef.current;
-  }, []);
-}
-
 function AreaWithAnimation({
   needClip,
   clipPathId,
@@ -873,7 +845,7 @@ function AreaWithAnimation({
   // Animate in un-zoomed positions; every frame is projected with the current zoom before rendering.
   const { points: animatedPoints, baseLine: animatedBaseLine } = zoomAware.geometry;
   const baseLineAnimationState = useAnimationStartSnapshot(animationInput, previousBaselineRef);
-  const getVisibleRatio = useVisibleRatio(animationInput);
+  const revealedRatioRef = useRef(0);
 
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks(
     props.onAnimationStart,
@@ -896,57 +868,55 @@ function AreaWithAnimation({
   }
 
   return (
-    <AnimatedItems
-      animationInput={animationInput}
-      animationIdPrefix="recharts-area-"
-      items={animatedPoints}
-      previousItemsRef={previousPointsRef}
-      isAnimationActive={isAnimationActive}
-      animationBegin={animationBegin}
-      animationDuration={animationDuration}
-      animationEasing={animationEasing}
-      onAnimationStart={handleAnimationStart}
-      onAnimationEnd={handleAnimationEnd}
-      animationInterpolateFn={zoomAwareInterpolate}
-      isFinalFrameTarget={animationInterpolateFn === defaultAreaAnimateItems}
-      animationMatchBy={animationMatchBy}
-      layout={layout}
-    >
-      {(stepPoints, animationElapsedTime, isEntrance) => {
-        let stepBaseLine: number | ReadonlyArray<NullableCoordinate> | undefined;
-        if (animationElapsedTime === 1) {
-          stepBaseLine = animatedBaseLine;
-        } else if (Array.isArray(animatedBaseLine)) {
-          stepBaseLine = zoomAwareInterpolate(baseLineAnimationItems, animationElapsedTime, layout);
-        } else {
-          stepBaseLine = isEntrance
-            ? animatedBaseLine
-            : interpolateScalarBaseLine(animatedBaseLine, prevBaseLine, animationElapsedTime);
-        }
-        baseLineAnimationState.syncStepValue(stepBaseLine, animationElapsedTime);
-        const isStepAnimating = isAnimating || animationElapsedTime < 1;
-        const visibleRatio = getVisibleRatio(animationElapsedTime);
-        const frame = zoomAware.toZoomed({ points: stepPoints, baseLine: stepBaseLine }, animationElapsedTime);
-        return (
-          <AreaLabelListProvider showLabels={!isAnimating} points={points}>
-            {props.children}
-            <StaticArea
-              points={frame.points}
-              baseLine={frame.baseLine}
-              needClip={needClip}
-              clipPathId={clipPathId}
-              props={props}
-              animationElapsedTime={animationElapsedTime}
-              isAnimating={isStepAnimating}
-              // Only the default shape continues an interrupted entrance: for custom shapes, isEntrance means the first render.
-              isEntrance={isEntrance || (props.shape === AreaRevealShape && visibleRatio != null && isStepAnimating)}
-              visibleRatio={visibleRatio ?? 1}
-            />
-            <LabelListFromLabelProp label={props.label} />
-          </AreaLabelListProvider>
-        );
-      }}
-    </AnimatedItems>
+    <RevealedRatioContext.Provider value={revealedRatioRef}>
+      <AnimatedItems
+        animationInput={animationInput}
+        animationIdPrefix="recharts-area-"
+        items={animatedPoints}
+        previousItemsRef={previousPointsRef}
+        isAnimationActive={isAnimationActive}
+        animationBegin={animationBegin}
+        animationDuration={animationDuration}
+        animationEasing={animationEasing}
+        onAnimationStart={handleAnimationStart}
+        onAnimationEnd={handleAnimationEnd}
+        animationInterpolateFn={zoomAwareInterpolate}
+        isFinalFrameTarget={animationInterpolateFn === defaultAreaAnimateItems}
+        animationMatchBy={animationMatchBy}
+        layout={layout}
+      >
+        {(stepPoints, animationElapsedTime, isEntrance) => {
+          let stepBaseLine: number | ReadonlyArray<NullableCoordinate> | undefined;
+          if (animationElapsedTime === 1) {
+            stepBaseLine = animatedBaseLine;
+          } else if (Array.isArray(animatedBaseLine)) {
+            stepBaseLine = zoomAwareInterpolate(baseLineAnimationItems, animationElapsedTime, layout);
+          } else {
+            stepBaseLine = isEntrance
+              ? animatedBaseLine
+              : interpolateScalarBaseLine(animatedBaseLine, prevBaseLine, animationElapsedTime);
+          }
+          baseLineAnimationState.syncStepValue(stepBaseLine, animationElapsedTime);
+          const frame = zoomAware.toZoomed({ points: stepPoints, baseLine: stepBaseLine }, animationElapsedTime);
+          return (
+            <AreaLabelListProvider showLabels={!isAnimating} points={points}>
+              {props.children}
+              <StaticArea
+                points={frame.points}
+                baseLine={frame.baseLine}
+                needClip={needClip}
+                clipPathId={clipPathId}
+                props={props}
+                animationElapsedTime={animationElapsedTime}
+                isAnimating={isAnimating || animationElapsedTime < 1}
+                isEntrance={isEntrance}
+              />
+              <LabelListFromLabelProp label={props.label} />
+            </AreaLabelListProvider>
+          );
+        }}
+      </AnimatedItems>
+    </RevealedRatioContext.Provider>
   );
 }
 

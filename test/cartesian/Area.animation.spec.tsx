@@ -2,8 +2,8 @@ import React, { ReactNode, useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { act } from '@testing-library/react';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
-import { Area, AreaChart, CartesianLayout, Legend, XAxis, YAxis } from '../../src';
-import type { AnimationInterpolateFn, AreaPointItem } from '../../src';
+import { Area, AreaChart, AreaRevealShape, CartesianLayout, Legend, XAxis, YAxis } from '../../src';
+import type { AnimationInterpolateFn, AreaPointItem, AreaProps, AreaRevealShapeProps } from '../../src';
 import { PageData } from '../_data';
 import { mockSequenceOfGetBoundingClientRect } from '../helper/mockGetBoundingClientRect';
 import { expectAreaCurve, ExpectedArea } from '../helper/expectAreaCurve';
@@ -626,6 +626,76 @@ describe('Area animation', () => {
       await animationManager.setAnimationProgress(0.1);
       expect(animationManager.isAnimating()).toBe(true);
       expect(container.querySelector('.recharts-area clipPath rect')).toBeNull();
+    });
+  });
+
+  describe('reveal of the default shape', () => {
+    const renderTestCase = (areaProps: Pick<AreaProps<unknown, number>, 'shape' | 'animationEasing'>) => {
+      const { container, animationManager } = createSelectorTestCase(({ children }) => {
+        const [data, setData] = useState(PageData);
+        return (
+          <div>
+            <button type="button" onClick={() => setData([...PageData])}>
+              Change data
+            </button>
+            <AreaChart data={data} width={100} height={100}>
+              <Area dataKey="uv" animationEasing="linear" {...areaProps} />
+              {children}
+            </AreaChart>
+          </div>
+        );
+      })();
+      const changeData = () => {
+        const button = container.querySelector('button');
+        assertNotNull(button);
+        act(() => {
+          button.click();
+        });
+      };
+      const getRevealedWidth = () => {
+        const width = container.querySelector('.recharts-area clipPath rect')?.getAttribute('width');
+        return width == null ? null : Number(width);
+      };
+      return { animationManager, changeData, getRevealedWidth };
+    };
+
+    it.each([{ shape: undefined }, { shape: true }, { shape: { strokeWidth: 2 } }, { shape: AreaRevealShape }])(
+      'should continue when interrupted, with shape=$shape',
+      async ({ shape }) => {
+        const { animationManager, changeData, getRevealedWidth } = renderTestCase({ shape });
+        await animationManager.setAnimationProgress(0.3);
+        changeData();
+        await animationManager.setAnimationProgress(0.1);
+        expect(getRevealedWidth()).toBeCloseTo(36);
+      },
+    );
+
+    it('should not start when interrupted, if the shape turns isEntrance off', async () => {
+      const WithoutEntrance = (props: AreaRevealShapeProps) => <AreaRevealShape {...props} isEntrance={false} />;
+      const { animationManager, changeData, getRevealedWidth } = renderTestCase({ shape: WithoutEntrance });
+      await animationManager.setAnimationProgress(0.3);
+      changeData();
+      await animationManager.setAnimationProgress(0.1);
+      expect(getRevealedWidth()).toBeNull();
+    });
+
+    it('should follow the elapsed time on every update, if the shape turns isEntrance on', async () => {
+      const { animationManager, changeData, getRevealedWidth } = renderTestCase({
+        shape: <AreaRevealShape isEntrance />,
+      });
+      await animationManager.completeAnimation();
+      changeData();
+      await animationManager.setAnimationProgress(0.5);
+      expect(getRevealedWidth()).toBeCloseTo(45);
+    });
+
+    it('should follow an easing that goes above 1 and back', async () => {
+      const animationEasing = (t: number) => (t < 0.5 ? t * 3 : 0.9);
+      const { animationManager, getRevealedWidth } = renderTestCase({ animationEasing });
+      await animationManager.setAnimationProgress(0.4);
+      expect(getRevealedWidth()).toBeCloseTo(108);
+      await animationManager.setAnimationProgress(0.6);
+      expect(getRevealedWidth()).toBeCloseTo(81);
     });
   });
 
