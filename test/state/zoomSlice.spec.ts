@@ -13,8 +13,9 @@ import { FULL_VIEWPORT } from '../../src/util/zoom/viewport';
 const initialState: ZoomSliceState = {
   viewport: { x: FULL_VIEWPORT, y: FULL_VIEWPORT },
   gestures: {},
-  fullValueDomainOwners: {},
+  controls: {},
   valueAxisFit: null,
+  animation: null,
 };
 
 describe('zoomSlice', () => {

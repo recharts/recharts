@@ -29,7 +29,7 @@ export type MouseHandlerDataParam = {
    * The category or domain value of the active tooltip entry.
    */
   activeLabel: ActiveLabel;
-  activeDataKey: DataKey<any> | undefined;
+  activeDataKey: DataKey<unknown> | undefined;
   activeCoordinate: Coordinate | undefined;
 };
 

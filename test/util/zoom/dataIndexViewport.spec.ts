@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   DataPlacement,
   dataIndexesInViewport,
-  viewportOfDataIndexes,
   endIndexAfterDataChange,
+  narrowestDataWidth,
+  nextDataEdge,
+  viewportOfDataIndexes,
 } from '../../../src/util/zoom/dataIndexViewport';
 import { FULL_VIEWPORT } from '../../../src/util/zoom/viewport';
 
@@ -116,5 +118,38 @@ describe('endIndexAfterDataChange', () => {
     ['goes to the last point when there was no data before', 0, 0, 3, 2],
   ])('%s', (_name, previousEndIndex, previousLength, length, expected) => {
     expect(endIndexAfterDataChange(previousEndIndex, previousLength, length)).toBe(expected);
+  });
+});
+
+describe('nextDataEdge', () => {
+  it('finds the edge of the next band, or the next point', () => {
+    expect(nextDataEdge(bands, 'start', 0.25, 1, 1)).toBeCloseTo(0.3);
+    expect(nextDataEdge(bands, 'start', 0.25, -1, 1)).toBeCloseTo(0.2);
+    expect(nextDataEdge(evenPoints, 'end', 0.75, -1, 1)).toBe(0.5);
+    expect(nextDataEdge(unevenPoints, 'start', 0.6, 1, 1)).toBe(0.9);
+  });
+
+  it('skips the indexes that are not a multiple of gap, except for the last one', () => {
+    expect(nextDataEdge(bands, 'end', 1, -1, 4)).toBeCloseTo(0.9);
+    expect(nextDataEdge(bands, 'end', 0.9, -1, 4)).toBeCloseTo(0.5);
+    expect(nextDataEdge(bands, 'end', 0.9, 1, 4)).toBe(1);
+  });
+
+  it('goes to the end of the axis after the last data point', () => {
+    expect(nextDataEdge(unevenPoints, 'end', 0.9, 1, 1)).toBe(1);
+    expect(nextDataEdge(unevenPoints, 'start', 0.1, -1, 1)).toBe(0);
+  });
+});
+
+describe('narrowestDataWidth', () => {
+  it('is one band, or the distance between the two closest points', () => {
+    expect(narrowestDataWidth(bands)).toBe(0.1);
+    expect(narrowestDataWidth(evenPoints)).toBe(0.25);
+    expect(narrowestDataWidth({ kind: 'points', positions: [0.9, 0.2, NaN, 0.2, 0.3] })).toBeCloseTo(0.1);
+  });
+
+  it('is the whole axis when there are no two points to tell apart', () => {
+    expect(narrowestDataWidth({ kind: 'points', positions: [0.5, 0.5, NaN] })).toBe(1);
+    expect(narrowestDataWidth({ kind: 'bands', count: 0 })).toBe(1);
   });
 });
