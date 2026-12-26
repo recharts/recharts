@@ -1135,30 +1135,26 @@ export function computeScatterPoints({
      * `id` from a data entry is never spread on rendered elements to avoid duplicate DOM ids.
      * The raw entry, id included, stays available through `payload`.
      */
-    // `Object.assign` is faster than object spread, see `computeBarRectangles`.
-    // eslint-disable-next-line prefer-object-spread
-    const item: { id?: unknown } = Object.assign({}, typeof entry === 'object' ? entry : null);
+    const item: { id?: unknown } = typeof entry === 'object' ? { ...entry } : {};
     if ('id' in item) {
       delete item.id;
     }
     return withEntryFillColor<ScatterPointItem>(
-      Object.assign(
-        item,
-        {
-          cx,
-          cy,
-          x: cx == null ? undefined : cx - radius,
-          y: cy == null ? undefined : cy - radius,
-          width: 2 * radius,
-          height: 2 * radius,
-          size,
-          node: { x, y, z },
-          tooltipPayload,
-          tooltipPosition: { x: cx, y: cy },
-          payload: entry,
-        },
-        cells?.[index]?.props,
-      ),
+      {
+        ...item,
+        cx,
+        cy,
+        x: cx == null ? undefined : cx - radius,
+        y: cy == null ? undefined : cy - radius,
+        width: 2 * radius,
+        height: 2 * radius,
+        size,
+        node: { x, y, z },
+        tooltipPayload,
+        tooltipPosition: { x: cx, y: cy },
+        payload: entry,
+        ...cells?.[index]?.props,
+      },
       entry,
     );
   });
