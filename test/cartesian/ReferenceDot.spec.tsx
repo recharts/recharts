@@ -43,7 +43,9 @@ describe('<ReferenceDot />', () => {
     const labels = container.querySelectorAll('.recharts-label');
     expect(labels).toHaveLength(1);
     const label = labels[0];
-    expect.soft(label.getAttributeNames().sort()).toEqual(['class', 'offset', 'style', 'text-anchor', 'x', 'y']);
+    expect
+      .soft(label.getAttributeNames().sort())
+      .toEqual(['class', 'direction', 'offset', 'style', 'text-anchor', 'unicode-bidi', 'x', 'y']);
     expect(label.getAttribute('x')).toEqual('472.72727272727275');
     expect(label.getAttribute('y')).toEqual('86.66666666666667');
     expect(label).toHaveStyle({ fill: '#808080' });
