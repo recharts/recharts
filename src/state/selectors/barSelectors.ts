@@ -10,9 +10,10 @@ import {
   selectTicksOfGraphicalItem,
   selectUnfilteredCartesianItems,
 } from './axisSelectors';
-import { isNullish, mathSign } from '../../util/DataUtils';
+import { isNullish } from '../../util/DataUtils';
 import { BarPositionPosition, getBandSizeOfAxis, StackId } from '../../util/ChartUtils';
 import { minPointSizeCallback } from '../../util/BarUtils';
+import { getMinPointSizeDelta, getSignedDomainLength } from '../../util/minPointSize';
 import {
   CartesianViewBoxRequired,
   ChartOffsetInternal,
@@ -312,6 +313,8 @@ export const selectStackedMinPointSizeShift: (
     if (myIndex <= 0) {
       return undefined;
     }
+    const domainLength = getSignedDomainLength(numericAxis.scale);
+    const positiveDirection = layout === 'horizontal' ? -domainLength : domainLength;
     // Each item has its own order of data, so points in the same stack are matched by the stacked row they come from.
     const positiveShifts = new Map<unknown, number>();
     const negativeShifts = stackOffset === 'sign' ? new Map<unknown, number>() : positiveShifts;
@@ -334,8 +337,8 @@ export const selectStackedMinPointSizeShift: (
         }
         const naturalSize = layout === 'horizontal' ? start - end : end - start;
         const minPointSize = minPointSizeCallback(minPointSizeProp)(point[1], dataIndex);
-        if (Math.abs(minPointSize) > 0 && Math.abs(naturalSize) < Math.abs(minPointSize)) {
-          const delta = mathSign(naturalSize || minPointSize) * (Math.abs(minPointSize) - Math.abs(naturalSize));
+        const delta = getMinPointSizeDelta(naturalSize, minPointSize, positiveDirection);
+        if (delta !== 0) {
           const shifts = getShifts(point);
           shifts.set(point.data, (shifts.get(point.data) ?? 0) + delta);
         }

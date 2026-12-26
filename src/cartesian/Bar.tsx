@@ -23,7 +23,7 @@ import {
   LabelListFromLabelProp,
   SetLabelListClipArea,
 } from '../component/LabelList';
-import { interpolate, isNan, mathSign, noop } from '../util/DataUtils';
+import { interpolate, isNan, noop } from '../util/DataUtils';
 import {
   BarPositionPosition,
   getBaseValueOfBar,
@@ -52,6 +52,7 @@ import {
   TrapezoidViewBox,
 } from '../util/types';
 import { BarRectangle, BarRectangleProps, defaultBarShape, MinPointSize, minPointSizeCallback } from '../util/BarUtils';
+import { getMinPointSizeDelta, getSignedDomainLength } from '../util/minPointSize';
 import type { LegendPayload } from '../component/DefaultLegendContent';
 import { Formatter } from '../component/DefaultTooltipContent';
 import {
@@ -1458,6 +1459,7 @@ export function computeBarRectangles({
   const stackedDomain: ReadonlyArray<number> = stackedData ? numericAxis.scale.domain() : null;
   const baseValue = getBaseValueOfBar({ numericAxis });
   const stackedBarStart: number | undefined = numericAxis.scale.map(baseValue);
+  const domainLength = getSignedDomainLength(numericAxis.scale);
 
   return displayedData
     .map((entry: unknown, index): BarRectangleItem | null => {
@@ -1503,12 +1505,9 @@ export function computeBarRectangles({
           y -= stackedMinPointSizeShift?.[index] ?? 0;
         }
 
-        if (Math.abs(minPointSize) > 0 && Math.abs(height) < Math.abs(minPointSize)) {
-          const delta = mathSign(height || minPointSize) * (Math.abs(minPointSize) - Math.abs(height));
-
-          y -= delta;
-          height += delta;
-        }
+        const delta = getMinPointSizeDelta(height, minPointSize, -domainLength);
+        y -= delta;
+        height += delta;
       } else {
         const baseValueScale = xAxis.scale.map(value[0]);
         const currentValueScale = xAxis.scale.map(value[1]);
@@ -1532,10 +1531,7 @@ export function computeBarRectangles({
           x += stackedMinPointSizeShift?.[index] ?? 0;
         }
 
-        if (Math.abs(minPointSize) > 0 && Math.abs(width) < Math.abs(minPointSize)) {
-          const delta = mathSign(width || minPointSize) * (Math.abs(minPointSize) - Math.abs(width));
-          width += delta;
-        }
+        width += getMinPointSizeDelta(width, minPointSize, domainLength);
       }
 
       /*

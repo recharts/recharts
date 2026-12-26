@@ -21,6 +21,7 @@ import {
 } from '../component/LabelList';
 import { Cell } from '../component/Cell';
 import { interpolate, mathSign, noop } from '../util/DataUtils';
+import { getMinPointSizeDelta, getSignedDomainLength } from '../util/minPointSize';
 import {
   BarPositionPosition,
   getCateCoordinateOfBar,
@@ -926,6 +927,8 @@ export function computeRadialBarDataItems({
     return STABLE_EMPTY_ARRAY;
   }
 
+  const domainLength = getSignedDomainLength(layout === 'radial' ? angleAxis.scale : radiusAxis.scale);
+
   return (displayedData ?? []).map((entry: unknown, index: number) => {
     /*
      * `id` from a data entry is never spread on rendered elements to avoid duplicate DOM ids.
@@ -965,10 +968,8 @@ export function computeRadialBarDataItems({
         outerRadius = innerRadius + pos.size;
         let deltaAngle = endAngle - startAngle;
 
-        if (valueAngle != null && Math.abs(minPointSize) > 0 && Math.abs(deltaAngle) < Math.abs(minPointSize)) {
-          const delta = mathSign(deltaAngle || minPointSize) * (Math.abs(minPointSize) - Math.abs(deltaAngle));
-
-          endAngle += delta;
+        if (valueAngle != null) {
+          endAngle += getMinPointSizeDelta(deltaAngle, minPointSize, domainLength);
           deltaAngle = endAngle - startAngle;
         }
 
@@ -1006,10 +1007,10 @@ export function computeRadialBarDataItems({
       if (innerRadius != null && outerRadius != null && startAngle != null) {
         endAngle = startAngle + pos.size;
         const deltaRadius = outerRadius - innerRadius;
-
-        if (Math.abs(minPointSize) > 0 && Math.abs(deltaRadius) < Math.abs(minPointSize)) {
-          const delta = mathSign(deltaRadius || minPointSize) * (Math.abs(minPointSize) - Math.abs(deltaRadius));
-          outerRadius += delta;
+        outerRadius += getMinPointSizeDelta(deltaRadius, minPointSize, domainLength);
+        if (outerRadius < innerRadius) {
+          // The bar grows towards the center, and a Sector can't have its outer radius inside of the inner one
+          [innerRadius, outerRadius] = [outerRadius, innerRadius];
         }
       }
     }
