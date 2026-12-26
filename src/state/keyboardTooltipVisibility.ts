@@ -1,7 +1,14 @@
 import { RechartsRootState } from './store';
 import { Coordinate, PolarCoordinate, TooltipEventType } from '../util/types';
 import { selectCoordinateForDefaultIndex } from './selectors/selectors';
-import { selectPlaceTooltipIndex } from './selectors/tooltipSelectors';
+import {
+  selectPlaceTooltipIndex,
+  selectTooltipAxisDomain,
+  selectTooltipDisplayedData,
+} from './selectors/tooltipSelectors';
+import { selectTooltipAxisDataKey } from './selectors/axisSelectors';
+import { combineActiveTooltipIndex } from './selectors/combiners/combineActiveTooltipIndex';
+import { noInteraction } from './tooltipSlice';
 
 export type VisibleKeyboardIndex = {
   index: number;
@@ -10,14 +17,24 @@ export type VisibleKeyboardIndex = {
 };
 
 /**
- * The keyboard tooltip target for `index`, or `undefined` when that point has been zoomed or panned
- * out of view. The rendered tooltip uses the same rule, see `selectPlaceTooltipIndex`.
+ * The keyboard tooltip target for `index`, or `undefined` when that point is outside of the axis domain,
+ * or has been zoomed or panned out of view. The rendered tooltip uses the same rules, see
+ * `combineActiveTooltipIndex` and `selectPlaceTooltipIndex`.
  */
 export function selectVisibleKeyboardIndex(
   state: RechartsRootState,
   tooltipEventType: TooltipEventType | undefined,
   index: number,
 ): VisibleKeyboardIndex | undefined {
+  const indexInDomain = combineActiveTooltipIndex(
+    { ...noInteraction, index: String(index) },
+    selectTooltipDisplayedData(state),
+    selectTooltipAxisDataKey(state),
+    selectTooltipAxisDomain(state),
+  );
+  if (indexInDomain == null) {
+    return undefined;
+  }
   const placement = selectPlaceTooltipIndex(state)(String(index));
   if (placement != null && !placement.inView) {
     return undefined;
