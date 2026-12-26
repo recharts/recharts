@@ -218,6 +218,50 @@ describe('a Brush placed over the plot area', () => {
       }
     });
 
+    it('should stay hidden after two fingers touched while the first one was over the Brush', () => {
+      const { plot, slide, isHovering } = renderChart();
+      flush(() => fireEvent.touchStart(plot, { touches: [ON_PLOT] }));
+
+      // jsdom does not implement elementFromPoint
+      document.elementFromPoint = vi.fn(() => slide);
+      try {
+        // the second finger is outside of the chart, so the chart gets no touchstart for it
+        flush(() => fireEvent.touchMove(plot, { touches: [ON_BRUSH, { clientX: 180, clientY: 900 }] }));
+      } finally {
+        Reflect.deleteProperty(document, 'elementFromPoint');
+      }
+      flush(() => fireEvent.touchMove(plot, { touches: [ON_PLOT] }));
+      expect(isHovering()).toBe(false);
+
+      flush(() => fireEvent.touchStart(plot, { touches: [ON_PLOT] }));
+      flush(() => fireEvent.touchMove(plot, { touches: [ON_PLOT] }));
+      expect(isHovering()).toBe(true);
+    });
+
+    it('should not let a mouse move from before a touch hide the tooltip of the touch', () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const { plot, isHovering } = renderChart({ throttleDelay: 1000 });
+        act(() => {
+          fireEvent.mouseMove(plot, ON_PLOT);
+          // outside of the plot area, waiting for the timeout
+          fireEvent.mouseMove(plot, { clientX: 180, clientY: 299 });
+        });
+        act(() => {
+          vi.advanceTimersByTime(500);
+          fireEvent.touchStart(plot, { touches: [ON_PLOT] });
+          fireEvent.touchMove(plot, { touches: [ON_PLOT] });
+          fireEvent.touchMove(plot, { touches: [{ ...ON_PLOT, clientX: ON_PLOT.clientX + 40 }] });
+        });
+        act(() => {
+          vi.advanceTimersByTime(2000);
+        });
+        expect(isHovering()).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('should not show when trigger=click and the Brush is clicked', () => {
       const { slide, plot, isClicked } = renderChart({ trigger: 'click' });
       flush(() => fireEvent.click(slide, ON_BRUSH));

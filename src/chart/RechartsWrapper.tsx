@@ -437,7 +437,14 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
     const myOnTouchMove = useCallback(
       (e: React.TouchEvent<HTMLDivElement>) => {
         if (dispatchTouchEvents) {
-          dispatch(isTouchOnBrush(e) ? mouseLeaveChart() : touchEventAction(e));
+          const onBrush = isTouchOnBrush(e);
+          // The middleware shows no tooltip for two fingers, but it must know about them even over the Brush.
+          if (!onBrush || e.touches?.length > 1) {
+            dispatch(touchEventAction(e));
+          }
+          if (onBrush) {
+            dispatch(mouseLeaveChart());
+          }
         }
         dispatch(externalEventAction({ handler: onTouchMove, reactEvent: e }));
       },
