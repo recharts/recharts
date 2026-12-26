@@ -146,8 +146,9 @@ async function getBundledZoomModules(components: ReadonlyArray<string>): Promise
  *
  * The lists below are the zoom modules that charts without zoom still bundle. They are compared exactly,
  * so a change that drops a module from a bundle must also drop it from the list, and the lists only shrink.
- * When the work in #8510 is done, only the small core of zoom stays here: the zoom state and the viewport
- * math that axis selectors apply to the axis range.
+ * What is left is the small core of zoom that every chart needs: the zoom state and its selectors, the
+ * viewport math that axis selectors apply to the axis range, and in cartesian charts the registry through
+ * which zoom controls make series animate through zoom.
  */
 const zoomModulesInChartsWithoutZoom: Record<string, ReadonlyArray<string>> = {
   'LineChart, Line, XAxis, YAxis': [
@@ -194,6 +195,7 @@ describe('tree-shaking: zoom is opt-in', () => {
         'cartesian/zoomedLineLength.ts',
         'chart/zoom/ZoomAndPan.tsx',
         'chart/zoom/wheelGesture.ts',
+        'state/selectors/zoomOffScreenSelectors.ts',
         'state/selectors/zoomProjectionSelectors.ts',
         'util/zoom/projectionMath.ts',
         'util/zoom/viewportMath.ts',
@@ -204,7 +206,7 @@ describe('tree-shaking: zoom is opt-in', () => {
 
   /*
    * ZoomAndPan bundles every gesture, also those its props switch off. Each gesture component bundles only
-   * its own gesture, and none of them bundles the Brush zoom editor, which only ZoomAndPan registers.
+   * its own gesture, and a Brush, which changes the viewport itself, bundles none.
    */
   const gestureModules = [
     'chart/zoom/wheelGesture.ts',
@@ -212,16 +214,16 @@ describe('tree-shaking: zoom is opt-in', () => {
     'chart/zoom/doubleClickGesture.ts',
     'chart/zoom/keyboardGesture.ts',
     'chart/zoom/touchGesture.ts',
-    'chart/zoom/brushZoomEditor.tsx',
   ];
   const gestureModulesByComponent: Record<string, ReadonlyArray<string>> = {
     ZoomWheel: ['chart/zoom/wheelGesture.ts'],
     ZoomPointer: ['chart/zoom/pointerGesture.ts', 'chart/zoom/doubleClickGesture.ts'],
     ZoomKeyboard: ['chart/zoom/keyboardGesture.ts'],
     ZoomTouch: ['chart/zoom/touchGesture.ts'],
+    Brush: [],
   };
   for (const [component, expectedGestureModules] of Object.entries(gestureModulesByComponent)) {
-    it(`${component} bundles only its own gesture`, async () => {
+    it(`${component} bundles no gestures but its own`, async () => {
       const bundledZoomModules = await getBundledZoomModules(['LineChart', 'Line', 'XAxis', 'YAxis', component]);
       expect(bundledZoomModules.filter(module => gestureModules.includes(module)).sort()).toEqual(
         [...expectedGestureModules].sort(),
@@ -231,6 +233,11 @@ describe('tree-shaking: zoom is opt-in', () => {
       );
     }, 60_000);
   }
+
+  it('bundles the merged gesture settings only when a zoom hook reads them', async () => {
+    const bundledZoomModules = await getBundledZoomModules(['LineChart', 'Line', 'XAxis', 'YAxis', 'useZoomGestures']);
+    expect(bundledZoomModules).toContain('chart/zoom/zoomGestureSelectors.ts');
+  }, 60_000);
 
   it('bundles the zoom-aware animation when useZoom is imported', async () => {
     const bundledZoomModules = await getBundledZoomModules(['LineChart', 'Line', 'XAxis', 'YAxis', 'useZoom']);

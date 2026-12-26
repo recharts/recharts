@@ -482,7 +482,11 @@ describe('<ReferenceLine />', () => {
   });
 
   describe('segment with an end that is not a category on the axis', () => {
-    test.each(['discard', 'hidden', 'visible', 'extendDomain'] satisfies ReadonlyArray<IfOverflow>)(
+    /*
+     * A Brush zooms the axis instead of slicing the data, so the category is still on the axis but
+     * outside of the plot. `hidden` clips the element away; `visible` and `extendDomain` draw it.
+     */
+    test.each(['discard'] satisfies ReadonlyArray<IfOverflow>)(
       'should not render a segment when an end is outside the brushed range and ifOverflow=%s',
       ifOverflow => {
         const { container } = render(

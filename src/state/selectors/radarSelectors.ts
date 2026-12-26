@@ -10,7 +10,7 @@ import {
   selectRadiusAxis,
 } from './polarAxisSelectors';
 import { AxisId } from '../cartesianAxisSlice';
-import { selectChartDataAndAlwaysIgnoreIndexes } from './dataSelectors';
+import { selectChartDataState } from './dataSelectors';
 import { ChartDataState } from '../chartDataSlice';
 import { DataKey, LayoutType, PolarViewBoxRequired, TickItem } from '../../util/types';
 import { selectChartLayout } from '../../context/chartLayoutContext';
@@ -188,25 +188,24 @@ export const selectRadarPoints: (
   [
     selectRadiusAxisForRadar,
     selectAngleAxisWithScaleAndViewport,
-    selectChartDataAndAlwaysIgnoreIndexes,
+    selectChartDataState,
     selectSynchronisedRadarDataKey,
     selectBandSizeOfAxis,
   ],
   (
     radiusAxis: RadiusAxisForRadar | undefined,
     angleAxis: AngleAxisForRadar | undefined,
-    { chartData, dataStartIndex, dataEndIndex }: ChartDataState,
+    { chartData }: ChartDataState,
     dataKey: DataKey<any> | undefined,
     bandSize: number | undefined,
   ): RadarComposedData | undefined => {
     if (radiusAxis == null || angleAxis == null || chartData == null || bandSize == null || dataKey == null) {
       return undefined;
     }
-    const displayedData = chartData.slice(dataStartIndex, dataEndIndex + 1);
     return computeRadarPoints({
       radiusAxis,
       angleAxis,
-      displayedData,
+      displayedData: chartData,
       dataKey,
       bandSize,
     });

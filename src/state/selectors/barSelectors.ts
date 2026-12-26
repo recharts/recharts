@@ -1,6 +1,6 @@
 import { createSelector } from 'reselect';
 import { ReactElement } from 'react';
-import { Series } from 'victory-vendor/d3-shape';
+import { Series, SeriesPoint } from 'victory-vendor/d3-shape';
 import { RechartsRootState } from '../store';
 import {
   BaseAxisWithScale,
@@ -13,13 +13,26 @@ import {
 import { isNullish, mathSign } from '../../util/DataUtils';
 import { BarPositionPosition, getBandSizeOfAxis, StackId } from '../../util/ChartUtils';
 import { minPointSizeCallback } from '../../util/BarUtils';
-import { CartesianViewBoxRequired, ChartOffsetInternal, DataKey, LayoutType, TickItem } from '../../util/types';
+import {
+  CartesianViewBoxRequired,
+  ChartOffsetInternal,
+  DataKey,
+  LayoutType,
+  StackOffsetType,
+  TickItem,
+} from '../../util/types';
 import { BarRectangleItem, computeBarRectangles } from '../../cartesian/Bar';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import { ChartData } from '../chartDataSlice';
-import { selectChartDataWithIndexesIfNotInPanoramaPosition3 } from './dataSelectors';
+import { selectChartDataState } from './dataSelectors';
 import { selectAxisViewBox, selectChartOffsetInternal } from './selectChartOffsetInternal';
-import { selectBarCategoryGap, selectBarGap, selectRootBarSize, selectRootMaxBarSize } from './rootPropsSelectors';
+import {
+  selectBarCategoryGap,
+  selectBarGap,
+  selectRootBarSize,
+  selectRootMaxBarSize,
+  selectStackOffsetType,
+} from './rootPropsSelectors';
 import { AllStackGroups, StackDataPoint, StackSeriesIdentifier } from '../../util/stacks/stackTypes';
 import { BarSettings } from '../types/BarSettings';
 import { GraphicalItemId } from '../graphicalItemsSlice';
@@ -171,7 +184,7 @@ export type BarWithPosition = {
    * This structure limits us to having one dataKey only once per stack which I think is reasonable.
    * People who want to have the same data twice can duplicate their data to have two distinct dataKeys.
    */
-  dataKeys: ReadonlyArray<DataKey<any>>;
+  dataKeys: ReadonlyArray<DataKey<unknown>>;
   /**
    * Position of this stack in absolute pixels measured from the start of the chart
    */
@@ -251,26 +264,37 @@ export const selectStackedDataOfItem: (
  * the stack) fixed and only extends the far edge - so a segment stacked on top of an inflated one would
  * otherwise start from the segment's *natural* (un-inflated) position and overlap it.
  *
- * This selector computes, per data index, how far the segments *before* this one in the stack were
+ * This selector computes, per index in the data of this item, how far the segments *before* this one in the stack were
  * pushed out by their own `minPointSize` inflation, so that this segment's whole rectangle can be
  * translated by the same amount and stay attached without overlapping.
  *
  * Sign follows the same convention as the per-segment inflation delta: positive means "further away
  * from the stack's zero baseline", matching whichever direction that already means in `computeBarRectangles`
  * for the given layout.
+ *
+ * With `stackOffset="sign"`, positive and negative segments are two separate stacks that both start from zero,
+ * so a segment is only shifted by the segments on its own side.
  */
 export const selectStackedMinPointSizeShift: (
   state: RechartsRootState,
   id: GraphicalItemId,
   isPanorama: boolean,
 ) => ReadonlyArray<number> | undefined = createSelector(
-  [selectBarStackGroups, selectSynchronisedBarSettings, selectChartLayout, selectXAxisWithScale, selectYAxisWithScale],
+  [
+    selectBarStackGroups,
+    selectSynchronisedBarSettings,
+    selectChartLayout,
+    selectXAxisWithScale,
+    selectYAxisWithScale,
+    selectStackOffsetType,
+  ],
   (
     stackGroups: AllStackGroups | undefined,
     barSettings: BarSettings | undefined,
     layout: LayoutType,
     xAxis: BaseAxisWithScale | undefined,
     yAxis: BaseAxisWithScale | undefined,
+    stackOffset: StackOffsetType,
   ): ReadonlyArray<number> | undefined => {
     if (stackGroups == null || barSettings?.stackId == null) {
       return undefined;
@@ -288,7 +312,10 @@ export const selectStackedMinPointSizeShift: (
     if (myIndex <= 0) {
       return undefined;
     }
-    const shifts: Array<number> = [];
+    // Each item has its own order of data, so points in the same stack are matched by the stacked row they come from.
+    const positiveShifts = new Map<unknown, number>();
+    const negativeShifts = stackOffset === 'sign' ? new Map<unknown, number>() : positiveShifts;
+    const getShifts = (point: SeriesPoint<StackDataPoint>) => (point[1] < point[0] ? negativeShifts : positiveShifts);
     for (let seriesIndex = 0; seriesIndex < myIndex; seriesIndex++) {
       const series = stackedData[seriesIndex];
       const item = graphicalItems[seriesIndex];
@@ -309,11 +336,12 @@ export const selectStackedMinPointSizeShift: (
         const minPointSize = minPointSizeCallback(minPointSizeProp)(point[1], dataIndex);
         if (Math.abs(minPointSize) > 0 && Math.abs(naturalSize) < Math.abs(minPointSize)) {
           const delta = mathSign(naturalSize || minPointSize) * (Math.abs(minPointSize) - Math.abs(naturalSize));
-          shifts[dataIndex] = (shifts[dataIndex] ?? 0) + delta;
+          const shifts = getShifts(point);
+          shifts.set(point.data, (shifts.get(point.data) ?? 0) + delta);
         }
       });
     }
-    return shifts;
+    return stackedData[myIndex]?.map(point => getShifts(point).get(point.data) ?? 0);
   },
 );
 
@@ -332,7 +360,7 @@ export const selectBarRectangles: (
     selectYAxisTicks,
     selectBarPosition,
     selectChartLayout,
-    selectChartDataWithIndexesIfNotInPanoramaPosition3,
+    selectChartDataState,
     selectAxisBandSize,
     selectStackedDataOfItem,
     selectStackedMinPointSizeShift,
@@ -348,7 +376,7 @@ export const selectBarRectangles: (
     yAxisTicks,
     pos: BarPositionPosition | undefined,
     layout: LayoutType,
-    { chartData, dataStartIndex, dataEndIndex },
+    { chartData },
     bandSize,
     stackedData,
     stackedMinPointSizeShift: ReadonlyArray<number> | undefined,
@@ -374,7 +402,7 @@ export const selectBarRectangles: (
     if (data != null && data.length > 0) {
       displayedData = data;
     } else {
-      displayedData = chartData?.slice(dataStartIndex, dataEndIndex + 1);
+      displayedData = chartData;
     }
 
     if (displayedData == null) {
@@ -396,7 +424,6 @@ export const selectBarRectangles: (
       displayedData,
       offset,
       cells,
-      dataStartIndex,
     });
   },
 );

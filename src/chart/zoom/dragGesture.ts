@@ -44,7 +44,7 @@ export function dimensionsToAxis(dimensions: ReadonlyArray<ZoomDimension>): Zoom
  * coordinates.
  */
 export function panWithDrag(
-  geometry: Pick<ZoomGestureApi, 'getOffset'>,
+  geometry: Pick<ZoomGestureApi, 'getOffset' | 'chartPixels'>,
   dimensions: ReadonlyArray<ZoomDimension>,
   from: { clientX: number; clientY: number },
   to: { clientX: number; clientY: number },
@@ -53,13 +53,16 @@ export function panWithDrag(
   if (offset == null || offset.width <= 0 || offset.height <= 0) {
     return [];
   }
+  // In chart pixels, like the plot size, so the content keeps up with the pointer on a scaled chart.
+  const a = geometry.chartPixels(from.clientX, from.clientY);
+  const b = geometry.chartPixels(to.clientX, to.clientY);
   // The content follows the drag, so the view moves the opposite way.
   const pans: Array<{ type: 'pan'; dimension: ZoomDimension; delta: number }> = [];
   if (dimensions.includes('x')) {
-    pans.push({ type: 'pan', dimension: 'x', delta: -(to.clientX - from.clientX) / offset.width });
+    pans.push({ type: 'pan', dimension: 'x', delta: -(b.x - a.x) / offset.width });
   }
   if (dimensions.includes('y')) {
-    pans.push({ type: 'pan', dimension: 'y', delta: -(to.clientY - from.clientY) / offset.height });
+    pans.push({ type: 'pan', dimension: 'y', delta: -(b.y - a.y) / offset.height });
   }
   return pans;
 }

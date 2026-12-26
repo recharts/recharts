@@ -54,29 +54,29 @@ describe('brush and startIndex + endIndex', () => {
         y: '233',
       },
     ]);
-    expect(axisDomainSpy).toHaveBeenLastCalledWith([100, 120, 170, 140]);
+    expect(axisDomainSpy).toHaveBeenLastCalledWith([90, 100, 120, 170, 140, 150, 110]);
     expect(ticksSpy).toHaveBeenLastCalledWith([
       {
         coordinate: 41.25,
-        index: 0,
+        index: 1,
         offset: 36.25,
         value: 100,
       },
       {
         coordinate: 113.75,
-        index: 1,
+        index: 2,
         offset: 36.25,
         value: 120,
       },
       {
         coordinate: 186.25,
-        index: 2,
+        index: 3,
         offset: 36.25,
         value: 170,
       },
       {
         coordinate: 258.75,
-        index: 3,
+        index: 4,
         offset: 36.25,
         value: 140,
       },
@@ -190,29 +190,29 @@ describe('brush and startIndex + endIndex', () => {
       </BarChart>,
     );
 
-    expect(axisDomainSpy).toHaveBeenLastCalledWith([100, 120, 170, 140]);
+    expect(axisDomainSpy).toHaveBeenLastCalledWith([90, 100, 120, 170, 140, 150, 110]);
     expect(ticksSpy).toHaveBeenLastCalledWith([
       {
         coordinate: 41.25,
-        index: 0,
+        index: 1,
         offset: 36.25,
         value: 100,
       },
       {
         coordinate: 113.75,
-        index: 1,
+        index: 2,
         offset: 36.25,
         value: 120,
       },
       {
         coordinate: 186.25,
-        index: 2,
+        index: 3,
         offset: 36.25,
         value: 170,
       },
       {
         coordinate: 258.75,
-        index: 3,
+        index: 4,
         offset: 36.25,
         value: 140,
       },

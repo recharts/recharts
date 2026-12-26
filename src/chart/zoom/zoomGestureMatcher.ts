@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAppSelector } from '../../state/hooks';
-import { selectZoomGestureSettings } from '../../state/selectors/zoomSelectors';
+import { selectZoomGestureSettings } from './zoomGestureSelectors';
 import { useZoomApi } from './useZoomApi';
 import type { AxisId } from '../../state/cartesianAxisSlice';
 import { DEFAULT_MAX_ZOOM } from '../../util/zoom/zoomActions';

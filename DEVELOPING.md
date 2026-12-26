@@ -267,6 +267,88 @@ from the whole es6 folder down to minified and gzipped.
   in `.bundlewatch.config.json` apply after minification and gzip, using the dependencies in the lockfile.
   To check them locally, run `npm run build-es6`, `npm run build-umd`, then `npm run bundlewatch -- --no-compare`.
 
+# Measuring performance
+
+```sh
+npm run perf-report
+```
+
+This compares how much CPU time charts take on your branch and on `main`, in a real browser. The charts are
+stories of the visual regression gallery in `test-vr`. It renders each one, and then hovers, pans or drags the Brush.
+For each chart it shows:
+
+- **first render**: CPU time of the main thread until the chart is there.
+- **per step**: CPU time of one step of the interaction, such as one mouse move.
+- **elements**: how many SVG elements the chart has at the end. Unlike the times, this is exact and the same on every computer.
+
+It builds your branch and the commit where it forked from `origin/main`, the same way as `npm run bundle-report`,
+and both run in the same session, taking turns. The build of `main` is cached, the times never are: they depend on the
+computer and on what else it is doing, so only compare times from the same run. Close other busy programs first.
+
+The whole suite takes about two minutes. While you work on something, measure less:
+
+```sh
+npm run perf-report -- --filter bar
+npm run perf-report -- --filter zoom,brush --points 500,5000
+```
+
+`--filter` searches the listed scenarios. `--story` searches all stories of the gallery instead, so you can measure any
+chart that has a visual regression test. It measures only the first render, unless you pass `--interaction hover`, `hoverPlot`, `brush` or `pan`:
+
+```sh
+npm run perf-report -- --story Treemap
+npm run perf-report -- --story www/Panorama --interaction hover
+```
+
+`--base <ref>` compares with another commit, `--base <ref> --head <ref>` compares any two, `--no-base` only measures your
+branch, `--skip-build` uses your existing es6 build, and `--repeats <n>` changes how many times each chart runs.
+All runs are in `perf-report/data/report.json`, and `perf-report/data/summary.md` is a table to paste in a PR.
+
+The browser is the Chromium that belongs to the installed Playwright, or your Chrome if that is missing.
+To install the former, run `npx playwright install chromium`. Unlike the visual regression tests, this does not need Docker:
+fonts and anti-aliasing do not matter here, and both sides always run in the same browser.
+
+## Reading the result
+
+A time is called slower or faster only when the median changed by 10% or more and every run of one side was slower than
+every run of the other. With fewer than four `--repeats` there is no verdict on times, because then this happens by chance.
+More `--repeats` make the medians steadier, but a change below 10% never gets a verdict: compare the medians yourself.
+Times of one or two milliseconds vary the most. To check that a change is real, run it again with the same `--filter`.
+
+The report never fails because something got slower. It exits with an error only when a scenario cannot run on your branch.
+It does not run in CI.
+
+## Adding a scenario
+
+Add one when you measure something that the suite does not cover yet, instead of writing a script that you throw away.
+A scenario is a story and an interaction, listed in `perf-report/src/scenarios.ts`.
+
+Use an existing story if there is one. Most stories have only a few data points, which is fine for measuring the first render,
+but hides costs that grow with the data. For those, add a story to `test-vr/tests/perf/`:
+
+- Take the amount of data from a `points` prop, with a default. `--points` sets it.
+- Import Recharts from `recharts`. Both sides run the same story, and a base that does not have the feature yet is
+  reported as "could not run" for that story only.
+- Set `isAnimationActive={false}` on the series. How many frames an animation takes depends on the computer.
+- Use the same data every time: no random numbers, no current time.
+- It does not need a spec or a screenshot. It does show up in the gallery preview.
+
+Interactions are in `perf-report/src/interactions.ts`. They only send DOM events, so that they work with any story.
+Every step has to change something in the chart. The report fails the scenario if a step changes nothing, because then it
+measures nothing.
+
+Every listed scenario makes the whole suite slower for everyone. List one if it runs code that the others do not, and
+leave the rest to `--story`.
+
+Then run it with `--filter`, and check that your branch against itself shows no change: commit, and use
+`--base HEAD --head HEAD`.
+
+## Keeping an improvement
+
+Times cannot fail a build reliably, but counts can. When a change makes a chart render fewer elements, render less often or
+calculate less often, also add a unit test in `test` that checks the count.
+To count selector calls, use the `spy` that `createSelectorTestCase` in `test/helper/createSelectorTestCase.tsx` returns.
+
 # Manual testing
 
 ## recharts.github.io local run
@@ -372,6 +454,8 @@ Source code:
 - `www` - source code for Recharts documentation website recharts.github.io
 - `storybook` - Storybook stories for Recharts components, and Storybook config+scaffolding
 - `scripts` - helper scripts for development and releases
+- `bundle-report` - the app that shows the bundle size report
+- `perf-report` - which stories of `test-vr` the performance report measures, and how it interacts with them
 - `.husky` and `.github` - git hooks and GitHub Actions workflows for CI
 
 Autogenerated code:

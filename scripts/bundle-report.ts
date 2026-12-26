@@ -34,10 +34,8 @@
  *
  * Output: <out>/report.json for the app and <out>/summary.md for the PR comment.
  */
-import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -54,9 +52,19 @@ import {
   type BundleReport,
   type BundleSnapshot,
 } from '../bundle-report/src/report.ts';
+import {
+  describeCommit,
+  git,
+  readVersion,
+  repoRoot,
+  resolveCommit,
+  resolveDefaultBase,
+  run,
+  tryGit,
+  withBuiltCommit,
+} from './checkouts.ts';
 
 const currentFile = fileURLToPath(import.meta.url);
-const repoRoot = path.resolve(path.dirname(currentFile), '..');
 const cacheDirectory = path.join(repoRoot, 'node_modules', '.cache', 'bundle-report');
 
 /**
@@ -67,33 +75,9 @@ const MEASURING_CODE = [
   'scripts/treeshaking.ts',
   'scripts/example-bundles.ts',
   'scripts/bundle-report.ts',
+  'scripts/checkouts.ts',
   'package-lock.json',
 ];
-
-function run(command: string, args: ReadonlyArray<string>, cwd: string, env?: NodeJS.ProcessEnv): void {
-  console.log(`$ ${command} ${args.join(' ')}${cwd === repoRoot ? '' : `  (in ${cwd})`}`);
-  execFileSync(command, args, { cwd, stdio: 'inherit', env: env ?? process.env });
-}
-
-function git(args: ReadonlyArray<string>): string {
-  return execFileSync('git', args, { cwd: repoRoot, encoding: 'utf-8' }).trim();
-}
-
-function tryGit(args: ReadonlyArray<string>): string | null {
-  try {
-    return git(args);
-  } catch {
-    return null;
-  }
-}
-
-function readVersion(packageJson: string | null): string | undefined {
-  if (packageJson == null) {
-    return undefined;
-  }
-  const { version } = JSON.parse(packageJson);
-  return typeof version === 'string' ? version : undefined;
-}
 
 const EXAMPLE_BUNDLES_FILE = 'scripts/example-bundles.ts';
 
@@ -179,12 +163,6 @@ async function measure(outputFile: string, label: string, sha: string, examples:
   console.log(`Measured ${snapshot.bundles.length} bundles of ${label}.`);
 }
 
-/** A name for a commit: its package.json version, which many commits share, and its short hash. */
-function describeCommit(sha: string): string {
-  const version = readVersion(tryGit(['show', `${sha}:package.json`]));
-  return version == null ? sha.slice(0, 7) : `${version} (${sha.slice(0, 7)})`;
-}
-
 function measureCheckout(
   packageRoot: string,
   outputFile: string,
@@ -208,15 +186,7 @@ function getMeasurementHash(examples: ReadonlyArray<string>): string {
   return hash.digest('hex').slice(0, 12);
 }
 
-function resolveDefaultBase(): string {
-  const mergeBase = tryGit(['merge-base', 'HEAD', 'origin/main']) ?? tryGit(['merge-base', 'HEAD', 'main']);
-  if (mergeBase == null) {
-    throw new Error('Cannot find where this branch forked from main. Pass --base <ref> or --no-base.');
-  }
-  return mergeBase;
-}
-
-function measureCommit(sha: string, label: string, examples: ReadonlyArray<string>): BundleSnapshot {
+async function measureCommit(sha: string, label: string, examples: ReadonlyArray<string>): Promise<BundleSnapshot> {
   const cacheFile = path.join(cacheDirectory, `${sha}-${getMeasurementHash(examples)}.json`);
   if (fs.existsSync(cacheFile)) {
     console.log(`Using the cached measurement of ${label} (${sha.slice(0, 7)}).`);
@@ -224,24 +194,7 @@ function measureCommit(sha: string, label: string, examples: ReadonlyArray<strin
     return { ...cached, label };
   }
 
-  const worktree = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'recharts-bundle-')));
-  try {
-    run('git', ['worktree', 'add', '--detach', worktree, sha], repoRoot);
-    const commitPackageLock = tryGit(['show', `${sha}:package-lock.json`]);
-    const ownPackageLock = fs.readFileSync(path.join(repoRoot, 'package-lock.json'), 'utf-8').trim();
-    if (commitPackageLock === ownPackageLock) {
-      console.log(`${label} has the same package-lock.json; sharing node_modules.`);
-      fs.symlinkSync(path.join(repoRoot, 'node_modules'), path.join(worktree, 'node_modules'), 'dir');
-    } else {
-      console.log(`${label} has a different package-lock.json; installing its dependencies.`);
-      run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], worktree);
-    }
-    run('npm', ['run', 'build-es6'], worktree);
-    return measureCheckout(worktree, cacheFile, label, sha, examples);
-  } finally {
-    tryGit(['worktree', 'remove', '--force', worktree]);
-    fs.rmSync(worktree, { recursive: true, force: true });
-  }
+  return withBuiltCommit(sha, label, packageRoot => measureCheckout(packageRoot, cacheFile, label, sha, examples));
 }
 
 function printComparison(report: BundleReport): void {
@@ -299,7 +252,6 @@ async function main(): Promise<void> {
   }
 
   const outputDirectory = path.resolve(values.out ?? path.join(repoRoot, 'bundle-report', 'data'));
-  const resolveCommit = (ref: string) => git(['rev-parse', '--verify', `${ref}^{commit}`]);
   const baseSha = values['no-base'] ? null : resolveCommit(values.base ?? resolveDefaultBase());
   const baseLabel = values['base-label'] ?? (values.base == null || baseSha == null ? 'main' : describeCommit(baseSha));
 
@@ -317,7 +269,7 @@ async function main(): Promise<void> {
 
   let head: BundleSnapshot;
   if (headRefSha != null) {
-    head = measureCommit(headRefSha, values['head-label'] ?? describeCommit(headRefSha), examples);
+    head = await measureCommit(headRefSha, values['head-label'] ?? describeCommit(headRefSha), examples);
   } else {
     if (!values['skip-build']) {
       run('npm', ['run', 'build-es6'], repoRoot);
@@ -331,7 +283,7 @@ async function main(): Promise<void> {
       examples,
     );
   }
-  const base = baseSha == null ? null : measureCommit(baseSha, baseLabel, examples);
+  const base = baseSha == null ? null : await measureCommit(baseSha, baseLabel, examples);
 
   const report: BundleReport = {
     schemaVersion: 1,

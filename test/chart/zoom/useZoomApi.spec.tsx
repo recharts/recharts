@@ -7,6 +7,8 @@ import {
   WheelGestureConfig,
 } from '../../../src/chart/zoom/wheelGesture';
 import { Brush, Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
+import { ChartElementContext, createChartElementHost } from '../../../src/context/chartElementContext';
+import { TooltipPortalContext } from '../../../src/context/tooltipPortalContext';
 import { useAppDispatch, useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
 import { setAxisViewport, ZoomAxis } from '../../../src/state/zoomSlice';
@@ -294,6 +296,59 @@ describe('useZoomApi', () => {
     });
   });
 
+  describe('in a chart scaled with CSS', () => {
+    // The wrapper's position on screen, and its CSS `transform: scale(2)`.
+    const screenLeft = 100;
+    const screenTop = 50;
+    const scale = 2;
+    const renderScaled = (): HTMLElement => {
+      const { container } = render(<Chart captured={captured} />);
+      const wrapper = container.querySelector<HTMLElement>('.recharts-wrapper');
+      assertNotNull(wrapper);
+      // The wrapper keeps its 320x240 layout size but covers twice that on screen.
+      vi.spyOn(wrapper, 'getBoundingClientRect').mockReturnValue(
+        getMockDomRect({ left: screenLeft, top: screenTop, width: 320 * scale, height: 240 * scale }),
+      );
+      Object.defineProperty(wrapper, 'offsetWidth', { configurable: true, value: 320 });
+      Object.defineProperty(wrapper, 'offsetHeight', { configurable: true, value: 240 });
+      return container;
+    };
+    const clientX = (chartX: number): number => screenLeft + chartX * scale;
+    const clientY = (chartY: number): number => screenTop + chartY * scale;
+
+    it('maps client coordinates to chart pixels', () => {
+      renderScaled();
+
+      expect(api().chartPixels(clientX(20), clientY(30))).toEqual({ x: 20, y: 30 });
+    });
+
+    it('maps client coordinates to plot fractions', () => {
+      renderScaled();
+      const { left, top, width, height } = plot();
+
+      expect(api().plotFractions(clientX(left + width / 4), clientY(top))).toEqual({ x: 0.25, y: 1 });
+      expect(api().plotFractions(clientX(left), clientY(top + height))).toEqual({ x: 0, y: 0 });
+    });
+
+    it('maps client coordinates to plot pixels', () => {
+      renderScaled();
+      const { left, top } = plot();
+
+      expect(api().plotPixels(clientX(left + 10), clientY(top + 20))).toEqual({ x: left + 10, y: top + 20 });
+    });
+
+    it('tells the plot, the axis bands and the outside apart', () => {
+      const container = renderScaled();
+      const { left, top, width, height } = plot();
+      const surface = container.querySelector('.recharts-surface');
+
+      expect(api().pointerRegion(clientX(left + width / 2), clientY(top + height / 2), surface)).toBe('plot');
+      expect(api().pointerRegion(clientX(left + width / 2), clientY(top + height + 10), surface)).toBe('xAxis');
+      expect(api().pointerRegion(clientX(left - 10), clientY(top + height / 2), surface)).toBe('yAxis');
+      expect(api().pointerRegion(clientX(left + width / 2), clientY(top + height + 40), surface)).toBe('outside');
+    });
+  });
+
   describe('refreshPointer without a position', () => {
     const tooltipActive = () => captured.readState()?.tooltip.axisInteraction.hover.active ?? false;
     const refresh = (...position: [] | [number, number]): void => {
@@ -410,6 +465,60 @@ describe('useZoomGesture', () => {
 
     expect(captured.readState()?.zoom.viewport.x).toEqual({ start: 0.25, end: 0.75 });
     expect(captured.readState()?.zoom.viewport.y).toEqual({ start: 0, end: 1 });
+  });
+
+  it('installs the gesture on the chart when the tooltip portal is elsewhere', () => {
+    const tooltipPortal = document.createElement('div');
+    const { container } = render(
+      <Chart captured={captured}>
+        <TooltipPortalContext.Provider value={tooltipPortal}>
+          <WheelGesture axis="x" />
+        </TooltipPortalContext.Provider>
+      </Chart>,
+    );
+    wheelOverPlot(container);
+
+    expect(captured.readState()?.zoom.viewport.x).toEqual({ start: 0.25, end: 0.75 });
+  });
+
+  it('reattaches when the chart element changes without re-rendering the gesture component', () => {
+    const host = createChartElementHost();
+    const firstElement = document.createElement('div');
+    const secondElement = document.createElement('div');
+    const attached: HTMLElement[] = [];
+    const cleanedUp: HTMLElement[] = [];
+    const installer = vi.fn((gestureApi: ZoomGestureApi) => {
+      attached.push(gestureApi.element);
+      return () => {
+        cleanedUp.push(gestureApi.element);
+      };
+    });
+    let renders = 0;
+
+    function CountingGesture(): null {
+      renders += 1;
+      useZoomGesture(installer, { maxZoom: 25 }, defaultAxisIds);
+      return null;
+    }
+
+    host.setElement(firstElement);
+    const { unmount } = render(
+      <ChartElementContext.Provider value={host}>
+        <CountingGesture />
+      </ChartElementContext.Provider>,
+    );
+
+    expect(renders).toBe(1);
+    expect(attached).toEqual([firstElement]);
+    expect(cleanedUp).toEqual([]);
+
+    host.setElement(secondElement);
+    expect(renders).toBe(1);
+    expect(attached).toEqual([firstElement, secondElement]);
+    expect(cleanedUp).toEqual([firstElement]);
+
+    unmount();
+    expect(cleanedUp).toEqual([firstElement, secondElement]);
   });
 
   it('uses the latest config without re-installing', () => {

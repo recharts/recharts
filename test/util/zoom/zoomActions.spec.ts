@@ -85,6 +85,14 @@ describe('zoomActions', () => {
       expect(getViewportWidth(result)).toBeCloseTo(0.25);
     });
 
+    it('keeps the minimum width when a tiny selection is at the start edge', () => {
+      expectViewportCloseTo(selectDimension(FULL_VIEWPORT, 0.01, 0.03, 4), { start: 0, end: 0.25 });
+    });
+
+    it('keeps the minimum width when a tiny selection is at the end edge', () => {
+      expectViewportCloseTo(selectDimension(FULL_VIEWPORT, 0.97, 0.99, 4), { start: 0.75, end: 1 });
+    });
+
     it('never selects a window wider than the current one', () => {
       const result = selectDimension({ start: 0.45, end: 0.55 }, 0.5, 0.5, 4);
       expect(getViewportWidth(result)).toBeCloseTo(0.1);
@@ -139,6 +147,18 @@ describe('clampDimensionToMaxZoomAnchored', () => {
     const result = clampDimensionToMaxZoomAnchored(next, previous, maxZoom);
     expect(result.end).toBeCloseTo(0.6);
     expect(getViewportWidth(result)).toBeCloseTo(0.25);
+  });
+
+  it('keeps the minimum width by shifting the start when the anchored start is near the end edge', () => {
+    const previous: AxisViewport = { start: 0.9, end: 1 };
+    const next: AxisViewport = { start: 0.9, end: 0.92 };
+    expectViewportCloseTo(clampDimensionToMaxZoomAnchored(next, previous, maxZoom), { start: 0.75, end: 1 });
+  });
+
+  it('keeps the minimum width by shifting the end when the anchored end is near the start edge', () => {
+    const previous: AxisViewport = { start: 0, end: 0.1 };
+    const next: AxisViewport = { start: 0.08, end: 0.1 };
+    expectViewportCloseTo(clampDimensionToMaxZoomAnchored(next, previous, maxZoom), { start: 0, end: 0.25 });
   });
 
   it('passes through a width-preserving move (slide) untouched', () => {

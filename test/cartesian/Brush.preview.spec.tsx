@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Area, AreaChart, Bar, BarChart, Brush, ComposedChart, Line, LineChart, ReferenceLine, YAxis } from '../../src';
 import * as lineModule from '../../src/cartesian/Line';
 import * as areaModule from '../../src/cartesian/Area';
-import { selectChartDataWithIndexes } from '../../src/state/selectors/dataSelectors';
+import { selectVisibleDataIndexes } from '../../src/state/selectors/visibleDataSelectors';
 import { createSelectorTestCase, rechartsTestRender } from '../helper/createSelectorTestCase';
 import { assertNotNull } from '../helper/assertNotNull';
 import { expectLastCalledWith } from '../helper/expectLastCalledWith';
@@ -28,7 +28,7 @@ describe.each(['Line', 'Area'] as const)('Brush %s preview calculations', series
         </ComposedChart>
       );
     });
-    const { container, spy } = renderTestCase(selectChartDataWithIndexes);
+    const { container, spy } = renderTestCase(selectVisibleDataIndexes);
     const preview = container.querySelector('.recharts-brush .recharts-curve');
     const slider = container.querySelector('.recharts-brush-traveller');
     assertNotNull(preview);
@@ -46,19 +46,13 @@ describe.each(['Line', 'Area'] as const)('Brush %s preview calculations', series
     fireEvent.mouseUp(slider);
     act(() => vi.runOnlyPendingTimers());
 
-    expectLastCalledWith(spy, {
-      chartData: data,
-      computedData: undefined,
-      dataStartIndex: 14,
-      dataEndIndex: 29,
+    expectLastCalledWith(spy, { startIndex: 15, endIndex: 29 });
+    // The Brush zooms the main chart instead of slicing its data: whatever is recomputed, it uses all the data.
+    // It recomputes once per mouse move, and never for the preview.
+    expect(compute.mock.calls.length).toBeLessThanOrEqual(20);
+    compute.mock.calls.forEach(([input]) => {
+      expect(input.displayedData).toEqual(data);
     });
-    expect(compute).toHaveBeenCalledTimes(14);
-    for (let startIndex = 1; startIndex <= 14; startIndex++) {
-      expect(compute).toHaveBeenNthCalledWith(
-        startIndex,
-        expect.objectContaining({ displayedData: data.slice(startIndex) }),
-      );
-    }
   });
 });
 

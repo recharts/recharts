@@ -5,5 +5,5 @@ import { BaseCartesianGraphicalItemSettings } from '../graphicalItemsSlice';
 export type LineSettings = BaseCartesianGraphicalItemSettings & {
   type: 'line';
   data: ChartData | undefined;
-  dataKey: DataKey<any> | undefined;
+  dataKey: DataKey<unknown> | undefined;
 };

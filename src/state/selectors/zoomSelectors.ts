@@ -1,8 +1,6 @@
-import { createSelector } from 'reselect';
 import { RechartsRootState } from '../store';
-import type { ZoomGestureSettings } from '../../chart/zoom/zoomGestureSettings';
 import { AxisViewport, isFullViewport } from '../../util/zoom/viewport';
-import type { ZoomDimension, ZoomGestureKind, ZoomGestureRegistration, ZoomState } from '../zoomSlice';
+import type { ZoomDimension, ZoomState } from '../zoomSlice';
 import { isZoomSupported } from '../../util/zoom/zoomSupport';
 
 /**
@@ -28,36 +26,21 @@ export const selectIsZoomed = (state: RechartsRootState): boolean =>
  */
 export const selectIsZoomSupported = (state: RechartsRootState): boolean => isZoomSupported(state.options.chartName);
 
-const noGestures: ZoomGestureSettings = {
-  wheel: null,
-  pointer: null,
-  keyboard: null,
-  touch: null,
-};
-
-function withGestureSettings<Kind extends ZoomGestureKind>(
-  gestures: ZoomGestureSettings,
-  { kind, settings }: ZoomGestureRegistration<Kind>,
-): ZoomGestureSettings {
-  return { ...gestures, [kind]: settings };
-}
-
-const selectZoomGestureRegistrations = (state: RechartsRootState) => state.zoom.gestures;
-
-/**
- * The settings of the zoom gestures installed on the chart; a gesture that is not installed is `null`.
- *
- * When more than one component installs the same gesture, which settings show here is not
- * defined: today the latest registration wins.
- */
-export const selectZoomGestureSettings: (state: RechartsRootState) => ZoomGestureSettings = createSelector(
-  [selectZoomGestureRegistrations],
-  (registrations): ZoomGestureSettings => Object.values(registrations).reduce(withGestureSettings, noGestures),
-);
-
 /**
  * The `aria-keyshortcuts` value for the installed keyboard zoom gesture, or `null` when that
  * gesture is not installed. A `null` here means the chart surface must not carry the attribute.
+ *
+ * Every chart reads this, so it walks the registrations itself instead of merging all gesture
+ * settings with `selectZoomGestureSettings`, which only the zoom hooks bundle. Like that selector,
+ * the latest keyboard registration wins.
  */
-export const selectAriaKeyShortcuts = (state: RechartsRootState): string | null =>
-  selectZoomGestureSettings(state).keyboard?.ariaKeyShortcuts ?? null;
+export const selectAriaKeyShortcuts = (state: RechartsRootState): string | null => {
+  let ariaKeyShortcuts: string | null = null;
+  for (const { kind, settings } of Object.values(state.zoom.gestures)) {
+    // The type of a registration does not tie its settings to its kind, so `in` narrows them.
+    if (kind === 'keyboard' && 'ariaKeyShortcuts' in settings) {
+      ariaKeyShortcuts = settings.ariaKeyShortcuts;
+    }
+  }
+  return ariaKeyShortcuts;
+};

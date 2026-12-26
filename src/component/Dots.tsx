@@ -1,11 +1,10 @@
 import * as React from 'react';
 import { cloneElement, isValidElement } from 'react';
-import { Dot, type Props as DotProps } from '../shape/Dot';
+import { Dot, type Props as DotProps, readClipDot } from '../shape/Dot';
 import { DotSymbol, getDotSymbol } from '../shape/DotSymbol';
 import { Layer } from '../container/Layer';
 import { DataKey, DotItemDotProps, DotType } from '../util/types';
 import { clsx } from '../util/clsx';
-import { isClipDot } from '../util/ReactUtils';
 import { svgPropertiesAndEventsFromUnknown } from '../util/svgPropertiesAndEvents';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
 import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
@@ -89,9 +88,14 @@ interface DotsProps extends ZIndexable {
    */
   needClip?: boolean;
   /**
-   * Clip path ID (cartesian only)
+   * Clip path ID (cartesian only). The dots are clipped with `clipPath-${clipPathId}`, or with
+   * `clipPath-dots-${clipPathId}` when the `dot` option sets `clipDot: false`.
    */
   clipPathId?: string;
+  /**
+   * Finds the dots that zoom moved out of sight (cartesian only). They are not rendered.
+   */
+  isOffScreen?: (point: DotPoint) => boolean;
 }
 
 export function Dots({
@@ -104,16 +108,19 @@ export function Dots({
   unthemedColors,
   needClip,
   clipPathId,
+  isOffScreen,
   zIndex = DefaultZIndexes.scatter,
 }: DotsProps) {
   if (!shouldRenderDots(points, dot)) {
     return null;
   }
 
-  const clipDot = isClipDot(dot);
   const customDotProps = svgPropertiesAndEventsFromUnknown(dot);
 
   const dots = points.map((entry, i) => {
+    if (isOffScreen?.(entry)) {
+      return null;
+    }
     const entrySvgProps = getEntrySvgProps(entry.payload);
     const dotProps: DotItemDotProps = {
       r: 3,
@@ -140,7 +147,7 @@ export function Dots({
 
   const layerProps: { clipPath?: string } = {};
   if (needClip && clipPathId != null) {
-    layerProps.clipPath = `url(#clipPath-${clipDot ? '' : 'dots-'}${clipPathId})`;
+    layerProps.clipPath = `url(#clipPath-${readClipDot(dot) ? '' : 'dots-'}${clipPathId})`;
   }
 
   return (
