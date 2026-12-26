@@ -673,30 +673,26 @@ function ScatterLabelListProvider({
   children: ReactNode;
 }) {
   const chartViewBox = useViewBox();
-  const labelColors: DataLabelColors = useMemo(
-    () => ({
-      hasFilledShapes: false,
-      getShapeColors: (index: number) =>
-        getEntryShapeColors(points[index]?.payload, seriesFill, seriesStroke, unthemedColors),
-    }),
-    [points, seriesFill, seriesStroke, unthemedColors],
-  );
   // Most Scatters have no labels, and this list is as long as the data: build it only when a LabelList reads it.
   const getLabelListEntries = useMemo(
     () =>
       once(() =>
-        points?.map((point): CartesianLabelListEntry => {
+        points?.flatMap((point, index): CartesianLabelListEntry | [] => {
+          // A missing value has no position, so there is nowhere to put its label.
+          if (point.x == null || point.y == null) {
+            return [];
+          }
           const viewBox: TrapezoidViewBox = {
             /*
              * Scatter label uses x and y as the reference point for the label,
              * not cx and cy.
              */
-            x: point.x ?? 0,
+            x: point.x,
             /*
              * Scatter label uses x and y as the reference point for the label,
              * not cx and cy.
              */
-            y: point.y ?? 0,
+            y: point.y,
             width: point.width,
             height: point.height,
             lowerWidth: point.width,
@@ -714,10 +710,19 @@ function ScatterLabelListProvider({
             viewBox,
             parentViewBox: chartViewBox,
             fill: undefined,
+            originalDataIndex: index,
           };
         }),
       ),
     [chartViewBox, points],
+  );
+  const labelColors: DataLabelColors = useMemo(
+    () => ({
+      hasFilledShapes: false,
+      getShapeColors: (index: number) =>
+        getEntryShapeColors(getLabelListEntries()?.[index]?.payload, seriesFill, seriesStroke, unthemedColors),
+    }),
+    [getLabelListEntries, seriesFill, seriesStroke, unthemedColors],
   );
 
   return (

@@ -659,10 +659,14 @@ function AreaLabelListProvider({
   const getLabelListEntries = useMemo(
     () =>
       once(() =>
-        points.map((point): CartesianLabelListEntry => {
+        points.flatMap((point, index): CartesianLabelListEntry | [] => {
+          // A missing value has no position, so there is nowhere to put its label.
+          if (point.x == null || point.y == null) {
+            return [];
+          }
           const viewBox: TrapezoidViewBox = {
-            x: point.x ?? 0,
-            y: point.y ?? 0,
+            x: point.x,
+            y: point.y,
             width: 0,
             lowerWidth: 0,
             upperWidth: 0,
@@ -675,6 +679,7 @@ function AreaLabelListProvider({
             parentViewBox: undefined,
             viewBox,
             fill: undefined,
+            originalDataIndex: index,
           };
         }),
       ),
