@@ -138,16 +138,19 @@ describe('Bar stacked with truncateByDomain', () => {
 
     test('selectDisplayedStackedData', () => {
       const { spy } = renderTestCase(state => selectDisplayedStackedData(state, 'yAxis', 0, false));
-      expect(spy).toHaveBeenLastCalledWith([
-        {
-          'bar-losses': 0,
-          'bar-wins': 0,
-        },
-        {
-          'bar-losses': -5,
-          'bar-wins': 3,
-        },
-      ]);
+      expect(spy).toHaveBeenLastCalledWith({
+        rows: [
+          {
+            'bar-losses': 0,
+            'bar-wins': 0,
+          },
+          {
+            'bar-losses': -5,
+            'bar-wins': 3,
+          },
+        ],
+        rowIndexes: { 'bar-wins': [0, 1], 'bar-losses': [0, 1] },
+      });
     });
 
     test('selectStackGroups', () => {

@@ -77,7 +77,7 @@ import { pickAxisId } from './pickAxisId';
 import { combineAxisRangeWithReverse } from './combiners/combineAxisRangeWithReverse';
 import { DEFAULT_X_AXIS_HEIGHT, DEFAULT_Y_AXIS_WIDTH } from '../../util/Constants';
 import { getStackSeriesIdentifier } from '../../util/stacks/getStackSeriesIdentifier';
-import { AllStackGroups, StackGroup } from '../../util/stacks/stackTypes';
+import { AllStackGroups, StackGroup, StackSeries } from '../../util/stacks/stackTypes';
 import { combineDisplayedStackedData, DisplayedStackedData } from './combiners/combineDisplayedStackedData';
 import { isStackedGraphicalItem, type StackedGraphicalItem } from '../types/StackedGraphicalItem';
 import { ErrorBarsSettings, ErrorBarsState } from '../errorBarSlice';
@@ -467,11 +467,7 @@ export const selectCategoricalViewport = (state: RechartsRootState): AxisViewpor
 /** How the value axis fits the visible data, or `undefined` when it keeps the domain of all the data. */
 const selectActiveValueAxisFit = (state: RechartsRootState): ValueAxisFit | undefined => {
   const fit = state.zoom.valueAxisFit;
-  if (
-    fit == null ||
-    isFullViewport(selectCategoricalViewport(state)) ||
-    Object.keys(state.zoom.fullValueDomainOwners).length > 0
-  ) {
+  if (fit == null || isFullViewport(selectCategoricalViewport(state)) || Object.keys(state.zoom.controls).length > 0) {
     return undefined;
   }
   return fit;
@@ -702,10 +698,10 @@ export type AppliedChartDataWithErrorDomain = {
  * @param relevantErrorBars Error bars that are relevant for the current axis and layout and all that.
  * @return either undefined or an array of ErrorValue
  */
-export function getErrorDomainByDataKey(
-  entry: unknown,
+export function getErrorDomainByDataKey<DataPointType>(
+  entry: DataPointType,
   appliedValue: unknown,
-  relevantErrorBars: ReadonlyArray<ErrorBarsSettings> | undefined,
+  relevantErrorBars: ReadonlyArray<ErrorBarsSettings<DataPointType>> | undefined,
 ): ReadonlyArray<number> {
   if (!relevantErrorBars) {
     return [];
@@ -768,8 +764,24 @@ export const selectDisplayedStackedData: (
   combineDisplayedStackedData,
 );
 
+/**
+ * Puts the points of a stack series in the order of the data of its graphical item,
+ * so that everyone can find the point of a data entry by the index of the entry.
+ */
+const alignSeriesWithItemData = (
+  series: StackSeries,
+  rowIndexes: ReadonlyArray<number> | undefined,
+  rowCount: number,
+): StackSeries => {
+  if (rowIndexes == null || (rowIndexes.length === rowCount && rowIndexes.every((row, index) => row === index))) {
+    return series;
+  }
+  const points = rowIndexes.map(row => series[row]).filter(isNotNil);
+  return Object.assign(points, { key: series.key, index: series.index });
+};
+
 export const combineStackGroups = (
-  displayedData: DisplayedStackedData,
+  { rows, rowIndexes }: DisplayedStackedData,
   items: ReadonlyArray<StackedGraphicalItem>,
   stackOffsetType: StackOffsetType,
   reverseStackOrder: boolean,
@@ -798,8 +810,10 @@ export const combineStackGroups = (
       return [
         stackId,
         {
-          // @ts-expect-error getStackedData requires that the input is array of objects, Recharts does not test for that
-          stackedData: getStackedData(displayedData, dataKeys, stackOffsetType),
+          // @ts-expect-error d3 types say that points refer to the input rows, but StackSeries describes only their values
+          stackedData: getStackedData(rows, dataKeys, stackOffsetType).map((series: StackSeries) =>
+            alignSeriesWithItemData(series, rowIndexes[series.key], rows.length),
+          ),
           graphicalItems: orderedGraphicalItems,
         },
       ];

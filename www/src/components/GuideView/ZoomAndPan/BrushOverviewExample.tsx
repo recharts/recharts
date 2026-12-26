@@ -5,7 +5,7 @@ const data = generateMockData(60, 17);
 const chartStyle = { width: '100%', maxWidth: 700, maxHeight: '70vh', aspectRatio: 1.8 };
 
 /*
- * With ZoomAndPan in the chart, the Brush shows all the data and a window over the zoom viewport.
+ * The Brush shows all the data and a window over the zoom viewport.
  * Zoom with the wheel and the window follows; drag the window or its edges and the chart follows.
  */
 export default function BrushOverviewExample() {

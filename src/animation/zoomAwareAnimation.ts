@@ -24,6 +24,8 @@ import type {
 const sameGeometries = <Geometry>(previous: Geometry, next: Geometry, equal: (a: unknown, b: unknown) => boolean) =>
   equal(previous, next);
 
+const keepFrame = <Geometry>(frame: Geometry): Geometry => frame;
+
 function makeToZoomed<Geometry>(
   zoomedGeometry: Geometry,
   geometry: Geometry,
@@ -31,7 +33,7 @@ function makeToZoomed<Geometry>(
   project: GeometryProjector<Geometry>,
 ): ZoomAnimationCache<Geometry>['toZoomed'] {
   if (isIdentityProjection(projection)) {
-    return frame => frame;
+    return keepFrame;
   }
   return (frame, animationElapsedTime) => {
     if (animationElapsedTime >= 1 && geometriesEqual(frame, geometry)) {
@@ -48,7 +50,26 @@ function zoomAwareStep<Geometry>(
   projection: ZoomProjection,
   project: GeometryProjector<Geometry>,
   sameItems: SameItems<Geometry> = sameGeometries,
+  isStatic: boolean = false,
 ): ZoomAnimationStep<Geometry> {
+  if (isStatic) {
+    // A zoom keeps the animation input, also when it moves the value axis: a new one would mount every element again.
+    const staticInput =
+      previous != null && (previous.rawInput === animationInput || previous.projection !== projection)
+        ? previous.stableInput
+        : animationInput;
+    return {
+      animation: { animationInput: staticInput, geometry: zoomedGeometry, toZoomed: keepFrame },
+      memory: {
+        projection,
+        rawInput: animationInput,
+        stableInput: staticInput,
+        geometry: zoomedGeometry,
+        isStatic,
+      },
+    };
+  }
+
   const cache = previous?.cache;
   const sameInputs =
     cache != null &&
@@ -67,7 +88,13 @@ function zoomAwareStep<Geometry>(
 
   let stableInput = animationInput;
   let geometry = unzoomedGeometry;
-  if (previous != null && previous.rawInput === animationInput && previous.projection === projection) {
+  if (previous?.isStatic && !isIdentityProjection(previous.projection)) {
+    /*
+     * The animation was just switched on, and the items it would start from are zoomed. With the same input,
+     * the series first renders its final frame, and starts the next animation from there.
+     */
+    stableInput = previous.stableInput;
+  } else if (previous != null && previous.rawInput === animationInput && previous.projection === projection) {
     // Nothing changed.
     stableInput = previous.stableInput;
     geometry = previous.geometry;

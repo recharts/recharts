@@ -1503,6 +1503,44 @@ describe('minPointSize in a stacked bar chart, https://github.com/recharts/recha
     expect(seg3.y + seg3.height).toBeCloseTo(seg2.y, 5);
   });
 
+  it.each([
+    { name: 'negative', row: { name: 'a', small: -1, opposite: 50, same: -50 } },
+    { name: 'positive', row: { name: 'a', small: 1, opposite: -50, same: 50 } },
+  ])(
+    'shifts only the segments on the same side of zero when stackOffset="sign" and the $name segment is inflated',
+    ({ row }) => {
+      const renderSegments = (minPointSize: number): ReadonlyArray<{ top: number; bottom: number }> => {
+        const { container } = renderWithStrictMode(
+          <BarChart width={200} height={400} data={[row]} stackOffset="sign">
+            <XAxis dataKey="name" />
+            <YAxis domain={[-100, 100]} />
+            <Bar dataKey="small" stackId="s" minPointSize={minPointSize} isAnimationActive={false} />
+            <Bar dataKey="opposite" stackId="s" isAnimationActive={false} />
+            <Bar dataKey="same" stackId="s" isAnimationActive={false} />
+          </BarChart>,
+        );
+        return Array.from(getAllBarPaths(container)).map(path => {
+          const y = Number(path.getAttribute('y'));
+          const height = Number(path.getAttribute('height'));
+          return { top: Math.min(y, y + height), bottom: Math.max(y, y + height) };
+        });
+      };
+
+      const [, naturalOpposite] = renderSegments(0);
+      const [small, opposite, same] = renderSegments(20);
+
+      expect(small.bottom - small.top).toBeCloseTo(20, 5);
+      // the segment on the other side still starts from zero
+      expect(opposite).toEqual(naturalOpposite);
+      // the segment on the same side stays attached to the inflated one
+      if (row.small < 0) {
+        expect(same.top).toBeCloseTo(small.bottom, 5);
+      } else {
+        expect(same.bottom).toBeCloseTo(small.top, 5);
+      }
+    },
+  );
+
   it('still avoids overlap when a Brush selects data after the first row', () => {
     const stackData = [
       { name: 'skipped', small: 50, big: 50 },

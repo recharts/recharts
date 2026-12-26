@@ -495,17 +495,7 @@
       "count": 2
     }
   },
-  "src/state/errorBarSlice.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/state/externalEventsMiddleware.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/state/graphicalItemsSlice.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
     }
@@ -543,11 +533,6 @@
       "count": 2
     }
   },
-  "src/state/selectors/selectors.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/state/selectors/tooltipSelectors.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
@@ -572,16 +557,6 @@
     }
   },
   "src/state/types/ScatterSettings.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/state/types/StackedGraphicalItem.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/synchronisation/types.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
     }
@@ -1075,11 +1050,6 @@
     },
     "@typescript-eslint/no-explicit-any": {
       "count": 4
-    }
-  },
-  "test/util/getSliced.spec.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
     }
   },
   "test/util/svgPropertiesNoEvents.spec.tsx": {

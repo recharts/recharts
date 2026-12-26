@@ -357,10 +357,6 @@ export function ZoomAndPanGuide() {
         <code>{`<ZoomWheel bindings={zoomBindingsX.wheel} />`}</code>. Touch is the largest gesture, so a chart for
         desktop only saves the most by leaving it out.
       </p>
-      <p>
-        Only <code>ZoomAndPan</code> turns a <LinkToApi>Brush</LinkToApi> into an overview of the viewport, described
-        below.
-      </p>
       <CodeEditorWithPreview
         Component={SingleGesturesExample}
         sourceCode={singleGesturesExampleSource}
@@ -380,21 +376,24 @@ export function ZoomAndPanGuide() {
 
       <h2>Brush as an overview</h2>
       <p>
-        Add a <LinkToApi>Brush</LinkToApi> to a chart with <code>ZoomAndPan</code> and it becomes an overview of the
-        zoom viewport. Its panorama always shows all the data, and its window shows the part the chart zooms into. The
-        window follows the viewport however it changes: gestures, <code>useZoom()</code> and synced charts. Drag the
-        window to pan, or drag its edges or move them with the arrow keys to zoom. It moves smoothly between data
-        points, and its edges stop at <code>maxZoom</code> of <code>ZoomAndPan</code>.
+        A <LinkToApi>Brush</LinkToApi> is an overview of the zoom viewport, with or without <code>ZoomAndPan</code>. Its
+        panorama always shows all the data, and its window shows the part the chart zooms into. The window follows the
+        viewport however it changes: gestures, <code>useZoom()</code> and synced charts. Drag the window to pan, or drag
+        its edges or move them with the arrow keys to zoom. It moves smoothly between data points.
       </p>
       <p>
-        The Brush is horizontal, so it always edits the <code>x</code> viewport: the category axis of a horizontal
-        chart, and the value axis of a <code>layout=&quot;vertical&quot;</code> one. In this mode it does not slice the
-        data. <code>startIndex</code> and <code>endIndex</code> set the viewport to those data points.{' '}
-        <code>onChange</code> and <code>onDragEnd</code> report the first and the last visible data index, and{' '}
-        <code>onChange</code> also fires when a gesture or <code>useZoom()</code> moves it. Passing those indexes back
-        as <code>startIndex</code> and <code>endIndex</code> does not snap the viewport to the data points.{' '}
-        <code>gap</code> sets how far an arrow key moves an edge. Read the exact viewport with <code>useZoom()</code>.
-        Without <code>ZoomAndPan</code> the Brush selects whole data points.
+        The Brush edits the viewport of the category axis: <code>x</code> in a horizontal chart, and <code>y</code> in a{' '}
+        <code>layout=&quot;vertical&quot;</code> one. <code>startIndex</code> and <code>endIndex</code> set the viewport
+        to those data points. <code>onChange</code> and <code>onDragEnd</code> report the first and the last visible
+        data index, and <code>onChange</code> also fires when a gesture or <code>useZoom()</code> moves it. Passing
+        those indexes back as <code>startIndex</code> and <code>endIndex</code> does not snap the viewport to the data
+        points. <code>gap</code> sets how far an arrow key moves an edge. Read the exact viewport with{' '}
+        <code>useZoom()</code>.
+      </p>
+      <p>
+        Two things depend on <code>ZoomAndPan</code>. With it, the value axis keeps the domain of all the data, and the
+        Brush zooms in up to its <code>maxZoom</code>. With only a Brush, the value axis fits the visible data, and the
+        Brush zooms in up to one data point.
       </p>
       <CodeEditorWithPreview
         Component={BrushOverviewExample}
@@ -473,11 +472,6 @@ type ZoomViewport = { x?: AxisViewport; y?: AxisViewport };
         bars, grid, ticks and reference elements all use the same scales, so they all follow the zoom, and the plot clip
         path hides what falls outside. The tooltip uses the same scales too, so it stays on the right data point.
       </p>
-      <p>
-        This is different from a <LinkToApi>Brush</LinkToApi> without <code>ZoomAndPan</code>, which selects an index
-        range. That Brush moves by whole data points; zoom moves smoothly, also between categories.
-      </p>
-
       <h3>Dots at the edge</h3>
       <p>
         The dots of a <LinkToApi>Line</LinkToApi> or an <LinkToApi>Area</LinkToApi> are clipped like the line itself, so

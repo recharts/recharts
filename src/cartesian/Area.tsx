@@ -831,6 +831,8 @@ function AreaWithAnimation({
     zoomedGeometry,
     zoomProjection,
     layout === 'vertical' ? projectVerticalArea : projectHorizontalArea,
+    undefined,
+    isAnimationActive === false,
   );
   const { animationInput } = zoomAware;
   const zoomAwareInterpolate = useZoomAwareInterpolator(
@@ -838,6 +840,7 @@ function AreaWithAnimation({
     defaultAreaAnimateItems,
     zoomProjection,
     projectCoordinates,
+    isAnimationActive === false,
   );
   // Animate in un-zoomed positions; every frame is projected with the current zoom before rendering.
   const { points: animatedPoints, baseLine: animatedBaseLine } = zoomAware.geometry;

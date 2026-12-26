@@ -9,7 +9,6 @@ import { ReportEventSettings } from '../state/ReportEventSettings';
 import { CartesianChartProps, Margin, TooltipEventType } from '../util/types';
 import { TooltipPayloadSearcher } from '../state/tooltipSlice';
 import { CategoricalChart } from './CategoricalChart';
-import { ZoomAnimationRegistryProvider } from '../animation/zoomAnimationRegistry';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
 import { initialEventSettingsState } from '../state/eventSettingsSlice';
 
@@ -84,9 +83,7 @@ export const CartesianChart = forwardRef<SVGSVGElement, CartesianChartOptions>(f
         className={rootChartProps.className}
         reverseStackOrder={rootChartProps.reverseStackOrder}
       />
-      <ZoomAnimationRegistryProvider>
-        <CategoricalChart {...rootChartProps} ref={ref} />
-      </ZoomAnimationRegistryProvider>
+      <CategoricalChart {...rootChartProps} ref={ref} />
     </RechartsStoreProvider>
   );
 });
