@@ -238,29 +238,30 @@ describe('a Brush placed over the plot area', () => {
       expect(isHovering()).toBe(true);
     });
 
-    it('should not let a mouse move from before a touch hide the tooltip of the touch', () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      try {
-        const { plot, isHovering } = renderChart({ throttleDelay: 1000 });
-        act(() => {
-          fireEvent.mouseMove(plot, ON_PLOT);
-          // outside of the plot area, waiting for the timeout
-          fireEvent.mouseMove(plot, { clientX: 180, clientY: 299 });
+    it.each(['raf', 1000] as const)(
+      'should not let a mouse move from before a touch hide the tooltip of the touch when throttleDelay=%s',
+      throttleDelay => {
+        vi.useFakeTimers({
+          toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout'],
         });
-        act(() => {
-          vi.advanceTimersByTime(500);
-          fireEvent.touchStart(plot, { touches: [ON_PLOT] });
-          fireEvent.touchMove(plot, { touches: [ON_PLOT] });
-          fireEvent.touchMove(plot, { touches: [{ ...ON_PLOT, clientX: ON_PLOT.clientX + 40 }] });
-        });
-        act(() => {
-          vi.advanceTimersByTime(2000);
-        });
-        expect(isHovering()).toBe(true);
-      } finally {
-        vi.useRealTimers();
-      }
-    });
+        try {
+          const { plot, isHovering } = renderChart({ throttleDelay });
+          act(() => {
+            // outside of the plot area, still waiting when the touch starts
+            fireEvent.mouseMove(plot, { clientX: 180, clientY: 299 });
+            fireEvent.touchStart(plot, { touches: [ON_PLOT] });
+            fireEvent.touchMove(plot, { touches: [ON_PLOT] });
+            fireEvent.touchMove(plot, { touches: [{ ...ON_PLOT, clientX: ON_PLOT.clientX + 40 }] });
+          });
+          act(() => {
+            vi.advanceTimersByTime(2000);
+          });
+          expect(isHovering()).toBe(true);
+        } finally {
+          vi.useRealTimers();
+        }
+      },
+    );
 
     it('should not show when trigger=click and the Brush is clicked', () => {
       const { slide, plot, isClicked } = renderChart({ trigger: 'click' });
