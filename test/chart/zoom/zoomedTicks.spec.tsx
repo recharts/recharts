@@ -1,10 +1,10 @@
 import * as React from 'react';
 import { act, render } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CartesianGrid, Line, LineChart, useZoom, XAxis, YAxis, ZoomAndPan } from '../../../src';
-import type { UseZoomResult, XAxisProps, ZoomViewport } from '../../../src';
+import type { CartesianLayout, UseZoomResult, XAxisProps, ZoomViewport } from '../../../src';
 import { assertNotNull } from '../../helper/assertNotNull';
-import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
+import { getMockDomRect, mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
 
 const LABEL_WIDTH = 30;
 
@@ -110,6 +110,56 @@ describe('ticks of a zoomed axis', () => {
     expectLabelsToFollowPan(panByPixels(container, 0.3, 0.317, 60), 2);
   });
 
+  // The X axis of a horizontal chart usually has categories and the Y axis numbers. Here it is the other way around.
+  it.each<[string, CartesianLayout, 'xAxis' | 'yAxis']>([
+    ['X axis with numbers', 'vertical', 'xAxis'],
+    ['Y axis with numbers', 'horizontal', 'yAxis'],
+    ['X axis with categories', 'horizontal', 'xAxis'],
+    ['Y axis with categories', 'vertical', 'yAxis'],
+  ])('moves the labels of the %s with the data', (_name, layout, axisType) => {
+    const data = Array.from({ length: 100 }, (_, i) => ({ name: `#${i}`, uv: i }));
+    const categories = { dataKey: 'name', type: 'category' } as const;
+    const numbers = { type: 'number' } as const;
+    const { container } = render(
+      <LineChart
+        width={500}
+        height={500}
+        layout={layout}
+        data={data}
+        margin={{ top: 50, right: 50, bottom: 20, left: 20 }}
+      >
+        <XAxis height={30} {...(layout === 'horizontal' ? categories : numbers)} />
+        <YAxis width={30} {...(layout === 'horizontal' ? numbers : categories)} />
+        <Line dataKey="uv" isAnimationActive={false} />
+        <ZoomAndPan />
+        <Probe />
+      </LineChart>,
+    );
+    const dimension = axisType === 'xAxis' ? 'x' : 'y';
+    const frames = Array.from({ length: 60 }, (_, i) => {
+      const start = 0.3 + (i * 0.317) / 400;
+      setViewport({ [dimension]: { start, end: start + 0.317 } });
+      return new Map(
+        Array.from(container.querySelectorAll(`.recharts-${axisType}-tick-labels text`), text => [
+          text.textContent,
+          Number(text.getAttribute(dimension)),
+        ]),
+      );
+    });
+    frames.slice(1).forEach((frame, i) => {
+      const previous = frames[i];
+      assertNotNull(previous);
+      expect(frame.size).toBeGreaterThan(1);
+      const shifts = [...frame].flatMap(([label, position]) => {
+        const before = previous.get(label);
+        return before == null ? [] : [Math.abs(position - before)];
+      });
+      // At most one label appears at one edge, and one disappears at the other.
+      expect(shifts.length).toBeGreaterThanOrEqual(previous.size - 1);
+      shifts.forEach(shift => expect(shift).toBeCloseTo(1, 3));
+    });
+  });
+
   it('moves the labels of a reversed axis', () => {
     const { container } = renderChart(100, { reversed: true });
     const before = getLabels(container);
@@ -122,7 +172,7 @@ describe('ticks of a zoomed axis', () => {
     expect(kept.length).toBeGreaterThan(first.size - 2);
     const shifts = new Set(kept.map(label => Math.round(Number(second.get(label)) - Number(first.get(label)))));
     expect(shifts.size).toBe(1);
-    expect(Math.abs([...shifts][0] ?? 0)).toBe(1);
+    expect([...shifts][0]).toBe(1);
   });
 
   it('keeps the labels moving on an axis that shows only a few of its many ticks', () => {
@@ -168,6 +218,38 @@ describe('ticks of a zoomed axis', () => {
     const { container } = renderChart(101, { interval: 49 });
     panByPixels(container, 0.1, 0.1, 80).forEach(labels => {
       expect(labels.size).toBeGreaterThan(0);
+    });
+  });
+
+  it('shows a visible tick that a number interval would skip, when the ticks are not evenly spaced', () => {
+    const { container } = renderChart(101, {
+      type: 'number',
+      dataKey: 'uv',
+      domain: [0, 1000],
+      ticks: [...Array.from({ length: 100 }, (_, i) => i), 1000],
+      interval: 2,
+    });
+    setViewport({ x: { start: 0.9, end: 1 } });
+    expect([...getLabels(container).keys()]).toEqual(['1000']);
+    expect(getXs(container, '.recharts-cartesian-grid-vertical line')).toContain(450);
+  });
+
+  it('measures the text that it shows at the edge, when tickFormatter depends on the index', () => {
+    // Only the first label that the axis shows is long. It would not fit at the left edge of the chart.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function measure(this: Element) {
+      return getMockDomRect({ width: this.textContent?.startsWith('long') ? 100 : LABEL_WIDTH, height: 10 });
+    });
+    const { container } = renderChart(
+      100,
+      { tickFormatter: (value, index) => (index === 0 ? `long ${value}` : String(value)) },
+      5,
+    );
+    panByPixels(container, 0.3, 0.3, 40).forEach(labels => {
+      expect(labels.size).toBeGreaterThan(1);
+      labels.forEach((x, text) => {
+        const width = text.startsWith('long') ? 100 : LABEL_WIDTH;
+        expect(x, text).toBeGreaterThanOrEqual(width / 2 - 0.5);
+      });
     });
   });
 

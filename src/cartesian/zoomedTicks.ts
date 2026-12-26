@@ -114,7 +114,12 @@ function combineTickChoosers(
       const gapsPerPixel = (ticks.length - 1) / Math.abs(last - first);
       const visibleGaps = Math.floor(Math.abs(range[1] - range[0]) * gapsPerPixel + 1e-6);
       const step = ticks.length > 1 ? Math.min(interval + 1, Math.max(1, visibleGaps)) : 1;
-      return getTicks({ ...input, interval: step - 1 }, fontSize, letterSpacing).filter(isInside);
+      const chosen = getTicks({ ...input, interval: step - 1 }, fontSize, letterSpacing).filter(isInside);
+      if (chosen.length > 0) {
+        return chosen;
+      }
+      // Ticks set by the user can have any distance between them, so the step can still miss all the visible ones.
+      return getTicks({ ...input, ticks: ticks.filter(isInside), interval: step - 1 }, fontSize, letterSpacing);
     }
     // Data that keeps changing would make the cache grow forever.
     if (sizeCache.size > MAX_CACHED_SIZES) {
@@ -141,11 +146,16 @@ function combineTickChoosers(
     const { viewBox } = input;
     const [start, size] = isHorizontal(input) ? [viewBox.x, viewBox.width] : [viewBox.y, viewBox.height];
     const getTickSize = createTickSizeGetter(input, fontSize, letterSpacing, sizeCache);
-    return ticks.filter((tick, i) => {
+    const shown: CartesianTickItem[] = [];
+    ticks.forEach(tick => {
       const center = tick.tickCoord ?? tick.coordinate;
-      const reach = getTickSize(tick, i) / 2 - TOLERANCE;
-      return center - reach >= start && center + reach <= start + size;
+      // The axis calls `tickFormatter` with the position among the labels it shows, so measure that same text.
+      const reach = getTickSize(tick, shown.length) / 2 - TOLERANCE;
+      if (center - reach >= start && center + reach <= start + size) {
+        shown.push(tick);
+      }
     });
+    return shown;
   };
 
   return { chooseAxisTicks, chooseGridTicks };

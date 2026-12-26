@@ -290,6 +290,7 @@ describe('combineNiceTicksInViewport', () => {
       );
       return Number(ticks?.[1]) - Number(ticks?.[0]);
     });
+    expect(steps[0]).toBeGreaterThan(0);
     expect(new Set(steps).size).toBe(1);
   });
 
