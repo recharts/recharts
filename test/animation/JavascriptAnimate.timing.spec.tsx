@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { act, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { AnimationController } from '../../src';
 import { JavascriptAnimate } from '../../src/animation/JavascriptAnimate';
 import { CompositeAnimationManager } from './CompositeAnimationManager';
 
@@ -347,6 +348,37 @@ describe('JavascriptAnimate timing', () => {
       expect(child).toHaveBeenLastCalledWith(1);
       // no render after the switch shows the stale mid-animation value
       expect(child.mock.calls.slice(callsBeforeRerender).every(([time]) => time === 1)).toBe(true);
+    });
+
+    it('should ignore a late frame of the previous animation after animationId changes', () => {
+      const child = vi.fn();
+      let sendFrame: (progress: number) => void = () => {};
+      const animationController: AnimationController = (_timeoutController, _animationHandle, listener) => {
+        sendFrame = listener;
+        return () => {};
+      };
+
+      const { rerender } = render(
+        <JavascriptAnimate animationId="1" animationController={animationController}>
+          {child}
+        </JavascriptAnimate>,
+      );
+      const sendFrameOfFirstAnimation = sendFrame;
+      act(() => sendFrameOfFirstAnimation(0.7));
+      expect(child).toHaveBeenLastCalledWith(0.7);
+
+      rerender(
+        <JavascriptAnimate animationId="2" animationController={animationController}>
+          {child}
+        </JavascriptAnimate>,
+      );
+      expect(child).toHaveBeenLastCalledWith(0);
+
+      act(() => sendFrameOfFirstAnimation(0.8));
+      expect(child).toHaveBeenLastCalledWith(0);
+
+      act(() => sendFrame(0.1));
+      expect(child).toHaveBeenLastCalledWith(0.1);
     });
 
     it('should not start animation on rerender if canBegin is false', () => {

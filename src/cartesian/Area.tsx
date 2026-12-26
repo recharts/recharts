@@ -55,6 +55,7 @@ import { AnimationItem, AnimationMatchByProp, matchAnimationItems, matchByIndex 
 import { useAnimationStartSnapshot } from '../animation/useAnimationStartSnapshot';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
 import { usePlotArea } from '../hooks';
+import { useAnimationId } from '../util/useAnimationId';
 import { WithIdRequired, WithoutId } from '../util/useUniqueId';
 import { RegisterGraphicalItemId } from '../context/RegisterGraphicalItemId';
 import { AreaSettings } from '../state/types/AreaSettings';
@@ -688,6 +689,7 @@ function AreaLabelListProvider({
 }
 
 function StaticArea({
+  dotListKey,
   points,
   baseLine,
   needClip,
@@ -697,6 +699,7 @@ function StaticArea({
   isAnimating,
   isEntrance,
 }: {
+  dotListKey: string;
   points: ReadonlyArray<AreaPointItem>;
   baseLine: BaseLineType | undefined;
   needClip: boolean;
@@ -738,7 +741,7 @@ function StaticArea({
           />
         </Layer>
       )}
-      <AreaDotsWrapper points={points} props={propsWithoutId} clipPathId={clipPathId} />
+      <AreaDotsWrapper key={dotListKey} points={points} props={propsWithoutId} clipPathId={clipPathId} />
     </>
   );
 }
@@ -833,6 +836,8 @@ function AreaWithAnimation({
     layout === 'vertical' ? projectVerticalArea : projectHorizontalArea,
   );
   const { animationInput } = zoomAware;
+  const hasCustomDots = React.isValidElement(props.dot) || typeof props.dot === 'function';
+  const dotListKey = useAnimationId(hasCustomDots ? animationInput : null, 'area-dots-');
   const zoomAwareInterpolate = useZoomAwareInterpolator(
     animationInterpolateFn,
     defaultAreaAnimateItems,
@@ -896,6 +901,7 @@ function AreaWithAnimation({
           <AreaLabelListProvider showLabels={!isAnimating} points={points}>
             {props.children}
             <StaticArea
+              dotListKey={dotListKey}
               points={frame.points}
               baseLine={frame.baseLine}
               needClip={needClip}

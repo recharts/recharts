@@ -1045,7 +1045,8 @@ function PieSectors(props: PieSectorsProps) {
 
         return (
           <Layer
-            key={`sector-${entry?.startAngle}-${entry?.endAngle}-${entry.midAngle}-${i}`}
+            // by index only, same as Bar: the angles change on every animation frame
+            key={`sector-${i}`}
             tabIndex={-1}
             className="recharts-pie-sector"
             {...adaptEventsOfChild(restOfAllOtherProps, entry, i)}
