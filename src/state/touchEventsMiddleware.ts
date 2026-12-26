@@ -115,10 +115,11 @@ export function createTouchEventMiddleware(): ListenerMiddlewareInstance<Rechart
             return;
           }
 
+          const latestTouchPointer = latestChartPointers?.[0];
           const currentState = listenerApi.getState();
+          const { tooltipTargets } = currentState;
           const tooltipEventType = selectTooltipEventType(currentState, currentState.tooltip.settings.shared);
           if (tooltipEventType === 'axis') {
-            const latestTouchPointer = latestChartPointers?.[0];
             if (latestTouchPointer == null) {
               return;
             }
@@ -132,6 +133,7 @@ export function createTouchEventMiddleware(): ListenerMiddlewareInstance<Rechart
                 }),
               );
             }
+            tooltipTargets?.trackPointer(listenerApi, 'hover', latestTouchPointer, activeProps?.activeIndex == null);
           } else if (tooltipEventType === 'item') {
             const touch = latestTouchEvent.touches[0];
             if (touch == null) {
@@ -139,6 +141,11 @@ export function createTouchEventMiddleware(): ListenerMiddlewareInstance<Rechart
             }
             const { ownerDocument } = latestTouchEvent.currentTarget;
             const target = ownerDocument.elementFromPoint?.(touch.clientX, touch.clientY);
+            tooltipTargets?.trackTouchedItem(
+              listenerApi,
+              latestTouchPointer,
+              target != null && target === latestTouchEvent.target ? target : undefined,
+            );
             if (!target || !target.getAttribute) {
               return;
             }

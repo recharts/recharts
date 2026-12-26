@@ -69,6 +69,7 @@ export const apiCates = [
       'ReferenceLine',
       'ReferenceDot',
       'ReferenceArea',
+      'TooltipEntry',
       'ErrorBar',
       'Funnel',
       'useCartesianScale',

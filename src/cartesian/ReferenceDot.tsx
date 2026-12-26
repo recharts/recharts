@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ReactElement, useEffect } from 'react';
+import { ReactElement, useEffect, useRef } from 'react';
 import { clsx } from '../util/clsx';
 import { Layer } from '../container/Layer';
 import { Dot, Props as DotProps } from '../shape/Dot';
@@ -11,6 +11,7 @@ import { addDot, ReferenceDotSettings, removeDot } from '../state/referenceEleme
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { selectAxisScale } from '../state/selectors/axisSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
+import { THIN_SHAPE_SIZE, TooltipTargetProvider } from '../context/tooltipTargetContext';
 
 import { useClipPathId } from '../container/ClipPathProvider';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
@@ -226,6 +227,7 @@ function ReferenceDotImpl(
   props: PropsWithDefaults & { paintFill: string | undefined; fillDefinition: React.ReactNode },
 ) {
   const { x, y, r } = props;
+  const elementRef = useRef<SVGGElement>(null);
   const clipPathId = useClipPathId();
 
   const coordinate = useCoordinate(x, y, props.xAxisId, props.yAxisId, props.ifOverflow);
@@ -250,7 +252,7 @@ function ReferenceDotImpl(
 
   return (
     <ZIndexLayer zIndex={props.zIndex}>
-      <Layer className={clsx('recharts-reference-dot', className)}>
+      <Layer className={clsx('recharts-reference-dot', className)} ref={elementRef}>
         {props.fillDefinition != null && <defs>{props.fillDefinition}</defs>}
         {renderDot(shape, dotProps)}
         <CartesianLabelContextProvider
@@ -262,7 +264,9 @@ function ReferenceDotImpl(
           lowerWidth={2 * r}
         >
           <CartesianLabelFromLabelProp label={props.label} />
-          {props.children}
+          <TooltipTargetProvider elementRef={elementRef} tolerance={THIN_SHAPE_SIZE / 2 - r}>
+            {props.children}
+          </TooltipTargetProvider>
         </CartesianLabelContextProvider>
       </Layer>
     </ZIndexLayer>
@@ -299,6 +303,7 @@ type PropsWithDefaults = RequiresDefaultProps<StringFillProps, typeof referenceD
  * consider using the {@link Dot} component instead.
  *
  * @provides CartesianLabelContext
+ * @provides TooltipTargetContext
  * @consumes CartesianChartContext
  * @public
  */

@@ -3,7 +3,7 @@ import { TooltipEventType } from '../../../util/types';
 import { TooltipTrigger } from '../../../chart/types';
 import { PlaceTooltipIndex } from './combinePlaceTooltipIndex';
 
-function chooseAppropriateMouseInteraction(
+export function chooseAppropriateMouseInteraction(
   tooltipState: TooltipState,
   tooltipEventType: TooltipEventType,
   trigger: TooltipTrigger,

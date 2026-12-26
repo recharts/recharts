@@ -21,6 +21,8 @@ export type {
 } from './component/DefaultLegendContent';
 export { Tooltip } from './component/Tooltip';
 export type { TooltipProps, TooltipContentProps, ContentType as TooltipContentType } from './component/Tooltip';
+export { TooltipEntry } from './component/TooltipEntry';
+export type { TooltipEntryProps } from './component/TooltipEntry';
 export type { TooltipIndex, TooltipPayload } from './state/tooltipSlice';
 export { DefaultTooltipContent } from './component/DefaultTooltipContent';
 export type {
