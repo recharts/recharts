@@ -14,7 +14,6 @@ import {
 import { CartesianLayout, Margin, Size } from '../util/types';
 import { getUniqPayload, UniqueOption } from '../util/payload/getUniqPayload';
 import { useLegendPayload } from '../context/legendPayloadContext';
-import { ElementOffset } from '../util/useElementOffset';
 import { useElementSize } from '../util/useElementSize';
 import { useChartHeight, useChartWidth, useMargin } from '../context/chartLayoutContext';
 import { LegendSettings, setLegendSettings, setLegendSize } from '../state/legendSlice';
@@ -184,7 +183,6 @@ export type Props = Omit<DefaultLegendContentProps, 'payload' | 'ref' | 'vertica
    */
   height?: number | string;
   payloadUniqBy?: UniqueOption<LegendPayload>;
-  onBBoxUpdate?: (box: ElementOffset | null) => void;
   /**
    * If portal is defined, then Legend will use this element as a target
    * for rendering using React Portal.
@@ -327,7 +325,7 @@ function LegendImpl(outsideProps: Props) {
   const shouldReportDimensions =
     portalFromProps == null && (props.position == null || isOutsidePosition(props.position));
 
-  // The contextPayload is not used directly inside the hook, but we need the onBBoxUpdate call
+  // The contextPayload is not used directly inside the hook, but we need to measure again
   // when the payload changes, therefore it's here as a dependency.
   const [lastBoundingBox, updateBoundingBox] = useElementSize({
     box: 'border-box',
