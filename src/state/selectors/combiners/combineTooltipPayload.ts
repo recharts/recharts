@@ -107,7 +107,7 @@ export const combineTooltipPayload = (
   const init: Array<TooltipPayloadEntry> = [];
 
   return tooltipPayloadConfigurations.reduce((agg, configuration): Array<TooltipPayloadEntry> => {
-    const { dataDefinedOnItem, settings, getEntryColor } = configuration;
+    const { dataDefinedOnItem, settings, getEntryColor, hasResolvedNameAndValue } = configuration;
     const sliced = selectFinalData(dataDefinedOnItem, chartData);
 
     const finalDataKey: DataKey<any> | undefined = settings?.dataKey ?? tooltipAxisDataKey;
@@ -206,9 +206,9 @@ export const combineTooltipPayload = (
           dataKey: finalDataKey,
           payload: tooltipPayload,
           // getValueByDataKey does not validate the output type
-          value: getValueByDataKey(tooltipPayload, finalDataKey),
+          value: getValueByDataKey(tooltipPayload, hasResolvedNameAndValue ? 'value' : finalDataKey),
           // getValueByDataKey does not validate the output type
-          name: getValueByDataKey(tooltipPayload, finalNameKey) ?? settings?.name,
+          name: getValueByDataKey(tooltipPayload, hasResolvedNameAndValue ? 'name' : finalNameKey) ?? settings?.name,
         }),
       );
     }

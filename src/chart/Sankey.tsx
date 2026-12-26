@@ -37,7 +37,6 @@ import {
   setActiveMouseOverItemIndex,
   TooltipIndex,
   TooltipPayloadConfiguration,
-  TooltipPayloadEntry,
   TooltipPayloadSearcher,
 } from '../state/tooltipSlice';
 import { SetTooltipEntrySettings } from '../state/SetTooltipEntrySettings';
@@ -758,7 +757,7 @@ export const sankeyPayloadSearcher: TooltipPayloadSearcher = (
   computedData?: unknown,
   nameKey?,
   dataKey?,
-): ReadonlyArray<Partial<TooltipPayloadEntry>> | undefined => {
+): SankeyTooltipPayload | undefined => {
   if (activeIndex == null || typeof activeIndex !== 'string') {
     return undefined;
   }
@@ -771,15 +770,7 @@ export const sankeyPayloadSearcher: TooltipPayloadSearcher = (
   if (item) {
     // @ts-expect-error nameKey and dataKey types do not match SankeyNode and SankeyLink
     const payload = getPayloadOfTooltip(item, targetType as SankeyElementType, nameKey, dataKey);
-    if (payload == null) {
-      return undefined;
-    }
-    /*
-     * The name and value are already resolved here. An array makes the tooltip take them as they are,
-     * instead of reading nameKey and dataKey again from the wrapper object that does not have them.
-     */
-    const name = payload.name == null ? undefined : String(payload.name);
-    return [{ name, color: payload.color, unit: '', dataKey: 'value', payload }];
+    return payload;
   }
   return undefined;
 };
@@ -806,6 +797,7 @@ const SetSankeyTooltipEntrySettings = React.memo(
     const tooltipEntrySettings: TooltipPayloadConfiguration = {
       dataDefinedOnItem: data,
       getPosition: noop,
+      hasResolvedNameAndValue: true,
       settings: {
         stroke,
         strokeWidth,

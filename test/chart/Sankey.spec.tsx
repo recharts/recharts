@@ -295,6 +295,27 @@ describe('<Sankey />', () => {
       showTooltip(container, sankeyNodeMouseHoverTooltipSelector);
       expectTooltipPayload(container, '', ['Coal : 10']);
     });
+
+    it('should call the formatter with the original name and dataKey', () => {
+      const formatter = vi.fn();
+      const numericNames = {
+        nodes: [{ title: 42 }, { title: 43 }],
+        links: [{ source: 0, target: 1, value: 10, amount: 1234 }],
+      };
+      const { container } = render(
+        <Sankey width={500} height={300} data={numericNames} nameKey="title" dataKey="amount">
+          <Tooltip formatter={formatter} />
+        </Sankey>,
+      );
+      showTooltip(container, sankeyNodeMouseHoverTooltipSelector);
+      expect(formatter).toHaveBeenLastCalledWith(
+        10,
+        42,
+        expect.objectContaining({ dataKey: 'amount' }),
+        0,
+        expect.any(Array),
+      );
+    });
   });
 
   describe('with Tooltip trigger=click', () => {
