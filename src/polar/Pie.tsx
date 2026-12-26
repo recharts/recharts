@@ -1045,7 +1045,14 @@ function PieSectors(props: PieSectorsProps) {
 
         return (
           <Layer
-            key={`sector-${entry?.startAngle}-${entry?.endAngle}-${entry.midAngle}-${i}`}
+            /*
+             * The key must identify the sector, not its geometry: the angles change on every
+             * animation frame, and a geometry key remounts the sector on every frame. Browsers do
+             * not fire `mouseleave` for a node that is removed while hovered, which leaves
+             * mouse-event driven styling and tooltips stuck in their hovered state.
+             * https://github.com/recharts/recharts/issues/5805
+             */
+            key={`sector-${i}`}
             tabIndex={-1}
             className="recharts-pie-sector"
             {...adaptEventsOfChild(restOfAllOtherProps, entry, i)}
