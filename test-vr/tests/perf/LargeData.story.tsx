@@ -112,6 +112,18 @@ export const LargeBarWithBrush = ({ points = DEFAULT_POINTS }: LargeDataProps) =
   <BarSeries points={points}>{renderBrush(points)}</BarSeries>
 );
 
+/** Stacks by category, not by index, and moves segments that sit on others extended by `minPointSize`. */
+export const LargeStackedBarWithBrush = ({ points = DEFAULT_POINTS }: LargeDataProps) => (
+  <BarChart {...size} data={useData(points)}>
+    <XAxis dataKey="name" allowDuplicatedCategory={false} />
+    <YAxis />
+    <Tooltip />
+    <Bar dataKey="value" stackId="a" minPointSize={5} isAnimationActive={false} />
+    <Bar dataKey="x" stackId="a" minPointSize={5} isAnimationActive={false} />
+    {renderBrush(points)}
+  </BarChart>
+);
+
 export const LargeScatterWithBrush = ({ points = DEFAULT_POINTS }: LargeDataProps) => (
   <ScatterSeries points={points}>{renderBrush(points)}</ScatterSeries>
 );

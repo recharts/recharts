@@ -296,14 +296,17 @@ describe('stackOffset=sign with all positive numbers should behave the same as s
     [4989, 7389],
   ]);
 
-  const expectedStackedData: DisplayedStackedData = [
-    { blue: 2400, green: 2400, red: 400 },
-    { blue: 2400, green: 4567, red: 300 },
-    { blue: 2400, green: 1398, red: 300 },
-    { blue: 2400, green: 9800, red: 200 },
-    { blue: 2400, green: 3908, red: 278 },
-    { blue: 2400, green: 4800, red: 189 },
-  ];
+  const expectedStackedData: DisplayedStackedData = {
+    rows: [
+      { blue: 2400, green: 2400, red: 400 },
+      { blue: 2400, green: 4567, red: 300 },
+      { blue: 2400, green: 1398, red: 300 },
+      { blue: 2400, green: 9800, red: 200 },
+      { blue: 2400, green: 3908, red: 278 },
+      { blue: 2400, green: 4800, red: 189 },
+    ],
+    rowIndexes: { red: [0, 1, 2, 3, 4, 5], green: [0, 1, 2, 3, 4, 5], blue: [0, 1, 2, 3, 4, 5] },
+  };
 
   describe('in chart with stackOffset=none', () => {
     const renderTestCase = createSelectorTestCase(({ children }) => (
@@ -353,7 +356,7 @@ describe('stackOffset=sign with all positive numbers should behave the same as s
     });
 
     test('getStackedData', () => {
-      const actual = getStackedData(expectedStackedData, ['red', 'green', 'blue'], 'none');
+      const actual = getStackedData(expectedStackedData.rows, ['red', 'green', 'blue'], 'none');
       expect(actual[2]).toEqual(expectedStackedDataOfItem3);
     });
   });
@@ -413,7 +416,7 @@ describe('stackOffset=sign with all positive numbers should behave the same as s
     });
 
     test('getStackedData', () => {
-      const actual = getStackedData(expectedStackedData, ['red', 'green', 'blue'], 'sign');
+      const actual = getStackedData(expectedStackedData.rows, ['red', 'green', 'blue'], 'sign');
       expect(actual[2]).toEqual(expectedStackedDataOfItem3);
     });
   });
@@ -473,7 +476,7 @@ describe('stackOffset=sign with all positive numbers should behave the same as s
     });
 
     test('getStackedData', () => {
-      const actual = getStackedData(expectedStackedData, ['red', 'green', 'blue'], 'positive');
+      const actual = getStackedData(expectedStackedData.rows, ['red', 'green', 'blue'], 'positive');
       expect(actual[2]).toEqual(expectedStackedDataOfItem3);
     });
   });
