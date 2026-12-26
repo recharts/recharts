@@ -22,6 +22,7 @@ import { pickAxisType } from './pickAxisType';
 import { RechartsScale, rechartsScaleFactory } from '../../util/scale/RechartsScale';
 import { CustomScaleDefinition } from '../../util/scale/CustomScaleDefinition';
 import { combineConfiguredScale } from './combiners/combineConfiguredScale';
+import type { PanoramaId } from '../../context/PanoramaContext';
 
 export const selectPolarAxis = (state: RechartsRootState, axisType: 'angleAxis' | 'radiusAxis', axisId: AxisId) => {
   switch (axisType) {
@@ -83,7 +84,7 @@ export const selectPolarAxisTicks: (
   state: RechartsRootState,
   axisType: 'angleAxis' | 'radiusAxis',
   polarAxisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => ReadonlyArray<CartesianTickItem> | undefined = createSelector(
   [
     selectChartLayout,
@@ -103,7 +104,7 @@ export const selectPolarAngleAxisTicks: (
   state: RechartsRootState,
   axisType: 'angleAxis',
   polarAxisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => ReadonlyArray<CartesianTickItem> | undefined = createSelector([selectPolarAxisTicks], ticks => {
   /*
    * Angle axis is circular; so here we need to look for ticks that overlap (i.e., 0 and 360 degrees)
@@ -128,7 +129,7 @@ export const selectPolarGraphicalItemAxisTicks: (
   state: RechartsRootState,
   axisType: 'angleAxis' | 'radiusAxis',
   polarAxisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => ReadonlyArray<CartesianTickItem> | undefined = createSelector(
   [
     selectChartLayout,

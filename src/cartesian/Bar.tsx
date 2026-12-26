@@ -67,7 +67,7 @@ import { useChartLayout } from '../context/chartLayoutContext';
 import { selectBarRectangles } from '../state/selectors/barSelectors';
 import { BaseAxisWithScale } from '../state/selectors/axisSelectors';
 import { useAppSelector } from '../state/hooks';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
 import { selectActiveTooltipDataKey } from '../state/selectors/tooltipSelectors';
 import { selectActiveRowIndex } from '../state/selectors/activeRowSelectors';
 import { SetLegendPayload } from '../state/SetLegendPayload';
@@ -1380,7 +1380,7 @@ function BarImpl(props: BarImplProps) {
   const { needClip } = useNeedsClip(xAxisId, yAxisId);
   const layout = useChartLayout();
 
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
 
   /*
    * `cells` is an argument to the memoized selector below, so it has to be referentially stable,
@@ -1623,7 +1623,7 @@ function BarFn(propsWithFillObject: Props) {
   const props = resolveDefaultProps({ ...outsideProps, dataKey }, defaultBarProps);
   // stackId may arrive from props or from BarStack context
   const stackId = useStackId(props.stackId);
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
 
   const themeFill = outsideProps.fill ?? graphicalItemStyle?.fill;
   const themeStroke = outsideProps.stroke ?? graphicalItemStyle?.stroke;
