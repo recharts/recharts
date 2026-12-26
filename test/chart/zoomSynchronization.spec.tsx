@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { zoomBindingsX, LineChart, Pie, PieChart, useZoom, ZoomAndPan } from '../../src';
+import { zoomBindingsX, Brush, Line, LineChart, Pie, PieChart, useZoom, XAxis, ZoomAndPan } from '../../src';
 import type { UseZoomResult, ZoomViewport } from '../../src';
 import { useAppDispatch } from '../../src/state/hooks';
 import { setZoom } from '../../src/state/zoomSlice';
@@ -306,5 +306,115 @@ describe('zoom synchronisation', () => {
     // The synchronised update arrives after the local one, and both charts end up agreeing on it.
     await waitFor(() => expect(getZoomApi('receiver').viewport).toEqual(requestedViewport));
     expect(getZoomApi('source').viewport).toEqual(requestedViewport);
+  });
+
+  describe('charts that mount after the others were zoomed', () => {
+    const data = Array.from({ length: 6 }, (_, i) => ({ name: `P${i}`, value: i }));
+    const selected = { start: 0.4, end: 0.8 };
+
+    function Chart({ name, children }: { name: string; children?: React.ReactNode }) {
+      return (
+        <LineChart width={600} height={300} data={data} syncId="late-mount">
+          <XAxis dataKey="name" />
+          <Line dataKey="value" isAnimationActive={false} />
+          {children}
+          <CaptureZoom name={name} />
+        </LineChart>
+      );
+    }
+
+    function Charts({ late, lateChildren }: { late: boolean; lateChildren?: React.ReactNode }) {
+      return (
+        <>
+          <Chart name="source">
+            <Brush startIndex={2} endIndex={4} />
+          </Chart>
+          {late && <Chart name="late">{lateChildren}</Chart>}
+        </>
+      );
+    }
+
+    function renderLate(lateChildren?: React.ReactNode) {
+      const { rerender } = render(<Charts late={false} />);
+      rerender(<Charts late lateChildren={lateChildren} />);
+    }
+
+    it('starts with the range of a Brush in another chart', () => {
+      renderLate();
+
+      expect(getZoomApi('late').viewport.x).toEqual(selected);
+      expect(getZoomApi('source').viewport.x).toEqual(selected);
+    });
+
+    it('starts with that range when it has a Brush of its own, without reporting a change', () => {
+      const onChange = vi.fn();
+      renderLate(<Brush onChange={onChange} />);
+
+      expect(getZoomApi('late').viewport.x).toEqual(selected);
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('selects what its own controlled Brush asks for, and the others follow', () => {
+      renderLate(<Brush startIndex={0} endIndex={1} />);
+
+      expect(getZoomApi('late').viewport.x).toEqual({ start: 0, end: 0.2 });
+      expect(getZoomApi('source').viewport.x).toEqual({ start: 0, end: 0.2 });
+    });
+
+    it('keeps the range when it gets its data after it mounted', () => {
+      const chart = (lateData: typeof data | undefined) => (
+        <>
+          <Chart name="source">
+            <Brush startIndex={2} endIndex={4} />
+          </Chart>
+          {lateData != null && (
+            <LineChart width={600} height={300} data={lateData} syncId="late-mount">
+              <Brush />
+              <CaptureZoom name="late" />
+            </LineChart>
+          )}
+        </>
+      );
+      const { rerender } = render(chart(undefined));
+      rerender(chart([]));
+      rerender(chart(data));
+
+      expect(getZoomApi('late').viewport.x).toEqual(selected);
+      expect(getZoomApi('source').viewport.x).toEqual(selected);
+    });
+
+    it('keeps the start of its own Brush, and the others follow it', () => {
+      renderLate(<Brush startIndex={1} />);
+
+      expect(getZoomApi('late').viewport.x.start).toBe(0.2);
+      expect(getZoomApi('source').viewport).toEqual(getZoomApi('late').viewport);
+    });
+
+    it('fits its value axis to the visible data, like the chart with the Brush', () => {
+      renderLate();
+
+      const lateTicks = document.querySelectorAll('.recharts-wrapper')[1]?.textContent;
+      expect(lateTicks).toBe(document.querySelectorAll('.recharts-wrapper')[0]?.textContent);
+    });
+
+    it('shows all the data when the zoomed chart is gone', () => {
+      const { unmount } = render(<Charts late={false} />);
+      unmount();
+      render(<Chart name="late" />);
+
+      expect(getZoomApi('late').viewport.x).toEqual({ start: 0, end: 1 });
+    });
+
+    it('ignores zoomed charts with a different syncId', () => {
+      const { rerender } = render(<Charts late={false} />);
+      rerender(
+        <>
+          <Charts late={false} />
+          <SyncedChart name="other" syncId="something-else" />
+        </>,
+      );
+
+      expect(getZoomApi('other').viewport.x).toEqual({ start: 0, end: 1 });
+    });
   });
 });
