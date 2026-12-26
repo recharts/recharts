@@ -160,6 +160,7 @@
   "types/state/cartesianAxisSlice.d.ts",
   "types/state/castDraft.d.ts",
   "types/state/chartDataSlice.d.ts",
+  "types/state/createSyncListenerMiddleware.d.ts",
   "types/state/errorBarSlice.d.ts",
   "types/state/eventSettingsSlice.d.ts",
   "types/state/externalEventsMiddleware.d.ts",
