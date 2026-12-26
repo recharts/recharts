@@ -702,10 +702,10 @@ export type AppliedChartDataWithErrorDomain = {
  * @param relevantErrorBars Error bars that are relevant for the current axis and layout and all that.
  * @return either undefined or an array of ErrorValue
  */
-export function getErrorDomainByDataKey(
-  entry: unknown,
+export function getErrorDomainByDataKey<DataPointType>(
+  entry: DataPointType,
   appliedValue: unknown,
-  relevantErrorBars: ReadonlyArray<ErrorBarsSettings> | undefined,
+  relevantErrorBars: ReadonlyArray<ErrorBarsSettings<DataPointType>> | undefined,
 ): ReadonlyArray<number> {
   if (!relevantErrorBars) {
     return [];
