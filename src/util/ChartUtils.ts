@@ -543,7 +543,8 @@ export function getCateCoordinateOfLine<T extends Record<string, unknown>>({
 }): number | null {
   if (axis.type === 'category') {
     const tick = getCateTickOfEntry(axis.dataKey, ticks, entry, index);
-    return tick ? tick.coordinate + bandSize / 2 : null;
+    // Scales without a bandwidth (linear, log, time...) already map to the center, same as axis ticks.
+    return tick ? tick.coordinate + (axis.scale.bandwidth ? bandSize / 2 : 0) : null;
   }
 
   const value = getValueByDataKey(entry, !isNullish(dataKey) ? dataKey : axis.dataKey);
@@ -572,7 +573,8 @@ export const getCateCoordinateOfBar = ({
 }): number | null => {
   if (axis.type === 'category') {
     const tick = getCateTickOfEntry(axis.dataKey, ticks, entry, index);
-    return tick ? tick.coordinate + offset : null;
+    // Scales without a bandwidth (linear, log, time...) map to the center of the band, not to its start.
+    return tick ? tick.coordinate - (axis.scale.bandwidth ? 0 : bandSize / 2) + offset : null;
   }
   // getValueByDataKey does not validate the output type
   const value: number | undefined = getValueByDataKey(entry, axis.dataKey, axis.scale.domain()[index]);
