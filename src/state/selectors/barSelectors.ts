@@ -171,7 +171,7 @@ export type BarWithPosition = {
    * This structure limits us to having one dataKey only once per stack which I think is reasonable.
    * People who want to have the same data twice can duplicate their data to have two distinct dataKeys.
    */
-  dataKeys: ReadonlyArray<DataKey<any>>;
+  dataKeys: ReadonlyArray<DataKey<unknown>>;
   /**
    * Position of this stack in absolute pixels measured from the start of the chart
    */

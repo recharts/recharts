@@ -523,11 +523,6 @@
       "count": 2
     }
   },
-  "src/state/selectors/barSelectors.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/state/selectors/combiners/combineTooltipPayload.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
