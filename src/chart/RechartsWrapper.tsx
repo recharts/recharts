@@ -30,6 +30,7 @@ import { useResponsiveContainerContext } from '../component/ResponsiveContainer'
 import { Percent } from '../util/types';
 import { useRechartsTheme } from '../theme/RechartsThemeContext';
 import { useElementSize } from '../util/useElementSize';
+import { usePointerFocusOutline } from '../util/usePointerFocusOutline';
 
 export type RechartsWrapperProps = ExternalMouseEvents & {
   children: ReactNode;
@@ -245,6 +246,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const setScaleRef = useReportScale();
     const theme = useRechartsTheme();
+    const pointerFocusOutline = usePointerFocusOutline();
 
     const responsiveContainerCalculations = useResponsiveContainerContext();
     const width = responsiveContainerCalculations?.width > 0 ? responsiveContainerCalculations.width : widthFromProps;
@@ -324,13 +326,24 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
       [dispatch, onMouseMove],
     );
 
-    const onFocus = useCallback(() => {
-      dispatch(focusAction());
-    }, [dispatch]);
+    const onFocus = useCallback(
+      (e: React.FocusEvent<HTMLDivElement>) => {
+        pointerFocusOutline.update(e.target);
+        dispatch(focusAction());
+      },
+      [dispatch, pointerFocusOutline],
+    );
 
     const onBlur = useCallback(() => {
+      pointerFocusOutline.reset();
       dispatch(blurAction());
-    }, [dispatch]);
+    }, [dispatch, pointerFocusOutline]);
+
+    // Capture, because the brush stops the propagation of the keys that move it.
+    const onKeyDownCapture = useCallback(
+      (e: React.KeyboardEvent<HTMLDivElement>) => pointerFocusOutline.update(e.target),
+      [pointerFocusOutline],
+    );
 
     const onKeyDown = useCallback(
       (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -454,6 +467,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
             onFocus={onFocus}
             onBlur={onBlur}
             onKeyDown={onKeyDown}
+            onKeyDownCapture={onKeyDownCapture}
             onMouseDown={myOnMouseDown}
             onMouseEnter={myOnMouseEnter}
             onMouseLeave={myOnMouseLeave}

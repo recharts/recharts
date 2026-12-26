@@ -345,6 +345,7 @@
   "lib/util/useElementOffset.js",
   "lib/util/useElementSize.js",
   "lib/util/useId.js",
+  "lib/util/usePointerFocusOutline.js",
   "lib/util/usePrefersReducedMotion.js",
   "lib/util/useReportScale.js",
   "lib/util/useUniqueId.js",

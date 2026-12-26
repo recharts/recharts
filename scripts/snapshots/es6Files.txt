@@ -345,6 +345,7 @@
   "es6/util/useElementOffset.js",
   "es6/util/useElementSize.js",
   "es6/util/useId.js",
+  "es6/util/usePointerFocusOutline.js",
   "es6/util/usePrefersReducedMotion.js",
   "es6/util/useReportScale.js",
   "es6/util/useUniqueId.js",
