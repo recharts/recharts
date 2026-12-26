@@ -122,6 +122,7 @@
     "@arethetypeswrong/cli": "^0.18.5",
     "@babel/cli": "^7.24.8",
     "@babel/core": "^7.24.9",
+    "@babel/plugin-transform-object-rest-spread": "^7.29.7",
     "@babel/preset-env": "^7.29.0",
     "@babel/preset-react": "^7.28.5",
     "@babel/preset-typescript": "^7.28.5",

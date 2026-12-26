@@ -1,8 +1,7 @@
-import * as React from 'react';
-import { createContext, ReactNode, useContext, useLayoutEffect, useMemo, useRef } from 'react';
-import { useSyncExternalStore } from 'use-sync-external-store/shim';
-import { useAppSelector } from '../state/hooks';
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useAppDispatch, useAppSelector } from '../state/hooks';
 import type { RechartsRootState } from '../state/store';
+import { setZoomAnimation } from '../state/zoomSlice';
 import { useIsPanorama } from '../context/PanoramaContext';
 import type { AxisId } from '../state/cartesianAxisSlice';
 import { IDENTITY_PROJECTION, ZoomProjection } from '../util/zoom/projection';
@@ -14,9 +13,9 @@ import type { CartesianLayout } from '../util/types';
 /*
  * Animated cartesian series (Line, Area, Bar, Scatter) keep animating smoothly while the chart zooms:
  * they animate in un-zoomed positions and project every frame through the zoom. The code that does
- * that is only needed by charts that can zoom, so it is not imported here. Instead every chart has a
- * registry, which starts with functions that do nothing zoom-related, and `ZoomAndPan` and `useZoom`
- * register the zoom-aware functions when they mount.
+ * that is only needed by charts that can zoom, so it is not imported here. Instead the
+ * series start with functions that do nothing zoom-related, and `Brush`, `ZoomAndPan` and `useZoom` put
+ * the zoom-aware functions in the store when they mount.
  *
  * The series always call the same hooks, which only swap the plain functions they call, so the order
  * of React hooks stays the same when zoom is mounted later or conditionally.
@@ -73,6 +72,8 @@ export type ZoomAnimationMemory<Geometry> = {
   /** The animation input handed on to the animation, which outlives zoom-only changes of `rawInput`. */
   readonly stableInput: unknown;
   readonly geometry: Geometry;
+  /** Whether `geometry` is as rendered, because the series does not animate. */
+  readonly isStatic?: boolean;
   /** What the zoom-aware step reuses between renders while its inputs stay the same. */
   readonly cache?: ZoomAnimationCache<Geometry>;
 };
@@ -132,6 +133,7 @@ export type ZoomAnimation = {
     projection: ZoomProjection,
     project: GeometryProjector<Geometry>,
     sameItems: SameItems<Geometry> | undefined,
+    isStatic: boolean,
   ) => ZoomAnimationStep<Geometry>;
   readonly interpolator: <Item, Layout extends CartesianLayout>(
     interpolate: AnimationInterpolateFn<Item, Layout>,
@@ -168,8 +170,8 @@ function keepFrame<Geometry>(frame: Geometry): Geometry {
 
 /**
  * The functions of a chart without zoom controls: series animate the geometry they render, as if
- * zoom did not exist. Such a chart is zoomed only by another chart with the same `syncId`, and then
- * its series animate each zoom change.
+ * zoom did not exist. Only a zoom control zooms a chart, and it registers the zoom-aware functions, also
+ * in the charts with the same `syncId`.
  */
 export const noZoomAnimation: ZoomAnimation = {
   selectProjection: selectNoProjection,
@@ -187,87 +189,28 @@ export const noZoomAnimation: ZoomAnimation = {
   selectIsOffScreen: noop,
 };
 
-/** The zoom animation functions of one chart, and the way to replace them. */
-export type ZoomAnimationRegistry = {
-  readonly get: () => ZoomAnimation;
-  readonly register: (zoomAnimation: ZoomAnimation) => void;
-  readonly subscribe: (onChange: () => void) => () => void;
-};
-
-/**
- * Creates the registry of one chart. Registering is permanent for the life of the chart, and
- * registering the same functions again changes nothing, so any number of zoom controls can
- * register, mount and unmount.
- */
-export function createZoomAnimationRegistry(): ZoomAnimationRegistry {
-  let current = noZoomAnimation;
-  const listeners = new Set<() => void>();
-  return {
-    get: () => current,
-    register: zoomAnimation => {
-      if (zoomAnimation === current) {
-        return;
-      }
-      current = zoomAnimation;
-      listeners.forEach(listener => listener());
-    },
-    subscribe: onChange => {
-      listeners.add(onChange);
-      return () => {
-        listeners.delete(onChange);
-      };
-    },
-  };
-}
-
-/** Outside of a chart nothing zooms, and nothing can register. */
-const noRegistry: ZoomAnimationRegistry = {
-  get: () => noZoomAnimation,
-  register: () => {},
-  subscribe: () => () => {},
-};
-
-export const ZoomAnimationRegistryContext = createContext<ZoomAnimationRegistry>(noRegistry);
-
-/**
- * Gives a cartesian chart its own registry. Like the store, the Brush panorama shares the one of the
- * chart it previews.
- */
-export function ZoomAnimationRegistryProvider({ children }: { children: ReactNode }) {
-  const isPanorama = useIsPanorama();
-  const registryRef = useRef<ZoomAnimationRegistry | null>(null);
-  if (isPanorama) {
-    return children;
-  }
-  if (registryRef.current == null) {
-    registryRef.current = createZoomAnimationRegistry();
-  }
-  return (
-    <ZoomAnimationRegistryContext.Provider value={registryRef.current}>
-      {children}
-    </ZoomAnimationRegistryContext.Provider>
-  );
-}
-
 /** The zoom animation functions of the chart: the zoom-aware ones once a zoom control registered them. */
 export function useZoomAnimation(): ZoomAnimation {
-  const registry = useContext(ZoomAnimationRegistryContext);
-  return useSyncExternalStore(registry.subscribe, registry.get, registry.get);
+  return useAppSelector(state => state.zoom.animation) ?? noZoomAnimation;
 }
 
 /**
- * Makes the series of the chart animate through zoom, for as long as the chart lives. Zoom controls
- * call it, so that only charts that import one bundle the zoom-aware animation.
+ * Makes the series of the chart animate through zoom, for as long as the chart lives, and those of the
+ * charts with the same `syncId`. Zoom controls call it, so that only charts that import one bundle the
+ * zoom-aware animation.
  */
 export function useRegisterZoomAnimation(zoomAnimation: ZoomAnimation): void {
-  const registry = useContext(ZoomAnimationRegistryContext);
+  const dispatch = useAppDispatch();
+  const isRegistered = useAppSelector(state => state.zoom.animation === zoomAnimation);
   /*
    * A layout effect, so a viewport set in a layout effect on mount (the way to start zoomed) is drawn
    * by series that already animate through zoom.
    */
   useLayoutEffect(() => {
-    registry.register(zoomAnimation);
-  }, [registry, zoomAnimation]);
+    if (!isRegistered) {
+      dispatch(setZoomAnimation(zoomAnimation));
+    }
+  }, [dispatch, isRegistered, zoomAnimation]);
 }
 
 /**
@@ -306,7 +249,11 @@ export function useIsOffScreen(xAxisId: AxisId, yAxisId: AxisId): IsOffScreen | 
  * - each frame is projected with the current zoom, so a running animation keeps its timing and
  *   follows the zoom as it moves.
  *
- * When the chart is not zoomed, or has no zoom controls, everything is passed through unchanged.
+ * When the chart is not zoomed, or has no zoom controls, everything is passed through unchanged. So it is
+ * with `isStatic`, for a series with `isAnimationActive={false}`: there is nothing to animate, and bringing
+ * every item back to its un-zoomed position is most of the work of a zoom step in a large chart. Pass the
+ * same `isStatic` to {@link useZoomAwareInterpolator}. A series that also uses `staticFrame` of `AnimatedItems`
+ * has to replace its previous items when the animation is switched on, because they are zoomed.
  */
 export function useZoomAwareAnimation<Geometry>(
   zoomedGeometry: Geometry,
@@ -314,6 +261,7 @@ export function useZoomAwareAnimation<Geometry>(
   projection: ZoomProjection,
   project: GeometryProjector<Geometry>,
   sameItems?: SameItems<Geometry>,
+  isStatic: boolean = false,
 ): ZoomAwareAnimation<Geometry> {
   const { step } = useZoomAnimation();
   const previousRef = useRef<ZoomAnimationMemory<Geometry> | null>(null);
@@ -324,6 +272,7 @@ export function useZoomAwareAnimation<Geometry>(
     projection,
     project,
     sameItems,
+    isStatic,
   );
   // Remember only what React commits: a render that is thrown away must not change the next one.
   useLayoutEffect(() => {
@@ -345,10 +294,11 @@ export function useZoomAwareInterpolator<Item, Layout extends CartesianLayout>(
   defaultInterpolate: AnimationInterpolateFn<Item, Layout> | undefined,
   projection: ZoomProjection,
   projectItems: ItemsProjector<Item>,
+  isStatic: boolean = false,
 ): AnimationInterpolateFn<Item, Layout> {
   const { interpolator } = useZoomAnimation();
   return useMemo(
-    () => interpolator(interpolate, defaultInterpolate, projection, projectItems),
-    [interpolator, interpolate, defaultInterpolate, projection, projectItems],
+    () => (isStatic ? interpolate : interpolator(interpolate, defaultInterpolate, projection, projectItems)),
+    [isStatic, interpolator, interpolate, defaultInterpolate, projection, projectItems],
   );
 }

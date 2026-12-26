@@ -2,6 +2,7 @@ import EventEmitter from 'eventemitter3';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import type { TooltipSyncState } from '../state/tooltipSlice';
 import type { ValueAxisFit, ZoomState } from '../state/zoomSlice';
+import type { ZoomAnimation } from '../animation/zoomAnimationRegistry';
 
 const eventCenter: EventEmitter<EventTypes> = new EventEmitter();
 
@@ -22,6 +23,8 @@ export type ZoomSyncArguments = [
    * fit theirs the same way without bundling the code themselves.
    */
   valueAxisFit: ValueAxisFit | null,
+  /** How the series of the sending chart animate through zoom, shared for the same reason. */
+  animation: ZoomAnimation | null,
 ];
 
 interface EventTypes {

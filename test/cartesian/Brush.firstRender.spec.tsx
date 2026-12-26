@@ -131,8 +131,19 @@ describe('first render of a Brush with startIndex and endIndex', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it.each(['before', 'after'] as const)('leaves the viewport to ZoomAndPan that comes %s the Brush', position => {
-    // With `maxZoom`, only the Brush of `ZoomAndPan` shows more than the indexes ask for.
+  it.each(['before', 'after'] as const)('never draws all the data with a ZoomAndPan %s the Brush', position => {
+    render(
+      <BarChart {...size} data={data}>
+        {position === 'before' && <ZoomAndPan maxZoom={10} />}
+        <Bar dataKey="uv" isAnimationActive={false} shape={drawBar} />
+        <Brush startIndex={450} endIndex={549} />
+        {position === 'after' && <ZoomAndPan maxZoom={10} />}
+      </BarChart>,
+    );
+    expectOnlySelectionDrawn();
+  });
+
+  it.each(['before', 'after'] as const)('never exceeds the maxZoom of a ZoomAndPan %s the Brush', position => {
     render(
       <BarChart {...size} data={data}>
         {position === 'before' && <ZoomAndPan maxZoom={2} />}
@@ -142,9 +153,10 @@ describe('first render of a Brush with startIndex and endIndex', () => {
         <ViewportProbe />
       </BarChart>,
     );
-    const widths = viewports.mock.calls.map(([viewport]) => viewport.end - viewport.start);
-    expect(Math.min(...widths)).toBeCloseTo(0.5);
-    expect(widths[widths.length - 1]).toBeCloseTo(0.5);
+    expect(viewports).toHaveBeenCalled();
+    viewports.mock.calls.forEach(([viewport]) => {
+      expect(viewport.end - viewport.start).toBeCloseTo(0.5);
+    });
   });
 
   it('moves a synchronised chart that mounts together with it', () => {

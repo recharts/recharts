@@ -703,22 +703,43 @@ describe('Brush in a chart with ZoomAndPan', () => {
     });
   });
 
-  it('edits the x viewport of a vertical chart, where x is the value axis', () => {
+  it.each([
+    ['with ZoomAndPan', <ZoomAndPan key="zoom" yAxisId="names" />],
+    ['without ZoomAndPan', null],
+  ])('edits the y viewport of a vertical chart, where y is the category axis, %s', (_name, zoom) => {
     const { container } = render(
       <LineChart width={400} height={300} data={data} layout="vertical">
         <XAxis type="number" />
-        <YAxis dataKey="name" type="category" hide />
-        <Line dataKey="uv" isAnimationActive={false} />
-        <ZoomAndPan />
+        <YAxis yAxisId="names" dataKey="name" type="category" hide />
+        <Line yAxisId="names" dataKey="uv" isAnimationActive={false} />
+        {zoom}
         <Brush travellerWidth={TRAVELLER_WIDTH} />
         <Probe />
       </LineChart>,
     );
-
+    // The left end of the Brush is the start of the axis, which is at the top.
     drag(travellers(container)[1], 0, -0.5 * RAIL_LENGTH);
 
-    expect(zoomApi.viewport.x.end).toBeCloseTo(0.5);
-    expect(zoomApi.viewport.y).toEqual({ start: 0, end: 1 });
+    expect(zoomApi.viewport.y.start).toBe(0);
+    expect(zoomApi.viewport.y.end).toBeCloseTo(0.5);
+    expect(zoomApi.viewport.x).toEqual({ start: 0, end: 1 });
+    expect(travellers(container).map(traveller => traveller.getAttribute('aria-valuenow'))).toEqual(['0', '5']);
+  });
+
+  it('follows the axis that ZoomAndPan names when the chart has more', () => {
+    render(
+      <LineChart width={400} height={300} data={[0, 1, 2, 3, 100].map(x => ({ x, uv: x }))}>
+        <XAxis dataKey="uv" />
+        <XAxis xAxisId="value" dataKey="x" type="number" domain={[0, 100]} />
+        <Line dataKey="uv" isAnimationActive={false} />
+        <Line xAxisId="value" dataKey="uv" isAnimationActive={false} />
+        <ZoomAndPan xAxisId="value" />
+        <Brush startIndex={3} />
+        <Probe />
+      </LineChart>,
+    );
+
+    expect(zoomApi.viewport.x.start).toBeCloseTo(0.03);
   });
 
   it('keeps the window over the same part of the axis when the chart resizes', () => {
@@ -848,26 +869,23 @@ describe('Brush props in a chart with ZoomAndPan', () => {
       expect(end.getAttribute('aria-valuenow')).toBe('5');
     });
 
-    it.each(['before', 'after'])(
-      'leave the y viewport of a vertical chart alone, with ZoomAndPan %s the Brush',
-      order => {
-        render(
-          <LineChart width={400} height={300} data={data} layout="vertical">
-            <XAxis type="number" dataKey="uv" domain={[100, 200]} />
-            <YAxis dataKey="name" type="category" hide />
-            <Line dataKey="uv" isAnimationActive={false} />
-            {order === 'before' && <ZoomAndPan />}
-            <Brush startIndex={2} endIndex={5} />
-            {order === 'after' && <ZoomAndPan />}
-            <Probe />
-          </LineChart>,
-        );
+    it.each(['before', 'after'])('move the y viewport of a vertical chart, with ZoomAndPan %s the Brush', order => {
+      render(
+        <LineChart width={400} height={300} data={data} layout="vertical">
+          <XAxis type="number" dataKey="uv" domain={[100, 200]} />
+          <YAxis dataKey="name" type="category" hide />
+          <Line dataKey="uv" isAnimationActive={false} />
+          {order === 'before' && <ZoomAndPan />}
+          <Brush startIndex={2} endIndex={5} />
+          {order === 'after' && <ZoomAndPan />}
+          <Probe />
+        </LineChart>,
+      );
 
-        expect(zoomApi.viewport.y).toEqual({ start: 0, end: 1 });
-        expect(zoomApi.viewport.x.start).toBeCloseTo(0.2);
-        expect(zoomApi.viewport.x.end).toBeCloseTo(0.5);
-      },
-    );
+      expect(zoomApi.viewport.x).toEqual({ start: 0, end: 1 });
+      expect(zoomApi.viewport.y.start).toBeCloseTo(0.2);
+      expect(zoomApi.viewport.y.end).toBeCloseTo(0.5);
+    });
 
     it('end the viewport at the last data point when only startIndex is set', () => {
       render(<ZoomedChart brush={<Brush startIndex={4} />} />);
@@ -1492,7 +1510,7 @@ describe('Brush without ZoomAndPan', () => {
     expect(yAxisDomain()).toEqual([0, 160]);
   });
 
-  it('keeps selecting whole data points when a ZoomAndPan is only inside its panorama', () => {
+  it('keeps fitting the value axis when a ZoomAndPan is only inside its panorama', () => {
     render(
       <ZoomedChart
         zoom={null}

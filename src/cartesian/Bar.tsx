@@ -1194,12 +1194,14 @@ function RectanglesWithAnimation({
     zoomProjection,
     layout === 'vertical' ? projectHorizontalBars : projectVerticalBars,
     sameBars,
+    isAnimationActive === false,
   );
   const zoomAwareInterpolate = useZoomAwareInterpolator(
     animationInterpolateFn,
     defaultBarAnimateItems,
     zoomProjection,
     layout === 'vertical' ? projectHorizontalBarItems : projectVerticalBarItems,
+    isAnimationActive === false,
   );
 
   return (
@@ -1559,30 +1561,22 @@ export function computeBarRectangles({
        * The raw entry, id included, stays available through `payload`.
        */
       const entryWithoutId = entry != null && typeof entry === 'object' && 'id' in entry ? omit(entry, ['id']) : entry;
-      /*
-       * `Object.assign` instead of object spread, here and in the Scatter: this runs for every data entry on every
-       * step of a zoom, and the helper that the build turns spread into is several times slower.
-       */
-      // eslint-disable-next-line prefer-object-spread
-      const barRectangleItem: BarRectangleItem = Object.assign(
-        {},
-        entryWithoutId,
-        {
-          // @ts-expect-error the scale returns undefined for a base value outside of its domain
-          stackedBarStart,
-          x,
-          y,
-          width,
-          height,
-          value: stackedData ? value : value[1],
-          payload: entry,
-          background,
-          tooltipPosition: { x: x + width / 2, y: y + height / 2 },
-          parentViewBox,
-          originalDataIndex: index,
-        } satisfies BarRectangleItem,
-        cells?.[index]?.props,
-      );
+      const barRectangleItem: BarRectangleItem = {
+        // @ts-expect-error spread of unknown type
+        ...entryWithoutId,
+        stackedBarStart,
+        x,
+        y,
+        width,
+        height,
+        value: stackedData ? value : value[1],
+        payload: entry,
+        background,
+        tooltipPosition: { x: x + width / 2, y: y + height / 2 },
+        parentViewBox,
+        originalDataIndex: index,
+        ...cells?.[index]?.props,
+      } satisfies BarRectangleItem;
 
       return withEntryFillColor(barRectangleItem, entry);
     })
