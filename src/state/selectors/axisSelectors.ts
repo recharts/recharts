@@ -1471,12 +1471,7 @@ export const combineNiceTicks = (
       return getNiceTickValues(axisDomain, axisSettings.tickCount, axisSettings.allowDecimals, niceTicks);
     }
     if (axisSettings.type === 'number') {
-      return getTickValuesFixedDomain(
-        axisDomain as NumberDomain,
-        axisSettings.tickCount,
-        axisSettings.allowDecimals,
-        niceTicks,
-      );
+      return getTickValuesFixedDomain(axisDomain, axisSettings.tickCount, axisSettings.allowDecimals, niceTicks);
     }
   }
 
@@ -1489,12 +1484,7 @@ export const combineNiceTicks = (
     }
 
     if (axisSettings.type === 'number' && isWellFormedNumberDomain(axisDomain)) {
-      return getTickValuesFixedDomain(
-        axisDomain as NumberDomain,
-        axisSettings.tickCount,
-        axisSettings.allowDecimals,
-        'adaptive',
-      );
+      return getTickValuesFixedDomain(axisDomain, axisSettings.tickCount, axisSettings.allowDecimals, 'adaptive');
     }
   }
 
