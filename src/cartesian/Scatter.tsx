@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { MutableRefObject, ReactElement, ReactNode, SVGProps, useMemo, useRef } from 'react';
+import { once } from 'es-toolkit';
 
 import { Layer } from '../container/Layer';
 import {
@@ -543,7 +544,8 @@ const SetScatterTooltipEntrySettings = React.memo(
     id,
   }: InputRequiredToComputeTooltipEntrySettings) => {
     const tooltipEntrySettings: TooltipPayloadConfiguration = {
-      dataDefinedOnItem: points?.map((p: ScatterPointItem) => p.tooltipPayload),
+      // Frozen, because the store freezes what it is given: it would walk through the payload of every point.
+      dataDefinedOnItem: points && Object.freeze(points.map((p: ScatterPointItem) => p.tooltipPayload)),
       getPosition: index => points?.[Number(index)]?.tooltipPosition,
       settings: {
         stroke,
@@ -679,42 +681,47 @@ function ScatterLabelListProvider({
     }),
     [points, seriesFill, seriesStroke, unthemedColors],
   );
-  const labelListEntries: ReadonlyArray<CartesianLabelListEntry> = useMemo(() => {
-    return points?.map((point): CartesianLabelListEntry => {
-      const viewBox: TrapezoidViewBox = {
-        /*
-         * Scatter label uses x and y as the reference point for the label,
-         * not cx and cy.
-         */
-        x: point.x ?? 0,
-        /*
-         * Scatter label uses x and y as the reference point for the label,
-         * not cx and cy.
-         */
-        y: point.y ?? 0,
-        width: point.width,
-        height: point.height,
-        lowerWidth: point.width,
-        upperWidth: point.width,
-      };
-      return {
-        ...viewBox,
-        /*
-         * Here we put undefined because Scatter shows two values usually, one for X and one for Y.
-         * LabelList will see this undefined and will use its own `dataKey` prop to determine which value to show,
-         * using the payload below.
-         */
-        value: undefined,
-        payload: point.payload,
-        viewBox,
-        parentViewBox: chartViewBox,
-        fill: undefined,
-      };
-    });
-  }, [chartViewBox, points]);
+  // Most Scatters have no labels, and this list is as long as the data: build it only when a LabelList reads it.
+  const getLabelListEntries = useMemo(
+    () =>
+      once(() =>
+        points?.map((point): CartesianLabelListEntry => {
+          const viewBox: TrapezoidViewBox = {
+            /*
+             * Scatter label uses x and y as the reference point for the label,
+             * not cx and cy.
+             */
+            x: point.x ?? 0,
+            /*
+             * Scatter label uses x and y as the reference point for the label,
+             * not cx and cy.
+             */
+            y: point.y ?? 0,
+            width: point.width,
+            height: point.height,
+            lowerWidth: point.width,
+            upperWidth: point.width,
+          };
+          return {
+            ...viewBox,
+            /*
+             * Here we put undefined because Scatter shows two values usually, one for X and one for Y.
+             * LabelList will see this undefined and will use its own `dataKey` prop to determine which value to show,
+             * using the payload below.
+             */
+            value: undefined,
+            payload: point.payload,
+            viewBox,
+            parentViewBox: chartViewBox,
+            fill: undefined,
+          };
+        }),
+      ),
+    [chartViewBox, points],
+  );
 
   return (
-    <CartesianLabelListContextProvider value={showLabels ? labelListEntries : undefined}>
+    <CartesianLabelListContextProvider value={showLabels ? getLabelListEntries : undefined}>
       <DataLabelColorsContextProvider value={labelColors}>{children}</DataLabelColorsContextProvider>
     </CartesianLabelListContextProvider>
   );
@@ -1128,11 +1135,13 @@ export function computeScatterPoints({
      * `id` from a data entry is never spread on rendered elements to avoid duplicate DOM ids.
      * The raw entry, id included, stays available through `payload`.
      */
-    const entryWithoutId: Record<string, unknown> = typeof entry === 'object' && entry !== null ? { ...entry } : {};
-    delete entryWithoutId.id;
+    const item: { id?: unknown } = typeof entry === 'object' ? { ...entry } : {};
+    if ('id' in item) {
+      delete item.id;
+    }
     return withEntryFillColor<ScatterPointItem>(
       {
-        ...entryWithoutId,
+        ...item,
         cx,
         cy,
         x: cx == null ? undefined : cx - radius,
@@ -1144,7 +1153,7 @@ export function computeScatterPoints({
         tooltipPayload,
         tooltipPosition: { x: cx, y: cy },
         payload: entry,
-        ...(cells && cells[index] && cells[index].props),
+        ...cells?.[index]?.props,
       },
       entry,
     );

@@ -26,15 +26,15 @@
     },
     {
       "path": "bundlewatch-bundles/LineChart-TinyLineChart.js",
-      "maxSize": "98kB"
+      "maxSize": "96kB"
     },
     {
       "path": "bundlewatch-bundles/LineChart-SimpleLineChart.js",
-      "maxSize": "118kB"
+      "maxSize": "115kB"
     },
     {
       "path": "bundlewatch-bundles/RadarChart-SpecifiedDomainRadarChart.js",
-      "maxSize": "101kB"
+      "maxSize": "99kB"
     }
   ],
   "ci": {

@@ -17,7 +17,7 @@ export function useEffectiveDataKey({
   yAxisId,
   angleAxisId,
   radiusAxisId,
-}: GraphicalItemDataKeySource): DataKey<any> | undefined {
+}: GraphicalItemDataKeySource): DataKey<unknown> | undefined {
   return (
     useAppSelector(state => selectEffectiveDataKey(state, { dataKey, xAxisId, yAxisId, angleAxisId, radiusAxisId })) ??
     dataKey

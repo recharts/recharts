@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { omit } from 'es-toolkit';
+import { omit, once } from 'es-toolkit';
 import {
   Key,
   MutableRefObject,
@@ -759,31 +759,36 @@ function BarLabelListProvider({
     }),
     [rects, fill, stroke, unthemedColors],
   );
-  const labelListEntries: ReadonlyArray<CartesianLabelListEntry> | undefined = rects?.map(
-    (entry: BarRectangleItem): CartesianLabelListEntry => {
-      const viewBox: TrapezoidViewBox = {
-        x: entry.x,
-        y: entry.y,
-        width: entry.width,
-        lowerWidth: entry.width,
-        upperWidth: entry.width,
-        height: entry.height,
-      };
-      return {
-        ...viewBox,
-        value: entry.value,
-        payload: entry.payload,
-        parentViewBox: entry.parentViewBox,
-        viewBox,
-        fill: entry.fill,
-        // rects skip bars without a size, so the position in rects is not the index of the data entry
-        originalDataIndex: entry.originalDataIndex,
-      };
-    },
+  // Most Bars have no labels, and this list is as long as the data: build it only when a LabelList reads it.
+  const getLabelListEntries = React.useMemo(
+    () =>
+      once(() =>
+        rects?.map((entry: BarRectangleItem): CartesianLabelListEntry => {
+          const viewBox: TrapezoidViewBox = {
+            x: entry.x,
+            y: entry.y,
+            width: entry.width,
+            lowerWidth: entry.width,
+            upperWidth: entry.width,
+            height: entry.height,
+          };
+          return {
+            ...viewBox,
+            value: entry.value,
+            payload: entry.payload,
+            parentViewBox: entry.parentViewBox,
+            viewBox,
+            fill: entry.fill,
+            // rects skip bars without a size, so the position in rects is not the index of the data entry
+            originalDataIndex: entry.originalDataIndex,
+          };
+        }),
+      ),
+    [rects],
   );
 
   return (
-    <CartesianLabelListContextProvider value={showLabels ? labelListEntries : undefined}>
+    <CartesianLabelListContextProvider value={showLabels ? getLabelListEntries : undefined}>
       <DataLabelColorsContextProvider value={labelColors}>{children}</DataLabelColorsContextProvider>
     </CartesianLabelListContextProvider>
   );
@@ -1428,7 +1433,6 @@ export function computeBarRectangles({
   offset,
   cells,
   parentViewBox,
-  dataStartIndex,
 }: {
   layout: 'horizontal' | 'vertical';
   barSettings: BarSettings;
@@ -1451,7 +1455,6 @@ export function computeBarRectangles({
   displayedData: ChartData;
   cells: ReadonlyArray<ReactElement> | undefined;
   parentViewBox: CartesianViewBoxRequired;
-  dataStartIndex: number;
 }): ReadonlyArray<BarRectangleItem> | undefined {
   const numericAxis = layout === 'horizontal' ? yAxis : xAxis;
   // @ts-expect-error this assumes that the domain is always numeric, but doesn't check for it
@@ -1464,8 +1467,7 @@ export function computeBarRectangles({
       let value, x: number | null, y, width, height, background: BarRectangleType;
 
       if (stackedData) {
-        // Use dataStartIndex to access the correct element in the full stackedData array
-        const untruncatedValue = stackedData[index + dataStartIndex];
+        const untruncatedValue = stackedData[index];
         if (untruncatedValue == null) {
           return null;
         }
@@ -1482,7 +1484,7 @@ export function computeBarRectangles({
       const hasStackGap =
         stackGap > 0 &&
         precedingStackedData?.some(series => {
-          const point = series[index + dataStartIndex];
+          const point = series[index];
           if (point == null) {
             return false;
           }
@@ -1513,7 +1515,7 @@ export function computeBarRectangles({
         background = { x, y: offset.top, width, height: offset.height };
 
         if (stackedData && y != null) {
-          y -= stackedMinPointSizeShift?.[index + dataStartIndex] ?? 0;
+          y -= stackedMinPointSizeShift?.[index] ?? 0;
         }
 
         if (Math.abs(minPointSize) > 0 && Math.abs(height) < Math.abs(minPointSize)) {
@@ -1547,7 +1549,7 @@ export function computeBarRectangles({
         background = { x: offset.left, y, width: offset.width, height };
 
         if (stackedData) {
-          x += stackedMinPointSizeShift?.[index + dataStartIndex] ?? 0;
+          x += stackedMinPointSizeShift?.[index] ?? 0;
         }
 
         if (Math.abs(minPointSize) > 0 && Math.abs(width) < Math.abs(minPointSize)) {
@@ -1598,7 +1600,7 @@ export function computeBarRectangles({
         tooltipPosition: { x: x + width / 2, y: y + height / 2 },
         parentViewBox,
         originalDataIndex: index,
-        ...(cells && cells[index] && cells[index].props),
+        ...cells?.[index]?.props,
       } satisfies BarRectangleItem;
 
       return withEntryFillColor(barRectangleItem, entry);
