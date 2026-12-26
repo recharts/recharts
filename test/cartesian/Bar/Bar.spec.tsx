@@ -1503,6 +1503,57 @@ describe('minPointSize in a stacked bar chart, https://github.com/recharts/recha
     expect(seg3.y + seg3.height).toBeCloseTo(seg2.y, 5);
   });
 
+  describe('with stackOffset="sign"', () => {
+    const renderSegments = (layout: 'horizontal' | 'vertical', row: Record<'s1' | 's2' | 's3', number>) => {
+      const isHorizontal = layout === 'horizontal';
+      const { container } = renderWithStrictMode(
+        <BarChart layout={layout} width={400} height={400} data={[row]} stackOffset="sign">
+          <XAxis type={isHorizontal ? 'category' : 'number'} hide />
+          <YAxis type={isHorizontal ? 'number' : 'category'} hide />
+          <Bar dataKey="s1" stackId="s" minPointSize={20} isAnimationActive={false} />
+          <Bar dataKey="s2" stackId="s" minPointSize={20} isAnimationActive={false} />
+          <Bar dataKey="s3" stackId="s" minPointSize={20} isAnimationActive={false} />
+        </BarChart>,
+      );
+
+      return Array.from(getAllBarPaths(container)).map(path => {
+        const start = Number(path.getAttribute(isHorizontal ? 'y' : 'x'));
+        const end = start + Number(path.getAttribute(isHorizontal ? 'height' : 'width'));
+        // `inner` is the edge closer to zero, for both the positive and the negative segments
+        return isHorizontal ? { inner: end, outer: start } : { inner: start, outer: end };
+      });
+    };
+
+    it.each(['horizontal', 'vertical'] as const)(
+      'keeps positive segments on their side of zero when a negative segment is inflated in %s layout',
+      layout => {
+        const [negative, positive, secondPositive] = renderSegments(layout, { s1: -1, s2: 100, s3: 50 });
+
+        expect(Math.abs(negative.outer - negative.inner)).toBe(20);
+        expect(positive.inner).toBeCloseTo(negative.inner, 5);
+        expect(secondPositive.inner).toBeCloseTo(positive.outer, 5);
+      },
+    );
+
+    it.each(['horizontal', 'vertical'] as const)(
+      'keeps negative segments on their side of zero when a positive segment is inflated in %s layout',
+      layout => {
+        const [positive, negative, secondNegative] = renderSegments(layout, { s1: 1, s2: -100, s3: -50 });
+
+        expect(Math.abs(positive.outer - positive.inner)).toBe(20);
+        expect(negative.inner).toBeCloseTo(positive.inner, 5);
+        expect(secondNegative.inner).toBeCloseTo(negative.outer, 5);
+      },
+    );
+
+    it('still shifts a segment by the inflation of the segments on the same side of zero', () => {
+      const [negative, positive, secondNegative] = renderSegments('horizontal', { s1: -1, s2: 100, s3: -50 });
+
+      expect(positive.inner).toBeCloseTo(negative.inner, 5);
+      expect(secondNegative.inner).toBeCloseTo(negative.outer, 5);
+    });
+  });
+
   it('still avoids overlap when a Brush selects data after the first row', () => {
     const stackData = [
       { name: 'skipped', small: 50, big: 50 },

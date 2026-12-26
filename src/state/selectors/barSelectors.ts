@@ -1,6 +1,6 @@
 import { createSelector } from 'reselect';
 import { ReactElement } from 'react';
-import { Series } from 'victory-vendor/d3-shape';
+import { Series, SeriesPoint } from 'victory-vendor/d3-shape';
 import { RechartsRootState } from '../store';
 import {
   BaseAxisWithScale,
@@ -13,13 +13,26 @@ import {
 import { isNullish, mathSign } from '../../util/DataUtils';
 import { BarPositionPosition, getBandSizeOfAxis, StackId } from '../../util/ChartUtils';
 import { minPointSizeCallback } from '../../util/BarUtils';
-import { CartesianViewBoxRequired, ChartOffsetInternal, DataKey, LayoutType, TickItem } from '../../util/types';
+import {
+  CartesianViewBoxRequired,
+  ChartOffsetInternal,
+  DataKey,
+  LayoutType,
+  StackOffsetType,
+  TickItem,
+} from '../../util/types';
 import { BarRectangleItem, computeBarRectangles } from '../../cartesian/Bar';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import { ChartData } from '../chartDataSlice';
 import { selectChartDataState } from './dataSelectors';
 import { selectAxisViewBox, selectChartOffsetInternal } from './selectChartOffsetInternal';
-import { selectBarCategoryGap, selectBarGap, selectRootBarSize, selectRootMaxBarSize } from './rootPropsSelectors';
+import {
+  selectBarCategoryGap,
+  selectBarGap,
+  selectRootBarSize,
+  selectRootMaxBarSize,
+  selectStackOffsetType,
+} from './rootPropsSelectors';
 import { AllStackGroups, StackDataPoint, StackSeriesIdentifier } from '../../util/stacks/stackTypes';
 import { BarSettings } from '../types/BarSettings';
 import { GraphicalItemId } from '../graphicalItemsSlice';
@@ -245,6 +258,9 @@ export const selectStackedDataOfItem: (
   combineStackedData,
 );
 
+const isNegativeSegment = (point: SeriesPoint<StackDataPoint> | undefined): boolean =>
+  point != null && point[1] < point[0];
+
 /**
  * When a stacked segment is shorter than its `minPointSize`, it gets inflated to that minimum size.
  * That inflation always keeps the segment's base-ward edge (the edge touching the previous segment in
@@ -255,6 +271,9 @@ export const selectStackedDataOfItem: (
  * pushed out by their own `minPointSize` inflation, so that this segment's whole rectangle can be
  * translated by the same amount and stay attached without overlapping.
  *
+ * With `stackOffset="sign"`, negative segments stack below zero and all the others above it. The two sides
+ * do not touch each other, so only the segments on the same side of zero push this one.
+ *
  * Sign follows the same convention as the per-segment inflation delta: positive means "further away
  * from the stack's zero baseline", matching whichever direction that already means in `computeBarRectangles`
  * for the given layout.
@@ -264,13 +283,21 @@ export const selectStackedMinPointSizeShift: (
   id: GraphicalItemId,
   isPanorama: boolean,
 ) => ReadonlyArray<number> | undefined = createSelector(
-  [selectBarStackGroups, selectSynchronisedBarSettings, selectChartLayout, selectXAxisWithScale, selectYAxisWithScale],
+  [
+    selectBarStackGroups,
+    selectSynchronisedBarSettings,
+    selectChartLayout,
+    selectXAxisWithScale,
+    selectYAxisWithScale,
+    selectStackOffsetType,
+  ],
   (
     stackGroups: AllStackGroups | undefined,
     barSettings: BarSettings | undefined,
     layout: LayoutType,
     xAxis: BaseAxisWithScale | undefined,
     yAxis: BaseAxisWithScale | undefined,
+    stackOffsetType: StackOffsetType,
   ): ReadonlyArray<number> | undefined => {
     if (stackGroups == null || barSettings?.stackId == null) {
       return undefined;
@@ -288,6 +315,7 @@ export const selectStackedMinPointSizeShift: (
     if (myIndex <= 0) {
       return undefined;
     }
+    const mySeries = stackedData[myIndex];
     const shifts: Array<number> = [];
     for (let seriesIndex = 0; seriesIndex < myIndex; seriesIndex++) {
       const series = stackedData[seriesIndex];
@@ -298,6 +326,9 @@ export const selectStackedMinPointSizeShift: (
       const minPointSizeProp = item.minPointSize;
       series.forEach((point, dataIndex) => {
         if (point == null) {
+          return;
+        }
+        if (stackOffsetType === 'sign' && isNegativeSegment(point) !== isNegativeSegment(mySeries?.[dataIndex])) {
           return;
         }
         const start = numericAxis.scale.map(point[0]);
