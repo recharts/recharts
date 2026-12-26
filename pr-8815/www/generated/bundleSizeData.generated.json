@@ -1,70 +1,70 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1006431,
-    "totalSizeLabel": "982.84 KB",
+    "totalSize": 1007589,
+    "totalSizeLabel": "983.97 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-26T14:48:24.224Z",
+    "generatedAt": "2026-12-26T20:01:44.566Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1818715,
-        "humanReadableSize": "1.73 MB",
+        "bytes": 1823550,
+        "humanReadableSize": "1.74 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1009342,
-        "humanReadableSize": "985.69 KB",
+        "bytes": 1010500,
+        "humanReadableSize": "986.82 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 318967,
-        "humanReadableSize": "311.49 KB",
-        "reductionFromBaselinePercent": 68.4
+        "bytes": 319183,
+        "humanReadableSize": "311.70 KB",
+        "reductionFromBaselinePercent": 68.41
       },
       {
         "stage": "minified+gzip",
-        "bytes": 105173,
-        "humanReadableSize": "102.71 KB",
-        "reductionFromBaselinePercent": 89.58
+        "bytes": 105232,
+        "humanReadableSize": "102.77 KB",
+        "reductionFromBaselinePercent": 89.59
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1006431,
+      "value": 1007589,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 658784,
+          "value": 659942,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 208586,
+              "value": 208442,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 131650,
+                  "value": 131506,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
                       "fullPath": "src/state/selectors/axisSelectors.ts",
-                      "value": 64372
+                      "value": 64380
                     },
                     {
                       "name": "combiners",
                       "fullPath": "src/state/selectors/combiners",
-                      "value": 26309,
+                      "value": 26157,
                       "children": [
                         {
                           "name": "combineTooltipPayload.ts",
                           "fullPath": "src/state/selectors/combiners/combineTooltipPayload.ts",
-                          "value": 7005
+                          "value": 6853
                         },
                         {
                           "name": "combinePlaceTooltipIndex.ts",
@@ -462,7 +462,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 128845,
+              "value": 129973,
               "children": [
                 {
                   "name": "scale",
@@ -519,6 +519,11 @@
                   "value": 6694
                 },
                 {
+                  "name": "DataUtils.ts",
+                  "fullPath": "src/util/DataUtils.ts",
+                  "value": 6529
+                },
+                {
                   "name": "zoom",
                   "fullPath": "src/util/zoom",
                   "value": 6146,
@@ -549,11 +554,6 @@
                   "name": "getActiveCoordinate.ts",
                   "fullPath": "src/util/getActiveCoordinate.ts",
                   "value": 5637
-                },
-                {
-                  "name": "DataUtils.ts",
-                  "fullPath": "src/util/DataUtils.ts",
-                  "value": 5401
                 },
                 {
                   "name": "propsAreEqual.ts",
@@ -749,12 +749,12 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 102405,
+              "value": 102409,
               "children": [
                 {
                   "name": "Line.tsx",
                   "fullPath": "src/cartesian/Line.tsx",
-                  "value": 20574
+                  "value": 20578
                 },
                 {
                   "name": "CartesianGrid.tsx",
@@ -831,7 +831,7 @@
             {
               "name": "component",
               "fullPath": "src/component",
-              "value": 67668,
+              "value": 67715,
               "children": [
                 {
                   "name": "Text.tsx",
@@ -861,7 +861,7 @@
                 {
                   "name": "ActivePoints.tsx",
                   "fullPath": "src/component/ActivePoints.tsx",
-                  "value": 2823
+                  "value": 2870
                 },
                 {
                   "name": "Dots.tsx",
@@ -883,7 +883,7 @@
             {
               "name": "animation",
               "fullPath": "src/animation",
-              "value": 41559,
+              "value": 41682,
               "children": [
                 {
                   "name": "AnimationHandle.ts",
@@ -908,7 +908,7 @@
                 {
                   "name": "AnimatedItems.tsx",
                   "fullPath": "src/animation/AnimatedItems.tsx",
-                  "value": 4689
+                  "value": 4812
                 },
                 {
                   "name": "useAnimationStartSnapshot.ts",
@@ -2559,70 +2559,70 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1006431,
-    "totalSizeLabel": "982.84 KB",
+    "totalSize": 1007589,
+    "totalSizeLabel": "983.97 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-26T14:48:25.888Z",
+    "generatedAt": "2026-12-26T20:01:46.745Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1818715,
-        "humanReadableSize": "1.73 MB",
+        "bytes": 1823550,
+        "humanReadableSize": "1.74 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1009342,
-        "humanReadableSize": "985.69 KB",
+        "bytes": 1010500,
+        "humanReadableSize": "986.82 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 318967,
-        "humanReadableSize": "311.49 KB",
-        "reductionFromBaselinePercent": 68.4
+        "bytes": 319183,
+        "humanReadableSize": "311.70 KB",
+        "reductionFromBaselinePercent": 68.41
       },
       {
         "stage": "minified+gzip",
-        "bytes": 105173,
-        "humanReadableSize": "102.71 KB",
-        "reductionFromBaselinePercent": 89.58
+        "bytes": 105232,
+        "humanReadableSize": "102.77 KB",
+        "reductionFromBaselinePercent": 89.59
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1006431,
+      "value": 1007589,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 658784,
+          "value": 659942,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 208586,
+              "value": 208442,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 131650,
+                  "value": 131506,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
                       "fullPath": "src/state/selectors/axisSelectors.ts",
-                      "value": 64372
+                      "value": 64380
                     },
                     {
                       "name": "combiners",
                       "fullPath": "src/state/selectors/combiners",
-                      "value": 26309,
+                      "value": 26157,
                       "children": [
                         {
                           "name": "combineTooltipPayload.ts",
                           "fullPath": "src/state/selectors/combiners/combineTooltipPayload.ts",
-                          "value": 7005
+                          "value": 6853
                         },
                         {
                           "name": "combinePlaceTooltipIndex.ts",
@@ -3020,7 +3020,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 128845,
+              "value": 129973,
               "children": [
                 {
                   "name": "scale",
@@ -3077,6 +3077,11 @@
                   "value": 6694
                 },
                 {
+                  "name": "DataUtils.ts",
+                  "fullPath": "src/util/DataUtils.ts",
+                  "value": 6529
+                },
+                {
                   "name": "zoom",
                   "fullPath": "src/util/zoom",
                   "value": 6146,
@@ -3107,11 +3112,6 @@
                   "name": "getActiveCoordinate.ts",
                   "fullPath": "src/util/getActiveCoordinate.ts",
                   "value": 5637
-                },
-                {
-                  "name": "DataUtils.ts",
-                  "fullPath": "src/util/DataUtils.ts",
-                  "value": 5401
                 },
                 {
                   "name": "propsAreEqual.ts",
@@ -3307,12 +3307,12 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 102405,
+              "value": 102409,
               "children": [
                 {
                   "name": "Line.tsx",
                   "fullPath": "src/cartesian/Line.tsx",
-                  "value": 20574
+                  "value": 20578
                 },
                 {
                   "name": "CartesianGrid.tsx",
@@ -3389,7 +3389,7 @@
             {
               "name": "component",
               "fullPath": "src/component",
-              "value": 67668,
+              "value": 67715,
               "children": [
                 {
                   "name": "Text.tsx",
@@ -3419,7 +3419,7 @@
                 {
                   "name": "ActivePoints.tsx",
                   "fullPath": "src/component/ActivePoints.tsx",
-                  "value": 2823
+                  "value": 2870
                 },
                 {
                   "name": "Dots.tsx",
@@ -3441,7 +3441,7 @@
             {
               "name": "animation",
               "fullPath": "src/animation",
-              "value": 41559,
+              "value": 41682,
               "children": [
                 {
                   "name": "AnimationHandle.ts",
@@ -3466,7 +3466,7 @@
                 {
                   "name": "AnimatedItems.tsx",
                   "fullPath": "src/animation/AnimatedItems.tsx",
-                  "value": 4689
+                  "value": 4812
                 },
                 {
                   "name": "useAnimationStartSnapshot.ts",
