@@ -566,11 +566,6 @@
       "count": 5
     }
   },
-  "src/state/types/AreaSettings.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/state/types/PieSettings.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
