@@ -624,7 +624,12 @@ function BrushInternal(props: BrushInternalProps) {
   const style = generatePrefixStyle('userSelect', 'none');
 
   return (
-    <Layer className={clsx('recharts-brush', className)} style={style}>
+    <Layer
+      className={clsx('recharts-brush', className)}
+      style={style}
+      // A Brush can be placed over the plot area, where a drag on it must not start a zoom gesture of the chart too.
+      data-recharts-zoom-interaction-island
+    >
       {fillDefinition != null && <defs>{fillDefinition}</defs>}
       <Background x={x} y={calculatedY} width={width} height={height} fill={fill} stroke={stroke} />
       {React.Children.toArray(children).length > 0 && (

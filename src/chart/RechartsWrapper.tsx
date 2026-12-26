@@ -54,6 +54,14 @@ export type RechartsWrapperProps = ExternalMouseEvents & {
   dispatchTouchEvents?: boolean;
 };
 
+/**
+ * A Brush can be placed over the plot area. The pointer is then not pointing at the data behind the Brush,
+ * so it should not show the tooltip there.
+ */
+function isInsideBrush(target: EventTarget): boolean {
+  return target instanceof Element && target.closest('.recharts-brush') != null;
+}
+
 const EventSynchronizer = (): ReactNode => {
   useSynchronisedEventsFromOtherCharts();
   return null;
@@ -269,6 +277,10 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnClick = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
+        if (isInsideBrush(e.target)) {
+          dispatch(externalEventAction({ handler: onClick, reactEvent: e }));
+          return;
+        }
         if (usesAxisHover && 'pointerType' in e.nativeEvent && e.nativeEvent.pointerType === 'touch') {
           // A tap can generate a mouseleave as the browser restores the mouse cursor's hover target.
           // Keep the tapped value until a pointer interaction outside the chart.
@@ -296,7 +308,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnMouseEnter = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
-        dispatch(mouseMoveAction(e));
+        dispatch(isInsideBrush(e.target) ? mouseLeaveChart() : mouseMoveAction(e));
         dispatch(externalEventAction({ handler: onMouseEnter, reactEvent: e }));
       },
       [dispatch, onMouseEnter],
@@ -317,7 +329,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
         // A move whose default is already prevented was handled closer to the target, such as by the
         // zoom pointer gesture while it pans, so it is not a tooltip move.
         if (!e.defaultPrevented) {
-          dispatch(mouseMoveAction(e));
+          dispatch(isInsideBrush(e.target) ? mouseLeaveChart() : mouseMoveAction(e));
         }
         dispatch(externalEventAction({ handler: onMouseMove, reactEvent: e }));
       },
@@ -413,7 +425,8 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
     const myOnTouchMove = useCallback(
       (e: React.TouchEvent<HTMLDivElement>) => {
         if (dispatchTouchEvents) {
-          dispatch(touchEventAction(e));
+          // the target of a touch is the element where it started, even after the finger moves away from it
+          dispatch(isInsideBrush(e.target) ? mouseLeaveChart() : touchEventAction(e));
         }
         dispatch(externalEventAction({ handler: onTouchMove, reactEvent: e }));
       },
