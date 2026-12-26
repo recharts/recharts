@@ -3,7 +3,7 @@ import { ReactElement } from 'react';
 import { computeScatterPoints, ScatterPointItem } from '../../cartesian/Scatter';
 import { RechartsRootState } from '../store';
 import { AxisId } from '../cartesianAxisSlice';
-import { selectChartDataWithIndexesIfNotInPanoramaPosition4 } from './dataSelectors';
+import { selectChartDataState } from './dataSelectors';
 import { ChartData, ChartDataState } from '../chartDataSlice';
 import {
   BaseAxisWithScale,
@@ -118,16 +118,6 @@ const pickUnthemedColors = (
   unthemedColors: UnthemedColors | undefined,
 ): UnthemedColors | undefined => unthemedColors;
 
-const scatterChartDataSelector = (
-  state: RechartsRootState,
-  _xAxisId: AxisId,
-  _yAxisId: AxisId,
-  _zAxisId: AxisId,
-  _id: GraphicalItemId,
-  _cells: ReadonlyArray<ReactElement> | undefined,
-  isPanorama: boolean,
-): ChartDataState => selectChartDataWithIndexesIfNotInPanoramaPosition4(state, undefined, undefined, isPanorama);
-
 const selectSynchronisedScatterSettings: (
   state: RechartsRootState,
   xAxisId: AxisId,
@@ -154,7 +144,7 @@ export const selectScatterPoints: (
   unthemedColors?: UnthemedColors,
 ) => ReadonlyArray<ScatterPointItem> | undefined = createSelector(
   [
-    scatterChartDataSelector,
+    selectChartDataState,
     selectXAxisWithScale,
     selectXAxisTicks,
     selectYAxisWithScale,
@@ -168,7 +158,7 @@ export const selectScatterPoints: (
     pickUnthemedColors,
   ],
   (
-    { chartData, dataStartIndex, dataEndIndex }: ChartDataState,
+    { chartData }: ChartDataState,
     xAxis: BaseAxisWithScale | undefined,
     xAxisTicks: ReadonlyArray<TickItem> | undefined,
     yAxis: BaseAxisWithScale | undefined,
@@ -188,7 +178,7 @@ export const selectScatterPoints: (
     if (scatterSettings?.data != null && scatterSettings.data.length > 0) {
       displayedData = scatterSettings.data;
     } else {
-      displayedData = chartData?.slice(dataStartIndex, dataEndIndex + 1);
+      displayedData = chartData;
     }
     if (
       displayedData == null ||

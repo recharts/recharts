@@ -13,7 +13,7 @@ import { SelectionRect, ZoomGestureApi } from './ZoomGestureApi';
 /** The read-only part of {@link ZoomGestureApi} that steps decide with. */
 export type ZoomGestureGeometry = Pick<
   ZoomGestureApi,
-  'element' | 'getOffset' | 'plotFractions' | 'plotPixels' | 'pointerRegion'
+  'element' | 'getOffset' | 'chartPixels' | 'plotFractions' | 'plotPixels' | 'pointerRegion'
 >;
 
 /**

@@ -394,7 +394,7 @@ export function ZoomAndPanGuide() {
         <code>onChange</code> also fires when a gesture or <code>useZoom()</code> moves it. Passing those indexes back
         as <code>startIndex</code> and <code>endIndex</code> does not snap the viewport to the data points.{' '}
         <code>gap</code> sets how far an arrow key moves an edge. Read the exact viewport with <code>useZoom()</code>.
-        Without <code>ZoomAndPan</code> the Brush slices the data as before.
+        Without <code>ZoomAndPan</code> the Brush selects whole data points.
       </p>
       <CodeEditorWithPreview
         Component={BrushOverviewExample}
@@ -474,8 +474,8 @@ type ZoomViewport = { x?: AxisViewport; y?: AxisViewport };
         path hides what falls outside. The tooltip uses the same scales too, so it stays on the right data point.
       </p>
       <p>
-        This is different from a <LinkToApi>Brush</LinkToApi> without <code>ZoomAndPan</code>, which filters the data to
-        an index range. That Brush moves by whole data points; zoom moves smoothly, also between categories.
+        This is different from a <LinkToApi>Brush</LinkToApi> without <code>ZoomAndPan</code>, which selects an index
+        range. That Brush moves by whole data points; zoom moves smoothly, also between categories.
       </p>
 
       <h3>Dots at the edge</h3>

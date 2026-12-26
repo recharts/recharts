@@ -7,7 +7,7 @@ import { createSelectorTestCase } from '../helper/createSelectorTestCase';
 import { Bar, Area, CartesianGrid, ComposedChart, XAxis, YAxis, Legend } from '../../src';
 import { expectBars } from '../helper/expectBars';
 import { selectBarRectangles } from '../../src/state/selectors/barSelectors';
-import { selectChartDataWithIndexesIfNotInPanoramaPosition4 } from '../../src/state/selectors/dataSelectors';
+import { selectChartDataState } from '../../src/state/selectors/dataSelectors';
 import { selectDisplayedStackedData, selectStackGroups } from '../../src/state/selectors/axisSelectors';
 
 /*
@@ -128,28 +128,29 @@ describe('Bar stacked with truncateByDomain', () => {
       ]);
     });
 
-    test('selectChartDataWithIndexesIfNotInPanorama', () => {
-      const { spy } = renderTestCase(state => selectChartDataWithIndexesIfNotInPanoramaPosition4(state, 0, 0, false));
+    test('selectChartDataState', () => {
+      const { spy } = renderTestCase(selectChartDataState);
       expect(spy).toHaveBeenLastCalledWith({
         chartData: data,
         computedData: undefined,
-        dataEndIndex: 1,
-        dataStartIndex: 0,
       });
     });
 
     test('selectDisplayedStackedData', () => {
       const { spy } = renderTestCase(state => selectDisplayedStackedData(state, 'yAxis', 0, false));
-      expect(spy).toHaveBeenLastCalledWith([
-        {
-          'bar-losses': 0,
-          'bar-wins': 0,
-        },
-        {
-          'bar-losses': -5,
-          'bar-wins': 3,
-        },
-      ]);
+      expect(spy).toHaveBeenLastCalledWith({
+        rows: [
+          {
+            'bar-losses': 0,
+            'bar-wins': 0,
+          },
+          {
+            'bar-losses': -5,
+            'bar-wins': 3,
+          },
+        ],
+        rowIndexes: { 'bar-wins': [0, 1], 'bar-losses': [0, 1] },
+      });
     });
 
     test('selectStackGroups', () => {

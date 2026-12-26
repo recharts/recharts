@@ -885,7 +885,6 @@ type PropsWithDefaults<DataPointType = any, DataValueType = any> = RequiresDefau
 export function computeRadialBarDataItems({
   displayedData,
   stackedData,
-  dataStartIndex,
   stackedDomain,
   dataKey,
   baseValue,
@@ -906,7 +905,6 @@ export function computeRadialBarDataItems({
 }: {
   displayedData: ChartData;
   stackedData: Series<Record<number, number>, DataKey<any>> | undefined;
-  dataStartIndex: number;
   stackedDomain: ReadonlyArray<unknown> | null;
   dataKey: DataKey<any> | undefined;
   baseValue: number | unknown;
@@ -946,7 +944,7 @@ export function computeRadialBarDataItems({
 
     if (stackedData) {
       // @ts-expect-error truncateByDomain expects only numerical domain, but it can received categorical domain too
-      value = truncateByDomain(stackedData[dataStartIndex + index], stackedDomain);
+      value = truncateByDomain(stackedData[index], stackedDomain);
     } else {
       value = getValueByDataKey(entry, dataKey);
       if (!Array.isArray(value)) {

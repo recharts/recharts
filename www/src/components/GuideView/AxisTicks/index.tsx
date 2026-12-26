@@ -3,6 +3,8 @@ import AxisTicksPlayground, { axisTicksDefaultState, axisTicksLevers } from './N
 import axisTicksPlaygroundSource from './NiceTicksPlayground?raw';
 import CustomAxisTicks, { customAxisTicksDefaultState, customAxisTicksLevers } from './CustomAxisTicks.tsx';
 import customAxisTicksSource from './CustomAxisTicks.tsx?raw';
+import CompactAxisTicks from './CompactAxisTicks';
+import compactAxisTicksSource from './CompactAxisTicks?raw';
 
 export function AxisTicks() {
   return (
@@ -49,8 +51,8 @@ export function AxisTicks() {
         defaultTool="controls"
       />
       <p>
-        If you don&apos;t like any of these options, you can also provide your own tick values directly via the{' '}
-        <code>ticks</code> prop. This gives you full control over tick positions and labels.
+        To choose the tick values yourself, pass them to the <code>ticks</code> prop. Recharts can still hide labels
+        that overlap.
       </p>
       <CodeEditorWithPreview
         Component={CustomAxisTicks}
@@ -60,6 +62,22 @@ export function AxisTicks() {
         levers={customAxisTicksLevers}
         defaultTool="source"
       />
+
+      <h2>Shorten large numbers on an axis</h2>
+      <p>
+        Use <code>tickFormatter</code> to change the labels while keeping the original numbers in your data and domain.
+        The X axis below shows 600,000 views as <code>600K</code> and 2,400,000 views as <code>2.4M</code>.
+      </p>
+      <CodeEditorWithPreview
+        Component={CompactAxisTicks}
+        sourceCode={compactAxisTicksSource}
+        stackBlitzTitle="Compact Axis Ticks Example"
+        defaultTool="source"
+      />
+      <p>
+        Try setting <code>maximumSignificantDigits</code> to <code>1</code>. Both 1,800,000 and 2,400,000 round to{' '}
+        <code>2M</code>. Increase the precision to keep nearby labels distinct and choose the locale for your audience.
+      </p>
     </article>
   );
 }
