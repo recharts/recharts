@@ -217,6 +217,7 @@ describe('tree-shaking: zoom is opt-in', () => {
         'cartesian/zoomedLineLength.ts',
         'chart/zoom/ZoomAndPan.tsx',
         'chart/zoom/wheelGesture.ts',
+        'state/selectors/zoomOffScreenSelectors.ts',
         'state/selectors/zoomProjectionSelectors.ts',
         'util/zoom/projectionMath.ts',
         'util/zoom/viewportMath.ts',

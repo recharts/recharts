@@ -16,5 +16,23 @@
     "rule": "@typescript-eslint/consistent-type-assertions",
     "remaining": 1,
     "reason": "Line 433: XAxis is React.memo(XAxisSettingsDispatcher, axisPropsAreEqual) cast to the generic signature <DataPointType = any, DataValueType = any>(props: Props<DataPointType, DataValueType>) => ReactElement. React.memo drops type parameters, so the generic XAxis type cannot be expressed without an assertion, and that signature is public API. Without the cast, XAxis.typed.spec.tsx fails with TS2558 (Expected 0 type arguments, but got 2)."
+  },
+  {
+    "file": "src/cartesian/YAxis.tsx",
+    "rule": "@typescript-eslint/consistent-type-assertions",
+    "remaining": 1,
+    "reason": "Line 451: YAxis is React.memo(YAxisSettingsDispatcher, axisPropsAreEqual) cast to the generic signature <DataPointType = any, DataValueType = any>(props: Props<DataPointType, DataValueType>) => ReactElement. React.memo drops type parameters, so the generic YAxis type cannot be expressed without an assertion, and that signature is public API. Without the cast, YAxis.typed.spec.tsx fails with TS2558 (Expected 0 type arguments, but got 2)."
+  },
+  {
+    "file": "src/chart/AreaChart.tsx",
+    "rule": "@typescript-eslint/consistent-type-assertions",
+    "remaining": 1,
+    "reason": "Line 15: AreaChart is forwardRef<SVGSVGElement, CartesianChartProps<unknown>>(...) cast to the generic signature <DataPointType = any>(props: CartesianChartProps<DataPointType> & { ref?: React.Ref<SVGSVGElement> }) => React.ReactElement. forwardRef drops type parameters, so the generic AreaChart type cannot be expressed without an assertion, and that signature is public API. Passing ref as a plain prop instead of forwardRef only works in React 19, but the peer range starts at React 16.8. Without the cast, AreaChart.typed.spec.tsx fails with TS2558 (Expected 0 type arguments, but got 1)."
+  },
+  {
+    "file": "src/chart/BarChart.tsx",
+    "rule": "@typescript-eslint/consistent-type-assertions",
+    "remaining": 1,
+    "reason": "Line 15: BarChart is forwardRef<SVGSVGElement, CartesianChartProps<unknown>>(...) cast to the generic signature <DataPointType = any>(props: CartesianChartProps<DataPointType> & { ref?: React.Ref<SVGSVGElement> }) => React.ReactElement. forwardRef drops type parameters, so the generic BarChart type cannot be expressed without an assertion, and that signature is public API. Passing ref as a plain prop instead of forwardRef only works in React 19, but the peer range starts at React 16.8. Without the cast, BarChart.typed.spec.tsx fails with TS2558 (Expected 0 type arguments, but got 1)."
   }
 ]

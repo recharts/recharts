@@ -57,4 +57,9 @@ export const users = [
     url: 'https://rocketeersapp.com',
     logoImgUrl: '/assets/rocketeers.svg',
   },
+  {
+    name: 'Admiral',
+    url: 'https://meetadmiral.com/',
+    logoImgUrl: '/assets/admiral.svg',
+  },
 ];

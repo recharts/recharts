@@ -23,14 +23,15 @@ import {
   selectAxisRangeWithReverse,
   selectDisplayedData,
 } from '../../src/state/selectors/axisSelectors';
+import { selectVisibleDataIndexes } from '../../src/state/selectors/visibleDataSelectors';
 import { selectTooltipAxisTicks } from '../../src/state/selectors/tooltipSelectors';
 import { pageData } from '../../storybook/stories/data';
 import { useChartLayout, useViewBox } from '../../src/context/chartLayoutContext';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
-import { selectChartDataWithIndexes } from '../../src/state/selectors/dataSelectors';
 import { useIsPanorama } from '../../src/context/PanoramaContext';
 import { RechartsRootState } from '../../src/state/store';
 import { expectBrush } from '../helper/expectBrush';
+import { mockChartScale } from '../helper/mockChartScale';
 import { expectYAxisTicks } from '../helper/expectAxisTicks';
 import { expectLastCalledWith } from '../helper/expectLastCalledWith';
 import { userEventSetup } from '../helper/userEventSetup';
@@ -215,33 +216,27 @@ describe('<Brush />', () => {
       expect(dotsInMainChart).toHaveLength(data.length);
     });
 
-    it('should hide dots in the main chart after moving the slider, but keep all dots in the panorama visible', () => {
-      const { container, spy } = renderTestCase(selectChartDataWithIndexes);
+    it('should move the dots before the selection out of the main chart after moving the slider, but keep all dots in the panorama visible', () => {
+      const { container, spy } = renderTestCase(selectVisibleDataIndexes);
 
-      expectLastCalledWith(spy, {
-        chartData: data,
-        dataStartIndex: 0,
-        dataEndIndex: data.length - 1,
-        computedData: undefined,
-      });
+      expectLastCalledWith(spy, { startIndex: 0, endIndex: data.length - 1 });
 
       const slider = container.querySelector('.recharts-brush-traveller') as SVGRectElement;
       fireEvent.mouseDown(slider);
       fireEvent.mouseMove(slider, { clientX: 200 });
       fireEvent.mouseUp(slider);
 
-      expectLastCalledWith(spy, {
-        chartData: data,
-        dataStartIndex: 6,
-        dataEndIndex: data.length - 1,
-        computedData: undefined,
-      });
+      expectLastCalledWith(spy, { startIndex: 6, endIndex: data.length - 1 });
 
       const dotsInPanorama = selectAllDotsInPanorama(container);
       expect(dotsInPanorama).toHaveLength(data.length);
 
+      // The main chart skips the dots far outside of the plot area, and its clip path hides the ones close to it.
       const dotsInMainChart = selectAllDotsInMainChart(container);
-      expect(dotsInMainChart).toHaveLength(data.length - 6);
+      expect(dotsInMainChart.length).toBeLessThan(data.length);
+      const plotLeft = 5;
+      const visibleDots = Array.from(dotsInMainChart).filter(dot => Number(dot.getAttribute('cx')) >= plotLeft - 0.5);
+      expect(visibleDots).toHaveLength(data.length - 6);
     });
   });
 
@@ -534,6 +529,109 @@ describe('<Brush />', () => {
     );
 
     expect(container.querySelectorAll('.recharts-layer.recharts-brush-texts')).toHaveLength(1);
+  });
+
+  test('a synchronized brush follows the other brush handle while idle', () => {
+    const onTargetChange = vi.fn();
+    function SynchronizedCharts() {
+      return (
+        <>
+          <div data-testid="source-chart">
+            <LineChart width={400} height={100} data={data} syncId="brush-handles">
+              <Line dataKey="value" isAnimationActive={false} />
+              <Brush dataKey="name" />
+            </LineChart>
+          </div>
+          <div data-testid="target-chart">
+            <LineChart width={400} height={100} data={data} syncId="brush-handles">
+              <Line dataKey="value" isAnimationActive={false} />
+              <Brush dataKey="name" onChange={onTargetChange} />
+            </LineChart>
+          </div>
+        </>
+      );
+    }
+
+    const { rerender } = render(<SynchronizedCharts />);
+    const source = screen.getByTestId('source-chart').querySelector('.recharts-brush-traveller');
+    const target = screen.getByTestId('target-chart').querySelector('.recharts-brush-traveller');
+    assertNotNull(source);
+    assertNotNull(target);
+
+    const sourceHandle = source.querySelector('rect');
+    const targetHandle = target.querySelector('rect');
+    assertNotNull(sourceHandle);
+    assertNotNull(targetHandle);
+
+    const startX = targetHandle.getAttribute('x');
+    expect(source.getAttribute('aria-valuenow')).toBe('0');
+    fireEvent.mouseDown(source, { clientX: 5 });
+    fireEvent.mouseMove(source, { clientX: 205 });
+
+    expect(sourceHandle.getAttribute('x')).toBe('205');
+    expect(source.getAttribute('aria-valuenow')).not.toBe('0');
+    expect(target.getAttribute('aria-valuenow')).toBe(source.getAttribute('aria-valuenow'));
+    expect(targetHandle.getAttribute('x')).not.toBe(startX);
+
+    fireEvent.mouseUp(window);
+    expect(sourceHandle.getAttribute('x')).toBe('205');
+
+    // onChange also reports indexes that arrive from a synchronized chart
+    expect(onTargetChange).toHaveBeenCalledTimes(1);
+    const syncedX = targetHandle.getAttribute('x');
+    rerender(<SynchronizedCharts />);
+    expect(sourceHandle.getAttribute('x')).toBe('205');
+    expect(targetHandle.getAttribute('x')).toBe(syncedX);
+    expect(onTargetChange).toHaveBeenCalledTimes(1);
+  });
+
+  describe('in a chart scaled with CSS', () => {
+    const renderScaled = (scale: number) => {
+      const { container } = render(
+        <LineChart width={400} height={300} data={data}>
+          <Line dataKey="value" isAnimationActive={false} />
+          <Brush x={0} width={400} travellerWidth={10} startIndex={2} endIndex={6} />
+        </LineChart>,
+      );
+      mockChartScale(container, scale);
+      const xs = () =>
+        Array.from(container.querySelectorAll('.recharts-brush-traveller rect'), rect =>
+          Number(rect.getAttribute('x')),
+        );
+      return { container, xs };
+    };
+
+    it.each([0.5, 1, 2])('moves a traveller by the distance the pointer moved on the chart at scale %s', scale => {
+      const { container, xs } = renderScaled(scale);
+      const [startBefore, endBefore] = xs();
+      assertNotNull(startBefore);
+      const traveller = container.querySelector('.recharts-brush-traveller');
+      assertNotNull(traveller);
+
+      fireEvent.mouseDown(traveller, { clientX: 100 });
+      fireEvent.mouseMove(window, { clientX: 100 + 20 * scale });
+      // A second move, because each one is measured from the one before
+      fireEvent.mouseMove(window, { clientX: 100 + 40 * scale });
+
+      expect(xs()[0]).toBeCloseTo(startBefore + 40);
+      expect(xs()[1]).toBe(endBefore);
+    });
+
+    it.each([0.5, 1, 2])('moves the slide by the distance the pointer moved on the chart at scale %s', scale => {
+      const { container, xs } = renderScaled(scale);
+      const [startBefore, endBefore] = xs();
+      assertNotNull(startBefore);
+      assertNotNull(endBefore);
+      const slide = container.querySelector('.recharts-brush-slide');
+      assertNotNull(slide);
+
+      fireEvent.mouseDown(slide, { clientX: 100 });
+      fireEvent.mouseMove(window, { clientX: 100 + 20 * scale });
+      fireEvent.mouseMove(window, { clientX: 100 + 40 * scale });
+
+      expect(xs()[0]).toBeCloseTo(startBefore + 40);
+      expect(xs()[1]).toBeCloseTo(endBefore + 40);
+    });
   });
 
   describe('Brush a11y features', () => {
@@ -1286,14 +1384,9 @@ describe('<Brush />', () => {
 
     it('should preserve the controlled startIndex and endIndex when the data array identity changes but the length stays the same', () => {
       const renderTestCase = createSelectorTestCase(ControlledBrushWithChangingData);
-      const { spy, container } = renderTestCase(selectChartDataWithIndexes);
+      const { spy, container } = renderTestCase(selectVisibleDataIndexes);
 
-      expectLastCalledWith(spy, {
-        chartData: data,
-        dataStartIndex: 2,
-        dataEndIndex: 5,
-        computedData: undefined,
-      });
+      expectLastCalledWith(spy, { startIndex: 2, endIndex: 5 });
 
       // Simulate a parent re-render that creates a brand new array instance
       // (e.g. a fresh fetch or a non-memoized map) with the same length.
@@ -1303,10 +1396,7 @@ describe('<Brush />', () => {
         vi.runOnlyPendingTimers();
       });
 
-      const lastCall = spy.mock.calls[spy.mock.calls.length - 1][0];
-      expect(lastCall.chartData).not.toBe(data);
-      expect(lastCall.dataStartIndex).toBe(2);
-      expect(lastCall.dataEndIndex).toBe(5);
+      expectLastCalledWith(spy, { startIndex: 2, endIndex: 5 });
     });
 
     it('should keep controlled traveller handle positions and keyboard step after data refresh', () => {
@@ -1331,7 +1421,11 @@ describe('<Brush />', () => {
       const { container, getByRole } = render(<RefreshingChart />);
       const slidersBefore = container.querySelectorAll('.recharts-brush-traveller');
       expect(slidersBefore).toHaveLength(2);
-      const initialEndX = slidersBefore[1]?.getAttribute('x');
+      // The traveller itself is a group without an x attribute: the rectangle inside of it holds the position.
+      const initialEndRect = slidersBefore[1]?.querySelector('rect');
+      assertNotNull(initialEndRect);
+      const initialEndX = initialEndRect.getAttribute('x');
+      assertNotNull(initialEndX);
       expect(slidersBefore[0]?.getAttribute('aria-valuenow')).toBe('0');
       expect(slidersBefore[1]?.getAttribute('aria-valuenow')).toBe('2');
 
@@ -1343,7 +1437,7 @@ describe('<Brush />', () => {
       const slidersAfter = container.querySelectorAll('.recharts-brush-traveller');
       expect(slidersAfter[0]?.getAttribute('aria-valuenow')).toBe('0');
       expect(slidersAfter[1]?.getAttribute('aria-valuenow')).toBe('2');
-      expect(slidersAfter[1]?.getAttribute('x')).toBe(initialEndX);
+      expect(slidersAfter[1]?.querySelector('rect')?.getAttribute('x')).toBe(initialEndX);
 
       onChange.mockClear();
       const startTraveller = slidersAfter[0];
@@ -1355,6 +1449,39 @@ describe('<Brush />', () => {
         fireEvent.keyDown(startTraveller, { key: 'ArrowRight' });
       });
       expect(onChange).toHaveBeenCalledWith({ startIndex: 1, endIndex: 2 });
+    });
+  });
+
+  describe('uncontrolled startIndex and endIndex across data updates', () => {
+    function UncontrolledBrushWithChangingData() {
+      const [chartData, setChartData] = useState(data.slice(0, 4));
+      return (
+        <>
+          <BarChart width={400} height={100} data={chartData}>
+            <Brush dataKey="value" x={100} y={50} width={400} height={40} />
+          </BarChart>
+          <button type="button" onClick={() => setChartData([...chartData, data[4]])}>
+            change data
+          </button>
+        </>
+      );
+    }
+
+    it('should preserve a manually selected range when new chart data arrives', () => {
+      const { container } = render(<UncontrolledBrushWithChangingData />);
+      const [leftTraveller, rightTraveller] = Array.from(container.querySelectorAll('.recharts-brush-traveller'));
+      assertNotNull(leftTraveller);
+      assertNotNull(rightTraveller);
+
+      fireEvent.keyDown(leftTraveller, { key: 'ArrowRight' });
+      fireEvent.keyDown(rightTraveller, { key: 'ArrowLeft' });
+      expect(leftTraveller.getAttribute('aria-valuenow')).toBe('1');
+      expect(rightTraveller.getAttribute('aria-valuenow')).toBe('2');
+
+      fireEvent.click(screen.getByRole('button', { name: 'change data' }));
+
+      expect(leftTraveller.getAttribute('aria-valuenow')).toBe('1');
+      expect(rightTraveller.getAttribute('aria-valuenow')).toBe('2');
     });
   });
 

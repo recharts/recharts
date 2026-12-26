@@ -24,7 +24,7 @@ import {
   TooltipEventType,
 } from '../../util/types';
 import { TooltipTrigger } from '../../chart/types';
-import { selectChartDataWithIndexes } from './dataSelectors';
+import { selectChartDataState } from './dataSelectors';
 import {
   selectPlaceTooltipIndex,
   selectTooltipAxisDomain,
@@ -184,7 +184,7 @@ export const selectTooltipPayload: (
   [
     selectTooltipPayloadConfigurations,
     selectActiveIndex,
-    selectChartDataWithIndexes,
+    selectChartDataState,
     selectTooltipAxisDataKey,
     selectActiveLabel,
     selectTooltipPayloadSearcher,

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { omit } from 'es-toolkit';
+import { omit, once } from 'es-toolkit';
 import {
   Key,
   MutableRefObject,
@@ -108,7 +108,9 @@ import { getActiveStyleOverrides, useThemedActiveStyles } from '../theme/activeS
 import {
   GeometryProjector,
   ItemsProjector,
+  OffScreenBox,
   SameItems,
+  useIsOffScreen,
   useZoomAwareAnimation,
   useZoomAwareInterpolator,
   useZoomProjection,
@@ -634,6 +636,25 @@ const SetBarTooltipEntrySettings = React.memo(
   },
 );
 
+type IsOffScreenBar = (box: OffScreenBox, ...shapes: ReadonlyArray<unknown>) => boolean;
+
+/**
+ * Finds the bars that zoom moved out of sight along the category axis. Along the value axis, bars
+ * reach from the base line to their value, so there are few to skip.
+ */
+function useIsBarOffScreen({
+  layout,
+  xAxisId,
+  yAxisId,
+}: Pick<InternalProps, 'layout' | 'xAxisId' | 'yAxisId'>): IsOffScreenBar | undefined {
+  const isOffScreen = useIsOffScreen(xAxisId, yAxisId);
+  return (
+    isOffScreen &&
+    (({ x, y, width, height, styles }, ...shapes) =>
+      isOffScreen(layout === 'vertical' ? { y, height, styles } : { x, width, styles }, ...shapes))
+  );
+}
+
 type BarBackgroundProps = {
   background?: ActiveShape<BarShapeProps, SVGPathElement>;
   data: ReadonlyArray<BarRectangleItem> | undefined;
@@ -666,6 +687,7 @@ function BarBackground(props: BarBackgroundProps) {
   const onMouseEnterFromContext = useMouseEnterItemDispatch(onMouseEnterFromProps, dataKey, allOtherBarProps.id);
   const onMouseLeaveFromContext = useMouseLeaveItemDispatch(onMouseLeaveFromProps);
   const onClickFromContext = useMouseClickItemDispatch(onItemClickFromProps, dataKey, allOtherBarProps.id);
+  const isBarOffScreen = useIsBarOffScreen(allOtherBarProps);
   if (!backgroundFromProps || data == null) {
     return null;
   }
@@ -675,7 +697,10 @@ function BarBackground(props: BarBackgroundProps) {
       {data.map((entry: BarRectangleItem, i: number) => {
         const { value, background: backgroundFromDataEntry, tooltipPosition, ...rest } = entry;
 
-        if (!backgroundFromDataEntry) {
+        if (
+          !backgroundFromDataEntry ||
+          isBarOffScreen?.({ ...backgroundFromDataEntry, styles: [backgroundThemeProps] }, backgroundFromProps)
+        ) {
           return null;
         }
 
@@ -733,31 +758,36 @@ function BarLabelListProvider({
     }),
     [rects, fill, stroke, unthemedColors],
   );
-  const labelListEntries: ReadonlyArray<CartesianLabelListEntry> | undefined = rects?.map(
-    (entry: BarRectangleItem): CartesianLabelListEntry => {
-      const viewBox: TrapezoidViewBox = {
-        x: entry.x,
-        y: entry.y,
-        width: entry.width,
-        lowerWidth: entry.width,
-        upperWidth: entry.width,
-        height: entry.height,
-      };
-      return {
-        ...viewBox,
-        value: entry.value,
-        payload: entry.payload,
-        parentViewBox: entry.parentViewBox,
-        viewBox,
-        fill: entry.fill,
-        // rects skip bars without a size, so the position in rects is not the index of the data entry
-        originalDataIndex: entry.originalDataIndex,
-      };
-    },
+  // Most Bars have no labels, and this list is as long as the data: build it only when a LabelList reads it.
+  const getLabelListEntries = React.useMemo(
+    () =>
+      once(() =>
+        rects?.map((entry: BarRectangleItem): CartesianLabelListEntry => {
+          const viewBox: TrapezoidViewBox = {
+            x: entry.x,
+            y: entry.y,
+            width: entry.width,
+            lowerWidth: entry.width,
+            upperWidth: entry.width,
+            height: entry.height,
+          };
+          return {
+            ...viewBox,
+            value: entry.value,
+            payload: entry.payload,
+            parentViewBox: entry.parentViewBox,
+            viewBox,
+            fill: entry.fill,
+            // rects skip bars without a size, so the position in rects is not the index of the data entry
+            originalDataIndex: entry.originalDataIndex,
+          };
+        }),
+      ),
+    [rects],
   );
 
   return (
-    <CartesianLabelListContextProvider value={showLabels ? labelListEntries : undefined}>
+    <CartesianLabelListContextProvider value={showLabels ? getLabelListEntries : undefined}>
       <DataLabelColorsContextProvider value={labelColors}>{children}</DataLabelColorsContextProvider>
     </CartesianLabelListContextProvider>
   );
@@ -941,6 +971,8 @@ function BarRectangles({
   const onMouseEnterFromContext = useMouseEnterItemDispatch(onMouseEnterFromProps, dataKey, id);
   const onMouseLeaveFromContext = useMouseLeaveItemDispatch(onMouseLeaveFromProps);
   const onClickFromContext = useMouseClickItemDispatch(onItemClickFromProps, dataKey, id);
+  const isBarOffScreen = useIsBarOffScreen(props);
+  const customShape = shape === defaultBarShape ? undefined : shape;
 
   if (!data) {
     return null;
@@ -949,6 +981,15 @@ function BarRectangles({
   return (
     <>
       {data.map((entry: BarRectangleItem, i: number) => {
+        if (
+          isBarOffScreen?.(
+            { x: entry.x, y: entry.y, width: entry.width, height: entry.height, styles: [props, entry] },
+            customShape,
+            activeBar,
+          )
+        ) {
+          return null;
+        }
         // a data entry with its own fill object paints with its own definition
         const paintedEntry =
           readEntryFill(entry.payload).fillObject == null
@@ -1390,7 +1431,6 @@ export function computeBarRectangles({
   offset,
   cells,
   parentViewBox,
-  dataStartIndex,
 }: {
   layout: 'horizontal' | 'vertical';
   barSettings: BarSettings;
@@ -1412,7 +1452,6 @@ export function computeBarRectangles({
   displayedData: ChartData;
   cells: ReadonlyArray<ReactElement> | undefined;
   parentViewBox: CartesianViewBoxRequired;
-  dataStartIndex: number;
 }): ReadonlyArray<BarRectangleItem> | undefined {
   const numericAxis = layout === 'horizontal' ? yAxis : xAxis;
   // @ts-expect-error this assumes that the domain is always numeric, but doesn't check for it
@@ -1425,8 +1464,7 @@ export function computeBarRectangles({
       let value, x: number | null, y, width, height, background: BarRectangleType;
 
       if (stackedData) {
-        // Use dataStartIndex to access the correct element in the full stackedData array
-        const untruncatedValue = stackedData[index + dataStartIndex];
+        const untruncatedValue = stackedData[index];
         if (untruncatedValue == null) {
           return null;
         }
@@ -1462,7 +1500,7 @@ export function computeBarRectangles({
         background = { x, y: offset.top, width, height: offset.height };
 
         if (stackedData && y != null) {
-          y -= stackedMinPointSizeShift?.[index + dataStartIndex] ?? 0;
+          y -= stackedMinPointSizeShift?.[index] ?? 0;
         }
 
         if (Math.abs(minPointSize) > 0 && Math.abs(height) < Math.abs(minPointSize)) {
@@ -1491,7 +1529,7 @@ export function computeBarRectangles({
         background = { x: offset.left, y, width: offset.width, height };
 
         if (stackedData) {
-          x += stackedMinPointSizeShift?.[index + dataStartIndex] ?? 0;
+          x += stackedMinPointSizeShift?.[index] ?? 0;
         }
 
         if (Math.abs(minPointSize) > 0 && Math.abs(width) < Math.abs(minPointSize)) {
@@ -1521,22 +1559,30 @@ export function computeBarRectangles({
        * The raw entry, id included, stays available through `payload`.
        */
       const entryWithoutId = entry != null && typeof entry === 'object' && 'id' in entry ? omit(entry, ['id']) : entry;
-      const barRectangleItem: BarRectangleItem = {
-        // @ts-expect-error spread of unknown type
-        ...entryWithoutId,
-        stackedBarStart,
-        x,
-        y,
-        width,
-        height,
-        value: stackedData ? value : value[1],
-        payload: entry,
-        background,
-        tooltipPosition: { x: x + width / 2, y: y + height / 2 },
-        parentViewBox,
-        originalDataIndex: index,
-        ...(cells && cells[index] && cells[index].props),
-      } satisfies BarRectangleItem;
+      /*
+       * `Object.assign` instead of object spread, here and in the Scatter: this runs for every data entry on every
+       * step of a zoom, and the helper that the build turns spread into is several times slower.
+       */
+      // eslint-disable-next-line prefer-object-spread
+      const barRectangleItem: BarRectangleItem = Object.assign(
+        {},
+        entryWithoutId,
+        {
+          // @ts-expect-error the scale returns undefined for a base value outside of its domain
+          stackedBarStart,
+          x,
+          y,
+          width,
+          height,
+          value: stackedData ? value : value[1],
+          payload: entry,
+          background,
+          tooltipPosition: { x: x + width / 2, y: y + height / 2 },
+          parentViewBox,
+          originalDataIndex: index,
+        } satisfies BarRectangleItem,
+        cells?.[index]?.props,
+      );
 
       return withEntryFillColor(barRectangleItem, entry);
     })

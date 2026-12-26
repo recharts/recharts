@@ -43,6 +43,16 @@ describe('dragGesture', () => {
         { type: 'pan', dimension: 'y', delta: -0.2 },
       ]);
     });
+
+    it('measures the drag in chart pixels, so the content follows the pointer on a scaled chart', () => {
+      // `transform: scale(2)`: each chart pixel covers two client pixels.
+      api.chartPixels.mockImplementation((clientX, clientY) => ({ x: clientX / 2, y: clientY / 2 }));
+
+      expect(panWithDrag(api, ['x', 'y'], { clientX: 10, clientY: 10 }, { clientX: 30, clientY: 50 })).toEqual([
+        { type: 'pan', dimension: 'x', delta: -0.1 },
+        { type: 'pan', dimension: 'y', delta: -0.2 },
+      ]);
+    });
   });
 
   describe('getSelectionRect', () => {
