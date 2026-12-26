@@ -210,6 +210,52 @@ export const BarStackWithStroke = {
   },
 };
 
+const onlineSales = [
+  { month: 'Jan', sales: 40 },
+  { month: 'Feb', sales: 30 },
+  { month: 'Mar', sales: 20 },
+];
+const storeSales = [
+  { month: 'Mar', sales: 25 },
+  { month: 'Jan', sales: 15 },
+  { month: 'Feb', sales: 35 },
+];
+const phoneSales = [
+  { month: 'Mar', sales: 15 },
+  { month: 'Jan', sales: 20 },
+];
+
+export const BarStackWithSeparateData = {
+  render: (args: Args) => (
+    <ResponsiveContainer width="100%" height="100%">
+      <BarChart {...args}>
+        <CartesianGrid strokeDasharray="3 3" />
+        {args.layout === 'vertical' ? (
+          <XAxis type="number" />
+        ) : (
+          <XAxis dataKey="month" allowDuplicatedCategory={false} />
+        )}
+        {args.layout === 'vertical' ? (
+          <YAxis type="category" dataKey="month" allowDuplicatedCategory={false} />
+        ) : (
+          <YAxis />
+        )}
+        <Legend />
+        <BarStack radius={20}>
+          <Bar name="Online" data={onlineSales} dataKey="sales" fill="#8884d8" />
+          <Bar name="In store" data={storeSales} dataKey="sales" fill="#82ca9d" />
+          <Bar name="Phone" data={phoneSales} dataKey="sales" fill="#ffc658" />
+        </BarStack>
+      </BarChart>
+    </ResponsiveContainer>
+  ),
+  args: {
+    ...getStoryArgsFromArgsTypesObject(BarChartArgs),
+    width: 500,
+    height: 300,
+  },
+};
+
 export const XAxisTickMarginWithBrushDy = {
   render: (args: Args) => {
     return (

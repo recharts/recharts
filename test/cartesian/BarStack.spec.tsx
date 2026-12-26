@@ -1,7 +1,8 @@
 import * as React from 'react';
 import { describe, it, expect } from 'vitest';
-import { createSelectorTestCase } from '../helper/createSelectorTestCase';
-import { Bar, BarChart, BarStack, RechartsThemeProvider } from '../../src';
+import { createSelectorTestCase, rechartsTestRender } from '../helper/createSelectorTestCase';
+import { Bar, BarChart, BarStack, RechartsThemeProvider, XAxis, YAxis } from '../../src';
+import { getAllBars } from '../helper/expectBars';
 import { PageData } from '../_data';
 import { inflateRadius, useBarStackClipPathUrl, useStackId } from '../../src/cartesian/BarStack';
 import { expectLastCalledWith } from '../helper/expectLastCalledWith';
@@ -43,6 +44,50 @@ const stackRects200x200 = [
 ] as const;
 
 describe('BarStack', () => {
+  it.each(['horizontal', 'vertical'] as const)(
+    'clips each %s stack by category when Bars have their own data in different orders',
+    layout => {
+      const online = [
+        { month: 'Jan', sales: 40 },
+        { month: 'Feb', sales: 30 },
+        { month: 'Mar', sales: 20 },
+      ];
+      const inStore = [
+        { month: 'Mar', sales: 25 },
+        { month: 'Jan', sales: 20 },
+      ];
+      const { container } = rechartsTestRender(
+        <BarChart width={300} height={300} layout={layout} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+          {layout === 'horizontal' ? (
+            <XAxis dataKey="month" allowDuplicatedCategory={false} hide />
+          ) : (
+            <XAxis type="number" domain={[0, 100]} hide />
+          )}
+          {layout === 'horizontal' ? (
+            <YAxis domain={[0, 100]} hide />
+          ) : (
+            <YAxis type="category" dataKey="month" allowDuplicatedCategory={false} hide />
+          )}
+          <BarStack radius={20}>
+            <Bar data={online} dataKey="sales" isAnimationActive={false} />
+            <Bar data={inStore} dataKey="sales" isAnimationActive={false} />
+          </BarStack>
+        </BarChart>,
+      );
+
+      const clips = container.querySelectorAll('[id^="recharts-bar-stack-clip-path"]');
+      expect(clips).toHaveLength(3);
+      const dimension = layout === 'horizontal' ? 'height' : 'width';
+      // At 3 pixels per unit, the three stacks total 60, 30 and 45 units.
+      expect(Array.from(clips, clip => Number(clip.querySelector('path')?.getAttribute(dimension)))).toEqual([
+        180, 90, 135,
+      ]);
+      expect(Array.from(getAllBars(container), bar => bar.getAttribute('clip-path'))).toEqual(
+        [0, 1, 2, 2, 0].map(row => `url(#${clips[row].id})`),
+      );
+    },
+  );
+
   describe('when stackId is provided explicitly', () => {
     const renderTestCase = createSelectorTestCase(({ children }) => (
       <BarChart width={100} height={100} data={PageData}>
