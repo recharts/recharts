@@ -581,11 +581,6 @@
       "count": 1
     }
   },
-  "src/synchronisation/types.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/theme/graphicalItemIdentity.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
