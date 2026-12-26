@@ -464,6 +464,95 @@ describe('Tooltip synchronization', () => {
     });
   });
 
+  describe('when syncMethod=value and the labels are Date objects', () => {
+    const day = (date: number, milliseconds: number = 0): Date =>
+      new Date(Date.UTC(2025, 0, date, 0, 0, 0, milliseconds));
+
+    beforeEach(() => {
+      mockGetBoundingClientRect({ width: 100, height: 100 });
+    });
+
+    const renderSynchronisedCharts = (
+      dataA: ReadonlyArray<{ time: Date; value: number }>,
+      dataB: ReadonlyArray<{ time: Date; value: number }>,
+    ) => {
+      const { container } = render(
+        <>
+          <div className="chart-a">
+            <LineChart width={400} height={400} data={dataA} syncId="date-sync" syncMethod="value">
+              <XAxis dataKey="time" />
+              <Tooltip />
+              <Line dataKey="value" isAnimationActive={false} />
+            </LineChart>
+          </div>
+          <div className="chart-b">
+            <LineChart width={400} height={400} data={dataB} syncId="date-sync" syncMethod="value">
+              <XAxis dataKey="time" />
+              <Tooltip />
+              <Line dataKey="value" isAnimationActive={false} />
+            </LineChart>
+          </div>
+        </>,
+      );
+      const chartA = container.querySelector('.chart-a');
+      const chartB = container.querySelector('.chart-b');
+      assertNotNull(chartA);
+      assertNotNull(chartB);
+      return { chartA, chartB };
+    };
+
+    it('should show the tooltip at the same date in the other chart', () => {
+      const { chartA, chartB } = renderSynchronisedCharts(
+        [
+          { time: day(1), value: 10 },
+          { time: day(2), value: 20 },
+          { time: day(3), value: 30 },
+        ],
+        [
+          { time: day(2), value: 200 },
+          { time: day(3), value: 300 },
+        ],
+      );
+
+      showTooltipOnCoordinate(chartA, lineChartMouseHoverTooltipSelector, { clientX: 200, clientY: 200 });
+
+      expectTooltipPayload(chartA, String(day(2)), ['value : 20']);
+      expectTooltipPayload(chartB, String(day(2)), ['value : 200']);
+    });
+
+    it('should tell apart dates that differ only in milliseconds', () => {
+      const data = [
+        { time: day(1, 0), value: 10 },
+        { time: day(1, 250), value: 20 },
+        { time: day(1, 500), value: 30 },
+      ];
+      const { chartA, chartB } = renderSynchronisedCharts(data, data);
+
+      showTooltipOnCoordinate(chartA, lineChartMouseHoverTooltipSelector, { clientX: 200, clientY: 200 });
+
+      expectTooltipPayload(chartB, String(day(1, 250)), ['value : 20']);
+    });
+
+    it('should hide the tooltip when the other chart does not have the date', () => {
+      const { chartA, chartB } = renderSynchronisedCharts(
+        [
+          { time: day(1), value: 10 },
+          { time: day(2), value: 20 },
+          { time: day(3), value: 30 },
+        ],
+        [
+          { time: day(1), value: 100 },
+          { time: day(3), value: 300 },
+        ],
+      );
+
+      showTooltipOnCoordinate(chartA, lineChartMouseHoverTooltipSelector, { clientX: 200, clientY: 200 });
+
+      expectTooltipPayload(chartA, String(day(2)), ['value : 20']);
+      expectTooltipNotVisible(chartB);
+    });
+  });
+
   describe('when syncMethod=value with a chart that has very few data points (cascading counter-emission bug)', () => {
     // Chart A: 6 data points (full range)
     const fullData = [
