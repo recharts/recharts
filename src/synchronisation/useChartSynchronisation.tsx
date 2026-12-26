@@ -17,7 +17,8 @@ import { noop } from '../util/DataUtils';
 import { setValueAxisFit, setZoom, setZoomAnimation } from '../state/zoomSlice';
 import type { ValueAxisFit, ZoomState } from '../state/zoomSlice';
 import type { ZoomAnimation } from '../animation/zoomAnimationRegistry';
-import { changedZoomViewport, isFullViewport, viewportsEqual } from '../util/zoom/viewport';
+import { changedZoomViewport, FULL_VIEWPORT, isFullViewport, viewportsEqual } from '../util/zoom/viewport';
+import { selectCategoricalDimension } from '../state/selectors/axisSelectors';
 import { selectIsZoomSupported, selectZoom } from '../state/selectors/zoomSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
 
@@ -522,10 +523,14 @@ export function useBrushSelectionSynchronisation(): void {
         return;
       }
       const { viewport, valueAxisFit, animation } = state.zoom;
-      // A chart that shows all of its data has nothing to tell, and another one may have a selection.
-      if (!isFullViewport(viewport.x) || !isFullViewport(viewport.y)) {
-        reply(syncId, viewport, eventEmitterSymbol, valueAxisFit, animation);
+      const dimension = selectCategoricalDimension(state);
+      // A `Brush` that selects all the data has nothing to tell, and another one may have a selection.
+      if (dimension == null || isFullViewport(viewport[dimension])) {
+        return;
       }
+      // Only what the `Brush` selects: the other dimension can be zoomed by `useZoom`, which is not replayed.
+      const selection = { x: FULL_VIEWPORT, y: FULL_VIEWPORT, [dimension]: viewport[dimension] };
+      reply(syncId, selection, eventEmitterSymbol, valueAxisFit, animation);
     };
     eventCenter.on(ZOOM_SYNC_REQUEST_EVENT, answer);
     return () => {

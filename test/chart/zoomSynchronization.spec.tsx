@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { zoomBindingsX, Brush, Line, LineChart, Pie, PieChart, useZoom, XAxis, ZoomAndPan } from '../../src';
+import { zoomBindingsX, Brush, Line, LineChart, Pie, PieChart, useZoom, XAxis, YAxis, ZoomAndPan } from '../../src';
 import type { UseZoomResult, ZoomViewport } from '../../src';
 import { useAppDispatch } from '../../src/state/hooks';
 import { setZoom } from '../../src/state/zoomSlice';
@@ -316,6 +316,7 @@ describe('zoom synchronisation', () => {
       return (
         <LineChart width={600} height={300} data={data} syncId="late-mount">
           <XAxis dataKey="name" />
+          <YAxis />
           <Line dataKey="value" isAnimationActive={false} />
           {children}
           <CaptureZoom name={name} />
@@ -393,8 +394,62 @@ describe('zoom synchronisation', () => {
     it('fits its value axis to the visible data, like the chart with the Brush', () => {
       renderLate();
 
-      const lateTicks = document.querySelectorAll('.recharts-wrapper')[1]?.textContent;
-      expect(lateTicks).toBe(document.querySelectorAll('.recharts-wrapper')[0]?.textContent);
+      const [source, late] = Array.from(document.querySelectorAll('.recharts-wrapper'), wrapper =>
+        Array.from(
+          wrapper.querySelectorAll('.recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value'),
+          t => t.textContent,
+        ),
+      );
+      // The data goes from 0 to 5, and the selected points from 2 to 4.
+      expect(source).toEqual(['0', '1', '2', '3', '4']);
+      expect(late).toEqual(source);
+    });
+
+    it('keeps all the data that its own controlled Brush asks for', () => {
+      const onChange = vi.fn();
+      renderLate(<Brush startIndex={0} endIndex={5} onChange={onChange} />);
+
+      expect(getZoomApi('late').viewport.x).toEqual({ start: 0, end: 1 });
+      expect(onChange).not.toHaveBeenCalled();
+      // Nothing changed in the late chart, so the others keep their range.
+      expect(getZoomApi('source').viewport.x).toEqual(selected);
+    });
+
+    it('does not take over a zoom of the value axis, which is not what the Brush selects', () => {
+      function Charts2({ late }: { late: boolean }) {
+        return (
+          <>
+            <Chart name="source">
+              <Brush startIndex={2} endIndex={4} />
+            </Chart>
+            {late && <Chart name="late" />}
+          </>
+        );
+      }
+      const { rerender } = render(<Charts2 late={false} />);
+      act(() => getZoomApi('source').setViewport({ x: selected, y: { start: 0, end: 0.5 } }));
+      rerender(<Charts2 late />);
+
+      expect(getZoomApi('late').viewport).toEqual({ x: selected, y: { start: 0, end: 1 } });
+      expect(getZoomApi('source').viewport.y).toEqual({ start: 0, end: 0.5 });
+    });
+
+    it('takes nothing from a chart whose Brush selects all the data, even if its value axis is zoomed', () => {
+      function Charts3({ late }: { late: boolean }) {
+        return (
+          <>
+            <Chart name="source">
+              <Brush />
+            </Chart>
+            {late && <Chart name="late" />}
+          </>
+        );
+      }
+      const { rerender } = render(<Charts3 late={false} />);
+      act(() => getZoomApi('source').setViewport({ y: { start: 0, end: 0.5 } }));
+      rerender(<Charts3 late />);
+
+      expect(getZoomApi('late').viewport).toEqual({ x: { start: 0, end: 1 }, y: { start: 0, end: 1 } });
     });
 
     it('shows all the data when the zoomed chart is gone', () => {
