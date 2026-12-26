@@ -42,6 +42,55 @@ export function endIndexAfterDataChange(previousEndIndex: number, previousLength
   return previousEndIndex < previousLength - 1 ? previousEndIndex : length - 1;
 }
 
+/** The part of the axis that a data point takes: its band, or its position as an empty range. `NaN` when it has none. */
+export function dataIndexExtent(placement: DataPlacement, index: number): AxisViewport {
+  if (placement.kind === 'bands') {
+    const { count, bandOfIndex } = placement;
+    const band = bandOfIndex == null ? index : (bandOfIndex[index] ?? NaN);
+    return { start: band / count, end: (band + 1) / count };
+  }
+  const position = placement.positions[index] ?? NaN;
+  return { start: position, end: position };
+}
+
+/**
+ * The next place in `direction` where the `edge` of a viewport is on a data index that is a multiple of
+ * `gap`, or on the last one: on the point, or at that edge of its band. After the last such place, the
+ * end of the axis.
+ */
+export function nextDataEdge(
+  placement: DataPlacement,
+  edge: keyof AxisViewport,
+  from: number,
+  direction: -1 | 1,
+  gap: number,
+): number {
+  const length = dataLength(placement);
+  let nearest = direction > 0 ? 1 : 0;
+  for (let index = 0; index < length; index++) {
+    if (index % gap === 0 || index === length - 1) {
+      const place = dataIndexExtent(placement, index)[edge];
+      // Never true for a data point that is not on the axis, because its place is `NaN`.
+      if (direction * (place - from) > TOLERANCE && direction * (nearest - place) > 0) {
+        nearest = place;
+      }
+    }
+  }
+  return nearest;
+}
+
+/** The width of a viewport that fits one data point: a band, or the distance between the two closest points. */
+export function narrowestDataWidth(placement: DataPlacement): number {
+  if (placement.kind === 'bands') {
+    return 1 / Math.max(placement.count, 1);
+  }
+  const sorted = placement.positions.filter(Number.isFinite).sort((a, b) => a - b);
+  return sorted.reduce((narrowest, position, index) => {
+    const distance = position - (sorted[index - 1] ?? NaN);
+    return distance > TOLERANCE ? Math.min(narrowest, distance) : narrowest;
+  }, 1);
+}
+
 /** Whether a data point is visible. One without a position or a band is not. */
 export function isDataIndexInViewport(placement: DataPlacement, index: number, viewport: AxisViewport): boolean {
   if (placement.kind === 'bands') {

@@ -26,7 +26,7 @@ type LargeDataProps = {
   points?: number;
 };
 
-type SeriesProps = LargeDataProps & { children?: React.ReactNode };
+type SeriesProps = LargeDataProps & { isAnimationActive?: boolean; children?: React.ReactNode };
 
 const DEFAULT_POINTS = 2000;
 
@@ -42,6 +42,9 @@ const useData = (points: number) => React.useMemo(() => makeData(points), [point
 
 const size = { width: 800, height: 400 };
 
+/** Animations end at once, so that what is measured is a chart at rest, not its entrance. */
+const animationDuration = 1;
+
 /** Starts with a tenth of the data selected. */
 const renderBrush = (points: number) => {
   const startIndex = Math.floor(points * 0.45);
@@ -50,44 +53,60 @@ const renderBrush = (points: number) => {
 
 type LineSeriesProps = SeriesProps & { dot?: boolean; errorBar?: React.ReactNode };
 
-const LineSeries = ({ points = DEFAULT_POINTS, dot = false, errorBar, children }: LineSeriesProps) => (
+const LineSeries = ({
+  points = DEFAULT_POINTS,
+  dot = false,
+  errorBar,
+  isAnimationActive = false,
+  children,
+}: LineSeriesProps) => (
   <LineChart {...size} data={useData(points)}>
     <XAxis dataKey="name" />
     <YAxis />
     <Tooltip />
-    <Line dataKey="value" dot={dot} isAnimationActive={false}>
+    <Line dataKey="value" dot={dot} isAnimationActive={isAnimationActive} animationDuration={animationDuration}>
       {errorBar}
     </Line>
     {children}
   </LineChart>
 );
 
-const AreaSeries = ({ points = DEFAULT_POINTS, children }: SeriesProps) => (
+const AreaSeries = ({ points = DEFAULT_POINTS, isAnimationActive = false, children }: SeriesProps) => (
   <AreaChart {...size} data={useData(points)}>
     <XAxis dataKey="name" />
     <YAxis />
     <Tooltip />
-    <Area dataKey="value" isAnimationActive={false} />
+    <Area dataKey="value" isAnimationActive={isAnimationActive} animationDuration={animationDuration} />
     {children}
   </AreaChart>
 );
 
-const BarSeries = ({ points = DEFAULT_POINTS, children }: SeriesProps) => (
+const BarSeries = ({
+  points = DEFAULT_POINTS,
+  isAnimationActive = false,
+  activeBar,
+  children,
+}: SeriesProps & { activeBar?: boolean }) => (
   <BarChart {...size} data={useData(points)}>
     <XAxis dataKey="name" />
     <YAxis />
     <Tooltip />
-    <Bar dataKey="value" isAnimationActive={false} />
+    <Bar
+      dataKey="value"
+      isAnimationActive={isAnimationActive}
+      animationDuration={animationDuration}
+      activeBar={activeBar}
+    />
     {children}
   </BarChart>
 );
 
-const ScatterSeries = ({ points = DEFAULT_POINTS, children }: SeriesProps) => (
+const ScatterSeries = ({ points = DEFAULT_POINTS, isAnimationActive = false, children }: SeriesProps) => (
   <ScatterChart {...size} data={useData(points)}>
     <XAxis type="number" dataKey="x" domain={['dataMin', 'dataMax']} />
     <YAxis />
     <Tooltip />
-    <Scatter dataKey="value" isAnimationActive={false} />
+    <Scatter dataKey="value" isAnimationActive={isAnimationActive} animationDuration={animationDuration} />
     {children}
   </ScatterChart>
 );
@@ -95,6 +114,8 @@ const ScatterSeries = ({ points = DEFAULT_POINTS, children }: SeriesProps) => (
 export const LargeLine = ({ points }: LargeDataProps) => <LineSeries points={points} />;
 
 export const LargeBar = ({ points }: LargeDataProps) => <BarSeries points={points} />;
+
+export const LargeBarWithActiveBar = ({ points }: LargeDataProps) => <BarSeries points={points} activeBar />;
 
 export const LargeScatter = ({ points }: LargeDataProps) => <ScatterSeries points={points} />;
 
@@ -110,6 +131,18 @@ export const LargeLineWithDotsAndBrush = ({ points = DEFAULT_POINTS }: LargeData
 
 export const LargeBarWithBrush = ({ points = DEFAULT_POINTS }: LargeDataProps) => (
   <BarSeries points={points}>{renderBrush(points)}</BarSeries>
+);
+
+/** Stacks by category, not by index, and moves segments that sit on others extended by `minPointSize`. */
+export const LargeStackedBarWithBrush = ({ points = DEFAULT_POINTS }: LargeDataProps) => (
+  <BarChart {...size} data={useData(points)}>
+    <XAxis dataKey="name" allowDuplicatedCategory={false} />
+    <YAxis />
+    <Tooltip />
+    <Bar dataKey="value" stackId="a" minPointSize={5} isAnimationActive={false} />
+    <Bar dataKey="x" stackId="a" minPointSize={5} isAnimationActive={false} />
+    {renderBrush(points)}
+  </BarChart>
 );
 
 export const LargeScatterWithBrush = ({ points = DEFAULT_POINTS }: LargeDataProps) => (
@@ -142,6 +175,30 @@ export const LargeBarWithZoom = ({ points }: LargeDataProps) => (
 
 export const LargeScatterWithZoom = ({ points }: LargeDataProps) => (
   <ScatterSeries points={points}>
+    <ZoomAndPan />
+  </ScatterSeries>
+);
+
+export const LargeAnimatedLineWithZoom = ({ points }: LargeDataProps) => (
+  <LineSeries points={points} dot isAnimationActive>
+    <ZoomAndPan />
+  </LineSeries>
+);
+
+export const LargeAnimatedAreaWithZoom = ({ points }: LargeDataProps) => (
+  <AreaSeries points={points} isAnimationActive>
+    <ZoomAndPan />
+  </AreaSeries>
+);
+
+export const LargeAnimatedBarWithZoom = ({ points }: LargeDataProps) => (
+  <BarSeries points={points} isAnimationActive>
+    <ZoomAndPan />
+  </BarSeries>
+);
+
+export const LargeAnimatedScatterWithZoom = ({ points }: LargeDataProps) => (
+  <ScatterSeries points={points} isAnimationActive>
     <ZoomAndPan />
   </ScatterSeries>
 );

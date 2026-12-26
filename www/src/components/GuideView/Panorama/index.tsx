@@ -38,18 +38,10 @@ export function PanoramaGuide() {
         stackBlitzTitle="Recharts BarChart with Brush"
       />
 
-      <h3>Make the bars slide as the range moves</h3>
       <p>
-        When the selected range changes, Recharts animates from the old bars to the new ones. By default it pairs them
-        by position, so the first bar stays first and only grows or shrinks to its new value. The example above pairs
-        them by their data instead, with the <code>animationMatchBy</code> prop, so each bar slides left or right as you
-        move the range:
-      </p>
-      <pre>{`<Bar dataKey="x" animationMatchBy={item => item.payload.label} />`}</pre>
-      <p>
-        Return a value that is unique for each data point. The <code>matchByDataKey(&apos;label&apos;)</code> helper
-        does the same thing. Read more about{' '}
-        <Link to={`/${locale}/guide/animations/`}>animation matching in the Animation guide</Link>.
+        The range moves smoothly, so a bar at the edge of the chart can be cut off. The bars follow the handles at once.
+        When the value axis changes to fit the bars you see, they animate to their new height. The Brush works the same
+        next to zoom gestures: read more in the <Link to={`/${locale}/guide/zoom-and-pan/`}>Zoom and pan guide</Link>.
       </p>
 
       <h2>Add a panorama</h2>
