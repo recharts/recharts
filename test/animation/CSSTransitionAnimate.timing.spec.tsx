@@ -491,4 +491,41 @@ describe('CSSTransitionAnimate timing', () => {
       });
     });
   });
+
+  describe('with callbacks that are new functions on every render', () => {
+    it('should not restart or replay the animation, and should call the latest callbacks', async () => {
+      const animationManager = new CompositeAnimationManager();
+      const start = vi.fn();
+      const end = vi.fn();
+      const renderAnimate = () => (
+        <CSSTransitionAnimate
+          animationId="1"
+          from="1"
+          to="0"
+          attributeName="opacity"
+          duration={500}
+          onAnimationStart={() => start()}
+          onAnimationEnd={() => end()}
+          animationController={animationManager.factory}
+        >
+          {() => <div className="test-wrapper" />}
+        </CSSTransitionAnimate>
+      );
+
+      const { rerender } = render(renderAnimate());
+      await animationManager.setAnimationProgress(0.5);
+      expect(start).toHaveBeenCalledTimes(1);
+
+      rerender(renderAnimate());
+      expect(start).toHaveBeenCalledTimes(1);
+
+      await animationManager.completeAnimation();
+      expect(end).toHaveBeenCalledTimes(1);
+
+      rerender(renderAnimate());
+      expect(start).toHaveBeenCalledTimes(1);
+      expect(end).toHaveBeenCalledTimes(1);
+      expect(animationManager.isAnimating()).toBe(false);
+    });
+  });
 });
