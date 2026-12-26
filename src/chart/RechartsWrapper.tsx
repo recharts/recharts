@@ -58,8 +58,20 @@ export type RechartsWrapperProps = ExternalMouseEvents & {
  * A Brush can be placed over the plot area. The pointer is then not pointing at the data behind the Brush,
  * so it should not show the tooltip there.
  */
-function isInsideBrush(target: EventTarget): boolean {
+function isInsideBrush(target: EventTarget | null | undefined): boolean {
   return target instanceof Element && target.closest('.recharts-brush') != null;
+}
+
+/**
+ * The target of a touch is the element where it started, even after the finger moves away from it.
+ * A finger that started on the Brush is dragging it, and one that moved there is not pointing at the data either.
+ */
+function isTouchOnBrush(e: React.TouchEvent<HTMLDivElement>): boolean {
+  if (isInsideBrush(e.target)) {
+    return true;
+  }
+  const touch = e.touches?.[0];
+  return touch != null && isInsideBrush(e.currentTarget.ownerDocument.elementFromPoint?.(touch.clientX, touch.clientY));
 }
 
 const EventSynchronizer = (): ReactNode => {
@@ -425,8 +437,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
     const myOnTouchMove = useCallback(
       (e: React.TouchEvent<HTMLDivElement>) => {
         if (dispatchTouchEvents) {
-          // the target of a touch is the element where it started, even after the finger moves away from it
-          dispatch(isInsideBrush(e.target) ? mouseLeaveChart() : touchEventAction(e));
+          dispatch(isTouchOnBrush(e) ? mouseLeaveChart() : touchEventAction(e));
         }
         dispatch(externalEventAction({ handler: onTouchMove, reactEvent: e }));
       },

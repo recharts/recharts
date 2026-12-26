@@ -2,6 +2,7 @@ import * as React from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Brush, BrushProps, Line, LineChart, Tooltip, TooltipProps, XAxis, ZoomAndPan } from '../../src';
+import type { CartesianChartProps } from '../../src/util/types';
 import { useAppStateReader } from '../../src/state/hooks';
 import type { RechartsRootState } from '../../src/state/store';
 import { assertNotNull } from '../helper/assertNotNull';
@@ -16,11 +17,13 @@ const ON_PLOT = { clientX: 180, clientY: 40 };
 function renderChart({
   brush,
   trigger,
+  throttleDelay,
   onMouseMove,
   onClick,
 }: {
   brush?: BrushProps;
   trigger?: TooltipProps['trigger'];
+  throttleDelay?: CartesianChartProps['throttleDelay'];
   onMouseMove?: () => void;
   onClick?: () => void;
 } = {}) {
@@ -30,7 +33,14 @@ function renderChart({
     return null;
   }
   const { container } = render(
-    <LineChart width={400} height={300} data={data} onMouseMove={onMouseMove} onClick={onClick}>
+    <LineChart
+      width={400}
+      height={300}
+      data={data}
+      throttleDelay={throttleDelay}
+      onMouseMove={onMouseMove}
+      onClick={onClick}
+    >
       <XAxis dataKey="name" />
       <Tooltip trigger={trigger} />
       <Line dataKey="uv" isAnimationActive={false} />
@@ -171,6 +181,41 @@ describe('a Brush placed over the plot area', () => {
 
       flush(() => fireEvent.touchMove(plot, { touches: [ON_PLOT] }));
       expect(isHovering()).toBe(true);
+    });
+
+    it.each(['raf', 1000] as const)(
+      'should drop a touch move over the plot that is still waiting when throttleDelay=%s',
+      throttleDelay => {
+        vi.useFakeTimers({
+          toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout'],
+        });
+        const { plot, slide, isHovering } = renderChart({ throttleDelay });
+        flush(() => {
+          // A numeric throttleDelay handles the first move at once, and keeps the second one waiting.
+          fireEvent.touchMove(plot, { touches: [ON_PLOT] });
+          fireEvent.touchMove(plot, { touches: [{ ...ON_PLOT, clientX: ON_PLOT.clientX + 40 }] });
+          fireEvent.touchMove(slide, { touches: [ON_BRUSH] });
+        });
+        vi.useRealTimers();
+        expect(isHovering()).toBe(false);
+      },
+    );
+
+    it('should hide when a finger that started on the plot moves over the Brush', () => {
+      const { plot, slide, isHovering } = renderChart();
+      flush(() => fireEvent.touchMove(plot, { touches: [ON_PLOT] }));
+      expect(isHovering()).toBe(true);
+
+      // jsdom does not implement elementFromPoint
+      document.elementFromPoint = vi.fn(() => slide);
+      try {
+        // the target of a touch stays the element where it started
+        flush(() => fireEvent.touchMove(plot, { touches: [ON_BRUSH] }));
+        expect(document.elementFromPoint).toHaveBeenCalledWith(ON_BRUSH.clientX, ON_BRUSH.clientY);
+        expect(isHovering()).toBe(false);
+      } finally {
+        Reflect.deleteProperty(document, 'elementFromPoint');
+      }
     });
 
     it('should not show when trigger=click and the Brush is clicked', () => {
