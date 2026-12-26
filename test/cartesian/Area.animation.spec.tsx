@@ -630,15 +630,18 @@ describe('Area animation', () => {
   });
 
   describe('reveal of the default shape', () => {
-    const renderTestCase = (areaProps: Pick<AreaProps<unknown, number>, 'shape' | 'animationEasing'>) => {
+    const renderTestCase = (
+      areaProps: Pick<AreaProps<unknown, number>, 'shape' | 'animationEasing'>,
+      datasets = [PageData, [...PageData]],
+    ) => {
       const { container, animationManager } = createSelectorTestCase(({ children }) => {
-        const [data, setData] = useState(PageData);
+        const [step, setStep] = useState(0);
         return (
           <div>
-            <button type="button" onClick={() => setData([...PageData])}>
+            <button type="button" onClick={() => setStep(step + 1)}>
               Change data
             </button>
-            <AreaChart data={data} width={100} height={100}>
+            <AreaChart data={datasets[step]} width={100} height={100}>
               <Area dataKey="uv" animationEasing="linear" {...areaProps} />
               {children}
             </AreaChart>
@@ -696,6 +699,31 @@ describe('Area animation', () => {
       expect(getRevealedWidth()).toBeCloseTo(108);
       await animationManager.setAnimationProgress(0.6);
       expect(getRevealedWidth()).toBeCloseTo(81);
+    });
+
+    it('should not hide the area again when an easing goes above 1 and back after an interruption', async () => {
+      const animationEasing = (t: number) => (t < 0.5 ? t * 3 : 0.9);
+      const { animationManager, changeData, getRevealedWidth } = renderTestCase({ animationEasing });
+      await animationManager.setAnimationProgress(0.01);
+      changeData();
+      await animationManager.setAnimationProgress(0.1);
+      expect(getRevealedWidth()).toBeCloseTo(29.7);
+      await animationManager.setAnimationProgress(0.4);
+      expect(getRevealedWidth()).toBeCloseTo(90);
+      await animationManager.setAnimationProgress(0.6);
+      expect(getRevealedWidth()).toBeNull();
+    });
+
+    it('should not continue after an animation that ended without the shape', async () => {
+      // an Area with one point does not render its shape
+      const datasets = [PageData, PageData.slice(0, 1), PageData];
+      const { animationManager, changeData, getRevealedWidth } = renderTestCase({}, datasets);
+      await animationManager.setAnimationProgress(0.3);
+      changeData();
+      await animationManager.completeAnimation();
+      changeData();
+      await animationManager.setAnimationProgress(0.1);
+      expect(getRevealedWidth()).toBeNull();
     });
   });
 

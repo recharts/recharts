@@ -897,6 +897,10 @@ function AreaWithAnimation({
               : interpolateScalarBaseLine(animatedBaseLine, prevBaseLine, animationElapsedTime);
           }
           baseLineAnimationState.syncStepValue(stepBaseLine, animationElapsedTime);
+          if (animationElapsedTime === 1 && !isAnimating) {
+            // The shape can be missing when the animation ends, for example when there is only one point.
+            revealedRatioRef.current = 1;
+          }
           const frame = zoomAware.toZoomed({ points: stepPoints, baseLine: stepBaseLine }, animationElapsedTime);
           return (
             <AreaLabelListProvider showLabels={!isAnimating} points={points}>
