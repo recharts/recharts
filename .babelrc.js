@@ -19,6 +19,8 @@ module.exports = {
       '@babel/preset-env',
       {
         modules: false,
+        // Apply targeted engine fixes instead of lowering entire syntax groups in published modules.
+        bugfixes: env === 'es6' || env === 'commonjs',
         targets: {
           browsers: 'supports es6-module',
         },
