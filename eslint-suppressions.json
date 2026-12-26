@@ -495,11 +495,6 @@
       "count": 2
     }
   },
-  "src/state/errorBarSlice.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/state/externalEventsMiddleware.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
