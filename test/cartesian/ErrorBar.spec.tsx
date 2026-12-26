@@ -924,6 +924,34 @@ describe('<ErrorBar />', () => {
       expectErrorBarsToGrowFromTheirMiddle(container);
     });
 
+    it('should be the data point in Scatter with a category YAxis', () => {
+      const { container } = createSelectorTestCase(() => (
+        <ScatterChart width={400} height={400}>
+          <XAxis type="number" dataKey="x" />
+          <YAxis type="category" dataKey="y" />
+          <Scatter
+            isAnimationActive={false}
+            data={[
+              { x: 10, y: 1, error: 1 },
+              { x: 20, y: 2, error: 1 },
+              { x: 30, y: 3, error: 1 },
+            ]}
+          >
+            <ErrorBar isAnimationActive direction="y" dataKey="error" />
+          </Scatter>
+        </ScatterChart>
+      ))();
+
+      // the bounds of the first and the last point are not on the axis, so only the second one has an error bar
+      const point = container.querySelectorAll('.recharts-scatter-symbol .recharts-symbols')[1];
+      assertNotNull(point);
+      const lines = container.querySelectorAll<SVGLineElement>('.recharts-errorBar line');
+      expect(lines).toHaveLength(3);
+      lines.forEach(line => {
+        expect(line.style.transformOrigin).toBe(`${point.getAttribute('cx')}px ${point.getAttribute('cy')}px`);
+      });
+    });
+
     it('should be the end of the bar in a horizontal BarChart', () => {
       const { container } = createSelectorTestCase(() => (
         <BarChart data={data} width={500} height={500}>

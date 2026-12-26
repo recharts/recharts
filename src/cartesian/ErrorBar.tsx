@@ -205,7 +205,7 @@ function ErrorBarImpl(props: ErrorBarInternalProps) {
         lineCoordinates.push({ x1: xMin, y1: yMid, x2: xMax, y2: yMid });
         // the left line of |--|
         lineCoordinates.push({ x1: xMin, y1: yMin, x2: xMin, y2: yMax });
-        transformOrigin = `${scale.map(numericValue)}px ${yMid}px`;
+        transformOrigin = `${scale.map(numericValue, { position: 'middle' })}px ${yMid}px`;
       }
     } else if (direction === 'y') {
       // error bar for horizontal charts, the x is fixed, y is a range value
@@ -225,7 +225,7 @@ function ErrorBarImpl(props: ErrorBarInternalProps) {
         lineCoordinates.push({ x1: xMid, y1: yMin, x2: xMid, y2: yMax });
         // the bottom line
         lineCoordinates.push({ x1: xMin, y1: yMin, x2: xMax, y2: yMin });
-        transformOrigin = `${xMid}px ${scale.map(numericValue)}px`;
+        transformOrigin = `${xMid}px ${scale.map(numericValue, { position: 'middle' })}px`;
       }
     }
 
