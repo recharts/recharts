@@ -102,7 +102,17 @@ function RevealClipRect({ alpha, layout, points, baseLine, strokeWidth }: ClipRe
  * @since 3.9
  * @public
  */
-export type AreaRevealShapeProps = CurveProps & ShapeAnimationProps & { layout?: LayoutType; isRange?: boolean };
+export type AreaRevealShapeProps = CurveProps &
+  ShapeAnimationProps & {
+    layout?: LayoutType;
+    isRange?: boolean;
+    /**
+     * How much of the area is revealed during the entrance animation, from 0 to 1.
+     * The same as `animationElapsedTime`, unless new data interrupted the entrance: then the elapsed time
+     * starts from 0 again, and the ratio continues from where it was.
+     */
+    visibleRatio?: number;
+  };
 
 /**
  * The default shape for Area that reveals the chart with a left-to-right (or top-to-bottom)
@@ -133,6 +143,7 @@ export function AreaRevealShape(props: AreaRevealShapeProps): React.ReactElement
     animationElapsedTime = 1,
     isAnimating = false,
     isEntrance = false,
+    visibleRatio = animationElapsedTime,
     layout: layoutProp,
     isRange,
     stroke,
@@ -190,7 +201,7 @@ export function AreaRevealShape(props: AreaRevealShapeProps): React.ReactElement
         <defs>
           <clipPath id={clipId}>
             <RevealClipRect
-              alpha={animationElapsedTime}
+              alpha={visibleRatio}
               points={restProps.points ?? EMPTY_POINTS}
               baseLine={baseLine}
               layout={layout}

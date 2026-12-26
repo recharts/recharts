@@ -414,15 +414,25 @@ describe('Area animation', () => {
         });
       }
 
-      it.fails('should continue growing the clipPath rect where it left off', async () => {
-        /*
-         * There is a bug in Area where interrupting the initial animation
-         * will stop rendering the clipPath completely and as a result
-         * the animation will "jump" to be fully rendered in a single frame.
-         */
+      it('should continue growing the clipPath rect where it left off', async () => {
         const { container, animationManager } = renderTestCase();
         await prime(container, animationManager);
-        return horizontalClipPathAnimation(container, animationManager);
+        expect(getClipPathRect(container)).toHaveAttribute('width', '27');
+        expect(await horizontalClipPathAnimation(container, animationManager)).toEqual(['27', '36', '45', '90']);
+      });
+
+      it('should not hide the area again when the next data change comes after the entrance', async () => {
+        const { container, animationManager } = renderTestCase();
+        await prime(container, animationManager);
+        await animationManager.completeAnimation();
+        const button = container.querySelector('button');
+        assertNotNull(button);
+        act(() => {
+          button.click();
+        });
+        await animationManager.setAnimationProgress(0.1);
+        expect(animationManager.isAnimating()).toBe(true);
+        expect(container.querySelector('.recharts-area clipPath rect')).toBeNull();
       });
 
       it('should hide labels during the animation', async () => {
