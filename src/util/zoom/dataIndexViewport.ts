@@ -181,19 +181,27 @@ export function viewportOfDataIndexes(placement: DataPlacement, range: DataIndex
   if (first === 0 && last === length - 1) {
     return FULL_VIEWPORT;
   }
+  const positions = placement.kind === 'bands' ? placement.bandOfIndex : placement.positions;
+  let start = first;
+  let end = last;
+  if (positions != null) {
+    // A selection can contain more positions than Math.min and Math.max accept as arguments.
+    start = Infinity;
+    end = -Infinity;
+    for (let index = first; index <= last; index++) {
+      const position = positions[index] ?? NaN;
+      if (Number.isFinite(position)) {
+        start = Math.min(start, position);
+        end = Math.max(end, position);
+      }
+    }
+    if (start === Infinity) {
+      return FULL_VIEWPORT;
+    }
+  }
   if (placement.kind === 'bands') {
-    const { count, bandOfIndex } = placement;
-    const bands = bandOfIndex?.slice(first, last + 1).filter(Number.isFinite) ?? [first, last];
-    return bands.length === 0
-      ? FULL_VIEWPORT
-      : { start: Math.min(...bands) / count, end: (Math.max(...bands) + 1) / count };
+    return { start: start / placement.count, end: (end + 1) / placement.count };
   }
-  const selected = placement.positions.slice(first, last + 1).filter(Number.isFinite);
-  if (selected.length === 0) {
-    return FULL_VIEWPORT;
-  }
-  let start = Math.min(...selected);
-  let end = Math.max(...selected);
   if (end - start <= TOLERANCE) {
     const halfWidth = singlePointHalfWidth(placement.positions, start);
     start -= halfWidth;

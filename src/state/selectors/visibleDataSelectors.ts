@@ -1,6 +1,7 @@
 import { createSelector } from 'reselect';
 import type { RechartsRootState } from '../store';
 import { AxisId, defaultAxisId } from '../cartesianAxisSlice';
+import type { ChartData } from '../chartDataSlice';
 import type { ValueAxisFit, ZoomControl } from '../zoomSlice';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import {
@@ -129,15 +130,20 @@ export function isSamePlacement(a: DataPlacement | undefined, b: DataPlacement |
 
 const toCategoryKey = (value: unknown): unknown => (value instanceof Date ? value.getTime() : value);
 
+type CategoryMapping = { count: number; categoryOfIndex: ReadonlyArray<number> };
+
 /**
  * A category axis can skip rows without a category, or give several rows the same place when
  * `allowDuplicatedCategory` is false. Map each data index to its place, or `NaN` if it has none.
  */
-const selectCategoryMapping: (
-  state: RechartsRootState,
-) => { count: number; categoryOfIndex: ReadonlyArray<number> } | undefined = createSelector(
+const selectCategoryMapping: (state: RechartsRootState) => CategoryMapping | undefined = createSelector(
   [selectChartDataArray, selectCategoricalZoomAxisSettings, selectCategoricalZoomAxisDomain, selectHasSeriesData],
-  (data, axis, domain, hasSeriesData) => {
+  (
+    data: ChartData,
+    axis: AllAxisSettings | undefined,
+    domain: NumberDomain | CategoricalDomain | undefined,
+    hasSeriesData: boolean,
+  ): CategoryMapping | undefined => {
     if (axis?.type !== 'category' || axis.dataKey == null || domain == null) {
       return undefined;
     }
