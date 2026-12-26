@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { MutableRefObject, ReactElement, ReactNode, useMemo, useRef } from 'react';
-import { omit } from 'es-toolkit';
 
 import { selectActiveTooltipIndex } from '../state/selectors/tooltipSelectors';
 import { useAppSelector } from '../state/hooks';
@@ -236,6 +235,7 @@ export interface FunnelProps<DataPointType = any, DataValueType = any>
   isAnimationActive?: boolean | 'auto';
   label?: ImplicitLabelListType;
   /**
+   * Shape of the last stage when neither neck dimension is set.
    * @defaultValue triangle
    */
   lastShapeType?: 'triangle' | 'rectangle';
@@ -255,6 +255,22 @@ export interface FunnelProps<DataPointType = any, DataValueType = any>
    * @defaultValue name
    */
   nameKey?: DataKey<DataPointType, DataValueType>;
+  /**
+   * Width of the rectangular last stage, in pixels or as a percentage of the funnel width.
+   * Non-positive sizes are ignored. The width cannot exceed the funnel width.
+   * Other positive stages are at least this wide so the funnel does not flare out at the neck.
+   * The last data entry can override this prop with its own `neckWidth`.
+   *
+   * @example <Funnel dataKey="value" neckWidth="25%" neckHeight={80} />
+   */
+  neckWidth?: number | string;
+  /**
+   * Height of the rectangular last stage, in pixels or as a percentage of the plot height.
+   * Earlier stages divide the remaining height equally. A single stage fills the plot.
+   * Non-positive sizes are ignored. If the neck would fill the plot, all stages keep equal heights.
+   * The last data entry can override this prop with its own `neckHeight`.
+   */
+  neckHeight?: number | string;
   /**
    * The customized event handler of animation end
    */
@@ -620,6 +636,7 @@ function TrapezoidsWithAnimation({
         animationEasing={animationEasing}
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
+        staticFrame={isAnimationActive === false ? 'interpolated' : undefined}
         animationInterpolateFn={animationInterpolateFn}
         animationMatchBy={props.animationMatchBy}
         layout={layout}
@@ -733,6 +750,8 @@ function FunnelImpl(
       data: props.data,
       tooltipType: props.tooltipType,
       lastShapeType,
+      neckWidth: props.neckWidth,
+      neckHeight: props.neckHeight,
       reversed: props.reversed,
       customWidth: props.width,
       cells,
@@ -748,6 +767,8 @@ function FunnelImpl(
       props.data,
       props.tooltipType,
       lastShapeType,
+      props.neckWidth,
+      props.neckHeight,
       props.reversed,
       props.width,
       cells,
@@ -843,12 +864,19 @@ function FunnelImpl(
   );
 }
 
+function getNeckDimension(value: number | string | undefined, available: number): number | undefined {
+  const size = getPercentValue(value, available);
+  return Number.isFinite(size) && size > 0 ? Math.min(size, available) : undefined;
+}
+
 export function computeFunnelTrapezoids({
   dataKey,
   nameKey,
   displayedData,
   tooltipType,
   lastShapeType,
+  neckWidth: customNeckWidth,
+  neckHeight: customNeckHeight,
   reversed,
   offset,
   customWidth,
@@ -860,6 +888,8 @@ export function computeFunnelTrapezoids({
   displayedData: ReadonlyArray<RealFunnelData>;
   tooltipType?: TooltipType;
   lastShapeType?: Props['lastShapeType'];
+  neckWidth?: Props['neckWidth'];
+  neckHeight?: Props['neckHeight'];
   reversed?: boolean;
   customWidth: number | string | undefined;
   graphicalItemId: GraphicalItemId;
@@ -871,8 +901,22 @@ export function computeFunnelTrapezoids({
   });
   const maxValue = Math.max.apply(null, values);
   const len = displayedData.length;
-  const rowHeight = realHeight / len;
+  const lastEntry = displayedData[len - 1];
+  const neckWidth = getNeckDimension(getValueByDataKey(lastEntry, 'neckWidth', customNeckWidth), realWidth);
+  const neckHeight = getNeckDimension(getValueByDataKey(lastEntry, 'neckHeight', customNeckHeight), realHeight);
+  const hasNeck = neckWidth != null || neckHeight != null;
+  const hasCustomHeight = neckHeight != null && neckHeight < realHeight && len > 1;
+  const rowHeight = hasCustomHeight ? (realHeight - neckHeight) / (len - 1) : realHeight / len;
   const parentViewBox = { x: offset.left, y: offset.top, width: offset.width, height: offset.height };
+
+  // Both stages at a boundary must use the same width, including the entrance to the neck.
+  const getWidth = (value: number | ReadonlyArray<number> | undefined, index: number): number => {
+    const width = maxValue === 0 ? 0 : (Number(value) / maxValue) * realWidth;
+    if (neckWidth == null || width <= 0) {
+      return width;
+    }
+    return index === len - 1 ? neckWidth : Math.max(width, neckWidth);
+  };
 
   let trapezoids: ReadonlyArray<FunnelTrapezoidItem> = displayedData.map(
     (entry: unknown, i: number): FunnelTrapezoidItem => {
@@ -882,7 +926,8 @@ export function computeFunnelTrapezoids({
       let val = rawVal;
       let nextVal: number | ReadonlyArray<number> | undefined;
 
-      if (i !== len - 1) {
+      const isLast = i === len - 1;
+      if (!isLast) {
         const nextDataValue = getValueByDataKey(displayedData[i + 1], dataKey, 0);
         if (typeof nextDataValue === 'number') {
           nextVal = nextDataValue;
@@ -911,13 +956,11 @@ export function computeFunnelTrapezoids({
         nextVal = 0;
       }
 
-      // @ts-expect-error this is a problem if we have ranged values because `val` can be an array
-      const x = maxValue === 0 ? offsetX : ((maxValue - val) * realWidth) / (2 * maxValue) + offsetX;
+      const height = isLast && hasCustomHeight ? neckHeight : rowHeight;
+      const upperWidth = getWidth(val, i);
+      const lowerWidth = isLast && hasNeck ? upperWidth : getWidth(nextVal, i + 1);
+      const x = maxValue === 0 ? offsetX : offsetX + (realWidth - upperWidth) / 2;
       const y = rowHeight * i + offsetY;
-      // @ts-expect-error getValueByDataKey does not validate the output type
-      const upperWidth = maxValue === 0 ? 0 : (val / maxValue) * realWidth;
-      // @ts-expect-error nextVal could be an array
-      const lowerWidth = maxValue === 0 ? 0 : (nextVal / maxValue) * realWidth;
 
       const trapezoidColor = getFunnelEntryColor(entry);
       const tooltipPayload: TooltipPayload = [
@@ -933,7 +976,7 @@ export function computeFunnelTrapezoids({
       ];
       const tooltipPosition: Coordinate = {
         x: x + upperWidth / 2,
-        y: y + rowHeight / 2,
+        y: y + height / 2,
       };
 
       const trapezoidViewBox: TrapezoidViewBox = {
@@ -942,11 +985,8 @@ export function computeFunnelTrapezoids({
         upperWidth,
         lowerWidth,
         width: Math.max(upperWidth, lowerWidth),
-        height: rowHeight,
+        height,
       };
-
-      const entryWithoutWidth =
-        entry != null && typeof entry === 'object' && 'width' in entry ? omit(entry, ['width']) : entry;
 
       return {
         ...trapezoidViewBox,
@@ -954,7 +994,9 @@ export function computeFunnelTrapezoids({
         val,
         tooltipPayload,
         tooltipPosition,
-        ...(entryWithoutWidth != null && typeof entryWithoutWidth === 'object' ? entryWithoutWidth : {}),
+        ...(entry != null && typeof entry === 'object' ? entry : {}),
+        // Keep legacy data overrides except for width. A custom neck needs all computed edges to line up.
+        ...(hasNeck ? trapezoidViewBox : { width: trapezoidViewBox.width }),
         payload: entry,
         parentViewBox,
         labelViewBox: trapezoidViewBox,
@@ -964,13 +1006,18 @@ export function computeFunnelTrapezoids({
 
   if (reversed) {
     trapezoids = trapezoids.map((entry: FunnelTrapezoidItem, index: number): FunnelTrapezoidItem => {
+      const { height } = entry.labelViewBox;
+      // Moving by whole rows preserves y overrides from data entries and Cells.
+      const y = hasNeck
+        ? offsetY + realHeight - (entry.y - offsetY) - height
+        : entry.y - index * rowHeight + (len - 1 - index) * rowHeight;
       const reversedViewBox: TrapezoidViewBox = {
         x: entry.x - (entry.lowerWidth - entry.upperWidth) / 2,
-        y: entry.y - index * rowHeight + (len - 1 - index) * rowHeight,
+        y,
         upperWidth: entry.lowerWidth,
         lowerWidth: entry.upperWidth,
         width: Math.max(entry.lowerWidth, entry.upperWidth),
-        height: rowHeight,
+        height,
       };
 
       return {
@@ -978,7 +1025,7 @@ export function computeFunnelTrapezoids({
         ...reversedViewBox,
         tooltipPosition: {
           ...entry.tooltipPosition,
-          y: entry.y - index * rowHeight + (len - 1 - index) * rowHeight + rowHeight / 2,
+          y: y + height / 2,
         },
         labelViewBox: reversedViewBox,
       };
