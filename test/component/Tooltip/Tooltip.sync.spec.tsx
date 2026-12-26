@@ -1,5 +1,5 @@
 import React, { ComponentType, ReactNode } from 'react';
-import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { beforeEach, describe, expect, it, Mock, test, vi } from 'vitest';
 import { act, fireEvent, queryByText, render } from '@testing-library/react';
 
 import {
@@ -10,6 +10,9 @@ import {
   Brush,
   CartesianGrid,
   ComposedChart,
+  Coordinate,
+  Funnel,
+  FunnelChart,
   Legend,
   Line,
   LineChart,
@@ -22,6 +25,8 @@ import {
   RadarChart,
   RadialBar,
   RadialBarChart,
+  Scatter,
+  ScatterChart,
   Tooltip,
   XAxis,
   YAxis,
@@ -40,11 +45,13 @@ import {
   areaChartMouseHoverTooltipSelector,
   barChartMouseHoverTooltipSelector,
   composedChartMouseHoverTooltipSelector,
+  funnelChartMouseHoverTooltipSelector,
   lineChartMouseHoverTooltipSelector,
   MouseHoverTooltipTriggerSelector,
   pieChartMouseHoverTooltipSelector,
   radarChartMouseHoverTooltipSelector,
   radialBarChartMouseHoverTooltipSelector,
+  scatterChartMouseHoverTooltipSelector,
 } from './tooltipMouseHoverSelectors';
 import { createSelectorTestCase, createSynchronisedSelectorTestCase } from '../../helper/createSelectorTestCase';
 import { selectSyncId, selectSyncMethod } from '../../../src/state/selectors/rootPropsSelectors';
@@ -55,7 +62,7 @@ import {
   selectIsTooltipActive,
 } from '../../../src/state/selectors/selectors';
 import { setMouseOverAxisIndex, setSyncInteraction } from '../../../src/state/tooltipSlice';
-import { selectActiveTooltipIndex } from '../../../src/state/selectors/tooltipSelectors';
+import { selectActiveTooltipCoordinate, selectActiveTooltipIndex } from '../../../src/state/selectors/tooltipSelectors';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
 import { selectSynchronisedTooltipState } from '../../../src/synchronisation/syncSelectors';
 import { selectTooltipPayloadSearcher } from '../../../src/state/selectors/selectTooltipPayloadSearcher';
@@ -234,18 +241,19 @@ const PieChartTestCase: TooltipSyncTestCase = {
   tooltipContent: { chartOne: { name: 'Page A', value: '400' }, chartTwo: { name: 'Page A', value: '2400' } },
 };
 
-// const ScatterChartTestCase: TooltipVisibilityTestCase = {
-//   name: 'ScatterChart',
-//   Wrapper: ({ children, syncId }) => (
-//     <ScatterChart width={400} height={400} margin={{ top: 20, right: 20, bottom: 20, left: 20 }} syncId={syncId}>
-//       <XAxis dataKey="uv" name="stature" unit="cm" />
-//       <YAxis dataKey="pv" name="weight" unit="kg" />
-//       <Scatter line name="A school" data={PageData} fill="#ff7300" />
-//       {children}
-//     </ScatterChart>
-//   ),
-//   mouseHoverSelector: scatterChartMouseHoverTooltipSelector,
-// };
+const ScatterChartTestCase: TooltipSyncTestCase = {
+  name: 'ScatterChart',
+  Wrapper: ({ children, syncId, dataKey }) => (
+    <ScatterChart width={400} height={400} margin={{ top: 20, right: 20, bottom: 20, left: 20 }} syncId={syncId}>
+      <XAxis dataKey={dataKey} name="stature" unit="cm" />
+      <YAxis dataKey="amt" name="weight" unit="kg" />
+      <Scatter line name="A school" data={PageData} fill="#ff7300" />
+      {children}
+    </ScatterChart>
+  ),
+  mouseHoverSelector: scatterChartMouseHoverTooltipSelector,
+  tooltipContent: { chartOne: { name: 'stature', value: '400' }, chartTwo: { name: 'stature', value: '2400' } },
+};
 
 // const FunnelChartTestCase: TooltipVisibilityTestCase = {
 //   name: 'FunnelChart',
@@ -308,7 +316,7 @@ const cartesianTestCases: ReadonlyArray<TooltipSyncTestCase> = [
   ComposedChartWithBarTestCase,
   ComposedChartWithLineTestCase,
   // FunnelChartTestCase,
-  // ScatterChartTestCase,
+  ScatterChartTestCase,
 ];
 
 const radialTestCases: ReadonlyArray<TooltipSyncTestCase> = [
@@ -317,7 +325,7 @@ const radialTestCases: ReadonlyArray<TooltipSyncTestCase> = [
   RadialBarChartTestCase,
 ];
 
-// Tooltip sync does not work for ScatterChart, FunnelChart, SunburstChart, SankeyChart, Treemap
+// Tooltip sync does not work for FunnelChart, SunburstChart, SankeyChart, Treemap
 describe('Tooltip synchronization', () => {
   beforeEach(() => {
     mockGetBoundingClientRect({ width: 100, height: 100 });
@@ -1071,6 +1079,301 @@ describe('Tooltip synchronization', () => {
       showTooltip(wrapperB, lineChartMouseHoverTooltipSelector, debug);
       expectTooltipPayload(wrapperA, 'Page C', ['uv : 300']);
       expectTooltipPayload(wrapperB, 'Page C', ['pv : 1398']);
+    });
+  });
+
+  describe('in ScatterCharts that plot the same records on different axes', () => {
+    type Account = { name: string; deals: number; winRate: number; discount: number | null };
+
+    const acme: Account = { name: 'Acme', deals: 10, winRate: 20, discount: 40 };
+    const globex: Account = { name: 'Globex', deals: 20, winRate: 50, discount: 30 };
+    const initech: Account = { name: 'Initech', deals: 30, winRate: 80, discount: 10 };
+    const umbrella: Account = { name: 'Umbrella', deals: 40, winRate: 60, discount: 5 };
+    const accounts: ReadonlyArray<Account> = [acme, globex, initech, umbrella];
+
+    /*
+     * Axes take 60px on the left and 30px at the bottom, so the plot area is 400px wide and 200px high.
+     * That makes 10px for each deal, 2px for each percent of the win rate, and 4px for each percent of the discount.
+     */
+    const chartProps = {
+      width: 460,
+      height: 230,
+      margin: { top: 0, right: 0, bottom: 0, left: 0 },
+      syncId: 'accounts',
+    };
+    const dealsAxis = <XAxis type="number" dataKey="deals" name="Deals" domain={[0, 40]} />;
+    const winRateAxis = <YAxis type="number" dataKey="winRate" name="Win rate" domain={[0, 100]} />;
+    const discountAxis = <YAxis type="number" dataKey="discount" name="Discount" domain={[0, 50]} />;
+
+    const WinRateChart = ({ children }: { children: ReactNode }) => (
+      <ScatterChart {...chartProps}>
+        {dealsAxis}
+        {winRateAxis}
+        <Scatter data={accounts} isAnimationActive={false} />
+        <Tooltip />
+        {children}
+      </ScatterChart>
+    );
+
+    const DiscountChart = ({ children }: { children: ReactNode }) => (
+      <ScatterChart {...chartProps}>
+        {dealsAxis}
+        {discountAxis}
+        <Scatter data={accounts} isAnimationActive={false} />
+        <Tooltip />
+        {children}
+      </ScatterChart>
+    );
+
+    function expectLastCoordinate(spy: Mock<(coordinate: Coordinate) => void>, { x, y }: Coordinate) {
+      expect(spy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ x: expect.closeTo(x, 5), y: expect.closeTo(y, 5) }),
+      );
+    }
+
+    function hoverPoint(wrapper: Element, index: number) {
+      const point = wrapper.querySelectorAll(scatterChartMouseHoverTooltipSelector)[index];
+      assertNotNull(point);
+      showTooltip(point);
+    }
+
+    beforeEach(() => {
+      mockGetBoundingClientRect({ width: 10, height: 10 });
+    });
+
+    it.each([
+      { index: 0, winRatePoint: { x: 160, y: 160 }, discountPoint: { x: 160, y: 40 } },
+      { index: 1, winRatePoint: { x: 260, y: 100 }, discountPoint: { x: 260, y: 80 } },
+      { index: 2, winRatePoint: { x: 360, y: 40 }, discountPoint: { x: 360, y: 160 } },
+      { index: 3, winRatePoint: { x: 460, y: 80 }, discountPoint: { x: 460, y: 180 } },
+    ])('should point both charts at record $index', ({ index, winRatePoint, discountPoint }) => {
+      const { wrapperA, wrapperB, spyA, spyB } = createSynchronisedSelectorTestCase(
+        WinRateChart,
+        DiscountChart,
+      )(selectActiveTooltipCoordinate);
+
+      hoverPoint(wrapperA, index);
+      expectLastCoordinate(spyA, winRatePoint);
+      expectLastCoordinate(spyB, discountPoint);
+
+      hideTooltip(wrapperA, scatterChartMouseHoverTooltipSelector);
+      expectTooltipNotVisible(wrapperA);
+      expectTooltipNotVisible(wrapperB);
+
+      hoverPoint(wrapperB, index);
+      expectLastCoordinate(spyA, winRatePoint);
+      expectLastCoordinate(spyB, discountPoint);
+    });
+
+    it('should render the tooltip and the cursor of the receiving chart on the point', () => {
+      const { wrapperA, wrapperB } = createSynchronisedSelectorTestCase(WinRateChart, DiscountChart)();
+
+      hoverPoint(wrapperA, 2);
+
+      expectTooltipPayload(wrapperA, '', ['Deals : 30', 'Win rate : 80']);
+      expectTooltipPayload(wrapperB, '', ['Deals : 30', 'Discount : 10']);
+      // The tooltip box is 10px away from the point
+      expectTooltipCoordinate(wrapperB, { x: 370, y: 170 });
+      const cursor = wrapperB.querySelector('.recharts-tooltip-cursor');
+      assertNotNull(cursor);
+      expect(cursor).toHaveAttribute('d', 'M360,0v200M60,160h400');
+    });
+
+    it('should find the point in a chart with another size and another XAxis', () => {
+      const { wrapperA, spyB } = createSynchronisedSelectorTestCase(WinRateChart, ({ children }) => (
+        // The plot area is 200px wide and 100px high: 2px for each percent on both axes
+        <ScatterChart {...chartProps} width={260} height={130}>
+          <XAxis type="number" dataKey="winRate" domain={[0, 100]} />
+          {discountAxis}
+          <Scatter data={accounts} isAnimationActive={false} />
+          <Tooltip />
+          {children}
+        </ScatterChart>
+      ))(selectActiveTooltipCoordinate);
+
+      hoverPoint(wrapperA, 2);
+      expectLastCoordinate(spyB, { x: 220, y: 80 });
+
+      hoverPoint(wrapperA, 3);
+      expectLastCoordinate(spyB, { x: 180, y: 90 });
+    });
+
+    it('should find the point that a syncMethod function chose', () => {
+      const { wrapperA, wrapperB, spyB } = createSynchronisedSelectorTestCase(WinRateChart, ({ children }) => (
+        <ScatterChart {...chartProps} syncMethod={(ticks, data) => ticks.length - 1 - Number(data.activeTooltipIndex)}>
+          {dealsAxis}
+          {discountAxis}
+          <Scatter data={[umbrella, initech, globex, acme]} isAnimationActive={false} />
+          <Tooltip />
+          {children}
+        </ScatterChart>
+      ))(selectActiveTooltipCoordinate);
+
+      hoverPoint(wrapperA, 2);
+
+      expectTooltipPayload(wrapperB, '', ['Deals : 30', 'Discount : 10']);
+      expectLastCoordinate(spyB, { x: 360, y: 160 });
+    });
+
+    it('should find the point when the source is a LineChart, and leave the LineChart as it was', () => {
+      const { wrapperA, wrapperB, spyA, spyB } = createSynchronisedSelectorTestCase(
+        ({ children }) => (
+          <LineChart {...chartProps} data={[...accounts]}>
+            {dealsAxis}
+            {winRateAxis}
+            <Line dataKey="winRate" isAnimationActive={false} />
+            <Tooltip />
+            {children}
+          </LineChart>
+        ),
+        DiscountChart,
+      )(selectActiveTooltipCoordinate);
+
+      showTooltipOnCoordinate(wrapperA, lineChartMouseHoverTooltipSelector, { clientX: 360, clientY: 100 });
+      expectLastCoordinate(spyA, { x: 360, y: 100 });
+      expectLastCoordinate(spyB, { x: 360, y: 160 });
+
+      fireEvent.mouseLeave(wrapperA.querySelector(lineChartMouseHoverTooltipSelector) ?? wrapperA);
+      // the point of Initech is at y=160 here, and at y=40 on the line
+      hoverPoint(wrapperB, 2);
+      expectLastCoordinate(spyA, { x: 360, y: 160 });
+    });
+
+    it('should not move the box of a Tooltip with a fixed position', () => {
+      const { wrapperA, wrapperB, spyB } = createSynchronisedSelectorTestCase(WinRateChart, ({ children }) => (
+        <ScatterChart {...chartProps}>
+          {dealsAxis}
+          {discountAxis}
+          <Scatter data={accounts} isAnimationActive={false} />
+          <Tooltip position={{ x: 5, y: 7 }} />
+          {children}
+        </ScatterChart>
+      ))(selectActiveTooltipCoordinate);
+
+      hoverPoint(wrapperA, 2);
+
+      expectTooltipCoordinate(wrapperB, { x: 5, y: 7 });
+      expectLastCoordinate(spyB, { x: 360, y: 160 });
+    });
+
+    it('should follow the source chart when the record has no position in the receiving chart', () => {
+      const { wrapperA, spyB } = createSynchronisedSelectorTestCase(WinRateChart, ({ children }) => (
+        <ScatterChart {...chartProps}>
+          {dealsAxis}
+          {discountAxis}
+          <Scatter data={[acme, globex, { ...initech, discount: null }, umbrella]} isAnimationActive={false} />
+          <Tooltip />
+          {children}
+        </ScatterChart>
+      ))(selectActiveTooltipCoordinate);
+
+      hoverPoint(wrapperA, 2);
+
+      expectLastCoordinate(spyB, { x: 360, y: 40 });
+    });
+
+    describe('when the receiving chart has several Scatters', () => {
+      const renderWithTwoScatters = (hideFirst: boolean) =>
+        createSynchronisedSelectorTestCase(
+          ({ children }) => (
+            <ScatterChart {...chartProps}>
+              {dealsAxis}
+              {winRateAxis}
+              <Scatter name="Small" data={[acme, globex]} isAnimationActive={false} />
+              <Scatter name="Large" data={[initech, umbrella]} isAnimationActive={false} />
+              <Tooltip />
+              {children}
+            </ScatterChart>
+          ),
+          ({ children }) => (
+            <ScatterChart {...chartProps}>
+              {dealsAxis}
+              {discountAxis}
+              <Scatter name="Small" data={[acme, globex]} isAnimationActive={false} hide={hideFirst} />
+              <Scatter name="Large" data={[initech, umbrella]} isAnimationActive={false} />
+              <Tooltip />
+              {children}
+            </ScatterChart>
+          ),
+        )(selectActiveTooltipCoordinate);
+
+      it('should follow the source chart, because the index alone does not say which point is meant', () => {
+        const { wrapperA, spyB } = renderWithTwoScatters(false);
+        // Acme and Initech both have index 0, each in its own Scatter
+        hoverPoint(wrapperA, 0);
+        expectLastCoordinate(spyB, { x: 160, y: 160 });
+      });
+
+      it('should find the point when only one Scatter is visible', () => {
+        const { wrapperA, wrapperB, spyB } = renderWithTwoScatters(true);
+        hoverPoint(wrapperA, 2);
+        expectTooltipPayload(wrapperB, '', ['Deals : 30', 'Discount : 10']);
+        expectLastCoordinate(spyB, { x: 360, y: 160 });
+      });
+    });
+
+    it('should not change the axis tooltip of a ComposedChart with a Scatter', () => {
+      const { wrapperA, spyB } = createSynchronisedSelectorTestCase(WinRateChart, ({ children }) => (
+        <ComposedChart {...chartProps} data={[...accounts]}>
+          {dealsAxis}
+          {discountAxis}
+          <Scatter dataKey="discount" isAnimationActive={false} />
+          <Tooltip />
+          {children}
+        </ComposedChart>
+      ))(selectActiveTooltipCoordinate);
+
+      hoverPoint(wrapperA, 2);
+
+      expectLastCoordinate(spyB, { x: 360, y: 40 });
+    });
+
+    it('should not change the tooltip of a PieChart', () => {
+      const PieOf = ({ dataKey, children }: { dataKey: string; children: ReactNode }) => (
+        <PieChart width={200} height={200} margin={{ top: 0, right: 0, bottom: 0, left: 0 }} syncId="accounts">
+          <Pie
+            data={[
+              { a: 2, b: 1 },
+              { a: 1, b: 1 },
+              { a: 1, b: 2 },
+            ]}
+            dataKey={dataKey}
+            isAnimationActive={false}
+          />
+          <Tooltip />
+          {children}
+        </PieChart>
+      );
+      const { wrapperA, spyA, spyB } = createSynchronisedSelectorTestCase(
+        ({ children }) => <PieOf dataKey="a">{children}</PieOf>,
+        ({ children }) => <PieOf dataKey="b">{children}</PieOf>,
+      )(selectActiveTooltipCoordinate);
+
+      showTooltip(wrapperA, pieChartMouseHoverTooltipSelector);
+
+      // the first sector of the hovered chart is its upper half, from 0 to 180 degrees
+      expectLastCoordinate(spyA, { x: 100, y: 60 });
+      expectLastCoordinate(spyB, { x: 100, y: 60 });
+    });
+
+    it('should not change the tooltip of a FunnelChart', () => {
+      const FunnelOf = ({ values, children }: { values: ReadonlyArray<number>; children: ReactNode }) => (
+        <FunnelChart width={200} height={200} margin={{ top: 0, right: 0, bottom: 0, left: 0 }} syncId="accounts">
+          <Funnel data={values.map(value => ({ value }))} dataKey="value" isAnimationActive={false} />
+          <Tooltip />
+          {children}
+        </FunnelChart>
+      );
+      const { wrapperA, spyA, spyB } = createSynchronisedSelectorTestCase(
+        ({ children }) => <FunnelOf values={[2, 1]}>{children}</FunnelOf>,
+        ({ children }) => <FunnelOf values={[4, 3, 2, 1]}>{children}</FunnelOf>,
+      )(selectActiveTooltipCoordinate);
+
+      showTooltip(wrapperA, funnelChartMouseHoverTooltipSelector);
+
+      // the first of two steps is 100px high here; the first of four steps is only 50px high
+      expectLastCoordinate(spyA, { x: 100, y: 50 });
+      expectLastCoordinate(spyB, { x: 100, y: 50 });
     });
   });
 

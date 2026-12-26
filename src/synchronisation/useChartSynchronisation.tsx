@@ -5,6 +5,7 @@ import { selectEventEmitter, selectSyncId, selectSyncMethod } from '../state/sel
 import { eventCenter, TOOLTIP_SYNC_EVENT, ZOOM_SYNC_EVENT } from '../util/Events';
 import { createEventEmitter } from '../state/optionsSlice';
 import { setSyncInteraction, TooltipIndex, TooltipSyncState } from '../state/tooltipSlice';
+import { RechartsRootState } from '../state/store';
 import { selectTooltipDataKey } from '../state/selectors/selectors';
 import { Coordinate, TickItem, TooltipEventType } from '../util/types';
 import { TooltipTrigger } from '../chart/types';
@@ -13,6 +14,7 @@ import { selectSynchronisedTooltipState } from './syncSelectors';
 import { useChartLayout, useViewBox } from '../context/chartLayoutContext';
 import { ActiveLabel, MouseHandlerDataParam } from './types';
 import { noop } from '../util/DataUtils';
+import { isWellBehavedNumber } from '../util/isWellBehavedNumber';
 import { setValueAxisFit, setZoom, setZoomAnimation } from '../state/zoomSlice';
 import type { ValueAxisFit, ZoomState } from '../state/zoomSlice';
 import type { ZoomAnimation } from '../animation/zoomAnimationRegistry';
@@ -30,6 +32,28 @@ type IncomingZoomUpdate = {
 };
 
 /**
+ * Finds the point of a ScatterChart that has the given index.
+ * Scatter points are not tied to the tooltip axis: the same index can be at a different height in each chart.
+ *
+ * The index does not say which Scatter it belongs to. So if several visible Scatters have a point at that index,
+ * then this returns undefined instead of guessing.
+ */
+function selectOnlyScatterPosition(
+  state: RechartsRootState | undefined,
+  index: TooltipIndex | undefined,
+): Coordinate | undefined {
+  if (state == null || index == null || state.options.chartName !== 'ScatterChart') {
+    return undefined;
+  }
+  const positions = state.tooltip.tooltipItemPayloads
+    .filter(item => !item.settings.hide)
+    .map(item => item.getPosition(index))
+    // a point without a value on one of the axes has no position there
+    .filter(position => isWellBehavedNumber(position?.x) && isWellBehavedNumber(position?.y));
+  return positions.length === 1 ? positions[0] : undefined;
+}
+
+/**
  * Listens for tooltip sync events from other charts and dispatches the appropriate
  * sync interaction state based on the current chart's syncMethod.
  *
@@ -37,6 +61,8 @@ type IncomingZoomUpdate = {
  * - 'index': passes through the tooltip index with coordinate scaling between chart viewBoxes
  * - 'value': matches the incoming label against this chart's axis ticks by string comparison
  * - function: delegates tick resolution to a user-provided callback
+ *
+ * In a ScatterChart, the tooltip is placed on the point that has the synced index.
  *
  * When a synced label has no matching tick (e.g. sparse chart), the tooltip is hidden
  * but sourceViewBox is preserved to prevent counter-emission cascades.
@@ -49,6 +75,7 @@ function useTooltipSyncEventsListener() {
   const tooltipTicks = useAppSelector(selectTooltipAxisTicks);
   const layout = useChartLayout();
   const viewBox = useViewBox();
+  const readState = useAppStateReader();
 
   const className = useAppSelector(state => state.rootProps.className);
   useEffect(() => {
@@ -106,7 +133,11 @@ function useTooltipSyncEventsListener() {
            * So along the tooltip axis, snap to where this chart renders the synchronised index.
            */
           const activeTick = tooltipTicks?.find(tick => String(tick.index) === String(action.payload.index));
-          if (activeTick != null) {
+          const scatterPosition = selectOnlyScatterPosition(readState(), action.payload.index);
+          if (scatterPosition != null) {
+            scaledCoordinate.x = scatterPosition.x;
+            scaledCoordinate.y = scatterPosition.y;
+          } else if (activeTick != null) {
             if (layout === 'horizontal') {
               scaledCoordinate.x = activeTick.coordinate;
             } else if (layout === 'vertical') {
@@ -201,7 +232,8 @@ function useTooltipSyncEventsListener() {
       const { x, y } = coordinate;
       const validateChartX = Math.min(x, viewBox.x + viewBox.width);
       const validateChartY = Math.min(y, viewBox.y + viewBox.height);
-      const activeCoordinate: Coordinate = {
+      const activeIndex = String(activeTick.index);
+      const activeCoordinate: Coordinate = selectOnlyScatterPosition(readState(), activeIndex) ?? {
         x: layout === 'horizontal' ? activeTick.coordinate : validateChartX,
         y: layout === 'horizontal' ? validateChartY : activeTick.coordinate,
       };
@@ -210,7 +242,7 @@ function useTooltipSyncEventsListener() {
         active: action.payload.active,
         coordinate: activeCoordinate,
         dataKey: action.payload.dataKey,
-        index: String(activeTick.index),
+        index: activeIndex,
         label: action.payload.label,
         sourceViewBox: action.payload.sourceViewBox,
         graphicalItemId: action.payload.graphicalItemId,
@@ -222,7 +254,7 @@ function useTooltipSyncEventsListener() {
     return () => {
       eventCenter.off(TOOLTIP_SYNC_EVENT, listener);
     };
-  }, [className, dispatch, myEventEmitter, mySyncId, syncMethod, tooltipTicks, layout, viewBox]);
+  }, [className, dispatch, myEventEmitter, mySyncId, syncMethod, tooltipTicks, layout, viewBox, readState]);
 }
 
 /**

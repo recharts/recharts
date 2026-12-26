@@ -1710,6 +1710,7 @@ interface BaseChartProps<DataPointType> extends DataProvider<DataPointType>, Ext
    * lengths show the same relative portion of their own data.
    *
    * - `index`: synchronize using the data index in the data array. Index expects that all data has the same length.
+   *   A ScatterChart with one Scatter shows the tooltip on its own point with that index.
    * - `value`: synchronize using the data value on the categorical axis (XAxis in horizontal layout, YAxis in vertical layout).
    *   The receiving chart only shows a tooltip when one of its own ticks exactly matches the hovered value.
    * - function: a custom sync method `(ticks, data) => number`. It is called in the receiving chart with that chart's
