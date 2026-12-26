@@ -188,6 +188,14 @@ export type TooltipInteractionState = {
    * - when the chart is controlled using keyboard interactions
    */
   coordinate: Coordinate | PolarCoordinate | undefined;
+  /**
+   * Increases every time the user activates this interaction: with every click, or when hover starts again after it ended.
+   * Undefined if the user has not activated it using a pointer.
+   *
+   * Activating the same place twice can leave all other properties unchanged,
+   * and a Tooltip dismissed using the Escape key needs to know about the second activation so that it can open again.
+   */
+  activationCount?: number;
 };
 
 export type TooltipSyncState = TooltipInteractionState & {
@@ -380,6 +388,36 @@ export type KeyboardTooltipActionPayload = {
   activeCoordinate: Coordinate | undefined;
 };
 
+/**
+ * @param syncInteraction what the synchronised charts have reported
+ * @param interaction the interaction that is currently selected
+ * @returns the latest activation count known to this chart, or undefined if nothing was activated using a pointer
+ */
+export function getLatestActivationCount(
+  syncInteraction: Pick<TooltipSyncState, 'activationCount'>,
+  interaction: Pick<TooltipInteractionState, 'activationCount'>,
+): number | undefined {
+  if (syncInteraction.activationCount == null || interaction.activationCount == null) {
+    return interaction.activationCount ?? syncInteraction.activationCount;
+  }
+  return Math.max(interaction.activationCount, syncInteraction.activationCount);
+}
+
+/**
+ * Continues from the count received from synchronised charts, so that an activation in this chart
+ * is never mistaken for the activation that another chart has already reported.
+ *
+ * @param syncInteraction what the synchronised charts have reported
+ * @param interaction the interaction that is being activated
+ * @returns the next activation count
+ */
+function getNextActivationCount(
+  syncInteraction: Pick<TooltipSyncState, 'activationCount'>,
+  interaction: Pick<TooltipInteractionState, 'activationCount'>,
+): number {
+  return (getLatestActivationCount(syncInteraction, interaction) ?? 0) + 1;
+}
+
 const tooltipSlice = createSlice({
   name: 'tooltip',
   initialState,
@@ -416,6 +454,12 @@ const tooltipSlice = createSlice({
       state.syncInteraction.active = false;
       state.syncInteraction.sourceViewBox = undefined;
       state.keyboardInteraction.active = false;
+      if (!state.itemInteraction.hover.active) {
+        state.itemInteraction.hover.activationCount = getNextActivationCount(
+          state.syncInteraction,
+          state.itemInteraction.hover,
+        );
+      }
       state.itemInteraction.hover.active = true;
       state.itemInteraction.hover.index = action.payload.activeIndex;
       state.itemInteraction.hover.dataKey = action.payload.activeDataKey;
@@ -440,6 +484,10 @@ const tooltipSlice = createSlice({
       state.syncInteraction.active = false;
       state.syncInteraction.sourceViewBox = undefined;
       state.itemInteraction.click.active = true;
+      state.itemInteraction.click.activationCount = getNextActivationCount(
+        state.syncInteraction,
+        state.itemInteraction.click,
+      );
       state.keyboardInteraction.active = false;
       state.itemInteraction.click.index = action.payload.activeIndex;
       state.itemInteraction.click.dataKey = action.payload.activeDataKey;
@@ -449,6 +497,12 @@ const tooltipSlice = createSlice({
     setMouseOverAxisIndex(state, action: PayloadAction<AxisTooltipActionPayload>) {
       state.syncInteraction.active = false;
       state.syncInteraction.sourceViewBox = undefined;
+      if (!state.axisInteraction.hover.active) {
+        state.axisInteraction.hover.activationCount = getNextActivationCount(
+          state.syncInteraction,
+          state.axisInteraction.hover,
+        );
+      }
       state.axisInteraction.hover.active = true;
       state.keyboardInteraction.active = false;
       state.axisInteraction.hover.index = action.payload.activeIndex;
@@ -460,12 +514,22 @@ const tooltipSlice = createSlice({
       state.syncInteraction.sourceViewBox = undefined;
       state.keyboardInteraction.active = false;
       state.axisInteraction.click.active = true;
+      state.axisInteraction.click.activationCount = getNextActivationCount(
+        state.syncInteraction,
+        state.axisInteraction.click,
+      );
       state.axisInteraction.click.index = action.payload.activeIndex;
       state.axisInteraction.click.dataKey = action.payload.activeDataKey;
       state.axisInteraction.click.coordinate = action.payload.activeCoordinate;
     },
     setSyncInteraction(state, action: PayloadAction<TooltipSyncState>) {
-      state.syncInteraction = action.payload;
+      /*
+       * Other charts clear the synchronised interaction when they deactivate or unmount.
+       * That is not a new activation, so the count must never decrease.
+       */
+      const activationCount = getLatestActivationCount(state.syncInteraction, action.payload);
+      // The other synchronised charts receive the same action object, so copy it instead of modifying it.
+      state.syncInteraction = activationCount == null ? action.payload : { ...action.payload, activationCount };
     },
     setKeyboardInteraction(state, action: PayloadAction<KeyboardTooltipActionPayload>) {
       state.keyboardInteraction.active = action.payload.active;

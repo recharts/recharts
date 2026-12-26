@@ -1238,6 +1238,7 @@ describe('Tooltip visibility', () => {
           },
           hover: {
             active: true,
+            activationCount: 1,
             dataKey: undefined,
             index: '5',
             coordinate: {

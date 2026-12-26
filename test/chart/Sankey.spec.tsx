@@ -375,6 +375,7 @@ describe('<Sankey />', () => {
         },
         hover: {
           active: true,
+          activationCount: 1,
           index: 'link-0',
           dataKey: 'value',
           coordinate: {
@@ -391,6 +392,7 @@ describe('<Sankey />', () => {
       expectLastCalledWith(tooltipStateSpy, {
         click: {
           active: true,
+          activationCount: 1,
           coordinate: {
             x: 80,
             y: 142.14339872499383,
@@ -401,6 +403,7 @@ describe('<Sankey />', () => {
         },
         hover: {
           active: true,
+          activationCount: 1,
           index: 'link-0',
           dataKey: 'value',
           coordinate: {
@@ -417,6 +420,7 @@ describe('<Sankey />', () => {
       expectLastCalledWith(tooltipStateSpy, {
         click: {
           active: true,
+          activationCount: 1,
           coordinate: {
             x: 80,
             y: 142.14339872499383,
@@ -427,6 +431,7 @@ describe('<Sankey />', () => {
         },
         hover: {
           active: false,
+          activationCount: 1,
           index: 'link-0',
           dataKey: 'value',
           coordinate: {
@@ -487,6 +492,7 @@ describe('<Sankey />', () => {
         },
         hover: {
           active: true,
+          activationCount: 1,
           index: 'node-0',
           dataKey: 'value',
           coordinate: {
@@ -503,6 +509,7 @@ describe('<Sankey />', () => {
       expectLastCalledWith(tooltipStateSpy, {
         click: {
           active: true,
+          activationCount: 1,
           coordinate: {
             x: 10,
             y: 139.51593144373072,
@@ -513,6 +520,7 @@ describe('<Sankey />', () => {
         },
         hover: {
           active: true,
+          activationCount: 1,
           coordinate: {
             x: 10,
             y: 139.51593144373072,
@@ -529,6 +537,7 @@ describe('<Sankey />', () => {
       expectLastCalledWith(tooltipStateSpy, {
         click: {
           active: true,
+          activationCount: 1,
           coordinate: {
             x: 10,
             y: 139.51593144373072,
@@ -539,6 +548,7 @@ describe('<Sankey />', () => {
         },
         hover: {
           active: false,
+          activationCount: 1,
           index: 'node-0',
           dataKey: 'value',
           coordinate: {
