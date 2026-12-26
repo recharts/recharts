@@ -1,6 +1,6 @@
 import { createSelector } from 'reselect';
 import { ReactElement } from 'react';
-import { Series } from 'victory-vendor/d3-shape';
+import { Series, SeriesPoint } from 'victory-vendor/d3-shape';
 import { RechartsRootState } from '../store';
 import {
   BaseAxisWithScale,
@@ -13,13 +13,26 @@ import {
 import { isNullish, mathSign } from '../../util/DataUtils';
 import { BarPositionPosition, getBandSizeOfAxis, StackId } from '../../util/ChartUtils';
 import { minPointSizeCallback } from '../../util/BarUtils';
-import { CartesianViewBoxRequired, ChartOffsetInternal, DataKey, LayoutType, TickItem } from '../../util/types';
+import {
+  CartesianViewBoxRequired,
+  ChartOffsetInternal,
+  DataKey,
+  LayoutType,
+  StackOffsetType,
+  TickItem,
+} from '../../util/types';
 import { BarRectangleItem, computeBarRectangles } from '../../cartesian/Bar';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import { ChartData } from '../chartDataSlice';
 import { selectChartDataState } from './dataSelectors';
 import { selectAxisViewBox, selectChartOffsetInternal } from './selectChartOffsetInternal';
-import { selectBarCategoryGap, selectBarGap, selectRootBarSize, selectRootMaxBarSize } from './rootPropsSelectors';
+import {
+  selectBarCategoryGap,
+  selectBarGap,
+  selectRootBarSize,
+  selectRootMaxBarSize,
+  selectStackOffsetType,
+} from './rootPropsSelectors';
 import { AllStackGroups, StackDataPoint, StackSeriesIdentifier } from '../../util/stacks/stackTypes';
 import { BarSettings } from '../types/BarSettings';
 import { GraphicalItemId } from '../graphicalItemsSlice';
@@ -258,19 +271,30 @@ export const selectStackedDataOfItem: (
  * Sign follows the same convention as the per-segment inflation delta: positive means "further away
  * from the stack's zero baseline", matching whichever direction that already means in `computeBarRectangles`
  * for the given layout.
+ *
+ * With `stackOffset="sign"`, positive and negative segments are two separate stacks that both start from zero,
+ * so a segment is only shifted by the segments on its own side.
  */
 export const selectStackedMinPointSizeShift: (
   state: RechartsRootState,
   id: GraphicalItemId,
   isPanorama: boolean,
 ) => ReadonlyArray<number> | undefined = createSelector(
-  [selectBarStackGroups, selectSynchronisedBarSettings, selectChartLayout, selectXAxisWithScale, selectYAxisWithScale],
+  [
+    selectBarStackGroups,
+    selectSynchronisedBarSettings,
+    selectChartLayout,
+    selectXAxisWithScale,
+    selectYAxisWithScale,
+    selectStackOffsetType,
+  ],
   (
     stackGroups: AllStackGroups | undefined,
     barSettings: BarSettings | undefined,
     layout: LayoutType,
     xAxis: BaseAxisWithScale | undefined,
     yAxis: BaseAxisWithScale | undefined,
+    stackOffset: StackOffsetType,
   ): ReadonlyArray<number> | undefined => {
     if (stackGroups == null || barSettings?.stackId == null) {
       return undefined;
@@ -289,7 +313,9 @@ export const selectStackedMinPointSizeShift: (
       return undefined;
     }
     // Each item has its own order of data, so points in the same stack are matched by the stacked row they come from.
-    const shiftOfRow = new Map<unknown, number>();
+    const positiveShifts = new Map<unknown, number>();
+    const negativeShifts = stackOffset === 'sign' ? new Map<unknown, number>() : positiveShifts;
+    const getShifts = (point: SeriesPoint<StackDataPoint>) => (point[1] < point[0] ? negativeShifts : positiveShifts);
     for (let seriesIndex = 0; seriesIndex < myIndex; seriesIndex++) {
       const series = stackedData[seriesIndex];
       const item = graphicalItems[seriesIndex];
@@ -310,11 +336,12 @@ export const selectStackedMinPointSizeShift: (
         const minPointSize = minPointSizeCallback(minPointSizeProp)(point[1], dataIndex);
         if (Math.abs(minPointSize) > 0 && Math.abs(naturalSize) < Math.abs(minPointSize)) {
           const delta = mathSign(naturalSize || minPointSize) * (Math.abs(minPointSize) - Math.abs(naturalSize));
-          shiftOfRow.set(point.data, (shiftOfRow.get(point.data) ?? 0) + delta);
+          const shifts = getShifts(point);
+          shifts.set(point.data, (shifts.get(point.data) ?? 0) + delta);
         }
       });
     }
-    return stackedData[myIndex]?.map(point => shiftOfRow.get(point.data) ?? 0);
+    return stackedData[myIndex]?.map(point => getShifts(point).get(point.data) ?? 0);
   },
 );
 

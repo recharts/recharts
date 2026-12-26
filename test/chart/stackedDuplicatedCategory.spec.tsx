@@ -5,6 +5,7 @@ import {
   AreaChart,
   Bar,
   BarChart,
+  BarRectangleItem,
   Brush,
   ErrorBar,
   PolarAngleAxis,
@@ -19,6 +20,7 @@ import { assertNotNull } from '../helper/assertNotNull';
 import { RechartsRootState } from '../../src/state/store';
 import { selectBarRectangles } from '../../src/state/selectors/barSelectors';
 import { selectArea } from '../../src/state/selectors/areaSelectors';
+import { NumberDomain } from '../../src/util/types';
 import { selectNumericalDomain } from '../../src/state/selectors/axisSelectors';
 
 type Row = { m: string; v: number; w?: number; err?: number };
@@ -36,14 +38,14 @@ const selectBars = (id: string) => (state: RechartsRootState) => selectBarRectan
 const selectAreaById = (id: string) => (state: RechartsRootState) => selectArea(state, id, false);
 const selectYDomain = (state: RechartsRootState) => selectNumericalDomain(state, 'yAxis', 0, false);
 
-function barsOf(chart: (children: ReactNode) => ReactNode, id: string) {
+function barsOf(chart: (children: ReactNode) => ReactNode, id: string): ReadonlyArray<BarRectangleItem> {
   const { spy } = createSelectorTestCase(({ children }) => <>{chart(children)}</>)(selectBars(id));
   const bars = spy.mock.lastCall?.[0];
   assertNotNull(bars);
   return bars;
 }
 
-const indexesAndValues = (bars: ReturnType<typeof barsOf>) =>
+const indexesAndValues = (bars: ReadonlyArray<BarRectangleItem>) =>
   bars.map(({ originalDataIndex, value }) => [originalDataIndex, value]);
 
 describe('stacked items when several data rows share a category and allowDuplicatedCategory={false}', () => {
@@ -163,6 +165,28 @@ describe('stacked items when several data rows share a category and allowDuplica
       expect(shifts[0]).toBeCloseTo(20, 1);
       expect(shifts[1]).toBe(0);
     });
+
+    it('should keep the values of the rows after a hole in the data', () => {
+      const sparse: Array<Row> = [];
+      sparse[0] = { m: 'Jan', v: 1 };
+      sparse[2] = { m: 'Jan', v: 3 };
+      sparse[3] = { m: 'Mar', v: 4 };
+      const bars = barsOf(
+        children => (
+          <BarChart width={400} height={300} data={sparse}>
+            {categoryAxis}
+            <Bar id="v" dataKey="v" stackId="a" isAnimationActive={false} />
+            {children}
+          </BarChart>
+        ),
+        'v',
+      );
+      expect(indexesAndValues(bars)).toEqual([
+        [0, [0, 1]],
+        [2, [0, 3]],
+        [3, [0, 4]],
+      ]);
+    });
   });
 
   describe('Area', () => {
@@ -222,7 +246,7 @@ describe('stacked items when several data rows share a category and allowDuplica
       { m: 'Mar', v: 4, err: 0 },
     ];
 
-    const domainOf = (extra: ReactNode, errorBar: ReactNode = null) => {
+    const domainOf = (extra: ReactNode, errorBar: ReactNode = null): NumberDomain | undefined => {
       const { spy } = createSelectorTestCase(({ children }) => (
         <BarChart width={400} height={300} data={rows}>
           {categoryAxis}

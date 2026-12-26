@@ -75,13 +75,17 @@ export function combineDisplayedStackedData(
       return rowIndex;
     };
 
-    rowIndexes[stackIdentifier] = resolvedData.map((entry, index) => {
+    const rowIndexesOfItem: Array<number> = [];
+    // Not `map`, because that skips holes in the data, and then the entries after a hole would read the wrong row.
+    for (let index = 0; index < resolvedData.length; index++) {
+      const entry = resolvedData[index];
       const rowIndex = findRowIndex(entry, index);
       const row: DisplayedStackedDataPoint = rows[rowIndex] ?? {};
       row[stackIdentifier] = getValueByDataKey(entry, item.dataKey, 0);
       rows[rowIndex] = row;
-      return rowIndex;
-    });
+      rowIndexesOfItem.push(rowIndex);
+    }
+    rowIndexes[stackIdentifier] = rowIndexesOfItem;
   });
   return { rows, rowIndexes };
 }
