@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { describe, it, expect } from 'vitest';
-import { createSelectorTestCase } from '../helper/createSelectorTestCase';
+import { createSelectorTestCase, rechartsTestRender } from '../helper/createSelectorTestCase';
 import { Bar, BarChart, BarStack, RechartsThemeProvider } from '../../src';
 import { PageData } from '../_data';
 import { inflateRadius, useBarStackClipPathUrl, useStackId } from '../../src/cartesian/BarStack';
@@ -64,9 +64,52 @@ describe('BarStack', () => {
       expectLastCalledWith(spy, 'custom-stack');
     });
 
-    it('should return clip path URL from a hook', () => {
+    it('should return clip path URL from a hook, with an id that is unique to this BarStack', () => {
       const { spy } = renderTestCase(() => useBarStackClipPathUrl(7));
-      expectLastCalledWith(spy, 'url(#recharts-bar-stack-clip-path-custom-stack-7)');
+      expectLastCalledWith(spy, expect.stringMatching(/^url\(#recharts-bar-stack-clip-path-.+-7\)$/));
+      expectLastCalledWith(spy, expect.not.stringContaining('custom-stack'));
+    });
+  });
+
+  describe('when two charts use the same explicit stackId', () => {
+    it('should render unique clipPath ids and point each chart bars to its own clipPath', () => {
+      const { container } = rechartsTestRender(
+        <>
+          <BarChart width={100} height={100} data={PageData}>
+            <BarStack stackId="a" radius={8}>
+              <Bar dataKey="uv" isAnimationActive={false} />
+              <Bar dataKey="pv" isAnimationActive={false} />
+            </BarStack>
+          </BarChart>
+          <BarChart width={100} height={100} data={PageData}>
+            <BarStack stackId="a" radius={8}>
+              <Bar dataKey="uv" isAnimationActive={false} />
+              <Bar dataKey="pv" isAnimationActive={false} />
+            </BarStack>
+          </BarChart>
+        </>,
+      );
+
+      const clipPathIds = Array.from(container.querySelectorAll('clipPath[id^="recharts-bar-stack-clip-path"]')).map(
+        clipPath => clipPath.id,
+      );
+      expect(clipPathIds).toHaveLength(2 * PageData.length);
+      expect(new Set(clipPathIds).size).toBe(clipPathIds.length);
+
+      const [firstChart, secondChart] = Array.from(container.querySelectorAll('.recharts-wrapper'));
+      const clipPathIdsOf = (chart: Element): string[] =>
+        Array.from(chart.querySelectorAll('clipPath[id^="recharts-bar-stack-clip-path"]')).map(clipPath => clipPath.id);
+      const referencedIdsOf = (chart: Element): string[] =>
+        Array.from(chart.querySelectorAll('.recharts-bar-stack-layer[clip-path], .recharts-bar-rectangle[clip-path]'))
+          .map(layer => layer.getAttribute('clip-path'))
+          .map(url => String(url).replace(/^url\(#(.*)\)$/, '$1'));
+
+      const referencedInFirst = referencedIdsOf(firstChart);
+      const referencedInSecond = referencedIdsOf(secondChart);
+      expect(referencedInFirst.length).toBeGreaterThan(0);
+      expect(referencedInSecond.length).toBeGreaterThan(0);
+      referencedInFirst.forEach(id => expect(clipPathIdsOf(firstChart)).toContain(id));
+      referencedInSecond.forEach(id => expect(clipPathIdsOf(secondChart)).toContain(id));
     });
   });
 
