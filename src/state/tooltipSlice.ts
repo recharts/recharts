@@ -57,6 +57,7 @@ export type TooltipPayloadSearcher<T = unknown> = (
   index: TooltipIndex,
   computedData?: unknown,
   nameKey?: DataKey<any>,
+  dataKey?: TooltipEntrySettings['dataKey'],
 ) => T | undefined;
 
 export type TooltipPayloadConfiguration = {
@@ -95,6 +96,11 @@ export type TooltipPayloadConfiguration = {
    * and then the color from `settings`.
    */
   getEntryColor?: (entry: unknown) => string | undefined;
+  /**
+   * True if the searcher returns an object where `name` and `value` are already read using `nameKey` and `dataKey`,
+   * so the Tooltip must not read these keys from that object again.
+   */
+  hasResolvedNameAndValue?: boolean;
 };
 
 export type ActiveTooltipProps = {

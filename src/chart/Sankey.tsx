@@ -723,6 +723,7 @@ const getPayloadOfTooltip = (
   item: { payload: SankeyNode | SankeyLink } & PaintedProps,
   type: SankeyElementType,
   nameKey: DataKey<SankeyLink | SankeyNode, string> | undefined,
+  dataKey: DataKey<SankeyLink> | undefined,
 ): SankeyTooltipPayload | undefined => {
   const { payload } = item;
   if (type === 'node') {
@@ -742,7 +743,7 @@ const getPayloadOfTooltip = (
     return {
       payload,
       name: `${sourceName} - ${targetName}`,
-      value: getValueByDataKey(payload, 'value'),
+      value: getValueByDataKey(payload, dataKey),
       color: getRenderedPaint(item, 'stroke'),
     };
   }
@@ -755,6 +756,7 @@ export const sankeyPayloadSearcher: TooltipPayloadSearcher = (
   activeIndex: TooltipIndex,
   computedData?: unknown,
   nameKey?,
+  dataKey?,
 ): SankeyTooltipPayload | undefined => {
   if (activeIndex == null || typeof activeIndex !== 'string') {
     return undefined;
@@ -766,8 +768,8 @@ export const sankeyPayloadSearcher: TooltipPayloadSearcher = (
   const [targetType, index] = splitIndex;
   const item = get(computedData, `${targetType}s[${index}]`);
   if (item) {
-    // @ts-expect-error nameKey type does not match SankeyElementType
-    const payload = getPayloadOfTooltip(item, targetType as SankeyElementType, nameKey);
+    // @ts-expect-error nameKey and dataKey types do not match SankeyNode and SankeyLink
+    const payload = getPayloadOfTooltip(item, targetType as SankeyElementType, nameKey, dataKey);
     return payload;
   }
   return undefined;
@@ -795,6 +797,7 @@ const SetSankeyTooltipEntrySettings = React.memo(
     const tooltipEntrySettings: TooltipPayloadConfiguration = {
       dataDefinedOnItem: data,
       getPosition: noop,
+      hasResolvedNameAndValue: true,
       settings: {
         stroke,
         strokeWidth,
