@@ -1063,12 +1063,20 @@ export interface RenderableAxisProps<DataPointType, DataValueType> extends BaseA
   reversed?: boolean;
 }
 
-/** Defines how ticks are placed and whether / how tick collisions are handled.
- * 'preserveStart' keeps the left tick on collision and ensures that the first tick is always shown.
- * 'preserveEnd' keeps the right tick on collision and ensures that the last tick is always shown.
- * 'preserveStartEnd' keeps the left tick on collision and ensures that the first and last ticks always show.
- * 'equidistantPreserveStart' selects a number N such that every nTh tick will be shown without collision.
- * 'equidistantPreserveEnd' selects a number N such that every nTh tick will be shown, ensuring the last tick is always visible.
+/**
+ * Selects which ticks to show on a Cartesian axis. Start and end refer to the order of the ticks,
+ * including on vertical and reversed axes.
+ *
+ * - A number skips that many ticks after each visible tick, regardless of overlap.
+ * - `'preserveStart'` and `'preserveEnd'` fit labels starting at the first or last tick, respectively.
+ * - `'preserveStartEnd'` prioritizes both endpoints and fits other labels between them.
+ * - `'equidistantPreserveStart'` and `'equidistantPreserveEnd'` choose a fixed step that avoids
+ *   overlap, counting from the first or last tick, respectively.
+ *
+ * During server-side rendering, XAxis, YAxis and CartesianAxis render no ticks inside a chart.
+ * Outside a chart, a CartesianAxis with positive width and height can render ticks on the server.
+ * In that case, string intervals keep all supplied ticks and numeric intervals still apply.
+ *
  * @since 3.6
  * @public
  */

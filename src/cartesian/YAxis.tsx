@@ -185,9 +185,17 @@ export interface YAxisProps<DataPointType = any, DataValueType = any> extends Om
    */
   minTickGap?: number;
   /**
-   * If set 0, all the ticks will be shown. If set "preserveStart", "preserveEnd" or "preserveStartEnd",
-   * the ticks which is to be shown or hidden will be calculated automatically.
+   * Controls which ticks are shown. A number sets how many ticks to skip after each visible tick.
+   * For example, `0` shows all ticks and `1` shows every other tick, even if labels overlap.
    *
+   * In the browser, string values use `minTickGap` to avoid overlapping labels.
+   * Use `preserveStart`, `preserveEnd` or `preserveStartEnd` to prioritize the first tick, the last tick or both.
+   * To show every Nth tick, use `equidistantPreserveStart` or `equidistantPreserveEnd`.
+   * Recharts chooses N and counts from the first or last tick, respectively.
+   *
+   * During server-side rendering, YAxis renders no ticks, regardless of the interval.
+   *
+   * @example <YAxis interval="equidistantPreserveStart" />
    * @defaultValue preserveEnd
    */
   interval?: AxisInterval;
