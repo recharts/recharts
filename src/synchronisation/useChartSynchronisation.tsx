@@ -6,9 +6,19 @@ import { eventCenter, TOOLTIP_SYNC_EVENT, ZOOM_SYNC_EVENT } from '../util/Events
 import { createEventEmitter } from '../state/optionsSlice';
 import { setSyncInteraction, TooltipIndex, TooltipSyncState } from '../state/tooltipSlice';
 import { selectTooltipDataKey } from '../state/selectors/selectors';
-import { Coordinate, TickItem, TooltipEventType } from '../util/types';
+import {
+  Coordinate,
+  isPolarCoordinate,
+  LayoutType,
+  PolarCoordinate,
+  PolarViewBoxRequired,
+  TickItem,
+  TooltipEventType,
+} from '../util/types';
 import { TooltipTrigger } from '../chart/types';
 import { selectActiveTooltipGraphicalItemId, selectTooltipAxisTicks } from '../state/selectors/tooltipSelectors';
+import { selectPolarViewBox } from '../state/selectors/polarAxisSelectors';
+import { getActivePolarCoordinate } from '../util/getActiveCoordinate';
 import { selectSynchronisedTooltipState } from './syncSelectors';
 import { useChartLayout, useViewBox } from '../context/chartLayoutContext';
 import { ActiveLabel, MouseHandlerDataParam } from './types';
@@ -30,6 +40,33 @@ type IncomingZoomUpdate = {
 };
 
 /**
+ * Polar charts draw the cursor from the angle and radius, so scaling x and y is not enough.
+ * Along the tooltip axis this uses the tick of the receiving chart, across it the position of the source pointer.
+ *
+ * @returns undefined if either of the two charts is not polar, or if the receiving chart has no such tick
+ */
+function getSynchronisedPolarCoordinate(
+  layout: LayoutType | undefined,
+  polarViewBox: PolarViewBoxRequired | undefined,
+  activeTick: TickItem | undefined,
+  source: Coordinate | PolarCoordinate,
+): PolarCoordinate | undefined {
+  if (
+    (layout !== 'centric' && layout !== 'radial') ||
+    polarViewBox == null ||
+    activeTick == null ||
+    !isPolarCoordinate(source)
+  ) {
+    return undefined;
+  }
+  return getActivePolarCoordinate(layout, [activeTick], activeTick.index, {
+    ...polarViewBox,
+    angle: source.angle,
+    radius: (source.radius / source.outerRadius) * polarViewBox.outerRadius,
+  });
+}
+
+/**
  * Listens for tooltip sync events from other charts and dispatches the appropriate
  * sync interaction state based on the current chart's syncMethod.
  *
@@ -49,6 +86,7 @@ function useTooltipSyncEventsListener() {
   const tooltipTicks = useAppSelector(selectTooltipAxisTicks);
   const layout = useChartLayout();
   const viewBox = useViewBox();
+  const polarViewBox = useAppSelector(selectPolarViewBox);
 
   const className = useAppSelector(state => state.rootProps.className);
   useEffect(() => {
@@ -118,7 +156,9 @@ function useTooltipSyncEventsListener() {
             ...action,
             payload: {
               ...action.payload,
-              coordinate: scaledCoordinate,
+              coordinate:
+                getSynchronisedPolarCoordinate(layout, polarViewBox, activeTick, action.payload.coordinate) ??
+                scaledCoordinate,
             },
           });
         } else {
@@ -201,7 +241,12 @@ function useTooltipSyncEventsListener() {
       const { x, y } = coordinate;
       const validateChartX = Math.min(x, viewBox.x + viewBox.width);
       const validateChartY = Math.min(y, viewBox.y + viewBox.height);
-      const activeCoordinate: Coordinate = {
+      const activeCoordinate: Coordinate = getSynchronisedPolarCoordinate(
+        layout,
+        polarViewBox,
+        activeTick,
+        coordinate,
+      ) ?? {
         x: layout === 'horizontal' ? activeTick.coordinate : validateChartX,
         y: layout === 'horizontal' ? validateChartY : activeTick.coordinate,
       };
@@ -222,7 +267,7 @@ function useTooltipSyncEventsListener() {
     return () => {
       eventCenter.off(TOOLTIP_SYNC_EVENT, listener);
     };
-  }, [className, dispatch, myEventEmitter, mySyncId, syncMethod, tooltipTicks, layout, viewBox]);
+  }, [className, dispatch, myEventEmitter, mySyncId, syncMethod, tooltipTicks, layout, viewBox, polarViewBox]);
 }
 
 /**
