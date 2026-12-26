@@ -25,3 +25,18 @@ export const API = {
     fill: 'red',
   },
 };
+
+export const FullCircle = {
+  ...API,
+  args: {
+    height: 200,
+    cx: 100,
+    cy: 100,
+    innerRadius: 50,
+    outerRadius: 80.00015,
+    startAngle: 0,
+    endAngle: 360,
+    stroke: '#000',
+    fill: '#3b82f6',
+  },
+};

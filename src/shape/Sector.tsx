@@ -50,10 +50,23 @@ const getTangentCircle = ({
   return { center, circleTangency, lineTangency, theta };
 };
 
-const getSectorPath = ({ cx, cy, innerRadius, outerRadius, startAngle, endAngle }: GeometrySector) => {
-  const angle = getDeltaAngle(startAngle, endAngle);
+// Rounding the nearly coincident endpoints of a single arc can shift its center by several pixels.
+// Two semicircles close exactly and leave no radial stroke across the disk or ring.
+const getCirclePath = (cx: number, cy: number, radius: number, startAngle: number, sweep: number) => {
+  const start = polarToCartesian(cx, cy, radius, startAngle);
+  const opposite = polarToCartesian(cx, cy, radius, startAngle + 180);
+  const arc = roundTemplateLiteral`A ${radius},${radius},0,0,${sweep},`;
+  return roundTemplateLiteral`M ${start.x},${start.y} ${arc}${opposite.x},${opposite.y} ${arc}${start.x},${start.y} Z`;
+};
 
-  // When the angle of sector equals to 360, star point and end point coincide
+const getSectorPath = ({ cx, cy, innerRadius, outerRadius, startAngle, endAngle }: GeometrySector) => {
+  if (Math.abs(endAngle - startAngle) >= 360) {
+    const sweep = +(startAngle > endAngle);
+    const outer = getCirclePath(cx, cy, outerRadius, startAngle, sweep);
+    return innerRadius > 0 ? `${outer} ${getCirclePath(cx, cy, innerRadius, startAngle, 1 - sweep)}` : outer;
+  }
+
+  const angle = getDeltaAngle(startAngle, endAngle);
   const tempEndAngle = startAngle + angle;
   const outerStartPoint = polarToCartesian(cx, cy, outerRadius, startAngle);
   const outerEndPoint = polarToCartesian(cx, cy, outerRadius, tempEndAngle);
