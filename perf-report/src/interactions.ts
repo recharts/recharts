@@ -24,6 +24,17 @@ function fireMouse(target: EventTarget, type: string, clientX: number, clientY: 
 /** Goes back and forth and never repeats the position before: 1, -2, 3, -4, ... */
 const alternate = (step: number): number => (step % 2 === 0 ? -step : step);
 
+/** Moves the mouse over the plot. For a Scatter in ComposedChart, where the Tooltip follows the axis and not the symbols. */
+const hoverPlot: Interaction = {
+  step: index => {
+    const chart = find('.recharts-wrapper');
+    const { left, top, width, height } = chart.getBoundingClientRect();
+    // Jumps between the halves of the chart, so that even with a few points every step reaches another one.
+    const x = (index % 2 === 0 ? 0.2 : 0.7) + 0.01 * (index % 15);
+    fireMouse(chart, 'mousemove', left + width * x, top + height / 2);
+  },
+};
+
 /** Moves the mouse over the chart, so the Tooltip, its cursor and the active dots follow. */
 const hover: Interaction = {
   step: index => {
@@ -35,11 +46,7 @@ const hover: Interaction = {
       fireMouse(symbol, 'mouseover', left, top);
       return;
     }
-    const chart = find('.recharts-wrapper');
-    const { left, top, width, height } = chart.getBoundingClientRect();
-    // Jumps between the halves of the chart, so that even with a few points every step reaches another one.
-    const x = (index % 2 === 0 ? 0.2 : 0.7) + 0.01 * (index % 15);
-    fireMouse(chart, 'mousemove', left + width * x, top + height / 2);
+    hoverPlot.step(index);
   },
 };
 
@@ -78,6 +85,9 @@ const pan: Interaction = {
   step: index => fireWheel({ shiftKey: true, deltaY: 10 * alternate(index) }),
 };
 
-export const interactions = { hover, brush, pan, none: null } as const satisfies Record<string, Interaction | null>;
+export const interactions = { hover, hoverPlot, brush, pan, none: null } as const satisfies Record<
+  string,
+  Interaction | null
+>;
 
 export type InteractionName = keyof typeof interactions;

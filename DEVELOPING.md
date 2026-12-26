@@ -293,7 +293,7 @@ npm run perf-report -- --filter zoom,brush --points 500,5000
 ```
 
 `--filter` searches the listed scenarios. `--story` searches all stories of the gallery instead, so you can measure any
-chart that has a visual regression test. It measures only the first render, unless you pass `--interaction hover`, `brush` or `pan`:
+chart that has a visual regression test. It measures only the first render, unless you pass `--interaction hover`, `hoverPlot`, `brush` or `pan`:
 
 ```sh
 npm run perf-report -- --story Treemap

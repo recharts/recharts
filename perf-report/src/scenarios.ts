@@ -16,6 +16,7 @@ export const scenarios: ReadonlyArray<Scenario> = [
   { story: 'perf/LargeData/LargeBar', interaction: 'hover' },
   { story: 'perf/LargeData/LargeBarWithActiveBar', interaction: 'hover' },
   { story: 'perf/LargeData/LargeScatter', interaction: 'hover' },
+  { story: 'perf/LargeData/LargeScatterWithAxisTooltip', interaction: 'hoverPlot' },
   { story: 'perf/LargeData/LargeLineWithBrush', interaction: 'brush' },
   { story: 'perf/LargeData/LargeLineWithDotsAndBrush', interaction: 'brush' },
   { story: 'perf/LargeData/LargeBarWithBrush', interaction: 'brush' },
