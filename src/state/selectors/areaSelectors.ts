@@ -54,7 +54,7 @@ const selectYAxisWithScale = (state: RechartsRootState, graphicalItemId: Graphic
 const selectYAxisTicks = (state: RechartsRootState, graphicalItemId: GraphicalItemId, isPanorama: boolean) =>
   selectTicksOfGraphicalItem(state, 'yAxis', selectYAxisIdFromGraphicalItemId(state, graphicalItemId), isPanorama);
 
-const selectBandSize = createSelector(
+const selectBandSize = /* @__PURE__ */ createSelector(
   [selectChartLayout, selectXAxisWithScale, selectYAxisWithScale, selectXAxisTicks, selectYAxisTicks],
   (layout, xAxis, yAxis, xAxisTicks, yAxisTicks) => {
     if (isCategoricalAxis(layout, 'xAxis')) {
@@ -79,7 +79,7 @@ const selectSynchronisedAreaSettings: (
   state: RechartsRootState,
   id: GraphicalItemId,
   isPanorama: boolean,
-) => AreaSettings | undefined = createSelector(
+) => AreaSettings | undefined = /* @__PURE__ */ createSelector(
   [selectUnfilteredCartesianItems, pickAreaId],
   (graphicalItems, id: GraphicalItemId) =>
     graphicalItems.filter(item => item.type === 'area').find(item => item.id === id),
@@ -118,7 +118,7 @@ export const selectGraphicalItemStackedData: (
   state: RechartsRootState,
   id: GraphicalItemId,
   isPanorama: boolean,
-) => ReadonlyArray<StackDataPoint> | undefined = createSelector(
+) => ReadonlyArray<StackDataPoint> | undefined = /* @__PURE__ */ createSelector(
   [selectSynchronisedAreaSettings, selectNumericalAxisStackGroups],
   (areaSettings: AreaSettings | undefined, stackGroups: Record<StackId, StackGroup> | undefined) => {
     if (areaSettings == null || stackGroups == null) {
@@ -149,7 +149,7 @@ const selectStackDataKeys: (
   state: RechartsRootState,
   id: GraphicalItemId,
   isPanorama: boolean,
-) => ReadonlyArray<DataKey<unknown>> | undefined = createSelector(
+) => ReadonlyArray<DataKey<unknown>> | undefined = /* @__PURE__ */ createSelector(
   [selectSynchronisedAreaSettings, selectNumericalAxisStackGroups],
   (areaSettings: AreaSettings | undefined, stackGroups: Record<StackId, StackGroup> | undefined) => {
     if (areaSettings == null || areaSettings.stackId == null || stackGroups == null) {
@@ -167,7 +167,7 @@ export const selectArea: (
   state: RechartsRootState,
   id: GraphicalItemId,
   isPanorama: boolean,
-) => ComputedArea | undefined = createSelector(
+) => ComputedArea | undefined = /* @__PURE__ */ createSelector(
   [
     selectChartLayout,
     selectXAxisWithScale,

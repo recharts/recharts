@@ -20,7 +20,7 @@ const emptyChartData: ChartData = [];
  * Returns the chart-level data, or an empty array when the chart has none. Memoized by the data
  * reference, so a spurious change elsewhere in the chart data state does not reach downstream selectors.
  */
-export const selectChartDataArray: (state: RechartsRootState) => ChartData = createSelector(
+export const selectChartDataArray: (state: RechartsRootState) => ChartData = /* @__PURE__ */ createSelector(
   [(state: RechartsRootState): ChartData | undefined => state.chartData.chartData],
   (chartData: ChartData | undefined): ChartData => chartData ?? emptyChartData,
 );

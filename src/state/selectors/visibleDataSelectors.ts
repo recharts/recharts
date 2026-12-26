@@ -39,22 +39,23 @@ type CategoricalZoomAxis = { axisType: 'xAxis' | 'yAxis'; axisId: AxisId };
 const pickAxisId = (axes: Record<AxisId, { id: AxisId }>): AxisId =>
   (axes[defaultAxisId] ?? Object.values(axes)[0])?.id ?? defaultAxisId;
 
-const selectCategoricalZoomAxis: (state: RechartsRootState) => CategoricalZoomAxis | undefined = createSelector(
-  [
-    selectChartLayout,
-    (state: RechartsRootState) => state.cartesianAxis.xAxis,
-    (state: RechartsRootState) => state.cartesianAxis.yAxis,
-  ],
-  (layout, xAxes, yAxes): CategoricalZoomAxis | undefined => {
-    if (layout === 'horizontal') {
-      return { axisType: 'xAxis', axisId: pickAxisId(xAxes) };
-    }
-    if (layout === 'vertical') {
-      return { axisType: 'yAxis', axisId: pickAxisId(yAxes) };
-    }
-    return undefined;
-  },
-);
+const selectCategoricalZoomAxis: (state: RechartsRootState) => CategoricalZoomAxis | undefined =
+  /* @__PURE__ */ createSelector(
+    [
+      selectChartLayout,
+      (state: RechartsRootState) => state.cartesianAxis.xAxis,
+      (state: RechartsRootState) => state.cartesianAxis.yAxis,
+    ],
+    (layout, xAxes, yAxes): CategoricalZoomAxis | undefined => {
+      if (layout === 'horizontal') {
+        return { axisType: 'xAxis', axisId: pickAxisId(xAxes) };
+      }
+      if (layout === 'vertical') {
+        return { axisType: 'yAxis', axisId: pickAxisId(yAxes) };
+      }
+      return undefined;
+    },
+  );
 
 const selectCategoricalZoomAxisSettings = (state: RechartsRootState): AllAxisSettings | undefined => {
   const axis = selectCategoricalZoomAxis(state);
@@ -109,7 +110,7 @@ const toCategoryKey = (value: unknown): unknown => (value instanceof Date ? valu
  */
 const selectSharedCategories: (
   state: RechartsRootState,
-) => { count: number; categoryOfIndex: ReadonlyArray<number> } | undefined = createSelector(
+) => { count: number; categoryOfIndex: ReadonlyArray<number> } | undefined = /* @__PURE__ */ createSelector(
   [selectChartDataArray, selectCategoricalZoomAxisSettings, selectCategoricalZoomAxisDomain],
   (data, axis, domain) => {
     if (axis?.type !== 'category' || axis.dataKey == null || axis.allowDuplicatedCategory || domain == null) {
@@ -134,57 +135,58 @@ const selectSharedCategories: (
  * viewport. Points on a number axis are where their values are; data on a category axis is evenly
  * spaced, in bands when the axis has them. Returns the same object until the data points move.
  */
-export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | undefined = createSelector(
-  [
-    selectChartDataArray,
-    selectCategoricalZoomAxisSettings,
-    selectCategoricalZoomAxisScale,
-    selectIsCategoricalZoomAxisFlipped,
-    selectSharedCategories,
-  ],
-  (data, axis, scale, isFlipped, sharedCategories): DataPlacement | undefined => {
-    if (axis == null || scale == null) {
-      return undefined;
-    }
-    if (axis.type === 'number' && axis.dataKey != null) {
-      const [rangeStart = 0, rangeEnd = 0] = scale.range();
-      const span = rangeEnd - rangeStart;
-      // The scale is zoomed, but its range is the whole axis stretched, so these fractions do not change with zoom.
-      const positions = Array.from(data, entry => {
-        const value = getValueByDataKey(entry, axis.dataKey);
-        const pixel = value == null || span === 0 ? undefined : scale.map(value);
-        if (!isNumber(pixel)) {
-          return NaN;
-        }
-        // The range of a scale always runs up in pixels, but the viewport follows the axis.
-        const position = (pixel - rangeStart) / span;
-        return isFlipped ? 1 - position : position;
-      });
-      return { kind: 'points', positions };
-    }
-    if ((scale.bandwidth?.() ?? 0) > 0) {
-      return sharedCategories == null
-        ? { kind: 'bands', count: data.length }
-        : { kind: 'bands', count: sharedCategories.count, bandOfIndex: sharedCategories.categoryOfIndex };
-    }
-    if (sharedCategories != null) {
-      const { count, categoryOfIndex } = sharedCategories;
-      return {
-        kind: 'points',
-        positions: categoryOfIndex.map(category => (count > 1 ? category / (count - 1) : category + 0.5)),
-      };
-    }
-    return { kind: 'points', positions: data.map((_, index) => (data.length > 1 ? index / (data.length - 1) : 0.5)) };
-  },
-  { memoizeOptions: { resultEqualityCheck: isSamePlacement } },
-);
+export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | undefined =
+  /* @__PURE__ */ createSelector(
+    [
+      selectChartDataArray,
+      selectCategoricalZoomAxisSettings,
+      selectCategoricalZoomAxisScale,
+      selectIsCategoricalZoomAxisFlipped,
+      selectSharedCategories,
+    ],
+    (data, axis, scale, isFlipped, sharedCategories): DataPlacement | undefined => {
+      if (axis == null || scale == null) {
+        return undefined;
+      }
+      if (axis.type === 'number' && axis.dataKey != null) {
+        const [rangeStart = 0, rangeEnd = 0] = scale.range();
+        const span = rangeEnd - rangeStart;
+        // The scale is zoomed, but its range is the whole axis stretched, so these fractions do not change with zoom.
+        const positions = Array.from(data, entry => {
+          const value = getValueByDataKey(entry, axis.dataKey);
+          const pixel = value == null || span === 0 ? undefined : scale.map(value);
+          if (!isNumber(pixel)) {
+            return NaN;
+          }
+          // The range of a scale always runs up in pixels, but the viewport follows the axis.
+          const position = (pixel - rangeStart) / span;
+          return isFlipped ? 1 - position : position;
+        });
+        return { kind: 'points', positions };
+      }
+      if ((scale.bandwidth?.() ?? 0) > 0) {
+        return sharedCategories == null
+          ? { kind: 'bands', count: data.length }
+          : { kind: 'bands', count: sharedCategories.count, bandOfIndex: sharedCategories.categoryOfIndex };
+      }
+      if (sharedCategories != null) {
+        const { count, categoryOfIndex } = sharedCategories;
+        return {
+          kind: 'points',
+          positions: categoryOfIndex.map(category => (count > 1 ? category / (count - 1) : category + 0.5)),
+        };
+      }
+      return { kind: 'points', positions: data.map((_, index) => (data.length > 1 ? index / (data.length - 1) : 0.5)) };
+    },
+    { memoizeOptions: { resultEqualityCheck: isSamePlacement } },
+  );
 
-const selectFullDataIndexes: (state: RechartsRootState) => DataIndexRange = createSelector(
+const selectFullDataIndexes: (state: RechartsRootState) => DataIndexRange = /* @__PURE__ */ createSelector(
   [selectChartDataArray],
   (data): DataIndexRange => ({ startIndex: 0, endIndex: Math.max(data.length - 1, 0) }),
 );
 
-const selectZoomedDataIndexes: (state: RechartsRootState) => DataIndexRange = createSelector(
+const selectZoomedDataIndexes: (state: RechartsRootState) => DataIndexRange = /* @__PURE__ */ createSelector(
   [selectDataPlacement, selectCategoricalViewport, selectFullDataIndexes],
   (placement, viewport, fullDataIndexes): DataIndexRange =>
     placement == null ? fullDataIndexes : dataIndexesInViewport(placement, viewport),
@@ -207,7 +209,7 @@ export function selectVisibleDataIndexes(state: RechartsRootState): DataIndexRan
   return selectZoomedDataIndexes(state);
 }
 
-const selectVisibleIndexes: (state: RechartsRootState) => ReadonlyArray<number> = createSelector(
+const selectVisibleIndexes: (state: RechartsRootState) => ReadonlyArray<number> = /* @__PURE__ */ createSelector(
   [selectChartDataArray, selectZoomedDataIndexes, selectDataPlacement, selectCategoricalViewport],
   (data, { startIndex, endIndex }, placement, viewport): ReadonlyArray<number> => {
     if (data.length === 0) {

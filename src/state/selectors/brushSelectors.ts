@@ -14,7 +14,7 @@ export type BrushDimensions = {
   height: number;
 };
 
-export const selectBrushDimensions: (state: RechartsRootState) => BrushDimensions = createSelector(
+export const selectBrushDimensions: (state: RechartsRootState) => BrushDimensions = /* @__PURE__ */ createSelector(
   [selectBrushSettings, selectChartOffsetInternal, selectMargin],
   (brushSettings, offset, margin): BrushDimensions => ({
     height: brushSettings.height,

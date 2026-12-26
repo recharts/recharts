@@ -64,7 +64,7 @@ const selectAngleAxisNoDefaults = (
 };
 
 export const selectAngleAxis: (state: RechartsRootState, angleAxisId: AxisId | undefined) => AngleAxisSettings =
-  createSelector(
+  /* @__PURE__ */ createSelector(
     [selectAngleAxisNoDefaults, selectPolarChartLayout],
     (angleAxisSettings, layout: PolarLayout | undefined): AngleAxisSettings => {
       if (angleAxisSettings != null) {
@@ -82,28 +82,29 @@ const selectRadiusAxisNoDefaults = (state: RechartsRootState, radiusAxisId: Axis
   return state.polarAxis.radiusAxis[radiusAxisId];
 };
 
-export const selectRadiusAxis: (state: RechartsRootState, radiusAxisId: AxisId) => RadiusAxisSettings = createSelector(
-  [selectRadiusAxisNoDefaults, selectPolarChartLayout],
-  (radiusAxisSettings, layout: PolarLayout | undefined): RadiusAxisSettings => {
-    if (radiusAxisSettings != null) {
-      return radiusAxisSettings;
-    }
-    const evaluatedType = getAxisTypeBasedOnLayout(layout, 'radiusAxis', implicitRadiusAxis.type) ?? 'category';
-    return {
-      ...implicitRadiusAxis,
-      type: evaluatedType,
-    };
-  },
-);
+export const selectRadiusAxis: (state: RechartsRootState, radiusAxisId: AxisId) => RadiusAxisSettings =
+  /* @__PURE__ */ createSelector(
+    [selectRadiusAxisNoDefaults, selectPolarChartLayout],
+    (radiusAxisSettings, layout: PolarLayout | undefined): RadiusAxisSettings => {
+      if (radiusAxisSettings != null) {
+        return radiusAxisSettings;
+      }
+      const evaluatedType = getAxisTypeBasedOnLayout(layout, 'radiusAxis', implicitRadiusAxis.type) ?? 'category';
+      return {
+        ...implicitRadiusAxis,
+        type: evaluatedType,
+      };
+    },
+  );
 
 export const selectPolarOptions = (state: RechartsRootState): PolarChartOptions | null => state.polarOptions;
 
-export const selectMaxRadius: (state: RechartsRootState) => number = createSelector(
+export const selectMaxRadius: (state: RechartsRootState) => number = /* @__PURE__ */ createSelector(
   [selectChartWidth, selectChartHeight, selectChartOffsetInternal],
   getMaxRadius,
 );
 
-const selectInnerRadius: (state: RechartsRootState) => number | undefined = createSelector(
+const selectInnerRadius: (state: RechartsRootState) => number | undefined = /* @__PURE__ */ createSelector(
   [selectPolarOptions, selectMaxRadius],
   (polarChartOptions: PolarChartOptions | null, maxRadius: number) => {
     if (polarChartOptions == null) {
@@ -113,7 +114,7 @@ const selectInnerRadius: (state: RechartsRootState) => number | undefined = crea
   },
 );
 
-export const selectOuterRadius: (state: RechartsRootState) => number | undefined = createSelector(
+export const selectOuterRadius: (state: RechartsRootState) => number | undefined = /* @__PURE__ */ createSelector(
   [selectPolarOptions, selectMaxRadius],
   (polarChartOptions: PolarChartOptions | null, maxRadius: number) => {
     if (polarChartOptions == null) {
@@ -131,7 +132,7 @@ const combineAngleAxisRange = (polarOptions: PolarChartOptions | null): AxisRang
   return [startAngle, endAngle];
 };
 
-export const selectAngleAxisRange: (state: RechartsRootState) => AxisRange = createSelector(
+export const selectAngleAxisRange: (state: RechartsRootState) => AxisRange = /* @__PURE__ */ createSelector(
   [selectPolarOptions],
   combineAngleAxisRange,
 );
@@ -139,48 +140,58 @@ export const selectAngleAxisRange: (state: RechartsRootState) => AxisRange = cre
 export const selectAngleAxisRangeWithReversed: (
   state: RechartsRootState,
   angleAxisId: AxisId,
-) => AxisRange | undefined = createSelector([selectAngleAxis, selectAngleAxisRange], combineAxisRangeWithReverse);
+) => AxisRange | undefined = /* @__PURE__ */ createSelector(
+  [selectAngleAxis, selectAngleAxisRange],
+  combineAxisRangeWithReverse,
+);
 
 export const selectRadiusAxisRange: (state: RechartsRootState, radiusAxisId: AxisId) => AxisRange | undefined =
-  createSelector([selectMaxRadius, selectInnerRadius, selectOuterRadius], (maxRadius, innerRadius, outerRadius) => {
-    if (maxRadius == null || innerRadius == null || outerRadius == null) {
-      return undefined;
-    }
-    return [innerRadius, outerRadius];
-  });
+  /* @__PURE__ */ createSelector(
+    [selectMaxRadius, selectInnerRadius, selectOuterRadius],
+    (maxRadius, innerRadius, outerRadius) => {
+      if (maxRadius == null || innerRadius == null || outerRadius == null) {
+        return undefined;
+      }
+      return [innerRadius, outerRadius];
+    },
+  );
 
 export const selectRadiusAxisRangeWithReversed: (
   state: RechartsRootState,
   radiusAxisId: AxisId,
-) => AxisRange | undefined = createSelector([selectRadiusAxis, selectRadiusAxisRange], combineAxisRangeWithReverse);
+) => AxisRange | undefined = /* @__PURE__ */ createSelector(
+  [selectRadiusAxis, selectRadiusAxisRange],
+  combineAxisRangeWithReverse,
+);
 
-export const selectPolarViewBox: (state: RechartsRootState) => PolarViewBoxRequired | undefined = createSelector(
-  [selectChartLayout, selectPolarOptions, selectInnerRadius, selectOuterRadius, selectChartWidth, selectChartHeight],
-  (
-    layout: LayoutType,
-    polarOptions: PolarChartOptions | null,
-    innerRadius,
-    outerRadius,
-    width,
-    height,
-  ): PolarViewBoxRequired | undefined => {
-    if (
-      (layout !== 'centric' && layout !== 'radial') ||
-      polarOptions == null ||
-      innerRadius == null ||
-      outerRadius == null
-    ) {
-      return undefined;
-    }
-    const { cx, cy, startAngle, endAngle } = polarOptions;
-    return {
-      cx: getPercentValue(cx, width, width / 2),
-      cy: getPercentValue(cy, height, height / 2),
+export const selectPolarViewBox: (state: RechartsRootState) => PolarViewBoxRequired | undefined =
+  /* @__PURE__ */ createSelector(
+    [selectChartLayout, selectPolarOptions, selectInnerRadius, selectOuterRadius, selectChartWidth, selectChartHeight],
+    (
+      layout: LayoutType,
+      polarOptions: PolarChartOptions | null,
       innerRadius,
       outerRadius,
-      startAngle,
-      endAngle,
-      clockWise: false, // this property look useful, why not use it?
-    };
-  },
-);
+      width,
+      height,
+    ): PolarViewBoxRequired | undefined => {
+      if (
+        (layout !== 'centric' && layout !== 'radial') ||
+        polarOptions == null ||
+        innerRadius == null ||
+        outerRadius == null
+      ) {
+        return undefined;
+      }
+      const { cx, cy, startAngle, endAngle } = polarOptions;
+      return {
+        cx: getPercentValue(cx, width, width / 2),
+        cy: getPercentValue(cy, height, height / 2),
+        innerRadius,
+        outerRadius,
+        startAngle,
+        endAngle,
+        clockWise: false, // this property look useful, why not use it?
+      };
+    },
+  );

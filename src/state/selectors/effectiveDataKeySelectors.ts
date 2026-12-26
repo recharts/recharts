@@ -116,7 +116,7 @@ export function selectEffectiveDataKey(
  * Items that do not have any effective dataKey are skipped.
  */
 export const selectAllEffectiveGraphicalItemDataKeys: (state: RechartsRootState) => ReadonlyArray<DataKey<any>> =
-  createSelector(
+  /* @__PURE__ */ createSelector(
     [
       selectAllUnfilteredGraphicalItems,
       selectChartLayout,

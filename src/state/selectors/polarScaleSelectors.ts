@@ -59,7 +59,7 @@ const selectPolarConfiguredScale: (
   state: RechartsRootState,
   axisType: 'angleAxis' | 'radiusAxis',
   polarAxisId: AxisId,
-) => CustomScaleDefinition | undefined = createSelector(
+) => CustomScaleDefinition | undefined = /* @__PURE__ */ createSelector(
   [selectPolarAxis, selectRealScaleType, selectPolarAxisCheckedDomain, selectPolarAxisRangeWithReversed],
   combineConfiguredScale,
 );
@@ -68,13 +68,13 @@ export const selectPolarAxisScale: (
   state: RechartsRootState,
   axisType: 'angleAxis' | 'radiusAxis',
   polarAxisId: AxisId,
-) => RechartsScale | undefined = createSelector([selectPolarConfiguredScale], rechartsScaleFactory);
+) => RechartsScale | undefined = /* @__PURE__ */ createSelector([selectPolarConfiguredScale], rechartsScaleFactory);
 
 export const selectPolarCategoricalDomain: (
   state: RechartsRootState,
   axisType: 'angleAxis' | 'radiusAxis',
   polarAxisId: AxisId,
-) => ReadonlyArray<unknown> | undefined = createSelector(
+) => ReadonlyArray<unknown> | undefined = /* @__PURE__ */ createSelector(
   [selectChartLayout, selectPolarAppliedValues, selectRenderableAxisSettings, pickAxisType],
   combineCategoricalDomain,
 );
@@ -84,7 +84,7 @@ export const selectPolarAxisTicks: (
   axisType: 'angleAxis' | 'radiusAxis',
   polarAxisId: AxisId,
   isPanorama: boolean,
-) => ReadonlyArray<CartesianTickItem> | undefined = createSelector(
+) => ReadonlyArray<CartesianTickItem> | undefined = /* @__PURE__ */ createSelector(
   [
     selectChartLayout,
     selectPolarAxis,
@@ -104,7 +104,7 @@ export const selectPolarAngleAxisTicks: (
   axisType: 'angleAxis',
   polarAxisId: AxisId,
   isPanorama: boolean,
-) => ReadonlyArray<CartesianTickItem> | undefined = createSelector([selectPolarAxisTicks], ticks => {
+) => ReadonlyArray<CartesianTickItem> | undefined = /* @__PURE__ */ createSelector([selectPolarAxisTicks], ticks => {
   /*
    * Angle axis is circular; so here we need to look for ticks that overlap (i.e., 0 and 360 degrees)
    * and remove the duplicate tick to avoid rendering issues.
@@ -129,7 +129,7 @@ export const selectPolarGraphicalItemAxisTicks: (
   axisType: 'angleAxis' | 'radiusAxis',
   polarAxisId: AxisId,
   isPanorama: boolean,
-) => ReadonlyArray<CartesianTickItem> | undefined = createSelector(
+) => ReadonlyArray<CartesianTickItem> | undefined = /* @__PURE__ */ createSelector(
   [
     selectChartLayout,
     selectPolarAxis,

@@ -70,63 +70,64 @@ export function selectBottomAxesOffset(state: RechartsRootState): number {
  * @param root state
  * @return ChartOffsetInternal
  */
-export const selectChartOffsetInternal: (state: RechartsRootState) => ChartOffsetInternal = createSelector(
-  [
-    selectChartWidth,
-    selectChartHeight,
-    selectMargin,
-    selectBrushHeight,
-    selectLeftAxesOffset,
-    selectRightAxesOffset,
-    selectTopAxesOffset,
-    selectBottomAxesOffset,
-    selectLegendSettings,
-    selectLegendSize,
-  ],
-  (
-    chartWidth: number,
-    chartHeight: number,
-    margin: Margin,
-    brushHeight: number,
-    leftAxesOffset: number,
-    rightAxesOffset: number,
-    topAxesOffset: number,
-    bottomAxesOffset: number,
-    legendSettings: LegendSettings,
-    legendSize: Size,
-  ): ChartOffsetInternal => {
-    const offsetH: OffsetHorizontal = {
-      left: (margin.left || 0) + leftAxesOffset,
-      right: (margin.right || 0) + rightAxesOffset,
-    };
+export const selectChartOffsetInternal: (state: RechartsRootState) => ChartOffsetInternal =
+  /* @__PURE__ */ createSelector(
+    [
+      selectChartWidth,
+      selectChartHeight,
+      selectMargin,
+      selectBrushHeight,
+      selectLeftAxesOffset,
+      selectRightAxesOffset,
+      selectTopAxesOffset,
+      selectBottomAxesOffset,
+      selectLegendSettings,
+      selectLegendSize,
+    ],
+    (
+      chartWidth: number,
+      chartHeight: number,
+      margin: Margin,
+      brushHeight: number,
+      leftAxesOffset: number,
+      rightAxesOffset: number,
+      topAxesOffset: number,
+      bottomAxesOffset: number,
+      legendSettings: LegendSettings,
+      legendSize: Size,
+    ): ChartOffsetInternal => {
+      const offsetH: OffsetHorizontal = {
+        left: (margin.left || 0) + leftAxesOffset,
+        right: (margin.right || 0) + rightAxesOffset,
+      };
 
-    const offsetV: OffsetVertical = {
-      top: (margin.top || 0) + topAxesOffset,
-      bottom: (margin.bottom || 0) + bottomAxesOffset,
-    };
+      const offsetV: OffsetVertical = {
+        top: (margin.top || 0) + topAxesOffset,
+        bottom: (margin.bottom || 0) + bottomAxesOffset,
+      };
 
-    let offset = { ...offsetV, ...offsetH };
+      let offset = { ...offsetV, ...offsetH };
 
-    const brushBottom = offset.bottom;
+      const brushBottom = offset.bottom;
 
-    offset.bottom += brushHeight;
+      offset.bottom += brushHeight;
 
-    offset = appendOffsetOfLegend(offset, legendSettings, legendSize);
+      offset = appendOffsetOfLegend(offset, legendSettings, legendSize);
 
-    const offsetWidth = chartWidth - offset.left - offset.right;
-    const offsetHeight = chartHeight - offset.top - offset.bottom;
+      const offsetWidth = chartWidth - offset.left - offset.right;
+      const offsetHeight = chartHeight - offset.top - offset.bottom;
 
-    return {
-      brushBottom,
-      ...offset,
-      // never return negative values for height and width
-      width: Math.max(offsetWidth, 0),
-      height: Math.max(offsetHeight, 0),
-    };
-  },
-);
+      return {
+        brushBottom,
+        ...offset,
+        // never return negative values for height and width
+        width: Math.max(offsetWidth, 0),
+        height: Math.max(offsetHeight, 0),
+      };
+    },
+  );
 
-export const selectChartViewBox = createSelector(
+export const selectChartViewBox = /* @__PURE__ */ createSelector(
   selectChartOffsetInternal,
   (offset: ChartOffsetInternal): CartesianViewBoxRequired => ({
     x: offset.left,
@@ -136,7 +137,7 @@ export const selectChartViewBox = createSelector(
   }),
 );
 
-export const selectAxisViewBox = createSelector(
+export const selectAxisViewBox = /* @__PURE__ */ createSelector(
   selectChartWidth,
   selectChartHeight,
   (width: number, height: number): CartesianViewBoxRequired => ({

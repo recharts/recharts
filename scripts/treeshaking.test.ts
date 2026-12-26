@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   treeshake,
@@ -29,6 +30,27 @@ import {
 
 const es6EntryPath = path.resolve(__dirname, '..', 'es6', 'index.js');
 const es6EntryExists = existsSync(es6EntryPath);
+
+describe.skipIf(!es6EntryExists)('unused selector factories', () => {
+  it('drops unused selector factories when consuming a plain axis selector', async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'recharts-selector-'));
+    const entry = path.join(directory, 'entry.js');
+    const selectorModule = path.resolve(__dirname, '..', 'es6', 'state', 'selectors', 'axisSelectors.js');
+    try {
+      writeFileSync(entry, `export { selectHasBar } from ${JSON.stringify(selectorModule)};`);
+      const graph = await getModuleGraph(entry, {
+        rechartsBuild: 'es6',
+        bundleDependencies: true,
+        production: true,
+      });
+      const bundled = graph.filter(node => node.renderedLength > 0).map(node => node.id);
+      expect(bundled).toContain(selectorModule);
+      expect(bundled.filter(id => id.includes(`${path.sep}node_modules${path.sep}reselect${path.sep}`))).toEqual([]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }, 60_000);
+});
 
 describe.skipIf(!es6EntryExists)('tree-shaking groups', () => {
   const projectReader = new ProjectDocReader();

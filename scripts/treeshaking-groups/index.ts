@@ -45,7 +45,6 @@ import { expectedInBundle as Tooltip } from './Tooltip';
 import { expectedInBundle as Treemap } from './Treemap';
 import { expectedInBundle as XAxis } from './XAxis';
 import { expectedInBundle as YAxis } from './YAxis';
-import { expectedInBundle as ZAxis } from './ZAxis';
 
 export const treeshakingGroups: Record<string, ReadonlyArray<string>> = {
   Area,
@@ -112,19 +111,12 @@ export const treeshakingGroups: Record<string, ReadonlyArray<string>> = {
   Treemap,
   XAxis,
   YAxis,
-  ZAxis,
   pattern: ['pattern', 'useRechartsTheme'],
   useCartesianChartLayout: ['useChartLayout'],
-  useXAxisDomain: ['getNiceTickValues'],
   useXAxisInverseDataSnapScale: ['getNiceTickValues'],
   useXAxisInverseScale: ['getNiceTickValues'],
-  useXAxisInverseTickSnapScale: ['getNiceTickValues'],
-  useXAxisTicks: ['getNiceTickValues'],
-  useYAxisDomain: ['getNiceTickValues'],
   useYAxisInverseDataSnapScale: ['getNiceTickValues'],
   useYAxisInverseScale: ['getNiceTickValues'],
-  useYAxisInverseTickSnapScale: ['getNiceTickValues'],
-  useYAxisTicks: ['getNiceTickValues'],
   useActiveTooltipCoordinate: ['getNiceTickValues'],
   useActiveTooltipDataPoints: ['getNiceTickValues'],
   useActiveTooltipLabel: ['getNiceTickValues'],

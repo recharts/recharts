@@ -20,7 +20,7 @@ const toVisibleRange = (range: AxisRange | undefined): VisibleRange =>
   range == null ? null : [Math.min(range[0], range[1]), Math.max(range[0], range[1])];
 
 // These are the ranges that the clip path of the series is made of, see `useGraphicalItemClipArea`.
-const selectVisibleXRange: (state: RechartsRootState, xAxisId: AxisId) => VisibleRange = createSelector(
+const selectVisibleXRange: (state: RechartsRootState, xAxisId: AxisId) => VisibleRange = /* @__PURE__ */ createSelector(
   [
     (state: RechartsRootState, xAxisId: AxisId) =>
       isFullViewport(state.zoom.viewport.x) ? undefined : selectXAxisRange(state, xAxisId, false),
@@ -28,7 +28,7 @@ const selectVisibleXRange: (state: RechartsRootState, xAxisId: AxisId) => Visibl
   toVisibleRange,
 );
 
-const selectVisibleYRange: (state: RechartsRootState, yAxisId: AxisId) => VisibleRange = createSelector(
+const selectVisibleYRange: (state: RechartsRootState, yAxisId: AxisId) => VisibleRange = /* @__PURE__ */ createSelector(
   [
     (state: RechartsRootState, yAxisId: AxisId) =>
       isFullViewport(state.zoom.viewport.y) ? undefined : selectYAxisRange(state, yAxisId, false),
@@ -147,7 +147,7 @@ const selectIsOffScreenInChart: (
   state: RechartsRootState,
   xAxisId: AxisId,
   yAxisId: AxisId,
-) => IsOffScreen | undefined = createSelector(
+) => IsOffScreen | undefined = /* @__PURE__ */ createSelector(
   [
     (state: RechartsRootState, xAxisId: AxisId) => selectVisibleXRange(state, xAxisId),
     (state: RechartsRootState, _xAxisId: AxisId, yAxisId: AxisId) => selectVisibleYRange(state, yAxisId),
