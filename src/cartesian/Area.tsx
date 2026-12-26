@@ -807,7 +807,7 @@ const projectVerticalArea: GeometryProjector<AreaGeometry> = (geometry, projecti
  * Tracks how much of the Area is revealed, so that an interrupted entrance animation continues from there.
  *
  * @param animationInput when this changes by reference, a new animation starts from the current ratio
- * @returns function that returns the ratio from 0 to 1, or null if a previous animation revealed the whole Area
+ * @returns function that returns the ratio from 0 to 1, or null once the whole Area was revealed
  */
 function useVisibleRatio(animationInput: unknown): (animationElapsedTime: number) => number | null {
   const startingRatioRef = useRef(0);
@@ -820,7 +820,7 @@ function useVisibleRatio(animationInput: unknown): (animationElapsedTime: number
   }
 
   return useCallback((animationElapsedTime: number) => {
-    if (startingRatioRef.current >= 1) {
+    if (visibleRatioRef.current >= 1) {
       return null;
     }
     visibleRatioRef.current = Math.min(startingRatioRef.current + animationElapsedTime, 1);
@@ -938,8 +938,8 @@ function AreaWithAnimation({
               props={props}
               animationElapsedTime={animationElapsedTime}
               isAnimating={isStepAnimating}
-              // new data can interrupt the entrance, and then it continues in the next animation
-              isEntrance={isEntrance || (visibleRatio != null && isStepAnimating)}
+              // Only the default shape continues an interrupted entrance: for custom shapes, isEntrance means the first render.
+              isEntrance={isEntrance || (props.shape === AreaRevealShape && visibleRatio != null && isStepAnimating)}
               visibleRatio={visibleRatio ?? 1}
             />
             <LabelListFromLabelProp label={props.label} />

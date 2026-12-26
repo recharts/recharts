@@ -599,6 +599,36 @@ describe('Area animation', () => {
     });
   });
 
+  describe('when changing animationDuration after the entrance', () => {
+    const renderTestCase = createSelectorTestCase(({ children }) => {
+      const [duration, setDuration] = useState(1500);
+      return (
+        <div>
+          <button type="button" onClick={() => setDuration(500)}>
+            Change duration
+          </button>
+          <AreaChart data={PageData} width={100} height={100}>
+            <Area dataKey="uv" animationEasing="linear" animationDuration={duration} />
+            {children}
+          </AreaChart>
+        </div>
+      );
+    });
+
+    it('should keep the whole area visible', async () => {
+      const { container, animationManager } = renderTestCase();
+      await animationManager.completeAnimation();
+      const button = container.querySelector('button');
+      assertNotNull(button);
+      act(() => {
+        button.click();
+      });
+      await animationManager.setAnimationProgress(0.1);
+      expect(animationManager.isAnimating()).toBe(true);
+      expect(container.querySelector('.recharts-area clipPath rect')).toBeNull();
+    });
+  });
+
   describe('with <Legend /> sibling', () => {
     const renderTestCase = createSelectorTestCase(({ children }) => (
       <AreaChart data={PageData} width={100} height={100}>
@@ -657,6 +687,35 @@ describe('Area animation', () => {
 
       const customShapes = container.querySelectorAll('.custom-area-shape');
       expect(customShapes.length).toBeGreaterThan(0);
+    });
+
+    it('should pass isEntrance=false to custom shape when new data interrupts the entrance', async () => {
+      const { container, animationManager } = createSelectorTestCase(({ children }) => {
+        const [data, setData] = useState(PageData);
+        return (
+          <div>
+            <button type="button" onClick={() => setData([...PageData])}>
+              Change data
+            </button>
+            <AreaChart width={100} height={100} data={data}>
+              {/* eslint-disable-next-line react/jsx-no-bind */}
+              <Area dataKey="uv" animationEasing="linear" shape={CustomShape} />
+              {children}
+            </AreaChart>
+          </div>
+        );
+      })();
+      await animationManager.setAnimationProgress(0.3);
+      const button = container.querySelector('button');
+      assertNotNull(button);
+      act(() => {
+        button.click();
+      });
+      await animationManager.setAnimationProgress(0.1);
+
+      const shape = container.querySelector('.custom-area-shape');
+      expect(shape).toHaveAttribute('data-is-animating', 'true');
+      expect(shape).toHaveAttribute('data-is-entrance', 'false');
     });
 
     it('should pass animationElapsedTime, isAnimating, isEntrance props to custom shape', async () => {
