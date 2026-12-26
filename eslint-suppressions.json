@@ -505,11 +505,6 @@
       "count": 1
     }
   },
-  "src/state/graphicalItemsSlice.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/state/selectors/areaSelectors.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
