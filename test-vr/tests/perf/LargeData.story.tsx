@@ -5,6 +5,7 @@ import {
   Bar,
   BarChart,
   Brush,
+  ComposedChart,
   ErrorBar,
   Line,
   LineChart,
@@ -72,12 +73,12 @@ const AreaSeries = ({ points = DEFAULT_POINTS, children }: SeriesProps) => (
   </AreaChart>
 );
 
-const BarSeries = ({ points = DEFAULT_POINTS, children }: SeriesProps) => (
+const BarSeries = ({ points = DEFAULT_POINTS, activeBar, children }: SeriesProps & { activeBar?: boolean }) => (
   <BarChart {...size} data={useData(points)}>
     <XAxis dataKey="name" />
     <YAxis />
     <Tooltip />
-    <Bar dataKey="value" isAnimationActive={false} />
+    <Bar dataKey="value" isAnimationActive={false} activeBar={activeBar} />
     {children}
   </BarChart>
 );
@@ -96,7 +97,19 @@ export const LargeLine = ({ points }: LargeDataProps) => <LineSeries points={poi
 
 export const LargeBar = ({ points }: LargeDataProps) => <BarSeries points={points} />;
 
+export const LargeBarWithActiveBar = ({ points }: LargeDataProps) => <BarSeries points={points} activeBar />;
+
 export const LargeScatter = ({ points }: LargeDataProps) => <ScatterSeries points={points} />;
+
+/** Unlike ScatterChart, the tooltip here follows the axis. Each category has two rows. */
+export const LargeScatterWithAxisTooltip = ({ points = DEFAULT_POINTS }: LargeDataProps) => (
+  <ComposedChart {...size} data={useData(points)}>
+    <XAxis dataKey={({ x }: { x: number }) => Math.floor(x / 2)} allowDuplicatedCategory={false} />
+    <YAxis />
+    <Tooltip />
+    <Scatter dataKey="value" isAnimationActive={false} />
+  </ComposedChart>
+);
 
 export const LargeLineWithBrush = ({ points = DEFAULT_POINTS }: LargeDataProps) => (
   <LineSeries points={points}>{renderBrush(points)}</LineSeries>
