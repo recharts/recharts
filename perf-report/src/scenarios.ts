@@ -14,7 +14,9 @@ export type Scenario = {
 export const scenarios: ReadonlyArray<Scenario> = [
   { story: 'perf/LargeData/LargeLine', interaction: 'hover' },
   { story: 'perf/LargeData/LargeBar', interaction: 'hover' },
+  { story: 'perf/LargeData/LargeBarWithActiveBar', interaction: 'hover' },
   { story: 'perf/LargeData/LargeScatter', interaction: 'hover' },
+  { story: 'perf/LargeData/LargeScatterWithAxisTooltip', interaction: 'hoverPlot' },
   { story: 'perf/LargeData/LargeLineWithBrush', interaction: 'brush' },
   { story: 'perf/LargeData/LargeLineWithDotsAndBrush', interaction: 'brush' },
   { story: 'perf/LargeData/LargeBarWithBrush', interaction: 'brush' },
@@ -25,4 +27,8 @@ export const scenarios: ReadonlyArray<Scenario> = [
   { story: 'perf/LargeData/LargeAreaWithZoom', interaction: 'pan' },
   { story: 'perf/LargeData/LargeBarWithZoom', interaction: 'pan' },
   { story: 'perf/LargeData/LargeScatterWithZoom', interaction: 'pan' },
+  { story: 'perf/LargeData/LargeAnimatedLineWithZoom', interaction: 'pan' },
+  { story: 'perf/LargeData/LargeAnimatedAreaWithZoom', interaction: 'pan' },
+  { story: 'perf/LargeData/LargeAnimatedBarWithZoom', interaction: 'pan' },
+  { story: 'perf/LargeData/LargeAnimatedScatterWithZoom', interaction: 'pan' },
 ];

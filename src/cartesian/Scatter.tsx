@@ -58,7 +58,7 @@ import { useAppSelector } from '../state/hooks';
 import { RechartsRootState } from '../state/store';
 import { BaseAxisWithScale, implicitZAxis, ZAxisWithScale } from '../state/selectors/axisSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
-import { selectActiveTooltipIndex } from '../state/selectors/tooltipSelectors';
+import { selectActiveRowIndex } from '../state/selectors/activeRowSelectors';
 import { SetLegendPayload } from '../state/SetLegendPayload';
 import { DATA_ITEM_GRAPHICAL_ITEM_ID_ATTRIBUTE_NAME } from '../util/Constants';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
@@ -95,6 +95,7 @@ import { ColorStyles2D } from '../theme/themeFill';
 import { RechartsFill } from '../fill/RechartsFill';
 import {
   GeometryProjector,
+  SameItems,
   useIsOffScreen,
   useZoomAwareAnimation,
   useZoomAwareInterpolator,
@@ -789,8 +790,8 @@ function ScatterPoint({
   const hasActiveShape = activeShape != null && activeShape !== false;
   const selectIsActive = useMemo(() => {
     const strIndex = String(index);
-    return (state: RechartsRootState): boolean => hasActiveShape && selectActiveTooltipIndex(state) === strIndex;
-  }, [hasActiveShape, index]);
+    return (state: RechartsRootState): boolean => hasActiveShape && selectActiveRowIndex(state, id) === strIndex;
+  }, [hasActiveShape, id, index]);
   const isActive: boolean = useAppSelector(selectIsActive) ?? false;
 
   // isActive is only true when hasActiveShape is true, so activeShape is defined here
@@ -953,6 +954,25 @@ const projectScatterPoints: GeometryProjector<ReadonlyArray<ScatterPointItem>> =
     };
   });
 
+/**
+ * For the default interpolator: everything else in the items either follows from these fields, or does not
+ * animate, such as a color.
+ * Comparing only these is several times faster than comparing whole items with their tooltip payloads.
+ */
+const sameSymbols: SameItems<ReadonlyArray<ScatterPointItem>> = (previous, next, equal) =>
+  previous === next ||
+  (previous.length === next.length &&
+    previous.every((point, index) => {
+      const other = next[index];
+      return (
+        other != null &&
+        equal(point.payload, other.payload) &&
+        equal(point.cx, other.cx) &&
+        equal(point.cy, other.cy) &&
+        equal(point.size, other.size)
+      );
+    }));
+
 function SymbolsWithAnimation({
   previousPointsRef,
   props,
@@ -971,7 +991,8 @@ function SymbolsWithAnimation({
     props,
     zoomProjection,
     projectScatterPoints,
-    undefined,
+    // A custom interpolator can animate any field of the items, so then a change in any of them counts.
+    animationInterpolateFn === defaultScatterAnimateItems ? sameSymbols : undefined,
     isAnimationActive === false,
   );
   /*
@@ -1009,6 +1030,7 @@ function SymbolsWithAnimation({
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
         animationInterpolateFn={zoomAwareInterpolate}
+        isFinalFrameTarget={animationInterpolateFn === defaultScatterAnimateItems}
         animationMatchBy={props.animationMatchBy}
         layout={layout}
       >

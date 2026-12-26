@@ -4,8 +4,6 @@ import { ActiveDotProps, ActiveDotType, adaptEventHandlers, DataKey } from '../u
 import { Dot, readClipDot } from '../shape/Dot';
 import { DotSymbol, getDotSymbol } from '../shape/DotSymbol';
 import { Layer } from '../container/Layer';
-import { useAppSelector } from '../state/hooks';
-import { selectActiveTooltipIndex } from '../state/selectors/tooltipSelectors';
 import { useActiveTooltipDataPoints } from '../hooks';
 import { isNullish } from '../util/DataUtils';
 import { svgPropertiesNoEventsFromUnknown } from '../util/svgPropertiesNoEvents';
@@ -127,7 +125,6 @@ export function ActivePoints({
   clipPathId,
   zIndex = DefaultZIndexes.activeDot,
 }: ActivePointsProps) {
-  const activeTooltipIndex = useAppSelector(selectActiveTooltipIndex);
   const activeDataPoints = useActiveTooltipDataPoints();
   if (activeDot === false || points == null || activeDataPoints == null || activeDataPoints.length === 0) {
     return null;
@@ -146,7 +143,8 @@ export function ActivePoints({
     <ZIndexLayer zIndex={zIndex}>
       <ActivePoint
         point={activePoint}
-        childIndex={Number(activeTooltipIndex)}
+        // the index in the data, same as in `dot`. The active index can be an index of the axis ticks instead.
+        childIndex={points.indexOf(activePoint)}
         mainColor={mainColor}
         dataKey={itemDataKey}
         activeDot={activeDot}

@@ -104,12 +104,11 @@ function zoomAwareStep<Geometry>(
     sameItems(previous.geometry, unzoomedGeometry, geometriesEqual)
   ) {
     /*
-     * Only the zoom changed: carry on with the same animation. Keep the very same geometry when it is
-     * equal, or else animate towards the new one, which differs only in fields that do not follow the
-     * zoom, such as a fixed bar size.
+     * Only the zoom changed: carry on with the same animation, towards the new geometry. That differs
+     * from the previous one only in floating point noise and in fields that do not follow the zoom, such
+     * as a fixed bar size.
      */
     stableInput = previous.stableInput;
-    geometry = geometriesEqual(previous.geometry, unzoomedGeometry) ? previous.geometry : unzoomedGeometry;
   }
 
   const toZoomed =

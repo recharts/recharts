@@ -177,6 +177,7 @@
   "lib/state/renderedTicksSlice.js",
   "lib/state/rootPropsSlice.js",
   "lib/state/selectors",
+  "lib/state/selectors/activeRowSelectors.js",
   "lib/state/selectors/areaSelectors.js",
   "lib/state/selectors/arrayEqualityCheck.js",
   "lib/state/selectors/axisSelectors.js",

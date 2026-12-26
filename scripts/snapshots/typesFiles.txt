@@ -177,6 +177,7 @@
   "types/state/renderedTicksSlice.d.ts",
   "types/state/rootPropsSlice.d.ts",
   "types/state/selectors",
+  "types/state/selectors/activeRowSelectors.d.ts",
   "types/state/selectors/areaSelectors.d.ts",
   "types/state/selectors/arrayEqualityCheck.d.ts",
   "types/state/selectors/axisSelectors.d.ts",

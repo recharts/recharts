@@ -1,7 +1,20 @@
 import React, { ComponentType, ReactNode, useLayoutEffect, useState } from 'react';
 import { act, fireEvent } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Area, AreaChart, Bar, BarChart, Brush, Line, LineChart, Scatter, ScatterChart, XAxis, YAxis } from '../../src';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  Brush,
+  Cell,
+  Line,
+  LineChart,
+  Scatter,
+  ScatterChart,
+  XAxis,
+  YAxis,
+} from '../../src';
 import { useAppDispatch } from '../../src/state/hooks';
 import { useRegisterZoomAnimation } from '../../src/animation/zoomAnimationRegistry';
 import { zoomAwareAnimation } from '../../src/animation/zoomAwareAnimation';
@@ -9,6 +22,7 @@ import { setZoom, setZoomAnimation, ZoomState } from '../../src/state/zoomSlice'
 import { FULL_VIEWPORT } from '../../src/util/zoom/viewport';
 import { AnimationInterpolateFn } from '../../src/animation/AnimatedItems';
 import { BarRectangleItem } from '../../src/cartesian/Bar';
+import { ScatterPointItem } from '../../src/cartesian/Scatter';
 import { CartesianLayout } from '../../src/util/types';
 import { PageData } from '../_data';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
@@ -410,6 +424,92 @@ describe('zoom of a series with the animation switched off', () => {
   });
 });
 
+describe('zooming a chart at rest', () => {
+  const byLabel = (item: { payload?: unknown }) => JSON.stringify(item.payload);
+
+  beforeEach(() => {
+    mockGetTotalLength(100);
+  });
+
+  afterEach(() => {
+    restoreMockGetTotalLength();
+  });
+
+  it.each([
+    {
+      name: 'Line',
+      renderSeries: (matchBy: typeof byLabel) => (
+        <LineChart data={PageData} width={100} height={100}>
+          <Line dataKey="uv" animationMatchBy={matchBy} />
+          <ZoomDispatcher />
+        </LineChart>
+      ),
+    },
+    {
+      name: 'Area',
+      renderSeries: (matchBy: typeof byLabel) => (
+        <AreaChart data={PageData} width={100} height={100}>
+          <Area dataKey="uv" animationMatchBy={matchBy} />
+          <ZoomDispatcher />
+        </AreaChart>
+      ),
+    },
+    {
+      name: 'Bar',
+      renderSeries: (matchBy: typeof byLabel) => (
+        <BarChart data={PageData} width={100} height={100}>
+          <Bar dataKey="uv" animationMatchBy={matchBy} />
+          <ZoomDispatcher />
+        </BarChart>
+      ),
+    },
+    {
+      name: 'Scatter',
+      renderSeries: (matchBy: typeof byLabel) => (
+        <ScatterChart width={100} height={100}>
+          <XAxis dataKey="x" type="number" />
+          <YAxis dataKey="y" type="number" />
+          <Scatter data={scatterA} animationMatchBy={matchBy} />
+          <ZoomDispatcher />
+        </ScatterChart>
+      ),
+    },
+  ])('does not match the items of a $name with the previous ones', async ({ renderSeries }) => {
+    const matchBy = vi.fn(byLabel);
+    const { animationManager } = createSelectorTestCase(({ children }) => (
+      <>
+        {renderSeries(matchBy)}
+        {children}
+      </>
+    ))();
+    await animationManager.completeAnimation();
+    matchBy.mockClear();
+
+    applyZoom(ZOOM_X);
+    applyZoom({ x: { start: 0.3, end: 0.8 }, y: FULL_VIEWPORT });
+
+    expect(matchBy).not.toHaveBeenCalled();
+  });
+
+  it('does not compare the tooltip payloads of a Scatter', async () => {
+    const { animationManager } = createSelectorTestCase(({ children }) => (
+      <ScatterChart width={100} height={100}>
+        <XAxis dataKey="x" type="number" />
+        <YAxis dataKey="y" type="number" />
+        <Scatter data={scatterA} />
+        <ZoomDispatcher />
+        {children}
+      </ScatterChart>
+    ))();
+    await animationManager.completeAnimation();
+    const keys = vi.spyOn(Object, 'keys');
+    applyZoom(ZOOM_X);
+    const compared = keys.mock.calls.filter(([object]) => 'graphicalItemId' in object && 'payload' in object);
+    keys.mockRestore();
+    expect(compared).toHaveLength(0);
+  });
+});
+
 describe('zoom-aware animation of bars sized in pixels', () => {
   /*
    * A fixed `barSize` and the `barGap` between grouped bars stay the same number of pixels while the
@@ -516,6 +616,46 @@ describe('zoom-aware animation with a custom interpolator', () => {
     expect(Number(bar.getAttribute('width'))).toBeCloseTo(3);
     expect(received[0]?.width).toBeCloseTo(4);
     expect(received[0]?.x).toBeCloseTo(Number(bar.getAttribute('x')));
+  });
+
+  it('animates a Scatter field that only the interpolator knows about, also when it changes together with the zoom', async () => {
+    let width: number | undefined;
+    const RecordWidth = (props: { width?: number }) => {
+      width = props.width;
+      return null;
+    };
+    const animateWidth: AnimationInterpolateFn<ScatterPointItem, CartesianLayout> = (items, t) =>
+      (items ?? []).flatMap(item => {
+        if (item.status === 'removed') {
+          return [];
+        }
+        const from = item.status === 'matched' ? item.prev.width : 0;
+        return [{ ...item.next, width: from + (item.next.width - from) * t }];
+      });
+    const TestCase = withToggle(({ variant }) => (
+      <ScatterChart width={100} height={100}>
+        <XAxis dataKey="x" type="number" hide domain={[0, 5]} />
+        <YAxis dataKey="y" type="number" hide domain={[0, 500]} />
+        <Scatter data={scatterA} animationEasing="linear" animationInterpolateFn={animateWidth} shape={RecordWidth}>
+          {scatterA.map(({ x }) => (
+            <Cell key={x} width={variant === 'a' ? 10 : 20} />
+          ))}
+        </Scatter>
+        <ZoomDispatcher />
+      </ScatterChart>
+    ));
+    const { container, animationManager } = createSelectorTestCase(TestCase)();
+    await animationManager.completeAnimation();
+    expect(width).toBeCloseTo(10);
+
+    act(() => {
+      dispatchZoom(ZOOM_X);
+      container.querySelector('button')?.click();
+    });
+    await animationManager.setAnimationProgress(0.5);
+    expect(width).toBeCloseTo(15);
+    await animationManager.completeAnimation();
+    expect(width).toBeCloseTo(20);
   });
 });
 
