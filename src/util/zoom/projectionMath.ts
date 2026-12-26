@@ -108,5 +108,12 @@ function geometriesEqualTracked(a: unknown, b: unknown, comparing: Map<object, S
  * (class instances, functions) by reference. Cyclic data is fine.
  */
 export function geometriesEqual(a: unknown, b: unknown): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (typeof a === 'number' && typeof b === 'number') {
+    // Series compare their items number by number, so do not create a Map for each.
+    return numbersClose(a, b);
+  }
   return geometriesEqualTracked(a, b, new Map());
 }

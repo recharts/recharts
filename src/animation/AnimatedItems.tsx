@@ -97,8 +97,14 @@ export type AnimatedItemsProps<ItemType, LayoutType extends CartesianLayout | Po
   onAnimationStart?: () => void;
   /** Called when the animation completes */
   onAnimationEnd?: () => void;
-  /** Keep children mounted across animation cycles. When explicitly disabled, render the target items or the custom interpolator's final frame. */
-  staticFrame?: 'target' | 'interpolated';
+  /** Keep children mounted across animation cycles. */
+  keepMounted?: boolean;
+  /**
+   * Whether the final frame of `animationInterpolateFn` is always the target items. True for the default
+   * interpolators of the cartesian series. A chart at rest then renders `items` without matching them with
+   * the previous ones, which matters because every step of a zoom renders the final frame of all the data.
+   */
+  isFinalFrameTarget?: boolean;
   /** The interpolation function — either the default or user-provided */
   animationInterpolateFn: AnimationInterpolateFn<ItemType, LayoutType>;
   /**
@@ -158,18 +164,25 @@ export function AnimatedItems<ItemType, LayoutType extends CartesianLayout | Pol
     animationInterpolateFn,
     animationMatchBy,
     shouldUpdatePreviousRef,
+    keepMounted = false,
+    isFinalFrameTarget = false,
     children,
     layout,
   } = props;
 
-  const isStatic = props.staticFrame != null && isAnimationActive === false;
+  const isStatic = keepMounted && isAnimationActive === false;
   const animationId = useAnimationId(isStatic ? null : animationInput, animationIdPrefix);
   const animationStartItems = useAnimationStartSnapshot(animationId, previousItemsRef);
   const rawPrevItems = (isStatic ? previousItemsRef.current : animationStartItems.startValue) ?? null;
-  const useTarget = isStatic && props.staticFrame === 'target';
-  const animationItems = useTarget ? null : matchAnimationItems(rawPrevItems, items, animationMatchBy ?? matchByIndex);
-  const frameAt = (t: number) =>
-    items == null || useTarget ? items : animationInterpolateFn(animationItems, t, layout);
+  let animationItems: ReturnType<typeof matchAnimationItems<ItemType>> = null;
+  const frameAt = (t: number) => {
+    if (items == null || (isFinalFrameTarget && t === 1)) {
+      return items;
+    }
+    // Matched on the first frame that needs it, and kept for the frames after that.
+    animationItems ??= matchAnimationItems(rawPrevItems, items, animationMatchBy ?? matchByIndex);
+    return animationInterpolateFn(animationItems, t, layout);
+  };
   const staticItems = isStatic ? frameAt(1) : undefined;
 
   useEffect(() => {
@@ -188,7 +201,7 @@ export function AnimatedItems<ItemType, LayoutType extends CartesianLayout | Pol
       easing={animationEasing}
       onAnimationEnd={onAnimationEnd}
       onAnimationStart={onAnimationStart}
-      key={props.staticFrame == null ? animationId : undefined}
+      key={keepMounted ? undefined : animationId}
     >
       {(animationElapsedTime: number) => {
         const isEntrance = rawPrevItems == null;

@@ -855,7 +855,8 @@ function CurveWithAnimation({
         animationEasing={animationEasing}
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
-        staticFrame={animationInterpolateFn === defaultLineAnimateItems ? 'target' : 'interpolated'}
+        keepMounted
+        isFinalFrameTarget={animationInterpolateFn === defaultLineAnimateItems}
         animationInterpolateFn={zoomAwareInterpolate}
         animationMatchBy={animationMatchBy}
         shouldUpdatePreviousRef={shouldUpdatePreviousRef}

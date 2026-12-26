@@ -22,6 +22,7 @@ import {
 } from '../../src';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
 import { assertNotNull } from '../helper/assertNotNull';
+import { mockGetTotalLength, restoreMockGetTotalLength } from '../helper/mockGetTotalLength';
 
 /*
  * The `animationMatchBy` and `animationInterpolateFn` props type the item `payload` as the data point.
@@ -116,7 +117,13 @@ describe('animationMatchBy item payload is the data point', () => {
         <Line dataKey="value" isAnimationActive animationMatchBy={matchBy} />
       </LineChart>
     ));
-    expectDataPointPayloads(await run());
+    // jsdom measures no path length, and a Line only remembers its previous points once it has one.
+    mockGetTotalLength(100);
+    try {
+      expectDataPointPayloads(await run());
+    } finally {
+      restoreMockGetTotalLength();
+    }
   });
 
   it('Scatter', async () => {
