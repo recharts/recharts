@@ -25,6 +25,7 @@ import {
   TickItem as TickItemType,
 } from '../util/types';
 import { getTicks } from './getTicks';
+import { useTickChoosers } from '../animation/zoomAnimationRegistry';
 import { svgPropertiesNoEvents, svgPropertiesNoEventsFromUnknown } from '../util/svgPropertiesNoEvents';
 import { AxisId, XAxisOrientation, XAxisPadding, YAxisOrientation, YAxisPadding } from '../state/cartesianAxisSlice';
 import { getCalculatedYAxisWidth } from '../util/YAxisUtils';
@@ -440,8 +441,9 @@ const Ticks = forwardRef<SVGGElement, TicksProps>((props: TicksProps, ref) => {
     x,
     y,
   } = props;
+  const chooseTicks = useTickChoosers(axisType, axisId)?.chooseAxisTicks ?? getTicks;
   // @ts-expect-error some properties are optional in props but required in getTicks
-  const finalTicks = getTicks({ ...getTicksConfig, ticks }, fontSize, letterSpacing);
+  const finalTicks = chooseTicks({ ...getTicksConfig, ticks }, fontSize, letterSpacing);
   const axisProps = svgPropertiesNoEvents(getTicksConfig);
   const customTickProps = svgPropertiesNoEventsFromUnknown(tick);
   // Use user-provided textAnchor if available, otherwise calculate from orientation/mirror

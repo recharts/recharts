@@ -38,6 +38,7 @@ import {
 } from '../state/selectors/axisSelectors';
 import { selectAxisViewBox } from '../state/selectors/selectChartOffsetInternal';
 import { useIsPanorama } from '../context/PanoramaContext';
+import { useZoomAnimation } from '../animation/zoomAnimationRegistry';
 import { isLabelContentAFunction } from '../component/Label';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
 import { axisPropsAreEqual } from '../util/axisPropsAreEqual';
@@ -271,7 +272,8 @@ const XAxisImpl = (props: PropsWithDefaults) => {
   const viewBox = useAppSelector(selectAxisViewBox);
   const dispatch = useAppDispatch();
   const axisType = 'xAxis';
-  const cartesianTickItems = useAppSelector(state => selectTicksOfAxis(state, axisType, xAxisId, false));
+  const { selectTicks = selectTicksOfAxis } = useZoomAnimation();
+  const cartesianTickItems = useAppSelector(state => selectTicks(state, axisType, xAxisId, false));
   const axisSize = useAppSelector(state => selectXAxisSize(state, xAxisId));
   const position = useAppSelector(state => selectXAxisPosition(state, xAxisId));
   /*

@@ -13,6 +13,7 @@ import { AxisId } from '../state/cartesianAxisSlice';
 import { selectAxisPropsNeededForCartesianGridTicksGenerator } from '../state/selectors/axisSelectors';
 import { selectIsZoomed } from '../state/selectors/zoomSelectors';
 import { useAppSelector } from '../state/hooks';
+import { ChooseTicks, useTickChoosers } from '../animation/zoomAnimationRegistry';
 import { RechartsRootState } from '../state/store';
 import { useIsPanorama } from '../context/PanoramaContext';
 import { useUniqueId } from '../util/useUniqueId';
@@ -469,48 +470,46 @@ function getTickFontStyle(tick: unknown): TickFontStyle {
   return { fontSize, letterSpacing };
 }
 
-const defaultVerticalCoordinatesGenerator: VerticalCoordinatesGenerator = (
-  { xAxis, width, height, offset },
-  syncWithTicks,
-) => {
-  const { fontSize, letterSpacing } = getTickFontStyle(xAxis?.tick);
-  return getCoordinatesOfGrid(
-    getTicks(
-      {
-        ...defaultCartesianAxisProps,
-        ...xAxis,
-        ticks: getTicksOfAxis(xAxis, true),
-        viewBox: { x: 0, y: 0, width, height },
-      },
-      fontSize,
-      letterSpacing,
-    ),
-    offset.left,
-    offset.left + offset.width,
-    syncWithTicks,
-  );
-};
-const defaultHorizontalCoordinatesGenerator: HorizontalCoordinatesGenerator = (
-  { yAxis, width, height, offset },
-  syncWithTicks,
-) => {
-  const { fontSize, letterSpacing } = getTickFontStyle(yAxis?.tick);
-  return getCoordinatesOfGrid(
-    getTicks(
-      {
-        ...defaultCartesianAxisProps,
-        ...yAxis,
-        ticks: getTicksOfAxis(yAxis, true),
-        viewBox: { x: 0, y: 0, width, height },
-      },
-      fontSize,
-      letterSpacing,
-    ),
-    offset.top,
-    offset.top + offset.height,
-    syncWithTicks,
-  );
-};
+const createDefaultVerticalCoordinatesGenerator =
+  (chooseTicks: ChooseTicks): VerticalCoordinatesGenerator =>
+  ({ xAxis, width, height, offset }, syncWithTicks) => {
+    const { fontSize, letterSpacing } = getTickFontStyle(xAxis?.tick);
+    return getCoordinatesOfGrid(
+      chooseTicks(
+        {
+          ...defaultCartesianAxisProps,
+          ...xAxis,
+          ticks: getTicksOfAxis(xAxis, true),
+          viewBox: { x: 0, y: 0, width, height },
+        },
+        fontSize,
+        letterSpacing,
+      ),
+      offset.left,
+      offset.left + offset.width,
+      syncWithTicks,
+    );
+  };
+const createDefaultHorizontalCoordinatesGenerator =
+  (chooseTicks: ChooseTicks): HorizontalCoordinatesGenerator =>
+  ({ yAxis, width, height, offset }, syncWithTicks) => {
+    const { fontSize, letterSpacing } = getTickFontStyle(yAxis?.tick);
+    return getCoordinatesOfGrid(
+      chooseTicks(
+        {
+          ...defaultCartesianAxisProps,
+          ...yAxis,
+          ticks: getTicksOfAxis(yAxis, true),
+          viewBox: { x: 0, y: 0, width, height },
+        },
+        fontSize,
+        letterSpacing,
+      ),
+      offset.top,
+      offset.top + offset.height,
+      syncWithTicks,
+    );
+  };
 function areGridAxisScalesEqual(
   a: AxisPropsForCartesianGridTicksGeneration['scale'],
   b: AxisPropsForCartesianGridTicksGeneration['scale'],
@@ -635,6 +634,8 @@ export function CartesianGrid(propsWithFillObjects: Props) {
   const isZoomed = useAppSelector(selectIsZoomed);
   const zoomedX = useAppSelector(state => !isFullViewport(state.zoom.viewport.x)) ?? false;
   const zoomedY = useAppSelector(state => !isFullViewport(state.zoom.viewport.y)) ?? false;
+  const xTickChoosers = useTickChoosers('xAxis', xAxisId);
+  const yTickChoosers = useTickChoosers('yAxis', yAxisId);
   const plotClipPathId = useClipPathId();
   const gridLinesClipPathId = useUniqueId('recharts-grid-lines-clip');
   const selectXAxis = React.useCallback(
@@ -681,10 +682,12 @@ export function CartesianGrid(propsWithFillObjects: Props) {
    * Not a bad thing per se but also not necessary.
    */
   const verticalCoordinatesGenerator =
-    propsIncludingDefaults.verticalCoordinatesGenerator || defaultVerticalCoordinatesGenerator;
+    propsIncludingDefaults.verticalCoordinatesGenerator ||
+    createDefaultVerticalCoordinatesGenerator(xTickChoosers?.chooseGridTicks ?? getTicks);
 
   const horizontalCoordinatesGenerator =
-    propsIncludingDefaults.horizontalCoordinatesGenerator || defaultHorizontalCoordinatesGenerator;
+    propsIncludingDefaults.horizontalCoordinatesGenerator ||
+    createDefaultHorizontalCoordinatesGenerator(yTickChoosers?.chooseGridTicks ?? getTicks);
 
   let { horizontalPoints, verticalPoints } = propsIncludingDefaults;
 
