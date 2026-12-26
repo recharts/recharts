@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1006423,
-    "totalSizeLabel": "982.83 KB",
+    "totalSize": 1006550,
+    "totalSizeLabel": "982.96 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-26T11:44:22.172Z",
+    "generatedAt": "2026-12-26T14:41:34.005Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1818707,
-        "humanReadableSize": "1.73 MB",
+        "bytes": 1820190,
+        "humanReadableSize": "1.74 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1009334,
-        "humanReadableSize": "985.68 KB",
+        "bytes": 1009461,
+        "humanReadableSize": "985.80 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 318961,
-        "humanReadableSize": "311.49 KB",
+        "bytes": 318955,
+        "humanReadableSize": "311.48 KB",
         "reductionFromBaselinePercent": 68.4
       },
       {
         "stage": "minified+gzip",
-        "bytes": 105173,
-        "humanReadableSize": "102.71 KB",
+        "bytes": 105183,
+        "humanReadableSize": "102.72 KB",
         "reductionFromBaselinePercent": 89.58
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1006423,
+      "value": 1006550,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 658776,
+          "value": 658903,
           "children": [
             {
               "name": "state",
@@ -749,12 +749,12 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 102405,
+              "value": 102409,
               "children": [
                 {
                   "name": "Line.tsx",
                   "fullPath": "src/cartesian/Line.tsx",
-                  "value": 20574
+                  "value": 20578
                 },
                 {
                   "name": "CartesianGrid.tsx",
@@ -883,7 +883,7 @@
             {
               "name": "animation",
               "fullPath": "src/animation",
-              "value": 41559,
+              "value": 41682,
               "children": [
                 {
                   "name": "AnimationHandle.ts",
@@ -908,7 +908,7 @@
                 {
                   "name": "AnimatedItems.tsx",
                   "fullPath": "src/animation/AnimatedItems.tsx",
-                  "value": 4689
+                  "value": 4812
                 },
                 {
                   "name": "useAnimationStartSnapshot.ts",
@@ -2559,45 +2559,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1006423,
-    "totalSizeLabel": "982.83 KB",
+    "totalSize": 1006550,
+    "totalSizeLabel": "982.96 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-26T11:44:20.625Z",
+    "generatedAt": "2026-12-26T14:41:32.111Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1818707,
-        "humanReadableSize": "1.73 MB",
+        "bytes": 1820190,
+        "humanReadableSize": "1.74 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1009334,
-        "humanReadableSize": "985.68 KB",
+        "bytes": 1009461,
+        "humanReadableSize": "985.80 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 318961,
-        "humanReadableSize": "311.49 KB",
+        "bytes": 318955,
+        "humanReadableSize": "311.48 KB",
         "reductionFromBaselinePercent": 68.4
       },
       {
         "stage": "minified+gzip",
-        "bytes": 105173,
-        "humanReadableSize": "102.71 KB",
+        "bytes": 105183,
+        "humanReadableSize": "102.72 KB",
         "reductionFromBaselinePercent": 89.58
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1006423,
+      "value": 1006550,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 658776,
+          "value": 658903,
           "children": [
             {
               "name": "state",
@@ -3307,12 +3307,12 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 102405,
+              "value": 102409,
               "children": [
                 {
                   "name": "Line.tsx",
                   "fullPath": "src/cartesian/Line.tsx",
-                  "value": 20574
+                  "value": 20578
                 },
                 {
                   "name": "CartesianGrid.tsx",
@@ -3441,7 +3441,7 @@
             {
               "name": "animation",
               "fullPath": "src/animation",
-              "value": 41559,
+              "value": 41682,
               "children": [
                 {
                   "name": "AnimationHandle.ts",
@@ -3466,7 +3466,7 @@
                 {
                   "name": "AnimatedItems.tsx",
                   "fullPath": "src/animation/AnimatedItems.tsx",
-                  "value": 4689
+                  "value": 4812
                 },
                 {
                   "name": "useAnimationStartSnapshot.ts",
