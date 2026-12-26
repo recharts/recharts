@@ -888,26 +888,33 @@ describe('<ErrorBar />', () => {
 
   describe('animation origin', () => {
     const data = [
-      { name: 'food', uv: 60, uvError: 15 },
-      { name: 'cosmetic', uv: -80, uvError: 10 },
+      { name: 'food', uv: 60, uvError: [5, 20] },
+      { name: 'cosmetic', uv: -80, uvError: [15, 10] },
     ];
 
     /**
-     * The error is the same on both sides here, so the data value sits in the middle of each whisker.
+     * The middle line runs from the low bound to the high bound on a linear axis,
+     * so the size of the two errors tells where on that line the data value is.
      */
-    function expectErrorBarsToGrowFromTheirMiddle(container: HTMLElement) {
+    function expectErrorBarsToGrowFromTheDataValue(container: HTMLElement) {
       const errorBars = container.querySelectorAll('.recharts-errorBar');
       expect(errorBars).toHaveLength(data.length);
-      errorBars.forEach(errorBar => {
+      errorBars.forEach((errorBar, index) => {
         const lines = errorBar.querySelectorAll('line');
         const middleLine = lines[1];
+        const entry = data[index];
         assertNotNull(middleLine);
-        const middleOf = (a: string, b: string) =>
-          (Number(middleLine.getAttribute(a)) + Number(middleLine.getAttribute(b))) / 2;
+        assertNotNull(entry);
+        const [low, high] = entry.uvError;
+        const valueBetween = (from: string, to: string) => {
+          const start = Number(middleLine.getAttribute(from));
+          const end = Number(middleLine.getAttribute(to));
+          return start + ((end - start) * low) / (low + high);
+        };
         lines.forEach(line => {
           const [originX, originY] = line.style.transformOrigin.split(' ').map(parseFloat);
-          expect(originX).toBeCloseTo(middleOf('x1', 'x2'));
-          expect(originY).toBeCloseTo(middleOf('y1', 'y2'));
+          expect(originX).toBeCloseTo(valueBetween('x1', 'x2'));
+          expect(originY).toBeCloseTo(valueBetween('y1', 'y2'));
         });
       });
     }
@@ -921,7 +928,7 @@ describe('<ErrorBar />', () => {
         </LineChart>
       ))();
 
-      expectErrorBarsToGrowFromTheirMiddle(container);
+      expectErrorBarsToGrowFromTheDataValue(container);
     });
 
     it('should be the data point in Scatter with a category YAxis', () => {
@@ -961,7 +968,7 @@ describe('<ErrorBar />', () => {
         </BarChart>
       ))();
 
-      expectErrorBarsToGrowFromTheirMiddle(container);
+      expectErrorBarsToGrowFromTheDataValue(container);
     });
 
     it('should be the end of the bar in a vertical BarChart', () => {
@@ -975,7 +982,7 @@ describe('<ErrorBar />', () => {
         </BarChart>
       ))();
 
-      expectErrorBarsToGrowFromTheirMiddle(container);
+      expectErrorBarsToGrowFromTheDataValue(container);
     });
   });
 
