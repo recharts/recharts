@@ -1433,6 +1433,60 @@ describe('Synchronisation between polar charts', () => {
       },
     );
   });
+
+  describe.each(['index', 'value'] as const)('RadarChart synchronised by %s', syncMethod => {
+    const chartProps = { width: 200, height: 200, data: PageData, syncId: 'polar', syncMethod };
+
+    it('should keep the tooltip out of the inner hole when the source chart has none', () => {
+      const spy = vi.fn();
+      const { container } = render(
+        <>
+          <RadarChart {...chartProps} outerRadius={80}>
+            <PolarAngleAxis dataKey="name" />
+            <Radar dataKey="uv" />
+            <Tooltip />
+          </RadarChart>
+          <RadarChart {...chartProps} innerRadius={40} outerRadius={80}>
+            <PolarAngleAxis dataKey="name" />
+            <Radar dataKey="uv" />
+            <Tooltip content={spy} />
+          </RadarChart>
+        </>,
+      );
+      const source = container.querySelector('.recharts-wrapper');
+      assertNotNull(source);
+
+      showTooltipOnCoordinate(source, undefined, { clientX: 120, clientY: 100 });
+      expectLastCalledWith(
+        spy,
+        expect.objectContaining({ active: true, coordinate: expect.objectContaining({ radius: 50 }) }),
+        {},
+      );
+    });
+
+    it('should have a finite tooltip position when the source chart has zero outer radius', () => {
+      const spy = vi.fn();
+      render(
+        <>
+          <RadarChart {...chartProps} outerRadius={80}>
+            <PolarAngleAxis dataKey="name" />
+            <Radar dataKey="uv" />
+            <Tooltip content={spy} />
+          </RadarChart>
+          <RadarChart {...chartProps} outerRadius={0}>
+            <PolarAngleAxis dataKey="name" />
+            <Radar dataKey="uv" />
+            <Tooltip defaultIndex={0} />
+          </RadarChart>
+        </>,
+      );
+      expectLastCalledWith(
+        spy,
+        expect.objectContaining({ active: true, coordinate: expect.objectContaining({ x: 100, y: 100, radius: 0 }) }),
+        {},
+      );
+    });
+  });
 });
 
 describe('Tooltip coordinate bounding in synchronization', () => {

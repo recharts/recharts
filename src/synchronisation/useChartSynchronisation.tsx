@@ -59,10 +59,13 @@ function getSynchronisedPolarCoordinate(
   ) {
     return undefined;
   }
+  const { innerRadius, outerRadius } = polarViewBox;
+  const sourceSpan = source.outerRadius - source.innerRadius;
+  const sourceRatio = sourceSpan ? (source.radius - source.innerRadius) / sourceSpan : 0;
   return getActivePolarCoordinate(layout, [activeTick], activeTick.index, {
     ...polarViewBox,
     angle: source.angle,
-    radius: (source.radius / source.outerRadius) * polarViewBox.outerRadius,
+    radius: innerRadius + sourceRatio * (outerRadius - innerRadius),
   });
 }
 
