@@ -24,7 +24,7 @@ export interface MaybeStackedGraphicalItem extends GraphicalItemSettings {
  */
 export interface DefinitelyStackedGraphicalItem extends MaybeStackedGraphicalItem {
   stackId: NormalizedStackId;
-  dataKey: DataKey<any>;
+  dataKey: DataKey<unknown>;
 }
 
 export type StackedGraphicalItem = (AreaSettings | BarSettings | RadialBarSettings) & DefinitelyStackedGraphicalItem;
