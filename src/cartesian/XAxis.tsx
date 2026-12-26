@@ -39,6 +39,7 @@ import {
 import { selectAxisViewBox } from '../state/selectors/selectChartOffsetInternal';
 import { useIsPanorama } from '../context/PanoramaContext';
 import { isLabelContentAFunction } from '../component/Label';
+import { TextVerticalAnchor } from '../component/Text';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
 import { axisPropsAreEqual } from '../util/axisPropsAreEqual';
 import { CustomScaleDefinition } from '../util/scale/CustomScaleDefinition';
@@ -200,6 +201,19 @@ export interface XAxisProps<DataPointType = any, DataValueType = any> extends Om
    * Letter spacing is used to calculate the width of the ticks, which in turn is used to determine how many ticks are rendered without overlapping.
    */
   letterSpacing?: number | string;
+  /**
+   * Vertical text alignment of the tick labels, relative to the end of the tick line.
+   * - 'start': the label is below that point
+   * - 'middle': the label is vertically centered on that point
+   * - 'end': the label is above that point
+   *
+   * When the labels are rotated with `angle`, they rotate around this point too.
+   * If undefined, it is calculated from `orientation` and `mirror`.
+   *
+   * @example <XAxis angle={90} textAnchor="start" verticalAnchor="middle" />
+   * @since 3.12
+   */
+  verticalAnchor?: TextVerticalAnchor;
   /**
    * Controls how Recharts calculates "nice" tick values for this axis.
    * Options: `'none'`, `'auto'`, `'adaptive'`, `'snap125'`.

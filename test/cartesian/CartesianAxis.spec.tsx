@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { scaleLinear } from 'victory-vendor/d3-scale';
-import { CartesianAxis, CustomScaleDefinition, Surface } from '../../src';
+import { CartesianAxis, CartesianAxisProps, CustomScaleDefinition, Surface } from '../../src';
 import { TickItem } from '../../src/util/types';
 
 const CustomizeLabel = ({ x, y }: any) => (
@@ -399,6 +399,68 @@ describe('<CartesianAxis />', () => {
     expect(tickTexts).toHaveLength(5);
     tickTexts.forEach(text => {
       expect(text).toHaveAttribute('text-anchor', 'middle');
+    });
+  });
+
+  describe('verticalAnchor', () => {
+    const renderAxis = (props: Partial<CartesianAxisProps>) => {
+      const { container } = render(
+        <Surface width={500} height={500}>
+          <CartesianAxis
+            orientation="bottom"
+            y={100}
+            width={400}
+            height={50}
+            viewBox={{ x: 0, y: 0, width: 500, height: 500 }}
+            ticks={ticks}
+            {...props}
+          />
+        </Surface>,
+      );
+      const tspans = Array.from(container.querySelectorAll('.recharts-cartesian-axis-tick-value tspan'));
+      expect(tspans).toHaveLength(ticks.length);
+      return { container, dy: new Set(tspans.map(tspan => tspan.getAttribute('dy'))) };
+    };
+
+    it.each([
+      { orientation: 'bottom', mirror: false, dy: '0.71em' },
+      { orientation: 'bottom', mirror: true, dy: '0em' },
+      { orientation: 'top', mirror: false, dy: '0em' },
+      { orientation: 'top', mirror: true, dy: '0.71em' },
+      { orientation: 'left', mirror: false, dy: '0.355em' },
+      { orientation: 'right', mirror: false, dy: '0.355em' },
+    ] as const)(
+      'is calculated when orientation=$orientation mirror=$mirror and no prop is set',
+      ({ orientation, mirror, dy }) => {
+        expect(renderAxis({ orientation, mirror }).dy).toEqual(new Set([dy]));
+      },
+    );
+
+    it.each([
+      { verticalAnchor: 'start', dy: '0.71em' },
+      { verticalAnchor: 'middle', dy: '0.355em' },
+      { verticalAnchor: 'end', dy: '0em' },
+    ] as const)(
+      'uses verticalAnchor=$verticalAnchor from the axis and from the tick object',
+      ({ verticalAnchor, dy }) => {
+        expect(renderAxis({ verticalAnchor }).dy).toEqual(new Set([dy]));
+        expect(renderAxis({ tick: { verticalAnchor } }).dy).toEqual(new Set([dy]));
+      },
+    );
+
+    it('prefers the tick object over the axis prop', () => {
+      expect(renderAxis({ verticalAnchor: 'end', tick: { verticalAnchor: 'middle' } }).dy).toEqual(
+        new Set(['0.355em']),
+      );
+    });
+
+    it('uses the axis prop when the tick object does not set verticalAnchor', () => {
+      expect(renderAxis({ verticalAnchor: 'middle', tick: { fill: 'red' } }).dy).toEqual(new Set(['0.355em']));
+    });
+
+    it('does not add the prop to DOM elements', () => {
+      const { container } = renderAxis({ verticalAnchor: 'middle', tick: { verticalAnchor: 'middle' } });
+      expect(container.innerHTML.toLowerCase()).not.toContain('verticalanchor');
     });
   });
 });
