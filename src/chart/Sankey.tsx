@@ -345,6 +345,8 @@ const resolveCollisions = (depthTree: SankeyNode[][], height: number, nodePaddin
     }
 
     let y0 = 0;
+    let displacement = 0;
+    let isUniformStack = n > 1;
     for (let j = 0; j < n; j++) {
       const node = nodes[j];
       if (node == null) {
@@ -352,14 +354,22 @@ const resolveCollisions = (depthTree: SankeyNode[][], height: number, nodePaddin
       }
       const dy = y0 - node.y;
 
+      if (j > 0 && (dy < 0 || node.dy !== nodes[0]?.dy)) {
+        isUniformStack = false;
+      }
       if (dy > 0) {
         node.y += dy;
+        displacement += dy;
       }
 
       y0 = node.y + node.dy + nodePadding;
     }
 
-    y0 = height + nodePadding;
+    // Preserve the center of a stack of equal-height nodes instead of pushing it down on every pass.
+    if (isUniformStack) {
+      y0 -= Math.min(nodes[0]?.y ?? 0, displacement / n);
+    }
+    y0 = Math.min(height + nodePadding, y0);
     for (let j = n - 1; j >= 0; j--) {
       const node = nodes[j];
       if (node == null) {
