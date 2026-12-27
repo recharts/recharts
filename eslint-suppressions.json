@@ -1295,11 +1295,6 @@
       "count": 1
     }
   },
-  "www/src/docs/exampleComponents/AreaChart/AreaChartRangeExample.tsx": {
-    "react-perf/jsx-no-new-object-as-prop": {
-      "count": 2
-    }
-  },
   "www/src/docs/exampleComponents/AreaChart/AreaChartWithCustomEvents.tsx": {
     "react-perf/jsx-no-new-function-as-prop": {
       "count": 11
