@@ -1513,13 +1513,13 @@ describe('Tooltip integration', () => {
             active: false,
             coordinate: undefined,
             pointer: undefined,
-            pinnedIndex: undefined,
+            anchor: undefined,
           },
           hover: {
             active: false,
             coordinate: undefined,
             pointer: undefined,
-            pinnedIndex: undefined,
+            anchor: undefined,
           },
         },
         itemInteraction: {

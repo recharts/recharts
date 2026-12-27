@@ -10,7 +10,7 @@ import {
 import { AppDispatch, RechartsRootState } from './store';
 import {
   mouseLeaveChart,
-  setAxisInteractionPointer,
+  setAxisInteractionAnchor,
   setMouseClickAxisPointer,
   setMouseOverAxisPointer,
 } from './tooltipSlice';
@@ -107,29 +107,29 @@ function reanchorAxisPointers(listenerApi: ListenerEffectAPI<RechartsRootState, 
   const before = listenerApi.getOriginalState();
   const after = listenerApi.getState();
   (['hover', 'click'] as const).forEach(trigger => {
-    const previous = before.tooltip.axisInteraction[trigger];
-    const oldPointer = previous.pointer;
-    if (oldPointer == null) {
+    const { active, anchor, pointer } = before.tooltip.axisInteraction[trigger];
+    if (pointer == null) {
       return;
     }
-    const { index } = selectResolvedAxisInteractionState(before)[trigger];
+    const index = anchor?.index ?? selectResolvedAxisInteractionState(before)[trigger].index;
     if (index == null) {
       return;
     }
-    const newPointer = pointerForIndex(before, after, index, oldPointer);
-    const pointer = newPointer ?? oldPointer;
+    const oldPointer = anchor?.pointer ?? pointer;
+    const movedPointer = pointerForIndex(before, after, index, oldPointer);
+    const newPointer = movedPointer ?? oldPointer;
     if (
-      previous.pinnedIndex === index &&
-      pointer.relativeX === oldPointer.relativeX &&
-      pointer.relativeY === oldPointer.relativeY
+      anchor != null &&
+      newPointer.relativeX === oldPointer.relativeX &&
+      newPointer.relativeY === oldPointer.relativeY
     ) {
       return;
     }
     const coordinate =
-      previous.active && newPointer != null
-        ? selectActivePropsFromChartPointer(after, newPointer)?.activeCoordinate
+      active && movedPointer != null
+        ? selectActivePropsFromChartPointer(after, movedPointer)?.activeCoordinate
         : undefined;
-    listenerApi.dispatch(setAxisInteractionPointer({ trigger, pointer, pinnedIndex: index, coordinate }));
+    listenerApi.dispatch(setAxisInteractionAnchor({ trigger, anchor: { index, pointer: newPointer }, coordinate }));
   });
 }
 /**

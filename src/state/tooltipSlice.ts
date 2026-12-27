@@ -190,16 +190,18 @@ export type TooltipInteractionState = {
   coordinate: Coordinate | PolarCoordinate | undefined;
 };
 
+/** The data point on the Tooltip axis that stays selected when its ticks move; other axes resolve the pointer. */
+type AxisInteractionAnchor = { index: string; pointer: RelativePointer };
 export type AxisInteractionState = {
   active: boolean;
   pointer: RelativePointer | undefined;
-  pinnedIndex: TooltipIndex | undefined;
+  anchor: AxisInteractionAnchor | undefined;
   coordinate: Coordinate | PolarCoordinate | undefined;
 };
 export const noAxisInteraction: AxisInteractionState = {
   active: false,
   pointer: undefined,
-  pinnedIndex: undefined,
+  anchor: undefined,
   coordinate: undefined,
 };
 export type TooltipSyncState = TooltipInteractionState & {
@@ -445,7 +447,7 @@ const tooltipSlice = createSlice({
       state.axisInteraction.hover.active = true;
       state.keyboardInteraction.active = false;
       state.axisInteraction.hover.pointer = action.payload.pointer;
-      state.axisInteraction.hover.pinnedIndex = undefined;
+      state.axisInteraction.hover.anchor = undefined;
       state.axisInteraction.hover.coordinate = action.payload.activeCoordinate;
     },
     setMouseClickAxisPointer(state, action: PayloadAction<AxisTooltipActionPayload>) {
@@ -454,20 +456,14 @@ const tooltipSlice = createSlice({
       state.keyboardInteraction.active = false;
       state.axisInteraction.click.active = true;
       state.axisInteraction.click.pointer = action.payload.pointer;
-      state.axisInteraction.click.pinnedIndex = undefined;
+      state.axisInteraction.click.anchor = undefined;
       state.axisInteraction.click.coordinate = action.payload.activeCoordinate;
     },
-    setAxisInteractionPointer(
+    setAxisInteractionAnchor(
       state,
-      action: PayloadAction<{
-        trigger: 'hover' | 'click';
-        pointer: RelativePointer;
-        pinnedIndex: TooltipIndex;
-        coordinate?: Coordinate;
-      }>,
+      action: PayloadAction<{ trigger: 'hover' | 'click'; anchor: AxisInteractionAnchor; coordinate?: Coordinate }>,
     ) {
-      state.axisInteraction[action.payload.trigger].pointer = action.payload.pointer;
-      state.axisInteraction[action.payload.trigger].pinnedIndex = action.payload.pinnedIndex;
+      state.axisInteraction[action.payload.trigger].anchor = action.payload.anchor;
       state.axisInteraction[action.payload.trigger].coordinate =
         action.payload.coordinate ?? state.axisInteraction[action.payload.trigger].coordinate;
     },
@@ -493,7 +489,7 @@ export const {
   setActiveClickItemIndex,
   setMouseOverAxisPointer,
   setMouseClickAxisPointer,
-  setAxisInteractionPointer,
+  setAxisInteractionAnchor,
   setSyncInteraction,
   setKeyboardInteraction,
 } = tooltipSlice.actions;

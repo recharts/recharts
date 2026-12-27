@@ -1152,13 +1152,13 @@ describe('Tooltip visibility', () => {
             active: false,
             coordinate: undefined,
             pointer: undefined,
-            pinnedIndex: undefined,
+            anchor: undefined,
           },
           hover: {
             active: false,
             coordinate: undefined,
             pointer: undefined,
-            pinnedIndex: undefined,
+            anchor: undefined,
           },
         },
         itemInteraction: {
@@ -1231,7 +1231,7 @@ describe('Tooltip visibility', () => {
             active: false,
             coordinate: undefined,
             pointer: undefined,
-            pinnedIndex: undefined,
+            anchor: undefined,
           },
           hover: {
             active: true,
@@ -1252,7 +1252,7 @@ describe('Tooltip visibility', () => {
               relativeX: 200,
               relativeY: 200,
             },
-            pinnedIndex: undefined,
+            anchor: undefined,
           },
         },
         itemInteraction: {

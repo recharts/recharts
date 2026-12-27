@@ -564,8 +564,13 @@ export const selectActivePropsFromChartPointer: (
 type AxisPointerResolution = {
   activeProps: ActiveTooltipProps | undefined;
   outsideRangeIndex: string | null;
+  hasTicks: boolean;
 };
-const emptyPointerResolution: AxisPointerResolution = { activeProps: undefined, outsideRangeIndex: null };
+const emptyPointerResolution: AxisPointerResolution = {
+  activeProps: undefined,
+  outsideRangeIndex: null,
+  hasTicks: false,
+};
 function combinePointerResolution(
   pointer: RelativePointer | undefined,
   layout: LayoutType,
@@ -595,6 +600,7 @@ function combinePointerResolution(
       activeProps == null
         ? combineActiveIndexOutsideRange(pointer, layout, axisType, axisRange, ticks, orderedTicks)
         : null,
+    hasTicks: ticks != null && ticks.length > 0,
   };
 }
 function createResolutionSelector(
@@ -616,24 +622,28 @@ function createResolutionSelector(
 }
 const selectHoverPointerResolution = createResolutionSelector(state => state.tooltip.axisInteraction.hover.pointer);
 const selectClickPointerResolution = createResolutionSelector(state => state.tooltip.axisInteraction.click.pointer);
+const selectIsTooltipAxis = (state: RechartsRootState, axisType?: RenderableAxisType, axisId?: AxisId): boolean =>
+  (axisType == null || axisType === selectTooltipAxisType(state)) &&
+  (axisId == null || axisId === selectTooltipAxisId(state));
 function resolveAxisInteraction(
   axisInteraction: AxisInteractionState,
-  { activeProps, outsideRangeIndex }: AxisPointerResolution,
+  { activeProps, outsideRangeIndex, hasTicks }: AxisPointerResolution,
+  isTooltipAxis: boolean,
 ): TooltipInteractionState {
   if (axisInteraction.pointer == null) {
     return noInteraction;
   }
-  if (axisInteraction.pinnedIndex != null) {
+  if (isTooltipAxis && axisInteraction.anchor != null) {
     return {
       active: axisInteraction.active,
-      index: axisInteraction.pinnedIndex,
+      index: hasTicks ? axisInteraction.anchor.index : null,
       dataKey: undefined,
       graphicalItemId: undefined,
       coordinate: axisInteraction.coordinate,
     };
   }
   const activeCoordinate = activeProps?.activeCoordinate;
-  const storedCoordinate = axisInteraction.coordinate;
+  const storedCoordinate = isTooltipAxis ? axisInteraction.coordinate : activeCoordinate;
   const samePoint =
     activeCoordinate != null &&
     storedCoordinate != null &&
@@ -652,10 +662,11 @@ export const selectResolvedAxisInteractionState = createSelector(
     (state: RechartsRootState) => state.tooltip.axisInteraction,
     selectHoverPointerResolution,
     selectClickPointerResolution,
+    selectIsTooltipAxis,
   ],
-  (axisInteraction, hoverResolution, clickResolution): ResolvedAxisInteraction => ({
-    hover: resolveAxisInteraction(axisInteraction.hover, hoverResolution),
-    click: resolveAxisInteraction(axisInteraction.click, clickResolution),
+  (axisInteraction, hoverResolution, clickResolution, isTooltipAxis): ResolvedAxisInteraction => ({
+    hover: resolveAxisInteraction(axisInteraction.hover, hoverResolution, isTooltipAxis),
+    click: resolveAxisInteraction(axisInteraction.click, clickResolution, isTooltipAxis),
   }),
 );
 export const selectTooltipEventType: (state: RechartsRootState) => TooltipEventType | undefined = createSelector(

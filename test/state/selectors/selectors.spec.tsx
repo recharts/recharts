@@ -68,7 +68,11 @@ import {
   useAppSelectorWithStableTest,
 } from '../../helper/selectorTestHelpers';
 import { selectActivePropsFromChartPointer } from '../../../src/state/selectors/selectActivePropsFromChartPointer';
-import { selectActiveTooltipIndex, selectTooltipAxisTicks } from '../../../src/state/selectors/tooltipSelectors';
+import {
+  selectActiveTooltipIndex,
+  selectResolvedAxisInteractionState,
+  selectTooltipAxisTicks,
+} from '../../../src/state/selectors/tooltipSelectors';
 import { selectChartDataState } from '../../../src/state/selectors/dataSelectors';
 import { KeyboardGestureConfig, useKeyboardGesture } from '../../../src/chart/zoom/keyboardGesture';
 import { zoomBindingsX } from '../../../src/chart/zoom/zoomBindingPresets';
@@ -1788,6 +1792,108 @@ describe('active axis tooltip when ticks move under a stationary pointer', () =>
       expect(tooltipValue()).toBe('11');
     },
   );
+
+  it.each([
+    { trigger: 'click', event: 'click' },
+    { trigger: 'hover', event: 'mouseOver' },
+  ] as const)(
+    'resolves the $trigger pointer on every other axis by its own ticks before and after a resize',
+    ({ trigger, event }) => {
+      const rows = [
+        { name: 'A', x: 0, value: 10 },
+        { name: 'B', x: 10, value: 20 },
+        { name: 'C', x: 100, value: 30 },
+      ];
+      let readState: (() => RechartsRootState | undefined) | undefined;
+      function Probe(): null {
+        readState = useAppStateReader();
+        return null;
+      }
+      function Chart({ width }: { width: number }): React.ReactElement {
+        return (
+          <LineChart width={width} height={300} data={rows}>
+            <XAxis xAxisId="names" dataKey="name" />
+            <XAxis xAxisId="reversed" dataKey="name" reversed />
+            <XAxis xAxisId="numbers" dataKey="x" type="number" domain={[0, 100]} />
+            <Tooltip axisId="names" trigger={trigger} isAnimationActive={false} />
+            <Line xAxisId="names" dataKey="value" isAnimationActive={false} />
+            <Line xAxisId="reversed" dataKey="value" isAnimationActive={false} />
+            <Line xAxisId="numbers" dataKey="value" isAnimationActive={false} />
+            <Probe />
+          </LineChart>
+        );
+      }
+      const { container, rerender } = render(<Chart width={400} />);
+      const resolve = (axisId: string) =>
+        selectResolvedAxisInteractionState(stateOrThrow(readState), 'xAxis', axisId)[trigger];
+      const indexes = () => ['names', 'reversed', 'numbers'].map(axisId => resolve(axisId).index);
+      const resize = (width: number) => {
+        mockGetBoundingClientRect({ x: 0, y: 0, width, height: 300 });
+        rerender(<Chart width={width} />);
+      };
+      const pointAt = (clientX: number) => {
+        const wrapper = container.querySelector('.recharts-wrapper');
+        if (wrapper == null) {
+          throw new Error('Chart did not render');
+        }
+        fireEvent[event](wrapper, { clientX, clientY: 100 });
+        act(() => {
+          vi.runOnlyPendingTimers();
+        });
+      };
+
+      mockGetBoundingClientRect({ x: 0, y: 0, width: 400, height: 300 });
+      pointAt(45);
+      expect(indexes()).toEqual(['0', '2', '1']);
+      resize(500);
+      expect(indexes()).toEqual(['0', '2', '1']);
+      expect(resolve('names').coordinate).toEqual({ x: 5, y: 100 });
+      expect(resolve('numbers').coordinate).toEqual({ x: 54, y: 100 });
+      resize(450);
+      expect(indexes()).toEqual(['0', '2', '1']);
+
+      pointAt(440);
+      expect(indexes()).toEqual(['2', '0', '2']);
+      resize(300);
+      expect(indexes()).toEqual(['2', '0', '2']);
+    },
+  );
+
+  it('hides the clicked tooltip while the axis has no ticks and restores it when they return', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 400, height: 300 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ dataKey, width }: { dataKey: string; width: number }): React.ReactElement {
+      return (
+        <LineChart width={width} height={300} data={data}>
+          <XAxis dataKey={dataKey} allowDuplicatedCategory={false} />
+          <Tooltip trigger="click" isAnimationActive={false} />
+          <Line dataKey="value" isAnimationActive={false} />
+          <Probe />
+        </LineChart>
+      );
+    }
+    const { container, rerender } = render(<Chart dataKey="name" width={400} />);
+    showTooltipAtPoint(container, readState, 2, 100, 'click');
+    expect(tooltipLabel(container)).toBe('C');
+
+    rerender(<Chart dataKey="missing" width={400} />);
+    expect(selectTooltipAxisTicks(stateOrThrow(readState))).toEqual([]);
+    expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBeNull();
+    expect(container.querySelector('.recharts-tooltip-wrapper')).toHaveStyle({ visibility: 'hidden' });
+
+    rerender(<Chart dataKey="missing" width={500} />);
+    rerender(<Chart dataKey="name" width={500} />);
+    expect(tooltipLabel(container)).toBe('C');
+    const tick = selectTooltipAxisTicks(stateOrThrow(readState))?.find(item => item.index === 2);
+    expect(selectActiveCoordinate(stateOrThrow(readState), 'axis', 'click', undefined)).toEqual({
+      x: tick?.coordinate,
+      y: 100,
+    });
+  });
 
   it('keeps the coordinate and clamps to the last data point while the clicked one is missing', () => {
     mockGetBoundingClientRect({ x: 0, y: 0, width: 320, height: 240 });
