@@ -99,8 +99,7 @@ export interface BrushProps<DataPointType, DataValueType> extends DataConsumer<D
 
   /**
    * Height of the brush in pixels.
-   *
-   * @defaultValue 40
+   * If undefined, defaults to 40 for a horizontal brush.
    */
   height?: number;
   /**
@@ -235,6 +234,7 @@ type BrushLayoutProps = BrushInternalProps & {
   x: number;
   y: number;
   width: number;
+  height: number;
   data: ChartData;
   startIndex: number;
   endIndex: number;
@@ -551,14 +551,13 @@ function useFitValueAxis(): void {
 }
 
 const noData: ChartData = [];
-const noDimensions = { x: 0, y: 0, width: 0 };
+const noDimensions = { x: 0, y: 0, width: 0, height: 0 };
 
 function BrushInternal(props: BrushInternalProps) {
   const {
     className,
     children,
     dy,
-    height,
     alwaysShowText,
     fill,
     fillDefinition,
@@ -571,7 +570,7 @@ function BrushInternal(props: BrushInternalProps) {
     onDragEnd,
   } = props;
   const data = useChartData();
-  const { x, y, width } = useAppSelector(selectBrushDimensions) ?? noDimensions;
+  const { x, y, width, height } = useAppSelector(selectBrushDimensions) ?? noDimensions;
   const calculatedY = y + (dy ?? 0);
   const [isTextActive, setIsTextActive] = useState(false);
   const showText = useCallback(() => setIsTextActive(true), []);
@@ -601,11 +600,12 @@ function BrushInternal(props: BrushInternalProps) {
       x,
       y: calculatedY,
       width,
+      height,
       data: data ?? noData,
       startIndex: leftIndex,
       endIndex: rightIndex,
     }),
-    [props, x, calculatedY, width, data, leftIndex, rightIndex],
+    [props, x, calculatedY, width, height, data, leftIndex, rightIndex],
   );
 
   if (
@@ -711,7 +711,6 @@ const defaultLegacyBrushThemeProps: BrushStyleProps = {
 };
 
 export const defaultBrushProps = {
-  height: 40,
   travellerWidth: 5,
   gap: 1,
   padding: { top: 1, right: 1, bottom: 1, left: 1 },

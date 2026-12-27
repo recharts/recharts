@@ -1,9 +1,10 @@
 import { createSelector } from 'reselect';
 import { RechartsRootState } from '../store';
 import { selectChartOffsetInternal } from './selectChartOffsetInternal';
-import { selectMargin } from './containerSelectors';
+import { selectChartHeight, selectChartWidth, selectMargin } from './containerSelectors';
 import { isNumber } from '../../util/DataUtils';
 import { selectBrushSettings } from '../brushSlice';
+import { getBrushDefaultSize } from '../../cartesian/getBrushDefaultSize';
 
 export { selectBrushSettings };
 
@@ -15,13 +16,24 @@ export type BrushDimensions = {
 };
 
 export const selectBrushDimensions: (state: RechartsRootState) => BrushDimensions = createSelector(
-  [selectBrushSettings, selectChartOffsetInternal, selectMargin],
-  (brushSettings, offset, margin): BrushDimensions => ({
-    height: brushSettings.height,
-    x: isNumber(brushSettings.x) ? brushSettings.x : offset.left,
-    y: isNumber(brushSettings.y)
-      ? brushSettings.y
-      : offset.top + offset.height + offset.brushBottom - (margin?.bottom || 0),
-    width: isNumber(brushSettings.width) ? brushSettings.width : offset.width,
-  }),
+  [selectBrushSettings, selectChartOffsetInternal, selectMargin, selectChartWidth, selectChartHeight],
+  (brushSettings, offset, margin, chartWidth, chartHeight): BrushDimensions => {
+    const { width, height } = getBrushDefaultSize({
+      plotSize: { width: offset.width, height: offset.height },
+      chartSize: {
+        width: Math.max(chartWidth - (margin?.left || 0) - (margin?.right || 0), 0),
+        height: Math.max(chartHeight - (margin?.top || 0) - (margin?.bottom || 0), 0),
+      },
+      width: brushSettings.width,
+      height: brushSettings.height,
+    });
+    return {
+      height,
+      x: isNumber(brushSettings.x) ? brushSettings.x : offset.left,
+      y: isNumber(brushSettings.y)
+        ? brushSettings.y
+        : offset.top + offset.height + offset.brushBottom - (margin?.bottom || 0),
+      width,
+    };
+  },
 );
