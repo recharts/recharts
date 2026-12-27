@@ -421,10 +421,11 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
 
   /*
    * The browser can send a click after a drag. Catch it on the wrapper in capture, before it
-   * reaches the item or React's delegated onClick handlers. A microtask can run before click,
-   * so wait until the next task to remove the listener if no click arrives.
+   * reaches the item or React's delegated onClick handlers. onSelect can uninstall the gesture
+   * before that click arrives, so keep these listeners until the click, a new press or the next task.
    */
   const suppressClick = (pointerId: number): void => {
+    clearClickSuppression?.();
     const onClick = (event: MouseEvent) => {
       // Keyboard activation has no click count. Some browsers send a plain MouseEvent.
       if (event.detail === 0 || (isPointerEvent(event) && event.pointerId !== pointerId)) {
@@ -434,13 +435,15 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
       event.stopImmediatePropagation();
       clearClickSuppression?.();
     };
-    api.element.addEventListener('click', onClick, true);
     const timer = setTimeout(() => clearClickSuppression?.(), 0);
-    clearClickSuppression = () => {
+    clearClickSuppression = function clear() {
       clearTimeout(timer);
       api.element.removeEventListener('click', onClick, true);
+      api.element.removeEventListener('pointerdown', clear, true);
       clearClickSuppression = undefined;
     };
+    api.element.addEventListener('click', onClick, true);
+    api.element.addEventListener('pointerdown', clearClickSuppression, true);
   };
 
   /*
@@ -461,9 +464,6 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
   };
 
   const onEvent = (event: Event) => {
-    if (event.type === 'pointerdown') {
-      clearClickSuppression?.();
-    }
     const config = getConfig();
     const step = machine.step(event, config, api);
     if (step.suppressClickFor != null) {
@@ -504,7 +504,6 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
 
   api.element.addEventListener('pointerdown', onEvent);
   return () => {
-    clearClickSuppression?.();
     api.element.removeEventListener('pointerdown', onEvent);
     // Only clears a selection in progress; the event is not read.
     applyZoomGestureEffects(api, new Event('pointercancel'), machine.end(getConfig()).effects, { warnConflict });

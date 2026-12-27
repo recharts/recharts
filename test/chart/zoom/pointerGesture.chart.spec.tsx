@@ -80,7 +80,7 @@ describe('clicks on a bar with ZoomAndPan (#8863)', () => {
   ];
   const start = { clientX: 350, clientY: 200 };
 
-  function renderBars(zoomed = true) {
+  function renderBars(zoomed = true, zoom = <ZoomAndPan />) {
     const onBarClick = vi.fn();
     const onChartClick = vi.fn();
     const { container } = rechartsTestRender(
@@ -89,7 +89,7 @@ describe('clicks on a bar with ZoomAndPan (#8863)', () => {
         <YAxis />
         <Bar dataKey="value" isAnimationActive={false} onClick={onBarClick} />
         <Tooltip trigger="click" />
-        <ZoomAndPan />
+        {zoom}
         {zoomed && <ZoomViewportProbe initialViewport={{ x: { start: 0.125, end: 0.875 } }} />}
       </BarChart>,
     );
@@ -132,6 +132,35 @@ describe('clicks on a bar with ZoomAndPan (#8863)', () => {
     pressAndRelease(bar, plot, 250, shiftKey);
 
     expect(onChartClick).not.toHaveBeenCalled();
+  });
+
+  it('suppresses only the drag click when onSelect disables pointer gestures', () => {
+    const selectOnDrag = pointerBindings({ pan: [], select: [{ kind: 'drag' }] });
+    const onSelect = vi.fn();
+
+    function OneShotSelection() {
+      const [selecting, setSelecting] = React.useState(true);
+      return (
+        <ZoomAndPan
+          pointer={selecting ? selectOnDrag : false}
+          onSelect={range => {
+            onSelect(range);
+            setSelecting(false);
+          }}
+        />
+      );
+    }
+
+    const { bar, onBarClick, onChartClick } = renderBars(false, <OneShotSelection />);
+    pressAndRelease(bar, bar, 50);
+
+    expect(onSelect).toHaveBeenCalledOnce();
+    expect.soft(onBarClick).not.toHaveBeenCalled();
+    expect.soft(onChartClick).not.toHaveBeenCalled();
+
+    pressAndRelease(bar, bar, 0);
+    expect(onBarClick).toHaveBeenCalledOnce();
+    expect(onChartClick).toHaveBeenCalledOnce();
   });
 
   it.each([0, 3])('clicks the bar and chart and opens the tooltip after %i px of movement', distance => {

@@ -285,14 +285,36 @@ describe('installPointerGesture', () => {
       expect(click()).toBe(false);
     });
 
-    it('clears pending suppression when uninstalled', () => {
-      const uninstall = installPointerGesture(api, () => pan);
-      down();
-      up({ clientX: 20 });
-      uninstall();
+    describe('when the gesture is uninstalled before the click', () => {
+      beforeEach(() => {
+        const uninstall = installPointerGesture(api, () => pan);
+        down();
+        up({ clientX: 20 });
+        uninstall();
+      });
 
-      expect(click()).toBe(false);
-      expect(vi.getTimerCount()).toBe(0);
+      it('still suppresses the drag click and immediately accepts the next click', () => {
+        expect(click()).toBe(true);
+        expect(vi.getTimerCount()).toBe(0);
+        expect(click()).toBe(false);
+      });
+
+      it('clears suppression on the next press even if it does not bubble from the child', () => {
+        expect(vi.getTimerCount()).toBe(1);
+        const child = api.element.appendChild(document.createElement('div'));
+        child.dispatchEvent(pointerEvent('pointerdown', { bubbles: false }));
+
+        expect(vi.getTimerCount()).toBe(0);
+        expect(click()).toBe(false);
+      });
+
+      it('expires on the next task if no click or press arrives', () => {
+        expect(vi.getTimerCount()).toBe(1);
+        vi.advanceTimersByTime(0);
+
+        expect(vi.getTimerCount()).toBe(0);
+        expect(click()).toBe(false);
+      });
     });
   });
 
