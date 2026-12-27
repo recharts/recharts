@@ -190,7 +190,6 @@ export type TooltipInteractionState = {
   coordinate: Coordinate | PolarCoordinate | undefined;
 };
 
-/** The data point on the Tooltip axis that stays selected when its ticks move; other axes resolve the pointer. */
 type AxisInteractionAnchor = { index: string; pointer: RelativePointer };
 export type AxisInteractionState = {
   active: boolean;
