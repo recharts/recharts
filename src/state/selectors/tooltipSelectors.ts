@@ -365,6 +365,11 @@ export const selectTooltipCategoricalDomain: (state: RechartsRootState) => Reado
     combineCategoricalDomain,
   );
 
+const selectHasOnlyRadialBars: (state: RechartsRootState) => boolean = createSelector(
+  [selectAllGraphicalItemsSettings],
+  items => items.length > 0 && items.every(item => 'type' in item && item.type === 'radialBar'),
+);
+
 const combineTicksOfTooltipAxis = (
   layout: LayoutType,
   axis: RenderableAxisSettings,
@@ -374,6 +379,7 @@ const combineTicksOfTooltipAxis = (
   duplicateDomain: ReadonlyArray<unknown> | undefined,
   categoricalDomain: ReadonlyArray<unknown> | undefined,
   axisType: RenderableAxisType,
+  hasOnlyRadialBars: boolean,
 ): ReadonlyArray<TickItem> | undefined => {
   if (!axis) {
     return undefined;
@@ -389,7 +395,8 @@ const combineTicksOfTooltipAxis = (
   const offsetForBand = realScaleType === 'scaleBand' && scale.bandwidth ? scale.bandwidth() / 2 : 2;
   let offset = type === 'category' && scale.bandwidth ? scale.bandwidth() / offsetForBand : 0;
 
-  if (axisType === 'angleAxis' && range != null && range?.length >= 2) {
+  // Radar points sit on the label, but bars fill the whole band so their tooltip tick stays in the middle of it
+  if (!hasOnlyRadialBars && axisType === 'angleAxis' && range != null && range?.length >= 2) {
     offset = range[0] > range[1] ? 2 * offset : 0;
   }
 
@@ -448,6 +455,7 @@ export const selectTooltipAxisTicks: (state: RechartsRootState) => ReadonlyArray
     selectTooltipDuplicateDomain,
     selectTooltipCategoricalDomain,
     selectTooltipAxisType,
+    selectHasOnlyRadialBars,
   ],
   combineTicksOfTooltipAxis,
 );

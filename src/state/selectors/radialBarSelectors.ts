@@ -7,7 +7,7 @@ import { RechartsRootState } from '../store';
 import { ChartDataState } from '../chartDataSlice';
 import { AxisId } from '../cartesianAxisSlice';
 import { LayoutType, LegendType, PolarViewBoxRequired, TickItem } from '../../util/types';
-import { selectPolarAxisScale, selectPolarAxisTicks, selectPolarGraphicalItemAxisTicks } from './polarScaleSelectors';
+import { selectPolarAxisScale, selectPolarGraphicalItemAxisTicks } from './polarScaleSelectors';
 import { BaseAxisWithScale } from './axisSelectors';
 import { selectAngleAxis, selectPolarViewBox, selectRadiusAxis } from './polarAxisSelectors';
 import { selectChartLayout } from '../../context/chartLayoutContext';
@@ -86,7 +86,7 @@ const selectAngleAxisTicks = (
   angleAxisId: AxisId,
 ): ReadonlyArray<TickItem> | undefined => {
   // here we can hardcode isPanorama to false because radialBar does not support panorama mode
-  return selectPolarAxisTicks(state, 'angleAxis', angleAxisId, false);
+  return selectPolarGraphicalItemAxisTicks(state, 'angleAxis', angleAxisId, false);
 };
 
 const pickRadialBarSettings = (
