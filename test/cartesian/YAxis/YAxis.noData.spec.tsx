@@ -2,7 +2,7 @@
  * @fileOverview https://github.com/recharts/recharts/issues/6235
  * An axis whose domain is given in numbers does not need any data to draw its ticks.
  */
-import React, { ReactNode } from 'react';
+import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import {
@@ -130,18 +130,15 @@ describe('axis with a numeric domain and no data', () => {
   });
 
   it('should extend the domain once there are data outside of it, and go back when they are gone', () => {
-    const chartWithData = (data: ReadonlyArray<{ name: string; energy: number | null }>) =>
-      function Chart({ children }: { children: ReactNode }) {
-        return (
-          <LineChart width={500} height={300} data={data}>
-            <YAxis domain={[0, 2]} tickCount={3} />
-            <Line dataKey="energy" isAnimationActive={false} />
-            {children}
-          </LineChart>
-        );
-      };
-    const { container, spy, rerender } = createSelectorTestCase(chartWithData([]))(selectYAxisDomain);
-    expectLastCalledWith(spy, [0, 2]);
+    const chartWithData = (data: ReadonlyArray<{ name: string; energy: number | null }>) => (
+      <LineChart width={500} height={300} data={data}>
+        <YAxis domain={[0, 2]} tickCount={3} />
+        <Line dataKey="energy" isAnimationActive={false} />
+      </LineChart>
+    );
+    const { container, rerender } = render(chartWithData([]));
+    const chart = container.querySelector('.recharts-wrapper');
+    expectYAxisTicks(container, ticksFrom0To2);
 
     rerender(
       chartWithData([
@@ -149,12 +146,16 @@ describe('axis with a numeric domain and no data', () => {
         { name: 'Page B', energy: 4 },
       ]),
     );
-    expectLastCalledWith(spy, [0, 4]);
+    expectYAxisTicks(container, [
+      { textContent: '0', x: '57', y: '295' },
+      { textContent: '2', x: '57', y: '150' },
+      { textContent: '4', x: '57', y: '5' },
+    ]);
     expectLines(container, [{ d: 'M65,222.5L495,5' }]);
 
     rerender(chartWithData(allNullData));
-    expectLastCalledWith(spy, [0, 2]);
     expectYAxisTicks(container, ticksFrom0To2);
+    expect(container.querySelector('.recharts-wrapper')).toBe(chart);
   });
 
   it.each([
