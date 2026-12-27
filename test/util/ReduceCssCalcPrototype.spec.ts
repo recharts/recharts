@@ -151,6 +151,15 @@ describe('reduceCSSCalc', () => {
     expect(reduceCSSCalc(input)).toEqual(expected);
   });
 
+  it.each([
+    ['calc(1 * -20PX)', '-20px'],
+    ['calc(1Em + 2em)', '3em'],
+    ['calc(1IN + 4px)', '100px'],
+    ['calc(1q - 1Q)', '0px'],
+  ])('should treat CSS length units as case-insensitive: %s -> %s', (input, expected) => {
+    expect(reduceCSSCalc(input)).toEqual(expected);
+  });
+
   // A zero term has no meaningful unit, so it can be combined with any unit.
   // Text builds `calc(0 * -20px + (0.71em / 2))` for a single line with a px or numeric lineHeight.
   it.each([
