@@ -4,7 +4,7 @@ import { FULL_VIEWPORT, isFullViewport } from './viewport';
 /*
  * A Brush selects data by index, and the chart zooms by viewport. These functions translate between
  * the two, so that the viewport is the only zoom state while `startIndex`, `endIndex` and `onChange`
- * keep working with indexes. Only the Brush imports this module.
+ * keep working with indexes. Only the Brush and `useVisibleDataRange` import this module.
  */
 
 /** Absorbs rounding errors, so that a viewport edge on a data point counts as exactly there. */
@@ -33,6 +33,10 @@ export type DataPlacement =
   | { readonly kind: 'points'; readonly positions: ReadonlyArray<number> };
 
 export type DataIndexRange = { startIndex: number; endIndex: number };
+
+export function isSameDataIndexes(a: DataIndexRange | undefined, b: DataIndexRange | undefined): boolean {
+  return a === b || (a != null && b != null && a.startIndex === b.startIndex && a.endIndex === b.endIndex);
+}
 
 /**
  * Where a Brush without an `endIndex` prop ends after the data changed. An end on the last data point follows

@@ -280,6 +280,7 @@ export {
   useCartesianScale,
   useZoom,
   useZoomGestures,
+  useVisibleDataRange,
 } from './hooks';
 export type { UseZoomOptions, UseZoomResult } from './hooks';
 

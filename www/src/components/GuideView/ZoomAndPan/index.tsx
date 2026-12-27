@@ -429,6 +429,28 @@ export function ZoomAndPanGuide() {
   return null;
 }`}</pre>
 
+      <h2>The visible rows</h2>
+      <p>
+        <code>useVisibleDataRange()</code> returns which rows of the chart <code>data</code> are visible, as{' '}
+        <code>{`{ startIndex, endIndex }`}</code>, both included. Use it to load more detail for the visible range. It
+        works with gestures, <code>&lt;Brush /&gt;</code> and <code>useZoom()</code>, and on both band and point axes.
+        The component renders again only when the indexes change, not with every step of a pan:
+      </p>
+      <pre>{`function LoadVisibleRows({ onRangeChange }) {
+  const range = useVisibleDataRange();
+  useEffect(() => {
+    if (range != null) {
+      onRangeChange(range.startIndex, range.endIndex);
+    }
+  }, [range, onRangeChange]);
+  return null;
+}`}</pre>
+      <p>
+        The indexes point to the <code>data</code> of the chart. The hook returns <code>undefined</code> when the chart
+        has none, for example when each <code>&lt;Line data /&gt;</code> brings its own. If the data is not sorted along
+        the axis, some rows between the two indexes can be off-screen.
+      </p>
+
       <h2>The viewport in your own state</h2>
       <p>
         For controls outside the chart, or to keep the zoom in the URL or across remounts, connect the viewport with

@@ -2,6 +2,7 @@ import { createSelector } from 'reselect';
 import type { RechartsRootState } from '../store';
 import { AxisId, defaultAxisId } from '../cartesianAxisSlice';
 import type { ValueAxisFit, ZoomControl } from '../zoomSlice';
+import { selectIsZoomSupported } from './zoomSelectors';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import {
   AllAxisSettings,
@@ -22,13 +23,15 @@ import {
   dataIndexesInViewport,
   DataPlacement,
   isDataIndexInViewport,
+  isSameDataIndexes,
   narrowestDataWidth,
 } from '../../util/zoom/dataIndexViewport';
 import type { RechartsScale } from '../../util/scale/RechartsScale';
 
 /*
  * The data visible in the zoom viewport of the categorical axis, as data indexes. A Brush selects
- * data by index, and its value axis fits the visible data, so only the Brush imports this module.
+ * data by index, and its value axis fits the visible data. Only the Brush and `useVisibleDataRange` import
+ * this module.
  */
 
 /** The `ZoomAndPan` that the Brush follows, or `undefined` when the chart has none. The one mounted last wins. */
@@ -221,8 +224,7 @@ const selectZoomedDataIndexes: (state: RechartsRootState) => DataIndexRange = cr
     placement == null ? fullDataIndexes : dataIndexesInViewport(placement, viewport),
   {
     memoizeOptions: {
-      resultEqualityCheck: (a: DataIndexRange, b: DataIndexRange) =>
-        a.startIndex === b.startIndex && a.endIndex === b.endIndex,
+      resultEqualityCheck: isSameDataIndexes,
     },
   },
 );
@@ -236,6 +238,17 @@ export function selectVisibleDataIndexes(state: RechartsRootState): DataIndexRan
     return selectFullDataIndexes(state);
   }
   return selectZoomedDataIndexes(state);
+}
+
+/**
+ * Same as {@link selectVisibleDataIndexes}, but `undefined` when no index points to a visible row: when the
+ * chart itself has no data, for example because its graphical items bring their own, or when it cannot zoom.
+ */
+export function selectVisibleDataRange(state: RechartsRootState): DataIndexRange | undefined {
+  if (!selectIsZoomSupported(state) || selectChartDataArray(state).length === 0) {
+    return undefined;
+  }
+  return selectVisibleDataIndexes(state);
 }
 
 const selectVisibleIndexes: (state: RechartsRootState) => ReadonlyArray<number> = createSelector(
