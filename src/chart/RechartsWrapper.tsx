@@ -391,6 +391,17 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
       [dispatch, onMouseUp],
     );
 
+    const onDragStart = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+      // When a press lands on selected text, such as tick labels that an earlier drag passed over, the browser
+      // starts to drag that text, and sends no mousemove and no mouseup from then on.
+      // Elements that are draggable on their own, for example in a custom legend, still work.
+      const { target } = e.nativeEvent;
+      const isDraggable = target instanceof HTMLElement && target.draggable;
+      if (!isDraggable && target instanceof Node && e.currentTarget.contains(target)) {
+        e.preventDefault();
+      }
+    }, []);
+
     const myOnTouchStart = useCallback(
       (e: React.TouchEvent<HTMLDivElement>) => {
         if (dispatchTouchEvents) {
@@ -451,6 +462,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
             onClick={myOnClick}
             onContextMenu={myOnContextMenu}
             onDoubleClick={myOnDoubleClick}
+            onDragStart={onDragStart}
             onFocus={onFocus}
             onBlur={onBlur}
             onKeyDown={onKeyDown}
