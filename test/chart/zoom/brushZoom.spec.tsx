@@ -2,7 +2,7 @@ import * as React from 'react';
 import { ReactNode, useState } from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { scaleLinear } from 'victory-vendor/d3-scale';
+import { scaleBand, scaleLinear, scalePoint } from 'victory-vendor/d3-scale';
 import {
   Area,
   AreaChart,
@@ -16,7 +16,7 @@ import {
   YAxis,
   ZoomAndPan,
 } from '../../../src';
-import type { UseZoomResult } from '../../../src';
+import type { CustomScaleDefinition, UseZoomResult } from '../../../src';
 import type { BrushStartEndIndex } from '../../../src/context/brushUpdateContext';
 import { useAppStateReader } from '../../../src/state/hooks';
 import type { RechartsRootState } from '../../../src/state/store';
@@ -420,6 +420,100 @@ describe('Brush in a chart with ZoomAndPan', () => {
     function dotXs(container: Element): number[] {
       return Array.from(container.querySelectorAll('.recharts-line-dot'), dot => Number(dot.getAttribute('cx')));
     }
+
+    const categories = ['A', 'B', 'C', 'D'].map((x, i) => ({ x, y: i + 1 }));
+
+    function scaledChart(scale: CustomScaleDefinition<string>, reversed: boolean, brush: ReactNode) {
+      return (
+        <LineChart width={400} height={300}>
+          <XAxis dataKey="x" scale={scale} reversed={reversed} allowDuplicatedCategory={false} />
+          <Line data={categories} dataKey="y" isAnimationActive={false} />
+          <ZoomAndPan />
+          {brush}
+          <Probe />
+        </LineChart>
+      );
+    }
+
+    it.each([false, true])('uses the plotted positions of a padded point scale, reversed=%s', reversed => {
+      const onChange = vi.fn();
+      const scale = scalePoint<string>().padding(0.5);
+      const { container } = render(
+        scaledChart(scale, reversed, <Brush onChange={onChange} alwaysShowText travellerWidth={TRAVELLER_WIDTH} />),
+      );
+
+      const handle = reversed ? 1 : 0;
+      const start = travellers(container)[handle];
+      expect(dotXs(container)[1]).toBeCloseTo(reversed ? 248.75 : 151.25);
+      setViewport({ start: 0.35, end: 1 });
+      expect(dotXs(container)).toContainEqual(expect.closeTo(reversed ? 380 : 20));
+      expect(start).toHaveAttribute('aria-valuenow', '1');
+      expect(start).toHaveAttribute('aria-valuetext', 'B');
+      expect(container.querySelectorAll('.recharts-brush-texts text')[handle]).toHaveTextContent('B');
+      expect(onChange).toHaveBeenLastCalledWith({ startIndex: 1, endIndex: 3 });
+      fireEvent.keyDown(start, { key: reversed ? 'ArrowLeft' : 'ArrowRight' });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.375);
+      expect(travellerXs(container)[handle]).toBeCloseTo(RAIL_START + (reversed ? 0.625 : 0.375) * RAIL_LENGTH);
+      fireEvent.keyDown(start, { key: reversed ? 'ArrowLeft' : 'ArrowRight' });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.625);
+      expect(start).toHaveAttribute('aria-valuetext', 'C');
+      expect(onChange).toHaveBeenLastCalledWith({ startIndex: 2, endIndex: 3 });
+    });
+
+    it.each([false, true])(
+      'keeps all padded points selected when both handles move inside the margins, reversed=%s',
+      reversed => {
+        const onChange = vi.fn();
+        const onDragEnd = vi.fn();
+        const scale = scalePoint<string>().padding(0.5);
+        const { container } = render(
+          scaledChart(
+            scale,
+            reversed,
+            <Brush travellerWidth={TRAVELLER_WIDTH} onChange={onChange} onDragEnd={onDragEnd} />,
+          ),
+        );
+        const [left, right] = travellers(container);
+        drag(left, 5, 43);
+        drag(right, 385, 347);
+        expect(zoomApi.viewport.x).toEqual({ start: 0.1, end: 0.9 });
+        expect(dotXs(container).filter(x => x >= 5 && x <= 395)).toHaveLength(4);
+        expect(onChange).not.toHaveBeenCalled();
+        expect(onDragEnd).toHaveBeenCalledTimes(2);
+        expect(onDragEnd).toHaveBeenLastCalledWith({ startIndex: 0, endIndex: 3 });
+      },
+    );
+
+    it.each([false, true])('places controlled endpoints on an asymmetric padded point scale, reversed=%s', reversed => {
+      const aligned = scalePoint<string>().padding(0.5).align(0);
+      const padded = scalePoint<string>().padding(1);
+      const { container, rerender } = render(scaledChart(aligned, reversed, <Brush startIndex={1} endIndex={2} />));
+      expect(zoomApi.viewport.x).toEqual(reversed ? { start: 0.5, end: 0.75 } : { start: 0.25, end: 0.5 });
+      expect(dotXs(container)).toContainEqual(expect.closeTo(5));
+      expect(dotXs(container)).toContainEqual(expect.closeTo(395));
+      for (const index of [0, 3]) {
+        rerender(scaledChart(padded, reversed, <Brush startIndex={index} endIndex={index} />));
+        expect(dotXs(container).filter(x => x >= 5 && x <= 395)).toHaveLength(1);
+        expect(travellers(container)[0]).toHaveAttribute('aria-valuetext', categories[index].x);
+      }
+    });
+
+    it.each([false, true])('uses both edges of padded bands, reversed=%s', reversed => {
+      const onChange = vi.fn();
+      const scale = scaleBand<string>().paddingInner(0.2).paddingOuter(0.5);
+      const { container } = render(scaledChart(scale, reversed, <Brush onChange={onChange} />));
+
+      const start = travellers(container)[reversed ? 1 : 0];
+      expect(dotXs(container)[1]).toBeCloseTo(reversed ? 240.625 : 159.375);
+      // B ends at 2.3/4.8, before the gap, and C starts at 2.5/4.8.
+      setViewport({ start: 0.47, end: 1 });
+      expect(start).toHaveAttribute('aria-valuetext', 'B');
+      setViewport({ start: 0.49, end: 1 });
+      expect(start).toHaveAttribute('aria-valuetext', 'C');
+      expect(onChange).toHaveBeenLastCalledWith({ startIndex: 2, endIndex: 3 });
+      fireEvent.keyDown(start, { key: reversed ? 'ArrowLeft' : 'ArrowRight' });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(2.5 / 4.8);
+    });
 
     it('places a category on a linear scale at the plotted value, including after zooming', () => {
       const { container } = render(

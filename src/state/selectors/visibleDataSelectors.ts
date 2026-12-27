@@ -133,7 +133,7 @@ export function isSamePlacement(a: DataPlacement | undefined, b: DataPlacement |
     return true;
   }
   if (a?.kind === 'bands' && b?.kind === 'bands') {
-    return a.count === b.count && isSameNumbers(a.bandOfIndex, b.bandOfIndex);
+    return Math.abs(a.count - b.count) <= POSITION_TOLERANCE && isSameNumbers(a.bandOfIndex, b.bandOfIndex);
   }
   return a?.kind === 'points' && b?.kind === 'points' && isSameNumbers(a.positions, b.positions);
 }
@@ -172,8 +172,8 @@ const selectSharedCategories: (
 
 /**
  * Where the chart data is along the categorical axis, for translating between data indexes and the
- * viewport. Points on a number axis are where their values are; data on a category axis is evenly
- * spaced, in bands when the axis has them. Returns the same object until the data points move.
+ * viewport. Series steps on an explicit scale follow its positions, including padding and alignment.
+ * Returns the same object until the data points move.
  */
 export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | undefined = createSelector(
   [
@@ -187,21 +187,29 @@ export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | 
     if (axis == null || scale == null) {
       return undefined;
     }
-    // A category axis can also have a continuous scale. Point and band scales both have bandwidth.
-    if (axis.dataKey != null && (axis.type === 'number' || (isAxisData && scale.bandwidth == null))) {
+    // Built-in point and band scales have no inner or outer padding. Keep their ordinal
+    // mapping, including the serial ticks of an automatic scale with duplicate labels.
+    const useSeriesScale = isAxisData && (typeof axis.scale === 'function' || scale.bandwidth == null);
+    if (axis.type === 'number' ? axis.dataKey != null : useSeriesScale) {
       const [rangeStart = 0, rangeEnd = 0] = scale.range();
       const span = rangeEnd - rangeStart;
-      // The scale is zoomed, but its range is the whole axis stretched, so these fractions do not change with zoom.
+      // Point scales have a bandwidth of zero. A positive bandwidth gives the extent
+      // of a category, excluding the gaps on either side.
+      const width = axis.type === 'category' ? (scale.bandwidth?.() ?? 0) : 0;
+      const unit = width || span;
       const positions = Array.from(data, entry => {
         const value = isAxisData ? entry : getValueByDataKey(entry, axis.dataKey);
         const pixel = value == null || span === 0 ? undefined : scale.map(value);
         if (!isNumber(pixel)) {
           return NaN;
         }
-        // The range of a scale always runs up in pixels, but the viewport follows the axis.
-        const position = (pixel - rangeStart) / span;
-        return isFlipped ? 1 - position : position;
+        // scale.map returns the lower pixel of a band, even on a reversed axis.
+        const start = isFlipped ? rangeEnd - pixel - width : pixel - rangeStart;
+        return start / unit;
       });
+      if (width > 0 && span > 0) {
+        return { kind: 'bands', count: span / width, bandOfIndex: positions };
+      }
       return { kind: 'points', positions };
     }
     const sharedCategories = categories ?? chartCategories;
