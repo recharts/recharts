@@ -30,3 +30,13 @@ testWithThemes('MountedInScaledParentThenUnscaled', async ({ mountStory, page })
   await expect(page.getByTestId('rendered-sizes')).toHaveText('Rendered sizes: 400x200');
   await expect(component).toHaveScreenshot();
 });
+
+testWithThemes('ResponsiveInFlexItem', async ({ mountStory, page }) => {
+  await mountStory('ChartSizeMeasurement/ResponsiveInFlexItem');
+  const renderedSizes = page.getByTestId('rendered-sizes');
+  await expect(renderedSizes).toHaveText('Rendered sizes: 200x200');
+  await page.getByRole('button', { name: 'Make the card wider' }).click();
+  await expect(renderedSizes).toHaveText('Rendered sizes: 200x200, 400x200');
+  await page.getByRole('button', { name: 'Make the card shorter' }).click();
+  await expect(renderedSizes).toHaveText('Rendered sizes: 200x200, 400x200, 400x100');
+});

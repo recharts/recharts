@@ -531,6 +531,25 @@ describe('responsive prop', () => {
     });
   });
 
+  /*
+   * The wrapper of a responsive chart gives the size to the SVG inside, so it must not grow because of that SVG.
+   * jsdom does no layout, so this only checks the style. ChartSizeMeasurement.spec-vr.tsx checks the sizes.
+   */
+  describe('size containment', () => {
+    it.each([
+      { responsive: true, contain: 'size' },
+      { responsive: false, contain: '' },
+    ])('should be "$contain" when responsive=$responsive', ({ responsive, contain }) => {
+      const { container } = render(
+        <ComposedChart responsive={responsive} style={{ width: '100%', height: '100%' }} data={PageData}>
+          <Line dataKey="uv" />
+        </ComposedChart>,
+      );
+      const wrapperElement = container.querySelector<HTMLElement>('.recharts-wrapper');
+      expect(wrapperElement?.style.contain).toBe(contain);
+    });
+  });
+
   describe('Edge cases', () => {
     describe('when width and height are zero', () => {
       it('should not render an svg', () => {

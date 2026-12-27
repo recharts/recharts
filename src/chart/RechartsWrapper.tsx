@@ -440,6 +440,12 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
               position: 'relative',
               cursor: 'default',
               /*
+               * A responsive chart takes its size from the wrapper, so the wrapper must not get its size from the chart.
+               * Otherwise a flex or grid parent makes room for the SVG that is already there: it gets taller when
+               * the chart gets wider, because the SVG keeps its aspect ratio, and it never gets shorter again.
+               */
+              contain: responsive ? 'size' : undefined,
+              /*
                * The theme overrides the defaults above, but not an explicit size or style.
                * The size is only included if it is set, so that `undefined` does not erase a size from the theme.
                */
