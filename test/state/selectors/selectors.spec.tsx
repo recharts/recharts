@@ -1739,6 +1739,85 @@ describe('active axis tooltip when ticks move under a stationary pointer', () =>
     expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('3');
   });
 
+  it.each([
+    { trigger: 'click', event: 'click' },
+    { trigger: 'hover', event: 'mouseOver' },
+  ] as const)(
+    'keeps the $trigger tooltip on its data point when two points share a coordinate and the chart gets wider',
+    ({ trigger, event }) => {
+      const points = [
+        { x: 0, value: 1 },
+        { x: 2, value: 11 },
+        { x: 2, value: 22 },
+        { x: 4, value: 33 },
+      ];
+      function Chart({ width }: { width: number }): React.ReactElement {
+        return (
+          <LineChart width={width} height={300} data={points}>
+            <XAxis type="number" dataKey="x" domain={[0, 4]} />
+            <Tooltip trigger={trigger} isAnimationActive={false} />
+            <Line dataKey="value" isAnimationActive={false} />
+          </LineChart>
+        );
+      }
+      const { container, rerender } = render(<Chart width={400} />);
+      const tooltipValue = () => container.querySelector('.recharts-tooltip-item-value')?.textContent;
+      const pointAt = (clientX: number) => {
+        const wrapper = container.querySelector('.recharts-wrapper');
+        if (wrapper == null) {
+          throw new Error('Chart did not render');
+        }
+        fireEvent[event](wrapper, { clientX, clientY: 100 });
+        act(() => {
+          vi.runOnlyPendingTimers();
+        });
+      };
+
+      mockGetBoundingClientRect({ x: 0, y: 0, width: 400, height: 300 });
+      pointAt(240);
+      expect(tooltipValue()).toBe('22');
+
+      mockGetBoundingClientRect({ x: 0, y: 0, width: 500, height: 300 });
+      rerender(<Chart width={500} />);
+      expect(tooltipValue()).toBe('22');
+      rerender(<Chart width={600} />);
+      expect(tooltipValue()).toBe('22');
+
+      mockGetBoundingClientRect({ x: 0, y: 0, width: 600, height: 300 });
+      pointAt(280);
+      expect(tooltipValue()).toBe('11');
+    },
+  );
+
+  it('keeps the coordinate and clamps to the last data point while the clicked one is missing', () => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 320, height: 240 });
+    let readState: (() => RechartsRootState | undefined) | undefined;
+    function Probe(): null {
+      readState = useAppStateReader();
+      return null;
+    }
+    function Chart({ rows }: { rows: typeof data }): React.ReactElement {
+      return (
+        <LineChart width={320} height={240} data={rows}>
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Tooltip trigger="click" isAnimationActive={false} />
+          <Line dataKey="value" isAnimationActive={false} />
+          <Probe />
+        </LineChart>
+      );
+    }
+    const { container, rerender } = render(<Chart rows={data} />);
+    showTooltipAtPoint(container, readState, 2, 100, 'click');
+    const clicked = selectActiveCoordinate(stateOrThrow(readState), 'axis', 'click', undefined);
+    expect(clicked).toBeDefined();
+
+    rerender(<Chart rows={data.slice(0, 2)} />);
+
+    expect(tooltipLabel(container)).toBe('B');
+    expect(selectActiveCoordinate(stateOrThrow(readState), 'axis', 'click', undefined)).toEqual(clicked);
+  });
+
   it('keeps the hovered data point for an active tooltip after leaving and changing the viewport', () => {
     mockGetBoundingClientRect({ x: 0, y: 0, width: 320, height: 240 });
     let readState: (() => RechartsRootState | undefined) | undefined, zoomApi: ReturnType<typeof useZoom> | undefined;

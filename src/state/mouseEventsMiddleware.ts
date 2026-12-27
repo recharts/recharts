@@ -103,10 +103,7 @@ function pointerForIndex(
   const point = polarToCartesian(viewBox.cx, viewBox.cy, radius, angle);
   return { relativeX: point.x, relativeY: point.y };
 }
-function reanchorAxisPointers(
-  listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>,
-  anchors: Map<'hover' | 'click', string | null | undefined>,
-): void {
+function reanchorAxisPointers(listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>): void {
   const before = listenerApi.getOriginalState();
   const after = listenerApi.getState();
   (['hover', 'click'] as const).forEach(trigger => {
@@ -115,19 +112,24 @@ function reanchorAxisPointers(
     if (oldPointer == null) {
       return;
     }
-    const index = anchors.get(trigger) ?? selectResolvedAxisInteractionState(before)[trigger].index;
+    const { index } = selectResolvedAxisInteractionState(before)[trigger];
     if (index == null) {
       return;
     }
-    anchors.set(trigger, index);
-    const pointer = pointerForIndex(before, after, index, oldPointer);
-    if (pointer == null || (pointer.relativeX === oldPointer.relativeX && pointer.relativeY === oldPointer.relativeY)) {
+    const newPointer = pointerForIndex(before, after, index, oldPointer);
+    const pointer = newPointer ?? oldPointer;
+    if (
+      previous.pinnedIndex === index &&
+      pointer.relativeX === oldPointer.relativeX &&
+      pointer.relativeY === oldPointer.relativeY
+    ) {
       return;
     }
-    const coordinate = previous.active
-      ? selectActivePropsFromChartPointer(after, pointer)?.activeCoordinate
-      : undefined;
-    listenerApi.dispatch(setAxisInteractionPointer({ trigger, pointer, coordinate }));
+    const coordinate =
+      previous.active && newPointer != null
+        ? selectActivePropsFromChartPointer(after, newPointer)?.activeCoordinate
+        : undefined;
+    listenerApi.dispatch(setAxisInteractionPointer({ trigger, pointer, pinnedIndex: index, coordinate }));
   });
 }
 /**
@@ -140,17 +142,10 @@ function reanchorAxisPointers(
  */
 export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<RechartsRootState> {
   const mouseMoveMiddleware = createListenerMiddleware<RechartsRootState>();
-  const anchors = new Map<'hover' | 'click', string | null | undefined>();
   mouseMoveMiddleware.startListening({
     predicate: (_action, currentState, originalState) => geometryChanged(originalState, currentState),
     effect: (_action, listenerApi) => {
-      reanchorAxisPointers(listenerApi, anchors);
-    },
-  });
-  mouseMoveMiddleware.startListening({
-    predicate: action => action.type === setMouseOverAxisPointer.type || action.type === setMouseClickAxisPointer.type,
-    effect: action => {
-      anchors.delete(action.type === setMouseClickAxisPointer.type ? 'click' : 'hover');
+      reanchorAxisPointers(listenerApi);
     },
   });
 

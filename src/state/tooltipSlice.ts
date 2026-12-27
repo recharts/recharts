@@ -193,9 +193,15 @@ export type TooltipInteractionState = {
 export type AxisInteractionState = {
   active: boolean;
   pointer: RelativePointer | undefined;
+  pinnedIndex: TooltipIndex | undefined;
   coordinate: Coordinate | PolarCoordinate | undefined;
 };
-export const noAxisInteraction: AxisInteractionState = { active: false, pointer: undefined, coordinate: undefined };
+export const noAxisInteraction: AxisInteractionState = {
+  active: false,
+  pointer: undefined,
+  pinnedIndex: undefined,
+  coordinate: undefined,
+};
 export type TooltipSyncState = TooltipInteractionState & {
   /**
    * Tooltip synchronization is a feature that allows multiple charts to share the same interaction state.
@@ -439,6 +445,7 @@ const tooltipSlice = createSlice({
       state.axisInteraction.hover.active = true;
       state.keyboardInteraction.active = false;
       state.axisInteraction.hover.pointer = action.payload.pointer;
+      state.axisInteraction.hover.pinnedIndex = undefined;
       state.axisInteraction.hover.coordinate = action.payload.activeCoordinate;
     },
     setMouseClickAxisPointer(state, action: PayloadAction<AxisTooltipActionPayload>) {
@@ -447,13 +454,20 @@ const tooltipSlice = createSlice({
       state.keyboardInteraction.active = false;
       state.axisInteraction.click.active = true;
       state.axisInteraction.click.pointer = action.payload.pointer;
+      state.axisInteraction.click.pinnedIndex = undefined;
       state.axisInteraction.click.coordinate = action.payload.activeCoordinate;
     },
     setAxisInteractionPointer(
       state,
-      action: PayloadAction<{ trigger: 'hover' | 'click'; pointer: RelativePointer; coordinate?: Coordinate }>,
+      action: PayloadAction<{
+        trigger: 'hover' | 'click';
+        pointer: RelativePointer;
+        pinnedIndex: TooltipIndex;
+        coordinate?: Coordinate;
+      }>,
     ) {
       state.axisInteraction[action.payload.trigger].pointer = action.payload.pointer;
+      state.axisInteraction[action.payload.trigger].pinnedIndex = action.payload.pinnedIndex;
       state.axisInteraction[action.payload.trigger].coordinate =
         action.payload.coordinate ?? state.axisInteraction[action.payload.trigger].coordinate;
     },

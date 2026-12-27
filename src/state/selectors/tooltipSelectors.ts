@@ -623,6 +623,15 @@ function resolveAxisInteraction(
   if (axisInteraction.pointer == null) {
     return noInteraction;
   }
+  if (axisInteraction.pinnedIndex != null) {
+    return {
+      active: axisInteraction.active,
+      index: axisInteraction.pinnedIndex,
+      dataKey: undefined,
+      graphicalItemId: undefined,
+      coordinate: axisInteraction.coordinate,
+    };
+  }
   const activeCoordinate = activeProps?.activeCoordinate;
   const storedCoordinate = axisInteraction.coordinate;
   const samePoint =
