@@ -195,6 +195,107 @@ describe('installPointerGesture', () => {
     });
   });
 
+  describe('the click after a drag', () => {
+    const click = (detail = 1): boolean => {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true, detail });
+      api.element.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('cancels only the first click, even if the pan returned to its start and a microtask ran', async () => {
+      install(pan);
+      down();
+      move({ clientX: 5 });
+      up();
+      await Promise.resolve();
+
+      expect(click()).toBe(true);
+      expect(click()).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('counts movement first seen on release, even when selection is reported to onSelect', () => {
+      const onSelect = vi.fn();
+      install({ ...shiftSelect, onSelect });
+      down({ shiftKey: true });
+      up({ shiftKey: true, clientX: 10 });
+
+      expect(onSelect).toHaveBeenCalledOnce();
+      expect(click()).toBe(true);
+    });
+
+    it('allows movement up to and including the click tolerance', () => {
+      install(pan);
+      down();
+      move({ clientX: 4 });
+      up({ clientX: 4 });
+
+      expect(click()).toBe(false);
+    });
+
+    it('leaves keyboard clicks and clicks from a different pointer alone after a pen drag', () => {
+      install(pan);
+      down({ pointerType: 'pen', pointerId: 2 });
+      move({ pointerType: 'pen', pointerId: 2, clientX: 20 });
+      up({ pointerId: 1 });
+      expect(click()).toBe(false);
+      up({ pointerType: 'pen', pointerId: 2, clientX: 20 });
+
+      expect(click(0)).toBe(false);
+      const mouseClick = pointerEvent('click', { pointerId: 1, detail: 1 });
+      const penClick = pointerEvent('click', { pointerType: 'pen', pointerId: 2, detail: 1 });
+      api.element.dispatchEvent(mouseClick);
+      api.element.dispatchEvent(penClick);
+      expect(mouseClick.defaultPrevented).toBe(false);
+      expect(penClick.defaultPrevented).toBe(true);
+    });
+
+    it.each([{ ctrlKey: true }, { pointerType: 'touch' }])('leaves unbound presses alone (%j)', init => {
+      install({ ...pan, pointerState: { lastPointer: null, dragged: false } });
+      down(init);
+      move({ ...init, clientX: 20 });
+      up({ ...init, clientX: 20 });
+
+      expect(click()).toBe(false);
+    });
+
+    it('does not cancel a click after pointercancel', () => {
+      install(pan);
+      down();
+      move({ clientX: 20 });
+      cancel();
+
+      expect(click()).toBe(false);
+    });
+
+    it('expires before the next task if the browser sends no click', () => {
+      install(pan);
+      down();
+      up({ clientX: 20 });
+      vi.advanceTimersByTime(0);
+
+      expect(click()).toBe(false);
+    });
+
+    it('clears pending suppression when uninstalled', () => {
+      const uninstall = installPointerGesture(api, () => pan);
+      down();
+      up({ clientX: 20 });
+      uninstall();
+
+      expect(click()).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
   describe('active pointer ownership', () => {
     /*
      * The move/up/cancel listeners are on `window`, so they see every pointer on the page. A second

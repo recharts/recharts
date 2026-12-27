@@ -111,6 +111,7 @@ describe('zoom gesture steps', () => {
     expect(state.step(pointerEvent('pointerup', { clientX: 20, clientY: 10, buttons: 0 }), config, api)).toEqual({
       matches: ['pointer.pan'],
       effects: [],
+      suppressClickFor: 1,
     });
     expect(state.activeDrag()).toBeNull();
     expectChartUntouched(api);
