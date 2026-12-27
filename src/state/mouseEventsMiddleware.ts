@@ -103,6 +103,18 @@ function pointerForIndex(
   const point = polarToCartesian(viewBox.cx, viewBox.cy, radius, angle);
   return { relativeX: point.x, relativeY: point.y };
 }
+function moveWithPolarCenter(
+  before: RechartsRootState,
+  after: RechartsRootState,
+  pointer: RelativePointer,
+): RelativePointer {
+  const from = selectPolarViewBox(before);
+  const to = selectPolarViewBox(after);
+  if (from == null || to == null) {
+    return pointer;
+  }
+  return { relativeX: pointer.relativeX + to.cx - from.cx, relativeY: pointer.relativeY + to.cy - from.cy };
+}
 function reanchorAxisPointers(listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>): void {
   const before = listenerApi.getOriginalState();
   const after = listenerApi.getState();
@@ -117,7 +129,7 @@ function reanchorAxisPointers(listenerApi: ListenerEffectAPI<RechartsRootState, 
     }
     const oldPointer = anchor?.pointer ?? pointer;
     const movedPointer = pointerForIndex(before, after, index, oldPointer);
-    const newPointer = movedPointer ?? oldPointer;
+    const newPointer = movedPointer ?? moveWithPolarCenter(before, after, oldPointer);
     if (
       anchor != null &&
       newPointer.relativeX === oldPointer.relativeX &&

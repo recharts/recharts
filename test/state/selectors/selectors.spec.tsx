@@ -2250,6 +2250,66 @@ describe('active axis tooltip when ticks move under a stationary pointer', () =>
     expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('1');
     expect(polarCoordinateOrThrow(readState).angle).toBeCloseTo(before.angle, 6);
   });
+
+  it.each([
+    { name: 'RadialBarChart', from: 600, to: 300, radius: 0.9, angle: 90 },
+    { name: 'RadarChart', from: 300, to: 600, radius: 0.7, angle: -180 },
+  ])(
+    'keeps the $name tooltip at its polar position when the chart is resized while the hovered point is missing',
+    ({ name, from, to, radius, angle }) => {
+      let readState: (() => RechartsRootState | undefined) | undefined;
+      function Probe(): null {
+        readState = useAppStateReader();
+        return null;
+      }
+      function Chart({ size, rows }: { size: number; rows: typeof data }): React.ReactElement {
+        const PolarChart = name === 'RadarChart' ? RadarChart : RadialBarChart;
+        return (
+          <PolarChart width={size} height={size} data={rows}>
+            {name === 'RadarChart' ? (
+              <PolarAngleAxis dataKey="name" />
+            ) : (
+              <PolarRadiusAxis dataKey="name" type="category" />
+            )}
+            {name === 'RadarChart' ? (
+              <Radar dataKey="value" isAnimationActive={false} />
+            ) : (
+              <RadialBar dataKey="value" isAnimationActive={false} />
+            )}
+            <Tooltip isAnimationActive={false} />
+            <Probe />
+          </PolarChart>
+        );
+      }
+      const resize = (size: number) => mockGetBoundingClientRect({ x: 0, y: 0, width: size, height: size });
+      resize(from);
+      const { container, rerender } = render(<Chart size={from} rows={data} />);
+      const viewBox = selectPolarViewBox(stateOrThrow(readState));
+      const wrapper = container.querySelector('.recharts-wrapper');
+      if (viewBox == null || wrapper == null) {
+        throw new Error('Missing viewBox or wrapper');
+      }
+      const point = polarToCartesian(viewBox.cx, viewBox.cy, viewBox.outerRadius * radius, angle);
+      fireEvent.mouseOver(wrapper, { clientX: point.x, clientY: point.y });
+      act(() => {
+        vi.runOnlyPendingTimers();
+      });
+      expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('3');
+      const before = polarCoordinateOrThrow(readState);
+
+      resize(to);
+      rerender(<Chart size={to} rows={data.slice(0, 2)} />);
+      rerender(<Chart size={to} rows={data} />);
+
+      expect(selectActiveTooltipIndex(stateOrThrow(readState))).toBe('3');
+      const after = polarCoordinateOrThrow(readState);
+      if (name === 'RadarChart') {
+        expect(after.radius).toBeCloseTo(before.radius, 6);
+      } else {
+        expect(after.angle).toBeCloseTo(before.angle, 6);
+      }
+    },
+  );
 });
 
 describe('selectTooltipState.tooltipItemPayloads', () => {
