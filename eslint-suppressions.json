@@ -581,11 +581,6 @@
       "count": 2
     }
   },
-  "src/util/ScatterUtils.tsx": {
-    "react-perf/jsx-no-jsx-as-prop": {
-      "count": 1
-    }
-  },
   "src/util/createCartesianCharts.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 4
