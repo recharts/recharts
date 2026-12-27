@@ -18,7 +18,6 @@ import { isNumber, isNotNil } from '../util/DataUtils';
 import { clsx } from '../util/clsx';
 import { generatePrefixStyle } from '../util/CssPrefixUtils';
 import { DataConsumer, Padding } from '../util/types';
-import { useChartData } from '../context/chartDataContext';
 import type { OnBrushUpdate } from '../context/brushUpdateContext';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { ChartData } from '../state/chartDataSlice';
@@ -270,43 +269,19 @@ function Traveller(props: {
   return <DefaultTraveller {...travellerProps} />;
 }
 
-function getNameFromUnknown(value: unknown): string | undefined {
-  if (isNotNil(value) && typeof value === 'object' && 'name' in value && typeof value.name === 'string') {
-    return value.name;
+function getAriaLabelText(entry: unknown, dataKey: Props['dataKey']): string | undefined {
+  if (isNotNil(entry) && typeof entry === 'object' && 'name' in entry && typeof entry.name === 'string') {
+    return entry.name;
   }
-  return undefined;
-}
-
-function getAriaLabelText(data: ReadonlyArray<unknown>, index: number, dataKey: Props['dataKey']): string | undefined {
-  const name = getNameFromUnknown(data[index]);
-  if (name != null) {
-    return name;
-  }
-  if (dataKey == null) {
-    return undefined;
-  }
-  const value = getValueByDataKey(data[index], dataKey);
+  const value = getValueByDataKey<unknown, unknown>(entry, dataKey);
   return isNotNil(value) ? String(value) : undefined;
-}
-
-function getAriaLabel(
-  data: ReadonlyArray<unknown>,
-  startIndex: number,
-  endIndex: number,
-  dataKey: Props['dataKey'],
-): string | undefined {
-  const start = getAriaLabelText(data, startIndex, dataKey);
-  const end = getAriaLabelText(data, endIndex, dataKey);
-  if (start == null || end == null) {
-    return undefined;
-  }
-  return `Min value: ${start}, Max value: ${end}`;
 }
 
 function TravellerLayer({
   otherProps,
   travellerX,
   valueIndex,
+  valueText,
   id,
   onMouseEnter,
   onMouseLeave,
@@ -322,6 +297,7 @@ function TravellerLayer({
    * Index of the data point this traveller sits on.
    */
   valueIndex: number;
+  valueText: string | undefined;
   otherProps: BrushLayoutProps;
   onMouseEnter: (e: BrushPointerEvent) => void;
   onMouseLeave: (e: BrushPointerEvent) => void;
@@ -331,18 +307,7 @@ function TravellerLayer({
   onFocus: () => void;
   onBlur: () => void;
 }) {
-  const {
-    y,
-    x: xFromProps,
-    travellerWidth,
-    height,
-    traveller,
-    ariaLabel,
-    data,
-    startIndex,
-    endIndex,
-    dataKey,
-  } = otherProps;
+  const { y, x: xFromProps, travellerWidth, height, traveller, ariaLabel, data } = otherProps;
   const { travellerStyleProps } = otherProps;
   const x = Math.max(travellerX, xFromProps);
   const travellerProps: TravellerProps = {
@@ -364,8 +329,6 @@ function TravellerLayer({
     customTravellerProps.stroke = travellerStyleProps.stroke;
   }
 
-  const ariaLabelBrush = ariaLabel || getAriaLabel(data, startIndex, endIndex, dataKey);
-
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<SVGGElement>) => {
       if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) {
@@ -382,11 +345,11 @@ function TravellerLayer({
     <Layer
       tabIndex={0}
       role="slider"
-      aria-label={ariaLabelBrush}
+      aria-label={ariaLabel}
       aria-valuemin={0}
       aria-valuemax={data.length - 1}
       aria-valuenow={valueIndex}
-      aria-valuetext={getAriaLabelText(data, valueIndex, dataKey)}
+      aria-valuetext={valueText}
       className="recharts-brush-traveller"
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
@@ -406,19 +369,7 @@ function TravellerLayer({
   );
 }
 
-type TextOfTickProps = {
-  index: number;
-  data: ChartData;
-  dataKey: Props['dataKey'];
-  tickFormatter: BrushTickFormatter | undefined;
-};
-
-/*
- * This one cannot be a React Component because React is not happy with it returning only string | number.
- * React wants a full React.JSX.Element but that is not compatible with Text component.
- */
-function getTextOfTick(props: TextOfTickProps): number | string {
-  const { index, data, tickFormatter, dataKey } = props;
+function getTextOfTick({ data, dataKey, tickFormatter }: BrushLayoutProps, index: number): number | string {
   const text: string | number = getValueByDataKey(data[index], dataKey, index);
 
   return typeof tickFormatter === 'function' ? tickFormatter(text, index) : text;
@@ -442,31 +393,8 @@ function Background({
   return <rect stroke={stroke} fill={fill} x={x} y={y} width={width} height={height} />;
 }
 
-function BrushText({
-  startIndex,
-  endIndex,
-  y,
-  height,
-  travellerWidth,
-  stroke,
-  tickFormatter,
-  dataKey,
-  data,
-  startX,
-  endX,
-}: {
-  startIndex: number;
-  endIndex: number;
-  y: number;
-  height: number;
-  travellerWidth: number;
-  stroke: string | undefined;
-  tickFormatter: BrushTickFormatter | undefined;
-  dataKey: Props['dataKey'];
-  data: ChartData;
-  startX: number;
-  endX: number;
-}) {
+function BrushText({ layout, startX, endX }: { layout: BrushLayoutProps; startX: number; endX: number }) {
+  const { startIndex, endIndex, y, height, travellerWidth, stroke } = layout;
   const offset = 5;
   const attrs = {
     pointerEvents: 'none',
@@ -476,10 +404,10 @@ function BrushText({
   return (
     <Layer className="recharts-brush-texts">
       <Text textAnchor="end" verticalAnchor="middle" x={startX - offset} y={y + height / 2} {...attrs}>
-        {getTextOfTick({ index: startIndex, tickFormatter, dataKey, data })}
+        {getTextOfTick(layout, startIndex)}
       </Text>
       <Text textAnchor="start" verticalAnchor="middle" x={endX + travellerWidth + offset} y={y + height / 2} {...attrs}>
-        {getTextOfTick({ index: endIndex, tickFormatter, dataKey, data })}
+        {getTextOfTick(layout, endIndex)}
       </Text>
     </Layer>
   );
@@ -552,6 +480,7 @@ function useFitValueAxis(): void {
 
 const noData: ChartData = [];
 const noDimensions = { x: 0, y: 0, width: 0 };
+const axisValue = (value: unknown): unknown => value;
 
 function BrushInternal(props: BrushInternalProps) {
   const {
@@ -564,13 +493,9 @@ function BrushInternal(props: BrushInternalProps) {
     fillDefinition,
     stroke,
     travellerWidth,
-    tickFormatter,
-    dataKey,
     gap,
-    onChange,
     onDragEnd,
   } = props;
-  const data = useChartData();
   const { x, y, width } = useAppSelector(selectBrushDimensions) ?? noDimensions;
   const calculatedY = y + (dy ?? 0);
   const [isTextActive, setIsTextActive] = useState(false);
@@ -583,7 +508,9 @@ function BrushInternal(props: BrushInternalProps) {
   useRegisterZoomAnimation(zoomAwareAnimation);
   useBrushSelectionSynchronisation();
   useFitValueAxis();
-  useBrushIndexes({ startIndex: props.startIndex, endIndex: props.endIndex, onChange });
+  const brushData = useBrushIndexes(props);
+  const data = brushData?.data ?? noData;
+  const dataKey = brushData?.isAxisData ? axisValue : props.dataKey;
   const {
     startX,
     endX,
@@ -595,21 +522,26 @@ function BrushInternal(props: BrushInternalProps) {
     onTravellerMoveKeyboard,
   } = useBrushWindow({ x, width: Math.max(width - travellerWidth, 0), gap, onDragEnd });
 
+  const leftText = getAriaLabelText(data[leftIndex], dataKey);
+  const rightText = getAriaLabelText(data[rightIndex], dataKey);
   const travellerProps = useMemo(
     (): BrushLayoutProps => ({
       ...props,
+      ariaLabel:
+        props.ariaLabel ||
+        (leftText == null || rightText == null ? undefined : `Min value: ${leftText}, Max value: ${rightText}`),
       x,
       y: calculatedY,
       width,
-      data: data ?? noData,
+      data,
+      dataKey,
       startIndex: leftIndex,
       endIndex: rightIndex,
     }),
-    [props, x, calculatedY, width, data, leftIndex, rightIndex],
+    [props, x, calculatedY, width, data, dataKey, leftIndex, rightIndex, leftText, rightText],
   );
 
   if (
-    data == null ||
     data.length === 0 ||
     !isNumber(x) ||
     !isNumber(y) ||
@@ -647,6 +579,7 @@ function BrushInternal(props: BrushInternalProps) {
       <TravellerLayer
         travellerX={startX}
         valueIndex={leftIndex}
+        valueText={leftText}
         id="startX"
         otherProps={travellerProps}
         onMouseEnter={showText}
@@ -660,6 +593,7 @@ function BrushInternal(props: BrushInternalProps) {
       <TravellerLayer
         travellerX={endX}
         valueIndex={rightIndex}
+        valueText={rightText}
         id="endX"
         otherProps={travellerProps}
         onMouseEnter={showText}
@@ -671,19 +605,7 @@ function BrushInternal(props: BrushInternalProps) {
         onBlur={onBlur}
       />
       {(isTextActive || isDragging || isTravellerFocused || alwaysShowText) && (
-        <BrushText
-          startIndex={leftIndex}
-          endIndex={rightIndex}
-          y={calculatedY}
-          height={height}
-          travellerWidth={travellerWidth}
-          stroke={stroke}
-          tickFormatter={tickFormatter}
-          dataKey={dataKey}
-          data={data}
-          startX={startX}
-          endX={endX}
-        />
+        <BrushText layout={travellerProps} startX={startX} endX={endX} />
       )}
     </Layer>
   );
@@ -734,6 +656,10 @@ export const defaultBrushProps = {
  * Dragging the window pans, and dragging its travellers zooms, smoothly between data points. `startIndex`
  * and `endIndex` move the viewport to whole data points, and `onChange` and `onDragEnd` report the first
  * and the last visible data index. Read the exact viewport with `useZoom`.
+ *
+ * With `ZoomAndPan`, if only the graphical items have data, the indexes refer to the categories on
+ * the axis or, on a number axis, the distinct values in ascending order. The labels use those values
+ * directly, without a Brush `dataKey`. Use `tickFormatter` to format them.
  *
  * The value axis fits the visible data. Add `ZoomAndPan` to the chart to keep the domain of all the data
  * instead; the Brush then zooms in up to its `maxZoom`.

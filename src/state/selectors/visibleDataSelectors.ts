@@ -1,6 +1,7 @@
 import { createSelector } from 'reselect';
 import type { RechartsRootState } from '../store';
 import { AxisId, defaultAxisId } from '../cartesianAxisSlice';
+import type { ChartData } from '../chartDataSlice';
 import type { ValueAxisFit, ZoomControl } from '../zoomSlice';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import {
@@ -10,6 +11,7 @@ import {
   selectAxisScale,
   selectBaseAxis,
   selectCategoricalViewport,
+  toCategoryKey,
 } from './axisSelectors';
 import { selectChartDataArray } from './dataSelectors';
 import { getValueByDataKey } from '../../util/ChartUtils';
@@ -78,6 +80,22 @@ const selectCategoricalZoomAxisScale = (state: RechartsRootState): RechartsScale
   return axis == null ? undefined : selectAxisScale(state, axis.axisType, axis.axisId, false);
 };
 
+/** Keep the existing row indexes whenever the chart supplies data, including mixed charts. */
+function selectBrushSteps(state: RechartsRootState): ChartData | undefined {
+  if (selectChartDataArray(state).length > 0) {
+    return undefined;
+  }
+  const axis = selectCategoricalZoomAxis(state);
+  return axis == null ? undefined : selectActiveZoomControl(state)?.selectBrushSteps(state, axis.axisType, axis.axisId);
+}
+
+export type BrushData = { data: ChartData; isAxisData: boolean };
+
+export const selectBrushData: (state: RechartsRootState) => BrushData = createSelector(
+  [selectChartDataArray, selectBrushSteps],
+  (rows, steps) => ({ data: steps ?? rows, isAxisData: steps != null }),
+);
+
 /** Whether the axis starts at its right or bottom end: a reversed x axis, or a number y axis that is not reversed. */
 const selectIsCategoricalZoomAxisFlipped = (state: RechartsRootState): boolean => {
   const axis = selectCategoricalZoomAxis(state);
@@ -121,8 +139,6 @@ export function isSamePlacement(a: DataPlacement | undefined, b: DataPlacement |
   return a?.kind === 'points' && b?.kind === 'points' && isSameNumbers(a.positions, b.positions);
 }
 
-const toCategoryKey = (value: unknown): unknown => (value instanceof Date ? value.getTime() : value);
-
 /**
  * With `allowDuplicatedCategory={false}`, the data points with the same category share one place on the axis.
  * Finds the place of each data point, or `undefined` when each has its own, in the order of the data.
@@ -132,7 +148,13 @@ const selectSharedCategories: (
 ) => { count: number; categoryOfIndex: ReadonlyArray<number> } | undefined = createSelector(
   [selectChartDataArray, selectCategoricalZoomAxisSettings, selectCategoricalZoomAxisDomain],
   (data, axis, domain) => {
-    if (axis?.type !== 'category' || axis.dataKey == null || axis.allowDuplicatedCategory || domain == null) {
+    if (
+      data.length === 0 ||
+      axis?.type !== 'category' ||
+      axis.dataKey == null ||
+      axis.allowDuplicatedCategory ||
+      domain == null
+    ) {
       return undefined;
     }
     const places = new Map<unknown, number>();
@@ -156,13 +178,13 @@ const selectSharedCategories: (
  */
 export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | undefined = createSelector(
   [
-    selectChartDataArray,
+    selectBrushData,
     selectCategoricalZoomAxisSettings,
     selectCategoricalZoomAxisScale,
     selectIsCategoricalZoomAxisFlipped,
     selectSharedCategories,
   ],
-  (data, axis, scale, isFlipped, sharedCategories): DataPlacement | undefined => {
+  ({ data, isAxisData }, axis, scale, isFlipped, sharedCategories): DataPlacement | undefined => {
     if (axis == null || scale == null) {
       return undefined;
     }
@@ -171,7 +193,7 @@ export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | 
       const span = rangeEnd - rangeStart;
       // The scale is zoomed, but its range is the whole axis stretched, so these fractions do not change with zoom.
       const positions = Array.from(data, entry => {
-        const value = getValueByDataKey(entry, axis.dataKey);
+        const value = isAxisData ? entry : getValueByDataKey(entry, axis.dataKey);
         const pixel = value == null || span === 0 ? undefined : scale.map(value);
         if (!isNumber(pixel)) {
           return NaN;
@@ -211,8 +233,8 @@ export const selectNarrowestBrushWidth = (state: RechartsRootState): number => {
 };
 
 const selectFullDataIndexes: (state: RechartsRootState) => DataIndexRange = createSelector(
-  [selectChartDataArray],
-  (data): DataIndexRange => ({ startIndex: 0, endIndex: Math.max(data.length - 1, 0) }),
+  [selectBrushData],
+  ({ data }): DataIndexRange => ({ startIndex: 0, endIndex: Math.max(data.length - 1, 0) }),
 );
 
 const selectZoomedDataIndexes: (state: RechartsRootState) => DataIndexRange = createSelector(

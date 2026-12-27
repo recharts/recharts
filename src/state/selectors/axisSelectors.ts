@@ -504,11 +504,8 @@ const selectChartDataArrayInAxisDomain: (
 export const combineDisplayedData = (graphicalItemsData: ChartData, chartData: ChartData): ChartData => {
   if (graphicalItemsData.length > 0) {
     /*
-     * There is no slicing when data is defined on graphical items. Why?
-     * Because Brush ignores data defined on graphical items,
-     * and does not render.
-     * So Brush will never show up in a Scatter chart for example.
-     * This is something we will need to fix.
+     * Item data always covers the whole axis. With ZoomAndPan, a Brush can use the axis values
+     * as steps even when there are no chart rows to index.
      *
      * Also, in absence of Axis dataKey, we use the dataKey from each item, respectively.
      * This is the usual pattern for numerical axis, that is the one where bars go up:
@@ -1098,6 +1095,9 @@ function onlyAllowNumbersAndStringsAndDates(item: { value: unknown }): string | 
   }
   return undefined;
 }
+
+/** A band or point scale gives separate Date objects for the same instant one position. */
+export const toCategoryKey = (value: unknown): unknown => (value instanceof Date ? value.getTime() : value);
 
 const computeDomainOfTypeCategory = (
   allDataSquished: AppliedChartData,

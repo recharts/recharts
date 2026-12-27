@@ -12,6 +12,8 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  ZoomAndPan,
+  zoomBindingsX,
 } from '../../../../../src';
 import { pageData } from '../../../data';
 
@@ -86,6 +88,35 @@ export const PanoramicBrush = {
       </ComposedChart>
     );
   },
+};
+
+const stationA = [
+  { day: 1, temperature: 16 },
+  { day: 3, temperature: 22 },
+  { day: 8, temperature: 18 },
+];
+const stationB = [
+  { day: 2, temperature: 19 },
+  { day: 3, temperature: 17 },
+  { day: 10, temperature: 24 },
+];
+
+export const DataOnEachLine = {
+  render: () => (
+    <LineChart width={600} height={320} margin={{ top: 12, right: 36, bottom: 8, left: 8 }}>
+      <CartesianGrid strokeDasharray="3 3" />
+      <XAxis dataKey="day" type="number" domain={['dataMin', 'dataMax']} tickCount={10} />
+      <YAxis domain={['dataMin - 2', 'dataMax + 2']} unit="°C" />
+      <Legend />
+      <Line data={stationA} dataKey="temperature" name="Station A" stroke="#4f46b6" />
+      <Line data={stationB} dataKey="temperature" name="Station B" stroke="#008474" />
+      <ZoomAndPan {...zoomBindingsX} />
+      <Brush alwaysShowText height={48}>
+        <Line data={stationA} dataKey="temperature" stroke="#4f46b6" dot={false} />
+        <Line data={stationB} dataKey="temperature" stroke="#008474" dot={false} />
+      </Brush>
+    </LineChart>
+  ),
 };
 
 export const NoChartBrush = {

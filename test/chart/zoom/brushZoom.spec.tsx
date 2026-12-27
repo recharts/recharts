@@ -401,6 +401,169 @@ describe('Brush in a chart with ZoomAndPan', () => {
     });
   });
 
+  describe('data on the graphical items', () => {
+    const seriesA = [1, 3, 8].map(x => ({ x, y: x * 2 }));
+    const seriesB = [2, 3, 10].map(x => ({ x, y: x + 1 }));
+
+    it('steps through distinct values in numeric order, at their positions on the axis', () => {
+      const onChange = vi.fn();
+      const onDragEnd = vi.fn();
+      const { container } = render(
+        <LineChart width={400} height={300}>
+          <XAxis dataKey="x" type="number" domain={['dataMin', 'dataMax']} />
+          <Line data={seriesA} dataKey="y" isAnimationActive={false} />
+          <Line data={seriesB} dataKey="y" isAnimationActive={false} />
+          <ZoomAndPan />
+          <Brush travellerWidth={TRAVELLER_WIDTH} onChange={onChange} onDragEnd={onDragEnd} />
+          <Probe />
+        </LineChart>,
+      );
+
+      const [start, end] = travellers(container);
+      expect(start).toHaveAttribute('aria-valuemax', '4');
+      expect(start).toHaveAttribute('aria-valuetext', '1');
+      expect(end).toHaveAttribute('aria-valuenow', '4');
+      expect(end).toHaveAttribute('aria-valuetext', '10');
+      expect(onChange).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(1 / 9);
+      expect(start).toHaveAttribute('aria-valuenow', '1');
+      expect(start).toHaveAttribute('aria-valuetext', '2');
+      expect(onChange).toHaveBeenLastCalledWith({ startIndex: 1, endIndex: 4 });
+
+      drag(end, RAIL_LENGTH, RAIL_LENGTH / 2);
+      expect(zoomApi.viewport.x.end).toBeCloseTo(0.5);
+      expect(end).toHaveAttribute('aria-valuenow', '2');
+      expect(end).toHaveAttribute('aria-valuetext', '3');
+      expect(onDragEnd).toHaveBeenCalledWith({ startIndex: 1, endIndex: 2 });
+    });
+
+    it('uses the categories of the axis for the indexes, labels and keyboard', () => {
+      const { container } = render(
+        <LineChart width={400} height={300}>
+          <XAxis dataKey="x" allowDuplicatedCategory={false} />
+          <Line data={seriesA} dataKey="y" isAnimationActive={false} />
+          <Line data={seriesB} dataKey="y" isAnimationActive={false} />
+          <ZoomAndPan />
+          <Brush startIndex={1} endIndex={3} alwaysShowText tickFormatter={value => `x=${value}`} />
+          <Probe />
+        </LineChart>,
+      );
+
+      // The categories are 1, 3, 8, 2, 10 in the order they first appear.
+      const [start, end] = travellers(container);
+      expect(zoomApi.viewport.x).toEqual({ start: 0.25, end: 0.75 });
+      expect(start).toHaveAttribute('aria-valuemax', '4');
+      expect(start).toHaveAttribute('aria-valuetext', '3');
+      expect(end).toHaveAttribute('aria-valuetext', '2');
+      expect(Array.from(container.querySelectorAll('.recharts-brush-texts text'), text => text.textContent)).toEqual([
+        'x=3',
+        'x=2',
+      ]);
+
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.5);
+      expect(start).toHaveAttribute('aria-valuenow', '2');
+      expect(start).toHaveAttribute('aria-valuetext', '8');
+    });
+
+    it('counts equal dates from different series as one category and keeps the first Date for formatting', () => {
+      const day = (n: number) => new Date(Date.UTC(2026, 0, n));
+      const a = [1, 2, 3].map(n => ({ date: day(n), y: n }));
+      const b = [2, 4].map(n => ({ date: day(n), y: n + 2 }));
+      const onDragEnd = vi.fn();
+      const formatDay = vi.fn((date: Date) => date.getUTCDate());
+      const { container } = render(
+        <LineChart width={400} height={300}>
+          <XAxis dataKey="date" allowDuplicatedCategory={false} />
+          <Line data={a} dataKey="y" isAnimationActive={false} />
+          <Line data={b} dataKey="y" isAnimationActive={false} />
+          <ZoomAndPan />
+          <Brush travellerWidth={TRAVELLER_WIDTH} alwaysShowText tickFormatter={formatDay} onDragEnd={onDragEnd} />
+          <Probe />
+        </LineChart>,
+      );
+
+      const [start] = travellers(container);
+      expect(start).toHaveAttribute('aria-valuemax', '3');
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+      expect(zoomApi.viewport.x.start).toBeCloseTo(1 / 3);
+      expect(formatDay.mock.calls.some(([date]) => date === a[1].date)).toBe(true);
+
+      drag(start, 0, (0.6 - 1 / 3) * RAIL_LENGTH);
+      expect(onDragEnd).toHaveBeenCalledWith({ startIndex: 2, endIndex: 3 });
+      expect(Array.from(container.querySelectorAll('.recharts-brush-texts text'), text => text.textContent)).toEqual([
+        '3',
+        '4',
+      ]);
+    });
+
+    it('keeps separate steps for repeated categories when the axis does', () => {
+      const { container } = render(
+        <LineChart width={400} height={300} data={[]}>
+          <XAxis dataKey="x" />
+          <Line data={seriesA} dataKey="y" isAnimationActive={false} />
+          <Line data={seriesB} dataKey="y" isAnimationActive={false} />
+          <ZoomAndPan />
+          <Brush startIndex={1} endIndex={4} />
+          <Probe />
+        </LineChart>,
+      );
+
+      const [start, end] = travellers(container);
+      expect(zoomApi.viewport.x).toEqual({ start: 0.2, end: 0.8 });
+      expect(start).toHaveAttribute('aria-valuemax', '5');
+      expect(start).toHaveAttribute('aria-valuetext', '3');
+      expect(end).toHaveAttribute('aria-valuetext', '3');
+    });
+
+    it('uses only the chosen axis, ignoring missing values and data in the panorama', () => {
+      const { container } = render(
+        <LineChart width={400} height={300}>
+          <XAxis dataKey="x" type="number" />
+          <XAxis dataKey="x" type="number" xAxisId="second" reversed />
+          <Line data={seriesA} dataKey="y" isAnimationActive={false} />
+          <Line xAxisId="second" data={[...seriesB, { y: 5 }]} dataKey="y" isAnimationActive={false} />
+          <ZoomAndPan xAxisId="second" />
+          <Probe />
+          <Brush>
+            <Line xAxisId="second" data={seriesA} dataKey="y" isAnimationActive={false} />
+          </Brush>
+        </LineChart>,
+      );
+
+      const [start, end] = travellers(container);
+      expect(start).toHaveAttribute('aria-valuemax', '2');
+      expect(start).toHaveAttribute('aria-valuetext', '10');
+      expect(end).toHaveAttribute('aria-valuetext', '2');
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+      // The scale extends to 12. The first step lands on 10, the next on 3.
+      expect(zoomApi.viewport.x.end).toBeCloseTo(10 / 12);
+      expect(start).toHaveAttribute('aria-valuetext', '10');
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+      expect(zoomApi.viewport.x.end).toBeCloseTo(3 / 12);
+      expect(start).toHaveAttribute('aria-valuetext', '3');
+    });
+
+    it('keeps chart row indexes and the Brush dataKey when the chart also has data', () => {
+      const { container } = render(
+        <LineChart width={400} height={300} data={seriesA}>
+          <XAxis dataKey="x" type="number" />
+          <Line dataKey="y" isAnimationActive={false} />
+          <Line data={seriesB} dataKey="y" isAnimationActive={false} />
+          <ZoomAndPan />
+          <Brush dataKey="y" />
+        </LineChart>,
+      );
+
+      const [start, end] = travellers(container);
+      expect(start).toHaveAttribute('aria-valuemax', '2');
+      expect(start).toHaveAttribute('aria-valuetext', '2');
+      expect(end).toHaveAttribute('aria-valuetext', '16');
+    });
+  });
+
   describe('number axis with unevenly spaced data', () => {
     const unevenData = [0, 1, 2, 3, 100].map(x => ({ x, uv: 100 + x }));
 
@@ -1464,6 +1627,18 @@ describe('Brush props in a chart with ZoomAndPan', () => {
 });
 
 describe('Brush without ZoomAndPan', () => {
+  it('still requires chart data when a series has its own data', () => {
+    const { container } = render(
+      <LineChart width={400} height={300}>
+        <XAxis dataKey="name" />
+        <Line data={data} dataKey="uv" isAnimationActive={false} />
+        <Brush />
+      </LineChart>,
+    );
+
+    expect(container.querySelector('.recharts-brush')).toBeNull();
+  });
+
   it('renders nothing outside of a chart', () => {
     const { container } = render(
       <svg>

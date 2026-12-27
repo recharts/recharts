@@ -1,14 +1,15 @@
 import type { MouseEvent as ReactMouseEvent, TouchEvent as ReactTouchEvent } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BrushStartEndIndex, OnBrushUpdate } from '../context/brushUpdateContext';
-import { useChartData } from '../context/chartDataContext';
 import { useGetChartScaleX } from '../context/chartElementContext';
 import type { ChartData } from '../state/chartDataSlice';
 import { useAppDispatch, useAppSelector, useAppStateReader } from '../state/hooks';
 import { selectCategoricalDimension, selectCategoricalViewport } from '../state/selectors/axisSelectors';
 import {
+  type BrushData,
   isSamePlacement,
   selectActiveZoomControl,
+  selectBrushData,
   selectDataPlacement,
   selectIsBrushFlipped,
   selectNarrowestBrushWidth,
@@ -58,7 +59,8 @@ function useWriteViewport(): (state: RechartsRootState, viewport: AxisViewport) 
 }
 
 /**
- * Moves the viewport to `startIndex` and `endIndex`, and reports the visible data indexes to `onChange`.
+ * Moves the viewport to `startIndex` and `endIndex`, reports visible indexes to `onChange`, and returns
+ * the data those indexes refer to so the travellers use the same values.
  *
  * One function does both, so that moving the viewport always comes before reporting:
  * - When the props change, or the data points move along the axis, the viewport moves to the data points
@@ -75,15 +77,15 @@ export function useBrushIndexes({
   endIndex,
   onChange,
 }: {
-  startIndex: number | undefined;
-  endIndex: number | undefined;
-  onChange: OnBrushUpdate | undefined;
-}): void {
+  startIndex?: number;
+  endIndex?: number;
+  onChange?: OnBrushUpdate;
+}): BrushData | undefined {
   const readState = useAppStateReader();
   const writeViewport = useWriteViewport();
   const visibleDataIndexes = useAppSelector(selectVisibleDataIndexes);
   const currentPlacement = useAppSelector(selectDataPlacement);
-  const chartData = useChartData();
+  const brushData = useAppSelector(selectBrushData);
 
   /** The indexes last told to the app through `onChange`, or that its own props asked for. */
   const reported = useRef<BrushStartEndIndex | null>(null);
@@ -98,9 +100,12 @@ export function useBrushIndexes({
   const showAndReport = useCallback((): void => {
     // Read from the store: an earlier child can move the viewport before the render that shows it.
     const state = readState();
-    const placement = state == null ? undefined : selectDataPlacement(state);
-    const data = state?.chartData.chartData;
-    if (state == null || placement == null || data == null || data.length === 0) {
+    if (state == null) {
+      return;
+    }
+    const placement = selectDataPlacement(state);
+    const { data } = selectBrushData(state);
+    if (placement == null || data.length === 0) {
       // The axis has no scale yet, or the data is empty. Data that comes back continues from the last indexes.
       return;
     }
@@ -166,7 +171,9 @@ export function useBrushIndexes({
       showAndReport();
     }
     // The selected values are not read: they run the effect again when the viewport or the data changes.
-  }, [visibleDataIndexes, currentPlacement, chartData, showAndReport]);
+  }, [visibleDataIndexes, currentPlacement, brushData, showAndReport]);
+
+  return brushData;
 }
 
 /** Moves one edge of the viewport, up to `minWidth` from the other edge, which keeps its exact value. */

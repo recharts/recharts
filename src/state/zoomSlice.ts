@@ -4,6 +4,7 @@ import type { ZoomGestureSettings } from '../chart/zoom/zoomGestureSettings';
 import { AxisViewport, FULL_VIEWPORT, ZoomViewport } from '../util/zoom/viewport';
 import type { RechartsRootState } from './store';
 import type { AxisId } from './cartesianAxisSlice';
+import type { ChartData } from './chartDataSlice';
 import type { ZoomAnimation } from '../animation/zoomAnimationRegistry';
 
 /**
@@ -48,6 +49,8 @@ export type ZoomControl = {
   /** The axes whose data and direction the Brush follows. */
   xAxisId: AxisId;
   yAxisId: AxisId;
+  /** With no chart rows, a Brush can step through the values of this control's axis. */
+  selectBrushSteps: (state: RechartsRootState, axisType: 'xAxis' | 'yAxis', axisId: AxisId) => ChartData | undefined;
 };
 
 /**

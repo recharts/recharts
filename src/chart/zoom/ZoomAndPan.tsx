@@ -1,10 +1,21 @@
 import * as React from 'react';
 import { useLayoutEffect } from 'react';
 import type { CSSProperties } from 'react';
+import { createSelector } from 'reselect';
+import { uniqBy } from 'es-toolkit';
 import { useIsPanorama } from '../../context/PanoramaContext';
 import { useAppDispatch, useAppSelector } from '../../state/hooks';
 import { removeZoomControl, setZoomControl } from '../../state/zoomSlice';
 import { selectIsZoomSupported } from '../../state/selectors/zoomSelectors';
+import {
+  makeNumber,
+  selectAxisDomain,
+  selectBaseAxis,
+  selectDuplicateDomain,
+  selectSortedDataPoints,
+  toCategoryKey,
+} from '../../state/selectors/axisSelectors';
+import { isNotNil } from '../../util/DataUtils';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
 import { ZoomViewport } from '../../util/zoom/viewport';
 import { DEFAULT_MAX_ZOOM, DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
@@ -134,11 +145,39 @@ function gestureBindings<Bindings extends object>(prop: boolean | Bindings, defa
   return typeof prop === 'object' ? prop : defaults;
 }
 
+const selectNumberSteps = createSelector([selectSortedDataPoints], points =>
+  Array.from(new Set(points?.map(makeNumber).filter(isNotNil))),
+);
+
+// The domain can still contain different Date objects for the same tick. Keep the first one for tickFormatter.
+const selectUniqueCategories = createSelector([selectAxisDomain], domain =>
+  domain == null ? undefined : uniqBy(domain, toCategoryKey),
+);
+
+/**
+ * Series can have different data at the same index. Use the values on the main axis, which cover
+ * the whole data even when zoomed. Only ZoomAndPan supplies this fallback, and only a Brush reads it.
+ */
+const selectBrushSteps: ZoomControl['selectBrushSteps'] = (state, axisType, axisId) => {
+  const axis = selectBaseAxis(state, axisType, axisId);
+  if (axis.type === 'number' && axis.dataKey != null) {
+    return selectNumberSteps(state, axisType, axisId, false);
+  }
+  if (axis.type === 'category' && !axis.allowDuplicatedCategory) {
+    return selectUniqueCategories(state, axisType, axisId, false);
+  }
+  // With repeated categories the domain holds serial numbers and the duplicate domain holds their labels.
+  return selectDuplicateDomain(state, axisType, axisId, false) ?? selectAxisDomain(state, axisType, axisId, false);
+};
+
 /**
  * Registers the control while it is mounted. This keeps the value axis at the domain of all the data while
  * the chart is zoomed, and tells a `Brush` how far to zoom and which axes to follow.
  */
-function useRegisterZoomControl({ maxZoom, xAxisId, yAxisId }: ZoomControl, inert: boolean): void {
+function useRegisterZoomControl(
+  { maxZoom, xAxisId, yAxisId }: Omit<ZoomControl, 'selectBrushSteps'>,
+  inert: boolean,
+): void {
   const id = useId();
   const dispatch = useAppDispatch();
   /*
@@ -155,7 +194,7 @@ function useRegisterZoomControl({ maxZoom, xAxisId, yAxisId }: ZoomControl, iner
   }, [dispatch, id, inert]);
   useLayoutEffect(() => {
     if (!inert) {
-      dispatch(setZoomControl({ id, control: { maxZoom, xAxisId, yAxisId } }));
+      dispatch(setZoomControl({ id, control: { maxZoom, xAxisId, yAxisId, selectBrushSteps } }));
     }
   }, [dispatch, id, maxZoom, xAxisId, yAxisId, inert]);
 }
