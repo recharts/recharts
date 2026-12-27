@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRechartsStore } from '../../src/state/store';
 import {
   addCartesianGraphicalItem,
+  insertCartesianGraphicalItem,
   removeCartesianGraphicalItem,
   replaceCartesianGraphicalItem,
 } from '../../src/state/graphicalItemsSlice';
@@ -82,5 +83,22 @@ describe('graphicalItemsSlice', () => {
 
     // item3 is now in place of item1, and item2 remains on the second position
     expect(selectUnfilteredCartesianItems(store.getState())).toEqual([item3, item2]);
+  });
+
+  it('should insert a cartesian graphical item before a specified existing item id', () => {
+    const store = createRechartsStore();
+    store.dispatch(addCartesianGraphicalItem(item2));
+    store.dispatch(addCartesianGraphicalItem(item3));
+
+    store.dispatch(insertCartesianGraphicalItem({ item: item1, beforeId: item2.id }));
+    expect(selectUnfilteredCartesianItems(store.getState())).toEqual([item1, item2, item3]);
+  });
+
+  it('should append when insertCartesianGraphicalItem beforeId is missing or not found', () => {
+    const store = createRechartsStore();
+    store.dispatch(addCartesianGraphicalItem(item2));
+
+    store.dispatch(insertCartesianGraphicalItem({ item: item1, beforeId: 'non-existent' }));
+    expect(selectUnfilteredCartesianItems(store.getState())).toEqual([item2, item1]);
   });
 });

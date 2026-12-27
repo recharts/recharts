@@ -94,6 +94,11 @@ type ReplacePayload<T> = {
   next: T;
 };
 
+type InsertPayload<T> = {
+  item: T;
+  beforeId?: GraphicalItemId;
+};
+
 const graphicalItemsSlice = createSlice({
   name: 'graphicalItems',
   initialState,
@@ -103,6 +108,20 @@ const graphicalItemsSlice = createSlice({
         state.cartesianItems.push(castDraft(action.payload));
       },
       prepare: prepareAutoBatched<CartesianGraphicalItemSettings>(),
+    },
+    insertCartesianGraphicalItem: {
+      reducer(state, action: PayloadAction<InsertPayload<CartesianGraphicalItemSettings>>) {
+        const { item, beforeId } = action.payload;
+        if (beforeId !== undefined) {
+          const index = current(state).cartesianItems.findIndex(existing => existing.id === beforeId);
+          if (index > -1) {
+            state.cartesianItems.splice(index, 0, castDraft(item));
+            return;
+          }
+        }
+        state.cartesianItems.push(castDraft(item));
+      },
+      prepare: prepareAutoBatched<InsertPayload<CartesianGraphicalItemSettings>>(),
     },
     replaceCartesianGraphicalItem: {
       reducer(state, action: PayloadAction<ReplacePayload<CartesianGraphicalItemSettings>>) {
@@ -153,6 +172,7 @@ const graphicalItemsSlice = createSlice({
 
 export const {
   addCartesianGraphicalItem,
+  insertCartesianGraphicalItem,
   replaceCartesianGraphicalItem,
   removeCartesianGraphicalItem,
   addPolarGraphicalItem,
