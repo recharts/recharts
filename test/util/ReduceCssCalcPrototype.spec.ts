@@ -167,6 +167,21 @@ describe('reduceCSSCalc', () => {
   });
 
   it.each([
+    ['calc(10px - 2 * -3px)', '16px'],
+    ['calc(20px - 6px / -2)', '23px'],
+    ['calc(10px - 0 * 3px)', '10px'],
+    ['calc(10px - 2 * -3px * 2)', '22px'],
+    ['calc(1px + 10px - 2 * -3px)', '17px'],
+    // the minus sign is not a subtraction here
+    ['calc(-2 * -3px)', '6px'],
+    ['calc(10px + -2 * -3px)', '16px'],
+    ['calc(10px - -2 * -3px)', '4px'],
+    ['calc(10px - 2 * 3px)', '4px'],
+  ])('should subtract a product or a quotient that is not positive: %s -> %s', (input, expected) => {
+    expect(reduceCSSCalc(input)).toEqual(expected);
+  });
+
+  it.each([
     ['calc(.em + 1em)', ''],
     ['calc(1em + .)', ''],
     ['calc(1 * .)', ''],
