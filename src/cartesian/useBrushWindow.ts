@@ -198,12 +198,14 @@ function pageXOf(event: MouseEvent | TouchEvent | BrushPointerEvent): number | u
  * The events of a touch go to the element where it started, also after that is removed from the document,
  * and then they never reach the window. Moving to another zIndex layer removes it in the middle of a drag.
  */
-function listenToTouch(element: SVGGElement, onMove: (event: TouchEvent) => void, onEnd: () => void): () => void {
-  element.addEventListener('touchmove', onMove);
+function listenToTouch(element: EventTarget, onMove: (event: TouchEvent) => void, onEnd: () => void): () => void {
+  // An object, because an `EventTarget` does not know that a touchmove listener gets a `TouchEvent`.
+  const moveListener = { handleEvent: onMove };
+  element.addEventListener('touchmove', moveListener);
   element.addEventListener('touchend', onEnd);
   element.addEventListener('touchcancel', onEnd);
   return () => {
-    element.removeEventListener('touchmove', onMove);
+    element.removeEventListener('touchmove', moveListener);
     element.removeEventListener('touchend', onEnd);
     element.removeEventListener('touchcancel', onEnd);
   };
@@ -350,7 +352,8 @@ export function useBrushWindow({
       window.addEventListener('touchcancel', onEnd, true);
       // A second finger can start another drag before the first one ends.
       stopTouchRef.current?.();
-      stopTouchRef.current = 'changedTouches' in event ? listenToTouch(event.currentTarget, onMove, onEnd) : null;
+      // Not `currentTarget`: a custom traveller can render in a portal, and then its events do not pass through that.
+      stopTouchRef.current = 'changedTouches' in event ? listenToTouch(event.target, onMove, onEnd) : null;
     },
     [readState, onMove, onEnd],
   );

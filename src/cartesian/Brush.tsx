@@ -389,12 +389,19 @@ function TravellerLayer({
     const element = ref.current;
     /*
      * Moving to another zIndex layer replaces the DOM elements, and the browser then drops the focus to the body.
-     * If the focus is anywhere else, the user has moved on, so leave it there.
+     * If the focus is anywhere else, the user has moved on, so leave it there, and forget that the traveller had it:
+     * a removed element does not always get a blur event.
      */
-    if (wasFocusedBeforeMount.current && element?.ownerDocument.activeElement === element?.ownerDocument.body) {
-      element?.focus({ preventScroll: true });
+    if (!wasFocusedBeforeMount.current || element == null) {
+      return;
     }
-  }, []);
+    const { activeElement, body } = element.ownerDocument;
+    if (activeElement === body) {
+      element.focus({ preventScroll: true });
+    } else if (!element.contains(activeElement)) {
+      onBlur();
+    }
+  }, [onBlur]);
 
   const ariaLabelBrush = ariaLabel || getAriaLabel(data, startIndex, endIndex, dataKey);
 

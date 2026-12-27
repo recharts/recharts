@@ -1,4 +1,5 @@
 import React, { useLayoutEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { act, createEvent, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Area, Brush, BrushProps, DefaultZIndexes, Line, LineChart, XAxis } from '../../src';
@@ -178,6 +179,36 @@ describe('Brush zIndex', () => {
     });
   });
 
+  describe('custom traveller in a portal', () => {
+    it('should continue a touch drag when zIndex changes in the middle of it', () => {
+      const onChange = vi.fn();
+      const onDragEnd = vi.fn();
+      const Handle = ({ x }: { x?: number }) =>
+        createPortal(
+          <button type="button" data-x={x}>
+            Handle
+          </button>,
+          document.body,
+        );
+      const chart = (zIndex: number) => (
+        <TestChart zIndex={zIndex} traveller={<Handle />} onChange={onChange} onDragEnd={onDragEnd} />
+      );
+      const { rerender } = rechartsTestRender(chart(0));
+      const touched = screen.getAllByRole('button')[0];
+
+      fireEvent.touchStart(touched, { changedTouches: [{ pageX: 20 }] });
+      rerender(chart(1500));
+      flushLayerChange();
+      expect(touched).not.toBeInTheDocument();
+
+      fireEvent.touchMove(touched, { changedTouches: [{ pageX: 140 }] });
+      fireEvent.touchEnd(touched, { changedTouches: [{ pageX: 140 }] });
+      act(() => vi.runOnlyPendingTimers());
+      expect(onChange).toHaveBeenLastCalledWith({ startIndex: 3, endIndex: 10 });
+      expect(onDragEnd).toHaveBeenCalledExactlyOnceWith({ startIndex: 3, endIndex: 10 });
+    });
+  });
+
   describe('keyboard focus', () => {
     it.each([
       { side: 'left', from: 0, to: 1500 },
@@ -215,6 +246,40 @@ describe('Brush zIndex', () => {
       rerender(chart(1500));
 
       expect(button).toHaveFocus();
+    });
+
+    it('should be forgotten when another element takes it while the Brush moves', () => {
+      let takeFocus = false;
+      // Runs when the new traveller is there, and before the Brush looks where the focus is.
+      const Handle = () => {
+        useLayoutEffect(() => {
+          if (takeFocus) {
+            screen.getByRole('button').focus();
+          }
+        }, []);
+        return <rect />;
+      };
+      const chart = (zIndex: number) => (
+        <>
+          <button type="button">Other</button>
+          <TestChart zIndex={zIndex} traveller={<Handle />} />
+        </>
+      );
+      const { container, rerender } = rechartsTestRender(chart(0));
+      act(() => getTraveller(container, 'left').focus());
+
+      takeFocus = true;
+      rerender(chart(1500));
+      flushLayerChange();
+      const button = screen.getByRole('button');
+      expect(button).toHaveFocus();
+      expect(container.querySelectorAll('.recharts-brush-texts')).toHaveLength(0);
+
+      takeFocus = false;
+      act(() => button.blur());
+      rerender(chart(50));
+      flushLayerChange();
+      expect(container.ownerDocument.body).toHaveFocus();
     });
 
     it('should not be taken when no traveller had it', () => {
