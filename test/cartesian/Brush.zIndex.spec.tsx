@@ -1,0 +1,191 @@
+import React from 'react';
+import { act, fireEvent, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { Area, Brush, BrushProps, DefaultZIndexes, Line, LineChart, XAxis } from '../../src';
+import { rechartsTestRender } from '../helper/createSelectorTestCase';
+import { assertZIndexLayerOrder } from '../helper/assertZIndexLayerOrder';
+
+const data = Array.from({ length: 11 }, (_, index) => ({ name: `day ${index}`, value: (index % 4) + 1 }));
+
+/** The travellers are 10 pixels wide, so they move over 400 pixels: 40 pixels per data point. */
+const TestChart = ({ children, ...props }: BrushProps<unknown, unknown>) => (
+  <LineChart width={500} height={300} data={data}>
+    <XAxis dataKey="name" />
+    <Line dataKey="value" isAnimationActive={false} />
+    <Brush x={20} y={100} width={410} travellerWidth={10} {...props}>
+      {children}
+    </Brush>
+  </LineChart>
+);
+
+function getOne(container: Element, selector: string): SVGElement {
+  const elements = container.querySelectorAll<SVGElement>(selector);
+  expect(elements).toHaveLength(1);
+  return elements[0];
+}
+
+function getTraveller(container: Element, side: 'left' | 'right'): SVGElement {
+  const travellers = container.querySelectorAll<SVGElement>('.recharts-brush-traveller');
+  expect(travellers).toHaveLength(2);
+  return travellers[side === 'left' ? 0 : 1];
+}
+
+/** A new layer takes a few renders: it is registered first, then it gets its element, and then the Brush moves there. */
+function flushLayerChange(): void {
+  for (let i = 0; i < 4; i++) {
+    act(() => vi.runOnlyPendingTimers());
+  }
+}
+
+const mainLine = '.recharts-line:not(.recharts-brush *)';
+
+describe('Brush zIndex', () => {
+  it.each([undefined, 0])('should render in the default layer, behind the series, when zIndex is %s', zIndex => {
+    const { container } = rechartsTestRender(<TestChart zIndex={zIndex} />);
+    const brush = getOne(container, '.recharts-brush');
+
+    expect(brush.closest('[class^="recharts-zIndex-layer"]')).toBeNull();
+    assertZIndexLayerOrder({ front: getOne(container, mainLine), back: brush });
+  });
+
+  it('should render above the series, the axes and the active dots when zIndex is higher than theirs', () => {
+    const { container } = rechartsTestRender(<TestChart zIndex={DefaultZIndexes.activeDot + 1} />);
+    const brush = getOne(container, '.recharts-brush');
+
+    expect(brush.parentElement).toHaveClass('recharts-zIndex-layer_1201');
+    assertZIndexLayerOrder({ front: brush, back: getOne(container, mainLine) });
+    assertZIndexLayerOrder({ front: brush, back: getOne(container, '.recharts-cartesian-axis-line') });
+  });
+
+  it('should render the preview inside of the raised Brush, between the background and the slide', () => {
+    const { container } = rechartsTestRender(
+      <TestChart zIndex={1500}>
+        <Area dataKey="value" isAnimationActive={false} />
+      </TestChart>,
+    );
+    const brush = getOne(container, '.recharts-zIndex-layer_1500 > .recharts-brush');
+    const preview = getOne(container, '.recharts-area');
+
+    expect(brush).toContainElement(getOne(container, '.recharts-area'));
+    assertZIndexLayerOrder({ front: preview, back: getOne(brush, ':scope > rect:first-child') });
+    assertZIndexLayerOrder({ front: getOne(brush, '.recharts-brush-slide'), back: preview });
+    expect(getOne(preview, '.recharts-area-area').getAttribute('d')).toBeTruthy();
+  });
+
+  it('should keep one Brush with its preview and its selection when zIndex changes', () => {
+    const chart = (zIndex: number | undefined) => (
+      <TestChart zIndex={zIndex} startIndex={2} endIndex={6}>
+        <Area dataKey="value" isAnimationActive={false} />
+      </TestChart>
+    );
+    const { container, rerender } = rechartsTestRender(chart(undefined));
+    const getWindow = () => {
+      const slide = getOne(container, '.recharts-brush-slide');
+      return { x: slide.getAttribute('x'), width: slide.getAttribute('width') };
+    };
+    const initialWindow = getWindow();
+    const initialPreview = getOne(container, '.recharts-brush .recharts-area-area').getAttribute('d');
+
+    [1500, 50, 0].forEach(zIndex => {
+      rerender(chart(zIndex));
+
+      const brush = getOne(container, '.recharts-brush');
+      const layer = brush.closest('[class^="recharts-zIndex-layer"]');
+      expect(layer?.getAttribute('class')).toBe(zIndex === 0 ? undefined : `recharts-zIndex-layer_${zIndex}`);
+      expect(getWindow()).toEqual(initialWindow);
+      expect(getOne(brush, '.recharts-area-area')).toHaveAttribute('d', initialPreview);
+    });
+  });
+
+  describe('dragging', () => {
+    it.each([0, 1500])('should zoom when a traveller is dragged at zIndex %s', zIndex => {
+      const onChange = vi.fn();
+      const { container } = rechartsTestRender(<TestChart zIndex={zIndex} onChange={onChange} />);
+
+      fireEvent.mouseDown(getTraveller(container, 'left'), { clientX: 20 });
+      fireEvent.mouseMove(window, { clientX: 140 });
+      fireEvent.mouseUp(window);
+
+      expect(onChange).toHaveBeenLastCalledWith({ startIndex: 3, endIndex: 10 });
+    });
+
+    it.each([
+      { from: 0, to: 1500 },
+      { from: 1500, to: 0 },
+      { from: 1500, to: 50 },
+    ])('should continue a touch drag when zIndex changes from $from to $to in the middle of it', ({ from, to }) => {
+      const onChange = vi.fn();
+      const onDragEnd = vi.fn();
+      const chart = (zIndex: number) => <TestChart zIndex={zIndex} onChange={onChange} onDragEnd={onDragEnd} />;
+      const { container, rerender } = rechartsTestRender(chart(from));
+      // A browser sends all events of a touch to the element where it started, even when that is not in the document.
+      const touched = getTraveller(container, 'left');
+
+      fireEvent.touchStart(touched, { changedTouches: [{ pageX: 20 }] });
+      fireEvent.touchMove(touched, { changedTouches: [{ pageX: 60 }] });
+      act(() => vi.runOnlyPendingTimers());
+      expect(onChange).toHaveBeenLastCalledWith({ startIndex: 1, endIndex: 10 });
+
+      rerender(chart(to));
+      fireEvent.touchMove(touched, { changedTouches: [{ pageX: 140 }] });
+      act(() => vi.runOnlyPendingTimers());
+      expect(onChange).toHaveBeenLastCalledWith({ startIndex: 3, endIndex: 10 });
+      expect(onDragEnd).not.toHaveBeenCalled();
+
+      fireEvent.touchEnd(touched, { changedTouches: [{ pageX: 140 }] });
+      expect(onDragEnd).toHaveBeenCalledExactlyOnceWith({ startIndex: 3, endIndex: 10 });
+
+      // The new layer applies now that the drag has ended.
+      flushLayerChange();
+      const layer = getOne(container, '.recharts-brush').closest('[class^="recharts-zIndex-layer"]');
+      expect(layer?.getAttribute('class')).toBe(to === 0 ? undefined : `recharts-zIndex-layer_${to}`);
+    });
+  });
+
+  describe('keyboard focus', () => {
+    it.each([
+      { side: 'left', from: 0, to: 1500 },
+      { side: 'right', from: 1500, to: 0 },
+      { side: 'right', from: 1500, to: 50 },
+    ] as const)('should stay on the $side traveller when zIndex changes from $from to $to', ({ side, from, to }) => {
+      const onChange = vi.fn();
+      const { container, rerender } = rechartsTestRender(<TestChart zIndex={from} onChange={onChange} />);
+      act(() => getTraveller(container, side).focus());
+
+      rerender(<TestChart zIndex={to} onChange={onChange} />);
+
+      const traveller = getTraveller(container, side);
+      expect(traveller).toHaveFocus();
+      expect(container.querySelectorAll('.recharts-brush-texts')).toHaveLength(1);
+
+      fireEvent.keyDown(traveller, { key: side === 'left' ? 'ArrowRight' : 'ArrowLeft' });
+      expect(onChange).toHaveBeenLastCalledWith(
+        side === 'left' ? { startIndex: 1, endIndex: 10 } : { startIndex: 0, endIndex: 9 },
+      );
+    });
+
+    it('should not be taken from another element when zIndex changes', () => {
+      const chart = (zIndex: number) => (
+        <>
+          <button type="button">Other</button>
+          <TestChart zIndex={zIndex} />
+        </>
+      );
+      const { container, rerender } = rechartsTestRender(chart(0));
+      const button = screen.getByRole('button');
+      act(() => getTraveller(container, 'left').focus());
+      act(() => button.focus());
+
+      rerender(chart(1500));
+
+      expect(button).toHaveFocus();
+    });
+
+    it('should not be taken when no traveller had it', () => {
+      const { container, rerender } = rechartsTestRender(<TestChart zIndex={0} />);
+      rerender(<TestChart zIndex={1500} />);
+
+      expect(container.ownerDocument.body).toHaveFocus();
+    });
+  });
+});
