@@ -649,7 +649,7 @@ export const selectResolvedAxisInteractionState = createSelector(
     click: resolveAxisInteraction(axisInteraction.click, clickResolution),
   }),
 );
-const selectTooltipEventType: (state: RechartsRootState) => TooltipEventType | undefined = createSelector(
+export const selectTooltipEventType: (state: RechartsRootState) => TooltipEventType | undefined = createSelector(
   [selectDefaultTooltipEventType, selectValidateTooltipEventTypes, selectTooltipSettings],
   (defaultTooltipEventType, validateTooltipEventType, settings: TooltipSettingsState) =>
     combineTooltipEventType(settings.shared, defaultTooltipEventType, validateTooltipEventType),
