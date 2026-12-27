@@ -64,7 +64,7 @@ import { SetTooltipEntrySettings } from '../state/SetTooltipEntrySettings';
 import { SetErrorBarContext } from '../context/ErrorBarContext';
 import { GraphicalItemClipPath, useNeedsClip } from './GraphicalItemClipPath';
 import { useChartLayout } from '../context/chartLayoutContext';
-import { selectBarRectangles } from '../state/selectors/barSelectors';
+import { selectBarData, selectBarRectangles } from '../state/selectors/barSelectors';
 import { BaseAxisWithScale } from '../state/selectors/axisSelectors';
 import { useAppSelector } from '../state/hooks';
 import { useIsPanorama } from '../context/PanoramaContext';
@@ -81,7 +81,7 @@ import {
   SVGPropsNoEvents,
 } from '../util/svgPropertiesNoEvents';
 import { AnimatedItems, AnimationInterpolateFn, useAnimationCallbacks } from '../animation/AnimatedItems';
-import { AnimationMatchByProp, matchAppend } from '../animation/matchBy';
+import { AnimationMatchByProp, matchAppend, matchAppendByDataIndex } from '../animation/matchBy';
 import { EasingInput } from '../animation/easing';
 import { WithoutId } from '../util/useUniqueId';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
@@ -1179,6 +1179,8 @@ const sameBars: SameItems<ReadonlyArray<BarRectangleItem> | undefined> = (previo
     previous.length === next.length &&
     previous.every((rect, index) => rect.payload === next[index]?.payload && equal(rect.value, next[index]?.value)));
 
+const getDataIndex = (rect: BarRectangleItem): number => rect.originalDataIndex;
+
 function RectanglesWithAnimation({
   props,
   previousRectanglesRef,
@@ -1193,10 +1195,19 @@ function RectanglesWithAnimation({
     animationDuration,
     animationEasing,
     animationInterpolateFn,
+    animationMatchBy,
     layout,
     xAxisId,
     yAxisId,
+    id,
   } = props;
+
+  const dataLength = useAppSelector(state => selectBarData(state, id)?.length) ?? 0;
+  // Bars without a size have no rectangle, so the position of a rectangle is not always the position of its data entry.
+  const matchBy = React.useMemo(
+    () => (animationMatchBy === matchAppend ? matchAppendByDataIndex(getDataIndex, dataLength) : animationMatchBy),
+    [animationMatchBy, dataLength],
+  );
 
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks(
     props.onAnimationStart,
@@ -1240,7 +1251,7 @@ function RectanglesWithAnimation({
         onAnimationEnd={handleAnimationEnd}
         animationInterpolateFn={zoomAwareInterpolate}
         isFinalFrameTarget={animationInterpolateFn === defaultBarAnimateItems}
-        animationMatchBy={props.animationMatchBy}
+        animationMatchBy={matchBy}
         layout={layout}
       >
         {(stepData, animationElapsedTime, isEntrance) => (

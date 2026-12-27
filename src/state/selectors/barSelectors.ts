@@ -345,6 +345,15 @@ export const selectStackedMinPointSizeShift: (
   },
 );
 
+/**
+ * The data entries that the Bar draws. There can be fewer rectangles than entries, because
+ * `computeBarRectangles` skips the entries that have no size.
+ */
+export const selectBarData = (state: RechartsRootState, id: GraphicalItemId): ChartData | undefined => {
+  const ownData = selectSynchronisedBarSettings(state, id)?.data;
+  return ownData != null && ownData.length > 0 ? ownData : selectChartDataState(state).chartData;
+};
+
 export const selectBarRectangles: (
   state: RechartsRootState,
   id: GraphicalItemId,
@@ -360,7 +369,7 @@ export const selectBarRectangles: (
     selectYAxisTicks,
     selectBarPosition,
     selectChartLayout,
-    selectChartDataState,
+    selectBarData,
     selectAxisBandSize,
     selectStackedDataOfItem,
     selectStackedMinPointSizeShift,
@@ -376,7 +385,7 @@ export const selectBarRectangles: (
     yAxisTicks,
     pos: BarPositionPosition | undefined,
     layout: LayoutType,
-    { chartData },
+    displayedData: ChartData | undefined,
     bandSize,
     stackedData,
     stackedMinPointSizeShift: ReadonlyArray<number> | undefined,
@@ -392,20 +401,9 @@ export const selectBarRectangles: (
       yAxis == null ||
       xAxisTicks == null ||
       yAxisTicks == null ||
-      bandSize == null
+      bandSize == null ||
+      displayedData == null
     ) {
-      return undefined;
-    }
-    const { data } = barSettings;
-
-    let displayedData: ChartData | undefined;
-    if (data != null && data.length > 0) {
-      displayedData = data;
-    } else {
-      displayedData = chartData;
-    }
-
-    if (displayedData == null) {
       return undefined;
     }
 

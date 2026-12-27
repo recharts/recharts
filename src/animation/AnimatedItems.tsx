@@ -3,7 +3,7 @@ import { MutableRefObject, ReactNode, useCallback, useEffect, useState } from 'r
 import { JavascriptAnimate } from './JavascriptAnimate';
 import { EasingInput } from './easing';
 import { useAnimationId } from '../util/useAnimationId';
-import { AnimationItem, AnimationMatchByProp, matchAnimationItems, matchByIndex } from './matchBy';
+import { AnimationItem, AnimationMatchByProp, ItemsMatcher, matchAnimationItems, matchByIndex } from './matchBy';
 import { useAnimationStartSnapshot } from './useAnimationStartSnapshot';
 import { CartesianLayout, PolarLayout } from '../util/types';
 
@@ -116,8 +116,10 @@ export type AnimatedItemsProps<ItemType, LayoutType extends CartesianLayout | Po
    *
    * Use `matchByDataKey('someKey')` for time-series or streaming charts
    * where items should be matched by their data identity rather than position.
+   *
+   * A series can also pass its own {@link ItemsMatcher}.
    */
-  animationMatchBy?: AnimationMatchByProp<ItemType>;
+  animationMatchBy?: AnimationMatchByProp<ItemType> | ItemsMatcher<ItemType>;
   /**
    * Optional guard for updating previousItemsRef. Default: `(animationElapsedTime) => animationElapsedTime > 0`.
    * Line uses `(animationElapsedTime) => animationElapsedTime > 0 && totalLength > 0` to avoid updating before SVG path is measured.

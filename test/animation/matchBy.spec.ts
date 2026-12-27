@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { AnimationItem } from '../../src';
-import { matchAppend, matchAnimationItems, matchByDataKey, matchByIndex } from '../../src/animation/matchBy';
+import {
+  matchAppend,
+  matchAppendByDataIndex,
+  matchAnimationItems,
+  matchByDataKey,
+  matchByIndex,
+} from '../../src/animation/matchBy';
 
 interface TestItem {
   x: number;
@@ -299,6 +305,32 @@ describe('matchAnimationItems', () => {
         undefined,
       ]);
       expectRemovedPrevItems(result, []);
+    });
+  });
+
+  describe('with matchAppendByDataIndex', () => {
+    const item = (index: number, y: number): TestItem => ({ x: index, y });
+    const matchBy = (dataLength: number) => matchAppendByDataIndex<TestItem>(({ x }) => x, dataLength);
+
+    it('should pair the items of the same entry and keep the order of the data', () => {
+      const prev = [item(0, 1), item(1, 1), item(3, 1)];
+      const next = [item(0, 2), item(2, 2), item(3, 2)];
+
+      expect(matchAnimationItems(prev, next, matchBy(4))).toEqual([
+        { status: 'matched', prev: prev[0], next: next[0] },
+        { status: 'removed', prev: prev[1] },
+        { status: 'added', next: next[1] },
+        { status: 'matched', prev: prev[2], next: next[2] },
+      ]);
+    });
+
+    it('should drop the previous items whose entry is not in the data anymore', () => {
+      const prev = [item(0, 1), item(1, 1), item(2, 1)];
+
+      expect(matchAnimationItems(prev, [], matchBy(2))).toEqual([
+        { status: 'removed', prev: prev[0] },
+        { status: 'removed', prev: prev[1] },
+      ]);
     });
   });
 

@@ -213,6 +213,46 @@ function matchByKey<T>(
 }
 
 /**
+ * A matching strategy that pairs all the items at once, unlike {@link AnimationMatchBy} that gives a key to one item.
+ *
+ * @internal
+ */
+export type ItemsMatcher<T> = {
+  readonly match: (prevItems: ReadonlyArray<T>, nextItems: ReadonlyArray<T>) => ReadonlyArray<AnimationItem<T>>;
+};
+
+/**
+ * Same as {@link matchAppend}, for a series that skips some of its data entries, as `Bar` does with the entries that
+ * have no size. The position of an item is then not the position of its entry, so items are paired by the index of
+ * the entry. An item that is gone while its entry is still in the data is `removed`, so it can animate out.
+ *
+ * Only the series that needs it should import it, so that the other ones do not bundle it.
+ *
+ * @internal
+ */
+export function matchAppendByDataIndex<T>(getDataIndex: (item: T) => number, dataLength: number): ItemsMatcher<T> {
+  return {
+    match: (prevItems, nextItems) => {
+      const prevByIndex = new Map(prevItems.map(item => [getDataIndex(item), item]));
+      const nextByIndex = new Map(nextItems.map(item => [getDataIndex(item), item]));
+      const tagged: AnimationItem<T>[] = [];
+      for (let i = 0; i < dataLength; i++) {
+        const prev = prevByIndex.get(i);
+        const next = nextByIndex.get(i);
+        if (prev != null && next != null) {
+          tagged.push({ status: 'matched', prev, next });
+        } else if (next != null) {
+          tagged.push({ status: 'added', next });
+        } else if (prev != null) {
+          tagged.push({ status: 'removed', prev });
+        }
+      }
+      return tagged;
+    },
+  };
+}
+
+/**
  * Match previous items to next items using the given matching strategy and return tagged animation items.
  *
  * On first render, all next items are returned as `{ status: 'added' }`.
@@ -223,7 +263,7 @@ function matchByKey<T>(
 export function matchAnimationItems<T>(
   prevItems: ReadonlyArray<T> | null,
   nextItems: ReadonlyArray<T> | undefined,
-  matchBy: AnimationMatchByProp<T>,
+  matchBy: AnimationMatchByProp<T> | ItemsMatcher<T>,
 ): ReadonlyArray<AnimationItem<T>> | null {
   if (nextItems == null) {
     return null;
@@ -236,6 +276,9 @@ export function matchAnimationItems<T>(
   }
   if (matchBy === matchAppend) {
     return matchAppendImpl(prevItems, nextItems);
+  }
+  if (typeof matchBy === 'object') {
+    return matchBy.match(prevItems, nextItems);
   }
   return matchByKey(prevItems, nextItems, matchBy);
 }
