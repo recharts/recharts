@@ -194,6 +194,21 @@ function pageXOf(event: MouseEvent | TouchEvent | BrushPointerEvent): number | u
   return 'changedTouches' in event ? event.changedTouches[0]?.pageX : event.pageX;
 }
 
+/**
+ * The events of a touch go to the element where it started, also after that is removed from the document,
+ * and then they never reach the window. Moving to another zIndex layer removes it in the middle of a drag.
+ */
+function listenToTouch(element: SVGGElement, onMove: (event: TouchEvent) => void, onEnd: () => void): () => void {
+  element.addEventListener('touchmove', onMove);
+  element.addEventListener('touchend', onEnd);
+  element.addEventListener('touchcancel', onEnd);
+  return () => {
+    element.removeEventListener('touchmove', onMove);
+    element.removeEventListener('touchend', onEnd);
+    element.removeEventListener('touchcancel', onEnd);
+  };
+}
+
 type Drag = {
   target: 'slide' | BrushTravellerId;
   startPageX: number;
@@ -259,6 +274,7 @@ export function useBrushWindow({
   const visible = useAppSelector(selectVisibleDataIndexes) ?? noDataIndexes;
 
   const dragRef = useRef<Drag | null>(null);
+  const stopTouchRef = useRef<(() => void) | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   // Read at event time, so the window listeners need not be attached again when these change.
   const latest = useRef({ width, gap, onDragEnd });
@@ -301,6 +317,8 @@ export function useBrushWindow({
     window.removeEventListener('mouseup', onEnd, true);
     window.removeEventListener('touchend', onEnd, true);
     window.removeEventListener('touchcancel', onEnd, true);
+    stopTouchRef.current?.();
+    stopTouchRef.current = null;
     const state = readState();
     if (wasDragging && state != null) {
       latest.current.onDragEnd?.(selectVisibleDataIndexes(state));
@@ -330,6 +348,9 @@ export function useBrushWindow({
       window.addEventListener('mouseup', onEnd, true);
       window.addEventListener('touchend', onEnd, true);
       window.addEventListener('touchcancel', onEnd, true);
+      // A second finger can start another drag before the first one ends.
+      stopTouchRef.current?.();
+      stopTouchRef.current = 'changedTouches' in event ? listenToTouch(event.currentTarget, onMove, onEnd) : null;
     },
     [readState, onMove, onEnd],
   );

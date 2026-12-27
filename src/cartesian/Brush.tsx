@@ -41,6 +41,7 @@ import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaul
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
 import { RechartsFill } from '../fill/RechartsFill';
 import { splitFill, useFillPaint } from '../fill/fillDefinitions';
+import { getZIndexFromUnknown } from '../zIndex/getZIndexFromUnknown';
 import { ZIndexLayer } from '../zIndex/ZIndexLayer';
 import { BrushPointerEvent, BrushTravellerId, useBrushIndexes, useBrushWindow } from './useBrushWindow';
 
@@ -208,7 +209,6 @@ export interface BrushProps<DataPointType, DataValueType> extends DataConsumer<D
    * the more on top it will be rendered.
    * Components with higher zIndex will appear in front of components with lower zIndex.
    * If undefined or 0, the content is rendered in the default layer without portals.
-   * A change during a drag applies when the drag ends.
    *
    * @since 3.12
    * @defaultValue 0
@@ -604,7 +604,6 @@ function BrushInternal(props: BrushInternalProps) {
     gap,
     onChange,
     onDragEnd,
-    zIndex,
   } = props;
   const data = useChartData();
   const { x, y, width } = useAppSelector(selectBrushDimensions) ?? noDimensions;
@@ -629,15 +628,6 @@ function BrushInternal(props: BrushInternalProps) {
     travellerDragStartHandlers,
     onTravellerMoveKeyboard,
   } = useBrushWindow({ x, width: Math.max(width - travellerWidth, 0), gap, onDragEnd });
-
-  /*
-   * Another zIndex layer means new DOM elements. The events of a touch go to the element where it started,
-   * also after that is removed, and then they never reach the window. So the layer stays the same during a drag.
-   */
-  const [layerZIndex, setLayerZIndex] = useState(zIndex);
-  if (!isDragging && layerZIndex !== zIndex) {
-    setLayerZIndex(zIndex);
-  }
 
   const travellerProps = useMemo(
     (): BrushLayoutProps => ({
@@ -668,7 +658,7 @@ function BrushInternal(props: BrushInternalProps) {
   const style = generatePrefixStyle('userSelect', 'none');
 
   return (
-    <ZIndexLayer zIndex={layerZIndex}>
+    <ZIndexLayer zIndex={getZIndexFromUnknown(props, 0)}>
       <Layer className={clsx('recharts-brush', className)} style={style}>
         {fillDefinition != null && <defs>{fillDefinition}</defs>}
         <Background x={x} y={calculatedY} width={width} height={height} fill={fill} stroke={stroke} />

@@ -1,5 +1,5 @@
-import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react';
+import React, { useLayoutEffect } from 'react';
+import { act, createEvent, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Area, Brush, BrushProps, DefaultZIndexes, Line, LineChart, XAxis } from '../../src';
 import { rechartsTestRender } from '../helper/createSelectorTestCase';
@@ -40,7 +40,7 @@ function flushLayerChange(): void {
 const mainLine = '.recharts-line:not(.recharts-brush *)';
 
 describe('Brush zIndex', () => {
-  it.each([undefined, 0])('should render in the default layer, behind the series, when zIndex is %s', zIndex => {
+  it.each([undefined, 0, NaN])('should render in the default layer, behind the series, when zIndex is %s', zIndex => {
     const { container } = rechartsTestRender(<TestChart zIndex={zIndex} />);
     const brush = getOne(container, '.recharts-brush');
 
@@ -48,13 +48,19 @@ describe('Brush zIndex', () => {
     assertZIndexLayerOrder({ front: getOne(container, mainLine), back: brush });
   });
 
-  it('should render above the series, the axes and the active dots when zIndex is higher than theirs', () => {
+  it('should render above the series and the axes when zIndex is higher than theirs', () => {
     const { container } = rechartsTestRender(<TestChart zIndex={DefaultZIndexes.activeDot + 1} />);
     const brush = getOne(container, '.recharts-brush');
 
     expect(brush.parentElement).toHaveClass('recharts-zIndex-layer_1201');
     assertZIndexLayerOrder({ front: brush, back: getOne(container, mainLine) });
     assertZIndexLayerOrder({ front: brush, back: getOne(container, '.recharts-cartesian-axis-line') });
+  });
+
+  it('should render in its own layer when zIndex is a fraction', () => {
+    const { container } = rechartsTestRender(<TestChart zIndex={1500.5} />);
+
+    expect(getOne(container, '.recharts-brush').parentElement).toHaveClass('recharts-zIndex-layer_1500.5');
   });
 
   it('should render the preview inside of the raised Brush, between the background and the slide', () => {
@@ -127,6 +133,11 @@ describe('Brush zIndex', () => {
       expect(onChange).toHaveBeenLastCalledWith({ startIndex: 1, endIndex: 10 });
 
       rerender(chart(to));
+      flushLayerChange();
+      expect(touched).not.toBeInTheDocument();
+      const layer = getOne(container, '.recharts-brush').closest('[class^="recharts-zIndex-layer"]');
+      expect(layer?.getAttribute('class')).toBe(to === 0 ? undefined : `recharts-zIndex-layer_${to}`);
+
       fireEvent.touchMove(touched, { changedTouches: [{ pageX: 140 }] });
       act(() => vi.runOnlyPendingTimers());
       expect(onChange).toHaveBeenLastCalledWith({ startIndex: 3, endIndex: 10 });
@@ -135,10 +146,35 @@ describe('Brush zIndex', () => {
       fireEvent.touchEnd(touched, { changedTouches: [{ pageX: 140 }] });
       expect(onDragEnd).toHaveBeenCalledExactlyOnceWith({ startIndex: 3, endIndex: 10 });
 
-      // The new layer applies now that the drag has ended.
+      fireEvent.touchMove(touched, { changedTouches: [{ pageX: 300 }] });
+      act(() => vi.runOnlyPendingTimers());
+      expect(onChange).toHaveBeenLastCalledWith({ startIndex: 3, endIndex: 10 });
+    });
+
+    it('should continue a touch drag that starts while the Brush still moves to another layer', () => {
+      const onChange = vi.fn();
+      const onLayerRequested = vi.fn();
+      const Chart = ({ zIndex }: { zIndex: number }) => {
+        // Runs when the Brush has asked for the layer, and before that layer is there.
+        useLayoutEffect(() => onLayerRequested(zIndex), [zIndex]);
+        return <TestChart zIndex={zIndex} onChange={onChange} />;
+      };
+      const { container, rerender } = rechartsTestRender(<Chart zIndex={1500} />);
+      const touched = getTraveller(container, 'left');
+      onLayerRequested.mockImplementationOnce(() => {
+        expect(touched).toBeInTheDocument();
+        // Not `fireEvent`: that has its own `act`, and this already runs inside of one.
+        touched.dispatchEvent(createEvent.touchStart(touched, { changedTouches: [{ pageX: 20 }] }));
+      });
+
+      rerender(<Chart zIndex={50} />);
+      expect(onLayerRequested).toHaveBeenLastCalledWith(50);
       flushLayerChange();
-      const layer = getOne(container, '.recharts-brush').closest('[class^="recharts-zIndex-layer"]');
-      expect(layer?.getAttribute('class')).toBe(to === 0 ? undefined : `recharts-zIndex-layer_${to}`);
+      expect(touched).not.toBeInTheDocument();
+
+      fireEvent.touchMove(touched, { changedTouches: [{ pageX: 140 }] });
+      act(() => vi.runOnlyPendingTimers());
+      expect(onChange).toHaveBeenLastCalledWith({ startIndex: 3, endIndex: 10 });
     });
   });
 

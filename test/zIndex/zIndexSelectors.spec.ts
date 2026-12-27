@@ -84,6 +84,17 @@ describe('zIndexSelectors', () => {
       ]);
     });
 
+    it('should keep fractional zIndexes', () => {
+      const store = createRechartsStore();
+
+      store.dispatch(registerZIndexPortal({ zIndex: 100.5 }));
+      store.dispatch(registerZIndexPortal({ zIndex: -0.5 }));
+
+      expect(selectAllRegisteredZIndexes(store.getState())).toEqual([
+        -100, -50, -0.5, 100, 100.5, 200, 300, 400, 500, 600, 1000, 1100, 1200, 1900, 2000,
+      ]);
+    });
+
     it('should memoize results based on array contents', () => {
       const store = createRechartsStore();
 
