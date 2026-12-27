@@ -156,6 +156,7 @@ describe('reduceCSSCalc', () => {
     ['calc(1Em + 2em)', '3em'],
     ['calc(1IN + 4px)', '100px'],
     ['calc(1q - 1Q)', '0px'],
+    ['calc(50.8q + 50.8Q)', '96px'], // 101.6 quarter-millimeters equal one inch
   ])('should treat CSS length units as case-insensitive: %s -> %s', (input, expected) => {
     expect(reduceCSSCalc(input)).toEqual(expected);
   });
