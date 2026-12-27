@@ -227,14 +227,15 @@ type BrushInternalProps = InternalProps & {
   fillDefinition?: ReactNode;
 };
 
-/**
- * What the travellers and the text read: the props, with the position and the selected indexes.
- */
-type BrushLayoutProps = BrushInternalProps & {
+type BrushWithDataProps = BrushInternalProps & {
   x: number;
   y: number;
   width: number;
   data: ChartData;
+};
+
+/** What the travellers and the text read, including the selected indexes. */
+type BrushLayoutProps = BrushWithDataProps & {
   startIndex: number;
   endIndex: number;
 };
@@ -478,26 +479,27 @@ function useFitValueAxis(): void {
   }, [dispatch, hasValueAxisFit]);
 }
 
-const noData: ChartData = [];
 const noDimensions = { x: 0, y: 0, width: 0 };
 const axisValue = (value: unknown): unknown => value;
 
-function BrushInternal(props: BrushInternalProps) {
+function BrushWithData(props: BrushWithDataProps) {
   const {
     className,
     children,
-    dy,
+    x,
+    y,
+    width,
     height,
     alwaysShowText,
     fill,
     fillDefinition,
     stroke,
     travellerWidth,
+    data,
+    dataKey,
     gap,
     onDragEnd,
   } = props;
-  const { x, y, width } = useAppSelector(selectBrushDimensions) ?? noDimensions;
-  const calculatedY = y + (dy ?? 0);
   const [isTextActive, setIsTextActive] = useState(false);
   const showText = useCallback(() => setIsTextActive(true), []);
   const hideText = useCallback(() => setIsTextActive(false), []);
@@ -505,12 +507,6 @@ function BrushInternal(props: BrushInternalProps) {
   const onFocus = useCallback(() => setIsTravellerFocused(true), []);
   const onBlur = useCallback(() => setIsTravellerFocused(false), []);
 
-  useRegisterZoomAnimation(zoomAwareAnimation);
-  useBrushSelectionSynchronisation();
-  useFitValueAxis();
-  const brushData = useBrushIndexes(props);
-  const data = brushData?.data ?? noData;
-  const dataKey = brushData?.isAxisData ? axisValue : props.dataKey;
   const {
     startX,
     endX,
@@ -530,42 +526,25 @@ function BrushInternal(props: BrushInternalProps) {
       ariaLabel:
         props.ariaLabel ||
         (leftText == null || rightText == null ? undefined : `Min value: ${leftText}, Max value: ${rightText}`),
-      x,
-      y: calculatedY,
-      width,
-      data,
-      dataKey,
       startIndex: leftIndex,
       endIndex: rightIndex,
     }),
-    [props, x, calculatedY, width, data, dataKey, leftIndex, rightIndex, leftText, rightText],
+    [props, leftIndex, rightIndex, leftText, rightText],
   );
-
-  if (
-    data.length === 0 ||
-    !isNumber(x) ||
-    !isNumber(y) ||
-    !isNumber(width) ||
-    !isNumber(height) ||
-    width <= 0 ||
-    height <= 0
-  ) {
-    return null;
-  }
 
   const style = generatePrefixStyle('userSelect', 'none');
 
   return (
     <Layer className={clsx('recharts-brush', className)} style={style}>
       {fillDefinition != null && <defs>{fillDefinition}</defs>}
-      <Background x={x} y={calculatedY} width={width} height={height} fill={fill} stroke={stroke} />
+      <Background x={x} y={y} width={width} height={height} fill={fill} stroke={stroke} />
       {React.Children.toArray(children).length > 0 && (
         <PanoramaContextProvider>
-          <BrushPanoramaSurface y={calculatedY}>{children}</BrushPanoramaSurface>
+          <BrushPanoramaSurface y={y}>{children}</BrushPanoramaSurface>
         </PanoramaContextProvider>
       )}
       <Slide
-        y={calculatedY}
+        y={y}
         height={height}
         stroke={stroke}
         travellerWidth={travellerWidth}
@@ -608,6 +587,38 @@ function BrushInternal(props: BrushInternalProps) {
         <BrushText layout={travellerProps} startX={startX} endX={endX} />
       )}
     </Layer>
+  );
+}
+
+function BrushInternal(props: BrushInternalProps) {
+  const { x, y, width } = useAppSelector(selectBrushDimensions) ?? noDimensions;
+  const { height, dy } = props;
+  useRegisterZoomAnimation(zoomAwareAnimation);
+  useBrushSelectionSynchronisation();
+  useFitValueAxis();
+  const brushData = useBrushIndexes(props);
+  // Unmount the interaction handlers with the travellers, including when ZoomAndPan withdraws their steps.
+  if (
+    brushData == null ||
+    brushData.data.length === 0 ||
+    !isNumber(x) ||
+    !isNumber(y) ||
+    !isNumber(width) ||
+    !isNumber(height) ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    return null;
+  }
+  return (
+    <BrushWithData
+      {...props}
+      x={x}
+      y={y + (dy ?? 0)}
+      width={width}
+      data={brushData.data}
+      dataKey={brushData.isAxisData ? axisValue : props.dataKey}
+    />
   );
 }
 
@@ -657,8 +668,9 @@ export const defaultBrushProps = {
  * and `endIndex` move the viewport to whole data points, and `onChange` and `onDragEnd` report the first
  * and the last visible data index. Read the exact viewport with `useZoom`.
  *
- * With `ZoomAndPan`, if only the graphical items have data, the indexes refer to the categories on
- * the axis or, on a number axis, the distinct values in ascending order. The labels use those values
+ * With `ZoomAndPan`, if only the graphical items have data, the indexes refer to the category positions
+ * used by the series or, on a number axis, the distinct values in ascending order. Points at the same
+ * tick share one step, even when another tick has the same label. The labels use those values
  * directly, without a Brush `dataKey`. Use `tickFormatter` to format them.
  *
  * The value axis fits the visible data. Add `ZoomAndPan` to the chart to keep the domain of all the data

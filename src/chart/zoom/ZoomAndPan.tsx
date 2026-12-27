@@ -9,13 +9,21 @@ import { removeZoomControl, setZoomControl } from '../../state/zoomSlice';
 import { selectIsZoomSupported } from '../../state/selectors/zoomSelectors';
 import {
   makeNumber,
+  selectAllAppliedValues,
   selectAxisDomain,
+  selectAxisRangeWithReverse,
+  selectAxisScale,
   selectBaseAxis,
+  selectCartesianItemsSettings,
+  selectCheckedAxisDomain,
   selectDuplicateDomain,
+  selectRealScaleType,
   selectSortedDataPoints,
   toCategoryKey,
 } from '../../state/selectors/axisSelectors';
-import { isNotNil } from '../../util/DataUtils';
+import { combineConfiguredScale } from '../../state/selectors/combiners/combineConfiguredScale';
+import { getValueByDataKey } from '../../util/ChartUtils';
+import { isNotNil, isNumOrStr } from '../../util/DataUtils';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
 import { ZoomViewport } from '../../util/zoom/viewport';
 import { DEFAULT_MAX_ZOOM, DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
@@ -31,7 +39,7 @@ import { ZoomPointer } from './ZoomPointer';
 import { ZoomKeyboard } from './ZoomKeyboard';
 import { ZoomTouch } from './ZoomTouch';
 import type { AxisId } from '../../state/cartesianAxisSlice';
-import type { ZoomControl } from '../../state/zoomSlice';
+import type { BrushSteps, ZoomControl } from '../../state/zoomSlice';
 
 /**
  * Props for {@link ZoomAndPan}: which gestures are on and how they behave. The viewport itself is
@@ -145,13 +153,84 @@ function gestureBindings<Bindings extends object>(prop: boolean | Bindings, defa
   return typeof prop === 'object' ? prop : defaults;
 }
 
-const selectNumberSteps = createSelector([selectSortedDataPoints], points =>
-  Array.from(new Set(points?.map(makeNumber).filter(isNotNil))),
+const selectNumberSteps = createSelector([selectSortedDataPoints], points => ({
+  data: Array.from(new Set(points?.map(makeNumber).filter(isNotNil))),
+}));
+
+// Sort once on the full scale, in the direction of the axis. Zoom stretches its range,
+// but must not reorder the indexes or make the Brush sort again on every pointer move.
+const selectContinuousCategorySteps = createSelector(
+  [selectBaseAxis, selectRealScaleType, selectCheckedAxisDomain, selectAxisRangeWithReverse, selectAllAppliedValues],
+  (axis, type, domain, range, entries): BrushSteps | undefined => {
+    const scale = combineConfiguredScale(axis, type, domain, range);
+    if (scale == null || range == null || range[0] === range[1]) {
+      return undefined;
+    }
+    const byPosition = new Map<number, unknown>();
+    for (const { value } of entries) {
+      if (!isNumOrStr(value) && !(value instanceof Date)) {
+        continue;
+      }
+      const pixel = scale(value);
+      if (pixel == null) {
+        continue;
+      }
+      const position = (pixel - range[0]) / (range[1] - range[0]);
+      if (position >= 0 && position <= 1 && !byPosition.has(position)) {
+        byPosition.set(position, value);
+      }
+    }
+    return {
+      data: Array.from(byPosition)
+        .sort(([a], [b]) => a - b)
+        .map(([, value]) => value),
+    };
+  },
 );
 
-// The domain can still contain different Date objects for the same tick. Keep the first one for tickFormatter.
-const selectUniqueCategories = createSelector([selectAxisDomain], domain =>
-  domain == null ? undefined : uniqBy(domain, toCategoryKey),
+const selectCategorySteps = createSelector(
+  [selectBaseAxis, selectAxisDomain, selectDuplicateDomain, selectCartesianItemsSettings],
+  (axis, domain, duplicates, items): BrushSteps | undefined => {
+    if (domain == null) {
+      return undefined;
+    }
+    if (axis.dataKey != null && duplicates == null) {
+      // Equal Dates share one position. Keep the first Date for tickFormatter.
+      return { data: uniqBy(domain, toCategoryKey) };
+    }
+
+    // An automatic scale places duplicate labels at serial numbers. With an explicit
+    // scale the series instead map the values themselves (combineGraphicalItemTicks).
+    const labels = axis.scale === 'auto' && duplicates != null ? duplicates : domain;
+    // Match getCateTickOfEntry: each series starts at index zero. A point takes its own
+    // tick if the label matches, otherwise the first tick for its category.
+    const first = new Map<unknown, number>();
+    labels.forEach((label, index) => {
+      const key = toCategoryKey(label);
+      if (!first.has(key)) {
+        first.set(key, index);
+      }
+    });
+    const occupied = new Set<number>();
+    for (const item of items) {
+      item.data?.forEach((entry, index) => {
+        const value = getValueByDataKey(entry, axis.dataKey);
+        const tick = axis.dataKey == null || labels[index] === value ? index : first.get(toCategoryKey(value));
+        if (tick != null) {
+          occupied.add(tick);
+        }
+      });
+    }
+    const data: unknown[] = [];
+    const categoryOfIndex: number[] = [];
+    labels.forEach((label, index) => {
+      if (occupied.has(index)) {
+        data.push(label);
+        categoryOfIndex.push(index);
+      }
+    });
+    return { data, categories: { count: labels.length, categoryOfIndex } };
+  },
 );
 
 /**
@@ -163,11 +242,14 @@ const selectBrushSteps: ZoomControl['selectBrushSteps'] = (state, axisType, axis
   if (axis.type === 'number' && axis.dataKey != null) {
     return selectNumberSteps(state, axisType, axisId, false);
   }
-  if (axis.type === 'category' && !axis.allowDuplicatedCategory) {
-    return selectUniqueCategories(state, axisType, axisId, false);
+  if (
+    axis.dataKey != null &&
+    axis.scale !== 'auto' &&
+    selectAxisScale(state, axisType, axisId, false)?.bandwidth == null
+  ) {
+    return selectContinuousCategorySteps(state, axisType, axisId, false);
   }
-  // With repeated categories the domain holds serial numbers and the duplicate domain holds their labels.
-  return selectDuplicateDomain(state, axisType, axisId, false) ?? selectAxisDomain(state, axisType, axisId, false);
+  return selectCategorySteps(state, axisType, axisId, false);
 };
 
 /**

@@ -314,8 +314,8 @@ export function useBrushWindow({
     }
   }, [onMove, readState]);
 
-  // Stop listening when the Brush unmounts in the middle of a drag. The drag did not end, so `onDragEnd` is not called.
-  useEffect(
+  // Remove the window listeners as soon as the travellers disappear. A cancelled drag has no onDragEnd.
+  useLayoutEffect(
     () => () => {
       dragRef.current = null;
       onEnd();

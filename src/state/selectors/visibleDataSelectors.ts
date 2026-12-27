@@ -1,8 +1,7 @@
 import { createSelector } from 'reselect';
 import type { RechartsRootState } from '../store';
 import { AxisId, defaultAxisId } from '../cartesianAxisSlice';
-import type { ChartData } from '../chartDataSlice';
-import type { ValueAxisFit, ZoomControl } from '../zoomSlice';
+import type { BrushSteps, ValueAxisFit, ZoomControl } from '../zoomSlice';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import {
   AllAxisSettings,
@@ -81,7 +80,7 @@ const selectCategoricalZoomAxisScale = (state: RechartsRootState): RechartsScale
 };
 
 /** Keep the existing row indexes whenever the chart supplies data, including mixed charts. */
-function selectBrushSteps(state: RechartsRootState): ChartData | undefined {
+function selectBrushSteps(state: RechartsRootState): BrushSteps | undefined {
   if (selectChartDataArray(state).length > 0) {
     return undefined;
   }
@@ -89,11 +88,11 @@ function selectBrushSteps(state: RechartsRootState): ChartData | undefined {
   return axis == null ? undefined : selectActiveZoomControl(state)?.selectBrushSteps(state, axis.axisType, axis.axisId);
 }
 
-export type BrushData = { data: ChartData; isAxisData: boolean };
+export type BrushData = BrushSteps & { isAxisData: boolean };
 
 export const selectBrushData: (state: RechartsRootState) => BrushData = createSelector(
   [selectChartDataArray, selectBrushSteps],
-  (rows, steps) => ({ data: steps ?? rows, isAxisData: steps != null }),
+  (rows, steps) => ({ data: steps?.data ?? rows, isAxisData: steps != null, categories: steps?.categories }),
 );
 
 /** Whether the axis starts at its right or bottom end: a reversed x axis, or a number y axis that is not reversed. */
@@ -184,11 +183,12 @@ export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | 
     selectIsCategoricalZoomAxisFlipped,
     selectSharedCategories,
   ],
-  ({ data, isAxisData }, axis, scale, isFlipped, sharedCategories): DataPlacement | undefined => {
+  ({ data, isAxisData, categories }, axis, scale, isFlipped, chartCategories): DataPlacement | undefined => {
     if (axis == null || scale == null) {
       return undefined;
     }
-    if (axis.type === 'number' && axis.dataKey != null) {
+    // A category axis can also have a continuous scale. Point and band scales both have bandwidth.
+    if (axis.dataKey != null && (axis.type === 'number' || (isAxisData && scale.bandwidth == null))) {
       const [rangeStart = 0, rangeEnd = 0] = scale.range();
       const span = rangeEnd - rangeStart;
       // The scale is zoomed, but its range is the whole axis stretched, so these fractions do not change with zoom.
@@ -204,6 +204,7 @@ export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | 
       });
       return { kind: 'points', positions };
     }
+    const sharedCategories = categories ?? chartCategories;
     if ((scale.bandwidth?.() ?? 0) > 0) {
       return sharedCategories == null
         ? { kind: 'bands', count: data.length }
@@ -286,4 +287,8 @@ const selectVisibleIndexes: (state: RechartsRootState) => ReadonlyArray<number> 
 /**
  * Makes the value axis fit the data visible in the zoom viewport. A Brush registers it.
  */
-export const valueAxisFit: ValueAxisFit = { selectVisibleIndexes };
+export const valueAxisFit: ValueAxisFit = {
+  selectVisibleIndexes,
+  selectSeriesAxisId: state =>
+    selectBrushData(state).isAxisData ? selectCategoricalZoomAxis(state)?.axisId : undefined,
+};

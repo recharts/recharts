@@ -397,9 +397,10 @@ export function ZoomAndPanGuide() {
       </p>
       <p>
         With <code>ZoomAndPan</code>, each series can supply its own <code>data</code>. When the chart has no rows, the
-        Brush counts categories in axis order or distinct numeric values in ascending order. For example, two lines with
-        x values [1, 3, 8] and [2, 3, 10] on a number axis share five steps. Index 2 selects the value 3. The Brush
-        labels show the axis values without a <code>dataKey</code> on the Brush.
+        Brush counts category positions used by the series in axis order or distinct numeric values in ascending order.
+        Points that share a tick share a step. For example, two lines with x values [1, 3, 8] and [2, 3, 10] on a number
+        axis share five steps. Index 2 selects the value 3. The Brush labels show the axis values without a{' '}
+        <code>dataKey</code> on the Brush.
       </p>
       <CodeEditorWithPreview
         Component={BrushOverviewExample}

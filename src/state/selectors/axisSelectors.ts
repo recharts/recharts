@@ -2,6 +2,7 @@ import { createSelector } from 'reselect';
 import { range } from 'es-toolkit';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import {
+  getBandSizeOfAxis,
   getDomainOfStackGroups,
   getStackedData,
   getValueByDataKey,
@@ -2585,6 +2586,27 @@ export const selectAxisWithScale: (
       ...axis,
       scale,
     };
+  },
+);
+
+/** Line and Area add half a band to the tick. A continuous Brush step sits directly on the tick. */
+export const selectLineBandSize: (
+  state: RechartsRootState,
+  axisType: 'xAxis' | 'yAxis',
+  axisId: AxisId,
+  isPanorama: boolean,
+) => number | undefined = /* @__PURE__ */ createSelector(
+  [
+    selectAxisWithScale,
+    selectTicksOfGraphicalItem,
+    (state: RechartsRootState) =>
+      state.brush.length > 0 ? state.zoom.valueAxisFit?.selectSeriesAxisId(state) : undefined,
+  ],
+  (axis, ticks, seriesAxisId): number | undefined => {
+    if (axis?.type === 'category' && axis.id === seriesAxisId && axis.dataKey != null && axis.scale.bandwidth == null) {
+      return 0;
+    }
+    return getBandSizeOfAxis(axis, ticks, false);
   },
 );
 

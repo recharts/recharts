@@ -40,6 +40,14 @@ export type ZoomGestureKind = keyof ZoomGestureSettings;
 export type ValueAxisFit = {
   /** The indexes of the visible data points, in ascending order. Not always a range: the data may not be sorted. */
   readonly selectVisibleIndexes: (state: RechartsRootState) => ReadonlyArray<number>;
+  /** The category axis supplying the Brush steps, when they come from the series. */
+  readonly selectSeriesAxisId: (state: RechartsRootState) => AxisId | undefined;
+};
+
+/** Steps on the main axis. A tick with no data at it can leave a gap between two steps. */
+export type BrushSteps = {
+  data: ChartData;
+  categories?: { count: number; categoryOfIndex: ReadonlyArray<number> };
 };
 
 /** What a `Brush` needs to know about a `ZoomAndPan` in the same chart. */
@@ -50,7 +58,7 @@ export type ZoomControl = {
   xAxisId: AxisId;
   yAxisId: AxisId;
   /** With no chart rows, a Brush can step through the values of this control's axis. */
-  selectBrushSteps: (state: RechartsRootState, axisType: 'xAxis' | 'yAxis', axisId: AxisId) => ChartData | undefined;
+  selectBrushSteps: (state: RechartsRootState, axisType: 'xAxis' | 'yAxis', axisId: AxisId) => BrushSteps | undefined;
 };
 
 /**
