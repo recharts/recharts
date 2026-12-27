@@ -47,7 +47,8 @@ interface ReferenceAreaProps<
    * This value is using your chart's domain, so you will provide a data value instead of a pixel value.
    * ReferenceArea will internally calculate the correct pixel position.
    *
-   * If undefined then the area will extend to the left edge of the chart plot area.
+   * If undefined then the area will extend to the start of the axis:
+   * the left edge of the chart plot area, or the right edge if the axis is `reversed`.
    *
    * @example <ReferenceArea x1="Monday" x2="Friday" />
    * @example <ReferenceArea x1={10} x2={50} />
@@ -59,7 +60,8 @@ interface ReferenceAreaProps<
    * This value is using your chart's domain, so you will provide a data value instead of a pixel value.
    * ReferenceArea will internally calculate the correct pixel position.
    *
-   * If undefined then the area will extend to the right edge of the chart plot area.
+   * If undefined then the area will extend to the end of the axis:
+   * the right edge of the chart plot area, or the left edge if the axis is `reversed`.
    *
    * @example <ReferenceArea x1="Monday" x2="Friday" />
    * @example <ReferenceArea x1={10} x2={50} />
@@ -71,7 +73,9 @@ interface ReferenceAreaProps<
    * This value is using your chart's domain, so you will provide a data value instead of a pixel value.
    * ReferenceArea will internally calculate the correct pixel position.
    *
-   * If undefined then the area will extend to the top edge of the chart plot area.
+   * If undefined then the area will extend to the start of the axis:
+   * the bottom edge of the chart plot area, or the top edge if the chart has `layout="vertical"`.
+   * `reversed` swaps the two.
    *
    * @example <ReferenceArea y1={100} y2={500} />
    * @example <ReferenceArea y1="low" y2="high" />
@@ -83,7 +87,9 @@ interface ReferenceAreaProps<
    * This value is using your chart's domain, so you will provide a data value instead of a pixel value.
    * ReferenceArea will internally calculate the correct pixel position.
    *
-   * If undefined then the area will extend to the bottom edge of the chart plot area.
+   * If undefined then the area will extend to the end of the axis:
+   * the top edge of the chart plot area, or the bottom edge if the chart has `layout="vertical"`.
+   * `reversed` swaps the two.
    *
    * @example <ReferenceArea y1={100} y2={500} />
    * @example <ReferenceArea y1="low" y2="high" />
@@ -171,8 +177,11 @@ const mapEdges = (
   has2: boolean,
   value2: unknown,
 ): [number | undefined, number | undefined] => {
-  const edge1 = has1 ? scale.map(value1, { position: 'start' }) : scale.rangeMin();
-  const edge2 = has2 ? scale.map(value2, { position: 'end' }) : scale.rangeMax();
+  // With only one edge, the area includes its band and continues to the start or to the end of the axis.
+  // A band always starts at its smaller coordinate, so it is the other way around if the axis runs backwards.
+  const isBackwards = has1 !== has2 && scale.rangeMin() > scale.rangeMax();
+  const edge1 = has1 ? scale.map(value1, { position: isBackwards ? 'end' : 'start' }) : scale.rangeMin();
+  const edge2 = has2 ? scale.map(value2, { position: isBackwards ? 'start' : 'end' }) : scale.rangeMax();
   if (has1 && has2 && scale.bandwidth != null && edge1 != null && edge2 != null && edge1 > edge2) {
     const bandwidth = scale.bandwidth();
     return [edge1 + bandwidth, edge2 - bandwidth];

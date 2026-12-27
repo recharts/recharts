@@ -12,6 +12,7 @@ import {
   pattern,
   patterns,
   ReferenceArea,
+  ReferenceAreaProps,
   XAxis,
   YAxis,
 } from '../../src';
@@ -979,6 +980,99 @@ describe('<ReferenceArea />', () => {
       };
       const height = renderVerticalArea(false).getAttribute('height');
       expect(renderVerticalArea(true)).toHaveAttribute('height', height);
+    });
+  });
+
+  describe('with only one edge', () => {
+    const chartData = [
+      { name: 'a', value: 10 },
+      { name: 'b', value: 20 },
+      { name: 'c', value: 30 },
+      { name: 'd', value: 40 },
+    ];
+
+    // the plot area of all the charts below
+    const plotArea = { left: 65, right: 395, top: 5, bottom: 265 };
+
+    function getArea(container: Element) {
+      const allAreas = container.querySelectorAll('.recharts-reference-area-rect');
+      expect(allAreas).toHaveLength(1);
+      const [x, y, width, height] = ['x', 'y', 'width', 'height'].map(name => Number(allAreas[0]?.getAttribute(name)));
+      assertNotNull(x);
+      assertNotNull(y);
+      assertNotNull(width);
+      assertNotNull(height);
+      return { left: x, right: x + width, top: y, bottom: y + height };
+    }
+
+    function renderBarChart(
+      area: Pick<ReferenceAreaProps, 'x1' | 'x2' | 'y1' | 'y2'>,
+      { reversedX = false, reversedY = false } = {},
+    ) {
+      const { container } = render(
+        <BarChart width={400} height={300} data={chartData}>
+          <XAxis dataKey="name" reversed={reversedX} />
+          <YAxis reversed={reversedY} />
+          <Bar dataKey="value" isAnimationActive={false} />
+          <ReferenceArea {...area} />
+        </BarChart>,
+      );
+      return getArea(container);
+    }
+
+    it('should cover everything above y1', () => {
+      expect(renderBarChart({ y1: 30 })).toEqual({ ...plotArea, bottom: 70 });
+    });
+
+    it('should cover everything below y2', () => {
+      expect(renderBarChart({ y2: 10 })).toEqual({ ...plotArea, top: 200 });
+    });
+
+    it('should cover values larger than y1 when the YAxis is reversed', () => {
+      expect(renderBarChart({ y1: 30 }, { reversedY: true })).toEqual({ ...plotArea, top: 200 });
+    });
+
+    it('should cover values smaller than y2 when the YAxis is reversed', () => {
+      expect(renderBarChart({ y2: 10 }, { reversedY: true })).toEqual({ ...plotArea, bottom: 70 });
+    });
+
+    it('should cover x1 and the categories after it', () => {
+      expect(renderBarChart({ x1: 'c' })).toEqual({ ...plotArea, left: 230 });
+    });
+
+    it('should cover x2 and the categories before it', () => {
+      expect(renderBarChart({ x2: 'b' })).toEqual({ ...plotArea, right: 230 });
+    });
+
+    it('should cover x1 and the categories after it when the XAxis is reversed', () => {
+      expect(renderBarChart({ x1: 'c' }, { reversedX: true })).toEqual({ ...plotArea, right: 230 });
+      expect(renderBarChart({ x1: 'd' }, { reversedX: true })).toEqual({ ...plotArea, right: 147.5 });
+    });
+
+    it('should cover x2 and the categories before it when the XAxis is reversed', () => {
+      expect(renderBarChart({ x2: 'b' }, { reversedX: true })).toEqual({ ...plotArea, left: 230 });
+      expect(renderBarChart({ x2: 'a' }, { reversedX: true })).toEqual({ ...plotArea, left: 312.5 });
+    });
+
+    it('should cover the corner when one X and one Y edge is set', () => {
+      expect(renderBarChart({ x1: 'c', y1: 30 })).toEqual({ ...plotArea, left: 230, bottom: 70 });
+      expect(renderBarChart({ x2: 'b', y2: 10 })).toEqual({ ...plotArea, right: 230, top: 200 });
+    });
+
+    it('should start at the top of the YAxis in a chart with vertical layout', () => {
+      const renderVerticalChart = (area: Pick<ReferenceAreaProps, 'y1' | 'y2'>) => {
+        const { container } = render(
+          <BarChart layout="vertical" width={400} height={300} data={chartData}>
+            <XAxis type="number" />
+            <YAxis type="category" dataKey="name" />
+            <Bar dataKey="value" isAnimationActive={false} />
+            <ReferenceArea {...area} />
+          </BarChart>,
+        );
+        return getArea(container);
+      };
+      expect(renderVerticalChart({ y1: 'c' })).toEqual({ ...plotArea, top: 135 });
+      expect(renderVerticalChart({ y2: 'b' })).toEqual({ ...plotArea, bottom: 135 });
     });
   });
 });

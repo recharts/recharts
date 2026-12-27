@@ -338,6 +338,20 @@ describe('getEndPoints', () => {
       ]);
     });
 
+    it('should go from the start to the end of the YAxis, which runs from the bottom up, if the segment has no y', () => {
+      const segment: ReferenceLineSegment = [{ x: 1 }, { x: 2 }];
+      const scaleX = rechartsScaleFactory<number>(scaleLinear().domain([0, 10]).range([0, 100]));
+      const scaleY = rechartsScaleFactory<number>(scaleLinear().domain([0, 20]).range([100, 0]));
+      const result = getEndPoints(scaleX, scaleY, viewBox, undefined, undefined, undefined, {
+        segment,
+        ifOverflow: 'discard',
+      });
+      expect(result).toEqual([
+        { x: 10, y: 100 },
+        { x: 20, y: 0 },
+      ]);
+    });
+
     it('should return null if outside of range and overflow = discard', () => {
       const segment: ReferenceLineSegment = [{ x: 11 }, { x: 21 }];
       const scaleX = rechartsScaleFactory<number>(scaleLinear().domain([0, 10]).range([0, 100]));
