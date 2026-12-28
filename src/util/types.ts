@@ -882,7 +882,7 @@ export interface BaseAxisProps<DataPointType, DataValueType> extends DataConsume
    *
    * If undefined, it will reuse the dataKey of graphical items.
    */
-  dataKey?: DataKey<NoInferDataPoint<DataPointType>, DataValueType>;
+  dataKey?: DataKey<NoInferDataPoint<DataPointType>, DataValueType> | undefined;
   /**
    * Specify the domain of axis when the axis is a number axis.
    *
@@ -1596,7 +1596,7 @@ export interface DataProvider<DataPointType> {
    * @example data={[{ name: 'a', value: 12 }]}
    * @example data={[{ label: 'foo', measurements: [5, 12] }]}
    */
-  data?: ChartData<DataPointType>;
+  data?: ChartData<DataPointType> | undefined;
 }
 
 /**
@@ -1620,7 +1620,7 @@ export interface DataConsumer<DataPointType, DataValueType> {
    * - `number`: the index of the field in the data;
    * - `function`: a function that receives the data object and returns the value.
    */
-  dataKey?: DataKey<NoInferDataPoint<DataPointType>, DataValueType>;
+  dataKey?: DataKey<NoInferDataPoint<DataPointType>, DataValueType> | undefined;
 }
 
 /**
@@ -1647,7 +1647,7 @@ export interface ValueAxisDataConsumer<DataPointType, DataValueType> {
    * PolarRadiusAxis in centric layout, and PolarAngleAxis in radial layout.
    * If both this component and the axis define a `dataKey`, this component wins.
    */
-  dataKey?: DataKey<NoInferDataPoint<DataPointType>, DataValueType>;
+  dataKey?: DataKey<NoInferDataPoint<DataPointType>, DataValueType> | undefined;
 }
 
 /**
