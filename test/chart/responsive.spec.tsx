@@ -548,6 +548,22 @@ describe('responsive prop', () => {
       const wrapperElement = container.querySelector<HTMLElement>('.recharts-wrapper');
       expect(wrapperElement?.style.contain).toBe(contain);
     });
+
+    it.each([
+      { when: 'has a size', width: 400, height: 300, contain: 'size' },
+      { when: 'is hidden', width: 0, height: 0, contain: 'size' },
+      { when: 'has no height of its own', width: 400, height: 0, contain: '' },
+      { when: 'has no width of its own', width: 0, height: 300, contain: '' },
+    ])('should be "$contain" when the wrapper $when', ({ width, height, contain }) => {
+      const { container } = render(
+        <ComposedChart responsive style={{ width: '100%', height: '100%' }} data={PageData}>
+          <Line dataKey="uv" />
+        </ComposedChart>,
+      );
+      mockGetBoundingClientRect({ width, height });
+      act(() => resizeObserverCallback([]));
+      expect(container.querySelector<HTMLElement>('.recharts-wrapper')?.style.contain).toBe(contain);
+    });
   });
 
   describe('Edge cases', () => {
