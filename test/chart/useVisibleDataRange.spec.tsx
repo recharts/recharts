@@ -108,6 +108,21 @@ describe('useVisibleDataRange', () => {
     expect(rangeSpy).toHaveBeenLastCalledWith({ startIndex: 5, endIndex: 7 });
   });
 
+  it.each([
+    { xs: [0, 1, 100], expected: { startIndex: 0, endIndex: 1 } },
+    { xs: [100, 0, 1], expected: { startIndex: 1, endIndex: 2 } },
+  ])('finds rows by their value on a category axis with a linear scale: $xs', ({ xs, expected }) => {
+    render(
+      <LineChart {...size} data={xs.map(x => ({ x, y: x }))}>
+        <XAxis type="category" scale="linear" dataKey="x" />
+        <Line dataKey="y" />
+        {probes}
+      </LineChart>,
+    );
+    act(() => zoomApi.setViewport({ x: { start: 0, end: 0.05 } }));
+    expect(rangeSpy).toHaveBeenLastCalledWith(expected);
+  });
+
   it('returns the nearest row when the viewport is between two points', () => {
     render(
       <LineChart {...size} data={data}>

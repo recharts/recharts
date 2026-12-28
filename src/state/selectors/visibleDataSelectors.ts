@@ -163,8 +163,8 @@ const selectCategoryPlaces: (
 
 /**
  * Where the chart data is along the categorical axis, for translating between data indexes and the
- * viewport. Points on a number axis are where their values are; data on a category axis is evenly
- * spaced, in bands when the axis has them. Returns the same object until the data points move.
+ * viewport. Points on a number axis, or on a category axis with a continuous scale such as `linear`, are where
+ * their values are; other data on a category axis is evenly spaced, in bands when the axis has them. Returns the same object until the data points move.
  */
 export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | undefined = createSelector(
   [
@@ -178,7 +178,8 @@ export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | 
     if (axis == null || scale == null) {
       return undefined;
     }
-    if (axis.type === 'number' && axis.dataKey != null) {
+    // Only band and point scales have a bandwidth. The others place categories by value too, not evenly.
+    if (axis.dataKey != null && (axis.type === 'number' || scale.bandwidth == null)) {
       const [rangeStart = 0, rangeEnd = 0] = scale.range();
       const span = rangeEnd - rangeStart;
       // The scale is zoomed, but its range is the whole axis stretched, so these fractions do not change with zoom.
