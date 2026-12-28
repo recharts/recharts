@@ -5,7 +5,7 @@ import { ComposedChart, Line, ResponsiveContainer, useChartHeight, useChartWidth
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
 import { PageData } from '../_data';
 import { expectLastCalledWith } from '../helper/expectLastCalledWith';
-import { mockHTMLElementProperty } from '../helper/mockHTMLElementProperty';
+import { mockHTMLElementGetter, mockHTMLElementProperty } from '../helper/mockHTMLElementProperty';
 
 describe('responsive prop', () => {
   let resizeObserverCallback: (entries: ResizeObserverEntry[]) => void,
@@ -552,8 +552,7 @@ describe('responsive prop', () => {
     it.each([
       { when: 'has a size', width: 400, height: 300, contain: 'size' },
       { when: 'is hidden', width: 0, height: 0, contain: 'size' },
-      { when: 'has no height of its own', width: 400, height: 0, contain: '' },
-      { when: 'has no width of its own', width: 0, height: 300, contain: '' },
+      { when: 'is in a closed sidebar', width: 0, height: 300, contain: 'size' },
     ])('should be "$contain" when the wrapper $when', ({ width, height, contain }) => {
       const { container } = render(
         <ComposedChart responsive style={{ width: '100%', height: '100%' }} data={PageData}>
@@ -564,6 +563,21 @@ describe('responsive prop', () => {
       act(() => resizeObserverCallback([]));
       expect(container.querySelector<HTMLElement>('.recharts-wrapper')?.style.contain).toBe(contain);
     });
+
+    it.each(['clientWidth', 'clientHeight'] as const)(
+      'should go away when the wrapper gets its %s only from the SVG',
+      property => {
+        const { container } = render(
+          <ComposedChart responsive style={{ width: '100%', height: '100%' }} data={PageData}>
+            <Line dataKey="uv" />
+          </ComposedChart>,
+        );
+        const wrapperElement = container.querySelector<HTMLElement>('.recharts-wrapper');
+        mockHTMLElementGetter(property, () => (wrapperElement?.style.contain === 'size' ? 0 : 300));
+        act(() => resizeObserverCallback([]));
+        expect(wrapperElement?.style.contain).toBe('');
+      },
+    );
   });
 
   describe('Edge cases', () => {

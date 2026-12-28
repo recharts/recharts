@@ -8,6 +8,7 @@ import {
   Ref,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -30,7 +31,7 @@ import { ReportChartSize } from '../context/chartLayoutContext';
 import { useResponsiveContainerContext } from '../component/ResponsiveContainer';
 import { Percent, Size } from '../util/types';
 import { useRechartsTheme } from '../theme/RechartsThemeContext';
-import { useElementSize } from '../util/useElementSize';
+import { getElementSize, useElementSize } from '../util/useElementSize';
 
 export type RechartsWrapperProps = ExternalMouseEvents & {
   children: ReactNode;
@@ -130,6 +131,10 @@ const MeasuredDiv = forwardRef<HTMLDivElement, MeasuredDivProps>(
   },
 );
 
+function hasOnlyOneSide({ width, height }: Size): boolean {
+  return width > 0 !== height > 0;
+}
+
 const ResponsiveDiv = forwardRef<HTMLDivElement, WrapperDivProps>((props: WrapperDivProps, ref): ReactNode => {
   /*
    * A responsive chart takes its size from the wrapper, so the wrapper must not get its size from the chart.
@@ -141,11 +146,31 @@ const ResponsiveDiv = forwardRef<HTMLDivElement, WrapperDivProps>((props: Wrappe
    * Both are zero if the chart is hidden, and that says nothing about the layout.
    */
   const [isContained, setIsContained] = useState(true);
-  const onMeasure = useCallback(({ width, height }: Size) => {
-    if (width > 0 !== height > 0) {
+  const onMeasure = useCallback((size: Size) => {
+    if (hasOnlyOneSide(size)) {
       setIsContained(false);
     }
   }, []);
+  const elementRef = useRef<HTMLDivElement | null>(null);
+  const innerRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (typeof ref === 'function') {
+        ref(node);
+      }
+      elementRef.current = node;
+    },
+    [ref],
+  );
+  useLayoutEffect(() => {
+    // The SVG doesn't keep the space either if the parent is closed, for example a sidebar without a width.
+    if (
+      !isContained &&
+      elementRef.current != null &&
+      hasOnlyOneSide(getElementSize(elementRef.current, 'content-box'))
+    ) {
+      setIsContained(true);
+    }
+  }, [isContained]);
   const style = useMemo<CSSProperties>(
     () => ({ contain: isContained ? 'size' : undefined, ...props.style }),
     [isContained, props.style],
@@ -154,7 +179,7 @@ const ResponsiveDiv = forwardRef<HTMLDivElement, WrapperDivProps>((props: Wrappe
   return (
     <MeasuredDiv
       {...props}
-      ref={ref}
+      ref={innerRef}
       style={style}
       observe
       initialWidth={getNumberOrZero(props.style?.width)}

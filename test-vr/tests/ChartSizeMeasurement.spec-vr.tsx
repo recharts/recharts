@@ -35,6 +35,8 @@ testWithThemes('ResponsiveInFlexItem', async ({ mountStory, page }) => {
   await mountStory('ChartSizeMeasurement/ResponsiveInFlexItem');
   const renderedSizes = page.getByTestId('rendered-sizes');
   await expect(renderedSizes).toHaveText('Rendered sizes: 200x200');
+  await page.getByRole('button', { name: 'Close the card' }).click();
+  await expect(page.locator('.recharts-wrapper')).toHaveCSS('width', '0px');
   await page.getByRole('button', { name: 'Make the card wider' }).click();
   await expect(renderedSizes).toHaveText('Rendered sizes: 200x200, 400x200');
   await page.getByRole('button', { name: 'Make the card shorter' }).click();
