@@ -22,7 +22,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBox: {},
         viewBoxDimension: 4,
       });
-      expect(result).toBe(8);
+      expect(result.translate).toBe(8);
     });
   });
 
@@ -39,7 +39,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBox: {},
         viewBoxDimension: 4,
       });
-      expect(result).toBe(153);
+      expect(result.translate).toBe(153);
     });
 
     it('should return number even outside of viewBox when reversed', () => {
@@ -54,7 +54,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBox: {},
         viewBoxDimension: 4,
       });
-      expect(result).toBe(132);
+      expect(result.translate).toBe(132);
     });
 
     it('should return number outside of viewBox even when offset is negative', () => {
@@ -69,7 +69,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBox: { [dimension]: 65 },
         viewBoxDimension: 800,
       });
-      expect(result).toBe(865);
+      expect(result.translate).toBe(865);
     });
 
     it('should return number even outside of viewBox when reversed', () => {
@@ -84,7 +84,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBox: {},
         viewBoxDimension: 4,
       });
-      expect(result).toBe(132);
+      expect(result.translate).toBe(132);
     });
   });
 
@@ -101,7 +101,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBox: { [dimension]: 99999 },
         viewBoxDimension: 4,
       });
-      expect(result).toBe(99999);
+      expect(result.translate).toBe(99999);
     });
 
     it('should return calculated number if viewBox is smaller', () => {
@@ -116,7 +116,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBox: { [dimension]: 9 },
         viewBoxDimension: 4,
       });
-      expect(result).toBe(132);
+      expect(result.translate).toBe(132);
     });
   });
 
@@ -133,7 +133,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBox: { [dimension]: 10 },
         viewBoxDimension: 400,
       });
-      expect(result).toBe(153);
+      expect(result.translate).toBe(153);
     });
   });
 
@@ -151,7 +151,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBoxDimension: 60,
       });
       // viewBox ends at 9 + 60 = 69. The tooltip is 15 long, so it starts at 69 - 15 = 54.
-      expect(result).toBe(54);
+      expect(result.translate).toBe(54);
     });
   });
 
@@ -170,7 +170,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
       });
       // positive = 850 - 35 = 815, and 815 + 70 > 865, so the tooltip goes before the coordinate.
       // negative = 850 - 70 = 780. The negative offset is not subtracted.
-      expect(result).toBe(780);
+      expect(result.translate).toBe(780);
     });
 
     it('should keep the tooltip inside the viewBox when the coordinate is after the viewBox', () => {
@@ -186,7 +186,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBoxDimension: 800,
       });
       // viewBox ends at 65 + 800 = 865. The tooltip is 70 long, so it starts at 865 - 70 = 795.
-      expect(result).toBe(795);
+      expect(result.translate).toBe(795);
     });
   });
 
@@ -204,7 +204,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBoxDimension: 130,
       });
       // positive = 100 + 10 = 110, and 110 + 20 = 130 is the end of the viewBox, so it still fits.
-      expect(result).toBe(110);
+      expect(result.translate).toBe(110);
     });
 
     it('should keep the tooltip before the coordinate when it starts exactly at the start of the viewBox and reverseDirection is true', () => {
@@ -220,7 +220,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBoxDimension: 200,
       });
       // negative = 100 - 20 - 10 = 70, which is the start of the viewBox, so it still fits.
-      expect(result).toBe(70);
+      expect(result.translate).toBe(70);
     });
 
     it('should put the tooltip at the start of the viewBox when the tooltip is exactly as large as the viewBox', () => {
@@ -236,7 +236,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBoxDimension: 100,
       });
       // The tooltip fills the viewBox, so the only position inside it is the start: 20.
-      expect(result).toBe(20);
+      expect(result.translate).toBe(20);
     });
   });
 
@@ -253,7 +253,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBox: {},
         viewBoxDimension: 400,
       });
-      expect(result).toBe(0);
+      expect(result.translate).toBe(0);
     });
 
     it('should return 0 when the viewBox has no dimension', () => {
@@ -268,7 +268,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBox: { [dimension]: 10 },
         viewBoxDimension: undefined,
       });
-      expect(result).toBe(0);
+      expect(result.translate).toBe(0);
     });
 
     it('should only keep the start edge when the viewBox has no dimension and reverseDirection is true', () => {
@@ -284,7 +284,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBoxDimension: undefined,
       });
       // negative = 950 - 15 - 10 = 925. Without a dimension there is no end edge to clamp to.
-      expect(result).toBe(925);
+      expect(result.translate).toBe(925);
     });
   });
 
@@ -305,7 +305,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBox: { [dimension]: 60 },
         viewBoxDimension: 340,
       });
-      expect(result).toBe(60 + 340 - 22);
+      expect(result.translate).toBe(60 + 340 - 22);
     });
 
     it('should keep the tooltip inside the new viewBox when reverseDirection is true', () => {
@@ -320,7 +320,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBox: { [dimension]: 60 },
         viewBoxDimension: 340,
       });
-      expect(result).toBe(60 + 340 - 22);
+      expect(result.translate).toBe(60 + 340 - 22);
     });
 
     it('should let the tooltip leave the viewBox when allowEscapeViewBox is true', () => {
@@ -335,7 +335,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBox: { [dimension]: 60 },
         viewBoxDimension: 340,
       });
-      expect(result).toBe(staleCoordinate + 10);
+      expect(result.translate).toBe(staleCoordinate + 10);
     });
   });
 
@@ -352,7 +352,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBox: { [dimension]: 20 },
         viewBoxDimension: 260,
       });
-      expect(result).toBe(20);
+      expect(result.translate).toBe(20);
     });
 
     it('should not move the tooltip before the viewBox when reverseDirection is true', () => {
@@ -368,7 +368,7 @@ describe.each(dimensions)('getTooltipTranslateXY dimension %s', dimension => {
         viewBoxDimension: 260,
       });
       // negative = 150 - 400 - 10 < 20, so the tooltip goes after the coordinate: 150 + 10.
-      expect(result).toBe(160);
+      expect(result.translate).toBe(160);
     });
   });
 });

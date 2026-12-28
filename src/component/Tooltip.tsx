@@ -427,6 +427,7 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
       active={finalIsActive}
       coordinate={coordinate}
       hasPayload={hasPayload}
+      isFollowingMouse={tooltipEventType === 'axis' && trigger === 'hover'}
       offset={offset}
       position={position}
       reverseDirection={reverseDirection}
