@@ -62,7 +62,13 @@ export const combineTooltipInteractionState = (
     return noInteraction;
   }
 
-  if (appropriateMouseInteraction.active) {
+  const activeSync = tooltipState.syncInteraction.active && tooltipState.syncInteraction.index != null;
+
+  /*
+   * A local click stays pinned across mouse leave, but an active sync event is newer and should
+   * take precedence while it lasts. When the sync ends, the pinned click is still there to show.
+   */
+  if (appropriateMouseInteraction.active && !(trigger === 'click' && activeSync)) {
     return appropriateMouseInteraction;
   }
 
@@ -70,7 +76,7 @@ export const combineTooltipInteractionState = (
     return followIndexWhileZoomed(tooltipState.keyboardInteraction, placeIndex);
   }
 
-  if (tooltipState.syncInteraction.active && tooltipState.syncInteraction.index != null) {
+  if (activeSync) {
     // the synced coordinate comes from the source chart's pointer; keep its position across the axis
     return followIndexWhileZoomed(tooltipState.syncInteraction, placeIndex, { keepPointer: true });
   }

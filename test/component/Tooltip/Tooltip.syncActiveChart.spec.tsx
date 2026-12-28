@@ -5,7 +5,12 @@ import { Line, LineChart, Tooltip, XAxis } from '../../../src';
 import { createSynchronisedSelectorTestCase } from '../../helper/createSelectorTestCase';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
 import { assertNotNull } from '../../helper/assertNotNull';
-import { expectTooltipPayload, showTooltipOnCoordinate, showTooltipOnCoordinateTouch } from './tooltipTestHelpers';
+import {
+  expectTooltipPayload,
+  hideTooltip,
+  showTooltipOnCoordinate,
+  showTooltipOnCoordinateTouch,
+} from './tooltipTestHelpers';
 import { lineChartMouseHoverTooltipSelector } from './tooltipMouseHoverSelectors';
 
 const data = [
@@ -123,5 +128,22 @@ describe('Tooltip synchronization across charts', () => {
 
     pressKey(wrapperA, 'ArrowRight');
     expectAllTooltips('b', '3', wrappers);
+  });
+
+  it('restores a pinned click tooltip after another hover-triggered chart is left', () => {
+    const renderMixedCharts = createSynchronisedSelectorTestCase(
+      ({ children }) => <SyncedChart trigger="click">{children}</SyncedChart>,
+      ({ children }) => <SyncedChart>{children}</SyncedChart>,
+    );
+    const { wrapperA, wrapperB } = renderMixedCharts();
+
+    clickChart(wrapperA, 100);
+    expectAllTooltips('b', '3', [wrapperA, wrapperB]);
+
+    showTooltipOnCoordinate(wrapperB, lineChartMouseHoverTooltipSelector, { clientX: 300, clientY: 75 });
+    expectAllTooltips('d', '1', [wrapperA, wrapperB]);
+
+    hideTooltip(wrapperB, lineChartMouseHoverTooltipSelector);
+    expectAllTooltips('b', '3', [wrapperA, wrapperB]);
   });
 });
