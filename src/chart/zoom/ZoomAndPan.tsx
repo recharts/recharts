@@ -184,7 +184,7 @@ function useRegisterZoomControl({ maxZoom, xAxisId, yAxisId }: ZoomControl, iner
  * A chart can have more than one `ZoomAndPan`, for example one for touch and another for the
  * keyboard, as long as each installs different gestures: switch the others off with props. Two
  * instances can also install the same wheel, pointer or touch gesture with different `regions`, but
- * `useZoomGestureSettings` and `useZoomGestureMatcher` then report only one of them. When two
+ * `useZoomGestures` and `useZoomGestureMatcher` then report only one of them. When two
  * instances install the same gesture in the same region, how they behave is not defined.
  *
  * `ZoomAndPan` bundles the code of every gesture, also of those switched off with props. To bundle
