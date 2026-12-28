@@ -1,7 +1,7 @@
 import { createSelector } from 'reselect';
 import type { RechartsRootState } from '../store';
 import { AxisId, defaultAxisId } from '../cartesianAxisSlice';
-import type { ValueAxisFit, ZoomControl } from '../zoomSlice';
+import type { BrushSteps, ValueAxisFit, ZoomControl } from '../zoomSlice';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import {
   AllAxisSettings,
@@ -10,6 +10,7 @@ import {
   selectAxisScale,
   selectBaseAxis,
   selectCategoricalViewport,
+  toCategoryKey,
 } from './axisSelectors';
 import { selectChartDataArray } from './dataSelectors';
 import { getValueByDataKey } from '../../util/ChartUtils';
@@ -78,6 +79,22 @@ const selectCategoricalZoomAxisScale = (state: RechartsRootState): RechartsScale
   return axis == null ? undefined : selectAxisScale(state, axis.axisType, axis.axisId, false);
 };
 
+/** Keep the existing row indexes whenever the chart supplies data, including mixed charts. */
+function selectBrushSteps(state: RechartsRootState): BrushSteps | undefined {
+  if (selectChartDataArray(state).length > 0) {
+    return undefined;
+  }
+  const axis = selectCategoricalZoomAxis(state);
+  return axis == null ? undefined : selectActiveZoomControl(state)?.selectBrushSteps(state, axis.axisType, axis.axisId);
+}
+
+export type BrushData = BrushSteps & { isAxisData: boolean };
+
+export const selectBrushData: (state: RechartsRootState) => BrushData = createSelector(
+  [selectChartDataArray, selectBrushSteps],
+  (rows, steps) => ({ data: steps?.data ?? rows, isAxisData: steps != null, categories: steps?.categories }),
+);
+
 /** Whether the axis starts at its right or bottom end: a reversed x axis, or a number y axis that is not reversed. */
 const selectIsCategoricalZoomAxisFlipped = (state: RechartsRootState): boolean => {
   const axis = selectCategoricalZoomAxis(state);
@@ -116,12 +133,10 @@ export function isSamePlacement(a: DataPlacement | undefined, b: DataPlacement |
     return true;
   }
   if (a?.kind === 'bands' && b?.kind === 'bands') {
-    return a.count === b.count && isSameNumbers(a.bandOfIndex, b.bandOfIndex);
+    return Math.abs(a.count - b.count) <= POSITION_TOLERANCE && isSameNumbers(a.bandOfIndex, b.bandOfIndex);
   }
   return a?.kind === 'points' && b?.kind === 'points' && isSameNumbers(a.positions, b.positions);
 }
-
-const toCategoryKey = (value: unknown): unknown => (value instanceof Date ? value.getTime() : value);
 
 /**
  * With `allowDuplicatedCategory={false}`, the data points with the same category share one place on the axis.
@@ -132,7 +147,13 @@ const selectSharedCategories: (
 ) => { count: number; categoryOfIndex: ReadonlyArray<number> } | undefined = createSelector(
   [selectChartDataArray, selectCategoricalZoomAxisSettings, selectCategoricalZoomAxisDomain],
   (data, axis, domain) => {
-    if (axis?.type !== 'category' || axis.dataKey == null || axis.allowDuplicatedCategory || domain == null) {
+    if (
+      data.length === 0 ||
+      axis?.type !== 'category' ||
+      axis.dataKey == null ||
+      axis.allowDuplicatedCategory ||
+      domain == null
+    ) {
       return undefined;
     }
     const places = new Map<unknown, number>();
@@ -151,37 +172,47 @@ const selectSharedCategories: (
 
 /**
  * Where the chart data is along the categorical axis, for translating between data indexes and the
- * viewport. Points on a number axis are where their values are; data on a category axis is evenly
- * spaced, in bands when the axis has them. Returns the same object until the data points move.
+ * viewport. Series steps on an explicit scale follow its positions, including padding and alignment.
+ * Returns the same object until the data points move.
  */
 export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | undefined = createSelector(
   [
-    selectChartDataArray,
+    selectBrushData,
     selectCategoricalZoomAxisSettings,
     selectCategoricalZoomAxisScale,
     selectIsCategoricalZoomAxisFlipped,
     selectSharedCategories,
   ],
-  (data, axis, scale, isFlipped, sharedCategories): DataPlacement | undefined => {
+  ({ data, isAxisData, categories }, axis, scale, isFlipped, chartCategories): DataPlacement | undefined => {
     if (axis == null || scale == null) {
       return undefined;
     }
-    if (axis.type === 'number' && axis.dataKey != null) {
+    // Built-in point and band scales have no inner or outer padding. Keep their ordinal
+    // mapping, including the serial ticks of an automatic scale with duplicate labels.
+    const useSeriesScale = isAxisData && (typeof axis.scale === 'function' || scale.bandwidth == null);
+    if (axis.type === 'number' ? axis.dataKey != null : useSeriesScale) {
       const [rangeStart = 0, rangeEnd = 0] = scale.range();
       const span = rangeEnd - rangeStart;
-      // The scale is zoomed, but its range is the whole axis stretched, so these fractions do not change with zoom.
+      // Point scales have a bandwidth of zero. A positive bandwidth gives the extent
+      // of a category, excluding the gaps on either side.
+      const width = axis.type === 'category' ? (scale.bandwidth?.() ?? 0) : 0;
+      const unit = width || span;
       const positions = Array.from(data, entry => {
-        const value = getValueByDataKey(entry, axis.dataKey);
+        const value = isAxisData ? entry : getValueByDataKey(entry, axis.dataKey);
         const pixel = value == null || span === 0 ? undefined : scale.map(value);
         if (!isNumber(pixel)) {
           return NaN;
         }
-        // The range of a scale always runs up in pixels, but the viewport follows the axis.
-        const position = (pixel - rangeStart) / span;
-        return isFlipped ? 1 - position : position;
+        // scale.map returns the lower pixel of a band, even on a reversed axis.
+        const start = isFlipped ? rangeEnd - pixel - width : pixel - rangeStart;
+        return start / unit;
       });
+      if (width > 0 && span > 0) {
+        return { kind: 'bands', count: span / width, bandOfIndex: positions };
+      }
       return { kind: 'points', positions };
     }
+    const sharedCategories = categories ?? chartCategories;
     if ((scale.bandwidth?.() ?? 0) > 0) {
       return sharedCategories == null
         ? { kind: 'bands', count: data.length }
@@ -211,8 +242,8 @@ export const selectNarrowestBrushWidth = (state: RechartsRootState): number => {
 };
 
 const selectFullDataIndexes: (state: RechartsRootState) => DataIndexRange = createSelector(
-  [selectChartDataArray],
-  (data): DataIndexRange => ({ startIndex: 0, endIndex: Math.max(data.length - 1, 0) }),
+  [selectBrushData],
+  ({ data }): DataIndexRange => ({ startIndex: 0, endIndex: Math.max(data.length - 1, 0) }),
 );
 
 const selectZoomedDataIndexes: (state: RechartsRootState) => DataIndexRange = createSelector(
@@ -264,4 +295,8 @@ const selectVisibleIndexes: (state: RechartsRootState) => ReadonlyArray<number> 
 /**
  * Makes the value axis fit the data visible in the zoom viewport. A Brush registers it.
  */
-export const valueAxisFit: ValueAxisFit = { selectVisibleIndexes };
+export const valueAxisFit: ValueAxisFit = {
+  selectVisibleIndexes,
+  selectSeriesAxisId: state =>
+    selectBrushData(state).isAxisData ? selectCategoricalZoomAxis(state)?.axisId : undefined,
+};

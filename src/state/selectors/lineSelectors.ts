@@ -4,8 +4,13 @@ import { RechartsRootState } from '../store';
 import { AxisId } from '../cartesianAxisSlice';
 import { selectChartDataState } from './dataSelectors';
 import { selectChartLayout } from '../../context/chartLayoutContext';
-import { selectAxisWithScale, selectTicksOfGraphicalItem, selectUnfilteredCartesianItems } from './axisSelectors';
-import { getBandSizeOfAxis, isCategoricalAxis } from '../../util/ChartUtils';
+import {
+  selectAxisWithScale,
+  selectLineBandSize,
+  selectTicksOfGraphicalItem,
+  selectUnfilteredCartesianItems,
+} from './axisSelectors';
+import { isCategoricalAxis } from '../../util/ChartUtils';
 import { ChartData } from '../chartDataSlice';
 import { CartesianGraphicalItemSettings, GraphicalItemId } from '../graphicalItemsSlice';
 import { LineSettings } from '../types/LineSettings';
@@ -22,15 +27,10 @@ const selectYAxisWithScale = (state: RechartsRootState, _xAxisId: AxisId, yAxisI
 const selectYAxisTicks = (state: RechartsRootState, _xAxisId: AxisId, yAxisId: AxisId, isPanorama: boolean) =>
   selectTicksOfGraphicalItem(state, 'yAxis', yAxisId, isPanorama);
 
-const selectBandSize = createSelector(
-  [selectChartLayout, selectXAxisWithScale, selectYAxisWithScale, selectXAxisTicks, selectYAxisTicks],
-  (layout, xAxis, yAxis, xAxisTicks, yAxisTicks) => {
-    if (isCategoricalAxis(layout, 'xAxis')) {
-      return getBandSizeOfAxis(xAxis, xAxisTicks, false);
-    }
-    return getBandSizeOfAxis(yAxis, yAxisTicks, false);
-  },
-);
+const selectBandSize = (state: RechartsRootState, xAxisId: AxisId, yAxisId: AxisId, isPanorama: boolean) =>
+  isCategoricalAxis(selectChartLayout(state), 'xAxis')
+    ? selectLineBandSize(state, 'xAxis', xAxisId, isPanorama)
+    : selectLineBandSize(state, 'yAxis', yAxisId, isPanorama);
 
 const pickLineId = (
   _state: RechartsRootState,

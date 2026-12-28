@@ -25,7 +25,8 @@ function clampIndex(index: number, length: number): number {
  * Where the chart data is along the categorical axis, as fractions of that axis like a viewport:
  * - `bands`: each data point fills one cell of `1 / count`, as on a band axis, such as with a Bar. They are in
  *   the order of the data, unless `bandOfIndex` says which band each one is in, or `NaN` when it is in none.
- *   Data points that share a category share its band.
+ *   Data points that share a category share its band. With padding, `count` and `bandOfIndex` measure
+ *   the span and the starts in band widths, respectively, and can be fractional.
  * - `points`: each data point is at one position, or `NaN` when it has none.
  */
 export type DataPlacement =

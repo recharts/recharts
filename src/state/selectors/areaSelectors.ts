@@ -4,6 +4,7 @@ import { DataKey, NullableCoordinate } from '../../util/types';
 import { computeArea } from '../../cartesian/Area';
 import {
   selectAxisWithScale,
+  selectLineBandSize,
   selectStackGroups,
   selectTicksOfGraphicalItem,
   selectUnfilteredCartesianItems,
@@ -12,7 +13,7 @@ import { RechartsRootState } from '../store';
 import { AxisId } from '../cartesianAxisSlice';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import { selectChartDataState } from './dataSelectors';
-import { getBandSizeOfAxis, isCategoricalAxis, StackId } from '../../util/ChartUtils';
+import { isCategoricalAxis, StackId } from '../../util/ChartUtils';
 import { isNotNil } from '../../util/DataUtils';
 import { ChartData } from '../chartDataSlice';
 import { getStackSeriesIdentifier } from '../../util/stacks/getStackSeriesIdentifier';
@@ -54,15 +55,10 @@ const selectYAxisWithScale = (state: RechartsRootState, graphicalItemId: Graphic
 const selectYAxisTicks = (state: RechartsRootState, graphicalItemId: GraphicalItemId, isPanorama: boolean) =>
   selectTicksOfGraphicalItem(state, 'yAxis', selectYAxisIdFromGraphicalItemId(state, graphicalItemId), isPanorama);
 
-const selectBandSize = createSelector(
-  [selectChartLayout, selectXAxisWithScale, selectYAxisWithScale, selectXAxisTicks, selectYAxisTicks],
-  (layout, xAxis, yAxis, xAxisTicks, yAxisTicks) => {
-    if (isCategoricalAxis(layout, 'xAxis')) {
-      return getBandSizeOfAxis(xAxis, xAxisTicks, false);
-    }
-    return getBandSizeOfAxis(yAxis, yAxisTicks, false);
-  },
-);
+const selectBandSize = (state: RechartsRootState, graphicalItemId: GraphicalItemId, isPanorama: boolean) =>
+  isCategoricalAxis(selectChartLayout(state), 'xAxis')
+    ? selectLineBandSize(state, 'xAxis', selectXAxisIdFromGraphicalItemId(state, graphicalItemId), isPanorama)
+    : selectLineBandSize(state, 'yAxis', selectYAxisIdFromGraphicalItemId(state, graphicalItemId), isPanorama);
 
 const pickAreaId = (_state: RechartsRootState, id: GraphicalItemId): GraphicalItemId => id;
 

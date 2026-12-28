@@ -391,9 +391,16 @@ export function ZoomAndPanGuide() {
         <code>useZoom()</code>.
       </p>
       <p>
-        Two things depend on <code>ZoomAndPan</code>. With it, the value axis keeps the domain of all the data, and the
-        Brush zooms in up to its <code>maxZoom</code>. With only a Brush, the value axis fits the visible data, and the
-        Brush zooms in up to one data point.
+        With <code>ZoomAndPan</code>, the value axis keeps the domain of all the data, and the Brush zooms in up to its{' '}
+        <code>maxZoom</code>. With only a Brush, the value axis fits the visible data, and the Brush zooms in up to one
+        data point.
+      </p>
+      <p>
+        With <code>ZoomAndPan</code>, each series can supply its own <code>data</code>. When the chart has no rows, the
+        Brush counts category positions used by the series in axis order or distinct numeric values in ascending order.
+        Points that share a tick share a step. For example, two lines with x values [1, 3, 8] and [2, 3, 10] on a number
+        axis share five steps. Index 2 selects the value 3. The Brush labels show the axis values without a{' '}
+        <code>dataKey</code> on the Brush.
       </p>
       <CodeEditorWithPreview
         Component={BrushOverviewExample}
