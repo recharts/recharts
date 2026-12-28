@@ -256,7 +256,7 @@ export interface BarProps<DataPointType, ValueAxisType>
    *
    * By default, 0 values are not shown.
    * To visualize a 0 (or close to zero) point, set the minimal point size to a pixel value like 3.
-   * Missing values (null or undefined) are never shown.
+   * Missing values (null or undefined) are not enlarged.
    *
    * In stacked bar charts, a segment inflated by minPointSize pushes the segments stacked
    * on top of it outward by the same amount, so segments never overlap. This does mean that

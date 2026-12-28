@@ -1654,6 +1654,44 @@ describe('minPointSize in a stacked bar chart with missing and zero values', () 
     expect(uniqueCalls(upperSpy)).toEqual(['[7,0]', '[0,1]']);
   });
 
+  it('should not call the function for missing values', () => {
+    const spy = vi.fn((_value: number | null | undefined, _index: number) => 10);
+    renderStack({ lower: null, upper: 100 }, spy);
+    renderStack({ lower: 100, upper: undefined }, spy);
+    expect(spy).toHaveBeenCalled();
+    expect(spy.mock.calls.every(([value]) => value === 100)).toBe(true);
+  });
+
+  it.each(['none', 'sign', 'positive', 'expand', 'silhouette', 'wiggle'] as const)(
+    'should not throw or enlarge a segment whose value is not a number, with stackOffset="%s"',
+    stackOffset => {
+      const renderSegments = (minPointSize: ComponentProps<typeof Bar>['minPointSize']) => {
+        const { container } = renderWithStrictMode(
+          <BarChart
+            width={400}
+            height={400}
+            data={[{ lower: NaN, middle: 'abc', upper: 100 }]}
+            stackOffset={stackOffset}
+          >
+            <Bar className="lower" dataKey="lower" stackId="s" minPointSize={minPointSize} isAnimationActive={false} />
+            <Bar
+              className="middle"
+              dataKey="middle"
+              stackId="s"
+              minPointSize={minPointSize}
+              isAnimationActive={false}
+            />
+            <Bar className="upper" dataKey="upper" stackId="s" minPointSize={minPointSize} isAnimationActive={false} />
+          </BarChart>,
+        );
+        return ['lower', 'middle', 'upper'].map(className => getSegments(container, className, 'horizontal'));
+      };
+      const [, , upper] = renderSegments(() => 10);
+      expect(upper).toHaveLength(1);
+      expect(renderSegments(() => 10)).toEqual(renderSegments(0));
+    },
+  );
+
   it('should call the function with a number when the value in the data is a numeric string', () => {
     const spy = vi.fn((_value: number | null | undefined, _index: number) => 0);
     expect(renderStack({ lower: '100', upper: '7' }, spy).upper).toHaveLength(1);

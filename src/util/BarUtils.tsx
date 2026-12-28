@@ -4,7 +4,7 @@ import { Rectangle, Props as RectangleProps } from '../shape/Rectangle';
 import { BarShapeProps } from '../cartesian/Bar';
 import { Shape } from './ActiveShapeUtils';
 import { getValueByDataKey } from './ChartUtils';
-import { isNullish, isNumber } from './DataUtils';
+import { isNan, isNullish, isNumber } from './DataUtils';
 
 export const defaultBarShape = Rectangle;
 
@@ -63,7 +63,7 @@ export const minPointSizeCallback =
  * @param entry the data entry that the segment represents
  * @param dataKey dataKey of the Bar component
  * @param index index of the entry in the data of the Bar component
- * @returns minimum size of the segment. It is 0 for a missing value, because there is nothing to enlarge.
+ * @returns minimum size of the segment. It is 0 for a value that is missing or not a number, because there is nothing to enlarge.
  */
 export function getMinPointSizeOfStackedBar(
   minPointSize: MinPointSize,
@@ -77,5 +77,9 @@ export function getMinPointSizeOfStackedBar(
     return 0;
   }
   // Stacks accept numeric strings
-  return minPointSizeCallback(minPointSize)(Number(value), index);
+  const numericValue = Number(value);
+  if (isNan(numericValue)) {
+    return 0;
+  }
+  return minPointSizeCallback(minPointSize)(numericValue, index);
 }
