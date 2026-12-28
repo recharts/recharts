@@ -117,6 +117,14 @@ export function isDataIndexInViewport(placement: DataPlacement, index: number, v
   return position >= viewport.start - TOLERANCE && position <= viewport.end + TOLERANCE;
 }
 
+/** Whether at least one data point has a place on the axis. */
+export function hasDataOnAxis(placement: DataPlacement): boolean {
+  if (placement.kind === 'bands') {
+    return placement.bandOfIndex == null ? placement.count > 0 : placement.bandOfIndex.some(Number.isFinite);
+  }
+  return placement.positions.some(Number.isFinite);
+}
+
 /** The middle of a data point, or `NaN` when it is not on the axis. */
 function middleOfDataIndex(placement: DataPlacement, index: number): number {
   if (placement.kind === 'bands') {

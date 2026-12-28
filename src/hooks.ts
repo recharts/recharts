@@ -625,7 +625,7 @@ export const useZoom = (options?: UseZoomOptions): UseZoomResult => {
  * - If the data is not sorted along the axis, some of the rows between the two indexes can be off-screen.
  *
  * Returns `undefined` when the chart itself has no data, for example when each `<Line data={...}>` brings its own,
- * and in charts that cannot be zoomed, such as polar charts.
+ * when none of the rows has a value on the axis, and in charts that cannot be zoomed, such as polar charts.
  *
  * This hook must be used within a chart context (inside a `<LineChart>`, `<BarChart>`, etc.).
  * This hook returns `undefined` if used outside a chart context.

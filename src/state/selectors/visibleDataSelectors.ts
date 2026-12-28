@@ -22,6 +22,7 @@ import {
   DataIndexRange,
   dataIndexesInViewport,
   DataPlacement,
+  hasDataOnAxis,
   isDataIndexInViewport,
   isSameDataIndexes,
   narrowestDataWidth,
@@ -248,12 +249,18 @@ export function selectVisibleDataIndexes(state: RechartsRootState): DataIndexRan
   return selectZoomedDataIndexes(state);
 }
 
+const selectHasDataOnAxis: (state: RechartsRootState) => boolean = createSelector(
+  [selectDataPlacement],
+  placement => placement != null && hasDataOnAxis(placement),
+);
+
 /**
  * Same as {@link selectVisibleDataIndexes}, but `undefined` when no index points to a visible row: when the
- * chart itself has no data, for example because its graphical items bring their own, or when it cannot zoom.
+ * chart itself has no data, for example because its graphical items bring their own, when none of its data has
+ * a place on the axis, or when it cannot zoom.
  */
 export function selectVisibleDataRange(state: RechartsRootState): DataIndexRange | undefined {
-  if (!selectIsZoomSupported(state) || selectChartDataArray(state).length === 0) {
+  if (!selectIsZoomSupported(state) || !selectHasDataOnAxis(state)) {
     return undefined;
   }
   return selectVisibleDataIndexes(state);

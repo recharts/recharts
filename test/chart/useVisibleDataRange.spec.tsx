@@ -204,6 +204,46 @@ describe('useVisibleDataRange', () => {
     expect(rangeSpy).toHaveBeenCalledTimes(1);
   });
 
+  describe('when no row has a place on the axis', () => {
+    const unplaced = [
+      { name: null, y: 1 },
+      { name: null, y: 2 },
+    ];
+    const cases: ReadonlyArray<[string, ReactElement]> = [
+      [
+        'a category axis with points',
+        <LineChart key="points" {...size} data={unplaced}>
+          <XAxis dataKey="name" />
+          <Line dataKey="y" />
+          {probes}
+        </LineChart>,
+      ],
+      [
+        'a category axis with bands',
+        <BarChart key="bands" {...size} data={unplaced}>
+          <XAxis dataKey="name" />
+          <Bar dataKey="y" />
+          {probes}
+        </BarChart>,
+      ],
+      [
+        'a number axis',
+        <LineChart key="number" {...size} data={unplaced}>
+          <XAxis type="number" dataKey="name" domain={[0, 10]} />
+          <Line dataKey="y" />
+          {probes}
+        </LineChart>,
+      ],
+    ];
+
+    it.each(cases)('returns undefined on %s, zoomed or not', (_name, chart) => {
+      render(chart);
+      expect(rangeSpy).toHaveBeenLastCalledWith(undefined);
+      act(() => zoomApi.setViewport({ x: quarter }));
+      expect(rangeSpy).toHaveBeenLastCalledWith(undefined);
+    });
+  });
+
   const chartsWithoutRange: ReadonlyArray<[string, ReactElement]> = [
     [
       'a LineChart with data on the Line',
