@@ -119,6 +119,13 @@ describe('DOMUtils', () => {
       expect(span.textContent).toBe('second');
     });
 
+    test('is set again when the same properties come in another order', () => {
+      getStringSize('first', { font: '10px serif', fontSize: '20px' });
+      expect(getSpan().style.fontSize).toBe('20px');
+      getStringSize('second', { fontSize: '20px', font: '10px serif' });
+      expect(getSpan().style.fontSize).toBe('10px');
+    });
+
     test('is set again when the same style object has a new value', () => {
       const style = { fontSize: '14px' };
       getStringSize('first', style);

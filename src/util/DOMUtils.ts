@@ -1,5 +1,4 @@
 import { CSSProperties } from 'react';
-import { shallowEqual } from 'react-redux';
 import { Global } from './Global';
 import { Size } from './types';
 import { LRUCache } from './LRUCache';
@@ -42,7 +41,7 @@ function createCacheKey(text: string | number, style: CSSProperties): string {
   return `${text}|${fontSize}|${fontFamily}|${fontWeight}|${fontStyle}|${letterSpacing}|${textTransform}`;
 }
 
-let textNode: Text | undefined, lastStyle: CSSProperties | undefined;
+let textNode: Text | undefined, lastStyle: string | undefined;
 
 /**
  * Measure text using DOM (accurate but slower)
@@ -60,12 +59,13 @@ const measureTextWithDOM = (text: string | number, style: CSSProperties): Size =
       document.body.appendChild(measurementSpan);
     }
 
-    if (textNode == null || textNode !== measurementSpan.firstChild || !shallowEqual(lastStyle, style)) {
+    const newStyle = JSON.stringify(style);
+    if (textNode == null || textNode !== measurementSpan.firstChild || lastStyle !== newStyle) {
       Object.assign(measurementSpan.style, SPAN_STYLE, style);
       textNode = document.createTextNode('');
       measurementSpan.textContent = '';
       measurementSpan.appendChild(textNode);
-      lastStyle = { ...style };
+      lastStyle = newStyle;
     }
     textNode.data = `${text}`;
 
