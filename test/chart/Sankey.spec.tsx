@@ -872,6 +872,28 @@ describe('<Sankey />', () => {
     expect(nodes.length).toBe(2);
   });
 
+  it('should keep link paths finite when a zero-value link connects two positive flows', () => {
+    const data = {
+      nodes: [{ name: 'A' }, { name: 'B' }, { name: 'C' }, { name: 'D' }],
+      links: [
+        { source: 0, target: 1, value: 10 },
+        { source: 1, target: 2, value: 0 },
+        { source: 2, target: 3, value: 20 },
+      ],
+    };
+
+    const { container } = render(<Sankey width={500} height={300} data={data} />);
+
+    const links = container.querySelectorAll('.recharts-sankey-link');
+    expect(links).toHaveLength(3);
+    links.forEach(link => {
+      expect(link.getAttribute('d')).not.toMatch(/NaN|Infinity/);
+    });
+    expect(readSvgNumber(links[0], 'stroke-width')).toBeGreaterThan(0);
+    expect(links[1]).toHaveAttribute('stroke-width', '0');
+    expect(readSvgNumber(links[2], 'stroke-width')).toBeGreaterThan(0);
+  });
+
   it('should keep intermediate nodes out of links that skip over their depth', () => {
     const overlappingData = {
       nodes: [
