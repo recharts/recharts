@@ -3,6 +3,7 @@ import { ActiveShape, DataKey, ShapeAnimationProps } from './types';
 import { Rectangle, Props as RectangleProps } from '../shape/Rectangle';
 import { BarShapeProps } from '../cartesian/Bar';
 import { Shape } from './ActiveShapeUtils';
+import { getValueByDataKey } from './ChartUtils';
 import { isNullish, isNumber } from './DataUtils';
 
 export const defaultBarShape = Rectangle;
@@ -54,3 +55,27 @@ export const minPointSizeCallback =
       `minPointSize callback function received a value with type of ${typeof value}. Currently only numbers or null/undefined are supported.`,
     );
   };
+
+/**
+ * In a stack, the coordinates of a segment include all the segments before it, and a missing value has the same
+ * coordinates as a zero. So the minimum size has to be decided from the value in the data.
+ * @param minPointSize minPointSize as passed to the Bar component
+ * @param entry the data entry that the segment represents
+ * @param dataKey dataKey of the Bar component
+ * @param index index of the entry in the data of the Bar component
+ * @returns minimum size of the segment. It is 0 for a missing value, because there is nothing to enlarge.
+ */
+export function getMinPointSizeOfStackedBar(
+  minPointSize: MinPointSize,
+  entry: unknown,
+  dataKey: DataKey<unknown> | undefined,
+  index: number,
+): number {
+  const dataValue: unknown = getValueByDataKey(entry, dataKey);
+  const value: unknown = Array.isArray(dataValue) ? dataValue[1] : dataValue;
+  if (isNullish(value)) {
+    return 0;
+  }
+  // Stacks accept numeric strings
+  return minPointSizeCallback(minPointSize)(Number(value), index);
+}

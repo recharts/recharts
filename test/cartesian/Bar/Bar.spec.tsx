@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, test, vi } from 'vitest';
 import { act, fireEvent } from '@testing-library/react';
 import { renderWithStrictMode } from '../../helper/renderWithStrictMode';
@@ -1566,6 +1566,141 @@ describe('minPointSize in a stacked bar chart, https://github.com/recharts/recha
 
     expect(smallHeight).toBe(20);
     expect(bigY + bigHeight).toBeCloseTo(smallY, 5);
+  });
+});
+
+describe('minPointSize in a stacked bar chart with missing and zero values', () => {
+  type Segment = { start: number; size: number };
+
+  const getSegments = (container: HTMLElement, className: string, layout: 'horizontal' | 'vertical') =>
+    Array.from(container.querySelectorAll(`.${className} .recharts-rectangle`)).map((path): Segment => {
+      const [start, size] = layout === 'horizontal' ? ['y', 'height'] : ['x', 'width'];
+      return { start: Number(path.getAttribute(start)), size: Number(path.getAttribute(size)) };
+    });
+
+  const renderStack = (
+    row: Record<string, unknown>,
+    minPointSize: ComponentProps<typeof Bar>['minPointSize'],
+    layout: 'horizontal' | 'vertical' = 'horizontal',
+  ) => {
+    const { container } = renderWithStrictMode(
+      <BarChart layout={layout} width={400} height={400} data={[row]}>
+        <XAxis type={layout === 'horizontal' ? 'category' : 'number'} domain={[0, 200]} hide />
+        <YAxis type={layout === 'horizontal' ? 'number' : 'category'} domain={[0, 200]} hide />
+        <Bar className="lower" dataKey="lower" stackId="s" minPointSize={minPointSize} isAnimationActive={false} />
+        <Bar className="upper" dataKey="upper" stackId="s" minPointSize={minPointSize} isAnimationActive={false} />
+      </BarChart>,
+    );
+    return { lower: getSegments(container, 'lower', layout), upper: getSegments(container, 'upper', layout) };
+  };
+
+  describe.each(['horizontal', 'vertical'] as const)('in %s layout', layout => {
+    it.each([
+      { name: 'null', row: { lower: 100, upper: null } },
+      { name: 'undefined', row: { lower: 100, upper: undefined } },
+      { name: 'not in the data', row: { lower: 100 } },
+    ])('should not render a segment when its value is $name', ({ row }) => {
+      const { lower, upper } = renderStack(row, 10, layout);
+      expect(lower).toHaveLength(1);
+      expect(upper).toHaveLength(0);
+    });
+
+    it.each([
+      { name: 'null', row: { lower: null, upper: 100 } },
+      { name: 'undefined', row: { lower: undefined, upper: 100 } },
+      { name: 'not in the data', row: { upper: 100 } },
+    ])('should not move the next segment when the value of the previous one is $name', ({ row }) => {
+      const natural = renderStack(row, 0, layout);
+      const { lower, upper } = renderStack(row, 10, layout);
+      expect(lower).toHaveLength(0);
+      expect(upper).toHaveLength(1);
+      expect(upper).toEqual(natural.upper);
+    });
+
+    it('should still render a segment of the minimum size when its value is zero', () => {
+      const { lower, upper } = renderStack({ lower: 0, upper: 100 }, 10, layout);
+      const natural = renderStack({ lower: 0, upper: 100 }, 0, layout);
+      expect(lower).toHaveLength(1);
+      expect(lower[0].size).toBeCloseTo(10, 5);
+      expect(Math.abs(upper[0].start - natural.upper[0].start)).toBeCloseTo(10, 5);
+    });
+
+    it('should let a function hide zero values in every segment of the stack', () => {
+      const hideZero = (value: number | null | undefined) => (value ? 10 : 0);
+      expect(renderStack({ lower: 100, upper: 0 }, hideZero, layout).upper).toHaveLength(0);
+      expect(renderStack({ lower: 0, upper: 100 }, hideZero, layout).lower).toHaveLength(0);
+      expect(renderStack({ lower: 100, upper: 1 }, hideZero, layout).upper[0].size).toBeCloseTo(10, 5);
+    });
+  });
+
+  it('should call the function with the value of the bar, not with the total of the stack', () => {
+    const lowerSpy = vi.fn((_value: number | null | undefined, _index: number) => 0);
+    const upperSpy = vi.fn((_value: number | null | undefined, _index: number) => 0);
+    renderWithStrictMode(
+      <BarChart
+        width={400}
+        height={400}
+        data={[
+          { lower: 100, upper: 7 },
+          { lower: 50, upper: 0 },
+        ]}
+      >
+        <Bar dataKey="lower" stackId="s" minPointSize={lowerSpy} isAnimationActive={false} />
+        <Bar dataKey="upper" stackId="s" minPointSize={upperSpy} isAnimationActive={false} />
+      </BarChart>,
+    );
+    const uniqueCalls = (spy: typeof lowerSpy) => Array.from(new Set(spy.mock.calls.map(args => JSON.stringify(args))));
+    expect(uniqueCalls(lowerSpy)).toEqual(['[100,0]', '[50,1]']);
+    expect(uniqueCalls(upperSpy)).toEqual(['[7,0]', '[0,1]']);
+  });
+
+  it('should call the function with a number when the value in the data is a numeric string', () => {
+    const spy = vi.fn((_value: number | null | undefined, _index: number) => 0);
+    expect(renderStack({ lower: '100', upper: '7' }, spy).upper).toHaveLength(1);
+    expect(spy).toHaveBeenCalledWith(100, 0);
+    expect(spy).toHaveBeenCalledWith(7, 0);
+    expect(spy).not.toHaveBeenCalledWith(107, 0);
+  });
+
+  it('should call the function with the end of the range when the value is a range', () => {
+    const spy = vi.fn((_value: number | null | undefined, _index: number) => 0);
+    renderStack({ lower: [10, 30], upper: [40, 60] }, spy);
+    expect(spy).toHaveBeenCalledWith(30, 0);
+    expect(spy).toHaveBeenCalledWith(60, 0);
+  });
+
+  it('should read the value from the data of each Bar when their categories are in a different order', () => {
+    const { container } = renderWithStrictMode(
+      <BarChart width={400} height={400}>
+        <XAxis dataKey="name" allowDuplicatedCategory={false} hide />
+        <YAxis domain={[0, 200]} hide />
+        <Bar
+          className="lower"
+          dataKey="v"
+          stackId="s"
+          data={[
+            { name: 'a', v: null },
+            { name: 'b', v: 0 },
+          ]}
+          minPointSize={10}
+          isAnimationActive={false}
+        />
+        <Bar
+          className="upper"
+          dataKey="v"
+          stackId="s"
+          data={[
+            { name: 'b', v: 100 },
+            { name: 'a', v: 100 },
+          ]}
+          isAnimationActive={false}
+        />
+      </BarChart>,
+    );
+    expect(getSegments(container, 'lower', 'horizontal')).toHaveLength(1);
+    const [upperB, upperA] = getSegments(container, 'upper', 'horizontal');
+    // Only the zero in category b is enlarged, so only the segment on top of it moves up.
+    expect(upperA.start - upperB.start).toBeCloseTo(10, 5);
   });
 });
 
