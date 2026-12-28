@@ -72,12 +72,16 @@ describe('expected folder structure', () => {
       const consumer = project.createSourceFile(
         'consumer.ts',
         `
-          import type { AreaProps, LineProps } from './types/index';
+          import type { AreaProps, FunnelProps, LineProps } from './types/index';
 
           type Point = { value: number };
           declare const props: { data?: Point[]; dataKey?: 'value' };
           const line: LineProps<Point, number> = { data: props.data, dataKey: props.dataKey };
           const area: AreaProps<Point, number> = { data: props.data, dataKey: props.dataKey };
+
+          const funnel: FunnelProps<Point, number> = { dataKey: 'value' };
+          // @ts-expect-error Funnel requires a defined dataKey.
+          const invalidFunnel: FunnelProps<Point, number> = { dataKey: undefined };
 
           // @ts-expect-error dataKey must still select a property of Point.
           const invalid: LineProps<Point, number> = { dataKey: 'missing' };
