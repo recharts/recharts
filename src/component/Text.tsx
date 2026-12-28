@@ -753,15 +753,23 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
   }, [propsStyle, typography]);
 
   const wordsByLines: ReadonlyArray<Words> = useMemo(() => {
+    // The measurement span doesn't inherit the SVG font-size attribute.
+    // Inline styles (including theme typography) take precedence over it.
+    let measurementStyle = styleTemp;
+    if (styleTemp.fontSize == null && styleTemp.font == null && props.fontSize != null) {
+      const fontSize = String(props.fontSize).replace(/^(\d+(?:\.\d+)?)$/, '$1px');
+      measurementStyle = { ...styleTemp, fontSize };
+    }
+
     return getWordsByLines({
       breakAll: props.breakAll,
       children: props.children,
       maxLines: props.maxLines,
       scaleToFit,
-      style: styleTemp,
+      style: measurementStyle,
       width: props.width,
     });
-  }, [props.breakAll, props.children, props.maxLines, scaleToFit, styleTemp, props.width]);
+  }, [props.breakAll, props.children, props.fontSize, props.maxLines, scaleToFit, styleTemp, props.width]);
 
   const svgTransforms: string[] = useMemo(() => {
     const transformsMemo = [];

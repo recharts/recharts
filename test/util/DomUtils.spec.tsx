@@ -42,6 +42,17 @@ describe('DOMUtils', () => {
     });
   });
 
+  test('does not reuse a previous font size when measuring unstyled text', () => {
+    const { container } = render(<span id="recharts_measurement_span" />);
+    const span = container.querySelector('span');
+
+    getStringSize('large', { fontSize: '28px' });
+    expect(span?.style.fontSize).toBe('28px');
+
+    getStringSize('default');
+    expect(span?.style.fontSize).toBe('');
+  });
+
   test('cache should store and retrieve values correctly', () => {
     render(<span id="recharts_measurement_span">test</span>);
     mockGetBoundingClientRect({
