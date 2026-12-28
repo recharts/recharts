@@ -3,6 +3,7 @@ import { selectIsOffScreen } from '../state/selectors/zoomOffScreenSelectors';
 import { isIdentityProjection, ZoomProjection } from '../util/zoom/projection';
 import { geometriesEqual, invertProjection } from '../util/zoom/projectionMath';
 import { zoomedLineLengths } from '../cartesian/zoomedLineLength';
+import { selectAllTicksOfAxis, selectTickChoosers } from '../cartesian/zoomedTicks';
 import { AnimationItem } from './matchBy';
 import type { AnimationInterpolateFn } from './AnimatedItems';
 import type { CartesianLayout } from '../util/types';
@@ -173,4 +174,6 @@ export const zoomAwareAnimation: ZoomAnimation = {
   interpolator: zoomAwareInterpolator,
   lineLengths: zoomedLineLengths,
   selectIsOffScreen,
+  selectTicks: selectAllTicksOfAxis,
+  selectTickChoosers,
 };

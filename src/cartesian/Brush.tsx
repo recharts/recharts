@@ -29,6 +29,7 @@ import { selectIsZoomSupported } from '../state/selectors/zoomSelectors';
 import { valueAxisFit } from '../state/selectors/visibleDataSelectors';
 import { BrushSettings, setBrushSettings } from '../state/brushSlice';
 import { useUniqueId } from '../util/useUniqueId';
+import { useBrushSelectionSynchronisation } from '../synchronisation/useChartSynchronisation';
 import { PanoramaContextProvider } from '../context/PanoramaContext';
 import { BrushPanoramaSurface } from '../container/RootSurface';
 import { selectBrushDimensions } from '../state/selectors/brushSelectors';
@@ -580,6 +581,7 @@ function BrushInternal(props: BrushInternalProps) {
   const onBlur = useCallback(() => setIsTravellerFocused(false), []);
 
   useRegisterZoomAnimation(zoomAwareAnimation);
+  useBrushSelectionSynchronisation();
   useFitValueAxis();
   useBrushIndexes({ startIndex: props.startIndex, endIndex: props.endIndex, onChange });
   const {

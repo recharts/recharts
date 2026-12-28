@@ -133,6 +133,28 @@ describe('active item when several data rows share a category', () => {
       expect(second.getActive()).toEqual(['Mar 100']);
     });
 
+    it('should prefer the row at the active index when the own data repeats the active category', () => {
+      const { shape, getActive } = createShape();
+      renderAndSettle(
+        <BarChart width={400} height={300}>
+          <XAxis dataKey="m" />
+          <Tooltip defaultIndex={1} />
+          <Bar
+            data={[
+              { m: 'Feb', v: 7 },
+              { m: 'Feb', v: 8 },
+              { m: 'Mar', v: 9 },
+            ]}
+            dataKey="v"
+            isAnimationActive={false}
+            activeBar
+            shape={shape}
+          />
+        </BarChart>,
+      );
+      expect(getActive()).toEqual(['Feb 8']);
+    });
+
     it('should not highlight anything in a Bar without the active category', () => {
       const first = createShape();
       const second = createShape();
