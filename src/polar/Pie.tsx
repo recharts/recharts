@@ -12,7 +12,7 @@ import { Cell } from '../component/Cell';
 import { clsx } from '../util/clsx';
 import { findAllByType } from '../util/ReactUtils';
 import { getMaxRadius, polarToCartesian } from '../util/PolarUtils';
-import { getPercentValue, interpolate, isNumber, mathSign } from '../util/DataUtils';
+import { getPercentValue, interpolate, mathSign } from '../util/DataUtils';
 import { getTooltipNameProp, getValueByDataKey } from '../util/ChartUtils';
 import {
   ActiveShape,
@@ -48,6 +48,7 @@ import {
 } from '../state/selectors/tooltipSelectors';
 import { SetPolarLegendPayload } from '../state/SetLegendPayload';
 import { DATA_ITEM_GRAPHICAL_ITEM_ID_ATTRIBUTE_NAME, DATA_ITEM_INDEX_ATTRIBUTE_NAME } from '../util/Constants';
+import { makeNumber } from '../state/selectors/axisSelectors';
 import { AnimatedItems, AnimationInterpolateFn, useAnimationCallbacks } from '../animation/AnimatedItems';
 import { AnimationMatchByProp, matchAppend } from '../animation/matchBy';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
@@ -1065,10 +1066,14 @@ function PieSectors(props: PieSectorsProps) {
   );
 }
 
-// getValueByDataKey returns null as-is (the default applies only to undefined), so treat it like 0.
-// See: https://github.com/recharts/recharts/issues/7965
-function isNonZeroNumber(value: unknown): value is number {
-  return isNumber(value) && value !== 0;
+/**
+ * Reads the value that decides the angle of a sector. Numeric strings count as numbers, same as in cartesian charts.
+ * Everything that is not a number takes no space. That includes null, which getValueByDataKey returns as-is
+ * because its default applies only to undefined.
+ * See: https://github.com/recharts/recharts/issues/7965
+ */
+function getNumericValue(entry: unknown, dataKey: PieSettings['dataKey']): number {
+  return makeNumber(getValueByDataKey(entry, dataKey)) ?? 0;
 }
 
 export function computePieSectors({
@@ -1086,16 +1091,13 @@ export function computePieSectors({
   const minAngle = Math.abs(pieSettings.minAngle);
   const deltaAngle = parseDeltaAngle(startAngle, endAngle);
   const absDeltaAngle = Math.abs(deltaAngle);
-  const notZeroItemCount = displayedData.filter(entry => isNonZeroNumber(getValueByDataKey(entry, dataKey, 0))).length;
+  const notZeroItemCount = displayedData.filter(entry => getNumericValue(entry, dataKey) !== 0).length;
   const paddingAngle = notZeroItemCount <= 1 ? 0 : (pieSettings.paddingAngle ?? 0);
 
-  const firstNonZeroIndex = displayedData.findIndex(entry => isNonZeroNumber(getValueByDataKey(entry, dataKey, 0)));
+  const firstNonZeroIndex = displayedData.findIndex(entry => getNumericValue(entry, dataKey) !== 0);
   const totalPaddingAngle = (absDeltaAngle >= 360 ? notZeroItemCount : notZeroItemCount - 1) * paddingAngle;
 
-  const sum = displayedData.reduce((result: number, entry: any) => {
-    const val = getValueByDataKey(entry, dataKey, 0);
-    return result + (isNumber(val) ? val : 0);
-  }, 0);
+  const sum = displayedData.reduce((result: number, entry) => result + getNumericValue(entry, dataKey), 0);
 
   // Only apply minAngle redistribution when at least one non-zero segment's
   // natural angle falls below the minAngle threshold. Otherwise, minAngle
@@ -1108,9 +1110,9 @@ export function computePieSectors({
     sum > 0 &&
     notZeroItemCount * minAngle <= absDeltaAngle - totalPaddingAngle &&
     displayedData.some(entry => {
-      const val = getValueByDataKey(entry, dataKey, 0);
-      const percent = (isNumber(val) ? val : 0) / sum;
-      return isNonZeroNumber(val) && percent * (absDeltaAngle - totalPaddingAngle) < minAngle;
+      const numericValue = getNumericValue(entry, dataKey);
+      const percent = numericValue / sum;
+      return numericValue !== 0 && percent * (absDeltaAngle - totalPaddingAngle) < minAngle;
     });
   const effectiveMinAngle = needsMinAngleAdjustment ? minAngle : 0;
 
@@ -1123,7 +1125,8 @@ export function computePieSectors({
       const val: number = getValueByDataKey(entry, dataKey, 0);
       const name: string = getValueByDataKey(entry, nameKey, i);
       const coordinate: PieCoordinate = parseCoordinateOfPie(pieSettings, offset, entry);
-      const percent = (isNumber(val) ? val : 0) / sum;
+      const numericValue = getNumericValue(entry, dataKey);
+      const percent = numericValue / sum;
       let tempStartAngle;
 
       // @ts-expect-error can't spread unknown
@@ -1137,7 +1140,7 @@ export function computePieSectors({
 
       // Leading zero values take no space, so the first visible sector gets no padding in front of it.
       const isFirstAfterLeadingZeros = i > 0 && i === firstNonZeroIndex;
-      const hasPadding = isNonZeroNumber(val) && !isFirstAfterLeadingZeros;
+      const hasPadding = numericValue !== 0 && !isFirstAfterLeadingZeros;
 
       if (i) {
         tempStartAngle = prev.endAngle + mathSign(deltaAngle) * paddingAngle * (hasPadding ? 1 : 0);
@@ -1147,7 +1150,7 @@ export function computePieSectors({
 
       const tempEndAngle =
         tempStartAngle +
-        mathSign(deltaAngle) * ((isNonZeroNumber(val) ? effectiveMinAngle : 0) + percent * realTotalAngle);
+        mathSign(deltaAngle) * ((numericValue !== 0 ? effectiveMinAngle : 0) + percent * realTotalAngle);
       const midAngle = (tempStartAngle + tempEndAngle) / 2;
       const middleRadius = (coordinate.innerRadius + coordinate.outerRadius) / 2;
 

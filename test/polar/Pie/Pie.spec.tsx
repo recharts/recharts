@@ -53,7 +53,7 @@ import {
 import { useAppSelector } from '../../../src/state/hooks';
 import { selectTooltipAxisId } from '../../../src/state/selectors/selectTooltipAxisId';
 import { selectTooltipAxisType } from '../../../src/state/selectors/selectTooltipAxisType';
-import { expectPieSectors } from '../../helper/expectPieSectors';
+import { expectPieSectors, selectPieSectors } from '../../helper/expectPieSectors';
 import { expectLastCalledWith } from '../../helper/expectLastCalledWith';
 import { PieSettings } from '../../../src/state/types/PieSettings';
 import { userEventSetup } from '../../helper/userEventSetup';
@@ -552,6 +552,56 @@ describe('<Pie />', () => {
       expect(container.querySelectorAll('.recharts-pie-sector')).toHaveLength(0);
     });
   });
+  describe('with numeric strings in the data', () => {
+    const numbers = [
+      { name: 'A', value: 10 },
+      { name: 'B', value: 5.5 },
+      { name: 'C', value: 0 },
+      { name: 'D', value: 1 },
+    ];
+    const strings = numbers.map(({ name, value }) => ({ name, value: String(value) }));
+
+    const renderSectors = (data: ReadonlyArray<object>, props: { minAngle?: number; paddingAngle?: number } = {}) => {
+      const { container } = rechartsTestRender(
+        <PieChart width={300} height={300}>
+          <Pie data={data} dataKey="value" isAnimationActive={false} {...props} />
+        </PieChart>,
+      );
+      return selectPieSectors(container).map(sector => sector.getAttribute('d'));
+    };
+
+    it('should render the same sectors as with numbers', () => {
+      const sectors = renderSectors(strings);
+      expect(sectors).toHaveLength(3);
+      expect(sectors).toEqual(renderSectors(numbers));
+    });
+
+    it('should render the same sectors when only some of the values are strings', () => {
+      const mixed = numbers.map(({ name, value }, index) => ({ name, value: index % 2 === 0 ? value : String(value) }));
+      expect(renderSectors(mixed)).toEqual(renderSectors(numbers));
+    });
+
+    it('should apply minAngle and paddingAngle the same way as with numbers, and give none to a string zero', () => {
+      const props = { minAngle: 30, paddingAngle: 5 };
+      expect(renderSectors(strings, props)).toEqual(renderSectors(numbers, props));
+    });
+
+    it('should not render a sector for a string that is not a number', () => {
+      const withText = [...strings, { name: 'E', value: 'abc' }];
+      expect(renderSectors(withText)).toEqual(renderSectors(numbers));
+    });
+
+    it('should pass the original value to the label', () => {
+      const { container } = rechartsTestRender(
+        <PieChart width={300} height={300}>
+          <Pie data={strings} dataKey="value" isAnimationActive={false} label />
+        </PieChart>,
+      );
+      const labels = Array.from(container.querySelectorAll('.recharts-pie-label-text')).map(label => label.textContent);
+      expect(labels).toEqual(['10', '5.5', '0', '1']);
+    });
+  });
+
   describe('label', () => {
     test('Render customized label when label is set to be a react element', () => {
       const MyCustomLabel = (props: LabelProps) => {
