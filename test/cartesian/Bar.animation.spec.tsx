@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from '@testing-library/react';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
 import { mockSequenceOfGetBoundingClientRect } from '../helper/mockGetBoundingClientRect';
-import { BarChart, Bar, XAxis, YAxis } from '../../src';
+import { BarChart, Bar, RechartsFill, XAxis, YAxis } from '../../src';
 import { PageData } from '../_data';
 import { expectBars, getAllBarPaths } from '../helper/expectBars';
 import { assertNotNull } from '../helper/assertNotNull';
@@ -575,7 +575,7 @@ describe('Bar animation', () => {
    * in the array than their entries have in the data.
    */
   describe('when a value changes to zero and back', () => {
-    type Row = { name: string; value: number | null };
+    type Row = { name: string; value: number | null; fill?: RechartsFill };
 
     async function renderAndChangeData(
       layout: 'horizontal' | 'vertical',
@@ -678,6 +678,23 @@ describe('Bar animation', () => {
 
       await animationManager.completeAnimation();
       expect(getBars(container)).toEqual([]);
+    });
+
+    it('should keep the fill of an entry while its bar shrinks', async () => {
+      const definition = ({ id }: { id: string }) => <linearGradient id={id} />;
+      const [a, b] = full.map(row => ({ ...row, fill: { color: 'red', definition } }));
+      const { container, animationManager } = await renderAndChangeData('horizontal', [a, b], [a, { ...b, value: 0 }]);
+      const getFills = () => Array.from(getAllBarPaths(container)).map(bar => bar.getAttribute('fill'));
+      const getDefinitions = () =>
+        Array.from(container.querySelectorAll('linearGradient')).map(({ id }) => `url(#${id})`);
+
+      await animationManager.setAnimationProgress(0.5);
+      expect(getFills()).toHaveLength(2);
+      expect(getDefinitions()).toEqual(getFills());
+
+      await animationManager.completeAnimation();
+      expect(getFills()).toHaveLength(1);
+      expect(getDefinitions()).toEqual(getFills());
     });
 
     it('should remove a bar at once when its entry is not in the data anymore', async () => {

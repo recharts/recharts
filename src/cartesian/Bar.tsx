@@ -1181,6 +1181,44 @@ const sameBars: SameItems<ReadonlyArray<BarRectangleItem> | undefined> = (previo
 
 const getDataIndex = (rect: BarRectangleItem): number => rect.originalDataIndex;
 
+const getFillEntries = (
+  rects: ReadonlyArray<BarRectangleItem>,
+  fill: InternalProps['fill'],
+  stroke: InternalProps['stroke'],
+  unthemedColors: InternalProps['unthemedColors'],
+) =>
+  rects.map(rect => ({
+    index: rect.originalDataIndex,
+    payload: rect.payload,
+    color: getEntryShapeColors(rect.payload, fill, stroke, unthemedColors).fill,
+  }));
+
+/**
+ * `BarWithState` defines the fills of the bars in `data`. A bar that is shrinking to zero is not there anymore,
+ * and it needs its own fill until the animation ends.
+ */
+function RemovedBarsFillDefinitions({
+  props: { id, data, fill, stroke, unthemedColors },
+  stepData,
+}: {
+  props: InternalProps;
+  stepData: ReadonlyArray<BarRectangleItem>;
+}) {
+  if (data == null || stepData.length <= data.length) {
+    return null;
+  }
+  const indexes = new Set(data.map(getDataIndex));
+  const removed = stepData.filter(rect => !indexes.has(rect.originalDataIndex));
+  if (!hasEntryFillObjects(removed.map(rect => rect.payload))) {
+    return null;
+  }
+  return (
+    <defs>
+      <EntryFillDefinitions id={id} entries={getFillEntries(removed, fill, stroke, unthemedColors)} />
+    </defs>
+  );
+}
+
 function RectanglesWithAnimation({
   props,
   previousRectanglesRef,
@@ -1256,6 +1294,7 @@ function RectanglesWithAnimation({
       >
         {(stepData, animationElapsedTime, isEntrance) => (
           <Layer>
+            <RemovedBarsFillDefinitions props={props} stepData={stepData} />
             <BarRectangles
               props={props}
               data={zoomAware.toZoomed(stepData, animationElapsedTime) ?? stepData}
@@ -1331,14 +1370,7 @@ class BarWithState extends PureComponent<InternalProps> {
               <FillObjectDefinition id={getSeriesFillId(id)} fillObject={fillObject} color={fill} />
             )}
             {hasEntryFills && (
-              <EntryFillDefinitions
-                id={id}
-                entries={data.map(entry => ({
-                  index: entry.originalDataIndex,
-                  payload: entry.payload,
-                  color: getEntryShapeColors(entry.payload, fill, stroke, unthemedColors).fill,
-                }))}
-              />
+              <EntryFillDefinitions id={id} entries={getFillEntries(data, fill, stroke, unthemedColors)} />
             )}
           </defs>
         )}
