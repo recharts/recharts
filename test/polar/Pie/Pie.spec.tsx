@@ -591,14 +591,23 @@ describe('<Pie />', () => {
       expect(renderSectors(withText)).toEqual(renderSectors(numbers));
     });
 
+    it('should not render a sector for a Date', () => {
+      const withDate = [...strings, { name: 'E', value: new Date(1000) }];
+      expect(renderSectors(withDate)).toEqual(renderSectors(numbers));
+    });
+
     it('should pass the original value to the label', () => {
+      const unformatted = [
+        { name: 'A', value: '10.0' },
+        { name: 'B', value: '5.50' },
+      ];
       const { container } = rechartsTestRender(
         <PieChart width={300} height={300}>
-          <Pie data={strings} dataKey="value" isAnimationActive={false} label />
+          <Pie data={unformatted} dataKey="value" isAnimationActive={false} label />
         </PieChart>,
       );
       const labels = Array.from(container.querySelectorAll('.recharts-pie-label-text')).map(label => label.textContent);
-      expect(labels).toEqual(['10', '5.5', '0', '1']);
+      expect(labels).toEqual(['10.0', '5.50']);
     });
   });
 

@@ -12,7 +12,7 @@ import { Cell } from '../component/Cell';
 import { clsx } from '../util/clsx';
 import { findAllByType } from '../util/ReactUtils';
 import { getMaxRadius, polarToCartesian } from '../util/PolarUtils';
-import { getPercentValue, interpolate, mathSign } from '../util/DataUtils';
+import { getPercentValue, interpolate, isNumOrStr, mathSign } from '../util/DataUtils';
 import { getTooltipNameProp, getValueByDataKey } from '../util/ChartUtils';
 import {
   ActiveShape,
@@ -1073,7 +1073,9 @@ function PieSectors(props: PieSectorsProps) {
  * See: https://github.com/recharts/recharts/issues/7965
  */
 function getNumericValue(entry: unknown, dataKey: PieSettings['dataKey']): number {
-  return makeNumber(getValueByDataKey(entry, dataKey)) ?? 0;
+  const value: unknown = getValueByDataKey(entry, dataKey);
+  // makeNumber reads Dates too, but a timestamp is not a size
+  return (isNumOrStr(value) ? makeNumber(value) : undefined) ?? 0;
 }
 
 export function computePieSectors({
