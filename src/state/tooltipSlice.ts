@@ -466,11 +466,27 @@ const tooltipSlice = createSlice({
     },
     setSyncInteraction(state, action: PayloadAction<TooltipSyncState>) {
       state.syncInteraction = action.payload;
+      if (action.payload.active && action.payload.index != null) {
+        /*
+         * The sync event is the latest interaction, so older local mouse, touch and keyboard
+         * interactions must not keep shadowing it at read time. Keep their index and coordinate
+         * so props such as `active` and keyboard navigation still continue from the old point.
+         */
+        state.itemInteraction.hover.active = false;
+        state.itemInteraction.click.active = false;
+        state.axisInteraction.hover.active = false;
+        state.axisInteraction.click.active = false;
+        state.keyboardInteraction.active = false;
+      }
     },
     setKeyboardInteraction(state, action: PayloadAction<KeyboardTooltipActionPayload>) {
       state.keyboardInteraction.active = action.payload.active;
       state.keyboardInteraction.index = action.payload.activeIndex;
       state.keyboardInteraction.coordinate = action.payload.activeCoordinate;
+      if (action.payload.active) {
+        state.syncInteraction.active = false;
+        state.syncInteraction.sourceViewBox = undefined;
+      }
     },
   },
 });
