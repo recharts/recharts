@@ -1700,6 +1700,34 @@ describe('minPointSize in a stacked bar chart with missing and zero values', () 
     expect(spy).not.toHaveBeenCalledWith(107, 0);
   });
 
+  it('should not enlarge an incomplete range', () => {
+    const renderLower = (minPointSize: number) => {
+      const { container } = renderWithStrictMode(
+        <BarChart width={400} height={400} data={[{ lower: [null, 2], upper: 100 }]} stackOffset="sign">
+          <Bar className="lower" dataKey="lower" stackId="s" minPointSize={minPointSize} isAnimationActive={false} />
+          <Bar className="upper" dataKey="upper" stackId="s" isAnimationActive={false} />
+        </BarChart>,
+      );
+      return ['lower', 'upper'].map(className => getSegments(container, className, 'horizontal'));
+    };
+    expect(renderLower(10)).toEqual(renderLower(0));
+  });
+
+  it('should not read the data again when minPointSize is not set', () => {
+    const countReads = (minPointSize: number | undefined) => {
+      const dataKey = vi.fn((entry: { v: number }) => entry.v);
+      renderWithStrictMode(
+        <BarChart width={400} height={400} data={[{ v: 1 }, { v: 2 }]}>
+          <Bar dataKey={dataKey} stackId="s" minPointSize={minPointSize} isAnimationActive={false} />
+          <Bar dataKey="v" stackId="s" isAnimationActive={false} />
+        </BarChart>,
+      );
+      return dataKey.mock.calls.length;
+    };
+    expect(countReads(undefined)).toBe(countReads(0));
+    expect(countReads(undefined)).toBeLessThan(countReads(10));
+  });
+
   it('should call the function with the end of the range when the value is a range', () => {
     const spy = vi.fn((_value: number | null | undefined, _index: number) => 0);
     renderStack({ lower: [10, 30], upper: [40, 60] }, spy);

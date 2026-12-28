@@ -71,8 +71,15 @@ export function getMinPointSizeOfStackedBar(
   dataKey: DataKey<unknown> | undefined,
   index: number,
 ): number {
+  if (minPointSize === 0) {
+    // This is the default, so do not read the data for nothing
+    return 0;
+  }
   const dataValue: unknown = getValueByDataKey(entry, dataKey);
-  const value: unknown = Array.isArray(dataValue) ? dataValue[1] : dataValue;
+  // The same definition of a range as in `getStackedData`
+  const isRange =
+    Array.isArray(dataValue) && dataValue.length === 2 && isNumber(dataValue[0]) && isNumber(dataValue[1]);
+  const value: unknown = isRange ? dataValue[1] : dataValue;
   if (isNullish(value)) {
     return 0;
   }

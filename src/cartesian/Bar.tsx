@@ -264,7 +264,9 @@ export interface BarProps<DataPointType, ValueAxisType>
    * would otherwise imply.
    *
    * You may provide a function to conditionally change this prop based on Bar value.
-   * In stacked bar charts, the function receives the value of the one segment, not the total of the stack.
+   * It receives the value of the Bar, or the end of the range if the value is a range.
+   * In stacked bar charts, that is the value of one segment, not the total of the stack,
+   * and the function is not called for missing values.
    *
    * @defaultValue 0
    *
