@@ -110,6 +110,27 @@ export const SpurriousCorrelation: StoryObj<StorybookArgs> = {
   },
 };
 
+export const WithChartAndSeriesData: StoryObj<StorybookArgs> = {
+  render: () => {
+    const rows = Array.from({ length: 11 }, (_, x) => ({ x, y: 100 + x }));
+    const other = [
+      { x: 0, y: 101 },
+      { x: 1, y: 108 },
+    ];
+    return (
+      <ResponsiveContainer width="100%" height={400}>
+        <ScatterChart data={rows}>
+          <XAxis dataKey="x" type="number" />
+          <YAxis dataKey="y" domain={[98, 112]} />
+          <Scatter fill="#15639c" />
+          <Scatter data={other} fill="#cb611a" />
+          <Tooltip />
+        </ScatterChart>
+      </ResponsiveContainer>
+    );
+  },
+};
+
 export const WithDuplicatedCategory: StoryObj<StorybookArgs> = {
   render: (args: Args) => {
     const data = [

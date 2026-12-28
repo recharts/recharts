@@ -25,12 +25,7 @@ import {
 } from '../../util/types';
 import { TooltipTrigger } from '../../chart/types';
 import { selectChartDataState } from './dataSelectors';
-import {
-  selectPlaceTooltipIndex,
-  selectTooltipAxisDomain,
-  selectTooltipAxisTicks,
-  selectTooltipDisplayedData,
-} from './tooltipSelectors';
+import { selectPlaceTooltipIndex, createActiveTooltipIndexSelector, selectTooltipAxisTicks } from './tooltipSelectors';
 import { AxisRange, selectTooltipAxisDataKey } from './axisSelectors';
 import { selectChartName } from './rootPropsSelectors';
 import { selectChartLayout } from '../../context/chartLayoutContext';
@@ -38,7 +33,6 @@ import { selectChartOffsetInternal } from './selectChartOffsetInternal';
 import { selectChartHeight, selectChartWidth } from './containerSelectors';
 import { combineActiveLabel } from './combiners/combineActiveLabel';
 import { combineTooltipInteractionState } from './combiners/combineTooltipInteractionState';
-import { combineActiveTooltipIndex } from './combiners/combineActiveTooltipIndex';
 import { selectPolarViewBox } from './polarAxisSelectors';
 import { combineCoordinateForDefaultIndex } from './combiners/combineCoordinateForDefaultIndex';
 import { combineTooltipPayloadConfigurations } from './combiners/combineTooltipPayloadConfigurations';
@@ -95,10 +89,7 @@ export const selectActiveIndex: (
   tooltipEventType: TooltipEventType | undefined,
   trigger: TooltipTrigger,
   defaultIndex: TooltipIndex | undefined,
-) => TooltipIndex | null = createSelector(
-  [selectTooltipInteractionState, selectTooltipDisplayedData, selectTooltipAxisDataKey, selectTooltipAxisDomain],
-  combineActiveTooltipIndex,
-);
+) => TooltipIndex | null = createActiveTooltipIndexSelector(selectTooltipInteractionState);
 
 export const selectTooltipDataKey = (
   state: RechartsRootState,
