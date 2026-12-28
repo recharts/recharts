@@ -1,7 +1,7 @@
 <!-- recharts-bundle-size-report -->
 ### Bundle size
 
-From `4fcb59c` (main) (before) to `cb0fb40` (PR #7419) (after): 23 unchanged. Sizes are minified and gzipped. [Open the full report](https://recharts.github.io/recharts/pr-7419/bundle-size/).
+From `ec1ec99` (main) (before) to `98f2f63` (PR #7419) (after): 23 unchanged. Sizes are minified and gzipped. [Open the full report](https://recharts.github.io/recharts/pr-7419/bundle-size/).
 
 No bundle changed size.
 
@@ -9,28 +9,28 @@ No bundle changed size.
 
 | Bundle | main (before) | PR #7419 (after) | Change |
 | --- | ---: | ---: | ---: |
-| AreaChart-AreaChartNavExample | 94.24 KB | 94.24 KB | — |
-| AreaChart-SimpleAreaChart | 111.04 KB | 111.04 KB | — |
-| BarChart-SimpleBarChart | 114.98 KB | 114.98 KB | — |
-| BarChart-TinyBarChart | 91.67 KB | 91.67 KB | — |
-| ComposedChart-ComposedChartNavExample | 102.06 KB | 102.06 KB | — |
-| ComposedChart-LineBarAreaComposedChart | 128.11 KB | 128.11 KB | — |
-| FunnelChart-FunnelChartExample | 97.13 KB | 97.13 KB | — |
-| LineChart-SimpleLineChart | 113.87 KB | 113.87 KB | — |
-| LineChart-SynchronizedLineChart | 133.85 KB | 133.85 KB | — |
-| LineChart-TinyLineChart | 93.47 KB | 93.47 KB | — |
-| PieChart-NightingaleChart | 102.31 KB | 102.31 KB | — |
-| PieChart-PieChartWithPaddingAngle | 91.67 KB | 91.67 KB | — |
-| RadarChart-RadarChartNavExample | 90.64 KB | 90.64 KB | — |
-| RadarChart-SpecifiedDomainRadarChart | 96.46 KB | 96.46 KB | — |
-| RadialBarChart-RadialBarChartNavExample | 92.07 KB | 92.07 KB | — |
-| RadialBarChart-WindRoseChart | 108.42 KB | 108.42 KB | — |
-| Sankey-SankeyCustomNodeExample | 96.13 KB | 96.13 KB | — |
-| ScatterChart-ScatterChartExample | 112.85 KB | 112.85 KB | — |
-| ScatterChart-ScatterChartNavExample | 92.97 KB | 92.97 KB | — |
-| SunburstChart-SunburstChartExample | 93.32 KB | 93.32 KB | — |
-| SunburstChart-SunburstChartNavExample | 81.56 KB | 81.56 KB | — |
-| TreeMap-NestedTreemap | 95.74 KB | 95.74 KB | — |
-| TreeMap-SimpleTreemap | 86.58 KB | 86.58 KB | — |
+| AreaChart-AreaChartNavExample | 93.20 KB | 93.20 KB | — |
+| AreaChart-SimpleAreaChart | 109.56 KB | 109.56 KB | — |
+| BarChart-SimpleBarChart | 113.36 KB | 113.36 KB | — |
+| BarChart-TinyBarChart | 91.05 KB | 91.05 KB | — |
+| ComposedChart-ComposedChartNavExample | 100.91 KB | 100.91 KB | — |
+| ComposedChart-LineBarAreaComposedChart | 126.00 KB | 126.00 KB | — |
+| FunnelChart-FunnelChartExample | 95.82 KB | 95.82 KB | — |
+| LineChart-SimpleLineChart | 112.19 KB | 112.19 KB | — |
+| LineChart-SynchronizedLineChart | 130.51 KB | 130.51 KB | — |
+| LineChart-TinyLineChart | 92.50 KB | 92.50 KB | — |
+| PieChart-NightingaleChart | 101.17 KB | 101.17 KB | — |
+| PieChart-PieChartWithPaddingAngle | 91.07 KB | 91.07 KB | — |
+| RadarChart-RadarChartNavExample | 89.45 KB | 89.45 KB | — |
+| RadarChart-SpecifiedDomainRadarChart | 95.30 KB | 95.30 KB | — |
+| RadialBarChart-RadialBarChartNavExample | 91.00 KB | 91.00 KB | — |
+| RadialBarChart-WindRoseChart | 107.06 KB | 107.06 KB | — |
+| Sankey-SankeyCustomNodeExample | 95.25 KB | 95.25 KB | — |
+| ScatterChart-ScatterChartExample | 111.73 KB | 111.73 KB | — |
+| ScatterChart-ScatterChartNavExample | 92.34 KB | 92.34 KB | — |
+| SunburstChart-SunburstChartExample | 92.46 KB | 92.46 KB | — |
+| SunburstChart-SunburstChartNavExample | 80.99 KB | 80.99 KB | — |
+| TreeMap-NestedTreemap | 95.15 KB | 95.15 KB | — |
+| TreeMap-SimpleTreemap | 86.32 KB | 86.32 KB | — |
 
 </details>
