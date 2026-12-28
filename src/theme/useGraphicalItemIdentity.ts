@@ -11,8 +11,8 @@ import type { RechartsFill } from '../fill/RechartsFill';
 
 type GraphicalItemThemeEntrySelector = (theme: RechartsTheme) => RechartsTheme['graphicalItems'][number] | undefined;
 type GraphicalItemThemeSelector = (theme: RechartsTheme) => ColorGraphicalItemStyle | undefined;
-const STABLE_EMPTY_GRAPHICAL_ITEM_DATA_KEYS: ReadonlyArray<DataKey<any>> = [];
-const selectEmptyGraphicalItemDataKeys = (): ReadonlyArray<DataKey<any>> => STABLE_EMPTY_GRAPHICAL_ITEM_DATA_KEYS;
+const STABLE_EMPTY_GRAPHICAL_ITEM_DATA_KEYS: ReadonlyArray<DataKey<unknown>> = [];
+const selectEmptyGraphicalItemDataKeys = (): ReadonlyArray<DataKey<unknown>> => STABLE_EMPTY_GRAPHICAL_ITEM_DATA_KEYS;
 
 /**
  * Creates a selector of the theme entry of a graphical item, using all dataKeys registered in the current chart.
