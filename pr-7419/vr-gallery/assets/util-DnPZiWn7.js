@@ -1,0 +1,1 @@
+var e=(e,t,n)=>e.map(e=>`${e.replace(/([A-Z])/g,e=>`-${e.toLowerCase()}`)} ${t}ms ${n}`).join(`,`);export{e as t};

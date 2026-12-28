@@ -1,0 +1,1 @@
+import{n,r}from"./rolldown-runtime-Dxh6kD9_.js";import{n as e,t}from"./lib-ktIJx0Gg.js";var i=r({MDXProvider:()=>t});function a(){return(a=n((()=>{e()})))()}export{i as n,a as t};

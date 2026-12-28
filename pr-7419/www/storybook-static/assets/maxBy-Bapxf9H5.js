@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-Dxh6kD9_.js";function t(n,t){if(n.length===0)return;let e=n[0],r=-1/0;for(let i=0;i<n.length;i++){let a=n[i],o=t(a,i,n);if(Number.isNaN(o))return a;o>r&&(r=o,e=a)}return e}function e(){return(e=n((()=>{})))()}export{t as n,e as t};

@@ -1,0 +1,1 @@
+function e(e){let t=!1,n;return function(...r){return t||(t=!0,n=e.apply(this,r)),n}}export{e as t};

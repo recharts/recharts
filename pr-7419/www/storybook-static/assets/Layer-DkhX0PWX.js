@@ -1,0 +1,4 @@
+import{a,n}from"./rolldown-runtime-Dxh6kD9_.js";import{t}from"./react-B-9xuW-m.js";import{A as r,B as i,j as e}from"./resolveDefaultProps-nMMt1SN6.js";var o,s;function c(){return(c=n((()=>{o=a(t()),r(),s=o.forwardRef((a,n)=>{let{children:t,className:r,...s}=a,c=i(`recharts-layer`,r);return o.createElement(`g`,{className:c,...e(s),ref:n},t)});try{s.displayName=`Layer`,s.__docgenInfo={description:`Creates an SVG group element to group other SVG elements.
+
+Useful if you want to apply transformations or styles to a set of elements
+without affecting other elements in the SVG.`,displayName:`Layer`,filePath:`/__w/recharts/recharts/src/container/Layer.tsx`,methods:[],props:{},tags:{link:`https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Element/g`,public:``}}}catch{}})))()}export{c as n,s as t};
