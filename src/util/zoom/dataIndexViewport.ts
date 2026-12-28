@@ -40,9 +40,9 @@ export type DataPlacement =
  */
 export type DataIndexRange = {
   /** Index of the first row in the range. */
-  startIndex: number;
+  readonly startIndex: number;
   /** Index of the last row in the range, included. */
-  endIndex: number;
+  readonly endIndex: number;
 };
 
 export function isSameDataIndexes(a: DataIndexRange | undefined, b: DataIndexRange | undefined): boolean {
