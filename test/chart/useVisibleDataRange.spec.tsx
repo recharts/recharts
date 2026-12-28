@@ -119,6 +119,61 @@ describe('useVisibleDataRange', () => {
     expect(rangeSpy).toHaveBeenLastCalledWith({ startIndex: 4, endIndex: 4 });
   });
 
+  describe('when some rows have no category', () => {
+    const viewport = { x: { start: 0.3, end: 0.6 } };
+    const toRows = (names: ReadonlyArray<string | null>) => names.map((name, index) => ({ name, y: index }));
+    const missing = toRows(['A', null, 'B', 'C']);
+    const missingAndDuplicated = toRows(['A', null, 'B', 'B', 'C']);
+
+    it.each([
+      // The axis has the places A, B, C, and the viewport shows B.
+      { name: 'missing', data: missing, allowDuplicatedCategory: true, expected: [2, 2] },
+      { name: 'missing', data: missing, allowDuplicatedCategory: false, expected: [2, 2] },
+      // Duplicates that do not share a place give each row its own, also the one without a category.
+      { name: 'missing and duplicated', data: missingAndDuplicated, allowDuplicatedCategory: true, expected: [2, 2] },
+      { name: 'missing and duplicated', data: missingAndDuplicated, allowDuplicatedCategory: false, expected: [2, 3] },
+    ])(
+      'returns the rows of the visible points: $name, allowDuplicatedCategory=$allowDuplicatedCategory',
+      ({ data: rows, allowDuplicatedCategory, expected: [startIndex, endIndex] }) => {
+        render(
+          <LineChart {...size} data={rows}>
+            <XAxis dataKey="name" allowDuplicatedCategory={allowDuplicatedCategory} />
+            <Line dataKey="y" />
+            {probes}
+          </LineChart>,
+        );
+        act(() => zoomApi.setViewport(viewport));
+        expect(rangeSpy).toHaveBeenLastCalledWith({ startIndex, endIndex });
+      },
+    );
+
+    it('returns the rows of the visible bands', () => {
+      render(
+        <BarChart {...size} data={missing}>
+          <XAxis dataKey="name" />
+          <Bar dataKey="y" />
+          {probes}
+        </BarChart>,
+      );
+      // The second of three bands.
+      act(() => zoomApi.setViewport({ x: { start: 0.35, end: 0.65 } }));
+      expect(rangeSpy).toHaveBeenLastCalledWith({ startIndex: 2, endIndex: 2 });
+    });
+
+    it('returns the rows that a Brush selects', () => {
+      render(
+        <LineChart {...size} data={missing}>
+          <XAxis dataKey="name" />
+          <Line dataKey="y" />
+          <Brush startIndex={2} endIndex={3} />
+          {probes}
+        </LineChart>,
+      );
+      expect(zoomApi.viewport.x).toEqual({ start: 0.5, end: 1 });
+      expect(rangeSpy).toHaveBeenLastCalledWith({ startIndex: 2, endIndex: 3 });
+    });
+  });
+
   it('returns the rows that a Brush selects', () => {
     render(
       <LineChart {...size} data={data}>

@@ -127,15 +127,23 @@ export function isSamePlacement(a: DataPlacement | undefined, b: DataPlacement |
 const toCategoryKey = (value: unknown): unknown => (value instanceof Date ? value.getTime() : value);
 
 /**
- * With `allowDuplicatedCategory={false}`, the data points with the same category share one place on the axis.
+ * The places of the data points on a category axis are not always one for each, in the order of the data:
+ * - With `allowDuplicatedCategory={false}`, the data points with the same category share one place.
+ * - A data point without a category, such as `null`, has no place, and the next ones move up. The exception is
+ *   duplicated categories that do not share a place: then the axis has a place for each index of the data.
+ *
  * Finds the place of each data point, or `undefined` when each has its own, in the order of the data.
  */
-const selectSharedCategories: (
+const selectCategoryPlaces: (
   state: RechartsRootState,
 ) => { count: number; categoryOfIndex: ReadonlyArray<number> } | undefined = createSelector(
   [selectChartDataArray, selectCategoricalZoomAxisSettings, selectCategoricalZoomAxisDomain],
   (data, axis, domain) => {
-    if (axis?.type !== 'category' || axis.dataKey == null || axis.allowDuplicatedCategory || domain == null) {
+    if (axis?.type !== 'category' || axis.dataKey == null || domain == null) {
+      return undefined;
+    }
+    // A domain shorter than the data has the categories without the missing ones. Otherwise nothing is missing.
+    if (axis.allowDuplicatedCategory && domain.length >= data.length) {
       return undefined;
     }
     const places = new Map<unknown, number>();
@@ -163,9 +171,9 @@ export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | 
     selectCategoricalZoomAxisSettings,
     selectCategoricalZoomAxisScale,
     selectIsCategoricalZoomAxisFlipped,
-    selectSharedCategories,
+    selectCategoryPlaces,
   ],
-  (data, axis, scale, isFlipped, sharedCategories): DataPlacement | undefined => {
+  (data, axis, scale, isFlipped, categoryPlaces): DataPlacement | undefined => {
     if (axis == null || scale == null) {
       return undefined;
     }
@@ -186,12 +194,12 @@ export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | 
       return { kind: 'points', positions };
     }
     if ((scale.bandwidth?.() ?? 0) > 0) {
-      return sharedCategories == null
+      return categoryPlaces == null
         ? { kind: 'bands', count: data.length }
-        : { kind: 'bands', count: sharedCategories.count, bandOfIndex: sharedCategories.categoryOfIndex };
+        : { kind: 'bands', count: categoryPlaces.count, bandOfIndex: categoryPlaces.categoryOfIndex };
     }
-    if (sharedCategories != null) {
-      const { count, categoryOfIndex } = sharedCategories;
+    if (categoryPlaces != null) {
+      const { count, categoryOfIndex } = categoryPlaces;
       return {
         kind: 'points',
         positions: categoryOfIndex.map(category => (count > 1 ? category / (count - 1) : category + 0.5)),
