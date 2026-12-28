@@ -178,5 +178,49 @@ describe('TooltipBoundingBox', () => {
       );
       expect(getWrapper().style.transform).toBe('translate(55px, 60px)');
     });
+
+    it('should stay above the coordinate when the mouse moves back by a few pixels', () => {
+      const { rerender } = render(
+        <TooltipBoundingBox
+          {...defaultProps}
+          viewBox={viewBox}
+          lastBoundingBox={boxWithSize}
+          coordinate={{ x: 1, y: 92 }}
+        />,
+      );
+      expect(getWrapper().style.transform).toBe('translate(1px, 82px)');
+
+      rerender(
+        <TooltipBoundingBox
+          {...defaultProps}
+          viewBox={viewBox}
+          lastBoundingBox={boxWithSize}
+          coordinate={{ x: 1, y: 88 }}
+        />,
+      );
+      expect(getWrapper().style.transform).toBe('translate(1px, 78px)');
+    });
+
+    it('should go back below the coordinate when there is clearly room again', () => {
+      const { rerender } = render(
+        <TooltipBoundingBox
+          {...defaultProps}
+          viewBox={viewBox}
+          lastBoundingBox={boxWithSize}
+          coordinate={{ x: 1, y: 92 }}
+        />,
+      );
+      expect(getWrapper().style.transform).toBe('translate(1px, 82px)');
+
+      rerender(
+        <TooltipBoundingBox
+          {...defaultProps}
+          viewBox={viewBox}
+          lastBoundingBox={boxWithSize}
+          coordinate={{ x: 1, y: 60 }}
+        />,
+      );
+      expect(getWrapper().style.transform).toBe('translate(1px, 60px)');
+    });
   });
 });

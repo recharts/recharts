@@ -106,9 +106,15 @@ function TooltipBoundingBoxImpl(props: TooltipBoundingBoxProps) {
   }
   const tooltipBox: Size | null = hasSize(props.lastBoundingBox) ? props.lastBoundingBox : lastBoxWithSize;
 
-  const { cssClasses, cssProperties } = getTooltipTranslate({
+  const [isOnOtherSide, setIsOnOtherSide] = React.useState<AllowInDimension>({ x: false, y: false });
+  const {
+    cssClasses,
+    cssProperties,
+    isOnOtherSide: nextIsOnOtherSide,
+  } = getTooltipTranslate({
     allowEscapeViewBox: props.allowEscapeViewBox,
     coordinate: props.coordinate,
+    isOnOtherSide,
     offsetLeft: typeof props.offset === 'number' ? props.offset : props.offset.x,
     offsetTop: typeof props.offset === 'number' ? props.offset : props.offset.y,
     position: props.position,
@@ -117,6 +123,10 @@ function TooltipBoundingBoxImpl(props: TooltipBoundingBoxProps) {
     useTranslate3d: props.useTranslate3d,
     viewBox: props.viewBox,
   });
+  const isVisible = props.active && props.hasPayload;
+  if (isVisible && (nextIsOnOtherSide.x !== isOnOtherSide.x || nextIsOnOtherSide.y !== isOnOtherSide.y)) {
+    setIsOnOtherSide(nextIsOnOtherSide);
+  }
   const positionStyle: CSSProperties = props.hasPortalFromProps
     ? {}
     : {
