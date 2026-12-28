@@ -43,6 +43,7 @@ import { isPositiveNumber } from '../util/isWellBehavedNumber';
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
 import { CSSTransitionAnimate, extractCssEasing } from '../animation/CSSTransitionAnimate';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
+import { omitKeyAndRef } from '../util/omitKeyAndRef';
 import { RegisterGraphicalItemId } from '../context/RegisterGraphicalItemId';
 import { GraphicalItemId } from '../state/graphicalItemsSlice';
 import { initialEventSettingsState } from '../state/eventSettingsSlice';
@@ -893,7 +894,7 @@ function ContentItem({
   if (React.isValidElement(content)) {
     return (
       <Layer onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} onClick={onClick}>
-        {React.cloneElement(content, nodeProps)}
+        {React.cloneElement(content, omitKeyAndRef(nodeProps))}
       </Layer>
     );
   }
@@ -939,7 +940,7 @@ function ContentItem({
         fill={fill}
         stroke={stroke}
         strokeWidth={strokeWidth}
-        {...omit(nodeProps, ['children', 'id'])}
+        {...omit(nodeProps, ['children', 'id', 'key', 'ref'])}
         {...(fillObject == null ? undefined : { fill: fillObject })}
         onMouseEnter={onMouseEnter}
         onMouseLeave={onMouseLeave}

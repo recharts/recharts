@@ -102,6 +102,7 @@ import {
   useZoomProjection,
 } from '../animation/zoomAnimationRegistry';
 import { projectNullablePosition, projectPosition } from '../util/zoom/projection';
+import { omitKeyAndRef } from '../util/omitKeyAndRef';
 import {
   EntryFillDefinitions,
   FillObjectDefinition,
@@ -808,7 +809,7 @@ function ScatterPoint({
   const symbolProps: ScatterShapeProps = {
     ...filteredBaseProps,
     ...entryStyleOverrides,
-    ...entry,
+    ...omitKeyAndRef(entry),
     ...(paintFill == null ? undefined : { fill: paintFill }),
     ...(isActive ? getActiveStyleOverrides(activeShape, themedActiveStyles, entry) : undefined),
     isActive,

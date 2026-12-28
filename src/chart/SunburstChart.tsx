@@ -514,16 +514,19 @@ type SectorPropsInput = {
 };
 
 /**
- * SVG props from one data entry, without `id`.
+ * SVG props from one data entry, without `id`, `key` and `ref`.
  * `id` is removed so a data id cannot land on the sector.
+ * `key` and `ref` are removed because React reserves them, and throws if `ref` is a string.
  */
-function entrySvgProps(entry: SunburstData): Omit<Partial<Record<SVGElementPropKeysType, unknown>>, 'id'> {
+function entrySvgProps(
+  entry: SunburstData,
+): Omit<Partial<Record<SVGElementPropKeysType, unknown>>, 'id' | 'key' | 'ref'> {
   const props = svgPropertiesNoEventsFromUnknown(entry);
   if (props == null) {
     return {};
   }
-  const { id, ...withoutId } = props;
-  return withoutId;
+  const { id, key, ref, ...svgProps } = props;
+  return svgProps;
 }
 
 /**

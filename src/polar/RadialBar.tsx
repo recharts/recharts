@@ -91,6 +91,7 @@ import {
 import { useBackwardsCompatibleTheme } from '../theme/useBackwardsCompatibleTheme';
 import { useGraphicalItemIdentity, useGraphicalItemThemeFill } from '../theme/useGraphicalItemIdentity';
 import { useEffectiveDataKey } from '../util/useEffectiveDataKey';
+import { omitKeyAndRef } from '../util/omitKeyAndRef';
 import {
   getEntryColor,
   getEntryShapeColors,
@@ -235,7 +236,7 @@ function RadialBarSectors({
           ...baseProps,
           cornerRadius: parseCornerRadius(cornerRadius),
           ...getEntryStyleOverrides(entry, unthemedColors),
-          ...entry,
+          ...omitKeyAndRef(entry),
           // a data entry with its own fill object paints with its own definition
           ...(readEntryFill(entry.payload).fillObject == null
             ? undefined

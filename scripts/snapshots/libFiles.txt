@@ -317,6 +317,7 @@
   "lib/util/getRelativeCoordinate.js",
   "lib/util/isDomainSpecifiedByUser.js",
   "lib/util/isWellBehavedNumber.js",
+  "lib/util/omitKeyAndRef.js",
   "lib/util/payload",
   "lib/util/payload/getUniqPayload.js",
   "lib/util/propsAreEqual.js",
