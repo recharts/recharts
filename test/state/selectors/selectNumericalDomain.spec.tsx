@@ -8,7 +8,7 @@ import {
   shouldReturnUndefinedOutOfContext,
 } from '../../helper/selectorTestHelpers';
 import { createSelectorTestCase } from '../../helper/createSelectorTestCase';
-import { Bar, BarChart, XAxis } from '../../../src';
+import { Area, AreaChart, Bar, BarChart, XAxis, YAxis } from '../../../src';
 import { PageData } from '../../_data';
 
 describe('selectNumericalDomain', () => {
@@ -27,5 +27,49 @@ describe('selectNumericalDomain', () => {
     ));
 
     assertStableBetweenRenders(renderTestCase, selector);
+  });
+
+  describe('when values are ranges', () => {
+    const selectYAxisDomain = (state: RechartsRootState) => selectNumericalDomain(state, 'yAxis', defaultAxisId, false);
+
+    const descending = [
+      { name: 'a', range: [95, 67] },
+      { name: 'b', range: [30, 13] },
+    ];
+    const negativeDescending = [
+      { name: 'a', range: [-12, -95] },
+      { name: 'b', range: [-5, -11] },
+    ];
+
+    it.each([
+      { name: 'positive', data: descending, expected: [13, 95] },
+      { name: 'negative', data: negativeDescending, expected: [-95, -5] },
+    ])('should include both ends of descending $name ranges in a Bar', ({ data, expected }) => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <BarChart data={data} width={100} height={100}>
+          <Bar dataKey="range" />
+          <XAxis dataKey="name" />
+          <YAxis domain={['dataMin', 'dataMax']} />
+          {children}
+        </BarChart>
+      ));
+
+      const { spy } = renderTestCase(selectYAxisDomain);
+      expect(spy).toHaveBeenLastCalledWith(expected);
+    });
+
+    it('should include both ends of descending ranges in an Area', () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <AreaChart data={descending} width={100} height={100}>
+          <Area dataKey="range" />
+          <XAxis dataKey="name" />
+          <YAxis domain={['dataMin', 'dataMax']} />
+          {children}
+        </AreaChart>
+      ));
+
+      const { spy } = renderTestCase(selectYAxisDomain);
+      expect(spy).toHaveBeenLastCalledWith([13, 95]);
+    });
   });
 });

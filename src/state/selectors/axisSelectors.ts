@@ -628,7 +628,8 @@ function makeDomain(val: unknown): NumberDomain | undefined {
   if (Array.isArray(val)) {
     const attempt = [makeNumber(val[0]), makeNumber(val[1])];
     if (isWellFormedNumberDomain(attempt)) {
-      return attempt;
+      // A range can go down, like [open, close] of a falling price, but a domain always goes from low to high
+      return [Math.min(...attempt), Math.max(...attempt)];
     }
     return undefined;
   }
