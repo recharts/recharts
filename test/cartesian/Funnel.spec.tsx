@@ -68,6 +68,29 @@ describe('<Funnel />', () => {
     expect(container.getElementsByClassName('recharts-funnel-trapezoid')).toHaveLength(0);
   });
 
+  it('should use nameKey in the Legend and in the custom shape when the data has a name field too', () => {
+    const stages = [
+      { value: 100, name: 'stage-1', label: 'Visits' },
+      { value: 50, name: 'stage-2', label: 'Sales' },
+    ];
+    const namesInShape: string[] = [];
+    const shape = ({ name }: FunnelTrapezoidItem) => {
+      namesInShape.push(name);
+      return <g />;
+    };
+    const { container } = render(
+      <FunnelChart width={500} height={500}>
+        <Funnel dataKey="value" nameKey="label" data={stages} shape={shape} isAnimationActive={false} />
+        <Legend />
+      </FunnelChart>,
+    );
+
+    const legendTexts = Array.from(container.querySelectorAll('.recharts-legend-item-text')).map(el => el.textContent);
+    // the Legend sorts its entries by name
+    expect(legendTexts).toEqual(['Sales', 'Visits']);
+    expect(new Set(namesInShape)).toEqual(new Set(['Visits', 'Sales']));
+  });
+
   it('keeps the Legend entries of a hidden Funnel', () => {
     const { container } = render(
       <FunnelChart width={500} height={500}>

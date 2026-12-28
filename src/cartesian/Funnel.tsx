@@ -950,11 +950,12 @@ export function computeFunnelTrapezoids({
 
       return {
         ...trapezoidViewBox,
-        name,
         val,
         tooltipPayload,
         tooltipPosition,
         ...(entryWithoutWidth != null && typeof entryWithoutWidth === 'object' ? entryWithoutWidth : {}),
+        // `nameKey` decides the name, so it goes after the data entry, which can have a `name` field of its own
+        name,
         payload: entry,
         parentViewBox,
         labelViewBox: trapezoidViewBox,
