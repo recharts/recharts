@@ -283,6 +283,7 @@ export {
   useVisibleDataRange,
 } from './hooks';
 export type { UseZoomOptions, UseZoomResult } from './hooks';
+export type { DataIndexRange } from './util/zoom/dataIndexViewport';
 
 export type { CartesianDataPoint, ScaleFunction, InverseScaleFunction } from './hooks';
 

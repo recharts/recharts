@@ -634,7 +634,7 @@ export const useZoom = (options?: UseZoomOptions): UseZoomResult => {
  * @experimental
  * @public
  */
-export const useVisibleDataRange = (): { readonly startIndex: number; readonly endIndex: number } | undefined => {
+export const useVisibleDataRange = (): DataIndexRange | undefined => {
   return useAppSelector<DataIndexRange | undefined>(selectVisibleDataRange, isSameDataIndexes);
 };
 

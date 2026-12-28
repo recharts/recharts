@@ -32,7 +32,18 @@ export type DataPlacement =
   | { readonly kind: 'bands'; readonly count: number; readonly bandOfIndex?: ReadonlyArray<number> }
   | { readonly kind: 'points'; readonly positions: ReadonlyArray<number> };
 
-export type DataIndexRange = { startIndex: number; endIndex: number };
+/**
+ * A range of rows in the chart `data`, as returned by `useVisibleDataRange`.
+ *
+ * @experimental
+ * @public
+ */
+export type DataIndexRange = {
+  /** Index of the first row in the range. */
+  startIndex: number;
+  /** Index of the last row in the range, included. */
+  endIndex: number;
+};
 
 export function isSameDataIndexes(a: DataIndexRange | undefined, b: DataIndexRange | undefined): boolean {
   return a === b || (a != null && b != null && a.startIndex === b.startIndex && a.endIndex === b.endIndex);
