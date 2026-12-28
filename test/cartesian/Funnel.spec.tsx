@@ -91,6 +91,20 @@ describe('<Funnel />', () => {
     expect(new Set(namesInShape)).toEqual(new Set(['Visits', 'Sales']));
   });
 
+  it.each([
+    { description: 'nameKey does not read any value', nameKey: 'label', entry: { name: 'Visits' }, expected: 'Visits' },
+    { description: 'the name is null', nameKey: undefined, entry: { name: null }, expected: 'value' },
+  ])('should not change the Legend when $description', ({ nameKey, entry, expected }) => {
+    const { container } = render(
+      <FunnelChart width={500} height={500}>
+        <Funnel dataKey="value" nameKey={nameKey} data={[{ value: 100, ...entry }]} isAnimationActive={false} />
+        <Legend />
+      </FunnelChart>,
+    );
+
+    expect(container.querySelector('.recharts-legend-item-text')?.textContent).toBe(expected);
+  });
+
   it('keeps the Legend entries of a hidden Funnel', () => {
     const { container } = render(
       <FunnelChart width={500} height={500}>

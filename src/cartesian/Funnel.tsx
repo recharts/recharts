@@ -878,7 +878,8 @@ export function computeFunnelTrapezoids({
     (entry: unknown, i: number): FunnelTrapezoidItem => {
       // getValueByDataKey does not validate the output type
       const rawVal: number | ReadonlyArray<number> = getValueByDataKey(entry, dataKey, 0);
-      const name: string = String(getValueByDataKey(entry, nameKey, i));
+      const nameFromKey: unknown = getValueByDataKey(entry, nameKey);
+      const name: string = String(nameFromKey === undefined ? i : nameFromKey);
       let val = rawVal;
       let nextVal: number | ReadonlyArray<number> | undefined;
 
@@ -950,12 +951,16 @@ export function computeFunnelTrapezoids({
 
       return {
         ...trapezoidViewBox,
+        name,
         val,
         tooltipPayload,
         tooltipPosition,
         ...(entryWithoutWidth != null && typeof entryWithoutWidth === 'object' ? entryWithoutWidth : {}),
-        // `nameKey` decides the name, so it goes after the data entry, which can have a `name` field of its own
-        name,
+        /*
+         * A custom `nameKey` wins over a field called `name` in the data entry.
+         * If it does not read any value, or with the default `nameKey`, the entry keeps its own name.
+         */
+        ...(nameKey === 'name' || nameFromKey == null ? undefined : { name }),
         payload: entry,
         parentViewBox,
         labelViewBox: trapezoidViewBox,
