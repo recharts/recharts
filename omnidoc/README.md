@@ -54,6 +54,22 @@ when an export is removed.
 export function useSomethingNew() {}
 ```
 
+### Types in Public Signatures (`public-signature-types.spec.ts`)
+
+If a public function, hook, component or type mentions another type by name, then that type is public too:
+users see it in the signature, so they must be able to import it. The test fails when such a type is not
+exported from `src/index.ts`. This applies to `@experimental` exports as well.
+
+Types that only contribute their members - through `extends`, an intersection, or `Omit` and similar -
+do not need to be exported, because users never see their name.
+
+There are two lists in `unexportedSignatureTypes.ts`:
+
+- `signatureTypesGrandfatheredWithoutExport` has the types that predate this rule. It may only shrink.
+- `signatureTypesInternalOnPurpose` has the types that we decided not to export, each with a reason.
+
+The same test makes sure that the public API does not lead to `RechartsRootState`, at any depth.
+
 ### API Documentation Generator (`generateApiDoc.ts`)
 
 Auto-generates API documentation files from TypeScript source code. This tool:
