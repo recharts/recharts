@@ -201,8 +201,9 @@ export const selectArea: (
       yAxis == null ||
       xAxisTicks == null ||
       yAxisTicks == null ||
-      xAxisTicks.length === 0 ||
-      yAxisTicks.length === 0 ||
+      // a number axis places its points by its scale and does not need ticks
+      (xAxis.type === 'category' && xAxisTicks.length === 0) ||
+      (yAxis.type === 'category' && yAxisTicks.length === 0) ||
       bandSize == null
     ) {
       return undefined;
