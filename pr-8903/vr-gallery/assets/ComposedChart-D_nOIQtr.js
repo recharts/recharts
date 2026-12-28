@@ -1,0 +1,1 @@
+import{r as a}from"./entry-DvhdKzkg.js";import{V as t}from"./RechartsWrapper--3U9t-Nl.js";import{C as e}from"./CartesianChart-PlX3MWeq.js";const p=["axis"],m=a.forwardRef((o,r)=>a.createElement(e,{chartName:"ComposedChart",defaultTooltipEventType:"axis",validateTooltipEventTypes:p,tooltipPayloadSearcher:t,categoricalChartProps:o,ref:r}));export{m as C};
