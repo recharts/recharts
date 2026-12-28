@@ -985,11 +985,6 @@
       "count": 4
     }
   },
-  "test/state/selectors/scatterSelectors.spec.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "test/state/throttling.spec.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 4
