@@ -46,9 +46,10 @@ describe.each(['Line', 'Area'] as const)('Brush %s preview calculations', series
     fireEvent.mouseUp(slider);
     act(() => vi.runOnlyPendingTimers());
 
-    expectLastCalledWith(spy, { startIndex: 14, endIndex: 29 });
+    expectLastCalledWith(spy, { startIndex: 15, endIndex: 29 });
     // The Brush zooms the main chart instead of slicing its data: whatever is recomputed, it uses all the data.
-    expect(compute.mock.calls.length).toBeLessThanOrEqual(14);
+    // It recomputes once per mouse move, and never for the preview.
+    expect(compute.mock.calls.length).toBeLessThanOrEqual(20);
     compute.mock.calls.forEach(([input]) => {
       expect(input.displayedData).toEqual(data);
     });

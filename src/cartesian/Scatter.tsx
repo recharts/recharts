@@ -58,7 +58,7 @@ import { useAppSelector } from '../state/hooks';
 import { RechartsRootState } from '../state/store';
 import { BaseAxisWithScale, implicitZAxis, ZAxisWithScale } from '../state/selectors/axisSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
-import { selectActiveTooltipIndex } from '../state/selectors/tooltipSelectors';
+import { selectActiveRowIndex } from '../state/selectors/activeRowSelectors';
 import { SetLegendPayload } from '../state/SetLegendPayload';
 import { DATA_ITEM_GRAPHICAL_ITEM_ID_ATTRIBUTE_NAME } from '../util/Constants';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
@@ -95,6 +95,7 @@ import { ColorStyles2D } from '../theme/themeFill';
 import { RechartsFill } from '../fill/RechartsFill';
 import {
   GeometryProjector,
+  SameItems,
   useIsOffScreen,
   useZoomAwareAnimation,
   useZoomAwareInterpolator,
@@ -789,8 +790,8 @@ function ScatterPoint({
   const hasActiveShape = activeShape != null && activeShape !== false;
   const selectIsActive = useMemo(() => {
     const strIndex = String(index);
-    return (state: RechartsRootState): boolean => hasActiveShape && selectActiveTooltipIndex(state) === strIndex;
-  }, [hasActiveShape, index]);
+    return (state: RechartsRootState): boolean => hasActiveShape && selectActiveRowIndex(state, id) === strIndex;
+  }, [hasActiveShape, id, index]);
   const isActive: boolean = useAppSelector(selectIsActive) ?? false;
 
   // isActive is only true when hasActiveShape is true, so activeShape is defined here
@@ -953,6 +954,25 @@ const projectScatterPoints: GeometryProjector<ReadonlyArray<ScatterPointItem>> =
     };
   });
 
+/**
+ * For the default interpolator: everything else in the items either follows from these fields, or does not
+ * animate, such as a color.
+ * Comparing only these is several times faster than comparing whole items with their tooltip payloads.
+ */
+const sameSymbols: SameItems<ReadonlyArray<ScatterPointItem>> = (previous, next, equal) =>
+  previous === next ||
+  (previous.length === next.length &&
+    previous.every((point, index) => {
+      const other = next[index];
+      return (
+        other != null &&
+        equal(point.payload, other.payload) &&
+        equal(point.cx, other.cx) &&
+        equal(point.cy, other.cy) &&
+        equal(point.size, other.size)
+      );
+    }));
+
 function SymbolsWithAnimation({
   previousPointsRef,
   props,
@@ -966,7 +986,15 @@ function SymbolsWithAnimation({
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks();
   const layout = useCartesianChartLayout();
   const zoomProjection = useZoomProjection(props.xAxisId, props.yAxisId);
-  const zoomAware = useZoomAwareAnimation(points, props, zoomProjection, projectScatterPoints);
+  const zoomAware = useZoomAwareAnimation(
+    points,
+    props,
+    zoomProjection,
+    projectScatterPoints,
+    // A custom interpolator can animate any field of the items, so then a change in any of them counts.
+    animationInterpolateFn === defaultScatterAnimateItems ? sameSymbols : undefined,
+    isAnimationActive === false,
+  );
   /*
    * No shortcut for the default interpolator: it moves the symbol centers but keeps `x` and `y` of the
    * target, while the projection moves `x` and `y` by how far their center moves, so the two only agree
@@ -977,6 +1005,7 @@ function SymbolsWithAnimation({
     undefined,
     zoomProjection,
     projectScatterPoints,
+    isAnimationActive === false,
   );
 
   if (layout == null) return null;
@@ -1001,6 +1030,7 @@ function SymbolsWithAnimation({
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
         animationInterpolateFn={zoomAwareInterpolate}
+        isFinalFrameTarget={animationInterpolateFn === defaultScatterAnimateItems}
         animationMatchBy={props.animationMatchBy}
         layout={layout}
       >
@@ -1135,30 +1165,26 @@ export function computeScatterPoints({
      * `id` from a data entry is never spread on rendered elements to avoid duplicate DOM ids.
      * The raw entry, id included, stays available through `payload`.
      */
-    // `Object.assign` is faster than object spread, see `computeBarRectangles`.
-    // eslint-disable-next-line prefer-object-spread
-    const item: { id?: unknown } = Object.assign({}, typeof entry === 'object' ? entry : null);
+    const item: { id?: unknown } = typeof entry === 'object' ? { ...entry } : {};
     if ('id' in item) {
       delete item.id;
     }
     return withEntryFillColor<ScatterPointItem>(
-      Object.assign(
-        item,
-        {
-          cx,
-          cy,
-          x: cx == null ? undefined : cx - radius,
-          y: cy == null ? undefined : cy - radius,
-          width: 2 * radius,
-          height: 2 * radius,
-          size,
-          node: { x, y, z },
-          tooltipPayload,
-          tooltipPosition: { x: cx, y: cy },
-          payload: entry,
-        },
-        cells?.[index]?.props,
-      ),
+      {
+        ...item,
+        cx,
+        cy,
+        x: cx == null ? undefined : cx - radius,
+        y: cy == null ? undefined : cy - radius,
+        width: 2 * radius,
+        height: 2 * radius,
+        size,
+        node: { x, y, z },
+        tooltipPayload,
+        tooltipPosition: { x: cx, y: cy },
+        payload: entry,
+        ...cells?.[index]?.props,
+      },
       entry,
     );
   });

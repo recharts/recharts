@@ -77,7 +77,7 @@ import { pickAxisId } from './pickAxisId';
 import { combineAxisRangeWithReverse } from './combiners/combineAxisRangeWithReverse';
 import { DEFAULT_X_AXIS_HEIGHT, DEFAULT_Y_AXIS_WIDTH } from '../../util/Constants';
 import { getStackSeriesIdentifier } from '../../util/stacks/getStackSeriesIdentifier';
-import { AllStackGroups, StackGroup } from '../../util/stacks/stackTypes';
+import { AllStackGroups, StackGroup, StackSeries } from '../../util/stacks/stackTypes';
 import { combineDisplayedStackedData, DisplayedStackedData } from './combiners/combineDisplayedStackedData';
 import { isStackedGraphicalItem, type StackedGraphicalItem } from '../types/StackedGraphicalItem';
 import { ErrorBarsSettings, ErrorBarsState } from '../errorBarSlice';
@@ -467,11 +467,7 @@ export const selectCategoricalViewport = (state: RechartsRootState): AxisViewpor
 /** How the value axis fits the visible data, or `undefined` when it keeps the domain of all the data. */
 const selectActiveValueAxisFit = (state: RechartsRootState): ValueAxisFit | undefined => {
   const fit = state.zoom.valueAxisFit;
-  if (
-    fit == null ||
-    isFullViewport(selectCategoricalViewport(state)) ||
-    Object.keys(state.zoom.fullValueDomainOwners).length > 0
-  ) {
+  if (fit == null || isFullViewport(selectCategoricalViewport(state)) || Object.keys(state.zoom.controls).length > 0) {
     return undefined;
   }
   return fit;
@@ -702,10 +698,10 @@ export type AppliedChartDataWithErrorDomain = {
  * @param relevantErrorBars Error bars that are relevant for the current axis and layout and all that.
  * @return either undefined or an array of ErrorValue
  */
-export function getErrorDomainByDataKey(
-  entry: unknown,
+export function getErrorDomainByDataKey<DataPointType>(
+  entry: DataPointType,
   appliedValue: unknown,
-  relevantErrorBars: ReadonlyArray<ErrorBarsSettings> | undefined,
+  relevantErrorBars: ReadonlyArray<ErrorBarsSettings<DataPointType>> | undefined,
 ): ReadonlyArray<number> {
   if (!relevantErrorBars) {
     return [];
@@ -768,8 +764,24 @@ export const selectDisplayedStackedData: (
   combineDisplayedStackedData,
 );
 
+/**
+ * Puts the points of a stack series in the order of the data of its graphical item,
+ * so that everyone can find the point of a data entry by the index of the entry.
+ */
+const alignSeriesWithItemData = (
+  series: StackSeries,
+  rowIndexes: ReadonlyArray<number> | undefined,
+  rowCount: number,
+): StackSeries => {
+  if (rowIndexes == null || (rowIndexes.length === rowCount && rowIndexes.every((row, index) => row === index))) {
+    return series;
+  }
+  const points = rowIndexes.map(row => series[row]).filter(isNotNil);
+  return Object.assign(points, { key: series.key, index: series.index });
+};
+
 export const combineStackGroups = (
-  displayedData: DisplayedStackedData,
+  { rows, rowIndexes }: DisplayedStackedData,
   items: ReadonlyArray<StackedGraphicalItem>,
   stackOffsetType: StackOffsetType,
   reverseStackOrder: boolean,
@@ -798,8 +810,10 @@ export const combineStackGroups = (
       return [
         stackId,
         {
-          // @ts-expect-error getStackedData requires that the input is array of objects, Recharts does not test for that
-          stackedData: getStackedData(displayedData, dataKeys, stackOffsetType),
+          // @ts-expect-error d3 types say that points refer to the input rows, but StackSeries describes only their values
+          stackedData: getStackedData(rows, dataKeys, stackOffsetType).map((series: StackSeries) =>
+            alignSeriesWithItemData(series, rowIndexes[series.key], rows.length),
+          ),
           graphicalItems: orderedGraphicalItems,
         },
       ];
@@ -1786,7 +1800,7 @@ export const selectCheckedAxisDomain: (
   combineCheckedDomain,
 );
 
-const selectViewportForAxisType = (state: RechartsRootState, axisType: RenderableAxisType): AxisViewport => {
+export const selectViewportForAxisType = (state: RechartsRootState, axisType: RenderableAxisType): AxisViewport => {
   if (axisType === 'xAxis') {
     return state.zoom.viewport.x;
   }
@@ -2134,7 +2148,7 @@ export const combineDuplicateDomain = (
   const isCategorical = isCategoricalAxis(chartLayout, axisType);
   const allData = appliedValues.map(av => av.value);
   const validData = allData.filter(v => v != null);
-  if (dataKey && isCategorical && type === 'category' && allowDuplicatedCategory && hasDuplicate(validData)) {
+  if (dataKey != null && isCategorical && type === 'category' && allowDuplicatedCategory && hasDuplicate(validData)) {
     return allData;
   }
   return undefined;
@@ -2327,6 +2341,11 @@ export const combineNiceTicksInViewport = (
   viewport: AxisViewport,
   isPanorama: boolean,
   realScaleType: string | undefined,
+  /**
+   * Returns the ticks in whole blocks of this many, as far as the domain goes. The blocks have fixed
+   * borders, so the ticks stay the same while the viewport pans inside of a block.
+   */
+  blockSize: number = 1,
 ): ReadonlyArray<number> | undefined => {
   if (
     niceTicks == null ||
@@ -2350,7 +2369,8 @@ export const combineNiceTicksInViewport = (
    * pan keeps the same tick values and only a zoom changes them.
    */
   const ticksOfWidth = getNiceTickValues(
-    [0, high - low],
+    // Rounded, because the width has a different floating point error at every step of a pan.
+    [0, Number((high - low).toPrecision(12))],
     axisSettings.tickCount,
     axisSettings.allowDecimals,
     axisSettings.niceTicks === 'snap125' ? 'snap125' : 'adaptive',
@@ -2359,8 +2379,15 @@ export const combineNiceTicksInViewport = (
   if (!(step > 0)) {
     return niceTicks;
   }
-  const firstMultiple = Math.ceil(low / step - 1e-9);
-  const tickCount = Math.floor(high / step + 1e-9) - firstMultiple + 1;
+  const firstMultiple = Math.max(
+    Math.floor(Math.ceil(low / step - 1e-9) / blockSize) * blockSize,
+    Math.ceil(Math.min(domainStart, domainEnd) / step - 1e-9),
+  );
+  const lastMultiple = Math.min(
+    (Math.floor(Math.floor(high / step + 1e-9) / blockSize) + 1) * blockSize - 1,
+    Math.floor(Math.max(domainStart, domainEnd) / step + 1e-9),
+  );
+  const tickCount = lastMultiple - firstMultiple + 1;
   /*
    * Rounded, so that floating point errors do not show in the labels. The precision follows the step and
    * not the value: a timestamp has more digits than its ticks are apart.

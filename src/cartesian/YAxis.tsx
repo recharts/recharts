@@ -4,6 +4,7 @@ import { clsx } from '../util/clsx';
 import { isLabelContentAFunction } from '../component/Label';
 import { useCartesianChartLayout } from '../context/chartLayoutContext';
 import { useIsPanorama } from '../context/PanoramaContext';
+import { useZoomAnimation } from '../animation/zoomAnimationRegistry';
 import {
   addYAxis,
   NiceTicksAlgorithm,
@@ -283,7 +284,8 @@ function YAxisImpl(props: PropsWithDefaults) {
   const axisType = 'yAxis';
   const axisSize: Size | undefined = useAppSelector(state => selectYAxisSize(state, yAxisId));
   const position = useAppSelector(state => selectYAxisPosition(state, yAxisId));
-  const cartesianTickItems = useAppSelector(state => selectTicksOfAxis(state, axisType, yAxisId, false));
+  const { selectTicks = selectTicksOfAxis } = useZoomAnimation();
+  const cartesianTickItems = useAppSelector(state => selectTicks(state, axisType, yAxisId, false));
   /*
    * Here we select settings from the store and prefer to use them instead of the actual props
    * so that the chart is consistent. If we used the props directly, some components will use axis settings

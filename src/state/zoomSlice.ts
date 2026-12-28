@@ -3,6 +3,8 @@ import { castDraft } from './castDraft';
 import type { ZoomGestureSettings } from '../chart/zoom/zoomGestureSettings';
 import { AxisViewport, FULL_VIEWPORT, ZoomViewport } from '../util/zoom/viewport';
 import type { RechartsRootState } from './store';
+import type { AxisId } from './cartesianAxisSlice';
+import type { ZoomAnimation } from '../animation/zoomAnimationRegistry';
 
 /**
  * The two spatial dimensions a cartesian chart can be zoomed along.
@@ -39,6 +41,15 @@ export type ValueAxisFit = {
   readonly selectVisibleIndexes: (state: RechartsRootState) => ReadonlyArray<number>;
 };
 
+/** What a `Brush` needs to know about a `ZoomAndPan` in the same chart. */
+export type ZoomControl = {
+  /** How far the Brush may zoom in, as a zoom factor. */
+  maxZoom: number;
+  /** The axes whose data and direction the Brush follows. */
+  xAxisId: AxisId;
+  yAxisId: AxisId;
+};
+
 /**
  * The settings of one installed gesture, registered under the `id` of the component that installed
  * it. Each `ZoomAndPan` registers its own gestures, so removing one leaves the others' in place.
@@ -69,16 +80,21 @@ export type ZoomSliceState = {
    */
   gestures: Record<string, ZoomGestureRegistration>;
   /**
-   * The ids of the `ZoomAndPan` components in the chart. While there is one, the value axis keeps the
-   * domain of all the data when the chart is zoomed. Without one, the chart zooms the way a `Brush`
-   * always has: the value axis fits the data that is visible.
+   * The `ZoomAndPan` components in the chart by their id, in the order they mounted. While there is one,
+   * the value axis keeps the domain of all the data when the chart is zoomed. Without one, the chart zooms
+   * the way a `Brush` always has: the value axis fits the data that is visible.
    */
-  fullValueDomainOwners: Record<string, true>;
+  controls: Record<string, ZoomControl>;
   /**
    * How the value axis fits the visible data, or `null` when it keeps the domain of all the data.
    * Code, not data: it is registered once and stays.
    */
   valueAxisFit: ValueAxisFit | null;
+  /**
+   * How the series animate through zoom, or `null` when they animate every zoom change. Code like
+   * `valueAxisFit`: the zoom controls register it, see `useRegisterZoomAnimation`.
+   */
+  animation: ZoomAnimation | null;
 };
 
 const initialState: ZoomSliceState = {
@@ -87,8 +103,9 @@ const initialState: ZoomSliceState = {
     y: FULL_VIEWPORT,
   },
   gestures: {},
-  fullValueDomainOwners: {},
+  controls: {},
   valueAxisFit: null,
+  animation: null,
 };
 
 /**
@@ -122,15 +139,19 @@ const zoomSlice = createSlice({
     removeZoomGestureRegistration(state: ZoomSliceState, action: PayloadAction<string>) {
       delete state.gestures[action.payload];
     },
-    /** Makes the value axis keep the domain of all the data while the component with this id is mounted. */
-    addFullValueDomainOwner(state: ZoomSliceState, action: PayloadAction<string>) {
-      state.fullValueDomainOwners[action.payload] = true;
+    /** Adds the control, or replaces the one with the same id, which keeps its place. */
+    setZoomControl(state: ZoomSliceState, action: PayloadAction<{ id: string; control: ZoomControl }>) {
+      state.controls[action.payload.id] = action.payload.control;
     },
-    removeFullValueDomainOwner(state: ZoomSliceState, action: PayloadAction<string>) {
-      delete state.fullValueDomainOwners[action.payload];
+    /** Removes the control with this id. */
+    removeZoomControl(state: ZoomSliceState, action: PayloadAction<string>) {
+      delete state.controls[action.payload];
     },
     setValueAxisFit(state: ZoomSliceState, action: PayloadAction<ValueAxisFit>) {
       state.valueAxisFit = castDraft(action.payload);
+    },
+    setZoomAnimation(state: ZoomSliceState, action: PayloadAction<ZoomAnimation>) {
+      state.animation = castDraft(action.payload);
     },
   },
 });
@@ -139,9 +160,10 @@ export const {
   setAxisViewport,
   setZoom,
   removeZoomGestureRegistration,
-  addFullValueDomainOwner,
-  removeFullValueDomainOwner,
+  setZoomControl,
+  removeZoomControl,
   setValueAxisFit,
+  setZoomAnimation,
   setZoomGestureRegistration: setAnyZoomGestureRegistration,
 } = zoomSlice.actions;
 export const setZoomGestureRegistration: SetZoomGestureRegistration = setAnyZoomGestureRegistration;
