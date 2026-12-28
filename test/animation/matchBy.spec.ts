@@ -457,7 +457,10 @@ describe('matchAnimationItems', () => {
     });
 
     it('should work with a custom match function', () => {
-      const matchByTimestamp = (item: TestItem) => (item.payload?.ts as number) ?? null;
+      const matchByTimestamp = (item: TestItem) => {
+        const ts = item.payload?.ts;
+        return typeof ts === 'number' ? ts : null;
+      };
       const prev: TestItem[] = [
         { x: 10, y: 10, payload: { ts: 1000 } },
         { x: 20, y: 20, payload: { ts: 2000 } },
