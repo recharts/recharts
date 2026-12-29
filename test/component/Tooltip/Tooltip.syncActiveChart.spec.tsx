@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { beforeEach, describe, it } from 'vitest';
 import { Bar, BarChart, Line, LineChart, Tooltip, XAxis } from '../../../src';
 import { createSynchronisedSelectorTestCase } from '../../helper/createSelectorTestCase';
@@ -204,5 +204,43 @@ describe('Tooltip synchronization across charts', () => {
     clickBar(wrapperB, 3);
     expectTooltipPayload(wrapperB, '', ['y : 20']);
     expectTooltipPayload(wrapperA, '', ['x : 2', 'y : 20']);
+  });
+
+  it('keeps only the clicked series when a synced chart is active without a selected point', () => {
+    const renderCharts = (showActiveChart: boolean) => (
+      <>
+        <div className="clicked">
+          <BarChart width={400} height={150} data={[{ name: 'a', x: 1, y: 10 }]} syncId="bars">
+            <XAxis dataKey="name" />
+            <Tooltip shared={false} trigger="click" />
+            <Bar isAnimationActive={false} dataKey="x" />
+            <Bar isAnimationActive={false} dataKey="y" />
+          </BarChart>
+        </div>
+        {showActiveChart && (
+          <LineChart {...chartProps} syncId="bars">
+            <XAxis dataKey="name" />
+            <Tooltip active />
+            <Line isAnimationActive={false} dataKey="value" />
+          </LineChart>
+        )}
+      </>
+    );
+    const { container, rerender } = render(renderCharts(false));
+    const clicked = container.querySelector('.clicked');
+    assertNotNull(clicked);
+    const bar = clicked.querySelector('.recharts-bar-rectangle');
+    assertNotNull(bar);
+    fireEvent.click(bar, { clientX: 100, clientY: 75 });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    expectTooltipPayload(clicked, '', ['x : 1']);
+
+    rerender(renderCharts(true));
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    expectTooltipPayload(clicked, '', ['x : 1']);
   });
 });

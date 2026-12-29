@@ -28,7 +28,12 @@ export const combineTooltipPayloadConfigurations = (
     filterByGraphicalItemId = tooltipState.itemInteraction.click.graphicalItemId;
   }
   const isLocalHoverActive = trigger === 'hover' && tooltipState.itemInteraction.hover.active;
-  if (tooltipState.syncInteraction.active && (filterByGraphicalItemId == null || !isLocalHoverActive)) {
+  // without an index there is no synchronised point, so a local click still decides what to show
+  const hasSyncedPoint = tooltipState.syncInteraction.index != null;
+  if (
+    tooltipState.syncInteraction.active &&
+    (filterByGraphicalItemId == null || (hasSyncedPoint && !isLocalHoverActive))
+  ) {
     /*
      * When a tooltip is synchronised from another chart, the local itemInteraction
      * either has no graphicalItemId because the user hasn't interacted with this chart,
