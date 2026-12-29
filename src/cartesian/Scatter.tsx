@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { MutableRefObject, ReactElement, ReactNode, SVGProps, useMemo, useRef } from 'react';
+import { once } from 'es-toolkit';
 
 import { Layer } from '../container/Layer';
 import {
@@ -57,7 +58,7 @@ import { useAppSelector } from '../state/hooks';
 import { RechartsRootState } from '../state/store';
 import { BaseAxisWithScale, implicitZAxis, ZAxisWithScale } from '../state/selectors/axisSelectors';
 import { useIsPanorama } from '../context/PanoramaContext';
-import { selectActiveTooltipIndex } from '../state/selectors/tooltipSelectors';
+import { selectActiveRowIndex } from '../state/selectors/activeRowSelectors';
 import { SetLegendPayload } from '../state/SetLegendPayload';
 import { DATA_ITEM_GRAPHICAL_ITEM_ID_ATTRIBUTE_NAME } from '../util/Constants';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
@@ -94,6 +95,8 @@ import { ColorStyles2D } from '../theme/themeFill';
 import { RechartsFill } from '../fill/RechartsFill';
 import {
   GeometryProjector,
+  SameItems,
+  useIsOffScreen,
   useZoomAwareAnimation,
   useZoomAwareInterpolator,
   useZoomProjection,
@@ -542,7 +545,8 @@ const SetScatterTooltipEntrySettings = React.memo(
     id,
   }: InputRequiredToComputeTooltipEntrySettings) => {
     const tooltipEntrySettings: TooltipPayloadConfiguration = {
-      dataDefinedOnItem: points?.map((p: ScatterPointItem) => p.tooltipPayload),
+      // Frozen, because the store freezes what it is given: it would walk through the payload of every point.
+      dataDefinedOnItem: points && Object.freeze(points.map((p: ScatterPointItem) => p.tooltipPayload)),
       getPosition: index => points?.[Number(index)]?.tooltipPosition,
       settings: {
         stroke,
@@ -678,42 +682,47 @@ function ScatterLabelListProvider({
     }),
     [points, seriesFill, seriesStroke, unthemedColors],
   );
-  const labelListEntries: ReadonlyArray<CartesianLabelListEntry> = useMemo(() => {
-    return points?.map((point): CartesianLabelListEntry => {
-      const viewBox: TrapezoidViewBox = {
-        /*
-         * Scatter label uses x and y as the reference point for the label,
-         * not cx and cy.
-         */
-        x: point.x ?? 0,
-        /*
-         * Scatter label uses x and y as the reference point for the label,
-         * not cx and cy.
-         */
-        y: point.y ?? 0,
-        width: point.width,
-        height: point.height,
-        lowerWidth: point.width,
-        upperWidth: point.width,
-      };
-      return {
-        ...viewBox,
-        /*
-         * Here we put undefined because Scatter shows two values usually, one for X and one for Y.
-         * LabelList will see this undefined and will use its own `dataKey` prop to determine which value to show,
-         * using the payload below.
-         */
-        value: undefined,
-        payload: point.payload,
-        viewBox,
-        parentViewBox: chartViewBox,
-        fill: undefined,
-      };
-    });
-  }, [chartViewBox, points]);
+  // Most Scatters have no labels, and this list is as long as the data: build it only when a LabelList reads it.
+  const getLabelListEntries = useMemo(
+    () =>
+      once(() =>
+        points?.map((point): CartesianLabelListEntry => {
+          const viewBox: TrapezoidViewBox = {
+            /*
+             * Scatter label uses x and y as the reference point for the label,
+             * not cx and cy.
+             */
+            x: point.x ?? 0,
+            /*
+             * Scatter label uses x and y as the reference point for the label,
+             * not cx and cy.
+             */
+            y: point.y ?? 0,
+            width: point.width,
+            height: point.height,
+            lowerWidth: point.width,
+            upperWidth: point.width,
+          };
+          return {
+            ...viewBox,
+            /*
+             * Here we put undefined because Scatter shows two values usually, one for X and one for Y.
+             * LabelList will see this undefined and will use its own `dataKey` prop to determine which value to show,
+             * using the payload below.
+             */
+            value: undefined,
+            payload: point.payload,
+            viewBox,
+            parentViewBox: chartViewBox,
+            fill: undefined,
+          };
+        }),
+      ),
+    [chartViewBox, points],
+  );
 
   return (
-    <CartesianLabelListContextProvider value={showLabels ? labelListEntries : undefined}>
+    <CartesianLabelListContextProvider value={showLabels ? getLabelListEntries : undefined}>
       <DataLabelColorsContextProvider value={labelColors}>{children}</DataLabelColorsContextProvider>
     </CartesianLabelListContextProvider>
   );
@@ -781,8 +790,8 @@ function ScatterPoint({
   const hasActiveShape = activeShape != null && activeShape !== false;
   const selectIsActive = useMemo(() => {
     const strIndex = String(index);
-    return (state: RechartsRootState): boolean => hasActiveShape && selectActiveTooltipIndex(state) === strIndex;
-  }, [hasActiveShape, index]);
+    return (state: RechartsRootState): boolean => hasActiveShape && selectActiveRowIndex(state, id) === strIndex;
+  }, [hasActiveShape, id, index]);
   const isActive: boolean = useAppSelector(selectIsActive) ?? false;
 
   // isActive is only true when hasActiveShape is true, so activeShape is defined here
@@ -832,9 +841,17 @@ function ScatterPoint({
   );
 }
 
+/**
+ * How far a symbol reaches from its center, at most. A data entry or a `Cell` can set the `sizeType`,
+ * which decides what its `size` means, see {@link Symbols}.
+ */
+function getSymbolReach(entry: ScatterPointItem): number {
+  return 'sizeType' in entry && entry.sizeType === 'diameter' ? Math.abs(entry.size) : Math.sqrt(entry.size);
+}
+
 function ScatterSymbols(props: ScatterSymbolsProps) {
   const { points, allOtherScatterProps, animationElapsedTime, isAnimating, isEntrance } = props;
-  const { shape, activeShape, dataKey, unthemedColors, themedActiveStyles } = allOtherScatterProps;
+  const { shape, activeShape, dataKey, unthemedColors, themedActiveStyles, xAxisId, yAxisId } = allOtherScatterProps;
   const { id, ...allOtherPropsWithoutId } = allOtherScatterProps;
 
   const {
@@ -847,6 +864,7 @@ function ScatterSymbols(props: ScatterSymbolsProps) {
   const onMouseEnterFromContext = useMouseEnterItemDispatch(onMouseEnterFromProps, dataKey, id);
   const onMouseLeaveFromContext = useMouseLeaveItemDispatch(onMouseLeaveFromProps);
   const onClickFromContext = useMouseClickItemDispatch(onItemClickFromProps, dataKey, id);
+  const isOffScreen = useIsOffScreen(xAxisId, yAxisId);
   if (!isNonEmptyArray(points)) {
     return null;
   }
@@ -858,28 +876,34 @@ function ScatterSymbols(props: ScatterSymbolsProps) {
   return (
     <>
       <ScatterLine points={points} props={allOtherPropsWithoutId} />
-      {points.map((entry: ScatterPointItem, i: number) => (
-        <ScatterPoint
-          key={`symbol-${entry?.cx}-${entry?.cy}-${entry?.size}-${i}`}
-          entry={entry}
-          // a data entry with its own fill object paints with its own definition
-          paintFill={readEntryFill(entry.payload).fillObject == null ? undefined : getFillUrl(getEntryFillId(id, i))}
-          index={i}
-          shape={shape}
-          activeShape={activeShape}
-          baseProps={baseProps}
-          entryStyleOverrides={getEntryStyleOverrides(entry, unthemedColors)}
-          themedActiveStyles={themedActiveStyles}
-          id={id}
-          restOfAllOtherProps={restOfAllOtherProps}
-          animationElapsedTime={animationElapsedTime}
-          isAnimating={isAnimating}
-          isEntrance={isEntrance}
-          onMouseEnterFromContext={onMouseEnterFromContext}
-          onMouseLeaveFromContext={onMouseLeaveFromContext}
-          onClickFromContext={onClickFromContext}
-        />
-      ))}
+      {points.map((entry: ScatterPointItem, i: number) =>
+        isOffScreen?.(
+          { x: entry.cx, y: entry.cy, reach: getSymbolReach(entry), styles: [allOtherScatterProps, entry] },
+          shape,
+          activeShape,
+        ) ? null : (
+          <ScatterPoint
+            key={`symbol-${entry?.cx}-${entry?.cy}-${entry?.size}-${i}`}
+            entry={entry}
+            // a data entry with its own fill object paints with its own definition
+            paintFill={readEntryFill(entry.payload).fillObject == null ? undefined : getFillUrl(getEntryFillId(id, i))}
+            index={i}
+            shape={shape}
+            activeShape={activeShape}
+            baseProps={baseProps}
+            entryStyleOverrides={getEntryStyleOverrides(entry, unthemedColors)}
+            themedActiveStyles={themedActiveStyles}
+            id={id}
+            restOfAllOtherProps={restOfAllOtherProps}
+            animationElapsedTime={animationElapsedTime}
+            isAnimating={isAnimating}
+            isEntrance={isEntrance}
+            onMouseEnterFromContext={onMouseEnterFromContext}
+            onMouseLeaveFromContext={onMouseLeaveFromContext}
+            onClickFromContext={onClickFromContext}
+          />
+        ),
+      )}
     </>
   );
 }
@@ -930,6 +954,25 @@ const projectScatterPoints: GeometryProjector<ReadonlyArray<ScatterPointItem>> =
     };
   });
 
+/**
+ * For the default interpolator: everything else in the items either follows from these fields, or does not
+ * animate, such as a color.
+ * Comparing only these is several times faster than comparing whole items with their tooltip payloads.
+ */
+const sameSymbols: SameItems<ReadonlyArray<ScatterPointItem>> = (previous, next, equal) =>
+  previous === next ||
+  (previous.length === next.length &&
+    previous.every((point, index) => {
+      const other = next[index];
+      return (
+        other != null &&
+        equal(point.payload, other.payload) &&
+        equal(point.cx, other.cx) &&
+        equal(point.cy, other.cy) &&
+        equal(point.size, other.size)
+      );
+    }));
+
 function SymbolsWithAnimation({
   previousPointsRef,
   props,
@@ -943,7 +986,15 @@ function SymbolsWithAnimation({
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks();
   const layout = useCartesianChartLayout();
   const zoomProjection = useZoomProjection(props.xAxisId, props.yAxisId);
-  const zoomAware = useZoomAwareAnimation(points, props, zoomProjection, projectScatterPoints);
+  const zoomAware = useZoomAwareAnimation(
+    points,
+    props,
+    zoomProjection,
+    projectScatterPoints,
+    // A custom interpolator can animate any field of the items, so then a change in any of them counts.
+    animationInterpolateFn === defaultScatterAnimateItems ? sameSymbols : undefined,
+    isAnimationActive === false,
+  );
   /*
    * No shortcut for the default interpolator: it moves the symbol centers but keeps `x` and `y` of the
    * target, while the projection moves `x` and `y` by how far their center moves, so the two only agree
@@ -954,6 +1005,7 @@ function SymbolsWithAnimation({
     undefined,
     zoomProjection,
     projectScatterPoints,
+    isAnimationActive === false,
   );
 
   if (layout == null) return null;
@@ -978,6 +1030,7 @@ function SymbolsWithAnimation({
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
         animationInterpolateFn={zoomAwareInterpolate}
+        isFinalFrameTarget={animationInterpolateFn === defaultScatterAnimateItems}
         animationMatchBy={props.animationMatchBy}
         layout={layout}
       >
@@ -1112,11 +1165,13 @@ export function computeScatterPoints({
      * `id` from a data entry is never spread on rendered elements to avoid duplicate DOM ids.
      * The raw entry, id included, stays available through `payload`.
      */
-    const entryWithoutId: Record<string, unknown> = typeof entry === 'object' && entry !== null ? { ...entry } : {};
-    delete entryWithoutId.id;
+    const item: { id?: unknown } = typeof entry === 'object' ? { ...entry } : {};
+    if ('id' in item) {
+      delete item.id;
+    }
     return withEntryFillColor<ScatterPointItem>(
       {
-        ...entryWithoutId,
+        ...item,
         cx,
         cy,
         x: cx == null ? undefined : cx - radius,
@@ -1128,7 +1183,7 @@ export function computeScatterPoints({
         tooltipPayload,
         tooltipPosition: { x: cx, y: cy },
         payload: entry,
-        ...(cells && cells[index] && cells[index].props),
+        ...cells?.[index]?.props,
       },
       entry,
     );

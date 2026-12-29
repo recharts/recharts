@@ -8,7 +8,7 @@ import { LegendType, ChartOffsetInternal, DataKey, TooltipType } from '../../uti
 import { ChartData } from '../chartDataSlice';
 import { RechartsRootState } from '../store';
 import { selectChartOffsetInternal } from './selectChartOffsetInternal';
-import { selectChartDataAndAlwaysIgnoreIndexes } from './dataSelectors';
+import { selectChartDataState } from './dataSelectors';
 import { CellProps } from '../..';
 import { GraphicalItemId } from '../graphicalItemsSlice';
 import { hasOwnColors, UnthemedColors } from '../../theme/dataEntryStyles';
@@ -48,7 +48,7 @@ export const selectFunnelTrapezoids: (
   state: RechartsRootState,
   funnelSettings: ResolvedFunnelSettings,
 ) => ReadonlyArray<FunnelTrapezoidItem> = createSelector(
-  [selectChartOffsetInternal, pickFunnelSettings, selectChartDataAndAlwaysIgnoreIndexes],
+  [selectChartOffsetInternal, pickFunnelSettings, selectChartDataState],
   (
     offset: ChartOffsetInternal,
     {

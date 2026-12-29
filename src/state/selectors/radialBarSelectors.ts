@@ -2,7 +2,7 @@ import { createSelector } from 'reselect';
 import { ReactElement } from 'react';
 import { Series } from 'victory-vendor/d3-shape';
 import { computeRadialBarDataItems, RadialBarDataItem } from '../../polar/RadialBar';
-import { selectChartDataAndAlwaysIgnoreIndexes, selectChartDataWithIndexes } from './dataSelectors';
+import { selectChartDataState } from './dataSelectors';
 import { RechartsRootState } from '../store';
 import { ChartDataState } from '../chartDataSlice';
 import { AxisId } from '../cartesianAxisSlice';
@@ -331,7 +331,7 @@ export const selectRadialBarSectors: (
     selectAngleAxisTicks,
     selectRadiusAxisWithScale,
     selectRadiusAxisTicks,
-    selectChartDataWithIndexes,
+    selectChartDataState,
     selectSynchronisedRadialBarSettings,
     selectBandSizeOfPolarAxis,
     selectChartLayout,
@@ -346,7 +346,7 @@ export const selectRadialBarSectors: (
     angleAxisTicks: ReadonlyArray<TickItem> | undefined,
     radiusAxis: BaseAxisWithScale | undefined,
     radiusAxisTicks: ReadonlyArray<TickItem> | undefined,
-    { chartData, dataStartIndex, dataEndIndex }: ChartDataState,
+    { chartData }: ChartDataState,
     radialBarSettings: RadialBarSettings | undefined,
     bandSize: number | undefined,
     layout: LayoutType,
@@ -371,7 +371,7 @@ export const selectRadialBarSectors: (
     }
     const { dataKey, minAngle, minPointSize } = radialBarSettings;
     const { cx, cy, startAngle, endAngle } = polarViewBox;
-    const displayedData = chartData.slice(dataStartIndex, dataEndIndex + 1);
+    const displayedData = chartData;
     const numericAxis = layout === 'centric' ? radiusAxis : angleAxis;
     const stackedDomain: ReadonlyArray<unknown> | null = stackedData ? numericAxis.scale.domain() : null;
     return computeRadialBarDataItems({
@@ -383,7 +383,6 @@ export const selectRadialBarSectors: (
       cx,
       cy,
       dataKey,
-      dataStartIndex,
       displayedData,
       endAngle,
       layout,
@@ -403,15 +402,12 @@ export const selectRadialBarLegendPayload: (
   state: RechartsRootState,
   legendType: LegendType | undefined,
 ) => ReadonlyArray<LegendPayload> = createSelector(
-  [selectChartDataAndAlwaysIgnoreIndexes, (_s: RechartsRootState, l: LegendType | undefined) => l],
-  (
-    { chartData, dataStartIndex, dataEndIndex }: ChartDataState,
-    legendType: LegendType | undefined,
-  ): ReadonlyArray<LegendPayload> => {
+  [selectChartDataState, (_s: RechartsRootState, l: LegendType | undefined) => l],
+  ({ chartData }: ChartDataState, legendType: LegendType | undefined): ReadonlyArray<LegendPayload> => {
     if (chartData == null) {
       return [];
     }
-    const displayedData = chartData.slice(dataStartIndex, dataEndIndex + 1);
+    const displayedData = chartData;
 
     if (displayedData.length === 0) {
       return [];

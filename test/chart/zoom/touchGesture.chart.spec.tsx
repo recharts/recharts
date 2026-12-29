@@ -25,7 +25,7 @@ const config: TouchGestureConfig = {
 };
 
 function TouchGesture({ onState }: { onState: (read: () => RechartsRootState | undefined) => void }): null {
-  useZoomGesture(installTouchGesture, config);
+  useZoomGesture(installTouchGesture, config, { xAxisId: 0, yAxisId: 0 });
   onState(useAppStateReader());
   return null;
 }

@@ -36,7 +36,7 @@ function KeyboardGesture({
 }): null {
   // The new install site: it installs the gesture and registers its shortcuts
   // in the store, so the chart surface can advertise them with aria-keyshortcuts.
-  useKeyboardGesture(gestureConfig);
+  useKeyboardGesture(gestureConfig, { xAxisId: 0, yAxisId: 0 });
   onState(useAppStateReader());
   return null;
 }

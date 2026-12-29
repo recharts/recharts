@@ -7,6 +7,7 @@ import { useAppSelector } from '../../src/state/hooks';
 import { pageData } from '../../storybook/stories/data';
 import { selectArea } from '../../src/state/selectors/areaSelectors';
 import { selectTicksOfAxis } from '../../src/state/selectors/axisSelectors';
+import { selectVisibleDataIndexes } from '../../src/state/selectors/visibleDataSelectors';
 import { mockGetBoundingClientRect } from '../helper/mockGetBoundingClientRect';
 import { useChartHeight, useChartWidth, useViewBox } from '../../src/context/chartLayoutContext';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
@@ -684,8 +685,8 @@ describe('AreaChart', () => {
       </AreaChart>
     ));
 
-    test('should only show the last data when the brush travelers all moved to the right', () => {
-      const { container } = renderTestCase();
+    test('should show no less than the last two points when the left traveller is dragged to the right end', () => {
+      const { container, spy } = renderTestCase(selectVisibleDataIndexes);
 
       const leftBrushTraveler = container.querySelector('.recharts-brush-traveller');
       assertNotNull(leftBrushTraveler);
@@ -694,12 +695,12 @@ describe('AreaChart', () => {
       fireEvent.mouseMove(window, { clientX: 400, clientY: 0 });
       fireEvent.mouseUp(window);
 
-      expect(leftBrushTraveler?.firstChild).toHaveAttribute('x', '390'); // not sure why the drag end at x: 390
-      expect(container.querySelectorAll('.recharts-area-dot')).toHaveLength(1);
+      expect(leftBrushTraveler?.firstChild).toHaveAttribute('x', '325');
+      expectLastCalledWith(spy, { startIndex: data.length - 2, endIndex: data.length - 1 });
     });
 
-    test('should only show the first data when the brush travelers all moved to the left', () => {
-      const { container } = renderTestCase();
+    test('should show no less than the first two points when the right traveller is dragged to the left end', () => {
+      const { container, spy } = renderTestCase(selectVisibleDataIndexes);
 
       const rightBrushTraveler = container.querySelectorAll('.recharts-brush-traveller')[1];
       assertNotNull(rightBrushTraveler);
@@ -707,9 +708,8 @@ describe('AreaChart', () => {
       fireEvent.mouseMove(window, { clientX: 0, clientY: 0 });
       fireEvent.mouseUp(window);
 
-      // not sure why the drag ended at x: 65, but it did close to the 1st point but not 2nd
-      expect(rightBrushTraveler?.firstChild).toHaveAttribute('x', '65');
-      expect(container.querySelectorAll('.recharts-area-dot')).toHaveLength(1);
+      expect(rightBrushTraveler?.firstChild).toHaveAttribute('x', '130');
+      expectLastCalledWith(spy, { startIndex: 0, endIndex: 1 });
     });
   });
 

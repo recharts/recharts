@@ -12,11 +12,6 @@
       "count": 3
     }
   },
-  "omnidoc/jsDocMarkdown.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    }
-  },
   "omnidoc/readExamples.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
@@ -46,14 +41,6 @@
       "count": 2
     }
   },
-  "scripts/trace-bundle.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "src/cartesian/Area.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
@@ -77,14 +64,8 @@
     }
   },
   "src/cartesian/Brush.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    },
     "@typescript-eslint/no-explicit-any": {
       "count": 5
-    },
-    "react-perf/jsx-no-new-function-as-prop": {
-      "count": 1
     },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 3
@@ -433,11 +414,6 @@
       "count": 2
     }
   },
-  "src/context/chartDataContext.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/context/tooltipContext.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
@@ -484,7 +460,7 @@
       "count": 1
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 11
+      "count": 10
     },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 2
@@ -506,17 +482,7 @@
       "count": 2
     }
   },
-  "src/state/errorBarSlice.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/state/externalEventsMiddleware.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/state/graphicalItemsSlice.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
     }
@@ -529,26 +495,6 @@
   "src/state/selectors/axisSelectors.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
-    }
-  },
-  "src/state/selectors/barSelectors.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/state/selectors/combiners/combineBarSizeList.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/state/selectors/combiners/combineConfiguredScale.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
-  "src/state/selectors/combiners/combineRealScaleType.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
     }
   },
   "src/state/selectors/combiners/combineTooltipPayload.ts": {
@@ -571,11 +517,6 @@
       "count": 2
     }
   },
-  "src/state/selectors/selectors.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/state/selectors/tooltipSelectors.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
@@ -594,41 +535,6 @@
       "count": 5
     }
   },
-  "src/state/types/AreaSettings.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/state/types/LineSettings.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/state/types/PieSettings.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
-  "src/state/types/ScatterSettings.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/state/types/StackedGraphicalItem.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/synchronisation/types.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/theme/graphicalItemIdentity.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
   "src/theme/useGraphicalItemIdentity.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
@@ -639,39 +545,14 @@
       "count": 1
     }
   },
-  "src/util/BarUtils.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/util/ChartUtils.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 6
     }
   },
-  "src/util/DataUtils.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
-  "src/util/LRUCache.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
-  "src/util/LogUtils.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/util/ReactUtils.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
-    }
-  },
-  "src/util/ReduceCSSCalc.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
     }
   },
   "src/util/ScatterUtils.tsx": {
@@ -727,19 +608,6 @@
     },
     "@typescript-eslint/no-explicit-any": {
       "count": 25
-    }
-  },
-  "src/util/useEffectiveDataKey.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/util/useId.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
     }
   },
   "storybook/stories/API/cartesian/Bar.stories.tsx": {
@@ -843,9 +711,6 @@
     }
   },
   "test/animation/matchBy.spec.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
     }
@@ -1091,11 +956,6 @@
       "count": 4
     }
   },
-  "test/state/selectors/scatterSelectors.spec.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "test/state/throttling.spec.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 4
@@ -1151,11 +1011,6 @@
     },
     "@typescript-eslint/no-explicit-any": {
       "count": 4
-    }
-  },
-  "test/util/getSliced.spec.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
     }
   },
   "test/util/svgPropertiesNoEvents.spec.tsx": {
@@ -1230,15 +1085,7 @@
       "count": 1
     }
   },
-  "www/src/components/GuideView/ChartSizing/StaticDimensionChart.tsx": {
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    }
-  },
   "www/src/components/GuideView/CoordinateSystems/DataCoordinatesExample.tsx": {
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 1
     }
@@ -1292,25 +1139,16 @@
     }
   },
   "www/src/components/GuideView/DomainAndTicks/MassBarChartCustomTicks.tsx": {
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 2
     }
   },
   "www/src/components/GuideView/DomainAndTicks/MassBarChartCustomYDomain.tsx": {
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 2
     }
   },
   "www/src/components/GuideView/DomainAndTicks/MassBarChartLogScale.tsx": {
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 2
     }
@@ -1418,11 +1256,6 @@
     },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 1
-    }
-  },
-  "www/src/docs/exampleComponents/AreaChart/AreaChartRangeExample.tsx": {
-    "react-perf/jsx-no-new-object-as-prop": {
-      "count": 2
     }
   },
   "www/src/docs/exampleComponents/AreaChart/AreaChartWithCustomEvents.tsx": {

@@ -30,7 +30,7 @@ export interface GraphicalItemSettings {
    * If this is undefined, the data will be taken from the chart root prop.
    */
   data: ChartData | undefined;
-  dataKey: DataKey<any> | undefined;
+  dataKey: DataKey<unknown> | undefined;
   /**
    * Why not just stop pushing the graphical items to state when they are hidden?
    * Well some components decide to continue showing them anyway.

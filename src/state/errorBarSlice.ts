@@ -8,7 +8,7 @@ import { GraphicalItemId } from './graphicalItemsSlice';
  * Only some of them required to be reported to the global store because XAxis and YAxis need to know
  * if the error bar is contributing to extending the axis domain.
  */
-export type ErrorBarsSettings = {
+export type ErrorBarsSettings<DataPointType = unknown> = {
   /**
    * The direction is only used in Scatter chart, and decided based on ChartLayout in other charts.
    */
@@ -18,7 +18,7 @@ export type ErrorBarsSettings = {
    * If it so happens that the ErrorBar data are bigger than the axis domain,
    * the error bar data will stretch the axis domain.
    */
-  dataKey: DataKey<any>;
+  dataKey: DataKey<DataPointType>;
   /*
    * ErrorBar props say that it has explicit xAxis and yAxis props,
    * but actually it always inherits the xAxis and yAxis defined on the parent graphical item.

@@ -432,15 +432,9 @@ describe('axis domain hooks', () => {
       </LineChart>
     ));
 
-    it('should select XAxis categorical domain with brush applied', () => {
+    it('should select the whole XAxis categorical domain: the Brush zooms the axis instead of slicing the data', () => {
       const { spy } = renderTestCase(() => useXAxisDomain());
-      /*
-       * Interacting with Brush changes the data displayed in the chart,
-       * and so does the domain.
-       * The domain is now based on the filtered data, which is from index 1 to 2.
-       * The data is Page B and Page C.
-       */
-      expectLastCalledWith(spy, ['Page B', 'Page C']);
+      expectLastCalledWith(spy, ['Page A', 'Page B', 'Page C', 'Page D', 'Page E', 'Page F']);
     });
 
     it('should select YAxis numerical domain with brush applied', () => {

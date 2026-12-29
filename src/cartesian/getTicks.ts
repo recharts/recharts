@@ -146,12 +146,47 @@ export type GetTicksInput = {
   viewBox: CartesianViewBoxRequired;
 };
 
+const getSizeKey = (orientation: GetTicksInput['orientation']) =>
+  orientation === 'top' || orientation === 'bottom' ? 'width' : 'height';
+
+/** Sizes of the labels that were already measured, by their text and font. */
+export type LabelSizeCache = Map<string, Size>;
+
+/** Returns a function that measures how much space the label of a tick takes along the axis. */
+export function createTickSizeGetter(
+  { orientation, tickFormatter, unit, angle }: GetTicksInput,
+  fontSize?: string,
+  letterSpacing?: string,
+  sizeCache?: LabelSizeCache,
+): (content: CartesianTickItem, index: number) => number {
+  const sizeKey = getSizeKey(orientation);
+  const unitSize: Size =
+    unit && sizeKey === 'width' ? getStringSize(unit, { fontSize, letterSpacing }) : { width: 0, height: 0 };
+
+  const measure = (value: string | number): Size => {
+    if (sizeCache == null) {
+      return getStringSize(value, { fontSize, letterSpacing });
+    }
+    const key = `${fontSize}|${letterSpacing}|${value}`;
+    const size = sizeCache.get(key) ?? getStringSize(value, { fontSize, letterSpacing });
+    sizeCache.set(key, size);
+    return size;
+  };
+
+  return (content, index) => {
+    const value = typeof tickFormatter === 'function' ? tickFormatter(content.value, index) : content.value;
+    // Recharts only supports angles when sizeKey === 'width'
+    return sizeKey === 'width' ? getAngledTickWidth(measure(value), unitSize, angle) : measure(value)[sizeKey];
+  };
+}
+
 export function getTicks(
   props: GetTicksInput,
   fontSize?: string,
   letterSpacing?: string,
+  sizeCache?: LabelSizeCache,
 ): ReadonlyArray<CartesianTickItem> {
-  const { tick, ticks, viewBox, minTickGap, orientation, interval, tickFormatter, unit, angle } = props;
+  const { tick, ticks, viewBox, minTickGap, orientation, interval } = props;
 
   if (!ticks || !ticks.length || !tick) {
     return [];
@@ -163,17 +198,8 @@ export function getTicks(
 
   let candidates: ReadonlyArray<CartesianTickItem> = [];
 
-  const sizeKey = orientation === 'top' || orientation === 'bottom' ? 'width' : 'height';
-  const unitSize: Size =
-    unit && sizeKey === 'width' ? getStringSize(unit, { fontSize, letterSpacing }) : { width: 0, height: 0 };
-
-  const getTickSize = (content: CartesianTickItem, index: number) => {
-    const value = typeof tickFormatter === 'function' ? tickFormatter(content.value, index) : content.value;
-    // Recharts only supports angles when sizeKey === 'width'
-    return sizeKey === 'width'
-      ? getAngledTickWidth(getStringSize(value, { fontSize, letterSpacing }), unitSize, angle)
-      : getStringSize(value, { fontSize, letterSpacing })[sizeKey];
-  };
+  const sizeKey = getSizeKey(orientation);
+  const getTickSize = createTickSizeGetter(props, fontSize, letterSpacing, sizeCache);
 
   const tick0 = ticks[0];
   const tick1 = ticks[1];

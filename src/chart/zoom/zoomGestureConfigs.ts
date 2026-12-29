@@ -29,6 +29,7 @@ export function doubleClickGestureConfig(
 ): DoubleClickGestureConfig {
   return {
     maxZoom: settings.maxZoom,
+    regions: settings.regions,
     zoomFactor: settings.zoomFactor,
     bindings: settings.bindings,
     pointerState,

@@ -43,6 +43,9 @@ export type StackGroup = {
  * Stack series is a collection of data points. This represents one individual graphical item in the stack.
  * There are presumably other series in the stack, which are represented by other `StackSeries` objects
  * that this object will not know about.
+ * The points are in the order of the data of the graphical item: point at index 2 belongs to the data entry at index 2.
+ * That means the same index in two series can point to two different categories, if the items have their own data.
+ * Points that stack on each other have the same `data`.
  * The coordinates of the data points in the series already include the baseline of the previous series in the stack.
  */
 export type StackSeries = Series<StackDataPoint, StackSeriesIdentifier>;

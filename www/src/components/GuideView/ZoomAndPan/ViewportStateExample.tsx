@@ -20,9 +20,13 @@ const urlParam = 'zoom';
 
 // Reads `?zoom=0.2-0.6`. Returns null when the parameter is missing or is not a valid range.
 function readViewportFromUrl(): Viewport | null {
-  const value = new URLSearchParams(window.location.search).get(urlParam);
-  const [start, end] = (value ?? '').split('-').map(Number);
-  if (start >= 0 && start < end && end <= 1) {
+  const value = new URLSearchParams(window.location.search).get(urlParam) ?? '';
+  // Exactly two numbers: the URL can be edited by hand, and `-0.2-0.6` must not become 0 to 0.2.
+  if (!/^\d+(\.\d+)?-\d+(\.\d+)?$/.test(value)) {
+    return null;
+  }
+  const [start, end] = value.split('-').map(Number);
+  if (start < end && end <= 1) {
     return { x: { start, end }, y: fullView.y };
   }
   return null;

@@ -67,6 +67,25 @@ a reason, and prefer changes that make bundles smaller.
 - Run `npm run build-es6` first: most tree-shaking tests skip themselves without the es6 build, and
   `npm run example-bundles` measures it, so rebuild it after changing `src`.
 
+## Performance
+
+Read "Measuring performance" in DEVELOPING.md before measuring or optimizing anything.
+
+- Measure with `npm run perf-report`, which compares your branch with `main` in a real browser. Do not time charts in
+  unit tests: jsdom does no layout or painting.
+- Run it when a change can affect how much charts render or calculate: selectors, the store, rendering of
+  series, axes or tooltips, zoom, Brush. Use `--filter` while you work. Put the rows that changed in the PR description,
+  and say so if something got slower.
+- It measures stories of the visual regression gallery. `--story <text>` measures any of them, listed or not.
+- If nothing covers what you need to measure, add a story to `test-vr/tests/perf/`, list it in
+  `perf-report/src/scenarios.ts`, and commit both with your change. Do not write throwaway benchmark scripts: the next
+  person has to be able to repeat your measurement.
+- If the suite itself cannot measure something, extend it, in `perf-report/` or `scripts/perf-report.ts`.
+- Times are noisy and never fail a build. When you make something faster, also add a unit test that counts
+  what got less, such as rendered elements, renders or selector calls, so that it stays that way.
+- Never quote absolute times as a result. Only the difference between two sides of the same run means something.
+- Do not run builds, tests or a second report while it measures.
+
 ## Visual regression tests
 
 Read `test-vr/README.md` and `.agents/skills/vr-test/SKILL.md` before adding or

@@ -10,7 +10,13 @@ import {
 } from '../../src/state/zoomSlice';
 import { FULL_VIEWPORT } from '../../src/util/zoom/viewport';
 
-const initialState: ZoomSliceState = { viewport: { x: FULL_VIEWPORT, y: FULL_VIEWPORT }, gestures: {} };
+const initialState: ZoomSliceState = {
+  viewport: { x: FULL_VIEWPORT, y: FULL_VIEWPORT },
+  gestures: {},
+  controls: {},
+  valueAxisFit: null,
+  animation: null,
+};
 
 describe('zoomSlice', () => {
   it('starts fully zoomed out, with no gestures', () => {

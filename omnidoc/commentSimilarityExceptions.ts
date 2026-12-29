@@ -349,6 +349,11 @@ export const commentSimilarityExceptions: ReadonlyArray<CommentSimilarityGroup> 
     reason: 'Axis ID describes the axis itself, not a relation to other components',
   },
   {
+    components: ['ZoomAndPan', 'ZoomKeyboard', 'ZoomPointer', 'ZoomTouch', 'ZoomWheel'],
+    props: ['xAxisId', 'yAxisId'],
+    reason: 'Zoom gestures follow the direction of the axis, they do not plot data against it',
+  },
+  {
     components: ['ZAxis'],
     props: ['zAxisId'],
     reason: 'Axis ID describes the axis itself, not a relation to other components',

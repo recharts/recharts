@@ -198,7 +198,10 @@ function twoFingerBinding(
   return matched ? result : null;
 }
 
-type TouchGeometry = Pick<ZoomGestureGeometry, 'getOffset' | 'plotFractions' | 'plotPixels' | 'pointerRegion'>;
+type TouchGeometry = Pick<
+  ZoomGestureGeometry,
+  'getOffset' | 'chartPixels' | 'plotFractions' | 'plotPixels' | 'pointerRegion'
+>;
 
 /**
  * The touch gesture's decisions, with its state between events. `step` decides what a touch event

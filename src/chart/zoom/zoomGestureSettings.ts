@@ -41,7 +41,7 @@ export type ZoomWheelGestureSettings = {
 export type ZoomPointerGestureSettings = {
   /** Deepest zoom-in, as a zoom factor: `25` shows a 25th of the axis. */
   maxZoom: number;
-  /** Where a drag may start. */
+  /** Where a drag may start, and where clicks and double-clicks are handled. */
   regions: ReadonlyArray<ZoomGestureRegion>;
   /** Zoom factor of a click or double-click zoom. */
   zoomFactor: number;

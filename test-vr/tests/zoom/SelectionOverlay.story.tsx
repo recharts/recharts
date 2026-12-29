@@ -49,7 +49,7 @@ const selectX: PointerGestureConfig = {
 };
 
 function DragSelection() {
-  const selection = useZoomGesture(installPointerGesture, selectX);
+  const selection = useZoomGesture(installPointerGesture, selectX, { xAxisId: 0, yAxisId: 0 });
   return <SelectionOverlay selection={selection} />;
 }
 
