@@ -48,7 +48,7 @@ const pickBarId = (_state: RechartsRootState, id: GraphicalItemId): GraphicalIte
 
 const selectSynchronisedBarSettings: (state: RechartsRootState, id: GraphicalItemId) => BarSettings | undefined =
   createSelector([selectUnfilteredCartesianItems, pickBarId], (graphicalItems, id: GraphicalItemId) =>
-    graphicalItems.filter(item => item.type === 'bar').find(item => item.id === id),
+    graphicalItems.find((item): item is BarSettings => item.type === 'bar' && item.id === id),
   );
 
 export const selectMaxBarSize: (_state: RechartsRootState, id: GraphicalItemId) => number | undefined = createSelector(

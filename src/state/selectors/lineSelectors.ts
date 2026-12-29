@@ -61,7 +61,7 @@ const selectSynchronisedLineSettings: (
 ) => LineSettings | undefined = createSelector(
   [selectUnfilteredCartesianItems, pickLineId],
   (graphicalItems, id: GraphicalItemId): LineSettings | undefined =>
-    graphicalItems.filter(isLineSettings).find(x => x.id === id),
+    graphicalItems.find((x): x is LineSettings => isLineSettings(x) && x.id === id),
 );
 
 export const selectLinePoints: (

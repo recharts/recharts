@@ -82,7 +82,7 @@ const selectSynchronisedAreaSettings: (
 ) => AreaSettings | undefined = createSelector(
   [selectUnfilteredCartesianItems, pickAreaId],
   (graphicalItems, id: GraphicalItemId) =>
-    graphicalItems.filter(item => item.type === 'area').find(item => item.id === id),
+    graphicalItems.find((item): item is AreaSettings => item.type === 'area' && item.id === id),
 );
 
 const selectNumericalAxisType = (state: RechartsRootState): 'xAxis' | 'yAxis' => {

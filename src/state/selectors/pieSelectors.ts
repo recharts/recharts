@@ -18,7 +18,7 @@ const pickId = (_state: RechartsRootState, id: GraphicalItemId): GraphicalItemId
 
 const selectSynchronisedPieSettings: (state: RechartsRootState, id: GraphicalItemId) => PieSettings | undefined =
   createSelector([selectUnfilteredPolarItems, pickId], (graphicalItems, id) =>
-    graphicalItems.filter(item => item.type === 'pie').find(item => item.id === id),
+    graphicalItems.find((item): item is PieSettings => item.type === 'pie' && item.id === id),
   );
 
 // Keep stable reference to an empty array to prevent re-renders
