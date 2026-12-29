@@ -241,6 +241,42 @@ describe('chart wrapper event data', () => {
       </BarChart>
     ));
 
+    it('should keep the pending hover position when the click has different coordinates', () => {
+      const { container } = renderTestCase();
+      const surface = getSurface(container);
+      fireEvent.mouseMove(surface, { clientX: 10, clientY: 10 });
+      fireEvent.click(surface, { clientX: 390, clientY: 10 });
+      act(() => {
+        vi.runOnlyPendingTimers();
+      });
+
+      expect(spies.onMouseMove).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ activeLabel: 'Page A' }),
+        expect.objectContaining({ clientX: 10 }),
+      );
+    });
+
+    it('should report the clicked point before the pending mousemove frame runs', () => {
+      const { container } = renderTestCase();
+      const surface = getSurface(container);
+      fireEvent.mouseMove(surface, { clientX: 10, clientY: 10 });
+      act(() => {
+        vi.runOnlyPendingTimers();
+      });
+
+      fireEvent.mouseMove(surface, { clientX: 390, clientY: 10 });
+      fireEvent.click(surface, { clientX: 390, clientY: 10 });
+
+      expectLastCalledWithData(spies.onClick, {
+        activeCoordinate: { x: 362.5, y: 10 },
+        activeDataKey: undefined,
+        activeIndex: '5',
+        activeLabel: 'Page F',
+        activeTooltipIndex: '5',
+        isTooltipActive: true,
+      });
+    });
+
     it('should pass tooltip state to onMouseEnter, onMouseMove, and onMouseLeave when user hovers over the chart', () => {
       const { container } = renderTestCase();
       expect(spies.onMouseEnter).toHaveBeenCalledTimes(0);

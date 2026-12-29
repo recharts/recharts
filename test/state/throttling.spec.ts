@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act } from '@testing-library/react';
 import { HTMLMousePointer } from '../../src';
 import { createRechartsStore } from '../../src/state/store';
-import { mouseMoveAction } from '../../src/state/mouseEventsMiddleware';
+import { mouseClickAction, mouseMoveAction } from '../../src/state/mouseEventsMiddleware';
 import { keyDownAction } from '../../src/state/keyboardEventsMiddleware';
 import { externalEventAction } from '../../src/state/externalEventsMiddleware';
 import { setEventSettings } from '../../src/state/eventSettingsSlice';
@@ -37,6 +37,16 @@ describe('Throttling Middleware', () => {
   });
 
   describe('mouseMoveMiddleware', () => {
+    it.each(['raf', 50] as const)('should cancel a pending move on click with throttleDelay=%s', throttleDelay => {
+      store.dispatch(setEventSettings({ throttleDelay, throttledEvents: ['mousemove'] }));
+      store.dispatch(mouseMoveAction(createMockMousePointer(100, 100)));
+      expect(vi.getTimerCount()).toBe(1);
+
+      store.dispatch(mouseClickAction(createMockMousePointer(150, 100)));
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
     it('should use RAF by default', () => {
       store.dispatch(setEventSettings({ throttleDelay: 'raf', throttledEvents: 'all' }));
       const move1 = createMockMousePointer(50, 50);

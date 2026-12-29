@@ -2,6 +2,7 @@ import {
   AnyAction,
   createAction,
   createListenerMiddleware,
+  isAnyOf,
   ListenerEffectAPI,
   ListenerMiddlewareInstance,
   PayloadAction,
@@ -86,16 +87,17 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
   });
 
   mouseMoveMiddleware.startListening({
-    actionCreator: mouseMoveAction,
-    effect: (
-      action: PayloadAction<HTMLMousePointer>,
-      listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>,
-    ) => {
-      const mousePointer = action.payload;
+    matcher: isAnyOf(mouseMoveAction, mouseClickAction),
+    effect: (action, listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>) => {
+      // Flush a pending move before onClick reads the hover state. A click on its own should not start a hover.
+      const isClick = action.type === mouseClickAction.type;
+      if (isClick && rafId === null && timeoutId === null) {
+        return;
+      }
 
       const state = listenerApi.getState();
       const { throttleDelay, throttledEvents } = state.eventSettings;
-      const isThrottled = throttledEvents === 'all' || throttledEvents?.includes('mousemove');
+      const isThrottled = !isClick && (throttledEvents === 'all' || throttledEvents?.includes('mousemove'));
 
       // Cancel any pending execution
       if (rafId !== null) {
@@ -112,7 +114,9 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
        * because once we leave the current event loop, the mousePointer event object will lose
        * reference to currentTarget which getRelativeCoordinate uses.
        */
-      latestChartPointer = getRelativeCoordinate(mousePointer);
+      if (!isClick) {
+        latestChartPointer = getRelativeCoordinate(action.payload);
+      }
       const callback = () => {
         /*
          * Here we read a fresh state again inside the callback to ensure we have the latest state values
