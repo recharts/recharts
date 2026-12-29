@@ -159,6 +159,34 @@ describe('onChange of a Brush without ZoomAndPan', () => {
     expect(viewport().x).toEqual({ start: 0.18, end: 0.62 });
   });
 
+  it('keeps the selected end when the app passes back only the start index', () => {
+    const onChange = vi.fn();
+    function ControlledStart() {
+      const [start, setStart] = useState(0);
+      return (
+        <Chart>
+          <Brush
+            startIndex={start}
+            gap={2}
+            onChange={next => {
+              onChange(next);
+              setStart(next.startIndex);
+            }}
+          />
+        </Chart>
+      );
+    }
+    const { getAllByRole } = render(<ControlledStart />);
+    const [left, right] = getAllByRole('slider');
+    assertNotNull(left);
+    assertNotNull(right);
+    fireEvent.keyDown(right, { key: 'ArrowLeft' });
+    fireEvent.keyDown(left, { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenLastCalledWith({ startIndex: 2, endIndex: 8 });
+    expect(right).toHaveAttribute('aria-valuenow', '8');
+    expect(viewport().x).toEqual({ start: 0.2, end: 0.8 });
+  });
+
   it('moves an end on the last data point to the new last one when data is added', () => {
     const onChange = vi.fn();
     const chart = (data: ReadonlyArray<Point>) => (
