@@ -1393,10 +1393,12 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
 
     if (nextProps.nestIndexHeight !== prevState.prevNestIndexHeight) {
       // Opening a group can make the breadcrumbs taller, so this must not go back to the top level.
-      const { formatRoot } = prevState;
+      const { formatRoot, nestIndex } = prevState;
       const height = getTreemapRenderHeight(nextProps.height, nextProps.type, nextProps.nestIndexHeight);
       return {
         ...prevState,
+        // The first breadcrumb is the whole chart. The others keep the size of the tile that was clicked.
+        nestIndex: nestIndex.map((node, i) => (i === 0 ? { ...node, height } : node)),
         formatRoot:
           formatRoot == null || formatRoot.height === height
             ? formatRoot

@@ -1765,6 +1765,27 @@ describe('<Treemap type="nest" /> breadcrumb height', () => {
     expect(readTiles(container)).toEqual(initialTiles);
   });
 
+  test('passes the current height of the chart to nestIndexContent when the breadcrumbs grow', () => {
+    const nestIndexContent = vi.fn((_item: unknown, i: number) => `Level ${i}`);
+    const { container } = render(
+      <Treemap
+        width={400}
+        height={chartHeight}
+        type="nest"
+        data={data}
+        isAnimationActive={false}
+        nestIndexContent={nestIndexContent}
+      />,
+    );
+
+    fireEvent.click(within(container).getByText('Group'));
+    notifyResizeObservers();
+
+    const rootCall = nestIndexContent.mock.calls.findLast(([, i]) => i === 0);
+    expect(rootCall?.[0]).toEqual(expect.objectContaining({ height: readSurfaceHeight(container) }));
+    expect(readSurfaceHeight(container)).toBeLessThan(chartHeight - 30);
+  });
+
   test('does not make a negative height when the breadcrumbs are taller than the chart', () => {
     const { container } = render(<Treemap width={400} height={20} type="nest" data={data} isAnimationActive={false} />);
     expect(readSurfaceHeight(container)).toBe(0);
