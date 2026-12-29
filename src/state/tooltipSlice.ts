@@ -204,6 +204,11 @@ export type TooltipSyncState = TooltipInteractionState & {
    * show up in the right place on all synchronized charts.
    */
   sourceViewBox: CartesianViewBoxRequired | undefined;
+  /**
+   * True when the source chart is showing a clicked point, which stays until another click.
+   * A newer pin replaces the older pins of the receiving charts; a hover only covers them while it lasts.
+   */
+  pinned?: boolean;
 };
 
 export const noInteraction: TooltipInteractionState = {
@@ -473,10 +478,15 @@ const tooltipSlice = createSlice({
          * so props such as `active` and keyboard navigation still continue from the old point.
          * Click stays active because it is pinned until another click, not cleared by mouse leave;
          * combineTooltipInteractionState lets an active sync temporarily take precedence over it.
+         * A click in another chart is that other click, so it does replace the local one.
          */
         state.itemInteraction.hover.active = false;
         state.axisInteraction.hover.active = false;
         state.keyboardInteraction.active = false;
+        if (action.payload.pinned) {
+          state.itemInteraction.click.active = false;
+          state.axisInteraction.click.active = false;
+        }
       }
     },
     setKeyboardInteraction(state, action: PayloadAction<KeyboardTooltipActionPayload>) {

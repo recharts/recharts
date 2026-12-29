@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent } from '@testing-library/react';
 import { beforeEach, describe, it } from 'vitest';
-import { Line, LineChart, Tooltip, XAxis } from '../../../src';
+import { Bar, BarChart, Line, LineChart, Tooltip, XAxis } from '../../../src';
 import { createSynchronisedSelectorTestCase } from '../../helper/createSelectorTestCase';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
 import { assertNotNull } from '../../helper/assertNotNull';
@@ -145,5 +145,64 @@ describe('Tooltip synchronization across charts', () => {
 
     hideTooltip(wrapperB, lineChartMouseHoverTooltipSelector);
     expectAllTooltips('b', '3', [wrapperA, wrapperB]);
+  });
+
+  it('restores only the latest pinned click after a hover-triggered chart is left', () => {
+    const { wrapperA, wrapperB, wrapperC } = createSynchronisedSelectorTestCase(
+      ({ children }) => <SyncedChart trigger="click">{children}</SyncedChart>,
+      ({ children }) => <SyncedChart trigger="click">{children}</SyncedChart>,
+      ({ children }) => <SyncedChart>{children}</SyncedChart>,
+    )();
+    assertNotNull(wrapperA);
+    assertNotNull(wrapperB);
+    assertNotNull(wrapperC);
+    const wrappers = [wrapperA, wrapperB, wrapperC];
+
+    clickChart(wrapperA, 100);
+    expectAllTooltips('b', '3', wrappers);
+
+    clickChart(wrapperB, 300);
+    expectAllTooltips('d', '1', wrappers);
+
+    showTooltipOnCoordinate(wrapperC, lineChartMouseHoverTooltipSelector, { clientX: 200, clientY: 75 });
+    expectAllTooltips('c', '7', wrappers);
+
+    hideTooltip(wrapperC, lineChartMouseHoverTooltipSelector);
+    expectAllTooltips('d', '1', wrappers);
+  });
+
+  it('shows all series of the synced point in a shared={false} chart that has an older click', () => {
+    const barData = [
+      { name: 'a', x: 1, y: 10 },
+      { name: 'b', x: 2, y: 20 },
+    ];
+    const SyncedBarChart = ({ children }: { children?: React.ReactNode }) => (
+      <BarChart width={400} height={150} data={barData} syncId="bars">
+        <XAxis dataKey="name" />
+        <Tooltip shared={false} trigger="click" />
+        <Bar isAnimationActive={false} dataKey="x" />
+        <Bar isAnimationActive={false} dataKey="y" />
+        {children}
+      </BarChart>
+    );
+    const { wrapperA, wrapperB } = createSynchronisedSelectorTestCase(SyncedBarChart, SyncedBarChart)();
+    assertNotNull(wrapperA);
+    assertNotNull(wrapperB);
+    const clickBar = (container: Element, index: number) => {
+      const bar = container.querySelectorAll('.recharts-bar-rectangle')[index];
+      assertNotNull(bar);
+      fireEvent.click(bar, { clientX: 100, clientY: 75 });
+      act(() => {
+        vi.runOnlyPendingTimers();
+      });
+    };
+
+    // bars are rendered series by series: x of a, x of b, y of a, y of b
+    clickBar(wrapperA, 0);
+    expectTooltipPayload(wrapperA, '', ['x : 1']);
+
+    clickBar(wrapperB, 3);
+    expectTooltipPayload(wrapperB, '', ['y : 20']);
+    expectTooltipPayload(wrapperA, '', ['x : 2', 'y : 20']);
   });
 });

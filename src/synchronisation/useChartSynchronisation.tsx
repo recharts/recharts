@@ -10,7 +10,7 @@ import { selectTooltipDataKey } from '../state/selectors/selectors';
 import { Coordinate, TickItem, TooltipEventType } from '../util/types';
 import { TooltipTrigger } from '../chart/types';
 import { selectActiveTooltipGraphicalItemId, selectTooltipAxisTicks } from '../state/selectors/tooltipSelectors';
-import { selectSynchronisedTooltipState } from './syncSelectors';
+import { selectIsTooltipPinned, selectSynchronisedTooltipState } from './syncSelectors';
 import { useChartLayout, useViewBox } from '../context/chartLayoutContext';
 import { ActiveLabel, MouseHandlerDataParam } from './types';
 import { noop } from '../util/DataUtils';
@@ -216,6 +216,7 @@ function useTooltipSyncEventsListener() {
         label: action.payload.label,
         sourceViewBox: action.payload.sourceViewBox,
         graphicalItemId: action.payload.graphicalItemId,
+        ...(action.payload.pinned ? { pinned: true } : null),
       });
       dispatch(syncAction);
     };
@@ -270,6 +271,7 @@ export function useTooltipChartSynchronisation(
    * that would clear tooltips on all other synced charts.
    */
   const isReceivingSynchronisation = tooltipState?.sourceViewBox != null;
+  const isPinned = useAppSelector(state => selectIsTooltipPinned(state, tooltipEventType, trigger));
   const viewBox = useViewBox();
   const lastSentActiveRef = useRef(false);
 
@@ -334,6 +336,7 @@ export function useTooltipChartSynchronisation(
       label: typeof activeLabel === 'number' ? String(activeLabel) : activeLabel,
       sourceViewBox: viewBox,
       graphicalItemId: activeGraphicalItemId,
+      ...(isPinned ? { pinned: true } : null),
     });
     lastSentActiveRef.current = isTooltipActive;
     eventCenter.emit(TOOLTIP_SYNC_EVENT, syncId, syncAction, eventEmitterSymbol);
@@ -348,6 +351,7 @@ export function useTooltipChartSynchronisation(
     syncId,
     syncMethod,
     isTooltipActive,
+    isPinned,
     viewBox,
   ]);
 }
