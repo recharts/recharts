@@ -1,7 +1,8 @@
 import * as React from 'react';
 import { describe, it, expect } from 'vitest';
+import { render } from '@testing-library/react';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
-import { Bar, BarChart, BarStack, RechartsThemeProvider } from '../../src';
+import { Bar, BarChart, BarStack, RechartsThemeProvider, Tooltip, XAxis, YAxis } from '../../src';
 import { PageData } from '../_data';
 import { inflateRadius, useBarStackClipPathUrl, useStackId } from '../../src/cartesian/BarStack';
 import { expectLastCalledWith } from '../helper/expectLastCalledWith';
@@ -186,6 +187,185 @@ describe('BarStack', () => {
           radius: '11',
         })),
       );
+    });
+  });
+
+  describe('clipPath when Bars have their own data', () => {
+    type Row = { m: string; v: number };
+
+    type Rect = { x: number; y: number; width: number; height: number };
+
+    const readRect = (element: Element | null): Rect => {
+      assertNotNull(element);
+      const read = (name: string) => Number(element.getAttribute(name));
+      return { x: read('x'), y: read('y'), width: read('width'), height: read('height') };
+    };
+
+    const layouts = ['horizontal', 'vertical'] as const;
+
+    const renderStack = (
+      layout: 'horizontal' | 'vertical',
+      dataOfBars: ReadonlyArray<ReadonlyArray<Row> | undefined>,
+      rootData?: ReadonlyArray<Row>,
+    ) => {
+      const categoryAxisProps = { dataKey: 'm', allowDuplicatedCategory: false } as const;
+      const { container } = render(
+        <BarChart width={400} height={400} layout={layout} data={rootData}>
+          {layout === 'horizontal' ? (
+            <XAxis {...categoryAxisProps} />
+          ) : (
+            <>
+              <XAxis type="number" />
+              <YAxis type="category" {...categoryAxisProps} />
+            </>
+          )}
+          <BarStack stackId="s" radius={10}>
+            {dataOfBars.map((data, index) => (
+              <Bar key={`bar-${index}`} data={data} dataKey="v" isAnimationActive={false} />
+            ))}
+          </BarStack>
+        </BarChart>,
+      );
+      const clipPaths = Array.from(container.querySelectorAll('[id^="recharts-bar-stack-clip-path"]'));
+      // In the order of rendering: all segments of the first Bar, then all segments of the second Bar, and so on.
+      const segments = Array.from(container.querySelectorAll('.recharts-bar-rectangle')).map(segment => ({
+        clipPath: segment.getAttribute('clip-path'),
+        rect: readRect(segment.querySelector('path')),
+      }));
+      return { clipPaths, segments };
+    };
+
+    /**
+     * Every clip path must be exactly the union of the segments that use it, and those must be in one category.
+     */
+    const expectOneClipPathPerStack = (
+      layout: 'horizontal' | 'vertical',
+      { clipPaths, segments }: ReturnType<typeof renderStack>,
+    ) => {
+      const [position, size, start, length] =
+        layout === 'horizontal' ? (['x', 'width', 'y', 'height'] as const) : (['y', 'height', 'x', 'width'] as const);
+      clipPaths.forEach(clipPath => {
+        const rects = segments.filter(s => s.clipPath === `url(#${clipPath.id})`).map(s => s.rect);
+        const [firstRect] = rects;
+        assertNotNull(firstRect);
+        const clipRect = readRect(clipPath.querySelector('path'));
+        rects.forEach(rect => {
+          expect(rect[position]).toBeCloseTo(clipRect[position], 4);
+          expect(rect[size]).toBeCloseTo(clipRect[size], 4);
+        });
+        expect(clipRect[start]).toBeCloseTo(Math.min(...rects.map(r => r[start])), 4);
+        expect(clipRect[length]).toBeCloseTo(
+          rects.reduce((sum, r) => sum + r[length], 0),
+          4,
+        );
+      });
+    };
+
+    const idsOf = (segments: ReturnType<typeof renderStack>['segments']) =>
+      segments.map(s => s.clipPath?.replace('url(#recharts-bar-stack-clip-path-s-', '').replace(')', ''));
+
+    it.each(layouts)('should clip each category when Bars list them in a different order, %s layout', layout => {
+      const result = renderStack(layout, [
+        [
+          { m: 'Jan', v: 10 },
+          { m: 'Feb', v: 20 },
+        ],
+        [
+          { m: 'Feb', v: 20 },
+          { m: 'Jan', v: 10 },
+        ],
+      ]);
+      expect(result.clipPaths).toHaveLength(2);
+      expect(idsOf(result.segments)).toEqual(['0', '1', '1', '0']);
+      expectOneClipPathPerStack(layout, result);
+    });
+
+    it.each(layouts)('should clip each category when one Bar misses a category, %s layout', layout => {
+      const result = renderStack(layout, [
+        [
+          { m: 'Feb', v: 20 },
+          { m: 'Mar', v: 30 },
+        ],
+        [
+          { m: 'Jan', v: 10 },
+          { m: 'Feb', v: 20 },
+          { m: 'Mar', v: 5 },
+        ],
+      ]);
+      expect(result.clipPaths).toHaveLength(3);
+      expect(idsOf(result.segments)).toEqual(['0', '1', '2', '0', '1']);
+      expectOneClipPathPerStack(layout, result);
+    });
+
+    it.each(layouts)('should clip each of the overlapping stacks when a category repeats, %s layout', layout => {
+      const result = renderStack(layout, [
+        [
+          { m: 'Jan', v: 10 },
+          { m: 'Feb', v: 20 },
+          { m: 'Jan', v: 30 },
+        ],
+        [
+          { m: 'Jan', v: 5 },
+          { m: 'Jan', v: 15 },
+          { m: 'Feb', v: 25 },
+        ],
+      ]);
+      expect(result.clipPaths).toHaveLength(3);
+      expect(idsOf(result.segments)).toEqual(['0', '1', '2', '0', '2', '1']);
+      expectOneClipPathPerStack(layout, result);
+    });
+
+    it.each(layouts)('should keep clipping by the data index when Bars read the chart data, %s layout', layout => {
+      const result = renderStack(
+        layout,
+        [undefined, undefined],
+        [
+          { m: 'Jan', v: 10 },
+          { m: 'Feb', v: 20 },
+          { m: 'Jan', v: 30 },
+        ],
+      );
+      expect(result.clipPaths).toHaveLength(3);
+      expect(idsOf(result.segments)).toEqual(['0', '1', '2', '0', '1', '2']);
+      expectOneClipPathPerStack(layout, result);
+    });
+
+    it('should clip the active bar with the clip path of its stack', () => {
+      const { container } = render(
+        <BarChart width={400} height={400}>
+          <XAxis dataKey="m" allowDuplicatedCategory={false} />
+          <Tooltip defaultIndex={0} />
+          <BarStack stackId="s" radius={10}>
+            <Bar
+              data={[
+                { m: 'Jan', v: 10 },
+                { m: 'Feb', v: 20 },
+              ]}
+              dataKey="v"
+              isAnimationActive={false}
+            />
+            <Bar
+              data={[
+                { m: 'Feb', v: 20 },
+                { m: 'Jan', v: 10 },
+              ]}
+              dataKey="v"
+              activeBar
+              isAnimationActive={false}
+            />
+          </BarStack>
+        </BarChart>,
+      );
+      const activeLayers = container.querySelectorAll('.recharts-bar-stack-layer');
+      expect(activeLayers).toHaveLength(1);
+      const [activeLayer] = activeLayers;
+      assertNotNull(activeLayer);
+      const clipPath = container.querySelector(activeLayer.getAttribute('clip-path')?.slice(4, -1) ?? '');
+      assertNotNull(clipPath);
+      const activeRect = readRect(activeLayer.querySelector('path'));
+      const clipRect = readRect(clipPath.querySelector('path'));
+      expect(clipRect.x).toBeCloseTo(activeRect.x, 4);
+      expect(clipRect.width).toBeCloseTo(activeRect.width, 4);
     });
   });
 

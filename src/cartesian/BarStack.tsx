@@ -5,6 +5,8 @@ import { useUniqueId } from '../util/useUniqueId';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
 import { useAppSelector } from '../state/hooks';
 import { inflateRectangle, selectMaxStrokeWidthOfStack, selectStackRects } from '../state/selectors/barStackSelectors';
+import { selectStackIndexesOfBar } from '../state/selectors/barSelectors';
+import { GraphicalItemId } from '../state/graphicalItemsSlice';
 import { useIsPanorama } from '../context/PanoramaContext';
 import { Layer, Props as LayerProps } from '../container/Layer';
 import { Rectangle, RectRadius } from '../shape/Rectangle';
@@ -48,6 +50,11 @@ export type BarStackProps = {
 export type BarStackSettings = {
   stackId: NormalizedStackId;
   radius: RectRadius;
+  /**
+   * Bars read this selector from the context instead of importing it,
+   * so that charts without BarStack do not have it in their bundle.
+   */
+  selectStackIndexes: typeof selectStackIndexesOfBar;
 };
 
 const BarStackContext = createContext<BarStackSettings | undefined>(undefined);
@@ -85,6 +92,16 @@ export const useBarStackClipPathUrl = (index: number): string | undefined => {
   }
   const { stackId } = barStackContext;
   return `url(#${getClipPathId(stackId, index)})`;
+};
+
+/**
+ * For each data entry of the Bar, returns the index to pass to BarStackClipLayer.
+ * Returns undefined outside of BarStack.
+ */
+export const useBarStackIndexes = (barId: GraphicalItemId): ReadonlyArray<number> | undefined => {
+  const barStackContext = useContext(BarStackContext);
+  const isPanorama = useIsPanorama();
+  return useAppSelector(state => barStackContext?.selectStackIndexes(state, barId, isPanorama));
 };
 
 export const BarStackClipLayer = ({ index, ...rest }: LayerProps & { index: number }) => {
@@ -127,7 +144,7 @@ const BarStackClipPath = ({ stackId, radius }: { stackId: NormalizedStackId; rad
   const clipRadius = inflateRadius(radius, inflation);
   /*
    * Render one clipPath per rectangle in the stack.
-   * Each rectangle corresponds to one data entry in the chart.
+   * Each rectangle corresponds to one stack of bars.
    */
   return (
     <defs>
@@ -160,7 +177,7 @@ const BarStackImpl = (props: BarStackProps) => {
   const { children, radius } = resolveDefaultProps(props, defaultBarStackProps);
 
   const context: BarStackSettings = useMemo(
-    (): BarStackSettings => ({ stackId: resolvedStackId, radius }),
+    (): BarStackSettings => ({ stackId: resolvedStackId, radius, selectStackIndexes: selectStackIndexesOfBar }),
     [resolvedStackId, radius],
   );
   return (
