@@ -2,14 +2,19 @@ import type { MouseEvent as ReactMouseEvent, TouchEvent as ReactTouchEvent } fro
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { AxisId } from '../state/cartesianAxisSlice';
 import { useAppDispatch, useAppSelector, useAppStateReader } from '../state/hooks';
-import { selectAxisDomain, selectAxisRangeWithReverse } from '../state/selectors/axisSelectors';
+import {
+  selectAxisDomainIncludingNiceTicks,
+  selectAxisRangeWithReverse,
+  selectBaseAxis,
+} from '../state/selectors/axisSelectors';
 import { selectAxisViewport } from '../state/selectors/zoomSelectors';
 import type { RechartsRootState } from '../state/store';
+import { mouseLeaveChart } from '../state/tooltipSlice';
 import { setAxisViewport, ZoomDimension } from '../state/zoomSlice';
 import { useChartElementHost, useGetChartScaleX } from '../context/chartElementContext';
 import { isNumber } from '../util/DataUtils';
 import { AxisViewport, FULL_VIEWPORT, getViewportWidth, viewportsEqual } from '../util/zoom/viewport';
-import { panViewport } from '../util/zoom/viewportMath';
+import { clampViewport, MIN_VIEWPORT_WIDTH, panViewport } from '../util/zoom/viewportMath';
 import { axisViewportToPixelWindow } from '../util/zoom/viewportWindow';
 import { DEFAULT_MAX_ZOOM } from '../util/zoom/zoomActions';
 
@@ -33,7 +38,7 @@ function getAxisMaxZoom(state: RechartsRootState): number {
 
 function getNarrowestWidth(state: RechartsRootState, viewport: AxisViewport): number {
   const maxZoom = getAxisMaxZoom(state);
-  const minWidth = maxZoom > 0 ? 1 / maxZoom : 0;
+  const minWidth = maxZoom > 0 ? Math.max(1 / maxZoom, MIN_VIEWPORT_WIDTH) : MIN_VIEWPORT_WIDTH;
   return Math.min(minWidth, getViewportWidth(viewport));
 }
 
@@ -51,25 +56,37 @@ function edgeOfTraveller(id: MinimapTravellerId, isFlipped: boolean): keyof Axis
   return (id === 'start') === isFlipped ? 'end' : 'start';
 }
 
-function getPointerCoordinate(
-  event: MouseEvent | TouchEvent | MinimapPointerEvent,
-  dimension: ZoomDimension,
-): number | undefined {
-  if ('changedTouches' in event) {
-    const touch = event.changedTouches[0];
-    if (touch == null) {
-      return undefined;
+type TouchLike = {
+  identifier?: number;
+  clientX?: number;
+  pageX?: number;
+  clientY?: number;
+  pageY?: number;
+};
+
+function findTouchById(touches: ArrayLike<TouchLike>, touchId: number | undefined): TouchLike | undefined {
+  for (let i = 0; i < touches.length; i += 1) {
+    const touch = touches[i];
+    if (touch != null && touch.identifier === touchId) {
+      return touch;
     }
-    return dimension === 'x' ? (touch.clientX ?? touch.pageX) : (touch.clientY ?? touch.pageY);
   }
-  return dimension === 'x' ? event.clientX : event.clientY;
+  return undefined;
 }
 
-function getDomainValueAtFraction(domain: ReadonlyArray<unknown> | undefined, fraction: number): unknown {
+function getTouchCoordinate(touch: TouchLike, dimension: ZoomDimension): number | undefined {
+  return dimension === 'x' ? (touch.clientX ?? touch.pageX) : (touch.clientY ?? touch.pageY);
+}
+
+function getDomainValueAtFraction(
+  domain: ReadonlyArray<unknown> | undefined,
+  fraction: number,
+  isContinuous: boolean,
+): unknown {
   if (domain == null || domain.length === 0) {
     return Math.round(fraction * 100);
   }
-  if (domain.length === 2 && isNumber(domain[0]) && isNumber(domain[1])) {
+  if (isContinuous && domain.length === 2 && isNumber(domain[0]) && isNumber(domain[1])) {
     return domain[0] + fraction * (domain[1] - domain[0]);
   }
   const index = Math.round(Math.min(Math.max(fraction, 0), 1) * (domain.length - 1));
@@ -105,6 +122,8 @@ type Drag = {
   target: 'slide' | MinimapTravellerId;
   startPointer: number;
   viewport: AxisViewport;
+  isTouch: boolean;
+  touchId: number | undefined;
 };
 
 export type MinimapWindow = {
@@ -149,12 +168,15 @@ export function useMinimapWindow({
       const range = selectAxisRangeWithReverse(state, axisType, axisId, false);
       return range != null && range[0] > range[1];
     }) ?? false;
-  const domain = useAppSelector(state => selectAxisDomain(state, axisType, axisId, false));
+  const domain = useAppSelector(state => selectAxisDomainIncludingNiceTicks(state, axisType, axisId, false));
+  const isContinuousDomain =
+    useAppSelector(state => selectBaseAxis(state, axisType, axisId)?.type === 'number') ?? false;
 
   const writeViewport = useCallback(
     (state: RechartsRootState, next: AxisViewport) => {
-      if (!viewportsEqual(state.zoom.viewport[dimension], next)) {
-        dispatch(setAxisViewport({ dimension, viewport: next }));
+      const clamped = clampViewport(next);
+      if (!viewportsEqual(state.zoom.viewport[dimension], clamped)) {
+        dispatch(setAxisViewport({ dimension, viewport: clamped }));
       }
     },
     [dispatch, dimension],
@@ -175,9 +197,27 @@ export function useMinimapWindow({
   const onMove = useCallback(
     (event: MouseEvent | TouchEvent) => {
       const drag = dragRef.current;
-      const pointer = getPointerCoordinate(event, latest.current.dimension);
+      if (drag == null) {
+        return;
+      }
+      let pointer: number | undefined;
+      if ('changedTouches' in event) {
+        if (!drag.isTouch) {
+          return;
+        }
+        const touch = findTouchById(event.changedTouches, drag.touchId);
+        if (touch == null) {
+          return;
+        }
+        pointer = getTouchCoordinate(touch, latest.current.dimension);
+      } else {
+        if (drag.isTouch) {
+          return;
+        }
+        pointer = latest.current.dimension === 'x' ? event.clientX : event.clientY;
+      }
       const state = readState();
-      if (drag == null || pointer == null || state == null || latest.current.length <= 0) {
+      if (pointer == null || state == null || latest.current.length <= 0) {
         return;
       }
       const scale = latest.current.dimension === 'x' ? getChartScaleX() : getChartScaleY();
@@ -196,28 +236,65 @@ export function useMinimapWindow({
     [readState, writeViewport, getChartScaleX, getChartScaleY, isAxisFlipped],
   );
 
-  const onEnd = useCallback(() => {
+  const onEndRef = useRef<(event: MouseEvent | TouchEvent) => void>(() => {});
+
+  const stopDrag = useCallback(() => {
     dragRef.current = null;
     setIsDragging(false);
     window.removeEventListener('mousemove', onMove, true);
     window.removeEventListener('touchmove', onMove, true);
-    window.removeEventListener('mouseup', onEnd, true);
-    window.removeEventListener('touchend', onEnd, true);
-    window.removeEventListener('touchcancel', onEnd, true);
+    window.removeEventListener('mouseup', onEndRef.current, true);
+    window.removeEventListener('touchend', onEndRef.current, true);
+    window.removeEventListener('touchcancel', onEndRef.current, true);
   }, [onMove]);
+
+  const onEnd = useCallback(
+    (event: MouseEvent | TouchEvent) => {
+      const drag = dragRef.current;
+      if (drag == null) {
+        stopDrag();
+        return;
+      }
+      if ('changedTouches' in event) {
+        if (!drag.isTouch || findTouchById(event.changedTouches, drag.touchId) == null) {
+          return;
+        }
+      } else if (drag.isTouch) {
+        return;
+      }
+      stopDrag();
+    },
+    [stopDrag],
+  );
+
+  useLayoutEffect(() => {
+    onEndRef.current = onEnd;
+  });
 
   useEffect(
     () => () => {
-      dragRef.current = null;
-      onEnd();
+      stopDrag();
     },
-    [onEnd],
+    [stopDrag],
   );
 
   const startDrag = useCallback(
     (target: Drag['target'], event: MinimapPointerEvent) => {
       event.stopPropagation();
-      const pointer = getPointerCoordinate(event, latest.current.dimension);
+      dispatch(mouseLeaveChart());
+      let isTouch = false;
+      let touchId: number | undefined, pointer: number | undefined;
+      if ('changedTouches' in event) {
+        const touch = event.changedTouches[0];
+        if (touch == null) {
+          return;
+        }
+        isTouch = true;
+        touchId = touch.identifier;
+        pointer = getTouchCoordinate(touch, latest.current.dimension);
+      } else {
+        pointer = latest.current.dimension === 'x' ? event.clientX : event.clientY;
+      }
       const state = readState();
       if (pointer == null || state == null) {
         return;
@@ -226,15 +303,17 @@ export function useMinimapWindow({
         target,
         startPointer: pointer,
         viewport: selectAxisViewport(state, latest.current.dimension),
+        isTouch,
+        touchId,
       };
       setIsDragging(true);
       window.addEventListener('mousemove', onMove, true);
       window.addEventListener('touchmove', onMove, true);
-      window.addEventListener('mouseup', onEnd, true);
-      window.addEventListener('touchend', onEnd, true);
-      window.addEventListener('touchcancel', onEnd, true);
+      window.addEventListener('mouseup', onEndRef.current, true);
+      window.addEventListener('touchend', onEndRef.current, true);
+      window.addEventListener('touchcancel', onEndRef.current, true);
     },
-    [readState, onMove, onEnd],
+    [dispatch, readState, onMove],
   );
 
   const onSlideDragStart = useCallback((event: MinimapPointerEvent) => startDrag('slide', event), [startDrag]);
@@ -283,8 +362,8 @@ export function useMinimapWindow({
     endPos: pixels.end,
     startFraction,
     endFraction,
-    startLabel: formatEdgeLabel(getDomainValueAtFraction(domain, startFraction), tickFormatter),
-    endLabel: formatEdgeLabel(getDomainValueAtFraction(domain, endFraction), tickFormatter),
+    startLabel: formatEdgeLabel(getDomainValueAtFraction(domain, startFraction, isContinuousDomain), tickFormatter),
+    endLabel: formatEdgeLabel(getDomainValueAtFraction(domain, endFraction, isContinuousDomain), tickFormatter),
     isDragging,
     onSlideDragStart,
     travellerDragStartHandlers,

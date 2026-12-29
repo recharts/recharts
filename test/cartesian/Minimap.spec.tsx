@@ -1,8 +1,10 @@
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
-import { Line, LineChart, Minimap, Pie, PieChart, Tooltip, useZoom, XAxis, YAxis, ZoomAndPan } from '../../src';
+import { Brush, Line, LineChart, Minimap, Pie, PieChart, Tooltip, useZoom, XAxis, YAxis, ZoomAndPan } from '../../src';
 import type { ZoomViewport } from '../../src';
+import { MIN_VIEWPORT_WIDTH } from '../../src/util/zoom/viewportMath';
+import { pointerEvent } from '../chart/zoom/zoomGestureTestHelpers';
 
 const numericData = [
   { x: 0, y: 10 },
@@ -375,21 +377,218 @@ describe('<Minimap />', () => {
       </LineChart>,
     );
 
+    const wrapper = container.querySelector('.recharts-wrapper');
+    const slide = container.querySelector('.recharts-minimap-slide');
+    expect(wrapper).not.toBeNull();
+    expect(slide).not.toBeNull();
+    if (wrapper == null || slide == null) {
+      return;
+    }
+
+    act(() => {
+      zoomApi.setViewport({
+        x: { start: 0.2, end: 0.8 },
+        y: { start: 0.2, end: 0.8 },
+      });
+    });
+
+    const initialY = zoomApi.viewport.y;
+    act(() => {
+      wrapper.dispatchEvent(pointerEvent('pointerdown', { clientX: 250, clientY: 200 }));
+      window.dispatchEvent(pointerEvent('pointermove', { clientX: 250, clientY: 240 }));
+      window.dispatchEvent(pointerEvent('pointerup', { clientX: 250, clientY: 240 }));
+    });
+    expect(zoomApi.viewport.y).not.toEqual(initialY);
+
+    fireEvent.mouseEnter(slide);
+    fireEvent.mouseMove(slide, { clientX: 150, clientY: 100 });
+    fireEvent.touchStart(slide, { changedTouches: [{ identifier: 1, clientX: 150, clientY: 100 }] });
+    fireEvent.touchMove(slide, { changedTouches: [{ identifier: 1, clientX: 170, clientY: 100 }] });
+    fireEvent.touchEnd(slide, { changedTouches: [{ identifier: 1, clientX: 170, clientY: 100 }] });
+    expect(container.querySelector('.recharts-tooltip-wrapper')?.getAttribute('style')).not.toContain(
+      'visibility: visible',
+    );
+
+    const yBeforeMinimapDrag = zoomApi.viewport.y;
+    act(() => {
+      slide.dispatchEvent(pointerEvent('pointerdown', { clientX: 150, clientY: 100 }));
+      window.dispatchEvent(pointerEvent('pointermove', { clientX: 180, clientY: 130 }));
+      window.dispatchEvent(pointerEvent('pointerup', { clientX: 180, clientY: 130 }));
+    });
+    expect(zoomApi.viewport.y).toEqual(yBeforeMinimapDrag);
+  });
+
+  it('suppresses click-triggered tooltip over the Minimap', () => {
+    const { container } = render(
+      <LineChart width={500} height={300} data={numericData}>
+        <XAxis dataKey="x" type="number" domain={[0, 100]} />
+        <YAxis domain={[0, 100]} />
+        <Tooltip trigger="click" />
+        <Line dataKey="y" isAnimationActive={false} />
+        <Minimap x={80} y={80} width={300} height={40} travellerWidth={5} />
+      </LineChart>,
+    );
+
     const slide = container.querySelector('.recharts-minimap-slide');
     expect(slide).not.toBeNull();
     if (slide == null) {
       return;
     }
-    fireEvent.mouseEnter(slide);
-    fireEvent.mouseMove(slide, { clientX: 150, clientY: 100 });
+    fireEvent.click(slide, { clientX: 150, clientY: 100 });
     expect(container.querySelector('.recharts-tooltip-wrapper')?.getAttribute('style')).not.toContain(
       'visibility: visible',
     );
+  });
 
-    const initialY = zoomApi.viewport.y;
-    fireEvent.mouseDown(slide, { clientX: 150 });
-    fireEvent.mouseMove(window, { clientX: 180, clientY: 130 });
+  it('provides default accessible names and touch-action none on drag targets', () => {
+    const { container } = render(
+      <LineChart width={500} height={300} data={numericData}>
+        <XAxis dataKey="x" type="number" domain={[0, 100]} />
+        <YAxis domain={[0, 100]} />
+        <Line dataKey="y" isAnimationActive={false} />
+        <Minimap axis="x" />
+        <Minimap axis="y" />
+      </LineChart>,
+    );
+
+    const xSliders = container.querySelectorAll('.recharts-minimap-x .recharts-minimap-traveller[role="slider"]');
+    expect(xSliders[0].getAttribute('aria-label')).toBe('Minimap x start handle');
+    expect(xSliders[1].getAttribute('aria-label')).toBe('Minimap x end handle');
+
+    const ySliders = container.querySelectorAll('.recharts-minimap-y .recharts-minimap-traveller[role="slider"]');
+    expect(ySliders[0].getAttribute('aria-label')).toBe('Minimap y start handle');
+    expect(ySliders[1].getAttribute('aria-label')).toBe('Minimap y end handle');
+
+    const minimap = container.querySelector('.recharts-minimap-x');
+    const slide = container.querySelector('.recharts-minimap-x .recharts-minimap-slide');
+    expect(minimap?.getAttribute('style')).toContain('touch-action: none');
+    expect(slide?.getAttribute('style')).toContain('touch-action: none');
+    expect(xSliders[0].getAttribute('style')).toContain('touch-action: none');
+  });
+
+  it('clamps viewport to MIN_VIEWPORT_WIDTH when maxZoom is Infinity', () => {
+    let zoomApi!: ReturnType<typeof useZoom>;
+    const { container } = render(
+      <LineChart width={500} height={300} data={numericData}>
+        <XAxis dataKey="x" type="number" domain={[0, 100]} />
+        <YAxis domain={[0, 100]} />
+        <Line dataKey="y" isAnimationActive={false} />
+        <ZoomAndPan maxZoom={Infinity} />
+        <ZoomProbe
+          onRead={api => {
+            zoomApi = api;
+          }}
+        />
+        <Minimap x={0} y={240} width={405} height={40} travellerWidth={5} />
+      </LineChart>,
+    );
+
+    const sliders = container.querySelectorAll('.recharts-minimap-traveller');
+    fireEvent.mouseDown(sliders[0], { clientX: 0 });
+    fireEvent.mouseMove(window, { clientX: 500 });
     fireEvent.mouseUp(window);
-    expect(zoomApi.viewport.y).toEqual(initialY);
+
+    const width = (zoomApi.viewport.x?.end ?? 1) - (zoomApi.viewport.x?.start ?? 0);
+    expect(width).toBeGreaterThanOrEqual(MIN_VIEWPORT_WIDTH - 1e-9);
+  });
+
+  it('ignores unrelated touches while dragging with another touch', () => {
+    let zoomApi!: ReturnType<typeof useZoom>;
+    const { container } = render(
+      <LineChart width={500} height={300} data={numericData}>
+        <XAxis dataKey="x" type="number" domain={[0, 100]} />
+        <YAxis domain={[0, 100]} />
+        <Line dataKey="y" isAnimationActive={false} />
+        <ZoomProbe
+          onRead={api => {
+            zoomApi = api;
+          }}
+        />
+        <Minimap x={0} y={240} width={405} height={40} travellerWidth={5} />
+      </LineChart>,
+    );
+
+    const sliders = container.querySelectorAll('.recharts-minimap-traveller');
+    fireEvent.touchStart(sliders[0], { changedTouches: [{ identifier: 1, clientX: 0 }] });
+    fireEvent.touchMove(window, { changedTouches: [{ identifier: 2, clientX: 100 }] });
+    fireEvent.touchEnd(window, { changedTouches: [{ identifier: 2, clientX: 100 }] });
+    expect(zoomApi.viewport.x?.start).toBeCloseTo(0, 2);
+
+    fireEvent.touchMove(window, { changedTouches: [{ identifier: 1, clientX: 100 }] });
+    fireEvent.touchEnd(window, { changedTouches: [{ identifier: 1, clientX: 100 }] });
+    expect(zoomApi.viewport.x?.start).toBeCloseTo(0.25, 2);
+  });
+
+  it('uses categorical lookup for numeric category axes instead of interpolating', () => {
+    let zoomApi!: ReturnType<typeof useZoom>;
+    const numericCategoryData = [
+      { code: 10, y: 1 },
+      { code: 20, y: 2 },
+    ];
+    const { container } = render(
+      <LineChart width={500} height={300} data={numericCategoryData}>
+        <XAxis dataKey="code" type="category" />
+        <YAxis domain={[0, 10]} />
+        <Line dataKey="y" isAnimationActive={false} />
+        <ZoomProbe
+          onRead={api => {
+            zoomApi = api;
+          }}
+        />
+        <Minimap alwaysShowText />
+      </LineChart>,
+    );
+
+    act(() => {
+      zoomApi.setViewport({ x: { start: 0.25, end: 0.75 } });
+    });
+
+    const texts = Array.from(container.querySelectorAll('.recharts-minimap-texts text')).map(el => el.textContent);
+    expect(texts).toEqual(['10', '20']);
+  });
+
+  it('displays nice-tick expanded domain bounds on edge labels', () => {
+    const niceTickData = [
+      { x: 0, y: 11 },
+      { x: 1, y: 43 },
+    ];
+    const { container } = render(
+      <LineChart width={500} height={300} data={niceTickData}>
+        <XAxis dataKey="x" />
+        <YAxis />
+        <Line dataKey="y" isAnimationActive={false} />
+        <Minimap axis="y" alwaysShowText />
+      </LineChart>,
+    );
+
+    const texts = Array.from(container.querySelectorAll('.recharts-minimap-texts text')).map(el => el.textContent);
+    expect(texts).toEqual(['60', '0']);
+  });
+
+  it('resets panorama context when Minimap preview is nested inside Brush', () => {
+    const renderChart = (showBrush: boolean) => (
+      <LineChart width={500} height={300} data={numericData}>
+        <XAxis dataKey="x" type="number" domain={[0, 100]} />
+        <YAxis domain={[0, 100]} />
+        <Line dataKey="y" isAnimationActive={false} />
+        {showBrush && (
+          <Brush dataKey="x" height={40}>
+            <LineChart width={400} height={40} data={numericData}>
+              <Minimap x={0} y={0} width={400} height={40}>
+                <Line dataKey="y" isAnimationActive={false} />
+              </Minimap>
+            </LineChart>
+          </Brush>
+        )}
+      </LineChart>
+    );
+
+    const { container, rerender } = render(renderChart(true));
+    expect(container.querySelector('.recharts-xAxis')).not.toBeNull();
+    expect(container.querySelector('.recharts-yAxis')).not.toBeNull();
+
+    rerender(renderChart(false));
+    expect(container.querySelector('.recharts-xAxis')).not.toBeNull();
+    expect(container.querySelector('.recharts-yAxis')).not.toBeNull();
   });
 });

@@ -26,11 +26,11 @@ import { DefaultTraveller, OverviewBackground, TravellerProps } from './overview
 import { MinimapPreview } from './MinimapPreview';
 import { MinimapPointerEvent, MinimapTravellerId, useMinimapWindow } from './useMinimapWindow';
 
-const HORIZONTAL_TRAVELLER_STYLE = { cursor: 'col-resize' };
-const VERTICAL_TRAVELLER_STYLE = { cursor: 'row-resize' };
-const SLIDE_STYLE = { cursor: 'move' };
+const HORIZONTAL_TRAVELLER_STYLE = { cursor: 'col-resize', touchAction: 'none' as const };
+const VERTICAL_TRAVELLER_STYLE = { cursor: 'row-resize', touchAction: 'none' as const };
+const SLIDE_STYLE = { cursor: 'move', touchAction: 'none' as const };
 const TEXT_ATTRS = { pointerEvents: 'none' as const };
-const USER_SELECT_NONE_STYLE = generatePrefixStyle('userSelect', 'none');
+const MINIMAP_LAYER_STYLE = { ...generatePrefixStyle('userSelect', 'none'), touchAction: 'none' as const };
 
 /**
  * Which dimension a {@link Minimap} zooms and is drawn along.
@@ -335,7 +335,7 @@ function MinimapInternal(props: InternalProps) {
   const onBlur = useCallback(() => setIsTravellerFocused(false), []);
 
   const clearChartTooltip = useCallback(
-    (event: React.MouseEvent<SVGGElement>) => {
+    (event: React.SyntheticEvent<SVGGElement>) => {
       event.stopPropagation();
       dispatch(mouseLeaveChart());
     },
@@ -388,15 +388,21 @@ function MinimapInternal(props: InternalProps) {
   const textOffset = 5;
   const hasChildren = React.Children.toArray(children).length > 0;
   const showLabels = isTextActive || isDragging || isTravellerFocused || alwaysShowText;
+  const startAriaLabel = ariaLabel ?? `Minimap ${axis} start handle`;
+  const endAriaLabel = ariaLabel ?? `Minimap ${axis} end handle`;
 
   return (
     <ZIndexLayer zIndex={zIndex}>
       <Layer
         className={clsx('recharts-minimap', `recharts-minimap-${axis}`, className)}
         data-recharts-zoom-interaction-island=""
-        style={USER_SELECT_NONE_STYLE}
+        style={MINIMAP_LAYER_STYLE}
         onMouseEnter={clearChartTooltip}
         onMouseMove={clearChartTooltip}
+        onTouchStart={clearChartTooltip}
+        onTouchMove={clearChartTooltip}
+        onTouchEnd={clearChartTooltip}
+        onClick={clearChartTooltip}
       >
         {fillDefinition != null && <defs>{fillDefinition}</defs>}
         <OverviewBackground x={x} y={y} width={width} height={height} fill={fill} stroke={stroke} />
@@ -431,7 +437,7 @@ function MinimapInternal(props: InternalProps) {
           travellerWidth={travellerWidth}
           traveller={traveller}
           travellerStyleProps={travellerStyleProps}
-          ariaLabel={ariaLabel}
+          ariaLabel={startAriaLabel}
           ariaValueNow={Math.round(startFraction * 100)}
           ariaValueText={String(startLabel)}
           svgProps={svgProps}
@@ -454,7 +460,7 @@ function MinimapInternal(props: InternalProps) {
           travellerWidth={travellerWidth}
           traveller={traveller}
           travellerStyleProps={travellerStyleProps}
-          ariaLabel={ariaLabel}
+          ariaLabel={endAriaLabel}
           ariaValueNow={Math.round(endFraction * 100)}
           ariaValueText={String(endLabel)}
           svgProps={svgProps}

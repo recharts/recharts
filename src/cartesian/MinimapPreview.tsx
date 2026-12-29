@@ -2,6 +2,7 @@ import * as React from 'react';
 import { ReactNode, useLayoutEffect, useMemo } from 'react';
 import { Surface } from '../container/Surface';
 import { ChartDataContextProvider } from '../context/chartDataContext';
+import { PanoramaContextReset } from '../context/PanoramaContext';
 import { AllZIndexPortals } from '../zIndex/ZIndexPortal';
 import { RechartsStoreProvider } from '../state/RechartsStoreProvider';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
@@ -182,12 +183,14 @@ export function MinimapPreview({
   }
 
   return (
-    <RechartsStoreProvider preloadedState={preloadedState} reduxStoreName="MinimapPreview">
-      <ChartDataContextProvider chartData={snapshot.chartData} />
-      <MinimapPreviewSync snapshot={snapshot} />
-      <Surface width={width} height={height} x={x} y={y}>
-        <AllZIndexPortals isPanorama={false}>{children}</AllZIndexPortals>
-      </Surface>
-    </RechartsStoreProvider>
+    <PanoramaContextReset>
+      <RechartsStoreProvider preloadedState={preloadedState} reduxStoreName="MinimapPreview">
+        <ChartDataContextProvider chartData={snapshot.chartData} />
+        <MinimapPreviewSync snapshot={snapshot} />
+        <Surface width={width} height={height} x={x} y={y}>
+          <AllZIndexPortals isPanorama={false}>{children}</AllZIndexPortals>
+        </Surface>
+      </RechartsStoreProvider>
+    </PanoramaContextReset>
   );
 }
