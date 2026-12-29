@@ -13,7 +13,7 @@ import { useAnimationId } from '../util/useAnimationId';
 import { interpolate } from '../util/DataUtils';
 import { getTransitionVal } from '../animation/util';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
-import { roundTemplateLiteral } from '../util/round';
+import { round, roundTemplateLiteral } from '../util/round';
 
 const getTrapezoidPath = (x: number, y: number, upperWidth: number, lowerWidth: number, height: number): string => {
   const widthGap = upperWidth - lowerWidth;
@@ -128,21 +128,79 @@ export const defaultTrapezoidProps = {
   animationEasing: 'ease',
 } as const satisfies Partial<Props>;
 
+type TrapezoidGeometry = {
+  x: number;
+  y: number;
+  upperWidth: number;
+  lowerWidth: number;
+  height: number;
+};
+
+type TrapezoidTimeline = {
+  animationId: string;
+  duration: AnimationDuration;
+  begin: number;
+  easing: EasingInput;
+  canBegin: boolean;
+};
+
+function isSameTimeline(a: TrapezoidTimeline, b: TrapezoidTimeline): boolean {
+  return (
+    a.animationId === b.animationId &&
+    a.duration === b.duration &&
+    a.begin === b.begin &&
+    a.easing === b.easing &&
+    a.canBegin === b.canBegin
+  );
+}
+
 const TrapezoidImpl: React.FC<StringFillProps> = outsideProps => {
   const trapezoidProps = resolveDefaultProps(outsideProps, defaultTrapezoidProps);
 
   const { x, y, upperWidth, lowerWidth, height, className } = trapezoidProps;
   const { animationEasing, animationDuration, animationBegin, isUpdateAnimationActive } = trapezoidProps;
 
+  const hasInvalidGeometry =
+    x !== +x || y !== +y || upperWidth !== +upperWidth || lowerWidth !== +lowerWidth || height !== +height;
+  const hasZeroDimension = (upperWidth === 0 && lowerWidth === 0) || height === 0;
+
+  const roundedX = round(x);
+  const roundedY = round(y);
+  const roundedUpperWidth = round(upperWidth);
+  const roundedLowerWidth = round(lowerWidth);
+  const roundedHeight = round(height);
+
   const pathRef = useRef<SVGPathElement | null>(null);
   const [totalLength, setTotalLength] = useState(-1);
 
-  const prevUpperWidthRef = useRef<number>(upperWidth);
-  const prevLowerWidthRef = useRef<number>(lowerWidth);
-  const prevHeightRef = useRef<number>(height);
-  const prevXRef = useRef<number>(x);
-  const prevYRef = useRef<number>(y);
-  const animationId = useAnimationId(outsideProps, 'trapezoid-');
+  const prevGeometryRef = useRef<TrapezoidGeometry | null>(
+    hasInvalidGeometry
+      ? null
+      : {
+          x: roundedX,
+          y: roundedY,
+          upperWidth: roundedUpperWidth,
+          lowerWidth: roundedLowerWidth,
+          height: roundedHeight,
+        },
+  );
+
+  /*
+   * Derive animationId from the rounded geometry values rather than the raw props object so
+   * unrelated re-renders (e.g. fill or event-handler changes) and sub-precision changes do not
+   * remount JavascriptAnimate or restart the transition.
+   */
+  const animationId = useAnimationId(
+    `${roundedX},${roundedY},${roundedUpperWidth},${roundedLowerWidth},${roundedHeight}`,
+    'trapezoid-',
+  );
+
+  /*
+   * Capture the geometry at the start of each timeline so parent re-renders mid-transition keep
+   * interpolating from the original start frame rather than rebasing onto the painted frame while
+   * JavascriptAnimate retains its progress. Refresh whenever the controller restarts.
+   */
+  const timelineStartRef = useRef<(TrapezoidTimeline & TrapezoidGeometry) | null>(null);
 
   useEffect(() => {
     if (pathRef.current && pathRef.current.getTotalLength) {
@@ -156,23 +214,33 @@ const TrapezoidImpl: React.FC<StringFillProps> = outsideProps => {
         // calculate total length error
       }
     }
-  }, []);
+  }, [isUpdateAnimationActive, roundedX, roundedY, roundedUpperWidth, roundedLowerWidth, roundedHeight]);
 
-  if (
-    x !== +x ||
-    y !== +y ||
-    upperWidth !== +upperWidth ||
-    lowerWidth !== +lowerWidth ||
-    height !== +height ||
-    (upperWidth === 0 && lowerWidth === 0) ||
-    height === 0
-  ) {
+  if (hasInvalidGeometry || hasZeroDimension) {
+    if (!hasInvalidGeometry) {
+      prevGeometryRef.current = {
+        x: roundedX,
+        y: roundedY,
+        upperWidth: roundedUpperWidth,
+        lowerWidth: roundedLowerWidth,
+        height: roundedHeight,
+      };
+    }
+    timelineStartRef.current = null;
     return null;
   }
 
   const layerClass = clsx('recharts-trapezoid', className);
 
   if (!isUpdateAnimationActive) {
+    prevGeometryRef.current = {
+      x: roundedX,
+      y: roundedY,
+      upperWidth: roundedUpperWidth,
+      lowerWidth: roundedLowerWidth,
+      height: roundedHeight,
+    };
+    timelineStartRef.current = null;
     return (
       <g>
         <path
@@ -184,11 +252,34 @@ const TrapezoidImpl: React.FC<StringFillProps> = outsideProps => {
     );
   }
 
-  const prevUpperWidth = prevUpperWidthRef.current;
-  const prevLowerWidth = prevLowerWidthRef.current;
-  const prevHeight = prevHeightRef.current;
-  const prevX = prevXRef.current;
-  const prevY = prevYRef.current;
+  const canBegin = totalLength > 0;
+  const timeline: TrapezoidTimeline = {
+    animationId,
+    duration: animationDuration,
+    begin: animationBegin,
+    easing: animationEasing,
+    canBegin,
+  };
+  if (timelineStartRef.current == null || !isSameTimeline(timelineStartRef.current, timeline)) {
+    const startGeometry = prevGeometryRef.current ?? {
+      x: roundedX,
+      y: roundedY,
+      upperWidth: roundedUpperWidth,
+      lowerWidth: roundedLowerWidth,
+      height: roundedHeight,
+    };
+    timelineStartRef.current = {
+      ...timeline,
+      ...startGeometry,
+    };
+  }
+  const {
+    x: prevX,
+    y: prevY,
+    upperWidth: prevUpperWidth,
+    lowerWidth: prevLowerWidth,
+    height: prevHeight,
+  } = timelineStartRef.current;
 
   const from = `0px ${totalLength === -1 ? 1 : totalLength}px`;
   const to = `${totalLength}px ${totalLength}px`;
@@ -202,25 +293,27 @@ const TrapezoidImpl: React.FC<StringFillProps> = outsideProps => {
     <JavascriptAnimate
       animationId={animationId}
       key={animationId}
-      canBegin={totalLength > 0}
+      canBegin={canBegin}
       duration={animationDuration}
       easing={animationEasing}
       isActive={isUpdateAnimationActive}
       begin={animationBegin}
     >
       {(animationElapsedTime: number) => {
-        const currUpperWidth = interpolate(prevUpperWidth, upperWidth, animationElapsedTime);
-        const currLowerWidth = interpolate(prevLowerWidth, lowerWidth, animationElapsedTime);
-        const currHeight = interpolate(prevHeight, height, animationElapsedTime);
-        const currX = interpolate(prevX, x, animationElapsedTime);
-        const currY = interpolate(prevY, y, animationElapsedTime);
+        const currUpperWidth = interpolate(prevUpperWidth, roundedUpperWidth, animationElapsedTime);
+        const currLowerWidth = interpolate(prevLowerWidth, roundedLowerWidth, animationElapsedTime);
+        const currHeight = interpolate(prevHeight, roundedHeight, animationElapsedTime);
+        const currX = interpolate(prevX, roundedX, animationElapsedTime);
+        const currY = interpolate(prevY, roundedY, animationElapsedTime);
 
         if (pathRef.current) {
-          prevUpperWidthRef.current = currUpperWidth;
-          prevLowerWidthRef.current = currLowerWidth;
-          prevHeightRef.current = currHeight;
-          prevXRef.current = currX;
-          prevYRef.current = currY;
+          prevGeometryRef.current = {
+            x: currX,
+            y: currY,
+            upperWidth: currUpperWidth,
+            lowerWidth: currLowerWidth,
+            height: currHeight,
+          };
         }
         const animationStyle =
           animationElapsedTime > 0 ? { transition, strokeDasharray: to } : { strokeDasharray: from };
