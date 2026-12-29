@@ -95,10 +95,21 @@ export const commentSimilarityExceptions: ReadonlyArray<CommentSimilarityGroup> 
     reason: 'Brush width defaults to chart width, unlike other components',
   },
   {
-    components: ['Brush'],
+    components: ['Minimap'],
+    props: ['width', 'height'],
+    reason:
+      'Minimap width and height depend on its axis orientation (plot size along the axis, thickness perpendicular to it)',
+  },
+  {
+    components: ['Minimap'],
+    props: ['ariaLabel'],
+    reason: 'Minimap does not generate an automatic label from data indexes like Brush does',
+  },
+  {
+    components: ['Brush', 'Minimap'],
     props: ['padding'],
     reason:
-      'Brush padding applies only to the small overview chart rendered inside the brush, unlike axis padding which is distance from the plot area edge to the first/last tick',
+      'Brush and Minimap padding apply only to the small overview chart rendered inside the component, unlike axis padding which is distance from the plot area edge to the first/last tick',
   },
   {
     components: ['ErrorBar'],
@@ -349,9 +360,9 @@ export const commentSimilarityExceptions: ReadonlyArray<CommentSimilarityGroup> 
     reason: 'Axis ID describes the axis itself, not a relation to other components',
   },
   {
-    components: ['ZoomAndPan', 'ZoomKeyboard', 'ZoomPointer', 'ZoomTouch', 'ZoomWheel'],
+    components: ['Minimap', 'ZoomAndPan', 'ZoomKeyboard', 'ZoomPointer', 'ZoomTouch', 'ZoomWheel'],
     props: ['xAxisId', 'yAxisId'],
-    reason: 'Zoom gestures follow the direction of the axis, they do not plot data against it',
+    reason: 'Zoom controls follow the direction of the axis, they do not plot data against it',
   },
   {
     components: ['ZAxis'],
@@ -436,9 +447,9 @@ export const commentSimilarityExceptions: ReadonlyArray<CommentSimilarityGroup> 
       'These fills also accept a fill object, and explain how each node can have its own fill. Elsewhere it is a plain color.',
   },
   {
-    components: ['Brush'],
+    components: ['Brush', 'Minimap'],
     props: ['fill'],
-    reason: 'The Brush background accepts a fill object, and its travellers use the plain color.',
+    reason: 'The Brush and Minimap background accept a fill object, and their travellers use the plain color.',
   },
   {
     components: ['Line'],

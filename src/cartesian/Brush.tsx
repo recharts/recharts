@@ -1,16 +1,5 @@
 import * as React from 'react';
-import {
-  KeyboardEvent,
-  ReactElement,
-  ReactNode,
-  SVGAttributes,
-  SVGProps,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-} from 'react';
+import { KeyboardEvent, ReactNode, SVGProps, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Layer } from '../container/Layer';
 import { Text } from '../component/Text';
 import { getValueByDataKey } from '../util/ChartUtils';
@@ -40,13 +29,27 @@ import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaul
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
 import { RechartsFill } from '../fill/RechartsFill';
 import { splitFill, useFillPaint } from '../fill/fillDefinitions';
+import { BrushTravellerType, DefaultTraveller, OverviewBackground, TravellerProps } from './overviewPrimitives';
 import { BrushPointerEvent, BrushTravellerId, useBrushIndexes, useBrushWindow } from './useBrushWindow';
 
-/**
- * @since 3.11
- * @public
- */
-export type BrushTravellerType = ReactElement<SVGElement> | ((props: TravellerProps) => ReactElement<SVGElement>);
+export type { BrushTravellerType };
+
+function Traveller(props: {
+  travellerType: BrushTravellerType | undefined;
+  travellerProps: TravellerProps;
+  customTravellerProps: TravellerProps;
+}) {
+  const { customTravellerProps, travellerProps, travellerType } = props;
+
+  if (React.isValidElement(travellerType)) {
+    // @ts-expect-error element cloning disagrees with the types (and it should)
+    return React.cloneElement(travellerType, customTravellerProps);
+  }
+  if (typeof travellerType === 'function') {
+    return travellerType(customTravellerProps);
+  }
+  return <DefaultTraveller {...travellerProps} />;
+}
 
 // Why is this tickFormatter different from the other TickFormatters? This one allows to return numbers too for some reason.
 type BrushTickFormatter = (value: any, index: number) => number | string;
@@ -240,36 +243,6 @@ type BrushLayoutProps = BrushInternalProps & {
   endIndex: number;
 };
 
-function DefaultTraveller(props: TravellerProps) {
-  const { x, y, width, height, stroke } = props;
-  const lineY = Math.floor(y + height / 2) - 1;
-
-  return (
-    <>
-      <rect x={x} y={y} width={width} height={height} fill={stroke} stroke="none" />
-      <line x1={x + 1} y1={lineY} x2={x + width - 1} y2={lineY} fill="none" stroke="#fff" />
-      <line x1={x + 1} y1={lineY + 2} x2={x + width - 1} y2={lineY + 2} fill="none" stroke="#fff" />
-    </>
-  );
-}
-
-function Traveller(props: {
-  travellerType: BrushTravellerType | undefined;
-  travellerProps: TravellerProps;
-  customTravellerProps: TravellerProps;
-}) {
-  const { customTravellerProps, travellerProps, travellerType } = props;
-
-  if (React.isValidElement(travellerType)) {
-    // @ts-expect-error element cloning disagrees with the types (and it should)
-    return React.cloneElement(travellerType, customTravellerProps);
-  }
-  if (typeof travellerType === 'function') {
-    return travellerType(customTravellerProps);
-  }
-  return <DefaultTraveller {...travellerProps} />;
-}
-
 function getNameFromUnknown(value: unknown): string | undefined {
   if (isNotNil(value) && typeof value === 'object' && 'name' in value && typeof value.name === 'string') {
     return value.name;
@@ -424,24 +397,6 @@ function getTextOfTick(props: TextOfTickProps): number | string {
   return typeof tickFormatter === 'function' ? tickFormatter(text, index) : text;
 }
 
-function Background({
-  x,
-  y,
-  width,
-  height,
-  fill,
-  stroke,
-}: {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  fill: string | undefined;
-  stroke: string | undefined;
-}) {
-  return <rect stroke={stroke} fill={fill} x={x} y={y} width={width} height={height} />;
-}
-
 function BrushText({
   startIndex,
   endIndex,
@@ -530,15 +485,6 @@ function Slide({
   );
 }
 
-type TravellerProps = {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  fill?: SVGAttributes<SVGElement>['fill'];
-  stroke?: SVGAttributes<SVGElement>['stroke'];
-};
-
 /** Makes the value axis fit the visible data, as it did when the Brush sliced the data. `ZoomAndPan` overrules it. */
 function useFitValueAxis(): void {
   const dispatch = useAppDispatch();
@@ -626,7 +572,7 @@ function BrushInternal(props: BrushInternalProps) {
   return (
     <Layer className={clsx('recharts-brush', className)} style={style}>
       {fillDefinition != null && <defs>{fillDefinition}</defs>}
-      <Background x={x} y={calculatedY} width={width} height={height} fill={fill} stroke={stroke} />
+      <OverviewBackground x={x} y={calculatedY} width={width} height={height} fill={fill} stroke={stroke} />
       {React.Children.toArray(children).length > 0 && (
         <PanoramaContextProvider>
           <BrushPanoramaSurface y={calculatedY}>{children}</BrushPanoramaSurface>

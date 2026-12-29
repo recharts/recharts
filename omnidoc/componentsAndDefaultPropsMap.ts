@@ -6,6 +6,7 @@ import { defaultTreeMapProps } from '../src/chart/Treemap';
 import { defaultBarProps } from '../src/cartesian/Bar';
 import { defaultBrushProps } from '../src/cartesian/Brush';
 import { defaultLineProps } from '../src/cartesian/Line';
+import { defaultMinimapProps } from '../src/cartesian/Minimap';
 import { defaultScatterProps } from '../src/cartesian/Scatter';
 import { defaultCartesianGridProps } from '../src/cartesian/CartesianGrid';
 import { errorBarDefaultProps } from '../src/cartesian/ErrorBar';
@@ -67,6 +68,7 @@ export const componentMetaMap: Record<string, ComponentMeta> = {
   Legend: { defaultProps: legendDefaultProps },
   Line: { defaultProps: defaultLineProps },
   LineChart: { defaultProps: defaultCartesianChartProps },
+  Minimap: { defaultProps: defaultMinimapProps },
   Pie: { defaultProps: defaultPieProps },
   PieChart: { defaultProps: defaultPieChartProps },
   PolarAngleAxis: { defaultProps: defaultPolarAngleAxisProps },
