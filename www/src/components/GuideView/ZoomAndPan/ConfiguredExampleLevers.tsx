@@ -1,4 +1,4 @@
-import type { ZoomAxis, ZoomGestureRegion } from 'recharts';
+import type { ZoomAxis, ChartRegion } from 'recharts';
 import type { Lever } from '../../Shared/levers/Levers.tsx';
 import { createCheckboxLever, createRangeLever, createSelectLever } from '../../Shared/levers/Levers.tsx';
 import { configuredExampleDefaultState, type ConfiguredExampleProps } from './ConfiguredExample.tsx';
@@ -41,13 +41,13 @@ export function migrateConfiguredExampleState(legacy: LegacyConfiguredExampleSta
   };
 }
 
-const regionDescriptions: Record<ZoomGestureRegion, string> = {
+const regionDescriptions: Record<ChartRegion, string> = {
   plot: 'Wheel, drag, click and touch over the plot.',
   xAxis: 'The same over the x axis, changing only x.',
   yAxis: 'The same over the y axis, changing only y.',
 };
 
-function createRegionLever(region: ZoomGestureRegion): Lever<ConfiguredExampleProps> {
+function createRegionLever(region: ChartRegion): Lever<ConfiguredExampleProps> {
   return createCheckboxLever<ConfiguredExampleProps>({
     key: `regions-${region}`,
     label: `regions: ${region}`,

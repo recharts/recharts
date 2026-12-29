@@ -6,7 +6,7 @@ import type { ZoomViewport } from '../../util/zoom/viewport';
 import { useZoomGesture, useZoomGestureRegistration, ZoomAxisIds } from './useZoomApi';
 import type { AxisId } from '../../state/cartesianAxisSlice';
 import { defaultZoomTouchBindings, installTouchGesture, TouchGestureConfig, ZoomTouchBindings } from './touchGesture';
-import type { ZoomGestureRegion, ZoomTouchGestureSettings } from './zoomGestureSettings';
+import type { ChartRegion, ZoomTouchGestureSettings } from './zoomGestureSettings';
 import { SelectionOverlay } from './SelectionOverlay';
 import { defaultZoomRegions, useZoomGestureEnabled } from './zoomGestureComponent';
 
@@ -34,7 +34,7 @@ export type ZoomTouchProps = {
    * Over an axis they change only that axis; the `axis` of a binding can limit them further.
    * Elsewhere the input is left to the page. @defaultValue ["plot","xAxis","yAxis"]
    */
-  regions?: ReadonlyArray<ZoomGestureRegion>;
+  regions?: ReadonlyArray<ChartRegion>;
   /** Finger spread (px) before a pinch starts zooming, so small two-finger moves stay a pure pan. @defaultValue 12 */
   pinchThreshold?: number;
   /**
