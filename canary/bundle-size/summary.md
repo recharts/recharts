@@ -1,19 +1,19 @@
 <!-- recharts-bundle-size-report -->
 ### Bundle size
 
-Minified and gzipped sizes of 23 example bundles at `8d4eebe`. [Open the full report](https://recharts.github.io/recharts/canary/bundle-size/).
+Minified and gzipped sizes of 23 example bundles at `42fa457`. [Open the full report](https://recharts.github.io/recharts/canary/bundle-size/).
 
 | Bundle | Size |
 | --- | ---: |
 | AreaChart-AreaChartNavExample | 93.20 KB |
-| AreaChart-SimpleAreaChart | 109.56 KB |
-| BarChart-SimpleBarChart | 113.36 KB |
+| AreaChart-SimpleAreaChart | 109.67 KB |
+| BarChart-SimpleBarChart | 113.44 KB |
 | BarChart-TinyBarChart | 91.05 KB |
 | ComposedChart-ComposedChartNavExample | 100.91 KB |
-| ComposedChart-LineBarAreaComposedChart | 126.00 KB |
+| ComposedChart-LineBarAreaComposedChart | 126.12 KB |
 | FunnelChart-FunnelChartExample | 95.82 KB |
-| LineChart-SimpleLineChart | 112.19 KB |
-| LineChart-SynchronizedLineChart | 130.41 KB |
+| LineChart-SimpleLineChart | 112.29 KB |
+| LineChart-SynchronizedLineChart | 130.51 KB |
 | LineChart-TinyLineChart | 92.50 KB |
 | PieChart-NightingaleChart | 101.17 KB |
 | PieChart-PieChartWithPaddingAngle | 91.07 KB |
@@ -22,7 +22,7 @@ Minified and gzipped sizes of 23 example bundles at `8d4eebe`. [Open the full re
 | RadialBarChart-RadialBarChartNavExample | 91.00 KB |
 | RadialBarChart-WindRoseChart | 107.06 KB |
 | Sankey-SankeyCustomNodeExample | 95.25 KB |
-| ScatterChart-ScatterChartExample | 111.73 KB |
+| ScatterChart-ScatterChartExample | 111.85 KB |
 | ScatterChart-ScatterChartNavExample | 92.34 KB |
 | SunburstChart-SunburstChartExample | 92.46 KB |
 | SunburstChart-SunburstChartNavExample | 80.99 KB |
