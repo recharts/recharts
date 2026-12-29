@@ -62,4 +62,9 @@ export const users = [
     url: 'https://meetadmiral.com/',
     logoImgUrl: '/assets/admiral.svg',
   },
+  {
+    name: 'Seabird',
+    url: 'https://tryseabird.com',
+    logoImgUrl: '/assets/seabird.svg',
+  },
 ];
