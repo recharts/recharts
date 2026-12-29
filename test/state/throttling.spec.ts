@@ -37,8 +37,8 @@ describe('Throttling Middleware', () => {
   });
 
   describe('mouseMoveMiddleware', () => {
-    it.each(['raf', 50] as const)('should cancel a pending move on click with throttleDelay=%s', throttleDelay => {
-      store.dispatch(setEventSettings({ throttleDelay, throttledEvents: ['mousemove'] }));
+    it('should cancel a pending animation frame on click', () => {
+      store.dispatch(setEventSettings({ throttleDelay: 'raf', throttledEvents: ['mousemove'] }));
       store.dispatch(mouseMoveAction(createMockMousePointer(100, 100)));
       expect(vi.getTimerCount()).toBe(1);
 

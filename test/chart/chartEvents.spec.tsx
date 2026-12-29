@@ -197,6 +197,39 @@ describe('chart wrapper event data', () => {
     mockGetBoundingClientRect({ width: 100, height: 100 });
   });
 
+  it('should keep the next move in the same throttle window as its onMouseMove callback after a click', () => {
+    vi.useFakeTimers();
+    const { container } = render(
+      <BarChart width={400} height={400} data={PageData} {...spies} throttleDelay={50} throttledEvents={['mousemove']}>
+        <Bar dataKey="uv" isAnimationActive={false} />
+        <XAxis dataKey="name" />
+      </BarChart>,
+    );
+    const surface = getSurface(container);
+
+    fireEvent.mouseMove(surface, { clientX: 10, clientY: 10 });
+    act(() => {
+      vi.advanceTimersByTime(10);
+    });
+    fireEvent.click(surface, { clientX: 10, clientY: 10 });
+    act(() => {
+      vi.advanceTimersByTime(10);
+    });
+    fireEvent.mouseMove(surface, { clientX: 390, clientY: 10 });
+    act(() => {
+      vi.advanceTimersByTime(30);
+    });
+
+    expect(spies.onMouseMove).toHaveBeenLastCalledWith(
+      expect.objectContaining({ activeLabel: 'Page F' }),
+      expect.objectContaining({ clientX: 390 }),
+    );
+    expect(spies.onClick).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ activeLabel: 'Page A' }),
+      expect.objectContaining({ clientX: 10 }),
+    );
+  });
+
   describe('when Tooltip has trigger=click', () => {
     const renderTestCase = createSelectorTestCase(({ children }) => (
       <BarChart width={400} height={400} data={PageData} {...spies}>

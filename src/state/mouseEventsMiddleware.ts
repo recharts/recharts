@@ -91,13 +91,13 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
     effect: (action, listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>) => {
       // Flush a pending move before onClick reads the hover state. A click on its own should not start a hover.
       const isClick = action.type === mouseClickAction.type;
-      if (isClick && rafId === null && timeoutId === null) {
+      if (isClick && !latestChartPointer) {
         return;
       }
 
       const state = listenerApi.getState();
       const { throttleDelay, throttledEvents } = state.eventSettings;
-      const isThrottled = !isClick && (throttledEvents === 'all' || throttledEvents?.includes('mousemove'));
+      const isThrottled = throttledEvents === 'all' || throttledEvents?.includes('mousemove');
 
       // Cancel any pending execution
       if (rafId !== null) {
@@ -118,24 +118,31 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
         latestChartPointer = getRelativeCoordinate(action.payload);
       }
       const callback = () => {
+        // A click consumes the pending move, but the next move must still share the original
+        // timeout with the trailing onMouseMove callback in externalEventsMiddleware.
+        rafId = null;
+        if (!isClick) {
+          timeoutId = null;
+        }
+        const chartPointer = latestChartPointer;
+        latestChartPointer = null;
+        if (!chartPointer) {
+          return;
+        }
+
         /*
          * Here we read a fresh state again inside the callback to ensure we have the latest state values
          * after any potential actions that may have been dispatched between the original event and this callback.
          */
         const currentState = listenerApi.getState();
         const tooltipEventType = selectTooltipEventType(currentState, currentState.tooltip.settings.shared);
-        if (!latestChartPointer) {
-          rafId = null;
-          timeoutId = null;
-          return;
-        }
 
         /*
          * This functionality only applies to charts that have axes.
          * Graphical items have its own mouse events handling mechanism where they attach events directly to the items.
          */
         if (tooltipEventType === 'axis') {
-          const activeProps = selectActivePropsFromChartPointer(currentState, latestChartPointer);
+          const activeProps = selectActivePropsFromChartPointer(currentState, chartPointer);
           if (activeProps?.activeIndex != null) {
             listenerApi.dispatch(
               setMouseOverAxisIndex({
@@ -149,11 +156,9 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
             listenerApi.dispatch(mouseLeaveChart());
           }
         }
-        rafId = null;
-        timeoutId = null;
       };
 
-      if (!isThrottled) {
+      if (isClick || !isThrottled) {
         callback();
         return;
       }
