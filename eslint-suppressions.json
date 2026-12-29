@@ -951,11 +951,6 @@
       "count": 7
     }
   },
-  "test/state/selectors/combiners/combineCoordinateForDefaultIndex.spec.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 4
-    }
-  },
   "test/state/throttling.spec.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 4
