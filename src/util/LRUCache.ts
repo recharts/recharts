@@ -7,7 +7,11 @@ export class LRUCache<K, V> {
   private maxSize: number;
 
   constructor(maxSize: number) {
-    this.maxSize = maxSize;
+    // A `NaN` or non-positive capacity stores nothing: with `NaN` the
+    // `size >= maxSize` eviction check is never true, so the cache would
+    // grow without bound, and with `0` it would still keep one entry.
+    // `Infinity` keeps its meaning of an unbounded cache.
+    this.maxSize = Number.isNaN(maxSize) || maxSize <= 0 ? 0 : Math.floor(maxSize);
   }
 
   get(key: K): V | undefined {
@@ -23,6 +27,9 @@ export class LRUCache<K, V> {
   }
 
   set(key: K, value: V): void {
+    if (this.maxSize === 0) {
+      return;
+    }
     if (this.cache.has(key)) {
       this.cache.delete(key);
     } else if (this.cache.size >= this.maxSize) {

@@ -79,6 +79,31 @@ describe('LRUCache', () => {
     expect(singleCache.size()).toBe(1);
   });
 
+  test.each([0, -1, Number.NaN])(
+    'should store nothing when maxSize is %s',
+    maxSize => {
+      const disabledCache = new LRUCache<string, number>(maxSize);
+
+      disabledCache.set('a', 1);
+      disabledCache.set('b', 2);
+
+      expect(disabledCache.size()).toBe(0);
+      expect(disabledCache.get('a')).toBeUndefined();
+      expect(disabledCache.get('b')).toBeUndefined();
+    },
+  );
+
+  test('should floor a fractional maxSize', () => {
+    const fractionalCache = new LRUCache<string, number>(1.9);
+
+    fractionalCache.set('a', 1);
+    fractionalCache.set('b', 2);
+
+    expect(fractionalCache.size()).toBe(1);
+    expect(fractionalCache.get('a')).toBeUndefined();
+    expect(fractionalCache.get('b')).toBe(2);
+  });
+
   test('should evict when the oldest key is nullish', () => {
     const nullishCache = new LRUCache<string | null | undefined, number>(2);
 
