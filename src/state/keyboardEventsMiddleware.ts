@@ -46,9 +46,24 @@ export const keyboardEventsMiddleware: ListenerMiddlewareInstance<
   unknown
 > = createListenerMiddleware<RechartsRootState>();
 
-let rafId: number | null = null;
-let timeoutId: ReturnType<typeof setTimeout> | null = null;
-let latestKeyboardActionPayload: KeyboardEvent['key'] | null = null;
+type PendingKey = {
+  rafId?: number;
+  timeoutId?: ReturnType<typeof setTimeout>;
+  trailingKey?: KeyboardEvent['key'];
+};
+
+const pendingKeys = new WeakMap<() => RechartsRootState, PendingKey>();
+
+function cancelPendingKey(getState: () => RechartsRootState) {
+  const pending = pendingKeys.get(getState);
+  if (pending?.rafId != null) {
+    cancelAnimationFrame(pending.rafId);
+  }
+  if (pending?.timeoutId != null) {
+    clearTimeout(pending.timeoutId);
+  }
+  pendingKeys.delete(getState);
+}
 
 keyboardEventsMiddleware.startListening({
   actionCreator: keyDownAction,
@@ -56,23 +71,19 @@ keyboardEventsMiddleware.startListening({
     action: ReturnType<typeof keyDownAction>,
     listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>,
   ) => {
-    latestKeyboardActionPayload = action.payload;
-
-    if (rafId !== null) {
-      cancelAnimationFrame(rafId);
-      rafId = null;
-    }
-
-    const state: RechartsRootState = listenerApi.getState();
-    const { throttleDelay, throttledEvents } = state.eventSettings;
+    const { getState } = listenerApi;
+    const { throttleDelay, throttledEvents } = getState().eventSettings;
     const isThrottled = throttledEvents === 'all' || throttledEvents.includes('keydown');
-
-    if (timeoutId !== null && (typeof throttleDelay !== 'number' || !isThrottled)) {
-      clearTimeout(timeoutId);
-      timeoutId = null;
+    const pending = pendingKeys.get(getState);
+    if (isThrottled && typeof throttleDelay === 'number' && pending?.timeoutId != null) {
+      pending.trailingKey = action.payload;
+      return;
+    }
+    if (pending) {
+      cancelPendingKey(getState);
     }
 
-    const callback = () => {
+    const callback = (key: KeyboardEvent['key']) => {
       try {
         const currentState = listenerApi.getState();
         const accessibilityLayerIsActive = currentState.rootProps.accessibilityLayer !== false;
@@ -80,7 +91,6 @@ keyboardEventsMiddleware.startListening({
           return;
         }
         const { keyboardInteraction } = currentState.tooltip;
-        const key = latestKeyboardActionPayload;
         if (key !== 'ArrowRight' && key !== 'ArrowLeft' && key !== 'Enter') {
           return;
         }
@@ -170,32 +180,26 @@ keyboardEventsMiddleware.startListening({
           }),
         );
       } finally {
-        rafId = null;
-        timeoutId = null;
+        pendingKeys.delete(getState);
       }
     };
 
     if (!isThrottled) {
-      callback();
-      return;
-    }
-
-    if (throttleDelay === 'raf') {
-      rafId = requestAnimationFrame(callback);
-    } else if (typeof throttleDelay === 'number') {
-      if (timeoutId === null) {
-        callback();
-        latestKeyboardActionPayload = null;
-
-        timeoutId = setTimeout(() => {
-          if (latestKeyboardActionPayload) {
-            callback();
-          } else {
-            timeoutId = null;
-            rafId = null;
-          }
-        }, throttleDelay);
-      }
+      callback(action.payload);
+    } else if (throttleDelay === 'raf') {
+      const rafId = requestAnimationFrame(() => callback(action.payload));
+      pendingKeys.set(getState, { rafId });
+    } else {
+      callback(action.payload);
+      const next: PendingKey = {};
+      next.timeoutId = setTimeout(() => {
+        if (next.trailingKey != null) {
+          callback(next.trailingKey);
+        } else {
+          pendingKeys.delete(getState);
+        }
+      }, throttleDelay);
+      pendingKeys.set(getState, next);
     }
   },
 });
@@ -232,6 +236,7 @@ keyboardEventsMiddleware.startListening({
 keyboardEventsMiddleware.startListening({
   actionCreator: blurAction,
   effect: (_action, listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>) => {
+    cancelPendingKey(listenerApi.getState);
     const state: RechartsRootState = listenerApi.getState();
     const accessibilityLayerIsActive = state.rootProps.accessibilityLayer !== false;
     if (!accessibilityLayerIsActive) {

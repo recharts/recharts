@@ -86,3 +86,28 @@ export const AccessibleWithButton = {
   },
   args: {},
 };
+
+export const ThrottledKeyboardNavigation: StoryObj = {
+  render: () => (
+    <div>
+      <p>
+        Press Right twice, then tab to the next chart and press Right. Only the focused chart should show a tooltip.
+      </p>
+      {['uv', 'pv'].map(dataKey => (
+        <AreaChart
+          key={dataKey}
+          width={440}
+          height={200}
+          data={pageData}
+          throttleDelay={1000}
+          throttledEvents={['keydown']}
+        >
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Area dataKey={dataKey} isAnimationActive={false} />
+          <Tooltip isAnimationActive={false} />
+        </AreaChart>
+      ))}
+    </div>
+  ),
+};

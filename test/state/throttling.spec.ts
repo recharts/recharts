@@ -3,7 +3,7 @@ import { act } from '@testing-library/react';
 import { HTMLMousePointer } from '../../src';
 import { createRechartsStore } from '../../src/state/store';
 import { mouseMoveAction } from '../../src/state/mouseEventsMiddleware';
-import { keyDownAction } from '../../src/state/keyboardEventsMiddleware';
+import { blurAction, keyDownAction } from '../../src/state/keyboardEventsMiddleware';
 import { externalEventAction } from '../../src/state/externalEventsMiddleware';
 import { setEventSettings } from '../../src/state/eventSettingsSlice';
 import { mouseLeaveChart, setMouseOverAxisIndex } from '../../src/state/tooltipSlice';
@@ -120,6 +120,22 @@ describe('Throttling Middleware', () => {
   });
 
   describe('keyboardEventsMiddleware', () => {
+    it.each([100, 'raf'] as const)(
+      'blur cancels pending keys only in the chart losing focus (delay %s)',
+      throttleDelay => {
+        const other = createRechartsStore();
+        for (const chart of [store, other]) {
+          chart.dispatch(setEventSettings({ throttleDelay, throttledEvents: ['keydown'] }));
+          chart.dispatch(keyDownAction('ArrowRight'));
+        }
+        expect(vi.getTimerCount()).toBe(2);
+        store.dispatch(blurAction());
+        expect(vi.getTimerCount()).toBe(1);
+        other.dispatch(blurAction());
+        expect(vi.getTimerCount()).toBe(0);
+      },
+    );
+
     it('should throttle keydown events (not debounce) when throttleDelay is a number', () => {
       store.dispatch(setEventSettings({ throttleDelay: 100, throttledEvents: 'all' }));
 
