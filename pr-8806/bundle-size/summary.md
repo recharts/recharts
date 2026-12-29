@@ -1,15 +1,15 @@
 <!-- recharts-bundle-size-report -->
 ### Bundle size
 
-From `ec1ec99` (main) (before) to `de8fc31` (PR #8806) (after): 6 bigger, 17 unchanged. Sizes are minified and gzipped. [Open the full report](https://recharts.github.io/recharts/pr-8806/bundle-size/).
+From `8d4eebe` (main) (before) to `53b0770` (PR #8806) (after): 6 bigger, 17 unchanged. Sizes are minified and gzipped. [Open the full report](https://recharts.github.io/recharts/pr-8806/bundle-size/).
 
 | Bundle | main (before) | PR #8806 (after) | Change |
 | --- | ---: | ---: | ---: |
 | ScatterChart-ScatterChartExample | 111.73 KB | 111.85 KB | **+125 B** (+0.11%) |
 | ComposedChart-LineBarAreaComposedChart | 126.00 KB | 126.12 KB | **+122 B** (+0.09%) |
-| LineChart-SynchronizedLineChart | 130.51 KB | 130.62 KB | **+110 B** (+0.08%) |
 | AreaChart-SimpleAreaChart | 109.56 KB | 109.67 KB | **+107 B** (+0.10%) |
 | LineChart-SimpleLineChart | 112.19 KB | 112.29 KB | **+104 B** (+0.09%) |
+| LineChart-SynchronizedLineChart | 130.41 KB | 130.51 KB | **+101 B** (+0.08%) |
 | BarChart-SimpleBarChart | 113.36 KB | 113.44 KB | **+88 B** (+0.08%) |
 
 <details><summary>All 23 bundles</summary>
@@ -24,7 +24,7 @@ From `ec1ec99` (main) (before) to `de8fc31` (PR #8806) (after): 6 bigger, 17 unc
 | ComposedChart-LineBarAreaComposedChart | 126.00 KB | 126.12 KB | **+122 B** (+0.09%) |
 | FunnelChart-FunnelChartExample | 95.82 KB | 95.82 KB | — |
 | LineChart-SimpleLineChart | 112.19 KB | 112.29 KB | **+104 B** (+0.09%) |
-| LineChart-SynchronizedLineChart | 130.51 KB | 130.62 KB | **+110 B** (+0.08%) |
+| LineChart-SynchronizedLineChart | 130.41 KB | 130.51 KB | **+101 B** (+0.08%) |
 | LineChart-TinyLineChart | 92.50 KB | 92.50 KB | — |
 | PieChart-NightingaleChart | 101.17 KB | 101.17 KB | — |
 | PieChart-PieChartWithPaddingAngle | 91.07 KB | 91.07 KB | — |
