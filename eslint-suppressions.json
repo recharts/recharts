@@ -58,9 +58,6 @@
     },
     "@typescript-eslint/no-explicit-any": {
       "count": 9
-    },
-    "react-perf/jsx-no-new-object-as-prop": {
-      "count": 1
     }
   },
   "src/cartesian/Brush.tsx": {

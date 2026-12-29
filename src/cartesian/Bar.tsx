@@ -8,6 +8,7 @@ import {
   ReactNode,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -625,26 +626,29 @@ const SetBarTooltipEntrySettings = React.memo(
     | 'tooltipType'
     | 'id'
   > & { unthemedColors: UnthemedColors | undefined }) => {
-    const tooltipEntrySettings: TooltipPayloadConfiguration = {
-      // Bar with an empty array draws the data of the chart
-      dataDefinedOnItem: data?.length ? data : undefined,
-      getPosition: noop,
-      getEntryColor: entry => getEntryColor(entry, fill, stroke, unthemedColors),
-      settings: {
-        stroke,
-        strokeWidth,
-        fill,
-        dataKey,
-        nameKey: undefined,
-        name: getTooltipNameProp(name, dataKey),
-        hide,
-        type: tooltipType,
-        color: fill,
-        unit,
-        formatter,
-        graphicalItemId: id,
-      },
-    };
+    const tooltipEntrySettings: TooltipPayloadConfiguration = useMemo(
+      () => ({
+        // Bar with an empty array draws the data of the chart
+        dataDefinedOnItem: data?.length ? data : undefined,
+        getPosition: noop,
+        getEntryColor: entry => getEntryColor(entry, fill, stroke, unthemedColors),
+        settings: {
+          stroke,
+          strokeWidth,
+          fill,
+          dataKey,
+          nameKey: undefined,
+          name: getTooltipNameProp(name, dataKey),
+          hide,
+          type: tooltipType,
+          color: fill,
+          unit,
+          formatter,
+          graphicalItemId: id,
+        },
+      }),
+      [data, fill, stroke, unthemedColors, strokeWidth, dataKey, name, hide, tooltipType, unit, formatter, id],
+    );
     return <SetTooltipEntrySettings tooltipEntrySettings={tooltipEntrySettings} />;
   },
 );
