@@ -90,7 +90,8 @@ import { getZIndexFromUnknown } from '../zIndex/getZIndexFromUnknown';
 import { propsAreEqual } from '../util/propsAreEqual';
 import { useCells } from '../util/useCells';
 import { AxisId } from '../state/cartesianAxisSlice';
-import { BarStackClipLayer, useStackId } from './BarStack';
+import { BarStackClipLayer, useBarStackGap, useStackId } from './BarStack';
+import type { StackSeries } from '../util/stacks/stackTypes';
 import { GraphicalItemId } from '../state/graphicalItemsSlice';
 import { ChartData } from '../state/chartDataSlice';
 import { ColorStyles2D } from '../theme/themeFill';
@@ -1436,7 +1437,7 @@ function BarImpl(props: BarImplProps) {
 
 export function computeBarRectangles({
   layout,
-  barSettings: { dataKey, minPointSize: minPointSizeProp, hasCustomShape },
+  barSettings: { dataKey, minPointSize: minPointSizeProp, hasCustomShape, stackGap = 0 },
   pos,
   bandSize,
   xAxis,
@@ -1444,6 +1445,7 @@ export function computeBarRectangles({
   xAxisTicks,
   yAxisTicks,
   stackedData,
+  precedingStackedData,
   stackedMinPointSizeShift,
   displayedData,
   offset,
@@ -1459,6 +1461,7 @@ export function computeBarRectangles({
   xAxisTicks: TickItem[];
   yAxisTicks: TickItem[];
   stackedData: Series<Record<number, number>, DataKey<any>> | undefined;
+  precedingStackedData?: ReadonlyArray<ReadonlyMap<unknown, StackSeries[number]>> | undefined;
   /**
    * How far the segments before this one in the same stack were pushed out by their own
    * `minPointSize` inflation, indexed by data index. This segment's whole rectangle gets
@@ -1496,6 +1499,18 @@ export function computeBarRectangles({
       }
 
       const minPointSize = minPointSizeCallback(minPointSizeProp)(value[1], index);
+      const hasStackGap =
+        stackGap > 0 &&
+        precedingStackedData?.some(series => {
+          const point = series.get(stackedData?.[index]?.data);
+          if (point == null) {
+            return false;
+          }
+          const [start, end] = truncateByDomain(point, stackedDomain);
+          const sharesEdge = end === value[0];
+          const growsInSameDirection = (end > start && value[1] > value[0]) || (end < start && value[1] < value[0]);
+          return sharesEdge && growsInSameDirection;
+        });
 
       if (layout === 'horizontal') {
         const baseValueScale = yAxis.scale.map(value[0]);
@@ -1527,6 +1542,11 @@ export function computeBarRectangles({
           y -= delta;
           height += delta;
         }
+        if (hasStackGap) {
+          height -=
+            mathSign(height) *
+            Math.min(stackGap, Math.abs(height) / 2, Math.max(0, Math.abs(height) - Math.abs(minPointSize)));
+        }
       } else {
         const baseValueScale = xAxis.scale.map(value[0]);
         const currentValueScale = xAxis.scale.map(value[1]);
@@ -1553,6 +1573,13 @@ export function computeBarRectangles({
         if (Math.abs(minPointSize) > 0 && Math.abs(width) < Math.abs(minPointSize)) {
           const delta = mathSign(width || minPointSize) * (Math.abs(minPointSize) - Math.abs(width));
           width += delta;
+        }
+        if (hasStackGap) {
+          const gap =
+            mathSign(width) *
+            Math.min(stackGap, Math.abs(width) / 2, Math.max(0, Math.abs(width) - Math.abs(minPointSize)));
+          x += gap;
+          width -= gap;
         }
       }
 
@@ -1623,6 +1650,7 @@ function BarFn(propsWithFillObject: Props) {
   const props = resolveDefaultProps({ ...outsideProps, dataKey }, defaultBarProps);
   // stackId may arrive from props or from BarStack context
   const stackId = useStackId(props.stackId);
+  const stackGap = useBarStackGap();
   const isPanorama = useIsPanorama();
 
   const themeFill = outsideProps.fill ?? graphicalItemStyle?.fill;
@@ -1671,6 +1699,7 @@ function BarFn(propsWithFillObject: Props) {
             zAxisId={0}
             dataKey={props.dataKey}
             stackId={stackId}
+            {...(stackGap > 0 && { stackGap })}
             hide={props.hide}
             barSize={props.barSize}
             minPointSize={props.minPointSize}

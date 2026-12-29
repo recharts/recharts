@@ -162,6 +162,11 @@ export const commentSimilarityExceptions: ReadonlyArray<CommentSimilarityGroup> 
   },
   {
     components: ['BarStack'],
+    props: ['gap'],
+    reason: 'BarStack gap specifies pixel spacing between bars, while Brush gap specifies a data index interval.',
+  },
+  {
+    components: ['BarStack'],
     props: ['radius'],
     reason: 'Applies radius to all Bars inside the BarStack, different context than usual',
   },
