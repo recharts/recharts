@@ -1460,7 +1460,7 @@ export const combineNiceTicks = (
   const domainDefinition: AxisDomain = getDomainDefinition(axisSettings);
   if (Array.isArray(domainDefinition) && (domainDefinition[0] === 'auto' || domainDefinition[1] === 'auto')) {
     const ticks = getNiceTickValues(axisDomain, tickCount, allowDecimals, algorithm);
-    if (!allowDataOverflow) {
+    if (type !== 'number' || !allowDataOverflow) {
       return ticks;
     }
     const [lowerBound, upperBound] =

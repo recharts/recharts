@@ -20,6 +20,21 @@ const dataWithSmallNumbers = [{ x: 0.1 }, { x: 0.3 }, { x: 0.5 }, { x: 0.7 }, { 
 const dataWithDecimalNumbers = [{ x: 4.1 }, { x: 6.3 }, { x: 12.5 }, { x: 3.7 }, { x: 7.9 }];
 
 describe('numerical domain', () => {
+  it('renders negative ticks on a category axis with a linear scale and allowDataOverflow', () => {
+    const { container } = render(
+      <LineChart width={300} height={300} data={[{ x: -10 }, { x: -5 }]}>
+        <XAxis dataKey="x" scale="linear" allowDataOverflow />
+      </LineChart>,
+    );
+
+    expectXAxisTicks(container, [
+      { textContent: '-10', x: '5', y: '273' },
+      { textContent: '-8', x: '121', y: '273' },
+      { textContent: '-6', x: '237', y: '273' },
+      { textContent: '-4', x: '300', y: '273' },
+    ]);
+  });
+
   type XAxisTestCase = {
     name: string;
     Component: React.ComponentType<{ children: React.ReactNode }>;
