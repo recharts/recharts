@@ -164,7 +164,8 @@ const selectCategoryPlaces: (
 /**
  * Where the chart data is along the categorical axis, for translating between data indexes and the
  * viewport. Points on a number axis, or on a category axis with a continuous scale such as `linear`, are where
- * their values are; other data on a category axis is evenly spaced, in bands when the axis has them. Returns the same object until the data points move.
+ * their values are; other data on a category axis is evenly spaced, in bands when the axis has them. Returns
+ * the same object until the data points move.
  */
 export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | undefined = createSelector(
   [
@@ -251,8 +252,14 @@ export function selectVisibleDataIndexes(state: RechartsRootState): DataIndexRan
 }
 
 const selectHasDataOnAxis: (state: RechartsRootState) => boolean = createSelector(
-  [selectDataPlacement],
-  placement => placement != null && hasDataOnAxis(placement),
+  [selectDataPlacement, selectCategoricalZoomAxisSettings],
+  (placement, axis) => {
+    // The rows have no value on a number axis without a `dataKey`. The Brush spaces them evenly there.
+    if (axis?.type === 'number' && axis.dataKey == null) {
+      return false;
+    }
+    return placement != null && hasDataOnAxis(placement);
+  },
 );
 
 /**

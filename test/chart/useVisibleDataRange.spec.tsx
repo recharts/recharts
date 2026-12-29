@@ -249,6 +249,14 @@ describe('useVisibleDataRange', () => {
           {probes}
         </LineChart>,
       ],
+      [
+        'a number axis without a dataKey',
+        <LineChart key="number-no-key" {...size} data={data}>
+          <XAxis type="number" />
+          <Line dataKey="y" />
+          {probes}
+        </LineChart>,
+      ],
     ];
 
     it.each(cases)('returns undefined on %s, zoomed or not', (_name, chart) => {
