@@ -5,8 +5,8 @@ import { DEFAULT_MAX_ZOOM, DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActio
 import { useZoomGesture, useZoomGestureRegistration, ZoomAxisIds } from './useZoomApi';
 import type { AxisId } from '../../state/cartesianAxisSlice';
 import { defaultZoomWheelBindings, installWheelGesture, ZoomWheelBindings } from './wheelGesture';
-import type { ZoomWheelGestureSettings } from './zoomGestureSettings';
-import { gestureRegions, useZoomGestureEnabled } from './zoomGestureComponent';
+import type { ZoomGestureRegion, ZoomWheelGestureSettings } from './zoomGestureSettings';
+import { defaultZoomRegions, useZoomGestureEnabled } from './zoomGestureComponent';
 
 /**
  * Props for {@link ZoomWheel}.
@@ -30,10 +30,11 @@ export type ZoomWheelProps = {
   /** Fraction of the visible window panned per pixel of wheel delta. @defaultValue 0.0015 */
   panStep?: number;
   /**
-   * Gestures on the axis bands around the plot: wheel over an axis zooms only that axis, and a drag
-   * on an axis pans only that axis. @defaultValue true
+   * Where these gestures may start: over the plot, or over the band of the x or y axis around it.
+   * Over an axis they change only that axis; the `axis` of a binding can limit them further.
+   * Elsewhere the input is left to the page. @defaultValue ["plot","xAxis","yAxis"]
    */
-  axisInteractions?: boolean;
+  regions?: ReadonlyArray<ZoomGestureRegion>;
   /**
    * The bindings of every action of this gesture; an empty list disables that action. Defaults to
    * `defaultZoomWheelBindings`.
@@ -61,7 +62,7 @@ export const zoomWheelDefaultProps = {
   maxZoom: DEFAULT_MAX_ZOOM,
   zoomFactor: DEFAULT_ZOOM_FACTOR,
   panStep: 0.0015,
-  axisInteractions: true,
+  regions: defaultZoomRegions,
   bindings: defaultZoomWheelBindings,
   xAxisId: 0,
   yAxisId: 0,
@@ -91,7 +92,7 @@ function WheelGesture({ settings, xAxisId, yAxisId }: { settings: ZoomWheelGestu
  * @public
  */
 export function ZoomWheel(outsideProps: ZoomWheelProps) {
-  const { maxZoom, zoomFactor, panStep, axisInteractions, bindings, xAxisId, yAxisId } = resolveDefaultProps(
+  const { maxZoom, zoomFactor, panStep, regions, bindings, xAxisId, yAxisId } = resolveDefaultProps(
     outsideProps,
     zoomWheelDefaultProps,
   );
@@ -99,12 +100,12 @@ export function ZoomWheel(outsideProps: ZoomWheelProps) {
   const settings = useMemo(
     (): ZoomWheelGestureSettings => ({
       maxZoom,
-      regions: gestureRegions(axisInteractions),
+      regions,
       zoomFactor,
       panStep,
       bindings,
     }),
-    [maxZoom, axisInteractions, zoomFactor, panStep, bindings],
+    [maxZoom, regions, zoomFactor, panStep, bindings],
   );
   if (!enabled) {
     return null;

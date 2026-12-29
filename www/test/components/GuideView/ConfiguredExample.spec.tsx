@@ -6,7 +6,9 @@ import type { ZoomAndPanProps } from 'recharts';
 import ConfiguredExample, {
   type ConfiguredExampleProps,
 } from '../../../src/components/GuideView/ZoomAndPan/ConfiguredExample';
-import configuredExampleLevers from '../../../src/components/GuideView/ZoomAndPan/ConfiguredExampleLevers';
+import configuredExampleLevers, {
+  migrateConfiguredExampleState,
+} from '../../../src/components/GuideView/ZoomAndPan/ConfiguredExampleLevers';
 import { Levers } from '../../../src/components/Shared/levers/Levers';
 
 const chartRendered = vi.hoisted(() => vi.fn<(props: object) => void>());
@@ -53,6 +55,7 @@ function LeversWithState({ initialState }: { initialState: ConfiguredExampleProp
     <>
       <Levers state={state} defaultState={initialState} onChange={setState} levers={configuredExampleLevers} />
       <output data-testid="zoom-state">{JSON.stringify({ preset: state.preset, maxZoom: state.maxZoom })}</output>
+      <output data-testid="regions">{JSON.stringify(state.regions)}</output>
     </>
   );
 }
@@ -107,4 +110,25 @@ test('uses the example defaults for omitted props', () => {
   expect(screen.getByLabelText('wheel')).toBeChecked();
   expect(screen.getByLabelText('pointer')).toBeChecked();
   expect(screen.getByLabelText('maxZoom')).toHaveValue('25');
+});
+
+test('switches each region on and off, and keeps their order', () => {
+  render(<LeversWithState initialState={emptyState} />);
+
+  expect(screen.getByLabelText('regions: plot')).toBeChecked();
+  expect(screen.getByLabelText('regions: xAxis')).toBeChecked();
+  expect(screen.getByLabelText('regions: yAxis')).toBeChecked();
+  fireEvent.click(screen.getByLabelText('regions: plot'));
+  expect(screen.getByTestId('regions')).toHaveTextContent('["xAxis","yAxis"]');
+  fireEvent.click(screen.getByLabelText('regions: xAxis'));
+  expect(screen.getByTestId('regions')).toHaveTextContent('["yAxis"]');
+  fireEvent.click(screen.getByLabelText('regions: plot'));
+  expect(screen.getByTestId('regions')).toHaveTextContent('["plot","yAxis"]');
+});
+
+test.each([
+  [{ axisInteractions: false }, { regions: ['plot'] }],
+  [{ axisInteractions: true }, {}],
+])('migrates the saved state %j to regions', (saved, expected) => {
+  expect(migrateConfiguredExampleState(saved)).toEqual(expected);
 });
