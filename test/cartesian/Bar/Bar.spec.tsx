@@ -8,6 +8,7 @@ import {
   BarProps,
   Brush,
   DefaultZIndexes,
+  LabelList,
   Legend,
   LegendType,
   Tooltip,
@@ -218,6 +219,47 @@ describe.each(chartsThatSupportBar)('<Bar /> as a child of $testName', ({ ChartE
         d: 'M 65,382.2 h 358.3333 v 74 h -358.3333 Z',
       },
     ]);
+  });
+
+  it.each(['horizontal', 'vertical'] as const)(
+    'skips bars just outside a numeric category domain in %s layout',
+    layout => {
+      const CategoryAxis = layout === 'horizontal' ? XAxis : YAxis;
+      const ValueAxis = layout === 'horizontal' ? YAxis : XAxis;
+      const readings = [9, 25, 50, 75, 91].map(time => ({ time, value: 5 }));
+      const { container } = renderWithStrictMode(
+        <ChartElement layout={layout} data={readings}>
+          <CategoryAxis dataKey="time" type="number" domain={[10, 90]} allowDataOverflow />
+          <ValueAxis type="number" />
+          <Bar dataKey="value" barSize={40} isAnimationActive={false}>
+            <LabelList dataKey="time" />
+          </Bar>
+        </ChartElement>,
+      );
+
+      // At 9 and 91 the bars are wide enough to reach into the plot from outside the domain.
+      expect(getAllBars(container)).toHaveLength(3);
+      expect(Array.from(container.querySelectorAll('.recharts-label'), label => label.textContent)).toEqual([
+        '25',
+        '50',
+        '75',
+      ]);
+    },
+  );
+
+  it('keeps bars on both ends of a reversed numeric axis', () => {
+    const { container } = renderWithStrictMode(
+      <ChartElement data={data}>
+        <XAxis dataKey="x" type="number" domain={[50, 130]} allowDataOverflow reversed />
+        <YAxis />
+        <Bar dataKey="value" barSize={40} isAnimationActive={false}>
+          <LabelList dataKey="x" />
+        </Bar>
+      </ChartElement>,
+    );
+
+    const labels = Array.from(container.querySelectorAll('.recharts-label'), label => label.textContent);
+    expect(labels).toEqual(['50', '90', '130']);
   });
 
   it("Don't render any rectangle when data is empty", () => {

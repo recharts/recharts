@@ -565,6 +565,7 @@ export const getCateCoordinateOfBar = ({
   ticks,
   offset,
   bandSize,
+  discardOverflow,
   entry,
   index,
 }: {
@@ -572,6 +573,7 @@ export const getCateCoordinateOfBar = ({
   ticks: ReadonlyArray<TickItem>;
   offset: number;
   bandSize: number;
+  discardOverflow?: boolean;
   entry: unknown;
   index: number;
 }): number | null => {
@@ -588,6 +590,11 @@ export const getCateCoordinateOfBar = ({
 
   const scaled = axis.scale.map(value);
   if (!isNumber(scaled)) {
+    return null;
+  }
+  // Test the category before adding the bar width or group offset. Use the full scale
+  // range so a bar can still be partly visible at the edge of a zoomed viewport.
+  if (discardOverflow && (scaled < axis.scale.rangeMin() || scaled > axis.scale.rangeMax())) {
     return null;
   }
   return scaled - bandSize / 2 + offset;

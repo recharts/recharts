@@ -1505,6 +1505,7 @@ export function computeBarRectangles({
         }
         x = getCateCoordinateOfBar({
           axis: xAxis,
+          discardOverflow: xAxis.allowDataOverflow,
           ticks: xAxisTicks,
           bandSize,
           offset: pos.offset,
@@ -1536,6 +1537,7 @@ export function computeBarRectangles({
         x = baseValueScale;
         y = getCateCoordinateOfBar({
           axis: yAxis,
+          discardOverflow: yAxis.allowDataOverflow,
           ticks: yAxisTicks,
           bandSize,
           offset: pos.offset,
