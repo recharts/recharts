@@ -67,9 +67,34 @@ The types that those members mention do.
 There are two lists in `unexportedSignatureTypes.ts`:
 
 - `signatureTypesGrandfatheredWithoutExport` has the types that predate this rule. It may only shrink.
-- `signatureTypesInternalOnPurpose` has the types that we decided not to export, each with a reason.
+- `signatureTypesNotExportedOnPurpose` has the types that we decided not to export, each with a reason.
 
-The same test makes sure that the public API does not lead to `RechartsRootState`, at any depth.
+Types marked `@internal` are exempt, and have the opposite rule:
+
+### `@internal` Tag Enforcement (`internal-tag.spec.ts`)
+
+Put a JSDoc `@internal` tag on any type, component, hook, function or constant in `src` that must never become
+public API:
+
+```ts
+/**
+ * @internal
+ */
+export type RechartsRootState = {};
+```
+
+The test then fails when that declaration:
+
+- is exported from `src/index.ts`, under any name;
+- is mentioned by name in a public signature, directly or through other types that are not exported.
+
+An internal type may still contribute its members to a public one - through `extends`, an intersection,
+or `Omit` and similar. Users see those members, but not the internal name.
+
+The tag works on whole declarations. On a single property it has no effect.
+
+Leaks that predate this rule are grandfathered in `internalDeclarationsGrandfatheredInSignatures`,
+which may only shrink.
 
 ### API Documentation Generator (`generateApiDoc.ts`)
 

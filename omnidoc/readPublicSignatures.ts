@@ -1,11 +1,11 @@
 import { Node, Project, Symbol as TsMorphSymbol, SyntaxKind } from 'ts-morph';
 
 /**
- * A type declared in `src`, identified by where it is declared because names alone are not unique:
+ * A type, component, function or constant declared in `src`, identified by where it is declared because names alone are not unique:
  * several modules have their own `Props`, or an internal type that shares its name with a public one.
  * For example `util/types#CategoricalDomain`.
  */
-export type TypeId = string;
+export type DeclarationId = string;
 
 type IsExposed = (memberName: string) => boolean;
 
@@ -18,10 +18,10 @@ type Mixin = {
   isExposed: IsExposed;
 };
 
-type TypeReference = {
+type Reference = {
   /** More than one when interfaces merge. */
   declarations: ReadonlyArray<Node>;
-  id: TypeId;
+  id: DeclarationId;
   /** Undefined when users see the type by its name. */
   mixin: Mixin | undefined;
   /** True for `Internal` in `type Alias = Internal`. */
@@ -39,7 +39,7 @@ const ROOT = '/types';
 
 const MAPPING_UTILITIES: ReadonlySet<string> = new Set(['Omit', 'Partial', 'Pick', 'Readonly', 'Required']);
 
-function getTypeId(declaration: Node): TypeId {
+function getDeclarationId(declaration: Node): DeclarationId {
   const path = declaration
     .getSourceFile()
     .getFilePath()
@@ -107,6 +107,19 @@ function isMember(node: Node): boolean {
  */
 function isValue(node: Node): boolean {
   return Node.isFunctionDeclaration(node) || Node.isVariableDeclaration(node) || isMember(node);
+}
+
+function isTaggedInternal(declaration: Node): boolean {
+  // Overloads and merged interfaces have several declarations, and any of them can have the tag
+  const declarations = declaration.getSymbol()?.getDeclarations() ?? [declaration];
+  return declarations.some(node => {
+    // The JSDoc of `export const X = ...` sits on the statement
+    const documented = Node.isVariableDeclaration(node) ? node.getVariableStatement() : node;
+    return (
+      Node.isJSDocable(documented) &&
+      documented.getJsDocs().some(jsDoc => jsDoc.getTags().some(tag => tag.getTagName() === 'internal'))
+    );
+  });
 }
 
 const everyMember: IsExposed = () => true;
@@ -197,25 +210,28 @@ function isHiddenMember(node: Node, declaration: Node, isExposed: IsExposed, sid
   return mixin != null && !(isExposed(name) && mixin.isExposed(name));
 }
 
-function getTypeReferences(
+function getReferences(
   declaration: Node,
   isExposed: IsExposed = everyMember,
   side: ClassSide = 'both',
   visitedValues: Set<Node> = new Set([declaration]),
-): ReadonlyArray<TypeReference> {
-  const result: TypeReference[] = [];
+): ReadonlyArray<Reference> {
+  const result: Reference[] = [];
   declaration.forEachDescendant((node, traversal) => {
     if (isHiddenMember(node, declaration, isExposed, side)) {
       traversal.skip();
       return;
     }
     const referenced = getReferencedDeclarations(node);
-    const namedTypes = referenced.filter(isNamedType);
-    const [namedType] = namedTypes;
-    if (namedType != null) {
+    // Other values have no type name to report, but `@internal` ones must not be mentioned at all.
+    const named = referenced.filter(
+      candidate => isNamedType(candidate) || (isValue(candidate) && isTaggedInternal(candidate)),
+    );
+    const [first] = named;
+    if (first != null) {
       result.push({
-        declarations: namedTypes,
-        id: getTypeId(namedType),
+        declarations: named,
+        id: getDeclarationId(first),
         mixin: getMixin(node, declaration),
         isPlainAlias: Node.isTypeAliasDeclaration(declaration) && declaration.getTypeNode() === node,
         isTypeof: Node.isTypeQuery(node) || (Node.isImportTypeNode(node) && node.compilerNode.isTypeOf),
@@ -224,7 +240,7 @@ function getTypeReferences(
     for (const value of referenced) {
       if (isValue(value) && !visitedValues.has(value)) {
         visitedValues.add(value);
-        result.push(...getTypeReferences(value, everyMember, 'both', visitedValues));
+        result.push(...getReferences(value, everyMember, 'both', visitedValues));
       }
     }
   });
@@ -239,7 +255,7 @@ function getTypeReferences(
  * - declarations keep the names of type aliases, resolved types often lose them.
  */
 export class PublicSignatureReader {
-  private readonly publicDeclarations: ReadonlyMap<TypeId, { exportName: string; declaration: Node }>;
+  private readonly publicDeclarations: ReadonlyMap<DeclarationId, { exportName: string; declaration: Node }>;
 
   constructor(sourceProject: Project, indexPath: string) {
     const sourceRoot = sourceProject.getSourceFileOrThrow(indexPath).getDirectoryPath();
@@ -266,12 +282,12 @@ export class PublicSignatureReader {
       project.createSourceFile(`${ROOT}${relativePath}`, declarations.getText());
     }
 
-    const publicDeclarations = new Map<TypeId, { exportName: string; declaration: Node }>();
+    const publicDeclarations = new Map<DeclarationId, { exportName: string; declaration: Node }>();
     for (const [exportName, declarations] of project
       .getSourceFileOrThrow(`${ROOT}/index.d.ts`)
       .getExportedDeclarations()) {
       declarations.forEach((declaration, overload) => {
-        const id = getTypeId(declaration);
+        const id = getDeclarationId(declaration);
         publicDeclarations.set(overload === 0 ? id : `${id}(${overload})`, { exportName, declaration });
       });
     }
@@ -285,76 +301,111 @@ export class PublicSignatureReader {
   /**
    * Returns every type that a public declaration mentions by name, but that `index.ts` does not export,
    * together with the names of the exports that mention it.
+   * Declarations marked `@internal` are left out, because they must not be exported. See `getInternalMentions`.
    *
    * It looks one level deep on purpose: exporting a type makes it a public declaration,
    * so whatever that type mentions is then checked too.
    */
-  getUnexportedSignatureTypes(): ReadonlyMap<TypeId, ReadonlyArray<string>> {
-    const result = new Map<TypeId, Set<string>>();
+  getUnexportedSignatureTypes(): ReadonlyMap<DeclarationId, ReadonlyArray<string>> {
+    const result = new Map<DeclarationId, Set<string>>();
     for (const { exportName, declaration } of this.publicDeclarations.values()) {
-      for (const id of this.getMentionedInternalTypes(declaration, everyMember, 'both', [])) {
+      for (const { id, declarations } of this.getUnexportedMentions(declaration)) {
+        if (declarations.some(isTaggedInternal)) {
+          continue;
+        }
         const mentionedBy = result.get(id) ?? new Set<string>();
         mentionedBy.add(exportName);
         result.set(id, mentionedBy);
       }
     }
     return new Map(
-      Array.from(result, ([id, mentionedBy]): [TypeId, ReadonlyArray<string>] => [id, Array.from(mentionedBy).sort()]),
+      Array.from(result, ([id, mentionedBy]): [DeclarationId, ReadonlyArray<string>] => [
+        id,
+        Array.from(mentionedBy).sort(),
+      ]),
     );
   }
 
   /**
+   * Returns the names of all exports of `index.ts` whose declaration is marked `@internal`.
+   */
+  getInternalExports(): ReadonlyArray<string> {
+    const result = new Set<string>();
+    for (const { exportName, declaration } of this.publicDeclarations.values()) {
+      if (isTaggedInternal(declaration)) {
+        result.add(exportName);
+      }
+    }
+    return Array.from(result).sort();
+  }
+
+  /**
+   * Returns every `@internal` declaration that the public API mentions by name,
+   * together with the ways to get there, for example `useFoo > types#FooOptions`.
+   *
+   * Unlike `getUnexportedSignatureTypes` this follows unexported types too. They are not checked
+   * on their own, so an internal declaration that they mention would go unnoticed.
+   */
+  getInternalMentions(): ReadonlyMap<DeclarationId, ReadonlyArray<string>> {
+    const result = new Map<DeclarationId, Set<string>>();
+    const visited = new Set<DeclarationId>();
+    const queue: Array<{ declarations: ReadonlyArray<Node>; route: ReadonlyArray<string> }> = [];
+    for (const { exportName, declaration } of this.publicDeclarations.values()) {
+      queue.push({ declarations: [declaration], route: [exportName] });
+    }
+    // The queue grows while we iterate over it. Breadth first, so that the routes are the shortest ones.
+    for (const { declarations, route } of queue) {
+      for (const reference of declarations.flatMap(declaration => this.getUnexportedMentions(declaration))) {
+        const { id } = reference;
+        // A route through the declaration itself, as in a recursive type, says nothing new.
+        if (!route.includes(id) && reference.declarations.some(isTaggedInternal)) {
+          const routes = result.get(id) ?? new Set<string>();
+          routes.add(route.join(' > '));
+          result.set(id, routes);
+        }
+        if (!visited.has(id)) {
+          visited.add(id);
+          queue.push({ declarations: reference.declarations, route: [...route, id] });
+        }
+      }
+    }
+    return new Map(
+      Array.from(result, ([id, routes]): [DeclarationId, ReadonlyArray<string>] => [id, Array.from(routes).sort()]),
+    );
+  }
+
+  /**
+   * Returns what the declaration mentions by name and `index.ts` does not export.
+   *
    * Internal mixins do not need to be exported, but their members look like members of the public type,
    * so the types that those members mention do.
    */
-  private getMentionedInternalTypes(
+  private getUnexportedMentions(
     declaration: Node,
-    isExposed: IsExposed,
-    side: ClassSide,
-    path: ReadonlyArray<Node>,
-  ): ReadonlyArray<TypeId> {
+    isExposed: IsExposed = everyMember,
+    side: ClassSide = 'both',
+    path: ReadonlyArray<Node> = [],
+  ): ReadonlyArray<Reference> {
     if (path.includes(declaration)) {
       return [];
     }
     const isInsideMixin = path.length > 0;
-    return getTypeReferences(declaration, isExposed, side).flatMap(reference => {
+    return getReferences(declaration, isExposed, side).flatMap(reference => {
       if (this.publicDeclarations.has(reference.id)) {
         return [];
       }
       // Users do not see the name of an internal alias, so they do not see what it is an alias of either.
       const mixin = isInsideMixin && reference.isPlainAlias ? { isExposed: everyMember } : reference.mixin;
       if (mixin == null) {
-        return [reference.id];
+        return [reference];
       }
       const isMemberExposed: IsExposed = name => isExposed(name) && mixin.isExposed(name);
       // A class inherits both the instance and the static members from its parent class.
       const inheritedSide = Node.isClassDeclaration(declaration) ? side : 'instance';
       const mixinSide = reference.isTypeof ? 'static' : inheritedSide;
       return reference.declarations.flatMap(mixinDeclaration =>
-        this.getMentionedInternalTypes(mixinDeclaration, isMemberExposed, mixinSide, [...path, declaration]),
+        this.getUnexportedMentions(mixinDeclaration, isMemberExposed, mixinSide, [...path, declaration]),
       );
     });
-  }
-
-  /**
-   * Returns every type that is a part of the public API or can be reached from it, at any depth, mixins included.
-   */
-  getAllReachableTypes(): ReadonlySet<TypeId> {
-    const reached = new Set<TypeId>();
-    for (const { declaration } of this.publicDeclarations.values()) {
-      if (isNamedType(declaration)) {
-        reached.add(getTypeId(declaration));
-      }
-    }
-    const queue = Array.from(this.publicDeclarations.values(), ({ declaration }) => declaration);
-    for (let declaration = queue.pop(); declaration != null; declaration = queue.pop()) {
-      for (const reference of getTypeReferences(declaration)) {
-        if (!reached.has(reference.id)) {
-          reached.add(reference.id);
-          queue.push(...reference.declarations);
-        }
-      }
-    }
-    return reached;
   }
 }
