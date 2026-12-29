@@ -1,26 +1,40 @@
-import { generateMockData, RechartsDevtools } from '@recharts/devtools';
-import { Brush, CartesianGrid, Legend, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts';
+import { generateMockData, MockDataType, RechartsDevtools } from '@recharts/devtools';
+import {
+  Brush,
+  CartesianGrid,
+  createHorizontalChart,
+  DotType,
+  Legend,
+  Line,
+  LineChart,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { CSSProperties } from 'react';
 
-const data = generateMockData(60, 134);
-
-const chartStyle = { width: '100%', maxWidth: '700px', aspectRatio: 1.618 };
+const data: ReadonlyArray<MockDataType> = generateMockData(60, 134);
+const Typed = createHorizontalChart<MockDataType>()({ LineChart, Line, XAxis, YAxis, Brush });
+const chartStyle: CSSProperties = { width: '100%', maxWidth: '700px', aspectRatio: 1.618 };
+// Use clipDot: true|false to clip or not clip dots at the edge of the plot area
+const dotProps: DotType = { clipDot: false };
 
 export default function PanoramaExample() {
   return (
-    <LineChart style={chartStyle} responsive data={data}>
+    <Typed.LineChart style={chartStyle} responsive data={data}>
       <CartesianGrid />
-      <XAxis dataKey="label" />
-      <YAxis width="auto" />
+      <Typed.XAxis dataKey="label" />
+      <Typed.YAxis width="auto" />
       <Tooltip />
       <Legend position="top" />
-      <Line dataKey="x" />
-      <Line dataKey="y" />
-      <Brush dataKey="label" height={60} startIndex={10} endIndex={30}>
-        {/* The preview needs no data and no size: it gets both from the chart and the Brush around it */}
-        <Line dataKey="x" dot={false} isAnimationActive={false} />
-        <Line dataKey="y" dot={false} isAnimationActive={false} />
-      </Brush>
+      <Typed.Line dataKey="x" dot={dotProps} />
+      <Typed.Line dataKey="y" />
+      <Typed.Brush dataKey="label" height={60} startIndex={10} endIndex={30}>
+        {/* The preview gets both data and size from the chart and the surrounding Brush. It has dot={false} to declutter the view. */}
+        <Typed.Line dataKey="x" dot={false} isAnimationActive={false} />
+        <Typed.Line dataKey="y" dot={false} isAnimationActive={false} />
+      </Typed.Brush>
       <RechartsDevtools />
-    </LineChart>
+    </Typed.LineChart>
   );
 }

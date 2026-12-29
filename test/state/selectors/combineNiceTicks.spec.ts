@@ -276,4 +276,33 @@ describe('combineNiceTicksInViewport', () => {
     expect(ticks.length).toBeLessThanOrEqual(5);
     expect(new Set(ticks).size).toBe(ticks.length);
   });
+
+  it('should keep the ticks when panning adds a floating point error to the width of the viewport', () => {
+    const steps = Array.from({ length: 90 }, (_, i) => {
+      const start = 0.3 + (i * 0.2) / 400;
+      const ticks = combineNiceTicksInViewport(
+        [0],
+        axisSettings,
+        [0, 100],
+        { start, end: start + 0.2 },
+        false,
+        'linear',
+      );
+      return Number(ticks?.[1]) - Number(ticks?.[0]);
+    });
+    expect(steps[0]).toBeGreaterThan(0);
+    expect(new Set(steps).size).toBe(1);
+  });
+
+  it('should return whole blocks of ticks, up to the ends of the domain', () => {
+    const inBlocks = (start: number, end: number) =>
+      combineNiceTicksInViewport([0], axisSettings, [0, 1000], { start, end }, false, 'linear', 10);
+    // The ticks are 25 apart, so the block of the 10th to the 19th tick starts at 250.
+    const ticks = inBlocks(0.3, 0.4);
+    expect(ticks?.[0]).toBe(250);
+    expect(inBlocks(0.31, 0.41)).toEqual(ticks);
+    expect(ticks?.length).toBe(10);
+    expect(inBlocks(0.9, 1)?.at(-1)).toBe(1000);
+    expect(inBlocks(0, 0.1)?.[0]).toBe(0);
+  });
 });

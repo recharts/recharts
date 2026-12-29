@@ -2,6 +2,7 @@ import { createSelector } from 'reselect';
 import type { RechartsRootState } from '../store';
 import { AxisId, defaultAxisId } from '../cartesianAxisSlice';
 import type { ValueAxisFit, ZoomControl } from '../zoomSlice';
+import { selectIsZoomSupported } from './zoomSelectors';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import {
   AllAxisSettings,
@@ -21,14 +22,17 @@ import {
   DataIndexRange,
   dataIndexesInViewport,
   DataPlacement,
+  hasDataOnAxis,
   isDataIndexInViewport,
+  isSameDataIndexes,
   narrowestDataWidth,
 } from '../../util/zoom/dataIndexViewport';
 import type { RechartsScale } from '../../util/scale/RechartsScale';
 
 /*
  * The data visible in the zoom viewport of the categorical axis, as data indexes. A Brush selects
- * data by index, and its value axis fits the visible data, so only the Brush imports this module.
+ * data by index, and its value axis fits the visible data. Only the Brush and `useVisibleDataRange` import
+ * this module.
  */
 
 /** The `ZoomAndPan` that the Brush follows, or `undefined` when the chart has none. The one mounted last wins. */
@@ -125,15 +129,23 @@ export function isSamePlacement(a: DataPlacement | undefined, b: DataPlacement |
 const toCategoryKey = (value: unknown): unknown => (value instanceof Date ? value.getTime() : value);
 
 /**
- * With `allowDuplicatedCategory={false}`, the data points with the same category share one place on the axis.
+ * The places of the data points on a category axis are not always one for each, in the order of the data:
+ * - With `allowDuplicatedCategory={false}`, the data points with the same category share one place.
+ * - A data point without a category, such as `null`, has no place, and the next ones move up. The exception is
+ *   duplicated categories that do not share a place: then the axis has a place for each index of the data.
+ *
  * Finds the place of each data point, or `undefined` when each has its own, in the order of the data.
  */
-const selectSharedCategories: (
+const selectCategoryPlaces: (
   state: RechartsRootState,
 ) => { count: number; categoryOfIndex: ReadonlyArray<number> } | undefined = /* @__PURE__ */ createSelector(
   [selectChartDataArray, selectCategoricalZoomAxisSettings, selectCategoricalZoomAxisDomain],
   (data, axis, domain) => {
-    if (axis?.type !== 'category' || axis.dataKey == null || axis.allowDuplicatedCategory || domain == null) {
+    if (axis?.type !== 'category' || axis.dataKey == null || domain == null) {
+      return undefined;
+    }
+    // A domain shorter than the data has the categories without the missing ones. Otherwise nothing is missing.
+    if (axis.allowDuplicatedCategory && domain.length >= data.length) {
       return undefined;
     }
     const places = new Map<unknown, number>();
@@ -152,8 +164,9 @@ const selectSharedCategories: (
 
 /**
  * Where the chart data is along the categorical axis, for translating between data indexes and the
- * viewport. Points on a number axis are where their values are; data on a category axis is evenly
- * spaced, in bands when the axis has them. Returns the same object until the data points move.
+ * viewport. Points on a number axis, or on a category axis with a continuous scale such as `linear`, are where
+ * their values are; other data on a category axis is evenly spaced, in bands when the axis has them. Returns
+ * the same object until the data points move.
  */
 export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | undefined =
   /* @__PURE__ */ createSelector(
@@ -162,13 +175,14 @@ export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | 
       selectCategoricalZoomAxisSettings,
       selectCategoricalZoomAxisScale,
       selectIsCategoricalZoomAxisFlipped,
-      selectSharedCategories,
+      selectCategoryPlaces,
     ],
-    (data, axis, scale, isFlipped, sharedCategories): DataPlacement | undefined => {
+    (data, axis, scale, isFlipped, categoryPlaces): DataPlacement | undefined => {
       if (axis == null || scale == null) {
         return undefined;
       }
-      if (axis.type === 'number' && axis.dataKey != null) {
+      // Only band and point scales have a bandwidth. The others place categories by value too, not evenly.
+      if (axis.dataKey != null && (axis.type === 'number' || scale.bandwidth == null)) {
         const [rangeStart = 0, rangeEnd = 0] = scale.range();
         const span = rangeEnd - rangeStart;
         // The scale is zoomed, but its range is the whole axis stretched, so these fractions do not change with zoom.
@@ -185,12 +199,12 @@ export const selectDataPlacement: (state: RechartsRootState) => DataPlacement | 
         return { kind: 'points', positions };
       }
       if ((scale.bandwidth?.() ?? 0) > 0) {
-        return sharedCategories == null
+        return categoryPlaces == null
           ? { kind: 'bands', count: data.length }
-          : { kind: 'bands', count: sharedCategories.count, bandOfIndex: sharedCategories.categoryOfIndex };
+          : { kind: 'bands', count: categoryPlaces.count, bandOfIndex: categoryPlaces.categoryOfIndex };
       }
-      if (sharedCategories != null) {
-        const { count, categoryOfIndex } = sharedCategories;
+      if (categoryPlaces != null) {
+        const { count, categoryOfIndex } = categoryPlaces;
         return {
           kind: 'points',
           positions: categoryOfIndex.map(category => (count > 1 ? category / (count - 1) : category + 0.5)),
@@ -223,8 +237,7 @@ const selectZoomedDataIndexes: (state: RechartsRootState) => DataIndexRange = /*
     placement == null ? fullDataIndexes : dataIndexesInViewport(placement, viewport),
   {
     memoizeOptions: {
-      resultEqualityCheck: (a: DataIndexRange, b: DataIndexRange) =>
-        a.startIndex === b.startIndex && a.endIndex === b.endIndex,
+      resultEqualityCheck: isSameDataIndexes,
     },
   },
 );
@@ -238,6 +251,29 @@ export function selectVisibleDataIndexes(state: RechartsRootState): DataIndexRan
     return selectFullDataIndexes(state);
   }
   return selectZoomedDataIndexes(state);
+}
+
+const selectHasDataOnAxis: (state: RechartsRootState) => boolean = /* @__PURE__ */ createSelector(
+  [selectDataPlacement, selectCategoricalZoomAxisSettings],
+  (placement, axis) => {
+    // The rows have no value on a number axis without a `dataKey`. The Brush spaces them evenly there.
+    if (axis?.type === 'number' && axis.dataKey == null) {
+      return false;
+    }
+    return placement != null && hasDataOnAxis(placement);
+  },
+);
+
+/**
+ * Same as {@link selectVisibleDataIndexes}, but `undefined` when no index points to a visible row: when the
+ * chart itself has no data, for example because its graphical items bring their own, when none of its data has
+ * a place on the axis, or when it cannot zoom.
+ */
+export function selectVisibleDataRange(state: RechartsRootState): DataIndexRange | undefined {
+  if (!selectIsZoomSupported(state) || !selectHasDataOnAxis(state)) {
+    return undefined;
+  }
+  return selectVisibleDataIndexes(state);
 }
 
 const selectVisibleIndexes: (state: RechartsRootState) => ReadonlyArray<number> = /* @__PURE__ */ createSelector(

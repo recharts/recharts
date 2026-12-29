@@ -55,7 +55,7 @@ describe('useZoomGestures', () => {
 
   it('reports every installed gesture with its settings and the bindings in effect', () => {
     const wheel = { ...defaultZoomWheelBindings, zoom: [{ modifiers: ['Alt'] }] } as const;
-    render(chart({ wheel, zoomFactor: 2, axisInteractions: false, maxZoom: 10 }));
+    render(chart({ wheel, zoomFactor: 2, regions: ['plot'], maxZoom: 10 }));
 
     expect(gestures).toEqual({
       wheel: { maxZoom: 10, regions: ['plot'], zoomFactor: 2, panStep: 0.0015, bindings: wheel },

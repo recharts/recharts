@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import type { RechartsRootState } from '../state/store';
 import { setZoomAnimation } from '../state/zoomSlice';
@@ -8,7 +8,8 @@ import { IDENTITY_PROJECTION, ZoomProjection } from '../util/zoom/projection';
 import { LineLengths, unzoomedLineLengths } from '../cartesian/lineLengths';
 import { noop } from '../util/DataUtils';
 import type { AnimationInterpolateFn } from './AnimatedItems';
-import type { CartesianLayout } from '../util/types';
+import type { CartesianLayout, CartesianTickItem } from '../util/types';
+import type { GetTicksInput, LabelSizeCache } from '../cartesian/getTicks';
 
 /*
  * Animated cartesian series (Line, Area, Bar, Scatter) keep animating smoothly while the chart zooms:
@@ -114,6 +115,28 @@ export type OffScreenBox = {
  */
 export type IsOffScreen = (box: OffScreenBox, ...shapes: ReadonlyArray<unknown>) => boolean;
 
+/** Chooses which of the ticks to show, so that their labels do not overlap. */
+export type ChooseTicks = (
+  input: GetTicksInput,
+  fontSize?: string,
+  letterSpacing?: string,
+) => ReadonlyArray<CartesianTickItem>;
+
+/** How a zoomed axis chooses which ticks to show. They replace `getTicks`. */
+export type TickChoosers = {
+  readonly chooseAxisTicks: ChooseTicks;
+  /** The same ticks, but including those that the axis leaves out because their label does not fit in the chart. */
+  readonly chooseGridTicks: ChooseTicks;
+};
+
+type AxisSelector<T, Args extends ReadonlyArray<unknown> = []> = (
+  state: RechartsRootState,
+  axisType: 'xAxis' | 'yAxis',
+  axisId: AxisId,
+  isPanorama: boolean,
+  ...args: Args
+) => T;
+
 /**
  * The functions that animated series call to animate through zoom. See `zoomAwareAnimation` for the
  * real ones, and {@link noZoomAnimation} for the defaults.
@@ -160,6 +183,13 @@ export type ZoomAnimation = {
     yAxisId: AxisId,
     isPanorama: boolean,
   ) => IsOffScreen | undefined;
+  /**
+   * All ticks of an axis, for `selectTickChoosers` to choose from. Without it, an axis selects its visible ticks.
+   * There is no default here, because it would bundle the axis selectors with components that do not need them.
+   */
+  readonly selectTicks?: AxisSelector<ReadonlyArray<CartesianTickItem> | undefined>;
+  /** Replaces the way an axis and its grid choose ticks, or `undefined` to keep it. */
+  readonly selectTickChoosers: AxisSelector<TickChoosers | undefined, [sizeCache: LabelSizeCache]>;
 };
 
 const selectNoProjection = (): ZoomProjection => IDENTITY_PROJECTION;
@@ -187,6 +217,7 @@ export const noZoomAnimation: ZoomAnimation = {
   interpolator: interpolate => interpolate,
   lineLengths: unzoomedLineLengths,
   selectIsOffScreen: noop,
+  selectTickChoosers: noop,
 };
 
 /** The zoom animation functions of the chart: the zoom-aware ones once a zoom control registered them. */
@@ -236,6 +267,24 @@ export function useIsOffScreen(xAxisId: AxisId, yAxisId: AxisId): IsOffScreen | 
   const { selectIsOffScreen } = useZoomAnimation();
   const isPanorama = useIsPanorama();
   return useAppSelector(state => selectIsOffScreen(state, xAxisId, yAxisId, isPanorama));
+}
+
+/**
+ * Makes the ticks of a zoomed axis, and the lines of its grid, move with the data when the chart pans.
+ *
+ * @returns `undefined` when the axis is not zoomed: then choose ticks with `getTicks`
+ */
+export function useTickChoosers(
+  axisType: 'xAxis' | 'yAxis' | undefined,
+  axisId: AxisId | undefined,
+): TickChoosers | undefined {
+  const { selectTickChoosers } = useZoomAnimation();
+  // Measuring labels is slow, so remember their sizes for as long as the component lives.
+  const [sizeCache] = useState((): LabelSizeCache => new Map());
+  const isPanorama = useIsPanorama();
+  return useAppSelector(state =>
+    axisType == null || axisId == null ? undefined : selectTickChoosers(state, axisType, axisId, isPanorama, sizeCache),
+  );
 }
 
 /**

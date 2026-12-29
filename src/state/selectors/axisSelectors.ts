@@ -1485,12 +1485,7 @@ export const combineNiceTicks = (
       return getNiceTickValues(axisDomain, axisSettings.tickCount, axisSettings.allowDecimals, niceTicks);
     }
     if (axisSettings.type === 'number') {
-      return getTickValuesFixedDomain(
-        axisDomain as NumberDomain,
-        axisSettings.tickCount,
-        axisSettings.allowDecimals,
-        niceTicks,
-      );
+      return getTickValuesFixedDomain(axisDomain, axisSettings.tickCount, axisSettings.allowDecimals, niceTicks);
     }
   }
 
@@ -1503,12 +1498,7 @@ export const combineNiceTicks = (
     }
 
     if (axisSettings.type === 'number' && isWellFormedNumberDomain(axisDomain)) {
-      return getTickValuesFixedDomain(
-        axisDomain as NumberDomain,
-        axisSettings.tickCount,
-        axisSettings.allowDecimals,
-        'adaptive',
-      );
+      return getTickValuesFixedDomain(axisDomain, axisSettings.tickCount, axisSettings.allowDecimals, 'adaptive');
     }
   }
 
@@ -1817,7 +1807,7 @@ export const selectCheckedAxisDomain: (
   combineCheckedDomain,
 );
 
-const selectViewportForAxisType = (state: RechartsRootState, axisType: RenderableAxisType): AxisViewport => {
+export const selectViewportForAxisType = (state: RechartsRootState, axisType: RenderableAxisType): AxisViewport => {
   if (axisType === 'xAxis') {
     return state.zoom.viewport.x;
   }
@@ -2170,7 +2160,7 @@ export const combineDuplicateDomain = (
   const isCategorical = isCategoricalAxis(chartLayout, axisType);
   const allData = appliedValues.map(av => av.value);
   const validData = allData.filter(v => v != null);
-  if (dataKey && isCategorical && type === 'category' && allowDuplicatedCategory && hasDuplicate(validData)) {
+  if (dataKey != null && isCategorical && type === 'category' && allowDuplicatedCategory && hasDuplicate(validData)) {
     return allData;
   }
   return undefined;
@@ -2363,6 +2353,11 @@ export const combineNiceTicksInViewport = (
   viewport: AxisViewport,
   isPanorama: boolean,
   realScaleType: string | undefined,
+  /**
+   * Returns the ticks in whole blocks of this many, as far as the domain goes. The blocks have fixed
+   * borders, so the ticks stay the same while the viewport pans inside of a block.
+   */
+  blockSize: number = 1,
 ): ReadonlyArray<number> | undefined => {
   if (
     niceTicks == null ||
@@ -2386,7 +2381,8 @@ export const combineNiceTicksInViewport = (
    * pan keeps the same tick values and only a zoom changes them.
    */
   const ticksOfWidth = getNiceTickValues(
-    [0, high - low],
+    // Rounded, because the width has a different floating point error at every step of a pan.
+    [0, Number((high - low).toPrecision(12))],
     axisSettings.tickCount,
     axisSettings.allowDecimals,
     axisSettings.niceTicks === 'snap125' ? 'snap125' : 'adaptive',
@@ -2395,8 +2391,15 @@ export const combineNiceTicksInViewport = (
   if (!(step > 0)) {
     return niceTicks;
   }
-  const firstMultiple = Math.ceil(low / step - 1e-9);
-  const tickCount = Math.floor(high / step + 1e-9) - firstMultiple + 1;
+  const firstMultiple = Math.max(
+    Math.floor(Math.ceil(low / step - 1e-9) / blockSize) * blockSize,
+    Math.ceil(Math.min(domainStart, domainEnd) / step - 1e-9),
+  );
+  const lastMultiple = Math.min(
+    (Math.floor(Math.floor(high / step + 1e-9) / blockSize) + 1) * blockSize - 1,
+    Math.floor(Math.max(domainStart, domainEnd) / step + 1e-9),
+  );
+  const tickCount = lastMultiple - firstMultiple + 1;
   /*
    * Rounded, so that floating point errors do not show in the labels. The precision follows the step and
    * not the value: a timestamp has more digits than its ticks are apart.

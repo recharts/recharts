@@ -112,7 +112,7 @@ export function ZoomAndPanGuide() {
             <td>Wheel or drag over an axis</td>
             <td>As over the plot, but only for that axis.</td>
             <td>
-              <code>axisInteractions</code>
+              <code>regions</code>
             </td>
           </tr>
           <tr>
@@ -182,10 +182,10 @@ export function ZoomAndPanGuide() {
       </p>
       <p>
         With a matching <code>Ctrl</code> or <code>Cmd</code> binding, including the default trackpad pinch binding, the
-        page neither scrolls nor zooms while the pointer is over the plot or, with <code>axisInteractions</code>, an
-        axis, also when the chart is at a zoom limit. Without those keys, the page scrolls where the viewport cannot
-        change, for example when panning past an edge. A continuous scroll that reaches such a limit stays with the
-        chart, so the page does not jump; scroll again after a short pause to move the page.
+        page neither scrolls nor zooms while the pointer is over one of the <code>regions</code>, by default the plot
+        and the axes, also when the chart is at a zoom limit. Without those keys, the page scrolls where the viewport
+        cannot change, for example when panning past an edge. A continuous scroll that reaches such a limit stays with
+        the chart, so the page does not jump; scroll again after a short pause to move the page.
       </p>
       <p>
         The zoom is proportional to the size of the scroll. <code>zoomFactor</code> is the factor of one notch of a
@@ -299,6 +299,20 @@ export function ZoomAndPanGuide() {
         changes. Over an axis band a binding changes only that axis, and does nothing when its <code>axis</code> leaves
         it out. The keyboard pan actions name their dimension, so they take no <code>axis</code>.
       </p>
+      <p>
+        The <code>regions</code> say where wheel, pointer and touch gestures may start: over the <code>{`'plot'`}</code>
+        , the <code>{`'xAxis'`}</code> or the <code>{`'yAxis'`}</code>, by default all three. Elsewhere the input is
+        left to the page. A mouse or pen selection starts only on the plot, so it needs <code>{`'plot'`}</code> in the
+        list. The keyboard has no region. To use different inputs in different regions, render a component for each:
+      </p>
+      <pre>{`import { defaultZoomWheelBindings, ZoomWheel } from 'recharts';
+
+// Over the y axis the wheel zooms with or without Ctrl or Cmd. Over the plot it needs one of them, as usual.
+<ZoomWheel
+  regions={['yAxis']}
+  bindings={{ ...defaultZoomWheelBindings, zoom: [{}, ...defaultZoomWheelBindings.zoom] }}
+/>
+<ZoomWheel regions={['plot']} />`}</pre>
       <p>
         To zoom and pan only one dimension, spread one of the exported presets. Each has the bindings of every gesture:{' '}
         <code>zoomBindingsXY</code> is the defaults, and <code>zoomBindingsX</code> and <code>zoomBindingsY</code> are
@@ -428,6 +442,28 @@ export function ZoomAndPanGuide() {
   }, []);
   return null;
 }`}</pre>
+
+      <h2>The visible rows</h2>
+      <p>
+        <code>useVisibleDataRange()</code> returns which rows of the chart <code>data</code> are visible, as{' '}
+        <code>{`{ startIndex, endIndex }`}</code>, both included. Use it to load more detail for the visible range. It
+        works with gestures, <code>&lt;Brush /&gt;</code> and <code>useZoom()</code>, and on both band and point axes.
+        The component renders again only when the indexes change, not with every step of a pan:
+      </p>
+      <pre>{`function LoadVisibleRows({ onRangeChange }) {
+  const range = useVisibleDataRange();
+  useEffect(() => {
+    if (range != null) {
+      onRangeChange(range.startIndex, range.endIndex);
+    }
+  }, [range, onRangeChange]);
+  return null;
+}`}</pre>
+      <p>
+        The indexes point to the <code>data</code> of the chart. The hook returns <code>undefined</code> when the chart
+        has none, for example when each <code>&lt;Line data /&gt;</code> brings its own. If the data is not sorted along
+        the axis, some rows between the two indexes can be off-screen.
+      </p>
 
       <h2>The viewport in your own state</h2>
       <p>

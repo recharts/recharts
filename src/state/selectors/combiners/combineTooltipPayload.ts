@@ -127,7 +127,7 @@ export const combineTooltipPayload = (
     const finalNameKey: DataKey<any> | undefined = settings?.nameKey; // ?? tooltipAxis?.nameKey;
     let tooltipPayload: unknown;
     if (
-      tooltipAxisDataKey &&
+      tooltipAxisDataKey != null &&
       Array.isArray(sliced) &&
       /*
        * If the tooltipEventType is 'axis', we should search for the dataKey in the sliced data

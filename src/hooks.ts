@@ -26,6 +26,8 @@ import {
   panDimension,
   zoomDimension,
 } from './util/zoom/zoomActions';
+import { type DataIndexRange, isSameDataIndexes } from './util/zoom/dataIndexViewport';
+import { selectVisibleDataRange } from './state/selectors/visibleDataSelectors';
 import { axisIncludes } from './chart/zoom/ZoomGestureApi';
 import { useRegisterZoomAnimation } from './animation/zoomAnimationRegistry';
 import { zoomAwareAnimation } from './animation/zoomAwareAnimation';
@@ -605,6 +607,35 @@ export const useZoom = (options?: UseZoomOptions): UseZoomResult => {
   const viewport = useMemo(() => ({ x: { ...zoom.x }, y: { ...zoom.y } }), [zoom]);
 
   return { viewport, isZoomed, setViewport, zoomIn, zoomOut, pan, reset };
+};
+
+/**
+ * Returns which rows of the chart `data` are visible in the current zoom viewport, as the indexes of the first
+ * and the last one, both included. When the chart is not zoomed, that is all of them. Use it, for example, to load
+ * more detailed data for the visible range, or to show how many rows are visible.
+ *
+ * The range follows the zoom however it changes: `ZoomAndPan`, `Brush`, {@link useZoom}, or a chart with the same
+ * `syncId`. The component renders again only when the indexes change, not with every step of a zoom or a pan,
+ * and the returned object stays the same until then, so it can be a dependency of an effect.
+ *
+ * Rows are measured along the categorical axis: the x axis, or the y axis in a chart with `layout="vertical"`.
+ * - Where the axis has bands, as with a `Bar`, a row counts as visible when any part of its band is.
+ * - Otherwise, a row counts when its point is visible. If there is no point in the viewport, both
+ *   indexes are of the point nearest to its middle.
+ * - If the data is not sorted along the axis, some of the rows between the two indexes can be off-screen.
+ *
+ * Returns `undefined` when the chart itself has no data, for example when each `<Line data={...}>` brings its own,
+ * when none of the rows has a value on the axis, and in charts that cannot be zoomed, such as polar charts.
+ *
+ * This hook must be used within a chart context (inside a `<LineChart>`, `<BarChart>`, etc.).
+ * This hook returns `undefined` if used outside a chart context.
+ *
+ * @returns Indexes of the first and the last visible row of the chart data, or undefined if there are none.
+ * @experimental
+ * @public
+ */
+export const useVisibleDataRange = (): DataIndexRange | undefined => {
+  return useAppSelector<DataIndexRange | undefined>(selectVisibleDataRange, isSameDataIndexes);
 };
 
 /**
