@@ -7,7 +7,7 @@ import {
 } from '@reduxjs/toolkit';
 import * as React from 'react';
 import { AppDispatch, RechartsRootState } from './store';
-import { setActiveMouseOverItemIndex, setMouseOverAxisIndex } from './tooltipSlice';
+import { setActiveMouseOverItemIndex, setMouseOverAxisPointer } from './tooltipSlice';
 import { selectActivePropsFromChartPointer } from './selectors/selectActivePropsFromChartPointer';
 
 import { getRelativeCoordinate } from '../util/getRelativeCoordinate';
@@ -125,9 +125,8 @@ export function createTouchEventMiddleware(): ListenerMiddlewareInstance<Rechart
             const activeProps = selectActivePropsFromChartPointer(currentState, latestTouchPointer);
             if (activeProps?.activeIndex != null) {
               listenerApi.dispatch(
-                setMouseOverAxisIndex({
-                  activeIndex: activeProps.activeIndex,
-                  activeDataKey: undefined,
+                setMouseOverAxisPointer({
+                  pointer: latestTouchPointer,
                   activeCoordinate: activeProps.activeCoordinate,
                 }),
               );

@@ -29,28 +29,30 @@ export type DisplayedStackedData = {
   readonly rowIndexes: Readonly<Record<StackSeriesIdentifier, ReadonlyArray<number>>>;
 };
 
+export type StackedCategoryAxis = Pick<BaseCartesianAxis, 'allowDuplicatedCategory' | 'dataKey'>;
+export type DisplayedStackedItem = {
+  item: DefinitelyStackedGraphicalItem;
+  categoryAxis: StackedCategoryAxis;
+};
+
 /**
- * With `allowDuplicatedCategory={false}`, items stack by category, so that items with their own `data` array
- * stack on each other even if their arrays have a different order or length.
- * When one item has the same category several times, each entry keeps a row of its own:
- * the first entry stacks with the first entries of that category in the other items, the second with the second, and so on.
- *
+ * Each item stacks by its own category axis. Items on the same category axis stack on each other
+ * even if their arrays have a different order or length; different category axes align rows by index.
+ * With `allowDuplicatedCategory={false}` and a category `dataKey`, items stack by category.
+ * When one item has the same category several times, each entry keeps a row of its own: the first stacks
+ * with the first entries of that category in the other items, the second with the second, and so on.
  * Otherwise, items stack by the index in their data.
  */
 export function combineDisplayedStackedData(
-  stackedGraphicalItems: ReadonlyArray<DefinitelyStackedGraphicalItem>,
+  stackedItems: ReadonlyArray<DisplayedStackedItem>,
   { chartData = [] }: ChartDataState,
-  tooltipAxisSettings: BaseCartesianAxis,
 ): DisplayedStackedData {
-  const { allowDuplicatedCategory, dataKey: tooltipDataKey } = tooltipAxisSettings;
-  const stackByIndex = tooltipDataKey == null || allowDuplicatedCategory;
-
   const rows: Array<DisplayedStackedDataPoint> = [];
   const rowIndexes: Record<StackSeriesIdentifier, ReadonlyArray<number>> = {};
-  // The indexes of all rows of each category
-  const rowIndexesByCategory = new Map<string, Array<number>>();
+  // The indexes of all rows of each category, per category axis
+  const rowIndexesByAxis = new Map<StackedCategoryAxis, Map<string | number, number>>();
 
-  stackedGraphicalItems.forEach(item => {
+  stackedItems.forEach(({ item, categoryAxis }) => {
     // If there is no data on the individual item then we use the root chart data
     const resolvedData = item.data ?? chartData;
     if (resolvedData == null || resolvedData.length === 0) {
@@ -58,6 +60,9 @@ export function combineDisplayedStackedData(
       return;
     }
     const stackIdentifier = getStackSeriesIdentifier(item);
+    const stackByIndex = categoryAxis.allowDuplicatedCategory || categoryAxis.dataKey == null;
+    const rowsByKey = rowIndexesByAxis.get(categoryAxis) ?? new Map<string | number, number>();
+    rowIndexesByAxis.set(categoryAxis, rowsByKey);
     // How many entries of each category this item had so far
     const occurrences = new Map<string, number>();
 
@@ -65,13 +70,16 @@ export function combineDisplayedStackedData(
       if (stackByIndex) {
         return index;
       }
-      const category = String(getValueByDataKey(entry, tooltipDataKey, null));
+      const category = String(getValueByDataKey(entry, categoryAxis.dataKey, null));
       const occurrence = occurrences.get(category) ?? 0;
       occurrences.set(category, occurrence + 1);
-      const rowsOfCategory = rowIndexesByCategory.get(category) ?? [];
-      rowIndexesByCategory.set(category, rowsOfCategory);
-      const rowIndex = rowsOfCategory[occurrence] ?? rows.length;
-      rowsOfCategory[occurrence] = rowIndex;
+      const key = `${occurrence}:${category}`;
+      const existing = rowsByKey.get(key);
+      if (existing != null) {
+        return existing;
+      }
+      const rowIndex = rowsByKey.size;
+      rowsByKey.set(key, rowIndex);
       return rowIndex;
     };
 

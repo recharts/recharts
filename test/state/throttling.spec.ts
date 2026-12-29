@@ -6,7 +6,7 @@ import { mouseMoveAction } from '../../src/state/mouseEventsMiddleware';
 import { keyDownAction } from '../../src/state/keyboardEventsMiddleware';
 import { externalEventAction } from '../../src/state/externalEventsMiddleware';
 import { setEventSettings } from '../../src/state/eventSettingsSlice';
-import { mouseLeaveChart, setMouseOverAxisIndex } from '../../src/state/tooltipSlice';
+import { mouseLeaveChart, setKeyboardInteraction } from '../../src/state/tooltipSlice';
 import { getMockDomRect } from '../helper/mockGetBoundingClientRect';
 
 function createMockMousePointer(x: number, y: number): HTMLMousePointer {
@@ -276,9 +276,7 @@ describe('Throttling Middleware', () => {
     it('should call each external event handler with the state of its own chart', () => {
       store.dispatch(setEventSettings({ throttleDelay: 100, throttledEvents: 'all' }));
       otherStore.dispatch(setEventSettings({ throttleDelay: 100, throttledEvents: 'all' }));
-      store.dispatch(
-        setMouseOverAxisIndex({ activeIndex: '1', activeDataKey: undefined, activeCoordinate: { x: 10, y: 20 } }),
-      );
+      store.dispatch(setKeyboardInteraction({ active: true, activeIndex: '1', activeCoordinate: { x: 10, y: 20 } }));
       const handler = vi.fn();
       const otherHandler = vi.fn();
 

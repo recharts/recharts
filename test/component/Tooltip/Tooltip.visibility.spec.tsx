@@ -1150,17 +1150,15 @@ describe('Tooltip visibility', () => {
         axisInteraction: {
           click: {
             active: false,
-            dataKey: undefined,
-            index: null,
             coordinate: undefined,
-            graphicalItemId: undefined,
+            pointer: undefined,
+            anchor: undefined,
           },
           hover: {
             active: false,
-            dataKey: undefined,
-            index: null,
             coordinate: undefined,
-            graphicalItemId: undefined,
+            pointer: undefined,
+            anchor: undefined,
           },
         },
         itemInteraction: {
@@ -1231,15 +1229,12 @@ describe('Tooltip visibility', () => {
         axisInteraction: {
           click: {
             active: false,
-            dataKey: undefined,
-            index: null,
             coordinate: undefined,
-            graphicalItemId: undefined,
+            pointer: undefined,
+            anchor: undefined,
           },
           hover: {
             active: true,
-            dataKey: undefined,
-            index: '5',
             coordinate: {
               angle: -210,
               clockWise: false,
@@ -1253,7 +1248,11 @@ describe('Tooltip visibility', () => {
               x: 177.5255128608411,
               y: 229.28932188134524,
             },
-            graphicalItemId: undefined,
+            pointer: {
+              relativeX: 200,
+              relativeY: 200,
+            },
+            anchor: undefined,
           },
         },
         itemInteraction: {

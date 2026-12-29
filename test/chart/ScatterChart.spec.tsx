@@ -1511,17 +1511,15 @@ describe('Tooltip integration', () => {
         axisInteraction: {
           click: {
             active: false,
-            dataKey: undefined,
-            index: null,
             coordinate: undefined,
-            graphicalItemId: undefined,
+            pointer: undefined,
+            anchor: undefined,
           },
           hover: {
             active: false,
-            dataKey: undefined,
-            index: null,
             coordinate: undefined,
-            graphicalItemId: undefined,
+            pointer: undefined,
+            anchor: undefined,
           },
         },
         itemInteraction: {

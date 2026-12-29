@@ -2,14 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { RechartsRootState } from '../../../src/state/store';
-import { selectStackGroups } from '../../../src/state/selectors/axisSelectors';
+import { selectStackGroups, selectUnfilteredCartesianItems } from '../../../src/state/selectors/axisSelectors';
+import { selectStackedMinPointSizeShift } from '../../../src/state/selectors/barSelectors';
 import {
   shouldReturnFromInitialState,
   shouldReturnUndefinedOutOfContext,
   useAppSelectorWithStableTest,
 } from '../../helper/selectorTestHelpers';
 import { useIsPanorama } from '../../../src/context/PanoramaContext';
-import { Area, AreaChart, Bar, BarChart, Legend, LegendPayload } from '../../../src';
+import { Area, AreaChart, Bar, BarChart, Legend, LegendPayload, Tooltip, XAxis, YAxis } from '../../../src';
 import { PageData } from '../../_data';
 import { createSelectorTestCase } from '../../helper/createSelectorTestCase';
 import { assertNotNull } from '../../helper/assertNotNull';
@@ -468,6 +469,335 @@ describe('selectStackGroups', () => {
         },
       });
       expect(stackGroupsSpy).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('when Tooltip uses a non-default axisId', () => {
+    const data = [
+      { name: 'A', other: 'x', uv: 10, pv: 20 },
+      { name: 'B', other: 'x', uv: 30, pv: 40 },
+    ];
+    const renderChart = (tooltipAxisId?: number) =>
+      createSelectorTestCase(({ children }) => (
+        <BarChart width={100} height={100} data={data}>
+          <XAxis xAxisId={0} dataKey="name" allowDuplicatedCategory={false} />
+          <XAxis xAxisId={1} dataKey="other" allowDuplicatedCategory={false} />
+          <YAxis />
+          <Bar dataKey="uv" stackId="a" xAxisId={0} />
+          <Bar dataKey="pv" stackId="a" xAxisId={0} />
+          <Tooltip axisId={tooltipAxisId} />
+          {children}
+        </BarChart>
+      ));
+
+    it('should key stacked data by the items category axis, not by the Tooltip axis', () => {
+      const renderTestCase = renderChart(1);
+      const { spy } = renderTestCase((state: RechartsRootState) => selectStackGroups(state, 'yAxis', 0, false));
+      expectLastCalledWith(spy, {
+        a: expect.objectContaining({
+          stackedData: expect.toBeRechartsStackedData([
+            [
+              [0, 10],
+              [0, 30],
+            ],
+            [
+              [10, 30],
+              [30, 70],
+            ],
+          ]),
+        }),
+      });
+    });
+
+    it('should produce the same stacked data as the default Tooltip axis', () => {
+      const expected = {
+        a: expect.objectContaining({
+          stackedData: expect.toBeRechartsStackedData([
+            [
+              [0, 10],
+              [0, 30],
+            ],
+            [
+              [10, 30],
+              [30, 70],
+            ],
+          ]),
+        }),
+      };
+      const defaultRender = renderChart();
+      const defaultCase = defaultRender((state: RechartsRootState) => selectStackGroups(state, 'yAxis', 0, false));
+      expectLastCalledWith(defaultCase.spy, expected);
+      const customRender = renderChart(1);
+      const customCase = customRender((state: RechartsRootState) => selectStackGroups(state, 'yAxis', 0, false));
+      expectLastCalledWith(customCase.spy, expected);
+    });
+  });
+
+  describe('when stacked series use different category axes with different dataKeys', () => {
+    const data = [
+      { name: 'A', other: 'x', uv: 10, pv: 20 },
+      { name: 'B', other: 'y', uv: 30, pv: 40 },
+    ];
+
+    it('should keep each series aligned with its own data rows', () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <BarChart width={400} height={300} data={data}>
+          <XAxis xAxisId={0} dataKey="name" allowDuplicatedCategory={false} />
+          <XAxis xAxisId={1} dataKey="other" allowDuplicatedCategory={false} />
+          <YAxis />
+          <Bar dataKey="uv" stackId="uv" xAxisId={0} isAnimationActive={false} />
+          <Bar dataKey="pv" stackId="pv" xAxisId={1} isAnimationActive={false} />
+          {children}
+        </BarChart>
+      ));
+      const { container, spy } = renderTestCase((state: RechartsRootState) =>
+        selectStackGroups(state, 'yAxis', 0, false),
+      );
+
+      expectLastCalledWith(spy, {
+        uv: expect.objectContaining({
+          stackedData: expect.toBeRechartsStackedData([
+            [
+              [0, 10],
+              [0, 30],
+            ],
+          ]),
+        }),
+        pv: expect.objectContaining({
+          stackedData: expect.toBeRechartsStackedData([
+            [
+              [0, 20],
+              [0, 40],
+            ],
+          ]),
+        }),
+      });
+      expect(container.querySelectorAll('.recharts-bar-rectangle')).toHaveLength(4);
+    });
+  });
+
+  describe('when the shared category axis repeats labels with allowDuplicatedCategory=false', () => {
+    const data = [
+      { name: 'A', uv: 10, pv: 20 },
+      { name: 'A', uv: 30, pv: 40 },
+      { name: 'B', uv: 50, pv: 60 },
+    ];
+
+    it('should keep a stack row per data row and render the later label at its own x', () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <BarChart width={400} height={300} data={data}>
+          <XAxis xAxisId={0} dataKey="name" allowDuplicatedCategory={false} />
+          <XAxis xAxisId={1} />
+          <YAxis />
+          <Tooltip axisId={1} />
+          <Bar dataKey="uv" stackId="a" xAxisId={0} isAnimationActive={false} />
+          <Bar dataKey="pv" stackId="a" xAxisId={0} isAnimationActive={false} />
+          {children}
+        </BarChart>
+      ));
+      const { container, spy } = renderTestCase((state: RechartsRootState) =>
+        selectStackGroups(state, 'yAxis', 0, false),
+      );
+
+      expectLastCalledWith(spy, {
+        a: expect.objectContaining({
+          stackedData: expect.toBeRechartsStackedData([
+            [
+              [0, 10],
+              [0, 30],
+              [0, 50],
+            ],
+            [
+              [10, 30],
+              [30, 70],
+              [50, 110],
+            ],
+          ]),
+        }),
+      });
+      const xs = Array.from(container.querySelectorAll('.recharts-bar-rectangle path')).map(path =>
+        Number(/^M\s*([-\d.]+),/.exec(path.getAttribute('d') ?? '')?.[1]),
+      );
+      expect(xs).toHaveLength(6);
+      expect(new Set(xs).size).toBe(2);
+      expect(xs.filter(x => x === xs[0])).toHaveLength(4);
+    });
+
+    it('should keep a series own rows aligned by category when the other series repeats a label', () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <BarChart width={400} height={300} data={data}>
+          <XAxis xAxisId={0} dataKey="name" allowDuplicatedCategory={false} />
+          <XAxis xAxisId={1} />
+          <YAxis />
+          <Tooltip axisId={1} />
+          <Bar dataKey="uv" stackId="a" xAxisId={0} isAnimationActive={false} />
+          <Bar
+            data={[
+              { name: 'A', pv: 100 },
+              { name: 'B', pv: 200 },
+            ]}
+            dataKey="pv"
+            stackId="a"
+            xAxisId={0}
+            isAnimationActive={false}
+          />
+          {children}
+        </BarChart>
+      ));
+      const { spy } = renderTestCase((state: RechartsRootState) => selectStackGroups(state, 'yAxis', 0, false));
+
+      expectLastCalledWith(spy, {
+        a: expect.objectContaining({
+          stackedData: expect.toBeRechartsStackedData([
+            [
+              [0, 10],
+              [0, 30],
+              [0, 50],
+            ],
+            [
+              [10, 110],
+              [50, 250],
+            ],
+          ]),
+        }),
+      });
+    });
+  });
+
+  describe('when stacked bars list their categories in a different order', () => {
+    it('should keep each bar rows in its own order', () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <BarChart
+          width={400}
+          height={300}
+          data={[
+            { name: 'A', uv: 10 },
+            { name: 'B', uv: 20 },
+          ]}
+        >
+          <XAxis xAxisId={0} dataKey="name" allowDuplicatedCategory={false} />
+          <XAxis xAxisId={1} />
+          <YAxis />
+          <Tooltip axisId={1} />
+          <Bar dataKey="uv" stackId="a" xAxisId={0} isAnimationActive={false} />
+          <Bar
+            data={[
+              { name: 'B', pv: 30 },
+              { name: 'A', pv: 40 },
+            ]}
+            dataKey="pv"
+            stackId="a"
+            xAxisId={0}
+            isAnimationActive={false}
+          />
+          {children}
+        </BarChart>
+      ));
+      const { spy } = renderTestCase((state: RechartsRootState) => selectStackGroups(state, 'yAxis', 0, false));
+
+      expectLastCalledWith(spy, {
+        a: expect.objectContaining({
+          stackedData: expect.toBeRechartsStackedData([
+            [
+              [0, 10],
+              [0, 20],
+            ],
+            [
+              [20, 50],
+              [10, 50],
+            ],
+          ]),
+        }),
+      });
+    });
+
+    it('should shift minPointSize inflation to the matching category row when series orders differ', () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <BarChart
+          width={400}
+          height={300}
+          data={[
+            { name: 'A', uv: 0 },
+            { name: 'B', uv: 20 },
+          ]}
+        >
+          <XAxis dataKey="name" allowDuplicatedCategory={false} />
+          <YAxis />
+          <Bar dataKey="uv" stackId="a" minPointSize={10} isAnimationActive={false} />
+          <Bar
+            data={[
+              { name: 'B', pv: 30 },
+              { name: 'A', pv: 40 },
+            ]}
+            dataKey="pv"
+            stackId="a"
+            isAnimationActive={false}
+          />
+          {children}
+        </BarChart>
+      ));
+      const { spy } = renderTestCase((state: RechartsRootState) => {
+        const bar = selectUnfilteredCartesianItems(state).find(item => item.dataKey === 'pv');
+        return bar == null ? undefined : selectStackedMinPointSizeShift(state, bar.id, false);
+      });
+
+      expectLastCalledWith(spy, [0, 10]);
+    });
+  });
+
+  describe('when a stacked bar uses a different category axis', () => {
+    it('should keep category rows for same-axis series when a third series uses another axis', () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <BarChart
+          width={400}
+          height={300}
+          data={[
+            { name: 'A', other: 'x', uv: 10, cv: 100 },
+            { name: 'B', other: 'y', uv: 20, cv: 200 },
+          ]}
+        >
+          <XAxis xAxisId={0} dataKey="name" allowDuplicatedCategory={false} />
+          <XAxis xAxisId={1} dataKey="other" allowDuplicatedCategory={false} />
+          <YAxis />
+          <Bar dataKey="uv" stackId="a" xAxisId={0} isAnimationActive={false} />
+          <Bar
+            data={[
+              { name: 'B', pv: 30 },
+              { name: 'A', pv: 40 },
+            ]}
+            dataKey="pv"
+            stackId="a"
+            xAxisId={0}
+            isAnimationActive={false}
+          />
+          <Bar dataKey="cv" stackId="b" xAxisId={1} isAnimationActive={false} />
+          {children}
+        </BarChart>
+      ));
+      const { spy } = renderTestCase((state: RechartsRootState) => selectStackGroups(state, 'yAxis', 0, false));
+
+      expectLastCalledWith(spy, {
+        a: expect.objectContaining({
+          stackedData: expect.toBeRechartsStackedData([
+            [
+              [0, 10],
+              [0, 20],
+            ],
+            [
+              [20, 50],
+              [10, 50],
+            ],
+          ]),
+        }),
+        b: expect.objectContaining({
+          stackedData: expect.toBeRechartsStackedData([
+            [
+              [0, 100],
+              [0, 200],
+            ],
+          ]),
+        }),
+      });
     });
   });
 });

@@ -532,7 +532,7 @@
   },
   "src/state/tooltipSlice.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
+      "count": 4
     }
   },
   "src/theme/useGraphicalItemIdentity.ts": {

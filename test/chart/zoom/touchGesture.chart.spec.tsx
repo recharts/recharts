@@ -6,6 +6,7 @@ import { zoomBindingsX } from '../../../src/chart/zoom/zoomBindingPresets';
 import { Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
+import { selectActiveTooltipIndex } from '../../../src/state/selectors/tooltipSelectors';
 import { useZoomGesture } from '../../../src/chart/zoom/useZoomApi';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { touchEvent } from './zoomGestureTestHelpers';
@@ -75,7 +76,10 @@ function renderChart(throttleDelay: number | 'raf' = 'raf'): RenderedChart {
     xAxisLine,
     zoom: () => readState()?.zoom.viewport,
     tooltipActive: () => readState()?.tooltip.axisInteraction.hover.active ?? false,
-    tooltipIndex: () => readState()?.tooltip.axisInteraction.hover.index ?? null,
+    tooltipIndex: () => {
+      const state = readState();
+      return state == null ? null : selectActiveTooltipIndex(state);
+    },
   };
 }
 

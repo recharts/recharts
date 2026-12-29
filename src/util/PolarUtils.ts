@@ -57,10 +57,11 @@ const formatAngleOfSector = ({ startAngle, endAngle }: PolarViewBoxRequired) => 
   const startCnt = Math.floor(startAngle / 360);
   const endCnt = Math.floor(endAngle / 360);
   const min = Math.min(startCnt, endCnt);
+  const epsilon = startAngle <= endAngle ? 1e-6 : -1e-6;
 
   return {
-    startAngle: startAngle - min * 360,
-    endAngle: endAngle - min * 360,
+    startAngle: startAngle - min * 360 - epsilon,
+    endAngle: endAngle - min * 360 + epsilon,
   };
 };
 
@@ -79,7 +80,7 @@ export const inRangeOfSector = (
   const { radius, angle } = getAngleOfPoint({ x, y }, viewBox);
   const { innerRadius, outerRadius } = viewBox;
 
-  if (radius < innerRadius || radius > outerRadius) {
+  if (radius < innerRadius - 1e-6 || radius > outerRadius + 1e-6) {
     return null;
   }
 
