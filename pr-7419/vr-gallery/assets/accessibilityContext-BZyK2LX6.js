@@ -1,1 +1,0 @@
-import{Rt as e}from"./Text-AFu6pfCv.js";var t=()=>e(e=>e.rootProps.accessibilityLayer)??!0;export{t};
