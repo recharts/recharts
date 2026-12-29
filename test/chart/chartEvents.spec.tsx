@@ -197,8 +197,14 @@ describe('chart wrapper event data', () => {
     mockGetBoundingClientRect({ width: 100, height: 100 });
   });
 
-  it('should keep the next move in the same throttle window as its onMouseMove callback after a click', () => {
-    vi.useFakeTimers();
+  it('should keep onMouseMove in sync across a click with a numeric throttle delay', ({ onTestFinished }) => {
+    // The shared setup fakes animation frames. A numeric throttle also uses setTimeout.
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+      vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+    });
+
     const { container } = render(
       <BarChart width={400} height={400} data={PageData} {...spies} throttleDelay={50} throttledEvents={['mousemove']}>
         <Bar dataKey="uv" isAnimationActive={false} />
