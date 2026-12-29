@@ -535,11 +535,6 @@
       "count": 5
     }
   },
-  "src/theme/graphicalItemIdentity.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
   "src/theme/useGraphicalItemIdentity.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
