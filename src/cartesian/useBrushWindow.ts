@@ -122,7 +122,7 @@ export function useBrushIndexes({
       const lastIndex = data.length - 1;
       const defaultEnd = isDataChanged
         ? endIndexAfterDataChange(reported.current.endIndex, previous.data.length, data.length)
-        : lastIndex;
+        : visible.endIndex;
       // A `startIndex` past the kept end shows the data up to the last point.
       const to = endIndex ?? (defaultEnd < from ? lastIndex : defaultEnd);
       const requested = viewportOfDataIndexes(placement, { startIndex: from, endIndex: to });
