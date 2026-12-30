@@ -353,7 +353,7 @@ function TravellerLayer({
   onTouchStart: (e: BrushPointerEvent) => void;
   onTravellerMoveKeyboard: (direction: -1 | 1, travellerId: BrushTravellerId) => void;
   onFocus: (id: BrushTravellerId) => void;
-  onBlur: () => void;
+  onBlur: (id: BrushTravellerId) => void;
 }) {
   const { y, x: xFromProps, travellerWidth, height, traveller, data, travellerStyleProps } = otherProps;
   const x = Math.max(travellerX, xFromProps);
@@ -392,9 +392,9 @@ function TravellerLayer({
     if (activeElement === body) {
       element.focus({ preventScroll: true });
     } else if (!element.contains(activeElement)) {
-      onBlur();
+      onBlur(id);
     }
-  }, [onBlur]);
+  }, [onBlur, id]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<SVGGElement>) => {
@@ -409,6 +409,7 @@ function TravellerLayer({
   );
 
   const handleFocus = useCallback(() => onFocus(id), [onFocus, id]);
+  const handleBlur = useCallback(() => onBlur(id), [onBlur, id]);
 
   return (
     <Layer
@@ -427,7 +428,7 @@ function TravellerLayer({
       onTouchStart={onTouchStart}
       onKeyDown={handleKeyDown}
       onFocus={handleFocus}
-      onBlur={onBlur}
+      onBlur={handleBlur}
       style={{ cursor: 'col-resize' }}
     >
       <Traveller
@@ -587,7 +588,11 @@ function BrushInternal(props: BrushInternalProps) {
   const showText = useCallback(() => setIsTextActive(true), []);
   const hideText = useCallback(() => setIsTextActive(false), []);
   const [focusedTraveller, setFocusedTraveller] = useState<BrushTravellerId | null>(null);
-  const onBlur = useCallback(() => setFocusedTraveller(null), []);
+  // Only the traveller that has the focus can give it up: the other one may have taken it in the meantime.
+  const onBlur = useCallback(
+    (id: BrushTravellerId) => setFocusedTraveller(current => (current === id ? null : current)),
+    [],
+  );
 
   useRegisterZoomAnimation(zoomAwareAnimation);
   useBrushSelectionSynchronisation();

@@ -282,6 +282,34 @@ describe('Brush zIndex', () => {
       expect(container.ownerDocument.body).toHaveFocus();
     });
 
+    it('should follow the other traveller when it takes it while the Brush moves', () => {
+      let takeFocus = false;
+      const Handle = () => {
+        const ref = React.useRef<SVGRectElement>(null);
+        useLayoutEffect(() => {
+          const group = ref.current?.closest<SVGElement>('.recharts-brush-traveller');
+          if (takeFocus && group === document.querySelector('.recharts-brush-traveller')) {
+            group?.focus();
+          }
+        }, []);
+        return <rect ref={ref} />;
+      };
+      const chart = (zIndex: number) => <TestChart zIndex={zIndex} traveller={<Handle />} />;
+      const { container, rerender } = rechartsTestRender(chart(0));
+      act(() => getTraveller(container, 'right').focus());
+
+      takeFocus = true;
+      rerender(chart(1500));
+      flushLayerChange();
+      expect(getTraveller(container, 'left')).toHaveFocus();
+      expect(container.querySelectorAll('.recharts-brush-texts')).toHaveLength(1);
+
+      takeFocus = false;
+      rerender(chart(50));
+      flushLayerChange();
+      expect(getTraveller(container, 'left')).toHaveFocus();
+    });
+
     it('should not be taken when no traveller had it', () => {
       const { container, rerender } = rechartsTestRender(<TestChart zIndex={0} />);
       rerender(<TestChart zIndex={1500} />);
