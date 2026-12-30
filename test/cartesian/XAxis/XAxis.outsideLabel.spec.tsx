@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Area, AreaChart, Legend, XAxis } from '../../../src';
 
 const data = [
@@ -9,7 +9,23 @@ const data = [
 ];
 
 describe('XAxis outside label', () => {
+  const originalBBox = Object.getOwnPropertyDescriptor(SVGElement.prototype, 'getBBox');
+
+  beforeEach(() => {
+    Object.defineProperty(SVGElement.prototype, 'getBBox', {
+      configurable: true,
+      value: function measureLocalLabel(this: SVGElement) {
+        return { x: 0, y: 0, width: 40, height: this.textContent === 'Time' ? 12 : 0 };
+      },
+    });
+  });
+
   afterEach(() => {
+    if (originalBBox) {
+      Object.defineProperty(SVGElement.prototype, 'getBBox', originalBBox);
+    } else {
+      Reflect.deleteProperty(SVGElement.prototype, 'getBBox');
+    }
     vi.restoreAllMocks();
   });
 
@@ -72,22 +88,38 @@ describe('XAxis outside label', () => {
     expect(Number(axisLine()?.getAttribute('y1'))).toBeLessThan(labeledY);
   });
 
-  it('reserves outside label space with automatic axis height', () => {
-    const { getBoundingClientRect } = Element.prototype;
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function measureLabel(this: Element) {
-      if (this.tagName === 'text' && this.textContent === 'Time') {
-        return new DOMRect(0, 0, 40, 12);
-      }
-      return getBoundingClientRect.call(this);
-    });
-
-    render(
+  it('excludes the outside label from automatic axis height', () => {
+    const { container } = render(
       <AreaChart width={400} height={300} data={data}>
         <XAxis dataKey="name" height="auto" label={{ value: 'Time', position: 'bottom' }} />
         <Area dataKey="value" />
       </AreaChart>,
     );
 
-    expect(Number(screen.getByText('Time').closest('text')?.getAttribute('y')) + 12).toBeLessThanOrEqual(300);
+    // With zero-sized ticks, the axis takes 8 units and the label takes 17.
+    const axisLine = container.querySelector('.recharts-cartesian-axis-line');
+    expect(Number(axisLine?.getAttribute('y1'))).toBe(300 - 5 - 8 - 17);
+  });
+
+  it('measures a custom z-index label in SVG units after its portal mounts', () => {
+    const { getBoundingClientRect } = Element.prototype;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function measureScaled(this: Element) {
+      if (this.tagName === 'text' && this.textContent === 'Time') {
+        return new DOMRect(0, 0, 80, 24);
+      }
+      return getBoundingClientRect.call(this);
+    });
+    const { container } = render(
+      <div style={{ transform: 'scale(2)' }}>
+        <AreaChart width={400} height={300} data={data}>
+          <XAxis dataKey="name" height={30} label={{ value: 'Time', position: 'bottom', zIndex: 12345 }} />
+          <Area dataKey="value" />
+        </AreaChart>
+      </div>,
+    );
+
+    expect(screen.getByText('Time')).toBeTruthy();
+    const axisLine = container.querySelector('.recharts-cartesian-axis-line');
+    expect(Number(axisLine?.getAttribute('y1'))).toBe(300 - 5 - 30 - 17);
   });
 });

@@ -129,7 +129,7 @@ interface LabelProps extends ZIndexable {
    */
   angle?: number;
   index?: number;
-  labelRef?: React.RefObject<SVGTextElement> | null;
+  labelRef?: React.Ref<SVGTextElement> | null;
   /**
    * Z-Index of this component and its children. The higher the value,
    * the more on top it will be rendered.
@@ -632,7 +632,7 @@ Label.displayName = 'Label';
 const parseLabel = (
   label: ImplicitLabelType | undefined,
   viewBox: ViewBox | undefined,
-  labelRef?: React.RefObject<SVGTextElement> | null,
+  labelRef?: React.Ref<SVGTextElement> | null,
 ) => {
   if (!label && label !== 0) {
     return null;
@@ -672,7 +672,7 @@ export function CartesianLabelFromLabelProp({
   labelRef,
 }: {
   label: ImplicitLabelType | undefined;
-  labelRef?: React.RefObject<SVGTextElement> | null;
+  labelRef?: React.Ref<SVGTextElement> | null;
 }) {
   const viewBox = useCartesianLabelContext();
 

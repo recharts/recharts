@@ -99,6 +99,7 @@ export interface CartesianAxisProps extends ZIndexable {
    */
   scale?: unknown;
   labelRef?: React.RefObject<SVGTextElement> | null;
+  onLabelMount?: (node: SVGTextElement | null) => void;
 
   ref?: React.Ref<CartesianAxisRef>;
 }
@@ -549,6 +550,17 @@ const CartesianAxisComponent = forwardRef<CartesianAxisRef, InternalProps>((prop
   const [fontSize, setFontSize] = useState('');
   const [letterSpacing, setLetterSpacing] = useState('');
   const tickRefs = useRef<HTMLCollectionOf<Element> | null>(null);
+  const { labelRef, onLabelMount } = props;
+  const mountedLabelRef = useRef<SVGTextElement | null>(null);
+  const setLabelRef = useCallback(
+    (node: SVGTextElement | null) => {
+      mountedLabelRef.current = node;
+      onLabelMount?.(node);
+    },
+    [onLabelMount],
+  );
+
+  const measuredLabelRef = onLabelMount ? mountedLabelRef : labelRef;
 
   useImperativeHandle(ref, (): CartesianAxisRef => ({
     getCalculatedWidth: (): number => {
@@ -563,7 +575,7 @@ const CartesianAxisComponent = forwardRef<CartesianAxisRef, InternalProps>((prop
     getCalculatedHeight: (excludeLabel = false): number => {
       return getCalculatedXAxisHeight({
         ticks: tickRefs.current,
-        label: excludeLabel ? undefined : props.labelRef?.current,
+        label: excludeLabel ? undefined : measuredLabelRef?.current,
         labelGapWithTick: 5,
         tickSize: props.tickSize,
         tickMargin: props.tickMargin,
@@ -663,7 +675,7 @@ const CartesianAxisComponent = forwardRef<CartesianAxisRef, InternalProps>((prop
           lowerWidth={props.width}
           upperWidth={props.width}
         >
-          <CartesianLabelFromLabelProp label={props.label} labelRef={props.labelRef} />
+          <CartesianLabelFromLabelProp label={props.label} labelRef={onLabelMount ? setLabelRef : labelRef} />
           {props.children}
         </CartesianLabelContextProvider>
       </Layer>

@@ -2,7 +2,7 @@
  * @fileOverview X Axis
  */
 import * as React from 'react';
-import { ReactElement, ReactNode, isValidElement, useLayoutEffect, useMemo, useRef } from 'react';
+import { ReactElement, ReactNode, isValidElement, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { clsx } from '../util/clsx';
 import { CartesianAxis, CartesianAxisRef, defaultCartesianAxisProps } from './CartesianAxis';
 import {
@@ -283,7 +283,7 @@ const XAxisImpl = (props: PropsWithDefaults) => {
   const isOutsideLabel = !props.mirror && labelProps?.position === props.orientation;
 
   const cartesianAxisRef = useRef<CartesianAxisRef>(null);
-  const labelRef = useRef<SVGTextElement>(null);
+  const [labelElement, setLabelElement] = useState<SVGTextElement | null>(null);
 
   const viewBox = useAppSelector(selectAxisViewBox);
   const dispatch = useAppDispatch();
@@ -306,13 +306,14 @@ const XAxisImpl = (props: PropsWithDefaults) => {
       return;
     }
 
-    const labelHeight = isOutsideLabel ? (labelRef.current?.getBoundingClientRect().height ?? 0) : 0;
+    const labelHeight =
+      isOutsideLabel && typeof labelElement?.getBBox === 'function' ? labelElement.getBBox().height : 0;
     const space = labelHeight > 0 ? Math.max(0, labelHeight + (labelProps?.offset ?? defaultLabelProps.offset)) : 0;
 
     if (space !== (synchronizedSettings.outsideLabelSpace ?? 0)) {
       dispatch(updateXAxisOutsideLabelSpace({ id: xAxisId, space }));
     }
-  }, [label, labelProps?.offset, isOutsideLabel, synchronizedSettings, dispatch, xAxisId, axisSize]);
+  }, [label, labelElement, labelProps?.offset, isOutsideLabel, synchronizedSettings, dispatch, xAxisId, axisSize]);
 
   useLayoutEffect(() => {
     // Without data the axis is measured as 0 high and hidden, so start again from the default height.
@@ -371,7 +372,7 @@ const XAxisImpl = (props: PropsWithDefaults) => {
       {...allOtherProps}
       {...restSynchronizedSettings}
       ref={cartesianAxisRef}
-      labelRef={labelRef}
+      onLabelMount={setLabelElement}
       x={position.x}
       y={position.y}
       width={axisSize.width}
