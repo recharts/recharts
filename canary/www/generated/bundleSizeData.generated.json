@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1012862,
-    "totalSizeLabel": "989.12 KB",
+    "totalSize": 1013039,
+    "totalSizeLabel": "989.30 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-30T15:41:03.398Z",
+    "generatedAt": "2026-12-30T17:37:26.077Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1848421,
+        "bytes": 1848605,
         "humanReadableSize": "1.76 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1015773,
-        "humanReadableSize": "991.97 KB",
+        "bytes": 1015950,
+        "humanReadableSize": "992.14 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 320347,
-        "humanReadableSize": "312.84 KB",
-        "reductionFromBaselinePercent": 68.46
+        "bytes": 320370,
+        "humanReadableSize": "312.86 KB",
+        "reductionFromBaselinePercent": 68.47
       },
       {
         "stage": "minified+gzip",
-        "bytes": 105722,
-        "humanReadableSize": "103.24 KB",
+        "bytes": 105733,
+        "humanReadableSize": "103.25 KB",
         "reductionFromBaselinePercent": 89.59
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1012862,
+      "value": 1013039,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 665215,
+          "value": 665392,
           "children": [
             {
               "name": "state",
@@ -997,7 +997,7 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 17439,
+              "value": 17616,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
@@ -1007,7 +1007,7 @@
                 {
                   "name": "CartesianChart.tsx",
                   "fullPath": "src/chart/CartesianChart.tsx",
-                  "value": 2318
+                  "value": 2495
                 },
                 {
                   "name": "CategoricalChart.tsx",
@@ -2559,45 +2559,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1012862,
-    "totalSizeLabel": "989.12 KB",
+    "totalSize": 1013039,
+    "totalSizeLabel": "989.30 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-30T15:41:05.330Z",
+    "generatedAt": "2026-12-30T17:37:24.049Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1848421,
+        "bytes": 1848605,
         "humanReadableSize": "1.76 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1015773,
-        "humanReadableSize": "991.97 KB",
+        "bytes": 1015950,
+        "humanReadableSize": "992.14 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 320347,
-        "humanReadableSize": "312.84 KB",
-        "reductionFromBaselinePercent": 68.46
+        "bytes": 320370,
+        "humanReadableSize": "312.86 KB",
+        "reductionFromBaselinePercent": 68.47
       },
       {
         "stage": "minified+gzip",
-        "bytes": 105722,
-        "humanReadableSize": "103.24 KB",
+        "bytes": 105733,
+        "humanReadableSize": "103.25 KB",
         "reductionFromBaselinePercent": 89.59
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1012862,
+      "value": 1013039,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 665215,
+          "value": 665392,
           "children": [
             {
               "name": "state",
@@ -3555,7 +3555,7 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 17439,
+              "value": 17616,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
@@ -3565,7 +3565,7 @@
                 {
                   "name": "CartesianChart.tsx",
                   "fullPath": "src/chart/CartesianChart.tsx",
-                  "value": 2318
+                  "value": 2495
                 },
                 {
                   "name": "CategoricalChart.tsx",
