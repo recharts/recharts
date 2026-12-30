@@ -222,6 +222,7 @@ export const selectAllTicksOfAxis: (
     selectDuplicateDomain,
     selectCategoricalDomain,
     pickAxisType,
+    selectCheckedAxisDomain,
   ],
   combineAxisTicks,
 );

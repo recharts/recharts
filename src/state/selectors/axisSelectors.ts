@@ -88,6 +88,7 @@ import { getDataKeyOnAxis, isValueAxis } from './effectiveDataKeySelectors';
 import { selectTooltipAxisId } from './selectTooltipAxisId';
 import { RechartsScale, rechartsScaleFactory } from '../../util/scale/RechartsScale';
 import { applyViewportToRange, AxisViewport, FULL_VIEWPORT, isFullViewport } from '../../util/zoom/viewport';
+import { isValueWithinNumberDomain } from './combiners/combineActiveTooltipIndex';
 import { combineCheckedDomain } from './combiners/combineCheckedDomain';
 import { CustomScaleDefinition } from '../../util/scale/CustomScaleDefinition';
 import { combineConfiguredScale } from './combiners/combineConfiguredScale';
@@ -2155,6 +2156,14 @@ export const selectDuplicateDomain: (
   combineDuplicateDomain,
 );
 
+/**
+ * A number axis without nice ticks, for example a time axis, makes a tick from every data value.
+ * With `allowDataOverflow`, its domain can be smaller than the data, and then some values are outside of the axis.
+ * These should have neither a tick nor a grid line.
+ */
+const isOutsideOfDomain = (value: unknown, domain: NumberDomain | CategoricalDomain | undefined): boolean =>
+  isWellFormedNumberDomain(domain) && !isValueWithinNumberDomain(value, domain);
+
 export const selectAxisPropsNeededForCartesianGridTicksGenerator: (
   state: RechartsRootState,
   axisType: 'xAxis' | 'yAxis',
@@ -2171,6 +2180,7 @@ export const selectAxisPropsNeededForCartesianGridTicksGenerator: (
     selectAxisRange,
     selectNiceTicks,
     pickAxisType,
+    selectCheckedAxisDomain,
   ],
   (
     layout: LayoutType,
@@ -2182,11 +2192,14 @@ export const selectAxisPropsNeededForCartesianGridTicksGenerator: (
     axisRange,
     niceTicks,
     axisType: AxisType,
+    axisDomain,
   ): AxisPropsForCartesianGridTicksGeneration | undefined => {
     if (axis == null) {
       return undefined;
     }
     const isCategorical = isCategoricalAxis(layout, axisType);
+    // The grid makes its lines from the data only if the axis has neither the `ticks` prop nor nice ticks.
+    const hasTicksFromData = axis.ticks == null && niceTicks == null;
     return {
       angle: axis.angle,
       interval: axis.interval,
@@ -2199,7 +2212,10 @@ export const selectAxisPropsNeededForCartesianGridTicksGenerator: (
       type: axis.type,
       unit: axis.unit,
       axisType,
-      categoricalDomain,
+      categoricalDomain:
+        axis.allowDataOverflow && hasTicksFromData
+          ? categoricalDomain?.filter(value => !isOutsideOfDomain(value, axisDomain))
+          : categoricalDomain,
       duplicateDomain,
       isCategorical,
       niceTicks,
@@ -2228,6 +2244,7 @@ export const combineAxisTicks = (
   duplicateDomain: ReadonlyArray<unknown> | undefined,
   categoricalDomain: ReadonlyArray<unknown> | undefined,
   axisType: RenderableAxisType,
+  axisDomain: NumberDomain | CategoricalDomain | undefined,
 ): ReadonlyArray<TickItem> | undefined => {
   if (axis == null || scale == null) {
     return undefined;
@@ -2275,7 +2292,7 @@ export const combineAxisTicks = (
     return categoricalDomain
       .map((entry: unknown, index: number): TickItem | null => {
         const scaled = scale.map(entry);
-        if (!isWellBehavedNumber(scaled)) {
+        if (!isWellBehavedNumber(scaled) || (axis.allowDataOverflow && isOutsideOfDomain(entry, axisDomain))) {
           return null;
         }
         return {
@@ -2430,6 +2447,7 @@ const selectUnfilteredTicksOfAxis: (
     selectDuplicateDomain,
     selectCategoricalDomain,
     pickAxisType,
+    selectCheckedAxisDomain,
   ],
   combineAxisTicks,
 );

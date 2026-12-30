@@ -96,6 +96,7 @@ export const selectPolarAxisTicks: (
     selectDuplicateDomain,
     selectPolarCategoricalDomain,
     pickAxisType,
+    selectPolarAxisCheckedDomain,
   ],
   combineAxisTicks,
 );

@@ -217,6 +217,16 @@ describe('ticks of a zoomed axis', () => {
     expect(getLabels(container).get('#99')).toBeCloseTo(410 - LABEL_WIDTH / 2, 3);
   });
 
+  it('shows the last label when panned to the end of a domain that is smaller than the data', () => {
+    const { container } = renderChart(
+      101,
+      { type: 'number', dataKey: 'uv', scale: 'time', domain: [0, 50], allowDataOverflow: true },
+      5,
+    );
+    setViewport({ x: { start: 0.8, end: 1 } });
+    expect(getLabels(container).get('50')).toBeCloseTo(410 - LABEL_WIDTH / 2, 3);
+  });
+
   it('never leaves the axis without labels when a number interval is larger than the visible window', () => {
     const { container } = renderChart(101, { interval: 49 });
     panByPixels(container, 0.1, 0.1, 80).forEach(labels => {

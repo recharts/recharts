@@ -17,7 +17,7 @@ function toFiniteNumber(value: unknown): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-function isValueWithinNumberDomain(value: unknown, domain: NumberDomain): boolean {
+export function isValueWithinNumberDomain(value: unknown, domain: NumberDomain): boolean {
   const numericValue = toFiniteNumber(value);
   const lowerBound = domain[0];
   const upperBound = domain[1];
