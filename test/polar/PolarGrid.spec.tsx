@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { ComponentProps } from 'react';
 import { render } from '@testing-library/react';
 import { exampleRadarData, ringsData } from '../_data';
 import {
@@ -688,6 +688,64 @@ describe('<PolarGrid />', () => {
       );
 
       expectPolarGridLines(container, []);
+    });
+
+    // https://github.com/recharts/recharts/issues/3745
+    describe('radialLines as an object', () => {
+      it.each([
+        { gridType: 'polygon', concentricSelector: '.recharts-polar-grid-concentric-polygon' },
+        { gridType: 'circle', concentricSelector: '.recharts-polar-grid-concentric-circle' },
+      ] as const)(
+        'applies the props to radial lines but not to concentric lines when gridType=$gridType',
+        ({ gridType, concentricSelector }) => {
+          const { container } = render(
+            <RadarChart width={500} height={500} data={exampleRadarData}>
+              <Radar dataKey="value" />
+              <PolarGrid
+                gridType={gridType}
+                stroke="green"
+                strokeWidth={2}
+                radialLines={{ stroke: 'red', strokeDasharray: '3 3' }}
+              />
+            </RadarChart>,
+          );
+
+          const radialLines = container.querySelectorAll('.recharts-polar-grid-angle line');
+          expect(radialLines).toHaveLength(exampleRadarData.length);
+          radialLines.forEach(line => {
+            expect(line).toHaveAttribute('stroke', 'red');
+            expect(line).toHaveAttribute('stroke-dasharray', '3 3');
+            // props that are not in the object still come from the grid
+            expect(line).toHaveAttribute('stroke-width', '2');
+          });
+
+          const concentricLines = container.querySelectorAll(concentricSelector);
+          expect(concentricLines.length).toBeGreaterThan(0);
+          concentricLines.forEach(line => {
+            expect(line).toHaveAttribute('stroke', 'green');
+            expect(line).toHaveAttribute('stroke-width', '2');
+            expect(line).not.toHaveAttribute('stroke-dasharray');
+          });
+        },
+      );
+
+      it('renders the lines in the same place as radialLines=true', () => {
+        const getCoordinates = (radialLines: ComponentProps<typeof PolarGrid>['radialLines']) => {
+          const { container } = render(
+            <RadarChart width={500} height={500} data={exampleRadarData}>
+              <Radar dataKey="value" />
+              <PolarGrid radialLines={radialLines} />
+            </RadarChart>,
+          );
+          return Array.from(container.querySelectorAll('.recharts-polar-grid-angle line')).map(line =>
+            ['x1', 'y1', 'x2', 'y2'].map(name => line.getAttribute(name)),
+          );
+        };
+
+        const defaultCoordinates = getCoordinates(true);
+        expect(defaultCoordinates).toHaveLength(exampleRadarData.length);
+        expect(getCoordinates({ stroke: 'red', x1: 1, y1: 2, x2: 3, y2: 4 })).toEqual(defaultCoordinates);
+      });
     });
   });
 
