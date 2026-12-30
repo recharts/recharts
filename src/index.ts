@@ -219,6 +219,8 @@ export type {
   Coordinate,
   PolarCoordinate,
   NumberDomain,
+  CategoricalDomain,
+  CategoricalDomainItem,
   Margin,
   AxisDomainItem,
   Padding,

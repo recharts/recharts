@@ -42,6 +42,8 @@ describe('Documentation Examples Coverage', () => {
     'CartesianAxisProps',
     'CartesianGridProps',
     'CartesianViewBox',
+    'CategoricalDomain',
+    'CategoricalDomainItem',
     'Cell',
     'GridLineType',
     'GridLineTypeFunctionProps',
