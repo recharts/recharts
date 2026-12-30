@@ -1323,6 +1323,19 @@ type InternalTreemapProps = RequiresDefaultProps<Props, typeof defaultTreeMapPro
   typography?: React.CSSProperties;
 };
 
+type RenderNodeShared = {
+  svgProps: ReturnType<typeof svgPropertiesNoEvents>;
+  treemapHasOwnColors: boolean;
+  /**
+   * Names of the children of the current root, with the depths they appear at.
+   */
+  currentRootChildDepthsByName: Map<unknown, Set<number>>;
+  /**
+   * The default label entries, by the tooltip index of their node.
+   */
+  defaultLabels: ReadonlyMap<TooltipIndex, TreemapLabelListEntry>;
+};
+
 class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
   static displayName = 'Treemap';
 
@@ -1433,25 +1446,20 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
    * @param root parent of the node
    * @param node the node to render
    * @param parentBranchIndex index of the top-level tile that the parent belongs to, undefined if the parent is the root
-   * @param defaultLabels the default label entries, by the tooltip index of their node
+   * @param shared values that are the same for every node, computed once per render
    */
   renderNode(
     root: TreemapNode,
     node: TreemapNode,
     parentBranchIndex: number | undefined,
-    defaultLabels: ReadonlyMap<TooltipIndex, TreemapLabelListEntry>,
+    shared: RenderNodeShared,
   ): ReactNode {
     const { content, type } = this.props;
-    const nodeProps = { ...svgPropertiesNoEvents(this.props), ...node, root };
+    const nodeProps = { ...shared.svgProps, ...node, root };
     const isLeaf = !node.children || !node.children.length;
     const branchIndex = node.depth === 0 ? undefined : (parentBranchIndex ?? node.index);
 
-    const { currentRoot } = this.state;
-    const isCurrentRootChild = (currentRoot?.children || []).filter(
-      (item: TreemapNode) => item.depth === node.depth && item.name === node.name,
-    );
-
-    if (!isCurrentRootChild.length && root.depth && type === 'nest') {
+    if (type === 'nest' && root.depth && !shared.currentRootChildDepthsByName.get(node.name)?.has(node.depth)) {
       return null;
     }
 
@@ -1464,27 +1472,46 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
           isLeaf={isLeaf}
           content={content}
           nodeProps={nodeProps}
-          nodeHasOwnColors={hasOwnColors(node) || hasOwnColors(this.props)}
+          nodeHasOwnColors={shared.treemapHasOwnColors || hasOwnColors(node)}
           branchIndex={branchIndex}
           treemapProps={this.props}
           onNestClick={this.handleClick}
-          defaultLabelEntry={defaultLabels.get(node.tooltipIndex)}
+          defaultLabelEntry={shared.defaultLabels.get(node.tooltipIndex)}
         />
         {node.children && node.children.length
-          ? node.children.map((child: TreemapNode) => this.renderNode(node, child, branchIndex, defaultLabels))
+          ? node.children.map((child: TreemapNode) => this.renderNode(node, child, branchIndex, shared))
           : null}
       </Layer>
     );
   }
 
   renderAllNodes(defaultLabels: ReadonlyMap<TooltipIndex, TreemapLabelListEntry>): ReactNode {
-    const { formatRoot } = this.state;
+    const { formatRoot, currentRoot } = this.state;
 
     if (!formatRoot) {
       return null;
     }
 
-    return this.renderNode(formatRoot, formatRoot, undefined, defaultLabels);
+    /*
+     * In nest mode a node is only drawn if the current root has a child with the same name and depth.
+     * Index those children once, so that the check is a lookup instead of a scan for every node.
+     */
+    const currentRootChildDepthsByName = new Map<unknown, Set<number>>();
+    for (const child of currentRoot?.children ?? []) {
+      let depths = currentRootChildDepthsByName.get(child.name);
+      if (depths == null) {
+        depths = new Set();
+        currentRootChildDepthsByName.set(child.name, depths);
+      }
+      depths.add(child.depth);
+    }
+
+    return this.renderNode(formatRoot, formatRoot, undefined, {
+      svgProps: svgPropertiesNoEvents(this.props),
+      treemapHasOwnColors: hasOwnColors(this.props),
+      currentRootChildDepthsByName,
+      defaultLabels,
+    });
   }
 
   /**
