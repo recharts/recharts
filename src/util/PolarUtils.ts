@@ -24,9 +24,9 @@ export const getMaxRadius = (
     brushBottom: 0,
   },
 ) =>
-  Math.min(
-    Math.abs(width - (offset.left || 0) - (offset.right || 0)),
-    Math.abs(height - (offset.top || 0) - (offset.bottom || 0)),
+  Math.max(
+    Math.min(width - (offset.left || 0) - (offset.right || 0), height - (offset.top || 0) - (offset.bottom || 0)),
+    0,
   ) / 2;
 
 const distanceBetweenPoints = (point: Coordinate, anotherPoint: Coordinate) => {
