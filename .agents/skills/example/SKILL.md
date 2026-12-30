@@ -21,33 +21,56 @@ We inject certain dependencies by default, these are also allowed:
 - 'react-is'
 - '@recharts/devtools'
 
-`@recharts/devtools` is a variety of utilities where two are especially useful for examples:
-
-- `generateMockData` - a function that generates random data for charts, so you don't have to hardcode any data in your example. This is optional but recommended.
-- `RechartsDevtools` - child component for debugging purposes. This is strongly recommended for every chart.
-
 The example file must export a single React component as default export.
 
 Here is an example of a valid example file. Real example will use more Recharts components and features, but this is just to show the structure of the file and how to use the injected dependencies.:
 
 ```tsx
-import { generateMockData, RechartsDevtools } from '@recharts/devtools';
-import { Area, AreaChart } from 'recharts';
+import { generateMockData, MockDataType, RechartsDevtools } from '@recharts/devtools';
+import { Area, AreaChart, createHorizontalChart, XAxis, YAxis } from 'recharts';
 
 const lengthOfData = 10;
 const seed = 123; // we use seed instead of truly random data so that we have consistent data across renders and we can run VR tests
 const data = generateMockData(lengthOfData, seed);
 
+const Typed = createHorizontalChart<MockDataType, string, number>()({ AreaChart, Area, XAxis, YAxis });
+
 export default function Example() {
   return (
-    <AreaChart width={400} height={400} data={data}>
-      <Area dataKey="value" />
+    <Typed.AreaChart width={400} height={400} data={data}>
+      <Typed.XAxis dataKey="label" />
+      <Typed.YAxis />
+      <Typed.Area dataKey="y" />
       <RechartsDevtools />
       {/* ... more components */}
-    </AreaChart>
+    </Typed.AreaChart>
   );
 }
 ```
+
+# `@recharts/devtools` helpers
+
+[`@recharts/devtools`](https://github.com/recharts/devtools) has convenience helpers for writing examples and tests:
+
+- `generateMockData(length, seed)` - returns reproducible data with the keys `label`, `x`, `y` and `z`, so you
+  don't have to hardcode data. Its item type is `MockDataType`. Optional but recommended.
+- `generateMockMarketData(length, seed)` - reproducible `time`, `open`, `close`, `low` and `high` values for financial charts.
+- `RechartsDevtools` - child component for debugging. Strongly recommended for every chart.
+
+# Type safety
+
+For cartesian charts, prefer `createHorizontalChart` or `createVerticalChart` from `recharts`. Pick the one that
+matches the chart `layout`, give it the data type and the category and value types, and pass it the components
+you use. The components it returns check `data` and `dataKey` against your data type, so typos fail the type check.
+
+```tsx
+// layout="vertical": the XAxis holds numbers, the YAxis holds categories
+const Typed = createVerticalChart<MockDataType, string, number>()({ BarChart, Bar, XAxis, YAxis });
+```
+
+The generics are always in the order data, category, value, whichever axis shows them.
+See the [TypeScript guide](https://recharts.github.io/en-US/guide/typescript/) and, for a complete file,
+`www/src/docs/exampleComponents/AreaChart/SimpleAreaChart.tsx`.
 
 # Using the example
 
@@ -71,9 +94,11 @@ import PieChartDefaultIndexSource from './PieChartDefaultIndex.tsx?raw';
 ## Listing on the Examples pages
 
 To show an example on the website's `/examples` pages, put it in `www/src/docs/exampleComponents/<Component>/`
-and add an entry to the `index.tsx` in that folder, with its `name`, `Component` and `sourceCode`
-(imported with `?raw`). A new folder also has to be added to `allExamples` in
-`www/src/docs/exampleComponents/index.ts`.
+and add an entry with its `name`, `Component` and `sourceCode` (imported with `?raw`) to the registry file of that
+folder, which is `index.ts` or `index.tsx`. Use the existing one, do not create a second one.
+
+A folder shows up only if it is listed in `allExamples` in `www/src/docs/exampleComponents/index.ts`. If yours is
+not there yet, add it. This applies to new folders and also to some existing ones, such as `ErrorBar`.
 
 # Controls / levers (optional)
 

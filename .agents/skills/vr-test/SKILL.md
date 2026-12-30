@@ -82,6 +82,13 @@ gallery resolve the story by id and keeps the same rendering path for tests and 
 A "story" here is only a `test-vr` story file, not Storybook. Storybook is deprecated: do not import from
 `storybook/` in new tests, and do not add stories there.
 
+## Helpers
+
+The [`@recharts/devtools`](https://github.com/recharts/devtools) package has `generateMockData(length, seed)` for
+reproducible mock data and `RechartsDevtools`, which stories need to be inspectable in the gallery preview.
+For type-safe cartesian charts, use `createHorizontalChart` or `createVerticalChart`. See
+`.agents/skills/example/SKILL.md` for how to use them.
+
 ## Fixture and project structure
 
 Specs use `testWithThemes` from `test-vr/tests/fixtures`. The fixture runs
