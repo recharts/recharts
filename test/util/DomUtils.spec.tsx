@@ -42,6 +42,18 @@ describe('DOMUtils', () => {
     });
   });
 
+  test('a label without a font size does not reuse the previous label size', () => {
+    getStringSize('large label', { fontSize: '32px' });
+    getStringSize('default label');
+    expect(document.getElementById('recharts_measurement_span')?.style.fontSize).toBe('');
+  });
+
+  test('cache entries distinguish different font shorthands', () => {
+    getStringSize('label', { font: '16px serif' });
+    getStringSize('label', { font: '32px serif' });
+    expect(getStringCacheStats().size).toBe(2);
+  });
+
   test('cache should store and retrieve values correctly', () => {
     render(<span id="recharts_measurement_span">test</span>);
     mockGetBoundingClientRect({

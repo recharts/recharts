@@ -414,6 +414,7 @@ describe('<Text />', () => {
       expected: ['ABCDE FGHIJ'],
     },
     { name: 'numeric inline fontSize', fontSize: 16, style: { fontSize: 32 }, expected: ['ABCDE', 'FGHIJ'] },
+    { name: 'inline font shorthand', fontSize: 32, style: { font: '16px serif' }, expected: ['ABCDE FGHIJ'] },
   ])('uses $name when measuring text', ({ fontSize, style, expected }) => {
     vi.spyOn(DOMUtils, 'getStringSize').mockImplementation((text, measurementStyle) => ({
       width: String(text).length * (measurementStyle?.fontSize === '32px' ? 20 : 10),

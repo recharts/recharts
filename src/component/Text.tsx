@@ -234,7 +234,7 @@ interface TextProps {
    * CSS styles to apply to the text element.
    * These styles are used for text measurement calculations when width constraints or scaleToFit are used.
    * Font-related properties (fontSize, fontFamily, fontWeight, etc.) are particularly important for accurate measurements.
-   * The SVG fontSize attribute is used for measurement if CSS fontSize is not set.
+   * The SVG fontSize attribute is used for measurement if neither font nor fontSize is set in CSS.
    * When `textPath` is set, styles still apply to the rendered text, but only `scaleToFit` uses them for measurement.
    */
   style?: CSSProperties;
@@ -756,7 +756,7 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
 
   const wordsByLines: ReadonlyArray<Words> = useMemo(() => {
     const cssFontSize = styleTemp.fontSize === '' ? undefined : styleTemp.fontSize;
-    const resolvedFontSize = cssFontSize ?? fontSize;
+    const resolvedFontSize = cssFontSize ?? (styleTemp.font ? undefined : fontSize);
     const measurementFontSize =
       typeof resolvedFontSize === 'number' ||
       (cssFontSize == null && typeof resolvedFontSize === 'string' && UNITLESS_FONT_SIZE.test(resolvedFontSize.trim()))
