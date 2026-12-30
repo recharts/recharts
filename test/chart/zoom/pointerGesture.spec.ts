@@ -90,17 +90,6 @@ describe('installPointerGesture', () => {
       expect(api.setSelection).not.toHaveBeenCalled();
     });
 
-    it('uses the pan binding on an axis when selection is limited to the plot', () => {
-      const bindings = pointerBindings({ select: [{ kind: 'drag' }], reset: [] });
-      install({ maxZoom: 25, regions: ['plot', 'xAxis'], selectRegions: ['plot'], bindings });
-      api.pointerRegion.mockReturnValue('xAxis');
-      down({ clientX: 20, clientY: 110 });
-      move({ clientX: 60, clientY: 110 });
-
-      expect(api.panBy).toHaveBeenCalledWith('x', -0.4);
-      expect(api.setSelection).not.toHaveBeenCalled();
-    });
-
     it('does not perform conflicting explicit drag actions', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const bindings = pointerBindings({ pan: [{ kind: 'drag' }], select: [{ kind: 'drag' }] });

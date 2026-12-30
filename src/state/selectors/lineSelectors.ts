@@ -9,17 +9,18 @@ import { getBandSizeOfAxis, isCategoricalAxis } from '../../util/ChartUtils';
 import { ChartData } from '../chartDataSlice';
 import { CartesianGraphicalItemSettings, GraphicalItemId } from '../graphicalItemsSlice';
 import { LineSettings } from '../types/LineSettings';
+import type { PanoramaId } from '../../context/PanoramaContext';
 
-const selectXAxisWithScale = (state: RechartsRootState, xAxisId: AxisId, _yAxisId: AxisId, isPanorama: boolean) =>
+const selectXAxisWithScale = (state: RechartsRootState, xAxisId: AxisId, _yAxisId: AxisId, isPanorama: PanoramaId) =>
   selectAxisWithScale(state, 'xAxis', xAxisId, isPanorama);
 
-const selectXAxisTicks = (state: RechartsRootState, xAxisId: AxisId, _yAxisId: AxisId, isPanorama: boolean) =>
+const selectXAxisTicks = (state: RechartsRootState, xAxisId: AxisId, _yAxisId: AxisId, isPanorama: PanoramaId) =>
   selectTicksOfGraphicalItem(state, 'xAxis', xAxisId, isPanorama);
 
-const selectYAxisWithScale = (state: RechartsRootState, _xAxisId: AxisId, yAxisId: AxisId, isPanorama: boolean) =>
+const selectYAxisWithScale = (state: RechartsRootState, _xAxisId: AxisId, yAxisId: AxisId, isPanorama: PanoramaId) =>
   selectAxisWithScale(state, 'yAxis', yAxisId, isPanorama);
 
-const selectYAxisTicks = (state: RechartsRootState, _xAxisId: AxisId, yAxisId: AxisId, isPanorama: boolean) =>
+const selectYAxisTicks = (state: RechartsRootState, _xAxisId: AxisId, yAxisId: AxisId, isPanorama: PanoramaId) =>
   selectTicksOfGraphicalItem(state, 'yAxis', yAxisId, isPanorama);
 
 const selectBandSize = /* @__PURE__ */ createSelector(
@@ -36,7 +37,7 @@ const pickLineId = (
   _state: RechartsRootState,
   _xAxisId: AxisId,
   _yAxisId: AxisId,
-  _isPanorama: boolean,
+  _isPanorama: PanoramaId,
   id: GraphicalItemId,
 ) => id;
 
@@ -56,7 +57,7 @@ const selectSynchronisedLineSettings: (
   state: RechartsRootState,
   xAxisId: AxisId,
   yAxisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
   id: GraphicalItemId,
 ) => LineSettings | undefined = /* @__PURE__ */ createSelector(
   [selectUnfilteredCartesianItems, pickLineId],
@@ -68,7 +69,7 @@ export const selectLinePoints: (
   state: RechartsRootState,
   xAxisId: AxisId,
   yAxisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
   id: GraphicalItemId,
 ) => ReadonlyArray<LinePointItem> | undefined = /* @__PURE__ */ createSelector(
   [

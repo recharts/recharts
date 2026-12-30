@@ -18,7 +18,7 @@ import { selectIsZoomed } from '../state/selectors/zoomSelectors';
 import { useAppSelector } from '../state/hooks';
 import { ChooseTicks, useTickChoosers, useZoomAnimation } from '../animation/zoomAnimationRegistry';
 import { RechartsRootState } from '../state/store';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
 import { useUniqueId } from '../util/useUniqueId';
 import { useClipPathId } from '../container/ClipPathProvider';
 import { isFullViewport } from '../util/zoom/viewport';
@@ -653,7 +653,7 @@ export function CartesianGrid(propsWithFillObjects: Props) {
   const { xAxisId, yAxisId, x, y, width, height, syncWithTicks, horizontalValues, verticalValues } =
     propsIncludingDefaults;
 
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const isZoomed = useAppSelector(selectIsZoomed);
   const zoomedX = useAppSelector(state => !isFullViewport(state.zoom.viewport.x)) ?? false;
   const zoomedY = useAppSelector(state => !isFullViewport(state.zoom.viewport.y)) ?? false;

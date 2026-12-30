@@ -18,6 +18,7 @@ import { GraphicalItemId } from '../graphicalItemsSlice';
 import { TickItem } from '../../util/types';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import { UnthemedColors } from '../../theme/dataEntryStyles';
+import type { PanoramaId } from '../../context/PanoramaContext';
 
 const selectXAxisWithScale = (
   state: RechartsRootState,
@@ -26,7 +27,7 @@ const selectXAxisWithScale = (
   _zAxisId: AxisId,
   _id: GraphicalItemId,
   _cells: ReadonlyArray<ReactElement> | undefined,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => selectAxisWithScale(state, 'xAxis', xAxisId, isPanorama);
 
 const selectXAxisTicks = (
@@ -36,7 +37,7 @@ const selectXAxisTicks = (
   _zAxisId: AxisId,
   _id: GraphicalItemId,
   _cells: ReadonlyArray<ReactElement> | undefined,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => selectTicksOfGraphicalItem(state, 'xAxis', xAxisId, isPanorama);
 
 const selectYAxisWithScale = (
@@ -46,7 +47,7 @@ const selectYAxisWithScale = (
   _zAxisId: AxisId,
   _id: GraphicalItemId,
   _cells: ReadonlyArray<ReactElement> | undefined,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => selectAxisWithScale(state, 'yAxis', yAxisId, isPanorama);
 
 const selectYAxisTicks = (
@@ -56,7 +57,7 @@ const selectYAxisTicks = (
   _zAxisId: AxisId,
   _id: GraphicalItemId,
   _cells: ReadonlyArray<ReactElement> | undefined,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => selectTicksOfGraphicalItem(state, 'yAxis', yAxisId, isPanorama);
 
 const selectZAxis = (
@@ -90,7 +91,7 @@ const pickSeriesFill = (
   _z: AxisId,
   _id: GraphicalItemId,
   _cells: ReadonlyArray<ReactElement> | undefined,
-  _isPanorama: boolean,
+  _isPanorama: PanoramaId,
   seriesFill: string | undefined,
 ): string | undefined => seriesFill;
 const pickSeriesStroke = (
@@ -100,7 +101,7 @@ const pickSeriesStroke = (
   _z: AxisId,
   _id: GraphicalItemId,
   _cells: ReadonlyArray<ReactElement> | undefined,
-  _isPanorama: boolean,
+  _isPanorama: PanoramaId,
   _seriesFill: string | undefined,
   seriesStroke: string | undefined,
 ): string | undefined => seriesStroke;
@@ -112,7 +113,7 @@ const pickUnthemedColors = (
   _z: AxisId,
   _id: GraphicalItemId,
   _cells: ReadonlyArray<ReactElement> | undefined,
-  _isPanorama: boolean,
+  _isPanorama: PanoramaId,
   _seriesFill: string | undefined,
   _seriesStroke: string | undefined,
   unthemedColors: UnthemedColors | undefined,
@@ -138,7 +139,7 @@ export const selectScatterPoints: (
   zAxisId: AxisId,
   id: GraphicalItemId,
   cells: ReadonlyArray<ReactElement> | undefined,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
   seriesFill?: string,
   seriesStroke?: string,
   unthemedColors?: UnthemedColors,

@@ -28,7 +28,7 @@ import { selectTooltipAxisTicks } from '../../src/state/selectors/tooltipSelecto
 import { pageData } from '../../storybook/stories/data';
 import { useChartLayout, useViewBox } from '../../src/context/chartLayoutContext';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
-import { useIsPanorama } from '../../src/context/PanoramaContext';
+import { usePanoramaId } from '../../src/context/PanoramaContext';
 import { RechartsRootState } from '../../src/state/store';
 import { expectBrush } from '../helper/expectBrush';
 import { mockChartScale } from '../helper/mockChartScale';
@@ -1155,13 +1155,13 @@ describe('<Brush />', () => {
       const panoramaDataSpy = vi.fn();
 
       const RootComp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         rootDataSpy(useAppSelector(state => selectDisplayedData(state, 'xAxis', 0, isPanorama)));
         return null;
       };
 
       const PanoramaComp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         panoramaDataSpy(useAppSelector(state => selectDisplayedData(state, 'xAxis', 1, isPanorama)));
         return null;
       };
@@ -1194,7 +1194,8 @@ describe('<Brush />', () => {
       const panoramaLayoutSpy = vi.fn();
 
       const PanoramaComp = (): null => {
-        panoramaDataSpy(useAppSelector(state => selectDisplayedData(state, 'xAxis', 0, true)));
+        const panoramaId = usePanoramaId();
+        panoramaDataSpy(useAppSelector(state => selectDisplayedData(state, 'xAxis', 0, panoramaId)));
         panoramaViewBoxSpy(useViewBox());
         panoramaLayoutSpy(useChartLayout());
         return null;
@@ -1234,8 +1235,9 @@ describe('<Brush />', () => {
       };
 
       const PanoramaComp = (): null => {
+        const panoramaId = usePanoramaId();
         panoramaViewBoxSpy(useViewBox());
-        panoramaYAxisRangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'yAxis', 0, true)));
+        panoramaYAxisRangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'yAxis', 0, panoramaId)));
         return null;
       };
 
@@ -1293,8 +1295,9 @@ describe('<Brush />', () => {
       };
 
       const PanoramaComp = (): null => {
-        panoramaXDomainSpy(useAppSelector(state => selectAxisDomain(state, 'xAxis', 0, true)));
-        panoramaYDomainSpy(useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, true)));
+        const panoramaId = usePanoramaId();
+        panoramaXDomainSpy(useAppSelector(state => selectAxisDomain(state, 'xAxis', 0, panoramaId)));
+        panoramaYDomainSpy(useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, panoramaId)));
         return null;
       };
 
@@ -1331,7 +1334,8 @@ describe('<Brush />', () => {
       };
 
       const PanoramaComp = (): null => {
-        panoramaYDomainSpy(useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, true)));
+        const panoramaId = usePanoramaId();
+        panoramaYDomainSpy(useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, panoramaId)));
         return null;
       };
 

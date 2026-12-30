@@ -35,7 +35,7 @@ import { SetTooltipEntrySettings } from '../state/SetTooltipEntrySettings';
 import { selectRadarPoints } from '../state/selectors/radarSelectors';
 import type { AxisRange } from '../state/selectors/axisSelectors';
 import { useAppSelector } from '../state/hooks';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
 import { SetPolarLegendPayload } from '../state/SetLegendPayload';
 import { RegisterGraphicalItemId } from '../context/RegisterGraphicalItemId';
 import { SetPolarGraphicalItem } from '../state/SetGraphicalItem';
@@ -716,7 +716,7 @@ function RadarWithState(props: InternalRadarProps) {
 }
 
 function RadarImpl(props: RadarPropsWithDotFill) {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const radarPoints = useAppSelector(state =>
     selectRadarPoints(state, props.radiusAxisId, props.angleAxisId, isPanorama, props.id),
   );

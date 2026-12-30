@@ -6,6 +6,7 @@ import type { IsOffScreen } from '../../animation/zoomAnimationRegistry';
 import type { AxisRange } from './axisSelectors';
 import { selectXAxisRange, selectYAxisRange } from './axisSelectors';
 import { isFullViewport } from '../../util/zoom/viewport';
+import type { PanoramaId } from '../../context/PanoramaContext';
 
 /**
  * How far past the edge an element is still drawn, in pixels. Its position does not include its stroke,
@@ -166,5 +167,5 @@ export const selectIsOffScreen = (
   state: RechartsRootState,
   xAxisId: AxisId,
   yAxisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ): IsOffScreen | undefined => (isPanorama ? undefined : selectIsOffScreenInChart(state, xAxisId, yAxisId));

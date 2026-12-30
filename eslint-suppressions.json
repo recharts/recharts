@@ -58,9 +58,6 @@
     },
     "@typescript-eslint/no-explicit-any": {
       "count": 9
-    },
-    "react-perf/jsx-no-new-object-as-prop": {
-      "count": 1
     }
   },
   "src/cartesian/Brush.tsx": {
@@ -425,9 +422,6 @@
     },
     "@typescript-eslint/no-explicit-any": {
       "count": 17
-    },
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 2
     },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 2
@@ -949,11 +943,6 @@
   "test/state/selectors/combiners/combineAllBarPositions.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
-    }
-  },
-  "test/state/selectors/combiners/combineCoordinateForDefaultIndex.spec.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 4
     }
   },
   "test/state/throttling.spec.ts": {

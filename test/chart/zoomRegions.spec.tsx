@@ -3,6 +3,7 @@ import { act, render, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { isEqual } from 'es-toolkit';
 import {
+  defaultZoomPointerBindings,
   defaultZoomTouchBindings,
   defaultZoomWheelBindings,
   Line,
@@ -11,6 +12,7 @@ import {
   YAxis,
   ZoomAndPan,
   zoomBindingsX,
+  ZoomPointer,
   ZoomWheel,
 } from '../../src';
 import type { ZoomAndPanProps, ZoomGestureRegion } from '../../src';
@@ -188,6 +190,15 @@ const gestures: ReadonlyArray<{ name: string; perform: (target: Element, at: (ty
     },
   },
   {
+    name: 'Shift + drag',
+    perform: (target, { clientX, clientY }) => {
+      const pointer = { pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, shiftKey: true };
+      fireEvent.pointerDown(target, { ...pointer, clientX, clientY });
+      fireEvent.pointerMove(window, { ...pointer, clientX: clientX + 20, clientY: clientY + 20 });
+      fireEvent.pointerUp(window, { ...pointer, buttons: 0, clientX: clientX + 20, clientY: clientY + 20 });
+    },
+  },
+  {
     name: 'double-click',
     perform: (target, at) => {
       fireEvent.doubleClick(target, at);
@@ -314,5 +325,86 @@ describe('two ZoomWheel components with separate regions', () => {
     expect(onViewportChange.mock.lastCall?.[0].x).not.toEqual({ start: 0, end: 1 });
     expect(warnSpy).not.toHaveBeenCalled();
     warnSpy.mockRestore();
+  });
+});
+
+describe('selection over an axis', () => {
+  const full = { start: 0, end: 1 };
+  const mouse = { pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1 };
+
+  function renderSelectionChart(zoom: React.ReactNode) {
+    const onViewportChange = vi.fn();
+    const { container } = render(
+      <LineChart width={400} height={300} data={data}>
+        <XAxis dataKey="name" />
+        <YAxis />
+        <Line dataKey="uv" isAnimationActive={false} />
+        <ZoomViewportProbe onViewportChange={onViewportChange} />
+        {zoom}
+      </LineChart>,
+    );
+    flushRaf();
+    onViewportChange.mockClear();
+    const wrapper = container.querySelector('.recharts-wrapper');
+    assertNotNull(wrapper);
+    return { container, wrapper, onViewportChange };
+  }
+
+  it.each([
+    {
+      region: 'xAxis',
+      from: { clientX: 147.5, clientY: 280 },
+      to: { clientX: 230, clientY: 290 },
+      rect: { x: '147.5', y: '5', width: '82.5', height: '260' },
+      viewport: { x: { start: 0.25, end: 0.5 }, y: full },
+    },
+    {
+      region: 'yAxis',
+      from: { clientX: 30, clientY: 70 },
+      to: { clientX: 40, clientY: 135 },
+      rect: { x: '65', y: '70', width: '330', height: '65' },
+      viewport: { x: full, y: { start: 0.5, end: 0.75 } },
+    },
+  ] as const)(
+    'Shift + drag over the $region zooms into the range it covers',
+    ({ region, from, to, rect, viewport }) => {
+      const { container, wrapper, onViewportChange } = renderSelectionChart(<ZoomAndPan regions={[region]} />);
+
+      fireEvent.pointerDown(wrapper, { ...mouse, shiftKey: true, ...from });
+      fireEvent.pointerMove(window, { ...mouse, shiftKey: true, ...to });
+      const selection = container.querySelector('.recharts-zoom-selection');
+      assertNotNull(selection);
+      Object.entries(rect).forEach(([name, value]) => expect(selection).toHaveAttribute(name, value));
+
+      fireEvent.pointerUp(window, { ...mouse, buttons: 0, shiftKey: true, ...to });
+      flushRaf();
+      expect(container.querySelector('.recharts-zoom-selection')).toBeNull();
+      expect(onViewportChange).toHaveBeenCalledTimes(1);
+      expect(onViewportChange).toHaveBeenCalledWith(viewport);
+    },
+  );
+
+  it('can select with a plain drag over the plot and pan with one over an axis', () => {
+    const { container, wrapper } = renderSelectionChart(
+      <>
+        <ZoomPointer
+          regions={['plot']}
+          bindings={{ ...defaultZoomPointerBindings, pan: [], select: [{ kind: 'drag' }] }}
+        />
+        <ZoomPointer regions={['xAxis', 'yAxis']} />
+      </>,
+    );
+    const isSelecting = (region: ZoomGestureRegion): boolean => {
+      const { clientX, clientY } = points[region];
+      fireEvent.pointerDown(wrapper, { ...mouse, clientX, clientY });
+      fireEvent.pointerMove(window, { ...mouse, clientX: clientX + 20, clientY: clientY + 20 });
+      const isShown = container.querySelector('.recharts-zoom-selection') != null;
+      fireEvent.pointerCancel(window, { ...mouse, clientX, clientY });
+      return isShown;
+    };
+
+    expect(isSelecting('plot')).toBe(true);
+    expect(isSelecting('xAxis')).toBe(false);
+    expect(isSelecting('yAxis')).toBe(false);
   });
 });

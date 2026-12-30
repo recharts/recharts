@@ -4,6 +4,7 @@ import { AxisId } from '../cartesianAxisSlice';
 import { selectAxisRangeWithReverse, selectZoomedAxisRangeWithReverse } from './axisSelectors';
 import { AxisProjection, IDENTITY_PROJECTION, isIdentityProjection, ZoomProjection } from '../../util/zoom/projection';
 import { axisProjectionBetween } from '../../util/zoom/projectionMath';
+import type { PanoramaId } from '../../context/PanoramaContext';
 
 const selectAxisProjection = /* @__PURE__ */ createSelector(
   [selectAxisRangeWithReverse, selectZoomedAxisRangeWithReverse],
@@ -14,14 +15,14 @@ const selectXAxisProjection = (
   state: RechartsRootState,
   xAxisId: AxisId,
   _yAxisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ): AxisProjection => selectAxisProjection(state, 'xAxis', xAxisId, isPanorama);
 
 const selectYAxisProjection = (
   state: RechartsRootState,
   _xAxisId: AxisId,
   yAxisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ): AxisProjection => selectAxisProjection(state, 'yAxis', yAxisId, isPanorama);
 
 /**
@@ -36,7 +37,7 @@ export const selectZoomProjection: (
   state: RechartsRootState,
   xAxisId: AxisId,
   yAxisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => ZoomProjection = /* @__PURE__ */ createSelector(
   [selectXAxisProjection, selectYAxisProjection],
   (x, y): ZoomProjection => {

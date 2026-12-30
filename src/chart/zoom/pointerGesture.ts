@@ -103,8 +103,6 @@ export type PointerGestureConfig = {
    * drag on an axis band changes only that axis.
    */
   regions: ReadonlyArray<DragRegion>;
-  /** Where selection may start; defaults to `regions`. */
-  selectRegions?: ReadonlyArray<DragRegion>;
   /** For `select`: report the selected window here instead of zooming into it. */
   onSelect?: (selection: ZoomViewport) => void;
   /** Shared with the click gesture so a drag does not also trigger a click action. */
@@ -114,15 +112,11 @@ export type PointerGestureConfig = {
 
 function dragAction(
   event: PointerEvent,
-  region: DragRegion,
   config: PointerGestureConfig,
 ): ZoomBindingMatch<'pan' | 'select', ZoomPointerDragBinding> | 'conflict' | null {
   const { bindings } = config;
   const candidates: Array<ZoomBindingMatch<'pan' | 'select', ZoomPointerDragBinding>> = [];
   (['pan', 'select'] as const).forEach(action => {
-    if (action === 'select' && !(config.selectRegions ?? config.regions).includes(region)) {
-      return;
-    }
     bindings[action].forEach(binding => {
       if (
         (binding.pointerType == null || binding.pointerType === event.pointerType) &&
@@ -258,7 +252,7 @@ export function createPointerGestureMachine(): PointerGestureMachine {
     if (!isDragRegion(region) || !regions.includes(region)) {
       return;
     }
-    const selected = dragAction(event, region, config);
+    const selected = dragAction(event, config);
     if (selected === 'conflict') {
       step.effects.push({ type: 'conflict', input: 'pointer drag' });
       return;

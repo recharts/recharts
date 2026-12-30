@@ -23,6 +23,7 @@ import type { ChooseTicks, TickChoosers } from '../animation/zoomAnimationRegist
 import type { CartesianTickItem, CartesianViewBoxRequired } from '../util/types';
 import { isNumber } from '../util/DataUtils';
 import { createTickSizeGetter, getTicks, GetTicksInput, LabelSizeCache } from './getTicks';
+import type { PanoramaId } from '../context/PanoramaContext';
 
 /**
  * An axis has room for only some of its ticks, and which ones it shows depends on where the counting starts.
@@ -166,7 +167,7 @@ export const selectTickChoosers: (
   state: RechartsRootState,
   axisType: 'xAxis' | 'yAxis',
   axisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
   sizeCache: LabelSizeCache,
 ) => TickChoosers | undefined = /* @__PURE__ */ createSelector(
   [
@@ -176,7 +177,7 @@ export const selectTickChoosers: (
       _state: RechartsRootState,
       _axisType: 'xAxis' | 'yAxis',
       _axisId: AxisId,
-      _isPanorama: boolean,
+      _isPanorama: PanoramaId,
       sizeCache: LabelSizeCache,
     ) => sizeCache,
   ],
@@ -187,14 +188,14 @@ const selectNiceTicksInBlocks: (
   state: RechartsRootState,
   axisType: 'xAxis' | 'yAxis',
   axisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => ReadonlyArray<number> | undefined = /* @__PURE__ */ createSelector(
   [
     selectNiceTicks,
     selectRenderableAxisSettings,
     selectCheckedAxisDomain,
     selectViewportForAxisType,
-    (_state: RechartsRootState, _axisType: 'xAxis' | 'yAxis', _axisId: AxisId, isPanorama: boolean) => isPanorama,
+    (_state: RechartsRootState, _axisType: 'xAxis' | 'yAxis', _axisId: AxisId, isPanorama: PanoramaId) => isPanorama,
     selectRealScaleType,
     () => NUMBER_BLOCK_SIZE,
   ],
@@ -209,7 +210,7 @@ export const selectAllTicksOfAxis: (
   state: RechartsRootState,
   axisType: 'xAxis' | 'yAxis',
   axisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => ReadonlyArray<CartesianTickItem> | undefined = /* @__PURE__ */ createSelector(
   [
     selectChartLayout,

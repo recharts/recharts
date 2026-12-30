@@ -41,8 +41,10 @@ import { combineAllBarPositions } from './combiners/combineAllBarPositions';
 import { combineStackedData } from './combiners/combineStackedData';
 import { selectXAxisIdFromGraphicalItemId, selectYAxisIdFromGraphicalItemId } from './graphicalItemSelectors';
 import { combineBarPosition } from './combiners/combineBarPosition';
+import type { PanoramaId } from '../../context/PanoramaContext';
 
-const pickIsPanorama = (_state: RechartsRootState, _id: GraphicalItemId, isPanorama: boolean): boolean => isPanorama;
+const pickIsPanorama = (_state: RechartsRootState, _id: GraphicalItemId, isPanorama: PanoramaId): PanoramaId =>
+  isPanorama;
 
 const pickBarId = (_state: RechartsRootState, id: GraphicalItemId): GraphicalItemId => id;
 
@@ -60,14 +62,14 @@ export const selectMaxBarSize: (_state: RechartsRootState, id: GraphicalItemId) 
 const pickCells = (
   _state: RechartsRootState,
   _id: GraphicalItemId,
-  _isPanorama: boolean,
+  _isPanorama: PanoramaId,
   cells: ReadonlyArray<ReactElement> | undefined,
 ): ReadonlyArray<ReactElement> | undefined => cells;
 
 export const selectAllVisibleBars: (
   state: RechartsRootState,
   id: GraphicalItemId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => ReadonlyArray<BarSettings> = /* @__PURE__ */ createSelector(
   [
     selectChartLayout,
@@ -94,7 +96,7 @@ export type SizeList = ReadonlyArray<BarCategory>;
 const selectBarStackGroups = (
   state: RechartsRootState,
   id: GraphicalItemId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ): AllStackGroups | undefined => {
   const layout = selectChartLayout(state);
   const xAxisId = selectXAxisIdFromGraphicalItemId(state, id);
@@ -121,16 +123,16 @@ export const selectBarCartesianAxisSize = (state: RechartsRootState, id: Graphic
   return selectCartesianAxisSize(state, 'yAxis', yAxisId);
 };
 
-export const selectBarSizeList: (state: RechartsRootState, id: GraphicalItemId, isPanorama: boolean) => SizeList =
+export const selectBarSizeList: (state: RechartsRootState, id: GraphicalItemId, isPanorama: PanoramaId) => SizeList =
   /* @__PURE__ */ createSelector(
     [selectAllVisibleBars, selectRootBarSize, selectBarCartesianAxisSize],
     combineBarSizeList,
   );
 
-export const selectBarBandSize: (state: RechartsRootState, id: GraphicalItemId, isPanorama: boolean) => number = (
+export const selectBarBandSize: (state: RechartsRootState, id: GraphicalItemId, isPanorama: PanoramaId) => number = (
   state: RechartsRootState,
   id: GraphicalItemId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ): number => {
   const barSettings: BarSettings | undefined = selectSynchronisedBarSettings(state, id);
   if (barSettings == null) {
@@ -159,7 +161,7 @@ export const selectBarBandSize: (state: RechartsRootState, id: GraphicalItemId, 
 export const selectAxisBandSize = (
   state: RechartsRootState,
   id: GraphicalItemId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ): number | undefined => {
   const layout = selectChartLayout(state);
   const xAxisId = selectXAxisIdFromGraphicalItemId(state, id);
@@ -198,7 +200,7 @@ export type BarWithPosition = {
 export const selectAllBarPositions: (
   state: RechartsRootState,
   id: GraphicalItemId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => ReadonlyArray<BarWithPosition> | undefined = /* @__PURE__ */ createSelector(
   [
     selectBarSizeList,
@@ -212,7 +214,7 @@ export const selectAllBarPositions: (
   combineAllBarPositions,
 );
 
-const selectXAxisWithScale = (state: RechartsRootState, id: GraphicalItemId, isPanorama: boolean) => {
+const selectXAxisWithScale = (state: RechartsRootState, id: GraphicalItemId, isPanorama: PanoramaId) => {
   const xAxisId = selectXAxisIdFromGraphicalItemId(state, id);
   if (xAxisId == null) {
     return undefined;
@@ -220,7 +222,7 @@ const selectXAxisWithScale = (state: RechartsRootState, id: GraphicalItemId, isP
   return selectAxisWithScale(state, 'xAxis', xAxisId, isPanorama);
 };
 
-const selectYAxisWithScale = (state: RechartsRootState, id: GraphicalItemId, isPanorama: boolean) => {
+const selectYAxisWithScale = (state: RechartsRootState, id: GraphicalItemId, isPanorama: PanoramaId) => {
   const yAxisId = selectYAxisIdFromGraphicalItemId(state, id);
   if (yAxisId == null) {
     return undefined;
@@ -228,7 +230,7 @@ const selectYAxisWithScale = (state: RechartsRootState, id: GraphicalItemId, isP
   return selectAxisWithScale(state, 'yAxis', yAxisId, isPanorama);
 };
 
-const selectXAxisTicks = (state: RechartsRootState, id: GraphicalItemId, isPanorama: boolean) => {
+const selectXAxisTicks = (state: RechartsRootState, id: GraphicalItemId, isPanorama: PanoramaId) => {
   const xAxisId = selectXAxisIdFromGraphicalItemId(state, id);
   if (xAxisId == null) {
     return undefined;
@@ -236,7 +238,7 @@ const selectXAxisTicks = (state: RechartsRootState, id: GraphicalItemId, isPanor
   return selectTicksOfGraphicalItem(state, 'xAxis', xAxisId, isPanorama);
 };
 
-const selectYAxisTicks = (state: RechartsRootState, id: GraphicalItemId, isPanorama: boolean) => {
+const selectYAxisTicks = (state: RechartsRootState, id: GraphicalItemId, isPanorama: PanoramaId) => {
   const yAxisId = selectYAxisIdFromGraphicalItemId(state, id);
   if (yAxisId == null) {
     return undefined;
@@ -247,7 +249,7 @@ const selectYAxisTicks = (state: RechartsRootState, id: GraphicalItemId, isPanor
 export const selectBarPosition: (
   state: RechartsRootState,
   id: GraphicalItemId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => BarPositionPosition | undefined = /* @__PURE__ */ createSelector(
   [selectAllBarPositions, selectSynchronisedBarSettings],
   combineBarPosition,
@@ -256,7 +258,7 @@ export const selectBarPosition: (
 export const selectStackedDataOfItem: (
   state: RechartsRootState,
   id: GraphicalItemId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => Series<StackDataPoint, StackSeriesIdentifier> | undefined = /* @__PURE__ */ createSelector(
   [selectBarStackGroups, selectSynchronisedBarSettings],
   combineStackedData,
@@ -282,7 +284,7 @@ export const selectStackedDataOfItem: (
 export const selectStackedMinPointSizeShift: (
   state: RechartsRootState,
   id: GraphicalItemId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => ReadonlyArray<number> | undefined = /* @__PURE__ */ createSelector(
   [
     selectBarStackGroups,
@@ -352,7 +354,7 @@ export const selectStackedMinPointSizeShift: (
 export const selectBarRectangles: (
   state: RechartsRootState,
   id: GraphicalItemId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
   cells: ReadonlyArray<ReactElement> | undefined,
 ) => ReadonlyArray<BarRectangleItem> | undefined = /* @__PURE__ */ createSelector(
   [

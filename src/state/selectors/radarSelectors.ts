@@ -19,6 +19,7 @@ import { AngleAxisSettings, RadiusAxisSettings } from '../polarAxisSlice';
 import { selectUnfilteredPolarItems } from './polarSelectors';
 import { GraphicalItemId } from '../graphicalItemsSlice';
 import { RechartsScale } from '../../util/scale/RechartsScale';
+import type { PanoramaId } from '../../context/PanoramaContext';
 
 const selectRadiusAxisScale = (state: RechartsRootState, radiusAxisId: AxisId): RechartsScale | undefined =>
   selectPolarAxisScale(state, 'radiusAxis', radiusAxisId);
@@ -54,7 +55,7 @@ const selectRadiusAxisTicks = (
   state: RechartsRootState,
   radiusAxisId: AxisId,
   _angleAxisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ): ReadonlyArray<TickItem> | undefined => {
   return selectPolarAxisTicks(state, 'radiusAxis', radiusAxisId, isPanorama);
 };
@@ -92,7 +93,7 @@ const selectAngleAxisTicks = (
   state: RechartsRootState,
   _radiusAxisId: AxisId,
   angleAxisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ): ReadonlyArray<TickItem> | undefined => {
   return selectPolarAxisTicks(state, 'angleAxis', angleAxisId, isPanorama);
 };
@@ -133,7 +134,7 @@ const pickId = (
   _state: RechartsRootState,
   _radiusAxisId: AxisId,
   _angleAxisId: AxisId,
-  _isPanorama: boolean,
+  _isPanorama: PanoramaId,
   radarId: GraphicalItemId,
 ): GraphicalItemId => radarId;
 
@@ -141,7 +142,7 @@ const selectBandSizeOfAxis: (
   state: RechartsRootState,
   radiusAxisId: AxisId,
   angleAxisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
   radarId: GraphicalItemId,
 ) => number | undefined = /* @__PURE__ */ createSelector(
   [
@@ -169,7 +170,7 @@ const selectSynchronisedRadarDataKey: (
   state: RechartsRootState,
   _radiusAxisId: AxisId,
   _angleAxisId: AxisId,
-  _isPanorama: boolean,
+  _isPanorama: PanoramaId,
   radarId: GraphicalItemId,
 ) => DataKey<any> | undefined = /* @__PURE__ */ createSelector(
   [selectUnfilteredPolarItems, pickId],
@@ -188,7 +189,7 @@ export const selectRadarPoints: (
   state: RechartsRootState,
   radiusAxisId: AxisId,
   angleAxisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
   radarId: GraphicalItemId,
 ) => RadarComposedData | undefined = /* @__PURE__ */ createSelector(
   [
