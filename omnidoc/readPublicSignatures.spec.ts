@@ -273,7 +273,7 @@ describe('PublicSignatureReader', () => {
         }`;
 
       expect(mentions(types, "import { Names } from './types'; export const Public = Names.get;")).toEqual({
-        'types#get': ['Public'],
+        'types#Names.get': ['Public'],
       });
     });
 
@@ -360,6 +360,15 @@ describe('PublicSignatureReader', () => {
       expect(mentions(types, `${IMPORT} export declare const useRange: () => Range;`)).toEqual({
         'types#Range': ['useRange'],
       });
+    });
+
+    it('should tell apart types of the same name in different namespaces', () => {
+      const types = `${INTERNAL_RANGE}
+        export namespace A { export interface Wrapper { value: number } }
+        export namespace B { export interface Wrapper { range: Range } }`;
+      const api = "import { A, B } from './types'; export interface Outer { a: A.Wrapper; b: B.Wrapper }";
+
+      expect(mentions(types, api)).toEqual({ 'types#Range': ['Outer > types#B.Wrapper'] });
     });
 
     it('should finish when types refer to each other', () => {

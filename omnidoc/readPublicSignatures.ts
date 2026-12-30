@@ -45,7 +45,12 @@ function getDeclarationId(declaration: Node): DeclarationId {
     .getFilePath()
     .slice(ROOT.length + 1)
     .replace(/\.d\.ts$/, '');
-  return `${path}#${declaration.getSymbolOrThrow().getName()}`;
+  const namespaces = declaration
+    .getAncestors()
+    .filter(Node.isModuleDeclaration)
+    .map(namespace => namespace.getName())
+    .reverse();
+  return `${path}#${[...namespaces, declaration.getSymbolOrThrow().getName()].join('.')}`;
 }
 
 function getReferencedSymbol(node: Node): TsMorphSymbol | undefined {
