@@ -62,6 +62,7 @@ exported from `src/index.ts`. This applies to `@experimental` exports as well.
 
 Types that only contribute their members - through `extends`, an intersection, or `Omit` and similar -
 do not need to be exported, because users never see their name.
+The types that those members mention do.
 
 There are two lists in `unexportedSignatureTypes.ts`:
 

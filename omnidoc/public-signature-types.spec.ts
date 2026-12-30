@@ -175,6 +175,50 @@ describe('PublicSignatureReader', () => {
     expect(unexported('export interface Range { start: number }', api)).toEqual({});
   });
 
+  it('should report types mentioned by the members of a mixin, but not the mixin itself', () => {
+    const types = `export interface Inner { a: number }
+      export interface Base { inner: Inner }
+      export interface Range extends Base { start: number }`;
+
+    expect(unexported(types, `${IMPORT} export type Outer = Range & { b: number };`)).toEqual({
+      'types#Inner': ['Outer'],
+    });
+    expect(unexported(types, `${IMPORT} export interface Outer extends Range { b: number }`)).toEqual({
+      'types#Inner': ['Outer'],
+    });
+  });
+
+  it('should only look at mixin members that a mapping utility lets through', () => {
+    const types = `export interface A { a: number }
+      export interface B { b: number }
+      export interface Keys { a: number }
+      export interface Base { a: A }
+      export type Range = Base & { b: B };`;
+    const readMixin = (type: string) =>
+      Object.keys(
+        unexported(types, `import { Keys, Range } from './types'; export type Outer = ${type} & { c: number };`),
+      );
+
+    expect(readMixin("Omit<Range, 'a'>")).toEqual(['types#B']);
+    expect(readMixin("Omit<Range, 'a' | 'b'>")).toEqual([]);
+    expect(readMixin('Omit<Range, keyof Keys>')).toEqual(['types#B']);
+    expect(readMixin("Pick<Range, 'a'>")).toEqual(['types#A']);
+    expect(readMixin("Partial<Omit<Range, 'b'>>")).toEqual(['types#A']);
+    expect(readMixin("Omit<Range, 'a'> & Range")).toEqual(['types#B', 'types#A']);
+  });
+
+  it('should report and reach types mentioned by a class member that is referenced with typeof', () => {
+    const types = `export interface State { a: number }
+      export class Range { static state: State; static read(): State { return this.state; } }`;
+
+    for (const member of ['state', 'read']) {
+      const reader = read(types, `${IMPORT} export declare const get: typeof Range.${member};`);
+
+      expect(Array.from(reader.getAllReachableTypes())).toEqual(['types#State']);
+      expect(Object.fromEntries(reader.getUnexportedSignatureTypes())).toEqual({ 'types#State': ['get'] });
+    }
+  });
+
   it('should reach types at any depth, including through mixins', () => {
     const types = `export type State = { a: number };
       export type Deep = { state: State };

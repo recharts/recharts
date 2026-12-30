@@ -7,15 +7,23 @@ import { Node, Project, Symbol as TsMorphSymbol, SyntaxKind } from 'ts-morph';
  */
 export type TypeId = string;
 
+type IsExposed = (memberName: string) => boolean;
+
+/**
+ * How a type contributes to the declaration that references it, when it contributes only its members:
+ * through `extends`, an intersection, or a mapping utility such as `Omit`.
+ * Users see the members, and never need the name.
+ */
+type Mixin = {
+  isExposed: IsExposed;
+};
+
 type TypeReference = {
   /** More than one when interfaces merge. */
   declarations: ReadonlyArray<Node>;
   id: TypeId;
-  /**
-   * True when the type only contributes its members to the referencing one, through `extends`,
-   * an intersection, or a mapping utility such as `Omit`. Users see the members, and never need the name.
-   */
-  isMixin: boolean;
+  /** Undefined when users see the type by its name. */
+  mixin: Mixin | undefined;
 };
 
 const ROOT = '/types';
@@ -73,39 +81,105 @@ function isMappingUtility(name: Node): boolean {
   return MAPPING_UTILITIES.has(name.getText()) && (name.getSymbol()?.getDeclarations() ?? []).length === 0;
 }
 
-function isMixinPosition(reference: Node, declaration: Node): boolean {
-  let node = reference.getParentOrThrow();
-  if (node === declaration) {
-    // `type Public = Internal` is a plain alias: hovering over it shows the internal name.
-    return false;
-  }
-  while (node !== declaration) {
-    const isPassThrough =
-      Node.isHeritageClause(node) ||
-      Node.isIntersectionTypeNode(node) ||
-      Node.isParenthesizedTypeNode(node) ||
-      // `Omit<Foo, keyof Bar>`
-      (Node.isTypeOperatorTypeNode(node) && node.getOperator() === SyntaxKind.KeyOfKeyword) ||
-      (Node.isTypeReference(node) && isMappingUtility(node.getTypeName())) ||
-      (Node.isExpressionWithTypeArguments(node) && isMappingUtility(node.getExpression()));
-    if (!isPassThrough) {
-      return false;
-    }
-    node = node.getParentOrThrow();
-  }
-  return true;
+/**
+ * These have no type name to export, so when a declaration references them with `typeof`,
+ * the types that they mention count as mentioned by that declaration.
+ */
+function isValue(node: Node): boolean {
+  return (
+    Node.isFunctionDeclaration(node) ||
+    Node.isVariableDeclaration(node) ||
+    Node.isPropertyDeclaration(node) ||
+    Node.isPropertySignature(node) ||
+    Node.isMethodDeclaration(node) ||
+    Node.isMethodSignature(node) ||
+    Node.isGetAccessorDeclaration(node)
+  );
+}
+
+const everyMember: IsExposed = () => true;
+const noMember: IsExposed = () => false;
+
+/**
+ * Returns undefined if the keys are not known, for example because they come from a type in node_modules.
+ */
+function getLiteralKeys(keys: Node): ReadonlySet<unknown> | undefined {
+  const type = keys.getType();
+  const parts = type.isUnion() ? type.getUnionTypes() : [type];
+  return parts.every(part => part.isStringLiteral()) ? new Set(parts.map(part => part.getLiteralValue())) : undefined;
 }
 
 /**
- * Functions and variables referenced with `typeof` have no type name to export,
- * so the types that they mention count as mentioned by the declaration that references them.
+ * Returns which members of `argument` the utility lets through. When in doubt, it is all of them.
  */
+function getExposedByUtility(utility: string, typeArguments: ReadonlyArray<Node>, argument: Node): IsExposed {
+  const [mapped, keys] = typeArguments;
+  if (argument !== mapped) {
+    // `keyof Bar` in `Omit<Foo, keyof Bar>` only selects members of `Foo`
+    return noMember;
+  }
+  const literalKeys = keys && getLiteralKeys(keys);
+  if (literalKeys == null) {
+    return everyMember;
+  }
+  return utility === 'Omit' ? name => !literalKeys.has(name) : name => literalKeys.has(name);
+}
+
+function getMixin(reference: Node, declaration: Node): Mixin | undefined {
+  const parent = reference.getParentOrThrow();
+  if (parent === declaration || isValue(declaration)) {
+    // `type Public = Internal` is a plain alias: hovering over it shows the internal name.
+    return undefined;
+  }
+  const filters: IsExposed[] = [];
+  let child = reference;
+  let node = parent;
+  while (node !== declaration) {
+    if (Node.isTypeReference(node) && isMappingUtility(node.getTypeName())) {
+      filters.push(getExposedByUtility(node.getTypeName().getText(), node.getTypeArguments(), child));
+    } else if (Node.isExpressionWithTypeArguments(node) && isMappingUtility(node.getExpression())) {
+      filters.push(getExposedByUtility(node.getExpression().getText(), node.getTypeArguments(), child));
+    } else if (Node.isTypeOperatorTypeNode(node) && node.getOperator() === SyntaxKind.KeyOfKeyword) {
+      filters.push(noMember);
+    } else if (
+      !Node.isHeritageClause(node) &&
+      !Node.isIntersectionTypeNode(node) &&
+      !Node.isParenthesizedTypeNode(node)
+    ) {
+      return undefined;
+    }
+    child = node;
+    node = node.getParentOrThrow();
+  }
+  return { isExposed: name => filters.every(isExposed => isExposed(name)) };
+}
+
+/**
+ * Returns true for a member that belongs to the declaration itself, and that the given filter hides.
+ */
+function isHiddenMember(node: Node, declaration: Node, isExposed: IsExposed): boolean {
+  if (!Node.isPropertySignature(node) && !Node.isMethodSignature(node) && !Node.isPropertyDeclaration(node)) {
+    return false;
+  }
+  const parent = node.getParentOrThrow();
+  if (parent === declaration || parent.getParent() === declaration) {
+    return !isExposed(node.getName());
+  }
+  const mixin = Node.isTypeLiteral(parent) ? getMixin(parent, declaration) : undefined;
+  return mixin != null && !(isExposed(node.getName()) && mixin.isExposed(node.getName()));
+}
+
 function getTypeReferences(
   declaration: Node,
+  isExposed: IsExposed = everyMember,
   visitedValues: Set<Node> = new Set([declaration]),
 ): ReadonlyArray<TypeReference> {
   const result: TypeReference[] = [];
-  declaration.forEachDescendant(node => {
+  declaration.forEachDescendant((node, traversal) => {
+    if (isHiddenMember(node, declaration, isExposed)) {
+      traversal.skip();
+      return;
+    }
     const referenced = getReferencedDeclarations(node);
     const namedTypes = referenced.filter(isNamedType);
     const [namedType] = namedTypes;
@@ -113,13 +187,13 @@ function getTypeReferences(
       result.push({
         declarations: namedTypes,
         id: getTypeId(namedType),
-        isMixin: isMixinPosition(node, declaration),
+        mixin: getMixin(node, declaration),
       });
     }
     for (const value of referenced) {
-      if ((Node.isFunctionDeclaration(value) || Node.isVariableDeclaration(value)) && !visitedValues.has(value)) {
+      if (isValue(value) && !visitedValues.has(value)) {
         visitedValues.add(value);
-        result.push(...getTypeReferences(value, visitedValues));
+        result.push(...getTypeReferences(value, everyMember, visitedValues));
       }
     }
   });
@@ -187,10 +261,7 @@ export class PublicSignatureReader {
   getUnexportedSignatureTypes(): ReadonlyMap<TypeId, ReadonlyArray<string>> {
     const result = new Map<TypeId, Set<string>>();
     for (const { exportName, declaration } of this.publicDeclarations.values()) {
-      for (const { id, isMixin } of getTypeReferences(declaration)) {
-        if (isMixin || this.publicDeclarations.has(id)) {
-          continue;
-        }
+      for (const id of this.getMentionedInternalTypes(declaration, everyMember, [])) {
         const mentionedBy = result.get(id) ?? new Set<string>();
         mentionedBy.add(exportName);
         result.set(id, mentionedBy);
@@ -199,6 +270,32 @@ export class PublicSignatureReader {
     return new Map(
       Array.from(result, ([id, mentionedBy]): [TypeId, ReadonlyArray<string>] => [id, Array.from(mentionedBy).sort()]),
     );
+  }
+
+  /**
+   * Internal mixins do not need to be exported, but their members look like members of the public type,
+   * so the types that those members mention do.
+   */
+  private getMentionedInternalTypes(
+    declaration: Node,
+    isExposed: IsExposed,
+    path: ReadonlyArray<Node>,
+  ): ReadonlyArray<TypeId> {
+    if (path.includes(declaration)) {
+      return [];
+    }
+    return getTypeReferences(declaration, isExposed).flatMap(({ id, declarations, mixin }) => {
+      if (this.publicDeclarations.has(id)) {
+        return [];
+      }
+      if (mixin == null) {
+        return [id];
+      }
+      const isMemberExposed: IsExposed = name => isExposed(name) && mixin.isExposed(name);
+      return declarations.flatMap(mixinDeclaration =>
+        this.getMentionedInternalTypes(mixinDeclaration, isMemberExposed, [...path, declaration]),
+      );
+    });
   }
 
   /**
