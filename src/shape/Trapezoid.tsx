@@ -2,13 +2,15 @@
  * @fileOverview Rectangle
  */
 import * as React from 'react';
-import { SVGProps, useEffect, useRef, useState } from 'react';
+import { SVGProps, useCallback, useEffect, useRef, useState } from 'react';
 import { clsx } from '../util/clsx';
 import { RechartsFill } from '../fill/RechartsFill';
 import { FillObjectPaint, getShapeBounds } from '../fill/fillDefinitions';
 import { AnimationDuration, EasingInput } from '../util/types';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
 import { JavascriptAnimate } from '../animation/JavascriptAnimate';
+import { AnimationController } from '../animation/AnimationController';
+import { useAnimationController } from '../animation/useAnimationController';
 import { useAnimationId } from '../util/useAnimationId';
 import { interpolate } from '../util/DataUtils';
 import { getTransitionVal } from '../animation/util';
@@ -138,6 +140,7 @@ type TrapezoidGeometry = {
 
 type TrapezoidTimeline = {
   animationId: string;
+  animationController: AnimationController;
   duration: AnimationDuration;
   begin: number;
   easing: EasingInput;
@@ -147,6 +150,7 @@ type TrapezoidTimeline = {
 function isSameTimeline(a: TrapezoidTimeline, b: TrapezoidTimeline): boolean {
   return (
     a.animationId === b.animationId &&
+    a.animationController === b.animationController &&
     a.duration === b.duration &&
     a.begin === b.begin &&
     a.easing === b.easing &&
@@ -169,6 +173,8 @@ const TrapezoidImpl: React.FC<StringFillProps> = outsideProps => {
   const roundedUpperWidth = round(upperWidth);
   const roundedLowerWidth = round(lowerWidth);
   const roundedHeight = round(height);
+
+  const animationController = useAnimationController(undefined);
 
   const pathRef = useRef<SVGPathElement | null>(null);
   const [totalLength, setTotalLength] = useState(-1);
@@ -202,7 +208,7 @@ const TrapezoidImpl: React.FC<StringFillProps> = outsideProps => {
    */
   const timelineStartRef = useRef<(TrapezoidTimeline & TrapezoidGeometry) | null>(null);
 
-  useEffect(() => {
+  const handleAnimationEnd = useCallback(() => {
     if (pathRef.current && pathRef.current.getTotalLength) {
       try {
         const pathTotalLength = pathRef.current.getTotalLength();
@@ -214,7 +220,44 @@ const TrapezoidImpl: React.FC<StringFillProps> = outsideProps => {
         // calculate total length error
       }
     }
-  }, [isUpdateAnimationActive, roundedX, roundedY, roundedUpperWidth, roundedLowerWidth, roundedHeight]);
+  }, []);
+
+  useEffect(() => {
+    const pathElement = pathRef.current;
+    if (hasInvalidGeometry || hasZeroDimension || !pathElement || !pathElement.getTotalLength) {
+      return;
+    }
+
+    try {
+      let pathTotalLength = 0;
+      const targetPathElement = pathElement.ownerDocument?.createElementNS('http://www.w3.org/2000/svg', 'path');
+      if (targetPathElement && targetPathElement.getTotalLength) {
+        targetPathElement.setAttribute(
+          'd',
+          getTrapezoidPath(roundedX, roundedY, roundedUpperWidth, roundedLowerWidth, roundedHeight),
+        );
+        pathTotalLength = targetPathElement.getTotalLength();
+      }
+      if (!pathTotalLength) {
+        pathTotalLength = pathElement.getTotalLength();
+      }
+
+      if (pathTotalLength) {
+        setTotalLength(pathTotalLength);
+      }
+    } catch {
+      // calculate total length error
+    }
+  }, [
+    hasInvalidGeometry,
+    hasZeroDimension,
+    isUpdateAnimationActive,
+    roundedX,
+    roundedY,
+    roundedUpperWidth,
+    roundedLowerWidth,
+    roundedHeight,
+  ]);
 
   if (hasInvalidGeometry || hasZeroDimension) {
     if (!hasInvalidGeometry) {
@@ -255,6 +298,7 @@ const TrapezoidImpl: React.FC<StringFillProps> = outsideProps => {
   const canBegin = totalLength > 0;
   const timeline: TrapezoidTimeline = {
     animationId,
+    animationController,
     duration: animationDuration,
     begin: animationBegin,
     easing: animationEasing,
@@ -298,6 +342,7 @@ const TrapezoidImpl: React.FC<StringFillProps> = outsideProps => {
       easing={animationEasing}
       isActive={isUpdateAnimationActive}
       begin={animationBegin}
+      onAnimationEnd={handleAnimationEnd}
     >
       {(animationElapsedTime: number) => {
         const currUpperWidth = interpolate(prevUpperWidth, roundedUpperWidth, animationElapsedTime);

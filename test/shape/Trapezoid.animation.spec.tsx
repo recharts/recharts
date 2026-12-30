@@ -1,11 +1,43 @@
 import React from 'react';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { act } from '@testing-library/react';
-import { Surface, Trapezoid } from '../../src';
+import { act, render } from '@testing-library/react';
+import { AnimationControllerProvider, Surface, Trapezoid } from '../../src';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
 import { trim } from '../helper/trim';
 import { mockGetTotalLength, restoreMockGetTotalLength } from '../helper/mockGetTotalLength';
 import { assertNotNull } from '../helper/assertNotNull';
+import { CompositeAnimationManager } from '../animation/CompositeAnimationManager';
+
+function measurePolygonPathLength(d: string | null): number {
+  if (!d) {
+    return 0;
+  }
+  const points = Array.from(d.matchAll(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g), match => [
+    Number(match[1]),
+    Number(match[2]),
+  ]);
+  let length = 0;
+  for (let i = 1; i < points.length; i++) {
+    const dx = points[i][0] - points[i - 1][0];
+    const dy = points[i][1] - points[i - 1][1];
+    length += Math.hypot(dx, dy);
+  }
+  return length;
+}
+
+async function withDynamicPathLength(run: () => Promise<void>): Promise<void> {
+  restoreMockGetTotalLength();
+  // @ts-expect-error jsdom SVGElement does not declare getTotalLength
+  SVGElement.prototype.getTotalLength = function getTotalLength(this: SVGElement) {
+    return measurePolygonPathLength(this.getAttribute('d'));
+  };
+  try {
+    await run();
+  } finally {
+    restoreMockGetTotalLength();
+    mockGetTotalLength(1234);
+  }
+}
 
 function getTrapezoid(container: Element) {
   const trapezoids = container.querySelectorAll('.recharts-trapezoid');
@@ -317,5 +349,144 @@ describe('Trapezoid animation', () => {
 
     await animationManager.setAnimationProgress(0.5);
     expect(getTrapezoidPath(container)).toBe('M 50,50L 150,50L 130,130L 70,130L 50,50 Z');
+  });
+
+  it('rebases the start geometry when AnimationControllerProvider changes mid-transition', async () => {
+    const firstManager = new CompositeAnimationManager();
+    const secondManager = new CompositeAnimationManager();
+
+    function TestHarness() {
+      const [upperWidth, setUpperWidth] = React.useState(100);
+      const [useSecondController, setUseSecondController] = React.useState(false);
+      return (
+        <AnimationControllerProvider value={useSecondController ? secondManager.factory : firstManager.factory}>
+          <button type="button" onClick={() => setUpperWidth(140)}>
+            Change width
+          </button>
+          <button type="button" onClick={() => setUseSecondController(true)}>
+            Swap controller
+          </button>
+          <Surface width={400} height={400}>
+            <Trapezoid
+              x={50}
+              y={50}
+              upperWidth={upperWidth}
+              lowerWidth={60}
+              height={80}
+              fill="#ff7300"
+              isUpdateAnimationActive
+              animationEasing="linear"
+            />
+          </Surface>
+        </AnimationControllerProvider>
+      );
+    }
+
+    const { container } = render(<TestHarness />);
+    await firstManager.completeAnimation();
+
+    clickButton(container, 'Change width');
+    await firstManager.setAnimationProgress(0.5);
+    const paintedAtMidpoint = 'M 50,50L 170,50L 140,130L 80,130L 50,50 Z';
+    expect(getTrapezoidPath(container)).toBe(paintedAtMidpoint);
+
+    // Replacing the controller mid-transition must keep the painted width (120) as the new
+    // controller's zero-progress frame instead of reverting to 100, so progress 0.5 lands at 130.
+    clickButton(container, 'Swap controller');
+    expect(secondManager.isAnimating()).toBe(true);
+    await secondManager.setAnimationProgress(0);
+    expect(getTrapezoidPath(container)).toBe(paintedAtMidpoint);
+
+    await secondManager.setAnimationProgress(0.5);
+    expect(getTrapezoidPath(container)).toBe('M 50,50L 180,50L 145,130L 85,130L 50,50 Z');
+
+    await secondManager.completeAnimation();
+    expect(getTrapezoidPath(container)).toBe('M 50,50L 190,50L 150,130L 90,130L 50,50 Z');
+  });
+
+  it('refreshes stroke-dasharray to the target path length across multi-step transitions', async () => {
+    await withDynamicPathLength(async () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => {
+        const [width, setWidth] = React.useState(1000);
+        return (
+          <>
+            <button type="button" onClick={() => setWidth(100)}>
+              Set 100
+            </button>
+            <button type="button" onClick={() => setWidth(200)}>
+              Set 200
+            </button>
+            <Surface width={1200} height={100}>
+              <Trapezoid
+                x={10}
+                y={10}
+                upperWidth={width}
+                lowerWidth={width}
+                height={10}
+                fill="#ff7300"
+                isUpdateAnimationActive
+                animationEasing="linear"
+              />
+              {children}
+            </Surface>
+          </>
+        );
+      });
+
+      const { container, animationManager } = renderTestCase();
+      await animationManager.completeAnimation();
+      expect(getTrapezoid(container).getAttribute('style')).toContain('stroke-dasharray: 2020px 2020px');
+
+      clickButton(container, 'Set 100');
+      await animationManager.completeAnimation();
+      expect(getTrapezoid(container).getAttribute('style')).toContain('stroke-dasharray: 220px 220px');
+
+      clickButton(container, 'Set 200');
+      await animationManager.completeAnimation();
+      expect(getTrapezoid(container).getAttribute('style')).toContain('stroke-dasharray: 420px 420px');
+    });
+  });
+
+  it('measures target path length and animates when growing from all-zero dimensions', async () => {
+    await withDynamicPathLength(async () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => {
+        const [size, setSize] = React.useState({ upperWidth: 0, lowerWidth: 0, height: 0 });
+        return (
+          <>
+            <button type="button" onClick={() => setSize({ upperWidth: 100, lowerWidth: 100, height: 10 })}>
+              Grow trapezoid
+            </button>
+            <Surface width={400} height={200}>
+              <Trapezoid
+                x={50}
+                y={50}
+                upperWidth={size.upperWidth}
+                lowerWidth={size.lowerWidth}
+                height={size.height}
+                fill="#ff7300"
+                isUpdateAnimationActive
+                animationEasing="linear"
+              />
+              {children}
+            </Surface>
+          </>
+        );
+      });
+
+      const { container, animationManager } = renderTestCase();
+      expect(container.querySelectorAll('.recharts-trapezoid')).toHaveLength(0);
+      expect(animationManager.isAnimating()).toBe(false);
+
+      clickButton(container, 'Grow trapezoid');
+      expect(container.querySelectorAll('.recharts-trapezoid')).toHaveLength(1);
+      expect(animationManager.isAnimating()).toBe(true);
+
+      await animationManager.setAnimationProgress(0.5);
+      expect(getTrapezoidPath(container)).toBe('M 50,50L 100,50L 100,55L 50,55L 50,50 Z');
+
+      await animationManager.completeAnimation();
+      expect(getTrapezoidPath(container)).toBe('M 50,50L 150,50L 150,60L 50,60L 50,50 Z');
+      expect(getTrapezoid(container).getAttribute('style')).toContain('stroke-dasharray: 220px 220px');
+    });
   });
 });
