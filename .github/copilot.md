@@ -12,7 +12,7 @@ Recharts is a React-based charting library built with React and D3. The main pur
 - `test/` - Unit tests
 - `test-vr/` - Visual regression tests (using Playwright)
 - `www/` - Source code for documentation website (recharts.github.io)
-- `storybook/` - Storybook stories for components
+- `storybook/` - Deprecated Storybook stories. Do not add new ones
 - `scripts/` - Helper scripts for development and releases
 
 ## Development Environment Setup
@@ -94,7 +94,9 @@ We have three types of tests:
 
 1. **Unit tests** - Preferred for pure helper functions and data processing (aim for 100% coverage)
 2. **React Testing Library tests** - For component rendering and interactions
-3. **Storybook tests** - For visual testing and high-fidelity examples
+3. **Visual regression tests** - Playwright tests in `test-vr/`, see `.agents/skills/vr-test/SKILL.md`
+
+Do not add new Storybook stories. For demos, add a website example, see `.agents/skills/example/SKILL.md`.
 
 ### Internationalization
 
@@ -121,7 +123,6 @@ We have three types of tests:
 
 For manual testing, you can:
 
-- Use Storybook: `npm run storybook` and browse to http://localhost:6006
 - Use the website: `cd www && npm run start` (rebuild library after changes: `npm run build`)
 - Use Playwright UI mode: `npm run test-vr:ui`
 

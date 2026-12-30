@@ -1,11 +1,13 @@
 ---
 name: example
-description: Create new example charts for Recharts documentation website
+description: Create new example charts for Recharts documentation website. Use for any new demo or showcase, including when asked for a Storybook story (Storybook is deprecated)
 ---
 
 # What is an example?
 
-Example is a JSX component that renders a chart. It is used in guides and API documentation to demonstrate how to use Recharts features.
+Example is a JSX component that renders a chart. It is used in guides, API documentation and the website's Examples pages to demonstrate how to use Recharts features.
+
+Website examples replace Storybook stories, which are deprecated. Do not add new files to `storybook/`.
 
 # Structure of an example
 
@@ -65,6 +67,13 @@ import PieChartDefaultIndexSource from './PieChartDefaultIndex.tsx?raw';
   stackBlitzTitle="Recharts PieChart Default Index Example"
 />;
 ```
+
+## Listing on the Examples pages
+
+To show an example on the website's `/examples` pages, put it in `www/src/docs/exampleComponents/<Component>/`
+and add an entry to the `index.tsx` in that folder, with its `name`, `Component` and `sourceCode`
+(imported with `?raw`). A new folder also has to be added to `allExamples` in
+`www/src/docs/exampleComponents/index.ts`.
 
 # Controls / levers (optional)
 
