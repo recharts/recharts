@@ -55,23 +55,30 @@ export type RechartsWrapperProps = ExternalMouseEvents & {
 };
 
 /**
- * A Brush can be placed over the plot area. The pointer is then not pointing at the data behind the Brush,
- * so it should not show the tooltip there.
+ * Chart elements such as a Brush or axis labels can be placed over the plot area. The pointer is then not pointing
+ * at the data behind them, so it should not show the tooltip there. Any element with this attribute is treated so.
  */
-function isInsideBrush(target: EventTarget | null | undefined): boolean {
-  return target instanceof Element && target.closest('.recharts-brush') != null;
+function isOnPlotOverlay(target: EventTarget | null | undefined): boolean {
+  return target instanceof Element && target.closest('[data-recharts-plot-overlay]') != null;
 }
 
 /**
  * The target of a touch is the element where it started, even after the finger moves away from it.
- * A finger that started on the Brush is dragging it, and one that moved there is not pointing at the data either.
+ * A finger that started on a draggable overlay, such as the Brush, is dragging it wherever it moves.
+ * Otherwise only the element that is under the finger now matters.
  */
-function isTouchOnBrush(e: React.TouchEvent<HTMLDivElement>): boolean {
-  if (isInsideBrush(e.target)) {
+function isTouchOnPlotOverlay(e: React.TouchEvent<HTMLDivElement>): boolean {
+  if (
+    isOnPlotOverlay(e.target) &&
+    e.target instanceof Element &&
+    e.target.closest('[data-recharts-zoom-interaction-island]') != null
+  ) {
     return true;
   }
   const touch = e.touches?.[0];
-  return touch != null && isInsideBrush(e.currentTarget.ownerDocument.elementFromPoint?.(touch.clientX, touch.clientY));
+  return (
+    touch != null && isOnPlotOverlay(e.currentTarget.ownerDocument.elementFromPoint?.(touch.clientX, touch.clientY))
+  );
 }
 
 const EventSynchronizer = (): ReactNode => {
@@ -289,7 +296,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnClick = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
-        if (isInsideBrush(e.target)) {
+        if (isOnPlotOverlay(e.target)) {
           dispatch(externalEventAction({ handler: onClick, reactEvent: e }));
           return;
         }
@@ -320,7 +327,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnMouseEnter = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
-        dispatch(isInsideBrush(e.target) ? mouseLeaveChart() : mouseMoveAction(e));
+        dispatch(isOnPlotOverlay(e.target) ? mouseLeaveChart() : mouseMoveAction(e));
         dispatch(externalEventAction({ handler: onMouseEnter, reactEvent: e }));
       },
       [dispatch, onMouseEnter],
@@ -341,7 +348,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
         // A move whose default is already prevented was handled closer to the target, such as by the
         // zoom pointer gesture while it pans, so it is not a tooltip move.
         if (!e.defaultPrevented) {
-          dispatch(isInsideBrush(e.target) ? mouseLeaveChart() : mouseMoveAction(e));
+          dispatch(isOnPlotOverlay(e.target) ? mouseLeaveChart() : mouseMoveAction(e));
         }
         dispatch(externalEventAction({ handler: onMouseMove, reactEvent: e }));
       },
@@ -437,12 +444,12 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
     const myOnTouchMove = useCallback(
       (e: React.TouchEvent<HTMLDivElement>) => {
         if (dispatchTouchEvents) {
-          const onBrush = isTouchOnBrush(e);
-          // The middleware shows no tooltip for two fingers, but it must know about them even over the Brush.
-          if (!onBrush || e.touches?.length > 1) {
+          const onOverlay = isTouchOnPlotOverlay(e);
+          // The middleware shows no tooltip for two fingers, but it must know about them even over an overlay.
+          if (!onOverlay || e.touches?.length > 1) {
             dispatch(touchEventAction(e));
           }
-          if (onBrush) {
+          if (onOverlay) {
             dispatch(mouseLeaveChart());
           }
         }
