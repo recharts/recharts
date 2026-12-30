@@ -273,8 +273,8 @@ describe('<Sunburst />', () => {
           dataKey: 'value',
           graphicalItemId: expect.stringMatching(/^recharts-sunburst-.+/),
           coordinate: {
-            x: 583.3333333333334,
-            y: 250,
+            x: expect.closeTo(548.98, 2),
+            y: expect.closeTo(182.58, 2),
           },
         },
       });
@@ -286,8 +286,8 @@ describe('<Sunburst />', () => {
         click: {
           active: true,
           coordinate: {
-            x: 583.3333333333334,
-            y: 250,
+            x: expect.closeTo(548.98, 2),
+            y: expect.closeTo(182.58, 2),
           },
           dataKey: 'value',
           index: '[0]',
@@ -296,8 +296,8 @@ describe('<Sunburst />', () => {
         hover: {
           active: true,
           coordinate: {
-            x: 583.3333333333334,
-            y: 250,
+            x: expect.closeTo(548.98, 2),
+            y: expect.closeTo(182.58, 2),
           },
           dataKey: 'value',
           index: '[0]',
@@ -312,8 +312,8 @@ describe('<Sunburst />', () => {
         click: {
           active: true,
           coordinate: {
-            x: 583.3333333333334,
-            y: 250,
+            x: expect.closeTo(548.98, 2),
+            y: expect.closeTo(182.58, 2),
           },
           dataKey: 'value',
           index: '[0]',
@@ -324,8 +324,8 @@ describe('<Sunburst />', () => {
           index: '[0]',
           dataKey: 'value',
           coordinate: {
-            x: 583.3333333333334,
-            y: 250,
+            x: expect.closeTo(548.98, 2),
+            y: expect.closeTo(182.58, 2),
           },
           graphicalItemId: expect.stringMatching(/^recharts-sunburst-.+/),
         },
@@ -352,11 +352,11 @@ describe('<Sunburst />', () => {
 
       expectTooltipPayload(container, '', ['Child1 : 30']);
       /*
-       * The chart is 400x400 so cx, cy are 200, 200. The first ring node starts at angle 0 and its
-       * label sits half way through the ring thickness, which is (200 - 50) / 3 = 50,
-       * so the coordinate is 200 + (50 + 50 / 2) = 275 on the x axis.
+       * The chart is 400x400 so cx, cy are 200, 200. The first ring node covers 30 % of the circle
+       * from angle 0, so its middle is at 54 degrees. The ring thickness is (200 - 50) / 3 = 50,
+       * so the coordinate is 50 + 50 / 2 = 75 away from the center, plus the tooltip offset of 10.
        */
-      expectTooltipCoordinate(container, { x: 285, y: 210 });
+      expectTooltipCoordinate(container, { x: 254.08, y: 149.32 });
     });
 
     it('should show the tooltip at the sector position when defaultIndex is the tooltip index of a nested node', () => {
@@ -367,8 +367,8 @@ describe('<Sunburst />', () => {
       );
 
       expectTooltipPayload(container, '', ['third child : 10']);
-      // The second ring starts at 50 + 50 + 2 and its label is half way through it, so 200 + 127 on the x axis.
-      expectTooltipCoordinate(container, { x: 337, y: 210 });
+      // The second ring starts at 50 + 50 + 2 so its middle is 127 away from the center. The node covers 0 to 36 degrees.
+      expectTooltipCoordinate(container, { x: 330.78, y: 170.75 });
     });
 
     it('should not show the tooltip when defaultIndex does not match any node', () => {
@@ -427,9 +427,9 @@ describe('<Sunburst />', () => {
         hoverCoordinates.push(coordinateSpy.mock.lastCall?.[0]);
       });
 
-      // A is at the start of the first ring, A/shared at the start of the second ring
-      expect(hoverCoordinates[0]).toEqual({ x: 275, y: 200 });
-      expect(hoverCoordinates[1]).toEqual({ x: 327, y: 200 });
+      // A covers the upper half of the first ring, A/shared the first quarter of the second ring
+      expect(hoverCoordinates[0]).toEqual({ x: expect.closeTo(200), y: expect.closeTo(125) });
+      expect(hoverCoordinates[1]).toEqual({ x: expect.closeTo(289.8), y: expect.closeTo(110.2) });
       /*
        * B and B/shared are half a circle away which is where the two `shared` sectors used to
        * collapse onto the same position.

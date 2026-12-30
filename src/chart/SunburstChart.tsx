@@ -733,7 +733,7 @@ const SunburstChartContent = ({
         });
         labelThemes.push(branchStyle?.label);
 
-        const { x: tooltipX, y: tooltipY } = polarToCartesian(cx, cy, innerR + radius / 2, start);
+        const { x: tooltipX, y: tooltipY } = polarToCartesian(cx, cy, innerR + radius / 2, start + arcLength / 2);
         positions.set(currentTooltipIndex, { x: tooltipX, y: tooltipY });
 
         const renderedChildren = drawArcs(
