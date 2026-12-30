@@ -855,32 +855,26 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
     },
     [ref],
   );
-  // A stylesheet can override an SVG presentation attribute. Only remeasure
-  // constrained labels when the browser resolves a different size.
-  useLayoutEffect(() => {
-    const node = textRef.current;
-    if (node == null || svgFontSize == null || !(width || scaleToFit)) {
-      return;
-    }
-    const size = window.getComputedStyle(node).fontSize;
-    const override = size && size !== initialFontSize ? size : undefined;
-    if (override !== fontSizeOverride) {
-      setFontSizeOverride(override);
-    }
-  }, [className, svgFontSize, initialFontSize, width, scaleToFit, fontSizeOverride]);
-
   const [textBox, setTextBox] = useState<TextBox | null>(null);
   const [textPathMetrics, setTextPathMetrics] = useState<TextPathMetrics | null>(null);
   const hasBackground = backgroundSettings != null;
 
   /*
-   * The background is sized from the rendered text, so that it follows the actual font, line breaks and anchors.
-   * This runs after every render because any prop or style can change the size of the text.
-   * The state update is skipped when the box stays the same, so this does not loop.
+   * Both the label and background depend on the rendered text. Any prop or
+   * ancestor can affect the computed font, and the node may have just appeared.
+   * Only update state when a measurement changes.
    */
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const node = textRef.current;
+    if (node != null && svgFontSize != null && (width || scaleToFit)) {
+      const size = window.getComputedStyle(node).fontSize;
+      const override = size && size !== initialFontSize ? size : undefined;
+      if (override !== fontSizeOverride) {
+        setFontSizeOverride(override);
+      }
+    }
+
     if (!hasBackground || node == null || typeof node.getBBox !== 'function') {
       return;
     }

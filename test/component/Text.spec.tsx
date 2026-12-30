@@ -456,6 +456,31 @@ describe('<Text />', () => {
     expect(lines()).toEqual(['ABCDE', 'FGHIJ']);
   });
 
+  test('remeasures a newly visible label and a label whose id changes', () => {
+    vi.spyOn(DOMUtils, 'getStringSize').mockImplementation((text, style) => ({
+      width: String(text).length * (style?.fontSize === '32px' ? 20 : 10),
+      height: 17,
+    }));
+    const label = (id: string, x: number) => (
+      <>
+        <style>{'#small-tick { font-size: 16px } #large-tick { font-size: 32px }'}</style>
+        <Surface width={300} height={200}>
+          <Text width={120} id={id} x={x} fontSize={32}>
+            ABCDE FGHIJ
+          </Text>
+        </Surface>
+      </>
+    );
+    const { container, rerender } = render(label('small-tick', NaN));
+    const lines = () => Array.from(container.querySelectorAll('text > tspan'), line => line.textContent);
+
+    expect(lines()).toEqual([]);
+    rerender(label('small-tick', 0));
+    expect(lines()).toEqual(['ABCDE FGHIJ']);
+    rerender(label('large-tick', 0));
+    expect(lines()).toEqual(['ABCDE', 'FGHIJ']);
+  });
+
   test('Does not perform word length calculation if width or scaleToFit props not set', () => {
     render(
       <Surface width={300} height={200}>
