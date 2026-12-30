@@ -1,7 +1,7 @@
 <!-- recharts-bundle-size-report -->
 ### Bundle size
 
-From `b144fdf` (main) (before) to `31f6e13` (PR #8960) (after): 23 unchanged. Sizes are minified and gzipped. [Open the full report](https://recharts.github.io/recharts/pr-8960/bundle-size/).
+From `fd67001` (main) (before) to `b4e8002` (PR #8960) (after): 23 unchanged. Sizes are minified and gzipped. [Open the full report](https://recharts.github.io/recharts/pr-8960/bundle-size/).
 
 No bundle changed size.
 
@@ -17,7 +17,7 @@ No bundle changed size.
 | ComposedChart-LineBarAreaComposedChart | 126.36 KB | 126.36 KB | — |
 | FunnelChart-FunnelChartExample | 96.05 KB | 96.05 KB | — |
 | LineChart-SimpleLineChart | 112.12 KB | 112.12 KB | — |
-| LineChart-SynchronizedLineChart | 130.71 KB | 130.71 KB | — |
+| LineChart-SynchronizedLineChart | 131.02 KB | 131.02 KB | — |
 | LineChart-TinyLineChart | 92.75 KB | 92.75 KB | — |
 | PieChart-NightingaleChart | 101.37 KB | 101.37 KB | — |
 | PieChart-PieChartWithPaddingAngle | 91.29 KB | 91.29 KB | — |
