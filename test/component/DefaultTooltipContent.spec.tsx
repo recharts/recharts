@@ -1,4 +1,5 @@
 import React from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { DefaultTooltipContent, DefaultTooltipContentProps } from '../../src';
 
@@ -131,5 +132,66 @@ describe('DefaultTooltipContent', () => {
     );
     const names = Array.from(container.querySelectorAll('span.recharts-tooltip-item-name')).map(el => el.textContent);
     expect(names).toEqual(['one', 'nil', 'undef']);
+  });
+
+  it('renders a Date value as text, the same way as the label', () => {
+    const date = new Date(2020, 0, 1);
+    const { container } = render(
+      <DefaultTooltipContent
+        {...mockProps}
+        payload={[
+          {
+            dataKey: 'day',
+            name: 'day',
+            // @ts-expect-error the types do not have Date, but the data can
+            value: date,
+            graphicalItemId: 'recharts-scatter-0',
+          },
+        ]}
+      />,
+    );
+    expect(container.querySelector('.recharts-tooltip-item-value')).toHaveTextContent(String(date));
+  });
+
+  it('renders a range of Date values as text', () => {
+    const start = new Date(2020, 0, 1);
+    const end = new Date(2020, 1, 1);
+    const { container } = render(
+      <DefaultTooltipContent
+        {...mockProps}
+        payload={[
+          {
+            dataKey: 'period',
+            name: 'period',
+            // @ts-expect-error the types do not have Date, but the data can
+            value: [start, end],
+            graphicalItemId: 'recharts-bar-0',
+          },
+        ]}
+      />,
+    );
+    expect(container.querySelector('.recharts-tooltip-item-value')).toHaveTextContent(`${start} ~ ${end}`);
+  });
+
+  it('passes the original Date to a custom formatter', () => {
+    const date = new Date(2020, 0, 1);
+    const formatter = vi.fn(() => 'formatted');
+    const { container } = render(
+      <DefaultTooltipContent
+        {...mockProps}
+        formatter={formatter}
+        payload={[
+          {
+            dataKey: 'day',
+            name: 'day',
+            // @ts-expect-error the types do not have Date, but the data can
+            value: date,
+            graphicalItemId: 'recharts-scatter-0',
+          },
+        ]}
+      />,
+    );
+    expect(formatter).toHaveBeenCalledWith(date, 'day', expect.anything(), 0, expect.anything());
+    expect(container.querySelector('.recharts-tooltip-item-value')).toHaveTextContent('formatted');
   });
 });

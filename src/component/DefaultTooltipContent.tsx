@@ -12,8 +12,19 @@ import { TooltipPayload, TooltipPayloadEntry } from '../state/tooltipSlice';
 import { RechartsTheme } from '../theme/RechartsTheme';
 import { useBackwardsCompatibleTheme } from '../theme/useBackwardsCompatibleTheme';
 
+/**
+ * React throws when it gets a Date as a child, so a Date turns into text here, the same way as in the tooltip label.
+ */
+function dateToText<T>(value: T): T | string {
+  return value instanceof Date ? String(value) : value;
+}
+
 function defaultFormatter(value: ValueType | undefined): React.ReactNode {
-  return Array.isArray(value) && isNumOrStr(value[0]) && isNumOrStr(value[1]) ? value.join(' ~ ') : value;
+  if (Array.isArray(value)) {
+    const items = value.map(dateToText);
+    return isNumOrStr(items[0]) && isNumOrStr(items[1]) ? items.join(' ~ ') : items;
+  }
+  return dateToText(value);
 }
 
 export type TooltipType = 'none';
