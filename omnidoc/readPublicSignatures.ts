@@ -1,4 +1,4 @@
-import { Node, Project, Symbol as TsMorphSymbol, SyntaxKind } from 'ts-morph';
+import { Node, Project, SourceFile, Symbol as TsMorphSymbol, SyntaxKind } from 'ts-morph';
 
 /**
  * A type, component, function or constant declared in `src`, identified by where it is declared because names alone are not unique:
@@ -298,6 +298,18 @@ function getReferences(
 }
 
 /**
+ * Emitted declarations of an overloaded function do not include its implementation, nor the JSDoc on it.
+ * This copies the `@internal` tag to the first overload, which is emitted. It changes the source in memory only.
+ */
+function keepInternalTagsOfImplementations(sourceFile: SourceFile): void {
+  for (const implementation of sourceFile.getDescendantsOfKind(SyntaxKind.FunctionDeclaration)) {
+    if (implementation.isImplementation() && hasInternalTag(implementation)) {
+      implementation.getOverloads()[0]?.addJsDoc({ tags: [{ tagName: 'internal' }] });
+    }
+  }
+}
+
+/**
  * Reads which types the public API mentions, and which of those are not public themselves.
  *
  * It reads the emitted declarations rather than the source or the resolved types:
@@ -307,17 +319,18 @@ function getReferences(
 export class PublicSignatureReader {
   private readonly publicDeclarations: ReadonlyMap<DeclarationId, { exportName: string; declaration: Node }>;
 
+  private readonly internalExports: ReadonlyArray<string>;
+
   constructor(sourceProject: Project, indexPath: string) {
     const sourceRoot = sourceProject.getSourceFileOrThrow(indexPath).getDirectoryPath();
     // Only the emitted declarations are loaded. Types from node_modules stay unresolved, and are ignored.
     const project = new Project({ useInMemoryFileSystem: true, skipLoadingLibFiles: true });
-    for (const sourceFile of sourceProject.getSourceFiles()) {
-      if (!sourceFile.getFilePath().startsWith(`${sourceRoot}/`)) {
-        continue;
-      }
-      if (sourceFile.isDeclarationFile()) {
-        continue;
-      }
+    const sourceFiles = sourceProject
+      .getSourceFiles()
+      .filter(sourceFile => sourceFile.getFilePath().startsWith(`${sourceRoot}/`) && !sourceFile.isDeclarationFile());
+    // All changes come before the first emit, because each one makes TypeScript check the project again.
+    sourceFiles.forEach(keepInternalTagsOfImplementations);
+    for (const sourceFile of sourceFiles) {
       const [declarations] = sourceFile
         .getEmitOutput({ emitOnlyDtsFiles: true })
         .getOutputFiles()
@@ -329,26 +342,24 @@ export class PublicSignatureReader {
         .getFilePath()
         .slice(sourceRoot.length)
         .replace(/\.tsx?$/, '.d.ts');
-      const emitted = project.createSourceFile(`${ROOT}${relativePath}`, declarations.getText());
-      for (const implementation of sourceFile.getFunctions()) {
-        // Declarations of an overloaded function do not include its implementation, nor the JSDoc on it.
-        const name = implementation.getName();
-        if (name != null && implementation.getOverloads().length > 0 && hasInternalTag(implementation)) {
-          emitted.getFunction(name)?.addJsDoc({ tags: [{ tagName: 'internal' }] });
-        }
-      }
+      project.createSourceFile(`${ROOT}${relativePath}`, declarations.getText());
     }
 
+    const internalExports: string[] = [];
     const publicDeclarations = new Map<DeclarationId, { exportName: string; declaration: Node }>();
     for (const [exportName, declarations] of project
       .getSourceFileOrThrow(`${ROOT}/index.d.ts`)
       .getExportedDeclarations()) {
+      if (declarations.some(isTaggedInternal)) {
+        internalExports.push(exportName);
+      }
       declarations.forEach((declaration, overload) => {
         const id = getDeclarationId(declaration);
         publicDeclarations.set(overload === 0 ? id : `${id}(${overload})`, { exportName, declaration });
       });
     }
     this.publicDeclarations = publicDeclarations;
+    this.internalExports = internalExports.sort();
   }
 
   getPublicDeclarationCount(): number {
@@ -387,13 +398,7 @@ export class PublicSignatureReader {
    * Returns the names of all exports of `index.ts` whose declaration is marked `@internal`.
    */
   getInternalExports(): ReadonlyArray<string> {
-    const result = new Set<string>();
-    for (const { exportName, declaration } of this.publicDeclarations.values()) {
-      if (isTaggedInternal(declaration)) {
-        result.add(exportName);
-      }
-    }
-    return Array.from(result).sort();
+    return this.internalExports;
   }
 
   /**

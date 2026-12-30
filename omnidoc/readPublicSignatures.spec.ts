@@ -257,6 +257,32 @@ describe('PublicSignatureReader', () => {
       expect(read('', api).getInternalExports()).toEqual(['get']);
     });
 
+    it('should report an anonymous default overload when only its implementation is tagged', () => {
+      const types = `export default function (key: string): string;
+        /** @internal */
+        export default function (key: string): string { return key; }`;
+
+      expect(read(types, '', "export { default as Public } from './types';").getInternalExports()).toEqual(['Public']);
+    });
+
+    it('should report an overloaded function in a namespace when only its implementation is tagged', () => {
+      const types = `export namespace Names {
+          export function get(key: string): string;
+          /** @internal */
+          export function get(key: string): string { return key; }
+        }`;
+
+      expect(mentions(types, "import { Names } from './types'; export const Public = Names.get;")).toEqual({
+        'types#get': ['Public'],
+      });
+    });
+
+    it('should report every name of a declaration that is exported more than once', () => {
+      const index = "export { Range, Range as Other } from './types';";
+
+      expect(read(INTERNAL_RANGE, '', index).getInternalExports()).toEqual(['Other', 'Range']);
+    });
+
     it('should not report exports without the tag', () => {
       expect(read(INTERNAL_RANGE, 'export type Outer = { a: number };').getInternalExports()).toEqual([]);
     });
