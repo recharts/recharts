@@ -192,11 +192,6 @@
       "count": 1
     }
   },
-  "src/chart/CartesianChart.tsx": {
-    "react-perf/jsx-no-new-object-as-prop": {
-      "count": 1
-    }
-  },
   "src/chart/ComposedChart.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
@@ -491,11 +486,6 @@
       "count": 2
     }
   },
-  "src/state/selectors/combiners/combineTooltipPayload.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 5
-    }
-  },
   "src/state/selectors/funnelSelectors.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
@@ -649,11 +639,6 @@
       "count": 1
     }
   },
-  "storybook/stories/Examples/LineChart/CustomLineShapeChart.stories.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
   "storybook/stories/Examples/LineChart/DualLineChart.stories.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
@@ -715,16 +700,8 @@
     }
   },
   "test/cartesian/CartesianAxis.spec.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
     "@typescript-eslint/no-explicit-any": {
       "count": 2
-    }
-  },
-  "test/cartesian/CartesianGrid/CartesianGrid.theme.spec.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
     }
   },
   "test/cartesian/GraphicalItemClipPath.scale-behavior.spec.tsx": {
@@ -1235,9 +1212,6 @@
     }
   },
   "www/src/docs/exampleComponents/AreaChart/AreaChartNavExample.tsx": {
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 1
     }
