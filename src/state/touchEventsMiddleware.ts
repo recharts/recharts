@@ -1,12 +1,6 @@
-import {
-  createAction,
-  createListenerMiddleware,
-  ListenerEffectAPI,
-  ListenerMiddlewareInstance,
-  PayloadAction,
-} from '@reduxjs/toolkit';
+import { createAction, PayloadAction } from '@reduxjs/toolkit';
 import * as React from 'react';
-import { AppDispatch, RechartsRootState } from './store';
+import { createSyncListenerMiddleware, SyncListenerApi, SyncListenerMiddleware } from './createSyncListenerMiddleware';
 import { setActiveMouseOverItemIndex, setMouseOverAxisIndex } from './tooltipSlice';
 import { selectActivePropsFromChartPointer } from './selectors/selectActivePropsFromChartPointer';
 
@@ -31,8 +25,8 @@ export const touchStartAction = createAction<number>('touchStart');
  *
  * @returns a new listener middleware with its own throttling state
  */
-export function createTouchEventMiddleware(): ListenerMiddlewareInstance<RechartsRootState> {
-  const touchEventMiddleware = createListenerMiddleware<RechartsRootState>();
+export function createTouchEventMiddleware(): SyncListenerMiddleware {
+  const touchEventMiddleware = createSyncListenerMiddleware();
 
   let rafId: number | null = null;
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -70,10 +64,7 @@ export function createTouchEventMiddleware(): ListenerMiddlewareInstance<Rechart
 
   touchEventMiddleware.startListening({
     actionCreator: touchEventAction,
-    effect: (
-      action: PayloadAction<React.TouchEvent<HTMLDivElement>>,
-      listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>,
-    ) => {
+    effect: (action: PayloadAction<React.TouchEvent<HTMLDivElement>>, listenerApi: SyncListenerApi) => {
       const touchEvent = action.payload;
       if (touchEvent.touches == null || touchEvent.touches.length === 0) {
         return;

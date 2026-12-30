@@ -1,10 +1,4 @@
-import {
-  createAction,
-  createListenerMiddleware,
-  ListenerEffectAPI,
-  ListenerMiddlewareInstance,
-  PayloadAction,
-} from '@reduxjs/toolkit';
+import { createAction, PayloadAction } from '@reduxjs/toolkit';
 import { SyntheticEvent } from 'react';
 import { CategoricalChartFunc } from '../chart/types';
 import { MouseHandlerDataParam } from '../synchronisation/types';
@@ -15,7 +9,8 @@ import {
   selectActiveTooltipIndex,
   selectIsTooltipActive,
 } from './selectors/tooltipSelectors';
-import { AppDispatch, RechartsRootState } from './store';
+import { RechartsRootState } from './store';
+import { createSyncListenerMiddleware, SyncListenerApi, SyncListenerMiddleware } from './createSyncListenerMiddleware';
 import { createEventProxy } from '../util/createEventProxy';
 
 type ExternalEventActionPayload<E = SyntheticEvent> = {
@@ -34,8 +29,8 @@ export const externalEventAction = createAction<ExternalEventActionPayload<any>>
  *
  * @returns a new listener middleware with its own throttling state
  */
-export function createExternalEventsMiddleware(): ListenerMiddlewareInstance<RechartsRootState> {
-  const externalEventsMiddleware = createListenerMiddleware<RechartsRootState>();
+export function createExternalEventsMiddleware(): SyncListenerMiddleware {
+  const externalEventsMiddleware = createSyncListenerMiddleware();
 
   /*
    * We need a Map keyed by event type because this middleware handles MULTIPLE different event types
@@ -50,10 +45,7 @@ export function createExternalEventsMiddleware(): ListenerMiddlewareInstance<Rec
 
   externalEventsMiddleware.startListening({
     actionCreator: externalEventAction,
-    effect: (
-      action: PayloadAction<ExternalEventActionPayload>,
-      listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>,
-    ) => {
+    effect: (action: PayloadAction<ExternalEventActionPayload>, listenerApi: SyncListenerApi) => {
       const { handler, reactEvent } = action.payload;
       if (handler == null) {
         return;

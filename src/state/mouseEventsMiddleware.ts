@@ -1,32 +1,20 @@
-import {
-  AnyAction,
-  createAction,
-  createListenerMiddleware,
-  ListenerEffectAPI,
-  ListenerMiddlewareInstance,
-  PayloadAction,
-  ThunkDispatch,
-} from '@reduxjs/toolkit';
-import { AppDispatch, RechartsRootState } from './store';
+import { createAction, PayloadAction } from '@reduxjs/toolkit';
 import { mouseLeaveChart, setMouseClickAxisIndex, setMouseOverAxisIndex } from './tooltipSlice';
 import { selectActivePropsFromChartPointer } from './selectors/selectActivePropsFromChartPointer';
 import { selectTooltipEventType } from './selectors/selectTooltipEventType';
 
 import { getRelativeCoordinate } from '../util/getRelativeCoordinate';
 import { RelativePointer, HTMLMousePointer } from '../util/types';
+import { createSyncListenerMiddleware, SyncListenerApi, SyncListenerMiddleware } from './createSyncListenerMiddleware';
 
 export const mouseClickAction = createAction<HTMLMousePointer>('mouseClick');
 
-export const mouseClickMiddleware: ListenerMiddlewareInstance<
-  RechartsRootState,
-  ThunkDispatch<RechartsRootState, unknown, AnyAction>,
-  unknown
-> = createListenerMiddleware<RechartsRootState>();
+export const mouseClickMiddleware: SyncListenerMiddleware = createSyncListenerMiddleware();
 
 // TODO: there's a bug here when you click the chart the activeIndex resets to zero
 mouseClickMiddleware.startListening({
   actionCreator: mouseClickAction,
-  effect: (action: PayloadAction<HTMLMousePointer>, listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>) => {
+  effect: (action: PayloadAction<HTMLMousePointer>, listenerApi: SyncListenerApi) => {
     const mousePointer = action.payload;
     const activeProps = selectActivePropsFromChartPointer(listenerApi.getState(), getRelativeCoordinate(mousePointer));
     if (activeProps?.activeIndex != null) {
@@ -51,8 +39,8 @@ export const mouseMoveAction = createAction<HTMLMousePointer>('mouseMove');
  *
  * @returns a new listener middleware with its own throttling state
  */
-export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<RechartsRootState> {
-  const mouseMoveMiddleware = createListenerMiddleware<RechartsRootState>();
+export function createMouseMoveMiddleware(): SyncListenerMiddleware {
+  const mouseMoveMiddleware = createSyncListenerMiddleware();
 
   /*
    * This single rafId is safe because:
@@ -87,10 +75,7 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
 
   mouseMoveMiddleware.startListening({
     actionCreator: mouseMoveAction,
-    effect: (
-      action: PayloadAction<HTMLMousePointer>,
-      listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>,
-    ) => {
+    effect: (action: PayloadAction<HTMLMousePointer>, listenerApi: SyncListenerApi) => {
       const mousePointer = action.payload;
 
       const state = listenerApi.getState();
