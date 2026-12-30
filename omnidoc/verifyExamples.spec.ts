@@ -202,7 +202,7 @@ describe('Documentation Examples Coverage', () => {
     'useZoomGestureMatcher',
     'ZoomGestureMatch',
     'UseZoomResult',
-    'ZoomGestureRegion',
+    'ChartRegion',
     'ZoomGestureSettings',
     'ZoomKeyboardGestureSettings',
     'ZoomPointerGestureSettings',

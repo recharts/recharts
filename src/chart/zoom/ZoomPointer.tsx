@@ -14,7 +14,7 @@ import {
 } from './pointerGesture';
 import { DoubleClickGestureConfig, installDoubleClickGesture } from './doubleClickGesture';
 import { doubleClickGestureConfig, pointerGestureConfig } from './zoomGestureConfigs';
-import type { ZoomGestureRegion, ZoomPointerGestureSettings } from './zoomGestureSettings';
+import type { ChartRegion, ZoomPointerGestureSettings } from './zoomGestureSettings';
 import { SelectionOverlay } from './SelectionOverlay';
 import { defaultZoomRegions, useZoomGestureEnabled } from './zoomGestureComponent';
 
@@ -42,7 +42,7 @@ export type ZoomPointerProps = {
    * Over an axis they change only that axis; the `axis` of a binding can limit them further.
    * Elsewhere the input is left to the page. @defaultValue ["plot","xAxis","yAxis"]
    */
-  regions?: ReadonlyArray<ZoomGestureRegion>;
+  regions?: ReadonlyArray<ChartRegion>;
   /**
    * The bindings of every action of this gesture; an empty list disables that action. Defaults to
    * `defaultZoomPointerBindings`.
