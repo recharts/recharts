@@ -715,16 +715,8 @@
     }
   },
   "test/cartesian/CartesianAxis.spec.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
     "@typescript-eslint/no-explicit-any": {
       "count": 2
-    }
-  },
-  "test/cartesian/CartesianGrid/CartesianGrid.theme.spec.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
     }
   },
   "test/cartesian/GraphicalItemClipPath.scale-behavior.spec.tsx": {
