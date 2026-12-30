@@ -214,10 +214,11 @@ describe('Trapezoid animation', () => {
     await animationManager.setAnimationProgress(0.5);
     expect(getTrapezoidPath(container)).toBe('M 50,50L 170,50L 140,130L 80,130L 50,50 Z');
 
-    // Restarting the controller mid-flight should start from the painted 120 width (midpoint),
-    // so progress 0.5 of the restarted animation lands at 130 (halfway between 120 and 140).
+    // Restarting the controller mid-flight must keep the painted 120 width immediately (before
+    // advancing the restarted animation), and progress 0.5 lands at 130 (halfway between 120 and 140).
     clickButton(container, 'Change duration');
     expect(animationManager.isAnimating()).toBe(true);
+    expect(getTrapezoidPath(container)).toBe('M 50,50L 170,50L 140,130L 80,130L 50,50 Z');
     await animationManager.setAnimationProgress(0.5);
     expect(getTrapezoidPath(container)).toBe('M 50,50L 180,50L 145,130L 85,130L 50,50 Z');
   });
@@ -390,10 +391,11 @@ describe('Trapezoid animation', () => {
     const paintedAtMidpoint = 'M 50,50L 170,50L 140,130L 80,130L 50,50 Z';
     expect(getTrapezoidPath(container)).toBe(paintedAtMidpoint);
 
-    // Replacing the controller mid-transition must keep the painted width (120) as the new
-    // controller's zero-progress frame instead of reverting to 100, so progress 0.5 lands at 130.
+    // Replacing the controller mid-transition must keep the painted width (120) immediately and
+    // on the new controller's zero-progress frame, so progress 0.5 lands at 130.
     clickButton(container, 'Swap controller');
     expect(secondManager.isAnimating()).toBe(true);
+    expect(getTrapezoidPath(container)).toBe(paintedAtMidpoint);
     await secondManager.setAnimationProgress(0);
     expect(getTrapezoidPath(container)).toBe(paintedAtMidpoint);
 
@@ -434,15 +436,15 @@ describe('Trapezoid animation', () => {
       });
 
       const { container, animationManager } = renderTestCase();
-      await animationManager.completeAnimation();
+      await animationManager.finishAnimationInOneFrame();
       expect(getTrapezoid(container).getAttribute('style')).toContain('stroke-dasharray: 2020px 2020px');
 
       clickButton(container, 'Set 100');
-      await animationManager.completeAnimation();
+      await animationManager.finishAnimationInOneFrame();
       expect(getTrapezoid(container).getAttribute('style')).toContain('stroke-dasharray: 220px 220px');
 
       clickButton(container, 'Set 200');
-      await animationManager.completeAnimation();
+      await animationManager.finishAnimationInOneFrame();
       expect(getTrapezoid(container).getAttribute('style')).toContain('stroke-dasharray: 420px 420px');
     });
   });
@@ -488,5 +490,74 @@ describe('Trapezoid animation', () => {
       expect(getTrapezoidPath(container)).toBe('M 50,50L 150,50L 150,60L 50,60L 50,50 Z');
       expect(getTrapezoid(container).getAttribute('style')).toContain('stroke-dasharray: 220px 220px');
     });
+  });
+
+  it('ignores speculative suspended transition renders when updating an unrelated prop', async () => {
+    const neverResolvingPromise = new Promise<void>(() => {});
+    function SuspendWhenRequested({ suspend }: { suspend: boolean }) {
+      if (suspend) {
+        throw neverResolvingPromise;
+      }
+      return null;
+    }
+
+    const renderTestCase = createSelectorTestCase(({ children }) => {
+      const [upperWidth, setUpperWidth] = React.useState(100);
+      const [duration, setDuration] = React.useState(1000);
+      const [suspend, setSuspend] = React.useState(false);
+      const [fill, setFill] = React.useState('#ff7300');
+      return (
+        <>
+          <button type="button" onClick={() => setUpperWidth(140)}>
+            Change width
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              React.startTransition(() => {
+                setDuration(500);
+                setSuspend(true);
+              });
+            }}
+          >
+            Start suspended duration change
+          </button>
+          <button type="button" onClick={() => setFill('#0088fe')}>
+            Change fill
+          </button>
+          <React.Suspense fallback={null}>
+            <Surface width={400} height={400}>
+              <Trapezoid
+                x={50}
+                y={50}
+                upperWidth={upperWidth}
+                lowerWidth={60}
+                height={80}
+                fill={fill}
+                isUpdateAnimationActive
+                animationDuration={duration}
+                animationEasing="linear"
+              />
+              {children}
+            </Surface>
+            <SuspendWhenRequested suspend={suspend} />
+          </React.Suspense>
+        </>
+      );
+    });
+
+    const { container, animationManager } = renderTestCase();
+    await animationManager.completeAnimation();
+
+    clickButton(container, 'Change width');
+    await animationManager.setAnimationProgress(0.5);
+    const midpointPath = 'M 50,50L 170,50L 140,130L 80,130L 50,50 Z';
+    expect(getTrapezoidPath(container)).toBe(midpointPath);
+
+    // Speculative transition suspends and must not corrupt the committed animation snapshot.
+    clickButton(container, 'Start suspended duration change');
+    clickButton(container, 'Change fill');
+    expect(getTrapezoid(container)).toHaveAttribute('fill', '#0088fe');
+    expect(getTrapezoidPath(container)).toBe(midpointPath);
   });
 });
