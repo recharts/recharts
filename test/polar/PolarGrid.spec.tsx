@@ -729,6 +729,27 @@ describe('<PolarGrid />', () => {
         },
       );
 
+      it('removes stale lines when the object has a key and the number of angles changes', () => {
+        const renderGrid = (polarAngles: ReadonlyArray<number>) => (
+          <Surface width={500} height={500}>
+            <PolarGrid
+              cx={250}
+              cy={250}
+              innerRadius={0}
+              outerRadius={200}
+              polarAngles={polarAngles}
+              polarRadius={[100, 200]}
+              radialLines={{ key: 'same-for-all', stroke: 'red' }}
+            />
+          </Surface>
+        );
+        const { container, rerender } = render(renderGrid([0, 90, 180, 270]));
+        expect(container.querySelectorAll('.recharts-polar-grid-angle line')).toHaveLength(4);
+
+        rerender(renderGrid([0, 120]));
+        expect(container.querySelectorAll('.recharts-polar-grid-angle line')).toHaveLength(2);
+      });
+
       it('renders the lines in the same place as radialLines=true', () => {
         const getCoordinates = (radialLines: ComponentProps<typeof PolarGrid>['radialLines']) => {
           const { container } = render(

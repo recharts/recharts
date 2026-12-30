@@ -174,9 +174,11 @@ const PolarAngles: React.FC<PropsWithDefaults> = (props: PropsWithDefaults) => {
   if (!polarAngles || !polarAngles.length || !radialLines) {
     return null;
   }
+  // The same `key` on all lines would leave stale lines behind when the angles change
+  const { key, ...radialLineProps } = svgPropertiesNoEvents(radialLines);
   const polarAnglesProps = {
     ...svgPropertiesNoEvents(props),
-    ...svgPropertiesNoEvents(radialLines),
+    ...radialLineProps,
   };
 
   return (
