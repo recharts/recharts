@@ -659,6 +659,21 @@ describe('scaleToFit=true', () => {
     expect(text).toHaveAttribute('transform', 'scale(0.5714285714285714)');
   });
 
+  it('does not write an invalid scale when the text is empty', () => {
+    mockGetBoundingClientRect({ width: 0, height: 0 });
+    const { container } = render(
+      <Surface width={300} height={300}>
+        <Text width={200} scaleToFit>
+          {''}
+        </Text>
+      </Surface>,
+    );
+
+    const text = container.querySelector('text');
+    assertNotNull(text);
+    expect(text).toHaveAttribute('transform', 'scale(1)');
+  });
+
   it('does not scale text to fit if width is not provided', () => {
     const { container } = render(
       <Surface width={300} height={200}>

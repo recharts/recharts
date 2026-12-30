@@ -768,7 +768,8 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
     const firstLine = wordsByLines[0];
     if (scaleToFit && firstLine != null) {
       const lineWidth = firstLine.width;
-      transformsMemo.push(`scale(${isNumber(width) && isNumber(lineWidth) ? width / lineWidth : 1})`);
+      // Empty text has no width, and dividing by it would give an invalid `scale(Infinity)`
+      transformsMemo.push(`scale(${isNumber(width) && isNumber(lineWidth) && lineWidth > 0 ? width / lineWidth : 1})`);
     }
     if (angle && textPath == null) {
       /*
