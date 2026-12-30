@@ -1572,7 +1572,9 @@ export function computeBarRectangles({
         y == null ||
         width == null ||
         height == null ||
-        (!hasCustomShape && !needsZeroSizeData && (width === 0 || height === 0))
+        (!hasCustomShape &&
+          (width === 0 || height === 0) &&
+          (!needsZeroSizeData || (stackedData != null && getValueByDataKey(entry, dataKey) == null)))
       ) {
         return null;
       }
@@ -1681,7 +1683,9 @@ function BarFn(propsWithFillObject: Props) {
             minPointSize={props.minPointSize}
             maxBarSize={props.maxBarSize}
             isPanorama={isPanorama}
-            {...(props.background || props.label || props.children != null ? { needsZeroSizeData: true } : {})}
+            {...(props.background || props.label || (props.children != null && typeof props.children !== 'boolean')
+              ? { needsZeroSizeData: true }
+              : {})}
             hasCustomShape={props.shape != null && props.shape !== defaultBarShape}
             strokeWidth={themedProps.strokeWidth ?? props.strokeWidth}
           />
