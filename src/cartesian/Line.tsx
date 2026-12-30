@@ -62,7 +62,7 @@ import { SetErrorBarContext } from '../context/ErrorBarContext';
 import { GraphicalItemClipPath, useNeedsClip } from './GraphicalItemClipPath';
 import { useChartLayout } from '../context/chartLayoutContext';
 import { BaseAxisWithScale } from '../state/selectors/axisSelectors';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
 import { selectLinePoints } from '../state/selectors/lineSelectors';
 import { useAppSelector } from '../state/hooks';
 import { AxisId } from '../state/cartesianAxisSlice';
@@ -998,7 +998,7 @@ function LineImpl(
   const { needClip } = useNeedsClip(xAxisId, yAxisId);
   const plotArea = usePlotArea();
   const layout = useChartLayout();
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const points: ReadonlyArray<LinePointItem> | undefined = useAppSelector(state =>
     selectLinePoints(state, xAxisId, yAxisId, isPanorama, id),
   );
@@ -1127,7 +1127,7 @@ function LineFn(propsWithFillObject: Props) {
   const dotFill =
     outsideProps.fill ??
     (rechartsTheme == null ? props.fill : getDotFillFromTheme(props.stroke, graphicalItemTheme?.fill));
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const labelColors = useSeriesDataLabelColors(props.stroke);
   return (
     <RegisterGraphicalItemId id={props.id} type="line">

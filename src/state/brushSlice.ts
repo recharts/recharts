@@ -1,5 +1,6 @@
 import { createSlice, PayloadAction, Reducer } from '@reduxjs/toolkit';
 import { Padding } from '../util/types';
+import type { PanoramaId } from '../context/PanoramaContext';
 
 /**
  * From all Brush properties, only height has a default value and will always be defined.
@@ -39,7 +40,16 @@ export const brushSlice = createSlice({
 });
 
 export const { setBrushSettings } = brushSlice.actions;
-export const selectBrushSettings = ({ brush }: { brush: ReadonlyArray<BrushRegistration> }): BrushSettings =>
-  brush[brush.length - 1]?.settings ?? emptyBrushSettings;
+
+type BrushState = { brush: ReadonlyArray<BrushRegistration> };
+
+export const selectBrushSettings = ({ brush }: BrushState, brushId: PanoramaId): BrushSettings =>
+  brush.find(({ id }) => id === brushId)?.settings ?? emptyBrushSettings;
+
+/**
+ * The height of all Brushes in the chart together.
+ */
+export const selectTotalBrushHeight = ({ brush }: BrushState): number =>
+  brush.reduce((total, { settings }) => total + settings.height, 0);
 
 export const brushReducer: Reducer<BrushRegistration[]> = brushSlice.reducer;

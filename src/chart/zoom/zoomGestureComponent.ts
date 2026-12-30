@@ -22,10 +22,5 @@ export function useZoomGestureEnabled(): boolean {
   return !isPanorama && isZoomSupported === true;
 }
 
-const plotAndAxes: ReadonlyArray<ZoomGestureRegion> = ['plot', 'xAxis', 'yAxis'];
-const plotOnly: ReadonlyArray<ZoomGestureRegion> = ['plot'];
-
-/** Where a gesture may start: on the plot, and on the axis bands when axis interactions are on. */
-export function gestureRegions(axisInteractions: boolean): ReadonlyArray<ZoomGestureRegion> {
-  return axisInteractions ? plotAndAxes : plotOnly;
-}
+/** Where a gesture may start by default: on the plot and on the axis bands around it. */
+export const defaultZoomRegions: ReadonlyArray<ZoomGestureRegion> = ['plot', 'xAxis', 'yAxis'];

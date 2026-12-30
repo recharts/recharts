@@ -235,6 +235,10 @@ type InternalProps = Omit<SVGProps<SVGElement>, 'onChange' | 'onDragEnd' | 'ref'
   RequiresDefaultProps<StringFillBrushProps, typeof defaultBrushProps>;
 
 type BrushInternalProps = InternalProps & {
+  /**
+   * Identifies this Brush in the store. Not the `id` prop, which users can repeat.
+   */
+  brushId: string;
   travellerStyleProps: BrushStyleProps;
   /**
    * The definition of the background fill object, if there is one.
@@ -597,6 +601,7 @@ const noDimensions = { x: 0, y: 0, width: 0 };
 
 function BrushInternal(props: BrushInternalProps) {
   const {
+    brushId,
     className,
     children,
     dy,
@@ -613,7 +618,7 @@ function BrushInternal(props: BrushInternalProps) {
     onDragEnd,
   } = props;
   const data = useChartData();
-  const { x, y, width } = useAppSelector(selectBrushDimensions) ?? noDimensions;
+  const { x, y, width } = useAppSelector(state => selectBrushDimensions(state, brushId)) ?? noDimensions;
   const calculatedY = y + (dy ?? 0);
   const [isTextActive, setIsTextActive] = useState(false);
   const showText = useCallback(() => setIsTextActive(true), []);
@@ -670,7 +675,7 @@ function BrushInternal(props: BrushInternalProps) {
         {fillDefinition != null && <defs>{fillDefinition}</defs>}
         <Background x={x} y={calculatedY} width={width} height={height} fill={fill} stroke={stroke} />
         {React.Children.toArray(children).length > 0 && (
-          <PanoramaContextProvider>
+          <PanoramaContextProvider brushId={brushId}>
             <BrushPanoramaSurface y={calculatedY}>{children}</BrushPanoramaSurface>
           </PanoramaContextProvider>
         )}
@@ -734,9 +739,8 @@ function BrushInternal(props: BrushInternalProps) {
   );
 }
 
-function BrushSettingsDispatcher({ geometry }: { geometry: BrushSettings }): null {
+function BrushSettingsDispatcher({ id, geometry }: { id: string; geometry: BrushSettings }): null {
   const dispatch = useAppDispatch();
-  const id = useUniqueId();
   useEffect(() => {
     dispatch(setBrushSettings({ id, settings: geometry }));
   }, [dispatch, id, geometry]);
@@ -780,6 +784,9 @@ export const defaultBrushProps = {
  * Dragging the window pans, and dragging its travellers zooms, smoothly between data points. `startIndex`
  * and `endIndex` move the viewport to whole data points, and `onChange` and `onDragEnd` report the first
  * and the last visible data index. Read the exact viewport with `useZoom`.
+ *
+ * A chart can have more than one Brush, each with its own place, size and preview. Brushes for the same axis show
+ * and move the same viewport, so set `startIndex` and `endIndex` on only one of them.
  *
  * The value axis fits the visible data. Add `ZoomAndPan` to the chart to keep the domain of all the data
  * instead; the Brush then zooms in up to its `maxZoom`.
@@ -825,6 +832,7 @@ export function Brush<DataPointType = any, DataValueType = any>(
           fill: outsideProps.fill,
           stroke: outsideProps.stroke,
         };
+  const brushId = useUniqueId();
   const isZoomSupported = useAppSelector(selectIsZoomSupported);
   if (!isZoomSupported) {
     // There is no viewport to move, so do not show controls that do nothing, or reserve space for them.
@@ -832,8 +840,13 @@ export function Brush<DataPointType = any, DataValueType = any>(
   }
   return (
     <>
-      <BrushSettingsDispatcher geometry={geometry} />
-      <BrushInternal {...props} travellerStyleProps={travellerStyleProps} fillDefinition={background.definition} />
+      <BrushSettingsDispatcher id={brushId} geometry={geometry} />
+      <BrushInternal
+        {...props}
+        brushId={brushId}
+        travellerStyleProps={travellerStyleProps}
+        fillDefinition={background.definition}
+      />
     </>
   );
 }

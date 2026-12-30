@@ -53,7 +53,7 @@ import {
   assertStableBetweenRenders,
   useAppSelectorWithStableTest,
 } from '../../helper/selectorTestHelpers';
-import { useIsPanorama } from '../../../src/context/PanoramaContext';
+import { usePanoramaId } from '../../../src/context/PanoramaContext';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { createSelectorTestCase } from '../../helper/createSelectorTestCase';
 import { BarSettings } from '../../../src/state/types/BarSettings';
@@ -90,7 +90,7 @@ describe('selectAxisDomain', () => {
   it('should return undefined if there is no data in the chart', () => {
     const spy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       const result = useAppSelectorWithStableTest(state => selectAxisDomain(state, 'xAxis', '0', isPanorama));
       spy(result);
       return null;
@@ -109,7 +109,7 @@ describe('selectAxisDomain', () => {
   it('should gather data from all graphical items that match the axis ID', () => {
     const axisDomainSpy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       axisDomainSpy(useAppSelectorWithStableTest(state => selectAxisDomain(state, 'xAxis', defaultAxisId, isPanorama)));
       return null;
     };
@@ -133,7 +133,7 @@ describe('selectAxisDomain', () => {
     const domainLeftIncludingNiceTicksSpy = vi.fn();
     const domainRightIncludingNiceTicksSpy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       domainLeftSpy(useAppSelectorWithStableTest(state => selectAxisDomain(state, 'yAxis', 'left', isPanorama)));
       domainLeftIncludingNiceTicksSpy(
         useAppSelectorWithStableTest(state => selectAxisDomainIncludingNiceTicks(state, 'yAxis', 'left', isPanorama)),
@@ -319,7 +319,7 @@ describe('selectAxisDomain', () => {
     it('should return highest and lowest number of the chart root data based on the axis dataKey', () => {
       const spy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const result = useAppSelectorWithStableTest(state => selectAxisDomain(state, 'xAxis', '0', isPanorama));
         spy(result);
         return null;
@@ -363,7 +363,7 @@ describe('selectAxisDomain', () => {
     it('should return undefined if the data is not numerical', () => {
       const spy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const result = useAppSelectorWithStableTest(state => selectAxisDomain(state, 'xAxis', '0', isPanorama));
         spy(result);
         return null;
@@ -382,7 +382,7 @@ describe('selectAxisDomain', () => {
       const data = [{ x: Symbol.for('unit test') }];
       const spy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const result = useAppSelectorWithStableTest(state => selectAxisDomain(state, 'xAxis', 0, isPanorama));
         spy(result);
         return null;
@@ -415,7 +415,7 @@ describe('selectAxisDomain', () => {
       ];
       const spy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const result = useAppSelectorWithStableTest(state => selectAxisDomain(state, 'xAxis', '0', isPanorama));
         spy(result);
         return null;
@@ -460,7 +460,7 @@ describe('selectAxisDomain', () => {
         compute min, max of the combination, and then readjust it based on nice ticks`, () => {
       const axisDomainSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const result = useAppSelectorWithStableTest(state => selectAxisDomain(state, 'xAxis', 0, isPanorama));
         axisDomainSpy(result);
         return null;
@@ -562,7 +562,7 @@ describe('selectAxisDomain', () => {
     it('should return all strings', () => {
       const spy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const result = useAppSelectorWithStableTest(state => selectAxisDomain(state, 'xAxis', '0', isPanorama));
         spy(result);
         return null;
@@ -613,7 +613,7 @@ describe('selectAxisDomain', () => {
       allowDuplicatedCategory => {
         const spy = vi.fn();
         const Comp = (): null => {
-          const isPanorama = useIsPanorama();
+          const isPanorama = usePanoramaId();
           const result = useAppSelectorWithStableTest(state => selectAxisDomain(state, 'xAxis', '0', isPanorama));
           spy(result);
           return null;
@@ -663,7 +663,7 @@ describe('selectAxisDomain', () => {
     it('should filter out duplicates when allowDuplicatedCategory = false', () => {
       const spy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const result = useAppSelectorWithStableTest(state => selectAxisDomain(state, 'xAxis', '0', isPanorama));
         spy(result);
         return null;
@@ -707,7 +707,7 @@ describe('selectAxisDomain', () => {
     it('with allowDuplicatedCategory=true, and the data has duplicates, it should return domain as array indexes', () => {
       const domainSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const result = useAppSelectorWithStableTest(state => selectAxisDomain(state, 'xAxis', '0', isPanorama));
         domainSpy(result);
         return null;
@@ -825,7 +825,7 @@ describe('selectAxisDomain', () => {
       const domainSpy = vi.fn();
       const scaleSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         domainSpy(
           useAppSelectorWithStableTest(state => selectAxisDomainIncludingNiceTicks(state, 'xAxis', 0, isPanorama)),
         );
@@ -889,7 +889,7 @@ describe('selectAxisDomain', () => {
       const data = [{ x: 'Jan' }, { x: 'Feb' }, { x: 'Mar' }, { x: 'Apr' }, { x: 'May' }, { x: 'Jun' }];
       const spy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const result = useAppSelectorWithStableTest(state => selectAxisDomain(state, 'xAxis', '0', isPanorama));
         spy(result);
         return null;
@@ -938,7 +938,7 @@ describe('selectAxisDomain', () => {
     it('with allowDuplicatedCategory=false, should return domain as deduplicated strings', () => {
       const spy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const result = useAppSelectorWithStableTest(state => selectAxisDomain(state, 'xAxis', '0', isPanorama));
         spy(result);
         return null;
@@ -998,7 +998,7 @@ describe('selectAxisDomain', () => {
       const data = [{ x: 'Monday' }, { x: 'Tuesday' }, { x: 'Wednesday' }];
       const spy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const result = useAppSelectorWithStableTest(state => selectAxisDomain(state, 'xAxis', '0', isPanorama));
         spy(result);
         return null;
@@ -1595,7 +1595,7 @@ describe('selectAllAppliedValues', () => {
   it('should return empty array in an empty chart', () => {
     const spy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       const result = useAppSelectorWithStableTest(state =>
         selectAllAppliedValues(state, 'xAxis', defaultAxisId, isPanorama),
       );
@@ -1614,7 +1614,7 @@ describe('selectAllAppliedValues', () => {
   it('should return empty array if there is no axis with matching ID', () => {
     const spy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       const result = useAppSelectorWithStableTest(state =>
         selectAllAppliedValues(state, 'xAxis', defaultAxisId, isPanorama),
       );
@@ -1634,7 +1634,7 @@ describe('selectAllAppliedValues', () => {
   it('should return all data defined in all graphical items based on the input dataKey, and default axis ID', () => {
     const spy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       const result = useAppSelectorWithStableTest(state =>
         selectAllAppliedValues(state, 'xAxis', defaultAxisId, isPanorama),
       );
@@ -1656,7 +1656,7 @@ describe('selectAllAppliedValues', () => {
   it('should return data defined in the chart root', () => {
     const spy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       const result = useAppSelectorWithStableTest(state =>
         selectAllAppliedValues(state, 'xAxis', defaultAxisId, isPanorama),
       );
@@ -1677,7 +1677,7 @@ describe('selectAllAppliedValues', () => {
   it('should return values as full input objects if the axis ID does not match anything in the data', () => {
     const displayedDataSpy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       const result = useAppSelectorWithStableTest(state =>
         selectAllAppliedValues(state, 'xAxis', 'axis with this ID is not present', isPanorama),
       );
@@ -2146,7 +2146,7 @@ describe('selectNiceTicks', () => {
   it('should return undefined in a chart with no XAxis', () => {
     const spy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       const result = useAppSelectorWithStableTest(state => selectNiceTicks(state, 'xAxis', defaultAxisId, isPanorama));
       spy(result);
       return null;
@@ -2165,7 +2165,7 @@ describe('selectNiceTicks', () => {
     const xAxisSpy = vi.fn();
     const yAxisSpy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       xAxisSpy(useAppSelectorWithStableTest(state => selectNiceTicks(state, 'xAxis', 'foo', isPanorama)));
       yAxisSpy(useAppSelectorWithStableTest(state => selectNiceTicks(state, 'yAxis', 'bar', isPanorama)));
       return null;
@@ -2192,7 +2192,7 @@ describe('selectNiceTicks', () => {
     vi.spyOn(console, 'error').mockImplementation(errSpy);
 
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       xAxisSpy(useAppSelectorWithStableTest(state => selectNiceTicks(state, 'xAxis', defaultAxisId, isPanorama)));
       yAxisSpy(useAppSelectorWithStableTest(state => selectNiceTicks(state, 'yAxis', defaultAxisId, isPanorama)));
       return null;
@@ -2227,7 +2227,7 @@ describe('selectNiceTicks', () => {
   it.each(casesThatProduceNiceTicks)('should return nice ticks when domain=%s', ({ domain, expectedTicks }) => {
     const niceTicksSpy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       const result = useAppSelectorWithStableTest(state => selectNiceTicks(state, 'xAxis', defaultAxisId, isPanorama));
       niceTicksSpy(result);
       return null;
@@ -2246,7 +2246,7 @@ describe('selectNiceTicks', () => {
   it('should return undefined when niceTicks="none", ignoring domain type', () => {
     const niceTicksSpy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       const result = useAppSelectorWithStableTest(state => selectNiceTicks(state, 'xAxis', defaultAxisId, isPanorama));
       niceTicksSpy(result);
       return null;
@@ -2264,7 +2264,7 @@ describe('selectNiceTicks', () => {
   it('should return adaptive ticks (algorithm A) when niceTicks="adaptive"', () => {
     const niceTicksSpy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       const result = useAppSelectorWithStableTest(state => selectNiceTicks(state, 'xAxis', defaultAxisId, isPanorama));
       niceTicksSpy(result);
       return null;
@@ -2283,7 +2283,7 @@ describe('selectNiceTicks', () => {
   it('should return round-number snap125 ticks (algorithm B) when niceTicks="snap125"', () => {
     const niceTicksSpy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       const result = useAppSelectorWithStableTest(state => selectNiceTicks(state, 'xAxis', defaultAxisId, isPanorama));
       niceTicksSpy(result);
       return null;
@@ -2332,7 +2332,7 @@ describe('selectAxisWithScale', () => {
     const xAxisSpy = vi.fn();
     const yAxisSpy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       xAxisSpy(useAppSelectorWithStableTest(state => selectAxisWithScale(state, 'xAxis', defaultAxisId, isPanorama)));
       yAxisSpy(useAppSelectorWithStableTest(state => selectAxisWithScale(state, 'xAxis', defaultAxisId, isPanorama)));
       return null;
@@ -2353,7 +2353,7 @@ describe('selectAxisWithScale', () => {
     const xAxisSpy = vi.fn();
     const yAxisSpy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       xAxisSpy(useAppSelectorWithStableTest(state => selectAxisWithScale(state, 'xAxis', 'foo', isPanorama)));
       yAxisSpy(useAppSelectorWithStableTest(state => selectAxisWithScale(state, 'yAxis', 'bar', isPanorama)));
       return null;
@@ -2523,7 +2523,7 @@ describe('selectAxisWithScale', () => {
     const yAxisSpy = vi.fn();
 
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       xAxisSpy(useAppSelectorWithStableTest(state => selectAxisWithScale(state, 'xAxis', defaultAxisId, isPanorama)));
       yAxisSpy(useAppSelectorWithStableTest(state => selectAxisWithScale(state, 'yAxis', defaultAxisId, isPanorama)));
       return null;

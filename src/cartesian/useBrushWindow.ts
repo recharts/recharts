@@ -21,6 +21,7 @@ import {
   dataIndexExtent,
   DataPlacement,
   endIndexAfterDataChange,
+  isSameDataIndexes,
   nextDataEdge,
   viewportOfDataIndexes,
 } from '../util/zoom/dataIndexViewport';
@@ -39,10 +40,6 @@ import { clampDimensionToMaxZoom } from '../util/zoom/zoomActions';
 export type BrushTravellerId = 'startX' | 'endX';
 
 export type BrushPointerEvent = ReactMouseEvent<SVGGElement> | ReactTouchEvent<SVGGElement>;
-
-function isSameIndexes(a: BrushStartEndIndex, b: BrushStartEndIndex): boolean {
-  return a.startIndex === b.startIndex && a.endIndex === b.endIndex;
-}
 
 function useWriteViewport(): (state: RechartsRootState, viewport: AxisViewport) => void {
   const dispatch = useAppDispatch();
@@ -130,13 +127,13 @@ export function useBrushIndexes({
        * These can be more than the props ask for, when data points share a category or are not sorted along the axis.
        * When the viewport shows just what the props ask for, it stays: the user dragged it there.
        */
-      const requestedIndexes = isSameIndexes(visible, { startIndex: from, endIndex: to })
+      const requestedIndexes = isSameDataIndexes(visible, { startIndex: from, endIndex: to })
         ? visible
         : dataIndexesInViewport(placement, requested);
       if (isControlled) {
         reported.current = requestedIndexes;
       }
-      if (!isSameIndexes(visible, requestedIndexes)) {
+      if (!isSameDataIndexes(visible, requestedIndexes)) {
         const control = selectActiveZoomControl(state);
         // `maxZoom` can widen the range, and then the Brush shows other indexes than requested, and reports them.
         const next = control == null ? requested : clampDimensionToMaxZoom(requested, control.maxZoom);
@@ -144,7 +141,7 @@ export function useBrushIndexes({
         visible = dataIndexesInViewport(placement, next);
       }
     }
-    if (!isSameIndexes(reported.current, visible)) {
+    if (!isSameDataIndexes(reported.current, visible)) {
       reported.current = visible;
       onChange?.(visible);
     }

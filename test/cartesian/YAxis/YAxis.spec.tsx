@@ -19,7 +19,7 @@ import {
   YAxis,
   YAxisProps,
 } from '../../../src';
-import { useIsPanorama } from '../../../src/context/PanoramaContext';
+import { usePanoramaId } from '../../../src/context/PanoramaContext';
 import { YAxisSettings } from '../../../src/state/cartesianAxisSlice';
 import { useAppSelector } from '../../../src/state/hooks';
 import {
@@ -742,7 +742,7 @@ describe('<YAxis />', () => {
     it.each([undefined, true, false])('should show ticks for visibleData when includeHidden=%s', includeHidden => {
       const domainSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const domain = useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, isPanorama));
         domainSpy(domain);
         return null;
@@ -788,7 +788,7 @@ describe('<YAxis />', () => {
     it.each([false, undefined])('should exclude hidden items domain when includeHidden=%s', includeHidden => {
       const domainSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const domain = useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, isPanorama));
         domainSpy(domain);
         return null;
@@ -834,7 +834,7 @@ describe('<YAxis />', () => {
     it('should include hidden data domain when includeHidden=true', () => {
       const domainSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const domain = useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, isPanorama));
         domainSpy(domain);
         return null;
@@ -1242,7 +1242,7 @@ describe('<YAxis />', () => {
         ];
         const domainSpy = vi.fn();
         const Comp = (): null => {
-          const isPanorama = useIsPanorama();
+          const isPanorama = usePanoramaId();
           const domain = useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, isPanorama));
           domainSpy(domain);
           return null;
@@ -1330,7 +1330,7 @@ describe('<YAxis />', () => {
       ];
       const domainSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const domain = useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, isPanorama));
         domainSpy(domain);
         return null;
@@ -1382,7 +1382,7 @@ describe('<YAxis />', () => {
       ];
       const domainSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const domain = useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, isPanorama));
         domainSpy(domain);
         return null;
@@ -1473,7 +1473,7 @@ describe('<YAxis />', () => {
       ];
       const domainSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const domain = useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, isPanorama));
         domainSpy(domain);
         return null;
@@ -1526,7 +1526,7 @@ describe('<YAxis />', () => {
       ];
       const domainSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const domain = useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, isPanorama));
         domainSpy(domain);
         return null;
@@ -1578,7 +1578,7 @@ describe('<YAxis />', () => {
       ];
       const domainSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const domain = useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, isPanorama));
         domainSpy(domain);
         return null;
@@ -1630,7 +1630,7 @@ describe('<YAxis />', () => {
       ];
       const domainSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const domain = useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, isPanorama));
         domainSpy(domain);
         return null;
@@ -1682,7 +1682,7 @@ describe('<YAxis />', () => {
       ];
       const domainSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const domain = useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, isPanorama));
         domainSpy(domain);
         return null;
@@ -1737,7 +1737,7 @@ describe('<YAxis />', () => {
     it('should render usual domain when without reference elements', () => {
       const domainSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         const domain = useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, isPanorama));
         domainSpy(domain);
         return null;
@@ -1785,7 +1785,7 @@ describe('<YAxis />', () => {
         domainSpy: (domain: NumberDomain | CategoricalDomain | undefined) => void;
       }) => {
         const Comp = (): null => {
-          const isPanorama = useIsPanorama();
+          const isPanorama = usePanoramaId();
           const domain = useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, isPanorama));
           props.domainSpy(domain);
           return null;
@@ -1874,7 +1874,7 @@ describe('<YAxis />', () => {
         domainSpy: (domain: NumberDomain | CategoricalDomain | undefined) => void;
       }) => {
         const Comp = (): null => {
-          const isPanorama = useIsPanorama();
+          const isPanorama = usePanoramaId();
           const domain = useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, isPanorama));
           props.domainSpy(domain);
           return null;
@@ -1960,7 +1960,7 @@ describe('<YAxis />', () => {
       it('should render ticks following the domain of the area', () => {
         const axisDomainSpy = vi.fn();
         const Comp = (): null => {
-          const isPanorama = useIsPanorama();
+          const isPanorama = usePanoramaId();
           const domain = useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, isPanorama));
           axisDomainSpy(domain);
           return null;
@@ -2029,7 +2029,7 @@ describe('<YAxis />', () => {
         domainSpy: (domain: NumberDomain | CategoricalDomain | undefined) => void;
       }) => {
         const Comp = (): null => {
-          const isPanorama = useIsPanorama();
+          const isPanorama = usePanoramaId();
           const domain = useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, isPanorama));
           props.domainSpy(domain);
           return null;
@@ -2117,7 +2117,7 @@ describe('<YAxis />', () => {
         domainSpy: (domain: NumberDomain | CategoricalDomain | undefined) => void;
       }) => {
         const Comp = (): null => {
-          const isPanorama = useIsPanorama();
+          const isPanorama = usePanoramaId();
           const domain = useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, isPanorama));
           props.domainSpy(domain);
           return null;
