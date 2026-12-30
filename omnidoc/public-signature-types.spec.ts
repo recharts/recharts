@@ -62,7 +62,11 @@ describe('types mentioned by the public API', () => {
 
 describe('PublicSignatureReader', () => {
   function read(types: string, api: string, index: string = "export * from './api';"): PublicSignatureReader {
-    const project = new Project({ useInMemoryFileSystem: true, compilerOptions: { declaration: true, strict: true } });
+    // The default libraries include all DOM types, which take most of the time and are not used here.
+    const project = new Project({
+      useInMemoryFileSystem: true,
+      compilerOptions: { declaration: true, strict: true, lib: ['lib.es5.d.ts'] },
+    });
     project.createSourceFile('/src/types.ts', types);
     project.createSourceFile('/src/api.ts', api);
     project.createSourceFile('/src/index.ts', index);
@@ -188,23 +192,22 @@ describe('PublicSignatureReader', () => {
     });
   });
 
-  it('should only look at mixin members that a mapping utility lets through', () => {
+  it.each([
+    ["Omit<Range, 'a'>", ['types#B']],
+    ["Omit<Range, 'a' | 'b'>", []],
+    ['Omit<Range, keyof Keys>', ['types#B']],
+    ["Pick<Range, 'a'>", ['types#A']],
+    ["Partial<Omit<Range, 'b'>>", ['types#A']],
+    ["Omit<Range, 'a'> & Range", ['types#B', 'types#A']],
+  ])('should only look at mixin members that %s lets through', (type, expected) => {
     const types = `export interface A { a: number }
       export interface B { b: number }
       export interface Keys { a: number }
       export interface Base { a: A }
       export type Range = Base & { b: B };`;
-    const readMixin = (type: string) =>
-      Object.keys(
-        unexported(types, `import { Keys, Range } from './types'; export type Outer = ${type} & { c: number };`),
-      );
+    const api = `import { Keys, Range } from './types'; export type Outer = ${type} & { c: number };`;
 
-    expect(readMixin("Omit<Range, 'a'>")).toEqual(['types#B']);
-    expect(readMixin("Omit<Range, 'a' | 'b'>")).toEqual([]);
-    expect(readMixin('Omit<Range, keyof Keys>')).toEqual(['types#B']);
-    expect(readMixin("Pick<Range, 'a'>")).toEqual(['types#A']);
-    expect(readMixin("Partial<Omit<Range, 'b'>>")).toEqual(['types#A']);
-    expect(readMixin("Omit<Range, 'a'> & Range")).toEqual(['types#B', 'types#A']);
+    expect(Object.keys(unexported(types, api))).toEqual(expected);
   });
 
   it.each([
