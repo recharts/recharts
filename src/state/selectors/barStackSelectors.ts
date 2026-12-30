@@ -14,7 +14,6 @@ import {
 } from './axisSelectors';
 import type { CartesianGraphicalItemSettings } from '../graphicalItemsSlice';
 import { selectBarRectangles, selectStackedMinPointSizeShift } from './barSelectors';
-import { selectChartDataWithIndexesIfNotInPanoramaPosition3 } from './dataSelectors';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import { isNan, mathSign } from '../../util/DataUtils';
 import { mapBarValueRange, minPointSizeCallback } from '../../util/BarUtils';
@@ -107,7 +106,6 @@ const combineStackRects: (
 ) => ReadonlyArray<BarStackItem | undefined> = (state, stackId, isPanorama) => {
   const allBars = selectAllBarsInStack(state, stackId, isPanorama);
   const layout = selectChartLayout(state);
-  const { dataStartIndex } = selectChartDataWithIndexesIfNotInPanoramaPosition3(state, stackId, isPanorama);
   const zoomedX = !isPanorama && !isFullViewport(state.zoom.viewport.x);
   const zoomedY = !isPanorama && !isFullViewport(state.zoom.viewport.y);
   const stackRects: Array<BarStackItem | undefined> = [];
@@ -134,7 +132,7 @@ const combineStackRects: (
         const mapped = mapBarValueRange(numericAxis.scale, rect.value);
         if (mapped != null) {
           const [baseValueScale, currentValueScale] = mapped;
-          const shift = stackedMinPointSizeShift?.[rect.originalDataIndex + dataStartIndex] ?? 0;
+          const shift = stackedMinPointSizeShift?.[rect.originalDataIndex] ?? 0;
           const minPointSize = minPointSizeCallback(bar.minPointSize)(rect.value[1], rect.originalDataIndex);
           if (layout === 'horizontal' && yRange != null) {
             const mappedBase = baseValueScale - shift;
