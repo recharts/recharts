@@ -5,14 +5,20 @@ import { useAppDispatch, useAppSelector, useAppStateReader } from '../state/hook
 import {
   selectAxisDomainIncludingNiceTicks,
   selectAxisRangeWithReverse,
-  selectBaseAxis,
+  selectCheckedAxisDomain,
+  selectDuplicateDomain,
+  selectRealScaleType,
+  selectXAxisSettings,
+  selectYAxisSettings,
 } from '../state/selectors/axisSelectors';
+import { combineConfiguredScale } from '../state/selectors/combiners/combineConfiguredScale';
 import { selectAxisViewport } from '../state/selectors/zoomSelectors';
 import type { RechartsRootState } from '../state/store';
 import { mouseLeaveChart } from '../state/tooltipSlice';
 import { setAxisViewport, ZoomDimension } from '../state/zoomSlice';
 import { useChartElementHost, useGetChartScaleX } from '../context/chartElementContext';
 import { isNumber } from '../util/DataUtils';
+import type { CustomScaleDefinition } from '../util/scale/CustomScaleDefinition';
 import { AxisViewport, FULL_VIEWPORT, getViewportWidth, viewportsEqual } from '../util/zoom/viewport';
 import { clampViewport, MIN_VIEWPORT_WIDTH, panViewport } from '../util/zoom/viewportMath';
 import { axisViewportToPixelWindow } from '../util/zoom/viewportWindow';
@@ -80,17 +86,39 @@ function getTouchCoordinate(touch: TouchLike, dimension: ZoomDimension): number 
 
 function getDomainValueAtFraction(
   domain: ReadonlyArray<unknown> | undefined,
+  duplicateDomain: ReadonlyArray<unknown> | undefined,
   fraction: number,
-  isContinuous: boolean,
+  unzoomedScale: CustomScaleDefinition | undefined,
+  unzoomedRange: readonly [number, number],
+  isLinearScale: boolean,
 ): unknown {
+  const invert =
+    unzoomedScale != null && 'invert' in unzoomedScale && typeof unzoomedScale.invert === 'function'
+      ? unzoomedScale.invert.bind(unzoomedScale)
+      : undefined;
+  if (
+    invert != null &&
+    isLinearScale &&
+    domain != null &&
+    domain.length === 2 &&
+    isNumber(domain[0]) &&
+    isNumber(domain[1])
+  ) {
+    return domain[0] + fraction * (domain[1] - domain[0]);
+  }
+  if (invert != null) {
+    const position = unzoomedRange[0] + fraction * (unzoomedRange[1] - unzoomedRange[0]);
+    return invert(position);
+  }
   if (domain == null || domain.length === 0) {
     return Math.round(fraction * 100);
   }
-  if (isContinuous && domain.length === 2 && isNumber(domain[0]) && isNumber(domain[1])) {
-    return domain[0] + fraction * (domain[1] - domain[0]);
-  }
   const index = Math.round(Math.min(Math.max(fraction, 0), 1) * (domain.length - 1));
-  return domain[index];
+  const rawValue = domain[index];
+  if (duplicateDomain != null && typeof rawValue === 'number' && rawValue >= 0 && rawValue < duplicateDomain.length) {
+    return duplicateDomain[rawValue];
+  }
+  return rawValue;
 }
 
 function formatEdgeLabel(
@@ -163,14 +191,27 @@ export function useMinimapWindow({
   const axisType: 'xAxis' | 'yAxis' = dimension === 'x' ? 'xAxis' : 'yAxis';
 
   const viewport = useAppSelector(state => selectAxisViewport(state, dimension)) ?? FULL_VIEWPORT;
-  const isFlipped =
-    useAppSelector(state => {
-      const range = selectAxisRangeWithReverse(state, axisType, axisId, false);
-      return range != null && range[0] > range[1];
-    }) ?? false;
+  const unzoomedRange = useAppSelector(state => selectAxisRangeWithReverse(state, axisType, axisId, false));
+  const isFlipped = unzoomedRange != null && unzoomedRange[0] > unzoomedRange[1];
+  const axis = useAppSelector(state =>
+    axisType === 'xAxis' ? selectXAxisSettings(state, axisId) : selectYAxisSettings(state, axisId),
+  );
+  const realScaleType = useAppSelector(state => selectRealScaleType(state, axisType, axisId));
+  const checkedDomain = useAppSelector(state => selectCheckedAxisDomain(state, axisType, axisId, false));
   const domain = useAppSelector(state => selectAxisDomainIncludingNiceTicks(state, axisType, axisId, false));
-  const isContinuousDomain =
-    useAppSelector(state => selectBaseAxis(state, axisType, axisId)?.type === 'number') ?? false;
+  const duplicateDomain = useAppSelector(state => selectDuplicateDomain(state, axisType, axisId, false));
+
+  const effectiveUnzoomedRange = useMemo<readonly [number, number]>(
+    () => (unzoomedRange != null && unzoomedRange[0] !== unzoomedRange[1] ? unzoomedRange : [0, 1]),
+    [unzoomedRange],
+  );
+  const unzoomedScale = useMemo(() => {
+    if (axis == null || checkedDomain == null) {
+      return undefined;
+    }
+    return combineConfiguredScale(axis, realScaleType, checkedDomain, effectiveUnzoomedRange);
+  }, [axis, realScaleType, checkedDomain, effectiveUnzoomedRange]);
+  const isLinearScale = realScaleType === 'linear' && typeof axis?.scale !== 'function';
 
   const writeViewport = useCallback(
     (state: RechartsRootState, next: AxisViewport) => {
@@ -236,17 +277,26 @@ export function useMinimapWindow({
     [readState, writeViewport, getChartScaleX, getChartScaleY, isAxisFlipped],
   );
 
+  const onMoveRef = useRef<(event: MouseEvent | TouchEvent) => void>(() => {});
   const onEndRef = useRef<(event: MouseEvent | TouchEvent) => void>(() => {});
+
+  const handleWindowMove = useCallback((event: MouseEvent | TouchEvent) => {
+    onMoveRef.current(event);
+  }, []);
+
+  const handleWindowEnd = useCallback((event: MouseEvent | TouchEvent) => {
+    onEndRef.current(event);
+  }, []);
 
   const stopDrag = useCallback(() => {
     dragRef.current = null;
     setIsDragging(false);
-    window.removeEventListener('mousemove', onMove, true);
-    window.removeEventListener('touchmove', onMove, true);
-    window.removeEventListener('mouseup', onEndRef.current, true);
-    window.removeEventListener('touchend', onEndRef.current, true);
-    window.removeEventListener('touchcancel', onEndRef.current, true);
-  }, [onMove]);
+    window.removeEventListener('mousemove', handleWindowMove, true);
+    window.removeEventListener('touchmove', handleWindowMove, true);
+    window.removeEventListener('mouseup', handleWindowEnd, true);
+    window.removeEventListener('touchend', handleWindowEnd, true);
+    window.removeEventListener('touchcancel', handleWindowEnd, true);
+  }, [handleWindowMove, handleWindowEnd]);
 
   const onEnd = useCallback(
     (event: MouseEvent | TouchEvent) => {
@@ -268,6 +318,7 @@ export function useMinimapWindow({
   );
 
   useLayoutEffect(() => {
+    onMoveRef.current = onMove;
     onEndRef.current = onEnd;
   });
 
@@ -281,6 +332,9 @@ export function useMinimapWindow({
   const startDrag = useCallback(
     (target: Drag['target'], event: MinimapPointerEvent) => {
       event.stopPropagation();
+      if (dragRef.current != null) {
+        return;
+      }
       dispatch(mouseLeaveChart());
       let isTouch = false;
       let touchId: number | undefined, pointer: number | undefined;
@@ -307,13 +361,13 @@ export function useMinimapWindow({
         touchId,
       };
       setIsDragging(true);
-      window.addEventListener('mousemove', onMove, true);
-      window.addEventListener('touchmove', onMove, true);
-      window.addEventListener('mouseup', onEndRef.current, true);
-      window.addEventListener('touchend', onEndRef.current, true);
-      window.addEventListener('touchcancel', onEndRef.current, true);
+      window.addEventListener('mousemove', handleWindowMove, true);
+      window.addEventListener('touchmove', handleWindowMove, true);
+      window.addEventListener('mouseup', handleWindowEnd, true);
+      window.addEventListener('touchend', handleWindowEnd, true);
+      window.addEventListener('touchcancel', handleWindowEnd, true);
     },
-    [dispatch, readState, onMove],
+    [dispatch, readState, handleWindowMove, handleWindowEnd],
   );
 
   const onSlideDragStart = useCallback((event: MinimapPointerEvent) => startDrag('slide', event), [startDrag]);
@@ -362,8 +416,28 @@ export function useMinimapWindow({
     endPos: pixels.end,
     startFraction,
     endFraction,
-    startLabel: formatEdgeLabel(getDomainValueAtFraction(domain, startFraction, isContinuousDomain), tickFormatter),
-    endLabel: formatEdgeLabel(getDomainValueAtFraction(domain, endFraction, isContinuousDomain), tickFormatter),
+    startLabel: formatEdgeLabel(
+      getDomainValueAtFraction(
+        domain,
+        duplicateDomain,
+        startFraction,
+        unzoomedScale,
+        effectiveUnzoomedRange,
+        isLinearScale,
+      ),
+      tickFormatter,
+    ),
+    endLabel: formatEdgeLabel(
+      getDomainValueAtFraction(
+        domain,
+        duplicateDomain,
+        endFraction,
+        unzoomedScale,
+        effectiveUnzoomedRange,
+        isLinearScale,
+      ),
+      tickFormatter,
+    ),
     isDragging,
     onSlideDragStart,
     travellerDragStartHandlers,

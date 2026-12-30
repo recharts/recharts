@@ -591,4 +591,145 @@ describe('<Minimap />', () => {
     expect(container.querySelector('.recharts-xAxis')).not.toBeNull();
     expect(container.querySelector('.recharts-yAxis')).not.toBeNull();
   });
+
+  it('inverts the unzoomed axis scale for non-linear continuous edge labels', () => {
+    let zoomApi!: ReturnType<typeof useZoom>;
+    const formatter = vi.fn((value: unknown) => String(Math.round(Number(value))));
+    const logData = [
+      { x: 1, y: 10 },
+      { x: 10, y: 50 },
+      { x: 100, y: 20 },
+    ];
+    const { container } = render(
+      <LineChart width={500} height={300} data={logData}>
+        <XAxis dataKey="x" type="number" scale="log" domain={[1, 100]} />
+        <YAxis domain={[0, 100]} />
+        <Line dataKey="y" isAnimationActive={false} />
+        <ZoomProbe
+          onRead={api => {
+            zoomApi = api;
+          }}
+        />
+        <Minimap alwaysShowText tickFormatter={formatter} />
+      </LineChart>,
+    );
+
+    act(() => {
+      zoomApi.setViewport({ x: { start: 0.5, end: 1 } });
+    });
+
+    const texts = Array.from(container.querySelectorAll('.recharts-minimap-texts text')).map(el => el.textContent);
+    expect(texts).toEqual(['10', '100']);
+  });
+
+  it('resolves duplicate category indexes back to category values before formatting labels', () => {
+    const formatter = vi.fn((value: unknown) => String(value));
+    const duplicateData = [
+      { name: 'A', uv: 10 },
+      { name: 'A', uv: 20 },
+      { name: 'B', uv: 30 },
+    ];
+    const { container } = render(
+      <LineChart width={500} height={300} data={duplicateData}>
+        <XAxis dataKey="name" />
+        <YAxis domain={[0, 40]} />
+        <Line dataKey="uv" isAnimationActive={false} />
+        <Minimap alwaysShowText tickFormatter={formatter} />
+      </LineChart>,
+    );
+
+    const texts = Array.from(container.querySelectorAll('.recharts-minimap-texts text')).map(el => el.textContent);
+    expect(texts).toEqual(['A', 'B']);
+    expect(formatter).toHaveBeenCalledWith('A');
+    expect(formatter).toHaveBeenCalledWith('B');
+  });
+
+  it('removes the exact drag end listeners even if axis changes mid-drag', () => {
+    const trackedEvents = new Set(['mousemove', 'touchmove', 'mouseup', 'touchend', 'touchcancel']);
+    const activeListeners = new Map<string, Set<EventListenerOrEventListenerObject>>();
+    const originalAdd = window.addEventListener.bind(window);
+    const originalRemove = window.removeEventListener.bind(window);
+
+    const addSpy = vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+      if (trackedEvents.has(type) && options === true) {
+        let listeners = activeListeners.get(type);
+        if (listeners == null) {
+          listeners = new Set();
+          activeListeners.set(type, listeners);
+        }
+        listeners.add(listener);
+      }
+      originalAdd(type, listener, options);
+    });
+    const removeSpy = vi.spyOn(window, 'removeEventListener').mockImplementation((type, listener, options) => {
+      if (trackedEvents.has(type) && options === true) {
+        activeListeners.get(type)?.delete(listener);
+      }
+      originalRemove(type, listener, options);
+    });
+
+    try {
+      const renderChart = (axis: 'x' | 'y') => (
+        <LineChart width={500} height={300} data={numericData}>
+          <XAxis dataKey="x" type="number" domain={[0, 100]} />
+          <YAxis domain={[0, 100]} />
+          <Line dataKey="y" isAnimationActive={false} />
+          <Minimap axis={axis} x={0} y={0} width={400} height={40} travellerWidth={5} />
+        </LineChart>
+      );
+
+      const { container, rerender, unmount } = render(renderChart('x'));
+      const sliders = container.querySelectorAll('.recharts-minimap-traveller');
+      fireEvent.mouseDown(sliders[0], { clientX: 0 });
+
+      rerender(renderChart('y'));
+      fireEvent.mouseUp(window);
+      unmount();
+
+      for (const eventName of trackedEvents) {
+        expect(activeListeners.get(eventName)?.size ?? 0).toBe(0);
+      }
+    } finally {
+      addSpy.mockRestore();
+      removeSpy.mockRestore();
+    }
+  });
+
+  it('ignores additional touch starts while a drag is already active', () => {
+    let zoomApi!: ReturnType<typeof useZoom>;
+    const { container } = render(
+      <LineChart width={500} height={300} data={numericData}>
+        <XAxis dataKey="x" type="number" domain={[0, 100]} />
+        <YAxis domain={[0, 100]} />
+        <Line dataKey="y" isAnimationActive={false} />
+        <ZoomProbe
+          onRead={api => {
+            zoomApi = api;
+          }}
+        />
+        <Minimap x={0} y={240} width={405} height={40} travellerWidth={5} />
+      </LineChart>,
+    );
+
+    const sliders = container.querySelectorAll('.recharts-minimap-traveller');
+    const slide = container.querySelector('.recharts-minimap-slide');
+    expect(slide).not.toBeNull();
+    if (slide == null) {
+      return;
+    }
+
+    fireEvent.touchStart(sliders[0], { changedTouches: [{ identifier: 1, clientX: 0 }] });
+    fireEvent.touchStart(slide, { changedTouches: [{ identifier: 2, clientX: 200 }] });
+    fireEvent.touchMove(window, { changedTouches: [{ identifier: 2, clientX: 100 }] });
+    fireEvent.touchEnd(window, { changedTouches: [{ identifier: 2, clientX: 100 }] });
+
+    expect(zoomApi.viewport.x?.start).toBeCloseTo(0, 2);
+    expect(zoomApi.viewport.x?.end).toBeCloseTo(1, 2);
+
+    fireEvent.touchMove(window, { changedTouches: [{ identifier: 1, clientX: 100 }] });
+    fireEvent.touchEnd(window, { changedTouches: [{ identifier: 1, clientX: 100 }] });
+
+    expect(zoomApi.viewport.x?.start).toBeCloseTo(0.25, 2);
+    expect(zoomApi.viewport.x?.end).toBeCloseTo(1, 2);
+  });
 });
