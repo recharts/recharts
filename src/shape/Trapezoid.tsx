@@ -11,8 +11,7 @@ import { resolveDefaultProps } from '../util/resolveDefaultProps';
 import { JavascriptAnimate } from '../animation/JavascriptAnimate';
 import { AnimationController } from '../animation/AnimationController';
 import { useAnimationController } from '../animation/useAnimationController';
-import { useAnimationId } from '../util/useAnimationId';
-import { interpolate } from '../util/DataUtils';
+import { interpolate, uniqueId } from '../util/DataUtils';
 import { getTransitionVal } from '../animation/util';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
 import { round, roundTemplateLiteral } from '../util/round';
@@ -157,8 +156,8 @@ function isSameTimeline(a: TrapezoidTimeline, b: TrapezoidTimeline): boolean {
   return (
     a.animationId === b.animationId &&
     a.animationController === b.animationController &&
-    a.duration === b.duration &&
-    a.begin === b.begin &&
+    Object.is(a.duration, b.duration) &&
+    Object.is(a.begin, b.begin) &&
     a.easing === b.easing &&
     a.canBegin === b.canBegin
   );
@@ -248,14 +247,12 @@ const TrapezoidImpl: React.FC<StringFillProps> = outsideProps => {
   }, []);
 
   /*
-   * Derive animationId from the rounded geometry values rather than the raw props object so
-   * unrelated re-renders (e.g. fill or event-handler changes) and sub-precision changes do not
-   * remount JavascriptAnimate or restart the transition.
+   * Derive animationId from a stable per-instance prefix and the rounded geometry values rather
+   * than render-mutated refs or the raw props object so unrelated re-renders, sub-precision
+   * changes, and discarded speculative renders cannot restart or corrupt the committed timeline.
    */
-  const animationId = useAnimationId(
-    `${roundedX},${roundedY},${roundedUpperWidth},${roundedLowerWidth},${roundedHeight}`,
-    'trapezoid-',
-  );
+  const [instanceId] = useState(() => uniqueId('trapezoid-'));
+  const animationId = `${instanceId}-${roundedX},${roundedY},${roundedUpperWidth},${roundedLowerWidth},${roundedHeight}`;
 
   /*
    * Keep the timeline start snapshot in React state rather than a shared ref so speculative

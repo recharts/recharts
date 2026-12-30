@@ -522,6 +522,17 @@ describe('Trapezoid animation', () => {
           >
             Start suspended duration change
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              React.startTransition(() => {
+                setUpperWidth(180);
+                setSuspend(true);
+              });
+            }}
+          >
+            Start suspended geometry change
+          </button>
           <button type="button" onClick={() => setFill('#0088fe')}>
             Change fill
           </button>
@@ -554,10 +565,33 @@ describe('Trapezoid animation', () => {
     const midpointPath = 'M 50,50L 170,50L 140,130L 80,130L 50,50 Z';
     expect(getTrapezoidPath(container)).toBe(midpointPath);
 
-    // Speculative transition suspends and must not corrupt the committed animation snapshot.
+    // Speculative transitions (duration or geometry) suspend and must not corrupt the committed timeline.
     clickButton(container, 'Start suspended duration change');
+    clickButton(container, 'Start suspended geometry change');
     clickButton(container, 'Change fill');
     expect(getTrapezoid(container)).toHaveAttribute('fill', '#0088fe');
     expect(getTrapezoidPath(container)).toBe(midpointPath);
+  });
+
+  it('does not enter a render loop when animationDuration or animationBegin is NaN', () => {
+    const renderTestCase = createSelectorTestCase(({ children }) => (
+      <Surface width={400} height={400}>
+        <Trapezoid
+          x={50}
+          y={50}
+          upperWidth={100}
+          lowerWidth={60}
+          height={80}
+          fill="#ff7300"
+          isUpdateAnimationActive
+          animationDuration={Number.NaN}
+          animationBegin={Number.NaN}
+        />
+        {children}
+      </Surface>
+    ));
+
+    const { container } = renderTestCase();
+    expect(container.querySelectorAll('.recharts-trapezoid')).toHaveLength(1);
   });
 });
