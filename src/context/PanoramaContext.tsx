@@ -16,3 +16,7 @@ export const useIsPanorama = (): boolean => usePanoramaId() !== false;
 export const PanoramaContextProvider = ({ brushId, children }: { brushId: string; children: ReactNode }) => (
   <PanoramaContext.Provider value={brushId}>{children}</PanoramaContext.Provider>
 );
+
+export const PanoramaContextReset = ({ children }: { children: ReactNode }) => (
+  <PanoramaContext.Provider value={null}>{children}</PanoramaContext.Provider>
+);

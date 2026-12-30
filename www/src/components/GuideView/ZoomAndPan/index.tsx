@@ -6,6 +6,8 @@ import quickStartExampleSource from './QuickStartExample.tsx?raw';
 import SyncedChartsExample from './SyncedChartsExample.tsx';
 import BrushOverviewExample from './BrushOverviewExample.tsx';
 import brushOverviewExampleSource from './BrushOverviewExample.tsx?raw';
+import MinimapExample from './MinimapExample.tsx';
+import minimapExampleSource from './MinimapExample.tsx?raw';
 import syncedChartsExampleSource from './SyncedChartsExample.tsx?raw';
 import ViewportStateExample from './ViewportStateExample.tsx';
 import viewportStateExampleSource from './ViewportStateExample.tsx?raw';
@@ -413,6 +415,19 @@ export function ZoomAndPanGuide() {
         Component={BrushOverviewExample}
         sourceCode={brushOverviewExampleSource}
         stackBlitzTitle="Recharts Brush as a zoom overview"
+      />
+
+      <h2>Minimap</h2>
+      <p>
+        A <LinkToApi>Minimap</LinkToApi> edits the zoom viewport directly along either the <code>x</code> or{' '}
+        <code>y</code> axis without relying on data indexes. It works with or without <code>ZoomAndPan</code>, keeps
+        each preview isolated on its own unzoomed scales, and supports paired <code>x</code> and <code>y</code> minimaps
+        in the same chart.
+      </p>
+      <CodeEditorWithPreview
+        Component={MinimapExample}
+        sourceCode={minimapExampleSource}
+        stackBlitzTitle="Recharts Minimap zoom overview"
       />
 
       <h2>Your own controls</h2>

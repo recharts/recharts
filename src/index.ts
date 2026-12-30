@@ -134,6 +134,8 @@ export { useZoomGestureMatcher } from './chart/zoom/zoomGestureMatcher';
 export type { ZoomGestureMatch } from './chart/zoom/zoomGestureMatcher';
 export type { AxisViewport, ZoomViewport } from './util/zoom/viewport';
 export type { ZoomAxis, ZoomDimension } from './state/zoomSlice';
+export { Minimap } from './cartesian/Minimap';
+export type { MinimapAxis, MinimapProps } from './cartesian/Minimap';
 export { ReferenceLine } from './cartesian/ReferenceLine';
 export type { Props as ReferenceLineProps, ReferenceLineSegment } from './cartesian/ReferenceLine';
 export { ReferenceDot } from './cartesian/ReferenceDot';
