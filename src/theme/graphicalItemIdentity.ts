@@ -11,7 +11,10 @@
 import { DataKey } from '../util/types';
 
 export type ThemableItem = {
-  dataKey: DataKey<unknown>;
+  /**
+   * `never` accepts the dataKey of any data type. The identity only compares dataKeys, and never calls them.
+   */
+  dataKey: DataKey<never>;
 };
 
 /**
