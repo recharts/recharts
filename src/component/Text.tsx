@@ -754,14 +754,18 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
     });
   }, [propsStyle, typography]);
 
+  const cssFontSize = styleTemp.fontSize === '' ? undefined : styleTemp.fontSize;
+  const svgFontSize = cssFontSize == null && !styleTemp.font ? fontSize : undefined;
+  const resolvedFontSize = cssFontSize ?? svgFontSize;
+  const initialFontSize =
+    typeof resolvedFontSize === 'number' ||
+    (typeof svgFontSize === 'string' && UNITLESS_FONT_SIZE.test(svgFontSize.trim()))
+      ? `${Number(resolvedFontSize)}px`
+      : resolvedFontSize;
+  const [fontSizeOverride, setFontSizeOverride] = useState<string>();
+  const measurementFontSize = svgFontSize != null ? (fontSizeOverride ?? initialFontSize) : initialFontSize;
+
   const wordsByLines: ReadonlyArray<Words> = useMemo(() => {
-    const cssFontSize = styleTemp.fontSize === '' ? undefined : styleTemp.fontSize;
-    const resolvedFontSize = cssFontSize ?? (styleTemp.font ? undefined : fontSize);
-    const measurementFontSize =
-      typeof resolvedFontSize === 'number' ||
-      (cssFontSize == null && typeof resolvedFontSize === 'string' && UNITLESS_FONT_SIZE.test(resolvedFontSize.trim()))
-        ? `${Number(resolvedFontSize)}px`
-        : resolvedFontSize;
     return getWordsByLines({
       breakAll: props.breakAll,
       children: props.children,
@@ -770,7 +774,7 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
       style: measurementFontSize === styleTemp.fontSize ? styleTemp : { ...styleTemp, fontSize: measurementFontSize },
       width: props.width,
     });
-  }, [props.breakAll, props.children, props.maxLines, scaleToFit, styleTemp, props.width, fontSize]);
+  }, [props.breakAll, props.children, props.maxLines, scaleToFit, styleTemp, props.width, measurementFontSize]);
 
   const svgTransforms: string[] = useMemo(() => {
     const transformsMemo = [];
@@ -851,6 +855,20 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
     },
     [ref],
   );
+  // A stylesheet can override an SVG presentation attribute. Only remeasure
+  // constrained labels when the browser resolves a different size.
+  useLayoutEffect(() => {
+    const node = textRef.current;
+    if (node == null || svgFontSize == null || !(width || scaleToFit)) {
+      return;
+    }
+    const size = window.getComputedStyle(node).fontSize;
+    const override = size && size !== initialFontSize ? size : undefined;
+    if (override !== fontSizeOverride) {
+      setFontSizeOverride(override);
+    }
+  }, [className, svgFontSize, initialFontSize, width, scaleToFit, fontSizeOverride]);
+
   const [textBox, setTextBox] = useState<TextBox | null>(null);
   const [textPathMetrics, setTextPathMetrics] = useState<TextPathMetrics | null>(null);
   const hasBackground = backgroundSettings != null;

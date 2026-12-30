@@ -416,6 +416,8 @@ describe('<Text />', () => {
     { name: 'numeric inline fontSize', fontSize: 16, style: { fontSize: 32 }, expected: ['ABCDE', 'FGHIJ'] },
     { name: 'inline font shorthand', fontSize: 32, style: { font: '16px serif' }, expected: ['ABCDE FGHIJ'] },
   ])('uses $name when measuring text', ({ fontSize, style, expected }) => {
+    // jsdom reports its default 16px for SVG font-size attributes. Exercise the pre-layout measurement here.
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue(document.createElement('span').style);
     vi.spyOn(DOMUtils, 'getStringSize').mockImplementation((text, measurementStyle) => ({
       width: String(text).length * (measurementStyle?.fontSize === '32px' ? 20 : 10),
       height: 17,
@@ -429,6 +431,29 @@ describe('<Text />', () => {
     );
 
     expect(Array.from(container.querySelectorAll('text > tspan'), line => line.textContent)).toEqual(expected);
+  });
+
+  test('measures the rendered font size when a stylesheet overrides the SVG attribute', () => {
+    vi.spyOn(DOMUtils, 'getStringSize').mockImplementation((text, style) => ({
+      width: String(text).length * (style?.fontSize === '32px' ? 20 : 10),
+      height: 17,
+    }));
+    const label = (className: string) => (
+      <>
+        <style>{'.small-label { font-size: 16px } .large-label { font-size: 32px }'}</style>
+        <Surface width={300} height={200}>
+          <Text width={120} className={className} fontSize={32}>
+            ABCDE FGHIJ
+          </Text>
+        </Surface>
+      </>
+    );
+    const { container, rerender } = render(label('small-label'));
+    const lines = () => Array.from(container.querySelectorAll('text > tspan'), line => line.textContent);
+
+    expect(lines()).toEqual(['ABCDE FGHIJ']);
+    rerender(label('large-label'));
+    expect(lines()).toEqual(['ABCDE', 'FGHIJ']);
   });
 
   test('Does not perform word length calculation if width or scaleToFit props not set', () => {
