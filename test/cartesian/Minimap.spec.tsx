@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
 import { Brush, Line, LineChart, Minimap, Pie, PieChart, Tooltip, useZoom, XAxis, YAxis, ZoomAndPan } from '../../src';
 import type { ZoomViewport } from '../../src';
+import type { CustomScaleDefinition } from '../../src/util/scale/CustomScaleDefinition';
 import { MIN_VIEWPORT_WIDTH } from '../../src/util/zoom/viewportMath';
 import { pointerEvent } from '../chart/zoom/zoomGestureTestHelpers';
 
@@ -731,5 +732,113 @@ describe('<Minimap />', () => {
 
     expect(zoomApi.viewport.x?.start).toBeCloseTo(0.25, 2);
     expect(zoomApi.viewport.x?.end).toBeCloseTo(1, 2);
+  });
+
+  it('falls back to numeric-axis interpolation for custom scales without invert', () => {
+    const createScaleWithoutInvert = (): CustomScaleDefinition<number> => {
+      let currentDomain: ReadonlyArray<number> = [0, 1];
+      let currentRange: ReadonlyArray<number> = [0, 1];
+      let scale: CustomScaleDefinition<number>;
+
+      function domain(): ReadonlyArray<number>;
+      function domain(newDomain: ReadonlyArray<number>): CustomScaleDefinition<number>;
+      function domain(newDomain?: ReadonlyArray<number>): ReadonlyArray<number> | CustomScaleDefinition<number> {
+        if (newDomain == null) {
+          return currentDomain;
+        }
+        currentDomain = newDomain;
+        return scale;
+      }
+
+      function range(): ReadonlyArray<number>;
+      function range(newRange: ReadonlyArray<number>): CustomScaleDefinition<number>;
+      function range(newRange?: ReadonlyArray<number>): ReadonlyArray<number> | CustomScaleDefinition<number> {
+        if (newRange == null) {
+          return currentRange;
+        }
+        currentRange = newRange;
+        return scale;
+      }
+
+      scale = Object.assign(
+        (input: number): number | undefined => {
+          const d0 = currentDomain[0] ?? 0;
+          const d1 = currentDomain[1] ?? 1;
+          const r0 = currentRange[0] ?? 0;
+          const r1 = currentRange[1] ?? 1;
+          if (d1 === d0) {
+            return r0;
+          }
+          return r0 + ((input - d0) / (d1 - d0)) * (r1 - r0);
+        },
+        {
+          domain,
+          range,
+          copy: () => createScaleWithoutInvert().domain(currentDomain).range(currentRange),
+        },
+      );
+      return scale;
+    };
+
+    let zoomApi!: ReturnType<typeof useZoom>;
+    const { container } = render(
+      <LineChart width={500} height={300} data={numericData}>
+        <XAxis dataKey="x" type="number" scale={createScaleWithoutInvert()} domain={[0, 100]} />
+        <YAxis domain={[0, 100]} />
+        <Line dataKey="y" isAnimationActive={false} />
+        <ZoomProbe
+          onRead={api => {
+            zoomApi = api;
+          }}
+        />
+        <Minimap alwaysShowText />
+      </LineChart>,
+    );
+
+    act(() => {
+      zoomApi.setViewport({ x: { start: 0.25, end: 0.75 } });
+    });
+
+    const texts = Array.from(container.querySelectorAll('.recharts-minimap-texts text')).map(el => el.textContent);
+    expect(texts).toEqual(['25', '75']);
+  });
+
+  it('cancels the active drag and preserves the new axis viewport when axis changes mid-drag', () => {
+    let zoomApi!: ReturnType<typeof useZoom>;
+    const renderChart = (axis: 'x' | 'y') => (
+      <LineChart width={500} height={300} data={numericData}>
+        <XAxis dataKey="x" type="number" domain={[0, 100]} />
+        <YAxis domain={[0, 100]} />
+        <Line dataKey="y" isAnimationActive={false} />
+        <ZoomProbe
+          onRead={api => {
+            zoomApi = api;
+          }}
+        />
+        <Minimap axis={axis} x={0} y={0} width={400} height={40} travellerWidth={5} />
+      </LineChart>
+    );
+
+    const { container, rerender } = render(renderChart('x'));
+    act(() => {
+      zoomApi.setViewport({
+        x: { start: 0.25, end: 0.75 },
+        y: { start: 0.1, end: 0.9 },
+      });
+    });
+
+    const slide = container.querySelector('.recharts-minimap-slide');
+    expect(slide).not.toBeNull();
+    if (slide == null) {
+      return;
+    }
+
+    fireEvent.mouseDown(slide, { clientX: 200, clientY: 50 });
+    rerender(renderChart('y'));
+    fireEvent.mouseMove(window, { clientX: 200, clientY: 50 });
+    fireEvent.mouseUp(window);
+
+    expect(zoomApi.viewport.x).toEqual({ start: 0.25, end: 0.75 });
+    expect(zoomApi.viewport.y).toEqual({ start: 0.1, end: 0.9 });
   });
 });
