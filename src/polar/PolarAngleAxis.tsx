@@ -447,6 +447,8 @@ const Ticks = (props: InternalPolarAngleAxisProps) => {
       ...customTickProps,
       index: i,
       payload: entry,
+      visibleTicksCount: ticks.length,
+      tickFormatter,
       x: lineCoord.x2,
       y: lineCoord.y2,
     };

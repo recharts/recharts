@@ -1101,7 +1101,9 @@ describe('<PolarAngleAxis />', () => {
         radius: 196,
         stroke: 'none',
         textAnchor: 'middle',
+        tickFormatter: undefined,
         verticalAnchor: 'end',
+        visibleTicksCount: 8,
         x: 250,
         y: 46,
       });
@@ -1121,7 +1123,9 @@ describe('<PolarAngleAxis />', () => {
         radius: 196,
         stroke: 'none',
         textAnchor: 'start',
+        tickFormatter: undefined,
         verticalAnchor: 'end',
+        visibleTicksCount: 8,
         x: 394.2497833620557,
         y: 105.7502166379443,
       });
@@ -1141,7 +1145,9 @@ describe('<PolarAngleAxis />', () => {
         radius: 196,
         stroke: 'none',
         textAnchor: 'start',
+        tickFormatter: undefined,
         verticalAnchor: 'middle',
+        visibleTicksCount: 8,
         x: 454,
         y: 250,
       });
@@ -1161,7 +1167,9 @@ describe('<PolarAngleAxis />', () => {
         radius: 196,
         stroke: 'none',
         textAnchor: 'start',
+        tickFormatter: undefined,
         verticalAnchor: 'start',
+        visibleTicksCount: 8,
         x: 394.2497833620557,
         y: 394.2497833620557,
       });
@@ -1181,7 +1189,9 @@ describe('<PolarAngleAxis />', () => {
         radius: 196,
         stroke: 'none',
         textAnchor: 'middle',
+        tickFormatter: undefined,
         verticalAnchor: 'start',
+        visibleTicksCount: 8,
         x: 250,
         y: 454,
       });
@@ -1201,7 +1211,9 @@ describe('<PolarAngleAxis />', () => {
         radius: 196,
         stroke: 'none',
         textAnchor: 'end',
+        tickFormatter: undefined,
         verticalAnchor: 'start',
+        visibleTicksCount: 8,
         x: 105.7502166379443,
         y: 394.2497833620557,
       });
@@ -1221,7 +1233,9 @@ describe('<PolarAngleAxis />', () => {
         radius: 196,
         stroke: 'none',
         textAnchor: 'end',
+        tickFormatter: undefined,
         verticalAnchor: 'middle',
+        visibleTicksCount: 8,
         x: 46,
         y: 250.00000000000003,
       });
@@ -1241,9 +1255,50 @@ describe('<PolarAngleAxis />', () => {
         radius: 196,
         stroke: 'none',
         textAnchor: 'end',
+        tickFormatter: undefined,
         verticalAnchor: 'middle',
+        visibleTicksCount: 8,
         x: 105.75021663794428,
         y: 105.7502166379443,
+      });
+    });
+
+    // https://github.com/recharts/recharts/issues/1870
+    describe('tickFormatter with a custom tick', () => {
+      const tickFormatter = (value: string, index: number) => `${index}: ${value}`;
+
+      const CustomTick = (props: Partial<BaseTickContentProps>) => {
+        const { x, y, payload, index = 0, tickFormatter: format } = props;
+        return (
+          <text x={x} y={y} className="customized-tick">
+            {format ? format(payload?.value, index) : payload?.value}
+          </text>
+        );
+      };
+
+      const expectedLabels = exampleRadarData.map((entry, index) => `${index}: ${entry.name}`);
+
+      const getLabels = (container: Element) =>
+        Array.from(container.querySelectorAll('.customized-tick')).map(tick => tick.textContent);
+
+      it('should pass tickFormatter to a tick function', () => {
+        const { container } = render(
+          <RadarChart width={500} height={500} data={exampleRadarData}>
+            <PolarAngleAxis dataKey="name" tick={CustomTick} tickFormatter={tickFormatter} />
+          </RadarChart>,
+        );
+
+        expect(getLabels(container)).toEqual(expectedLabels);
+      });
+
+      it('should pass tickFormatter to a tick element', () => {
+        const { container } = render(
+          <RadarChart width={500} height={500} data={exampleRadarData}>
+            <PolarAngleAxis dataKey="name" tick={<CustomTick />} tickFormatter={tickFormatter} />
+          </RadarChart>,
+        );
+
+        expect(getLabels(container)).toEqual(expectedLabels);
       });
     });
 

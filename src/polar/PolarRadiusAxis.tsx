@@ -379,6 +379,8 @@ const renderTicks = (props: InsideProps, ticks: ReadonlyArray<TickItem>): ReactE
       index: i,
       ...coord,
       payload: entry,
+      visibleTicksCount: ticks.length,
+      tickFormatter,
     };
 
     return (

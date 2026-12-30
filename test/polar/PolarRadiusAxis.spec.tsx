@@ -2,7 +2,7 @@ import React from 'react';
 import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { exampleRadarData, PageData } from '../_data';
-import { PolarRadiusAxis, Radar, RadarChart, RadialBar, RadialBarChart } from '../../src';
+import { BaseTickContentProps, PolarRadiusAxis, Radar, RadarChart, RadialBar, RadialBarChart } from '../../src';
 import { assertNotNull } from '../helper/assertNotNull';
 import { useAppSelector } from '../../src/state/hooks';
 import {
@@ -593,6 +593,59 @@ describe('<PolarRadiusAxis />', () => {
 
       expect(container.querySelectorAll('.customized-tick')).toHaveLength(5);
       expect(container.querySelectorAll('.recharts-label')).toHaveLength(1);
+    });
+
+    // https://github.com/recharts/recharts/issues/1870
+    describe('tickFormatter with a custom tick', () => {
+      const tickFormatter = (value: number, index: number) => `${index}: ${value} kg`;
+
+      const CustomTick = (props: Partial<BaseTickContentProps>) => {
+        const { x, y, payload, index = 0, tickFormatter: format } = props;
+        return (
+          <text x={x} y={y} className="customized-tick">
+            {format ? format(payload?.value, index) : payload?.value}
+          </text>
+        );
+      };
+
+      const expectedLabels = ['0: 0 kg', '1: 250 kg', '2: 500 kg', '3: 750 kg', '4: 1000 kg'];
+
+      const getLabels = (container: Element) =>
+        Array.from(container.querySelectorAll('.customized-tick')).map(tick => tick.textContent);
+
+      it('should pass tickFormatter to a tick function', () => {
+        const { container } = render(
+          <RadarChart width={500} height={500} data={exampleRadarData}>
+            <PolarRadiusAxis dataKey="value" tick={CustomTick} tickFormatter={tickFormatter} />
+          </RadarChart>,
+        );
+
+        expect(getLabels(container)).toEqual(expectedLabels);
+      });
+
+      it('should pass tickFormatter to a tick element', () => {
+        const { container } = render(
+          <RadarChart width={500} height={500} data={exampleRadarData}>
+            <PolarRadiusAxis dataKey="value" tick={<CustomTick />} tickFormatter={tickFormatter} />
+          </RadarChart>,
+        );
+
+        expect(getLabels(container)).toEqual(expectedLabels);
+      });
+
+      it('should pass the number of ticks to a tick function', () => {
+        const tick = vi.fn().mockReturnValue(null);
+        render(
+          <RadarChart width={500} height={500} data={exampleRadarData}>
+            <PolarRadiusAxis dataKey="value" tick={tick} />
+          </RadarChart>,
+        );
+
+        expect(tick).toHaveBeenCalledTimes(5);
+        expect(tick).toHaveBeenLastCalledWith(
+          expect.objectContaining({ index: 4, visibleTicksCount: 5, tickFormatter: undefined }),
+        );
+      });
     });
 
     test('Renders label when label is set to be a function', () => {
