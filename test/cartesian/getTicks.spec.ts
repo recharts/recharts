@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, vi } from 'vitest';
 import { getTicks, GetTicksInput } from '../../src/cartesian/getTicks';
 import * as DOMUtils from '../../src/util/DOMUtils';
-import { CartesianTickItem, TickItem } from '../../src/util/types';
+import { TickItem } from '../../src/util/types';
 
 const EXAMPLE_INPUT: GetTicksInput = {
   tickFormatter: undefined,
@@ -241,7 +241,7 @@ describe('getTicks', () => {
           ticks,
         };
 
-        const resultingTickValues = (getTicks(input) as CartesianTickItem[]).map(tick => tick.value);
+        const resultingTickValues = getTicks(input).map(tick => tick.value);
 
         expect(resultingTickValues).toEqual(expectedResult);
       },

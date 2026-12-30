@@ -22,8 +22,8 @@ import { AllAxisTypes } from './selectTooltipAxisType';
  * The parts of a graphical item that decide its effective dataKey.
  * Cartesian items have xAxisId and yAxisId, polar items have angleAxisId and radiusAxisId.
  */
-export type GraphicalItemDataKeySource = {
-  dataKey?: DataKey<any> | undefined;
+export type GraphicalItemDataKeySource<DataPointType = unknown> = {
+  dataKey?: DataKey<DataPointType> | undefined;
   xAxisId?: AxisId;
   yAxisId?: AxisId;
   angleAxisId?: AxisId;
@@ -63,12 +63,12 @@ export function isValueAxis(layout: LayoutType | undefined, axisType: AllAxisTyp
  * @param axisType kind of the axis
  * @returns dataKey to use when reading the item value on this axis
  */
-export function getDataKeyOnAxis(
-  itemDataKey: DataKey<any> | undefined,
-  axisDataKey: DataKey<any> | undefined,
+export function getDataKeyOnAxis<DataPointType>(
+  itemDataKey: DataKey<DataPointType> | undefined,
+  axisDataKey: DataKey<DataPointType> | undefined,
   layout: LayoutType | undefined,
   axisType: AllAxisTypes,
-): DataKey<any> | undefined {
+): DataKey<DataPointType> | undefined {
   if (isValueAxis(layout, axisType)) {
     return itemDataKey ?? axisDataKey;
   }
@@ -78,10 +78,10 @@ export function getDataKeyOnAxis(
 type AxisDataKeyState = Pick<RechartsRootState, 'cartesianAxis' | 'polarAxis'>;
 
 function getValueAxisDataKey(
-  item: GraphicalItemDataKeySource,
+  item: Omit<GraphicalItemDataKeySource, 'dataKey'>,
   layout: LayoutType | undefined,
   { cartesianAxis, polarAxis }: AxisDataKeyState,
-): DataKey<any> | undefined {
+): DataKey<unknown> | undefined {
   switch (layout) {
     case 'horizontal':
       return item.yAxisId == null ? undefined : cartesianAxis.yAxis[item.yAxisId]?.dataKey;
@@ -104,10 +104,10 @@ function getValueAxisDataKey(
  * @param item graphical item props or settings
  * @returns effective dataKey, or undefined if neither the item nor its value axis define one
  */
-export function selectEffectiveDataKey(
+export function selectEffectiveDataKey<DataPointType>(
   state: RechartsRootState,
-  item: GraphicalItemDataKeySource,
-): DataKey<any> | undefined {
+  item: GraphicalItemDataKeySource<DataPointType>,
+): DataKey<DataPointType> | DataKey<unknown> | undefined {
   return item.dataKey ?? getValueAxisDataKey(item, selectChartLayout(state), state);
 }
 
@@ -115,7 +115,7 @@ export function selectEffectiveDataKey(
  * Effective dataKeys of all graphical items in the chart, including the hidden ones.
  * Items that do not have any effective dataKey are skipped.
  */
-export const selectAllEffectiveGraphicalItemDataKeys: (state: RechartsRootState) => ReadonlyArray<DataKey<any>> =
+export const selectAllEffectiveGraphicalItemDataKeys: (state: RechartsRootState) => ReadonlyArray<DataKey<unknown>> =
   /* @__PURE__ */ createSelector(
     [
       selectAllUnfilteredGraphicalItems,
@@ -123,7 +123,7 @@ export const selectAllEffectiveGraphicalItemDataKeys: (state: RechartsRootState)
       (state: RechartsRootState) => state.cartesianAxis,
       (state: RechartsRootState) => state.polarAxis,
     ],
-    (graphicalItems, layout, cartesianAxis, polarAxis): ReadonlyArray<DataKey<any>> =>
+    (graphicalItems, layout, cartesianAxis, polarAxis): ReadonlyArray<DataKey<unknown>> =>
       graphicalItems
         .map(item => item.dataKey ?? getValueAxisDataKey(item, layout, { cartesianAxis, polarAxis }))
         .filter(isNotNil),

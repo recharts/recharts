@@ -532,7 +532,13 @@ const Ticks = forwardRef<SVGGElement, TicksProps>((props: TicksProps, ref) => {
       <RenderedTicksReporter ticks={finalTicks} axisId={axisId} axisType={axisType} />
       {tickLabels.length > 0 && (
         <ZIndexLayer zIndex={DefaultZIndexes.label}>
-          <g className={`recharts-cartesian-axis-tick-labels recharts-${axisType}-tick-labels`} ref={ref} style={style}>
+          <g
+            className={`recharts-cartesian-axis-tick-labels recharts-${axisType}-tick-labels`}
+            ref={ref}
+            style={style}
+            // Mirrored labels are inside the plot area on purpose, so they do not hide the tooltip of the data behind them.
+            data-recharts-plot-overlay={mirror ? undefined : true}
+          >
             {tickLabels}
           </g>
         </ZIndexLayer>
