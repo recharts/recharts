@@ -486,11 +486,6 @@
       "count": 2
     }
   },
-  "src/state/selectors/effectiveDataKeySelectors.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 8
-    }
-  },
   "src/state/selectors/funnelSelectors.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
