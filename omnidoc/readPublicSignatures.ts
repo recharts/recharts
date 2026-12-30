@@ -218,7 +218,7 @@ function getTypeReferences(
         id: getTypeId(namedType),
         mixin: getMixin(node, declaration),
         isPlainAlias: Node.isTypeAliasDeclaration(declaration) && declaration.getTypeNode() === node,
-        isTypeof: Node.isTypeQuery(node),
+        isTypeof: Node.isTypeQuery(node) || (Node.isImportTypeNode(node) && node.compilerNode.isTypeOf),
       });
     }
     for (const value of referenced) {

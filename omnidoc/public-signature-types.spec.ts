@@ -223,6 +223,12 @@ describe('PublicSignatureReader', () => {
     ['instance members', 'declare class Base { constructor(a: A); static a: A; b: B }', 'Base', ['types#B']],
     ['static members', 'declare class Base { static a: A; b: B }', "Pick<typeof Base, 'a' | 'b'>", ['types#A']],
     [
+      'static members of an inline import',
+      'declare class Base { static a: A; b: B }',
+      "Pick<typeof import('./types').Base, 'a' | 'b'>",
+      ['types#A'],
+    ],
+    [
       'inherited instance members',
       'declare class Inner { static a: A; b: B } export declare class Base extends Inner { c: number }',
       'Base',
