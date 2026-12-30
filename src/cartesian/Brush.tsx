@@ -632,6 +632,10 @@ function BrushInternal(props: BrushInternalProps) {
     width <= 0 ||
     height <= 0
   ) {
+    // The travellers are gone for good, unlike on a zIndex change, so their focus must not come back with them.
+    if (focusedTraveller != null) {
+      setFocusedTraveller(null);
+    }
     return null;
   }
 

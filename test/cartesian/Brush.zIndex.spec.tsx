@@ -310,6 +310,27 @@ describe('Brush zIndex', () => {
       expect(getTraveller(container, 'left')).toHaveFocus();
     });
 
+    it('should be forgotten when the Brush is hidden', () => {
+      const chart = (height: number) => (
+        <>
+          <button type="button">Other</button>
+          <TestChart height={height} />
+        </>
+      );
+      const { container, rerender } = rechartsTestRender(chart(40));
+      act(() => getTraveller(container, 'left').focus());
+
+      rerender(chart(0));
+      expect(container.querySelectorAll('.recharts-brush-traveller')).toHaveLength(0);
+      const button = screen.getByRole('button');
+      act(() => button.focus());
+      act(() => button.blur());
+      rerender(chart(40));
+
+      expect(container.ownerDocument.body).toHaveFocus();
+      expect(container.querySelectorAll('.recharts-brush-texts')).toHaveLength(0);
+    });
+
     it('should not be taken when no traveller had it', () => {
       const { container, rerender } = rechartsTestRender(<TestChart zIndex={0} />);
       rerender(<TestChart zIndex={1500} />);
