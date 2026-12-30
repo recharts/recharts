@@ -29,12 +29,16 @@ export const COLOR_PANEL = [
  * We use this attribute to identify which element is the one that the user is touching.
  * The index is the position of the element in the data array.
  * This can be either a number (for array-based charts) or a string (for the charts that have a matrix-shaped data).
+ * This attribute is private and unstable as a DOM contract. Do not read or write it directly;
+ * custom shapes should forward the props they receive so Recharts can use it for hit-testing.
  */
 export const DATA_ITEM_INDEX_ATTRIBUTE_NAME = 'data-recharts-item-index';
 
 /**
  * We use this attribute to identify which element is the one that the user is touching.
  * Unlike dataKey, or name, it is always unique.
+ * This attribute is private and unstable as a DOM contract. Do not read or write it directly;
+ * custom shapes should forward the props they receive so Recharts can use it for hit-testing.
  */
 export const DATA_ITEM_GRAPHICAL_ITEM_ID_ATTRIBUTE_NAME = 'data-recharts-item-id';
 
