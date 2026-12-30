@@ -1,50 +1,50 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1013039,
-    "totalSizeLabel": "989.30 KB",
+    "totalSize": 1015416,
+    "totalSizeLabel": "991.62 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-30T17:56:17.835Z",
+    "generatedAt": "2026-12-30T19:51:12.113Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1848605,
-        "humanReadableSize": "1.76 MB",
+        "bytes": 1851185,
+        "humanReadableSize": "1.77 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1015950,
-        "humanReadableSize": "992.14 KB",
+        "bytes": 1018327,
+        "humanReadableSize": "994.46 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 320370,
-        "humanReadableSize": "312.86 KB",
-        "reductionFromBaselinePercent": 68.47
+        "bytes": 320949,
+        "humanReadableSize": "313.43 KB",
+        "reductionFromBaselinePercent": 68.48
       },
       {
         "stage": "minified+gzip",
-        "bytes": 105733,
-        "humanReadableSize": "103.25 KB",
-        "reductionFromBaselinePercent": 89.59
+        "bytes": 105877,
+        "humanReadableSize": "103.40 KB",
+        "reductionFromBaselinePercent": 89.6
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1013039,
+      "value": 1015416,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 665392,
+          "value": 667769,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 209424,
+              "value": 209831,
               "children": [
                 {
                   "name": "selectors",
@@ -293,12 +293,12 @@
                 {
                   "name": "touchEventsMiddleware.ts",
                   "fullPath": "src/state/touchEventsMiddleware.ts",
-                  "value": 5696
+                  "value": 5971
                 },
                 {
                   "name": "mouseEventsMiddleware.ts",
                   "fullPath": "src/state/mouseEventsMiddleware.ts",
-                  "value": 5225
+                  "value": 5357
                 },
                 {
                   "name": "externalEventsMiddleware.ts",
@@ -462,7 +462,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 130244,
+              "value": 130486,
               "children": [
                 {
                   "name": "scale",
@@ -566,14 +566,14 @@
                   "value": 4474
                 },
                 {
+                  "name": "types.ts",
+                  "fullPath": "src/util/types.ts",
+                  "value": 4474
+                },
+                {
                   "name": "resolveDefaultProps.tsx",
                   "fullPath": "src/util/resolveDefaultProps.tsx",
                   "value": 4469
-                },
-                {
-                  "name": "types.ts",
-                  "fullPath": "src/util/types.ts",
-                  "value": 4232
                 },
                 {
                   "name": "excludeEventProps.ts",
@@ -749,7 +749,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 104615,
+              "value": 104810,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -764,7 +764,7 @@
                 {
                   "name": "CartesianAxis.tsx",
                   "fullPath": "src/cartesian/CartesianAxis.tsx",
-                  "value": 15428
+                  "value": 15623
                 },
                 {
                   "name": "LineDrawShape.tsx",
@@ -997,12 +997,12 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 17616,
+              "value": 19149,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
                   "fullPath": "src/chart/RechartsWrapper.tsx",
-                  "value": 12860
+                  "value": 14393
                 },
                 {
                   "name": "CartesianChart.tsx",
@@ -2559,50 +2559,50 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1013039,
-    "totalSizeLabel": "989.30 KB",
+    "totalSize": 1015416,
+    "totalSizeLabel": "991.62 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-30T17:56:15.500Z",
+    "generatedAt": "2026-12-30T19:51:09.663Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1848605,
-        "humanReadableSize": "1.76 MB",
+        "bytes": 1851185,
+        "humanReadableSize": "1.77 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1015950,
-        "humanReadableSize": "992.14 KB",
+        "bytes": 1018327,
+        "humanReadableSize": "994.46 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 320370,
-        "humanReadableSize": "312.86 KB",
-        "reductionFromBaselinePercent": 68.47
+        "bytes": 320949,
+        "humanReadableSize": "313.43 KB",
+        "reductionFromBaselinePercent": 68.48
       },
       {
         "stage": "minified+gzip",
-        "bytes": 105733,
-        "humanReadableSize": "103.25 KB",
-        "reductionFromBaselinePercent": 89.59
+        "bytes": 105877,
+        "humanReadableSize": "103.40 KB",
+        "reductionFromBaselinePercent": 89.6
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1013039,
+      "value": 1015416,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 665392,
+          "value": 667769,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 209424,
+              "value": 209831,
               "children": [
                 {
                   "name": "selectors",
@@ -2851,12 +2851,12 @@
                 {
                   "name": "touchEventsMiddleware.ts",
                   "fullPath": "src/state/touchEventsMiddleware.ts",
-                  "value": 5696
+                  "value": 5971
                 },
                 {
                   "name": "mouseEventsMiddleware.ts",
                   "fullPath": "src/state/mouseEventsMiddleware.ts",
-                  "value": 5225
+                  "value": 5357
                 },
                 {
                   "name": "externalEventsMiddleware.ts",
@@ -3020,7 +3020,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 130244,
+              "value": 130486,
               "children": [
                 {
                   "name": "scale",
@@ -3124,14 +3124,14 @@
                   "value": 4474
                 },
                 {
+                  "name": "types.ts",
+                  "fullPath": "src/util/types.ts",
+                  "value": 4474
+                },
+                {
                   "name": "resolveDefaultProps.tsx",
                   "fullPath": "src/util/resolveDefaultProps.tsx",
                   "value": 4469
-                },
-                {
-                  "name": "types.ts",
-                  "fullPath": "src/util/types.ts",
-                  "value": 4232
                 },
                 {
                   "name": "excludeEventProps.ts",
@@ -3307,7 +3307,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 104615,
+              "value": 104810,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -3322,7 +3322,7 @@
                 {
                   "name": "CartesianAxis.tsx",
                   "fullPath": "src/cartesian/CartesianAxis.tsx",
-                  "value": 15428
+                  "value": 15623
                 },
                 {
                   "name": "LineDrawShape.tsx",
@@ -3555,12 +3555,12 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 17616,
+              "value": 19149,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
                   "fullPath": "src/chart/RechartsWrapper.tsx",
-                  "value": 12860
+                  "value": 14393
                 },
                 {
                   "name": "CartesianChart.tsx",
