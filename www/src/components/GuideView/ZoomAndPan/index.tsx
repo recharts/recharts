@@ -53,6 +53,15 @@ export function ZoomAndPanGuide() {
         stackBlitzTitle="Recharts zoom and pan quick start"
       />
 
+      <h2>Screen reader announcements</h2>
+      <p>
+        Pass <code>announce</code> to <code>ZoomAndPan</code> to describe the visible window after zooming, panning or
+        resetting. Focus the chart above and try <code>+</code>, <code>Shift</code> + right arrow and <code>0</code>.
+        The formatter receives both axes as fractions of their full domains, like <code>useZoom().viewport</code>.
+        Return a message in your users’ language. A polite live region announces it once the viewport stops changing, so
+        holding down a key produces a single update. Omit <code>announce</code> to leave it off.
+      </p>
+
       <h2>Gestures</h2>
       <p>
         The table lists each input, what it does by default, and the props that control it. None of this behavior is
