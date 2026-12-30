@@ -1135,6 +1135,91 @@ describe('<Sankey />', () => {
       expect(container.querySelectorAll('.recharts-sankey-link')).toHaveLength(links.length);
     });
 
+    describe('when no root leads to the cycle', () => {
+      it('starts the cycle at its first node in the data', () => {
+        const data = {
+          nodes,
+          links: [
+            { source: 0, target: 1, value: 10 },
+            { source: 1, target: 2, value: 10 },
+            { source: 2, target: 0, value: 5 },
+          ],
+        };
+
+        const result = computeData({ data, ...computeOptions });
+
+        expect(result.nodes.map(node => node.depth)).toEqual([0, 1, 2]);
+        expect(result.nodes.map(node => node.x)).toEqual([0, 495, 990]);
+      });
+
+      it('lays out a node that links to itself and to another node', () => {
+        const data = {
+          nodes: [{ name: 'a' }, { name: 'b' }],
+          links: [
+            { source: 0, target: 0, value: 5 },
+            { source: 0, target: 1, value: 10 },
+          ],
+        };
+
+        expect(computeData({ data, ...computeOptions }).nodes.map(node => node.x)).toEqual([0, 990]);
+      });
+
+      it('lays out and renders a node that only links to itself', () => {
+        const data = { nodes: [{ name: 'a' }], links: [{ source: 0, target: 0, value: 5 }] };
+
+        const [node] = computeData({ data, ...computeOptions }).nodes;
+        expect(node).toMatchObject({ depth: 0, x: 0, dx: 10 });
+
+        const { container } = render(<Sankey width={1000} height={500} data={data} />);
+
+        expect(container.querySelectorAll('.recharts-sankey-nodes path')).toHaveLength(1);
+        const link = container.querySelector('.recharts-sankey-link');
+        expect(link).toBeInTheDocument();
+        expect(link?.getAttribute('d')).not.toContain('NaN');
+      });
+
+      it('lays out a cycle that is separate from the rest of the graph', () => {
+        const data = {
+          nodes: [{ name: 'a' }, { name: 'b' }, { name: 'c' }, { name: 'd' }],
+          links: [
+            { source: 0, target: 1, value: 10 },
+            { source: 2, target: 3, value: 10 },
+            { source: 3, target: 2, value: 5 },
+          ],
+        };
+
+        expect(computeData({ data, ...computeOptions }).nodes.map(node => node.depth)).toEqual([0, 1, 0, 1]);
+      });
+
+      it('places a node after the cycle that leads to it, even if it comes first in the data', () => {
+        const data = {
+          nodes,
+          links: [
+            { source: 1, target: 2, value: 10 },
+            { source: 2, target: 1, value: 5 },
+            { source: 2, target: 0, value: 5 },
+          ],
+        };
+
+        expect(computeData({ data, ...computeOptions }).nodes.map(node => node.depth)).toEqual([2, 0, 1]);
+      });
+
+      it('renders every node and link at a valid position', () => {
+        const links = [
+          { source: 0, target: 1, value: 10 },
+          { source: 1, target: 2, value: 10 },
+          { source: 2, target: 0, value: 5 },
+        ];
+
+        const { container } = render(<Sankey width={1000} height={500} data={{ nodes, links }} />);
+
+        expect(container.querySelectorAll('.recharts-sankey-nodes path')).toHaveLength(nodes.length);
+        const linkPaths = Array.from(container.querySelectorAll('.recharts-sankey-link'));
+        expect(linkPaths).toHaveLength(links.length);
+        linkPaths.forEach(path => expect(path.getAttribute('d')).not.toContain('NaN'));
+      });
+    });
+
     /**
      * `onPath` is cleared as the recursion unwinds, so a node that is no longer an ancestor can be
      * entered again by a longer route. Node `d` is reached first at depth 2 through `b`, then at
