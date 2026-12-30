@@ -356,7 +356,8 @@ To count selector calls, use the `spy` that `createSelectorTestCase` in `test/he
 To manually test Recharts in a real application environment, you can use the `www` directory which contains the source code
 for the Recharts documentation website https://recharts.github.io.
 
-You can add a new example and commit it too!
+You can add a new example and commit it too! This is the place for demos of features and use cases,
+see [Adding examples](#adding-examples).
 
 To run the website locally in dev mode with hot-reloading:
 
@@ -374,22 +375,24 @@ npm run build
 
 In production build, the website pulls recharts from npm registry.
 
+## Adding examples
+
+Add demos of features and use cases to the website, in `www/src/docs/exampleComponents/<Component>/`.
+[`.agents/skills/example/SKILL.md`](.agents/skills/example/SKILL.md) describes how to write one, and works
+both as a skill for coding agents and as a guide for people. Pull requests from forks can add examples
+and their visual regression tests without any secrets or third-party quota.
+
 ## Storybook
 
-You can also use Storybook for manual testing of individual components.
+**Storybook is deprecated and will be removed. Do not add new stories**, add a website example instead.
+It is a separate framework to maintain, its visual tests run in the Chromatic cloud, which limits how many
+snapshots we can take each month, and they do not run on pull requests from forks.
+
+Existing stories still run in CI, so update them when your change breaks one. To run them locally:
 
 ```sh
 npm run storybook
 ```
-
-When adding new stories, mind that all stories here are also used for automated visual regression tests,
-using Chromatic cloud infrastructure.
-
-Chromatic are very generous and free for open source projects,
-however we already have so many stories that we hit the limit for open source plan in some months.
-
-For this reason, try to keep storybook for high fidelity examples, the ones you want to see published on the website
-and in storybook UI. For low fidelity tests, use unit tests or VR tests instead.
 
 ## Playwright UI mode
 
@@ -452,7 +455,7 @@ Source code:
 - `test` - unit tests
 - `test-vr` - visual regression tests (using Playwright)
 - `www` - source code for Recharts documentation website recharts.github.io
-- `storybook` - Storybook stories for Recharts components, and Storybook config+scaffolding
+- `storybook` - deprecated Storybook stories and config, see [Storybook](#storybook). Do not add to it
 - `scripts` - helper scripts for development and releases
 - `bundle-report` - the app that shows the bundle size report
 - `perf-report` - which stories of `test-vr` the performance report measures, and how it interacts with them

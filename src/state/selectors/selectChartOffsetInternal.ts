@@ -16,14 +16,7 @@ import { selectChartHeight, selectChartWidth, selectMargin } from './containerSe
 import { selectAllXAxes, selectAllYAxes } from './selectAllAxes';
 import { DEFAULT_X_AXIS_HEIGHT, DEFAULT_Y_AXIS_WIDTH } from '../../util/Constants';
 import { RechartsRootState } from '../store';
-import { selectBrushSettings } from '../brushSlice';
-import { DEFAULT_BRUSH_THICKNESS } from '../../cartesian/getBrushDefaultSize';
-import { isNumber } from '../../util/DataUtils';
-
-export const selectBrushHeight = (state: RechartsRootState): number => {
-  const { height } = selectBrushSettings(state);
-  return isNumber(height) ? height : DEFAULT_BRUSH_THICKNESS;
-};
+import { selectTotalBrushHeight } from '../brushSlice';
 
 export function selectLeftAxesOffset(state: RechartsRootState): number {
   const yAxes = selectAllYAxes(state);
@@ -80,7 +73,7 @@ export const selectChartOffsetInternal: (state: RechartsRootState) => ChartOffse
     selectChartWidth,
     selectChartHeight,
     selectMargin,
-    selectBrushHeight,
+    selectTotalBrushHeight,
     selectLeftAxesOffset,
     selectRightAxesOffset,
     selectTopAxesOffset,

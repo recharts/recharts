@@ -15,8 +15,6 @@ export function pointerGestureConfig(
   return {
     maxZoom: settings.maxZoom,
     regions: settings.regions,
-    // A selection is a window of the plot, so it always starts there.
-    selectRegions: ['plot'],
     bindings: settings.bindings,
     pointerState,
     onSelect,
@@ -29,6 +27,7 @@ export function doubleClickGestureConfig(
 ): DoubleClickGestureConfig {
   return {
     maxZoom: settings.maxZoom,
+    regions: settings.regions,
     zoomFactor: settings.zoomFactor,
     bindings: settings.bindings,
     pointerState,

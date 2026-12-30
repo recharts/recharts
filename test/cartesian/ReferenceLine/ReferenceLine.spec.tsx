@@ -17,6 +17,7 @@ import { useAppSelector } from '../../../src/state/hooks';
 import { selectAxisRangeWithReverse, selectReferenceLinesByAxis } from '../../../src/state/selectors/axisSelectors';
 import { pageData } from '../../../storybook/stories/data';
 import { assertNotNull } from '../../helper/assertNotNull';
+import { usePanoramaId } from '../../../src/context/PanoramaContext';
 import { selectBrushDimensions, selectBrushSettings } from '../../../src/state/selectors/brushSelectors';
 import { PageData } from '../../_data';
 import { userEventSetup } from '../../helper/userEventSetup';
@@ -612,16 +613,17 @@ describe('<ReferenceLine />', () => {
       const rootXAxisRangeSpy = vi.fn();
       const panoramaXAxisRangeSpy = vi.fn();
       const RootComp = (): null => {
-        brushDimensionsSpy(useAppSelector(selectBrushDimensions));
-        brushPaddingSpy(useAppSelector(selectBrushSettings)?.padding);
+        brushDimensionsSpy(useAppSelector(state => selectBrushDimensions(state, state.brush[0]?.id ?? false)));
+        brushPaddingSpy(useAppSelector(state => selectBrushSettings(state, state.brush[0]?.id ?? false))?.padding);
         rootYAxisRangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'yAxis', 0, false)));
         rootXAxisRangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'xAxis', 0, false)));
         return null;
       };
 
       const PanoramaComp = (): null => {
-        panoramaYAxisRangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'yAxis', 0, true)));
-        panoramaXAxisRangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'xAxis', 0, true)));
+        const panoramaId = usePanoramaId();
+        panoramaYAxisRangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'yAxis', 0, panoramaId)));
+        panoramaXAxisRangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'xAxis', 0, panoramaId)));
         return null;
       };
 

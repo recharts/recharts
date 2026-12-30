@@ -49,7 +49,7 @@ function TestCase({ children }: { children: ReactNode }) {
 const renderTestCase = createSelectorTestCase(TestCase);
 
 const mainChart = (state: RechartsRootState) => selectZoomProjection(state, 0, 0, false);
-const panorama = (state: RechartsRootState) => selectZoomProjection(state, 0, 0, true);
+const panorama = (state: RechartsRootState) => selectZoomProjection(state, 0, 0, 'brush');
 
 describe('selectZoomProjection', () => {
   it('is the identity when the chart is not zoomed', () => {

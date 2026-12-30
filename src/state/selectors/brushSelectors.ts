@@ -5,6 +5,7 @@ import { selectChartHeight, selectChartWidth, selectMargin } from './containerSe
 import { isNumber } from '../../util/DataUtils';
 import { selectBrushSettings } from '../brushSlice';
 import { getBrushDefaultSize } from '../../cartesian/getBrushDefaultSize';
+import type { PanoramaId } from '../../context/PanoramaContext';
 
 export { selectBrushSettings };
 
@@ -15,7 +16,7 @@ export type BrushDimensions = {
   height: number;
 };
 
-export const selectBrushDimensions: (state: RechartsRootState) => BrushDimensions = createSelector(
+export const selectBrushDimensions: (state: RechartsRootState, brushId: PanoramaId) => BrushDimensions = createSelector(
   [selectBrushSettings, selectChartOffsetInternal, selectMargin, selectChartWidth, selectChartHeight],
   (brushSettings, offset, margin, chartWidth, chartHeight): BrushDimensions => {
     const { width, height } = getBrushDefaultSize({

@@ -29,7 +29,7 @@ export const configuredExampleDefaultState = {
   preset: 'xy',
   wheel: true,
   pointer: true,
-  axisInteractions: true,
+  regions: ['plot', 'xAxis', 'yAxis'],
   keyboard: true,
   touch: true,
   maxZoom: 25,

@@ -205,6 +205,14 @@ function hasInlineContent(
   );
 }
 
+function isListToken(token: Token): token is Tokens.List {
+  return token.type === 'list' && Array.isArray(token.items);
+}
+
+function isBlockquoteToken(token: Token): token is Tokens.Blockquote {
+  return token.type === 'blockquote' && Array.isArray(token.tokens);
+}
+
 /**
  * Walks through block-level tokens and removes sentences that contain a dead link.
  * Paragraphs, list items, and lists that end up empty are removed too.
@@ -223,19 +231,17 @@ function removeDeadLinks(
       } else if (remainingSource !== '') {
         result.push({ ...token, text: remainingSource, tokens: lexer.inlineTokens(remainingSource) });
       }
-    } else if (token.type === 'list') {
-      const list = token as Tokens.List;
-      const items = list.items
+    } else if (isListToken(token)) {
+      const items = token.items
         .map(item => ({ ...item, tokens: removeDeadLinks(item.tokens, lexer, linkableNames) }))
         .filter(item => !isBlank(item.tokens));
       if (items.length > 0) {
-        result.push({ ...list, items });
+        result.push({ ...token, items });
       }
-    } else if (token.type === 'blockquote') {
-      const blockquote = token as Tokens.Blockquote;
-      const tokens = removeDeadLinks(blockquote.tokens, lexer, linkableNames);
+    } else if (isBlockquoteToken(token)) {
+      const tokens = removeDeadLinks(token.tokens, lexer, linkableNames);
       if (!isBlank(tokens)) {
-        result.push({ ...blockquote, tokens });
+        result.push({ ...token, tokens });
       }
     } else {
       result.push(token);
