@@ -36,8 +36,8 @@ describe.each([
     );
 
     const rectangles = container.querySelectorAll(selector);
-    expect(rectangles).toHaveLength(1);
-    const rectangle = rectangles[0];
+    expect(rectangles).toHaveLength(background ? 2 : 1);
+    const rectangle = rectangles[background ? 1 : 0];
     assertNotNull(rectangle);
     fireEvent[eventName](rectangle);
     expect(handleEvent).toHaveBeenCalledExactlyOnceWith(
