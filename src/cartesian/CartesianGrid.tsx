@@ -526,7 +526,7 @@ function useTicksOfZoomedAxis(
   zoomed: boolean,
 ): ReadonlyArray<CartesianTickItem> | undefined {
   const { selectTicks = selectTicksOfAxis } = useZoomAnimation();
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   // The panorama of a Brush shows the whole domain, however far the chart is zoomed.
   return useAppSelector(state =>
     zoomed && !isPanorama ? selectTicks(state, axisType, axisId, isPanorama) : undefined,
