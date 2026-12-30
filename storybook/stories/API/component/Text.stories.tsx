@@ -29,3 +29,13 @@ export const API = {
     content: 'This is really, really, really, really, really, really, really, really, really long text',
   },
 };
+
+export const WrapWithSvgFontSize = {
+  ...API,
+  args: {
+    ...API.args,
+    content: 'Central Plains',
+    width: 120,
+    fontSize: 32,
+  },
+};

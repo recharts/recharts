@@ -29,6 +29,7 @@ import { getLabelBackgroundZIndex, useLabelZIndex } from '../zIndex/labelBackgro
 import { ZIndexLayer } from '../zIndex/ZIndexLayer';
 
 const BREAKING_SPACES = /[ \f\n\r\t\v\u2028\u2029]+/;
+const UNITLESS_FONT_SIZE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 
 interface Words {
   words: Array<string>;
@@ -233,6 +234,7 @@ interface TextProps {
    * CSS styles to apply to the text element.
    * These styles are used for text measurement calculations when width constraints or scaleToFit are used.
    * Font-related properties (fontSize, fontFamily, fontWeight, etc.) are particularly important for accurate measurements.
+   * The SVG fontSize attribute is used for measurement if CSS fontSize is not set.
    * When `textPath` is set, styles still apply to the rendered text, but only `scaleToFit` uses them for measurement.
    */
   style?: CSSProperties;
@@ -740,7 +742,7 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
   // Here it is important to actually remove these three props, and not put them to DOM
   const { angle, dx, dy, className, breakAll, ...textProps } = props;
   const { startOffset, ...textElementProps } = textProps;
-  const { width } = textProps;
+  const { width, fontSize } = textProps;
 
   const x = Number(propsX) + (isNumber(dx) ? dx : 0);
   const y = Number(propsY) + (isNumber(dy) ? dy : 0);
@@ -753,15 +755,22 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
   }, [propsStyle, typography]);
 
   const wordsByLines: ReadonlyArray<Words> = useMemo(() => {
+    const cssFontSize = styleTemp.fontSize === '' ? undefined : styleTemp.fontSize;
+    const resolvedFontSize = cssFontSize ?? fontSize;
+    const measurementFontSize =
+      typeof resolvedFontSize === 'number' ||
+      (cssFontSize == null && typeof resolvedFontSize === 'string' && UNITLESS_FONT_SIZE.test(resolvedFontSize.trim()))
+        ? `${Number(resolvedFontSize)}px`
+        : resolvedFontSize;
     return getWordsByLines({
       breakAll: props.breakAll,
       children: props.children,
       maxLines: props.maxLines,
       scaleToFit,
-      style: styleTemp,
+      style: measurementFontSize === styleTemp.fontSize ? styleTemp : { ...styleTemp, fontSize: measurementFontSize },
       width: props.width,
     });
-  }, [props.breakAll, props.children, props.maxLines, scaleToFit, styleTemp, props.width]);
+  }, [props.breakAll, props.children, props.maxLines, scaleToFit, styleTemp, props.width, fontSize]);
 
   const svgTransforms: string[] = useMemo(() => {
     const transformsMemo = [];

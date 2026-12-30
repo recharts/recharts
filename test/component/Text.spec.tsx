@@ -403,6 +403,33 @@ describe('<Text />', () => {
     expect(text?.children).toHaveLength(2);
   });
 
+  test.each([
+    { name: 'a numeric fontSize attribute', fontSize: 32, style: undefined, expected: ['ABCDE', 'FGHIJ'] },
+    { name: 'a unitless fontSize attribute', fontSize: '32', style: undefined, expected: ['ABCDE', 'FGHIJ'] },
+    { name: 'a fontSize attribute with units', fontSize: '32px', style: undefined, expected: ['ABCDE', 'FGHIJ'] },
+    {
+      name: 'inline fontSize over the SVG attribute',
+      fontSize: 32,
+      style: { fontSize: '16px' },
+      expected: ['ABCDE FGHIJ'],
+    },
+    { name: 'numeric inline fontSize', fontSize: 16, style: { fontSize: 32 }, expected: ['ABCDE', 'FGHIJ'] },
+  ])('uses $name when measuring text', ({ fontSize, style, expected }) => {
+    vi.spyOn(DOMUtils, 'getStringSize').mockImplementation((text, measurementStyle) => ({
+      width: String(text).length * (measurementStyle?.fontSize === '32px' ? 20 : 10),
+      height: 17,
+    }));
+    const { container } = render(
+      <Surface width={300} height={200}>
+        <Text width={120} fontSize={fontSize} style={style}>
+          ABCDE FGHIJ
+        </Text>
+      </Surface>,
+    );
+
+    expect(Array.from(container.querySelectorAll('text > tspan'), line => line.textContent)).toEqual(expected);
+  });
+
   test('Does not perform word length calculation if width or scaleToFit props not set', () => {
     render(
       <Surface width={300} height={200}>
