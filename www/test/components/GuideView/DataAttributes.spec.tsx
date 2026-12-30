@@ -15,14 +15,12 @@ describe('Data attributes guide', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Data attributes' })).toBeInTheDocument();
     [
-      'data-recharts-plot-overlay',
-      'data-recharts-zoom-interaction-island',
-      'data-recharts-item-index',
-      'data-recharts-item-id',
-    ].forEach(attribute => {
-      expect(screen.getAllByText(attribute).length).toBeGreaterThan(0);
+      ['data-recharts-plot-overlay', 'public behavior hook'],
+      ['data-recharts-zoom-interaction-island', 'public behavior hook'],
+      ['data-recharts-item-index', 'private DOM implementation detail'],
+      ['data-recharts-item-id', 'private DOM implementation detail'],
+    ].forEach(([attribute, status]) => {
+      expect(screen.getByRole('row', { name: new RegExp(`^${attribute} ${status}`) })).toBeInTheDocument();
     });
-    expect(screen.getAllByText('public behavior hook')).toHaveLength(2);
-    expect(screen.getAllByText('private DOM implementation detail')).toHaveLength(2);
   });
 });

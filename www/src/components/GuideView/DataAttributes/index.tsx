@@ -39,8 +39,9 @@ export function DataAttributes() {
             </td>
             <td>public behavior hook</td>
             <td>
-              Marks an element drawn over the plot area. Mouse and touch movement over it hides the tooltip and cursor
-              instead of pointing at the data underneath. A click there does not activate a click-triggered tooltip.
+              Marks an element drawn over the plot area. Mouse and touch movement over it does not point at the data
+              underneath, and clears a hover tooltip and its cursor. A click there does not activate a click-triggered
+              tooltip. A tooltip that is already open from a click, or forced with <code>active</code>, stays visible.
               Chart-level event props such as <code>onMouseMove</code> and <code>onClick</code> still fire.
             </td>
           </tr>
@@ -75,9 +76,9 @@ export function DataAttributes() {
       <p>
         Recharts already uses this attribute on the <LinkToApi>Brush</LinkToApi> and on non-mirrored axis tick labels.
         Use it for controls, callouts and drag handles that sit on top of the data. Do not add it to decorative elements
-        behind the data, or to elements outside the plot: the tooltip would disappear even though the reader is not
-        interacting with a plot overlay. The attribute only changes tooltip behavior; it does not stop event propagation
-        and it does not disable zoom gestures.
+        behind the data, or to elements outside the plot: the hover tooltip would disappear even though the reader is
+        not interacting with a plot overlay. The attribute only changes tooltip behavior; it does not stop event
+        propagation and it does not disable zoom gestures.
       </p>
 
       <h3>Marking a zoom interaction island</h3>
@@ -146,10 +147,11 @@ export function DataAttributes() {
       </table>
       <p>
         Adding either of these private attributes yourself can confuse tooltip hit-testing. A custom shape may receive
-        them as opaque props; forward the shape props to the root SVG element as usual, but do not read or depend on
-        their values. If you need a stable DOM hook in a test, render your own attribute or class from a custom shape or
-        custom element. If you need the identity of a series in application logic, use the documented <code>id</code>{' '}
-        prop rather than reading these attributes from the DOM.
+        them as opaque props; forward the shape props to the painted SVG shape, such as a <code>Sector</code>, not only
+        to a wrapping group, because touch hit-testing reads them from the element under the finger. Do not read or
+        depend on their values. If you need a stable DOM hook in a test, render your own attribute or class from a
+        custom shape or custom element. If you need the identity of a series in application logic, use the documented{' '}
+        <code>id</code> prop rather than reading these attributes from the DOM.
       </p>
 
       <h2>When to use data attributes</h2>
