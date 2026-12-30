@@ -127,6 +127,25 @@ describe('PublicSignatureReader', () => {
     });
   });
 
+  it('should report a class mentioned with typeof', () => {
+    const api = `${IMPORT} export declare const useRange: () => typeof Range;`;
+
+    expect(unexported('export class Range { start = 1 }', api)).toEqual({ 'types#Range': ['useRange'] });
+  });
+
+  it('should report an enum when only its member is mentioned', () => {
+    const api = `${IMPORT} export declare const useRange: () => Range.A;`;
+
+    expect(unexported('export enum Range { A, B }', api)).toEqual({ 'types#Range': ['useRange'] });
+  });
+
+  it('should not mistake a local type for the built-in utility of the same name', () => {
+    const types = 'export interface Range { start: number } export type Pick<T, K> = { value: T; key: K };';
+    const api = "import { Pick, Range } from './types'; export type Outer = Pick<Range, 'a'>;";
+
+    expect(unexported(types, api)).toEqual({ 'types#Pick': ['Outer'], 'types#Range': ['Outer'] });
+  });
+
   it('should apply to experimental exports too', () => {
     const api = `${IMPORT} /** @experimental */ export declare const useRange: () => Range;`;
 
@@ -166,6 +185,30 @@ describe('PublicSignatureReader', () => {
       `${IMPORT} export interface Outer extends Range { a: number }`,
     ).getAllReachableTypes();
 
-    expect(Array.from(reachable).sort()).toEqual(['types#Deep', 'types#Range', 'types#State']);
+    expect(Array.from(reachable).sort()).toEqual(['api#Outer', 'types#Deep', 'types#Range', 'types#State']);
+  });
+
+  it('should reach a type that is exported directly and never mentioned', () => {
+    const reachable = read('', 'export interface State { a: number }').getAllReachableTypes();
+
+    expect(Array.from(reachable)).toEqual(['api#State']);
+  });
+
+  it('should reach types mentioned by any declaration of a merged interface', () => {
+    const types = `export interface State { a: number }
+      export interface Range { a: number }
+      export interface Range { state: State }`;
+
+    const reachable = read(types, `${IMPORT} export type Outer = Range & { b: number };`).getAllReachableTypes();
+
+    expect(Array.from(reachable).sort()).toEqual(['api#Outer', 'types#Range', 'types#State']);
+  });
+
+  it('should reach and report types mentioned by a function that is referenced with typeof', () => {
+    const types = 'export interface Range { a: number } export declare function hidden(): Range;';
+    const reader = read(types, "export declare const get: typeof import('./types').hidden;");
+
+    expect(Array.from(reader.getAllReachableTypes())).toEqual(['types#Range']);
+    expect(Object.fromEntries(reader.getUnexportedSignatureTypes())).toEqual({ 'types#Range': ['get'] });
   });
 });

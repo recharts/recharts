@@ -8,7 +8,8 @@ import { Node, Project, Symbol as TsMorphSymbol, SyntaxKind } from 'ts-morph';
 export type TypeId = string;
 
 type TypeReference = {
-  declaration: Node;
+  /** More than one when interfaces merge. */
+  declarations: ReadonlyArray<Node>;
   id: TypeId;
   /**
    * True when the type only contributes its members to the referencing one, through `extends`,
@@ -41,7 +42,19 @@ function getReferencedSymbol(node: Node): TsMorphSymbol | undefined {
   if (Node.isImportTypeNode(node)) {
     return node.getQualifier()?.getSymbol();
   }
+  if (Node.isTypeQuery(node)) {
+    return node.getExprName().getSymbol();
+  }
   return undefined;
+}
+
+function getReferencedDeclarations(node: Node): ReadonlyArray<Node> {
+  const symbol = getReferencedSymbol(node);
+  const declarations = (symbol?.getAliasedSymbol() ?? symbol)?.getDeclarations() ?? [];
+  // `Range.A` mentions the enum `Range`
+  return declarations.map(declaration =>
+    Node.isEnumMember(declaration) ? declaration.getParentOrThrow() : declaration,
+  );
 }
 
 function isNamedType(node: Node): boolean {
@@ -51,6 +64,13 @@ function isNamedType(node: Node): boolean {
     Node.isClassDeclaration(node) ||
     Node.isEnumDeclaration(node)
   );
+}
+
+/**
+ * Built-in utilities are not loaded, so a name that has a declaration is somebody else's type.
+ */
+function isMappingUtility(name: Node): boolean {
+  return MAPPING_UTILITIES.has(name.getText()) && (name.getSymbol()?.getDeclarations() ?? []).length === 0;
 }
 
 function isMixinPosition(reference: Node, declaration: Node): boolean {
@@ -66,8 +86,8 @@ function isMixinPosition(reference: Node, declaration: Node): boolean {
       Node.isParenthesizedTypeNode(node) ||
       // `Omit<Foo, keyof Bar>`
       (Node.isTypeOperatorTypeNode(node) && node.getOperator() === SyntaxKind.KeyOfKeyword) ||
-      (Node.isTypeReference(node) && MAPPING_UTILITIES.has(node.getTypeName().getText())) ||
-      (Node.isExpressionWithTypeArguments(node) && MAPPING_UTILITIES.has(node.getExpression().getText()));
+      (Node.isTypeReference(node) && isMappingUtility(node.getTypeName())) ||
+      (Node.isExpressionWithTypeArguments(node) && isMappingUtility(node.getExpression()));
     if (!isPassThrough) {
       return false;
     }
@@ -76,17 +96,31 @@ function isMixinPosition(reference: Node, declaration: Node): boolean {
   return true;
 }
 
-function getTypeReferences(declaration: Node): ReadonlyArray<TypeReference> {
+/**
+ * Functions and variables referenced with `typeof` have no type name to export,
+ * so the types that they mention count as mentioned by the declaration that references them.
+ */
+function getTypeReferences(
+  declaration: Node,
+  visitedValues: Set<Node> = new Set([declaration]),
+): ReadonlyArray<TypeReference> {
   const result: TypeReference[] = [];
   declaration.forEachDescendant(node => {
-    const symbol = getReferencedSymbol(node);
-    const referenced = (symbol?.getAliasedSymbol() ?? symbol)?.getDeclarations().find(isNamedType);
-    if (referenced != null) {
+    const referenced = getReferencedDeclarations(node);
+    const namedTypes = referenced.filter(isNamedType);
+    const [namedType] = namedTypes;
+    if (namedType != null) {
       result.push({
-        declaration: referenced,
-        id: getTypeId(referenced),
+        declarations: namedTypes,
+        id: getTypeId(namedType),
         isMixin: isMixinPosition(node, declaration),
       });
+    }
+    for (const value of referenced) {
+      if ((Node.isFunctionDeclaration(value) || Node.isVariableDeclaration(value)) && !visitedValues.has(value)) {
+        visitedValues.add(value);
+        result.push(...getTypeReferences(value, visitedValues));
+      }
     }
   });
   return result;
@@ -168,16 +202,21 @@ export class PublicSignatureReader {
   }
 
   /**
-   * Returns every type that can be reached from the public API, at any depth, public or not, mixins included.
+   * Returns every type that is a part of the public API or can be reached from it, at any depth, mixins included.
    */
   getAllReachableTypes(): ReadonlySet<TypeId> {
     const reached = new Set<TypeId>();
+    for (const { declaration } of this.publicDeclarations.values()) {
+      if (isNamedType(declaration)) {
+        reached.add(getTypeId(declaration));
+      }
+    }
     const queue = Array.from(this.publicDeclarations.values(), ({ declaration }) => declaration);
     for (let declaration = queue.pop(); declaration != null; declaration = queue.pop()) {
       for (const reference of getTypeReferences(declaration)) {
         if (!reached.has(reference.id)) {
           reached.add(reference.id);
-          queue.push(reference.declaration);
+          queue.push(...reference.declarations);
         }
       }
     }
