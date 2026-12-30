@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import type { CSSProperties } from 'react';
 import { useTooltipPortal } from '../../context/tooltipPortalContext';
 import { useIsPanorama } from '../../context/PanoramaContext';
-import { useAppDispatch, useAppSelector } from '../../state/hooks';
+import { useAppDispatch, useAppSelector, useAppStateReader } from '../../state/hooks';
 import { removeZoomControl, setZoomControl } from '../../state/zoomSlice';
 import { selectIsZoomSupported, selectZoom } from '../../state/selectors/zoomSelectors';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
@@ -127,7 +127,8 @@ export type ZoomAndPanProps = {
 function ZoomAnnouncement({ announce }: Required<Pick<ZoomAndPanProps, 'announce'>>) {
   const portal = useTooltipPortal();
   const viewport = useAppSelector(selectZoom);
-  const previous = useRef(viewport);
+  const readState = useAppStateReader();
+  const previous = useRef<typeof viewport>(undefined);
   const formatter = useRef(announce);
   const [message, setMessage] = useState<{ viewport: Required<ZoomViewport>; text: string }>();
 
@@ -136,13 +137,16 @@ function ZoomAnnouncement({ announce }: Required<Pick<ZoomAndPanProps, 'announce
   }, [announce]);
 
   useEffect(() => {
-    if (viewport == null || viewport === previous.current) {
+    // A sibling may have called setViewport in a mount-time layout effect since our first render.
+    const current = readState()?.zoom.viewport;
+    previous.current ??= current;
+    if (viewport == null || viewport !== current || viewport === previous.current) {
       return undefined;
     }
     previous.current = viewport;
     const timer = setTimeout(() => setMessage({ viewport, text: formatter.current(viewport) }), 250);
     return () => clearTimeout(timer);
-  }, [viewport]);
+  }, [readState, viewport]);
 
   if (portal == null) {
     return null;

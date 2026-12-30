@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Line, LineChart, XAxis, ZoomAndPan, zoomBindingsX } from '../../../src';
 import type { ZoomViewport } from '../../../src';
 import { assertNotNull } from '../../helper/assertNotNull';
+import { ZoomViewportProbe } from '../../helper/splitZoomProps';
 
 const data = [
   { x: 0, y: 1 },
@@ -60,6 +61,27 @@ describe('zoom announcements', () => {
     advance(500);
     expect(region).toHaveTextContent('Desde 0 hasta 100');
     expect(announce).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([false, true])('stays silent when a layout effect sets the initial viewport (StrictMode: %s)', strict => {
+    const announce = vi.fn(({ x }: Required<ZoomViewport>) => String(x.end));
+    const Wrapper = strict ? React.StrictMode : React.Fragment;
+    const { getByRole } = render(
+      <Wrapper>
+        <LineChart width={400} height={300} data={data}>
+          <XAxis dataKey="x" type="number" domain={[0, 100]} />
+          <Line dataKey="y" isAnimationActive={false} />
+          <ZoomAndPan announce={announce} />
+          <ZoomViewportProbe initialViewport={{ x: { start: 0.2, end: 0.6 } }} />
+        </LineChart>
+      </Wrapper>,
+    );
+    advance(500);
+    expect(announce).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(getByRole('application'), { key: '0' });
+    advance(500);
+    expect(announce).toHaveBeenCalledExactlyOnceWith({ x: { start: 0, end: 1 }, y: { start: 0, end: 1 } });
   });
 
   it('coalesces repeated keys and uses the latest formatter without announcing a rerender', () => {
