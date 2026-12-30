@@ -74,6 +74,36 @@ function getReferencedDeclarations(node: Node): ReadonlyArray<Node> {
   );
 }
 
+/**
+ * Returns what comes before the last dot of a `typeof` reference: the class `Secret` in `typeof Secret.value`.
+ */
+function getQualifierDeclarations(node: Node): ReadonlyArray<Node> {
+  let name: Node | undefined;
+  if (Node.isTypeQuery(node)) {
+    name = node.getExprName();
+  } else if (Node.isImportTypeNode(node)) {
+    name = node.getQualifier();
+  }
+  const result: Node[] = [];
+  while (Node.isQualifiedName(name)) {
+    name = name.getLeft();
+    const symbol = name.getSymbol();
+    result.push(...((symbol?.getAliasedSymbol() ?? symbol)?.getDeclarations() ?? []));
+  }
+  return result;
+}
+
+/**
+ * Parentheses do not change the meaning of a type: `type A = (B)` is the same as `type A = B`.
+ */
+function skipParentheses(node: Node): Node {
+  let result = node;
+  for (let parent = node.getParent(); Node.isParenthesizedTypeNode(parent); parent = parent.getParent()) {
+    result = parent;
+  }
+  return result;
+}
+
 function isNamedType(node: Node): boolean {
   return (
     Node.isTypeAliasDeclaration(node) ||
@@ -109,17 +139,26 @@ function isValue(node: Node): boolean {
   return Node.isFunctionDeclaration(node) || Node.isVariableDeclaration(node) || isMember(node);
 }
 
+function hasInternalTag(node: Node | undefined): boolean {
+  return (
+    Node.isJSDocable(node) &&
+    node.getJsDocs().some(jsDoc => jsDoc.getTags().some(tag => tag.getTagName() === 'internal'))
+  );
+}
+
+/**
+ * The tag only works on whole declarations, so on a member it has no effect.
+ */
 function isTaggedInternal(declaration: Node): boolean {
+  if (isMember(declaration)) {
+    return false;
+  }
   // Overloads and merged interfaces have several declarations, and any of them can have the tag
   const declarations = declaration.getSymbol()?.getDeclarations() ?? [declaration];
-  return declarations.some(node => {
+  return declarations.some(node =>
     // The JSDoc of `export const X = ...` sits on the statement
-    const documented = Node.isVariableDeclaration(node) ? node.getVariableStatement() : node;
-    return (
-      Node.isJSDocable(documented) &&
-      documented.getJsDocs().some(jsDoc => jsDoc.getTags().some(tag => tag.getTagName() === 'internal'))
-    );
-  });
+    hasInternalTag(Node.isVariableDeclaration(node) ? node.getVariableStatement() : node),
+  );
 }
 
 const everyMember: IsExposed = () => true;
@@ -155,7 +194,7 @@ function getExposedByUtility(utility: string, typeArguments: ReadonlyArray<Node>
 
 function getMixin(reference: Node, declaration: Node): Mixin | undefined {
   const parent = reference.getParentOrThrow();
-  if (parent === declaration || isValue(declaration)) {
+  if (skipParentheses(reference).getParent() === declaration || isValue(declaration)) {
     // `type Public = Internal` is a plain alias: hovering over it shows the internal name.
     return undefined;
   }
@@ -233,9 +272,20 @@ function getReferences(
         declarations: named,
         id: getDeclarationId(first),
         mixin: getMixin(node, declaration),
-        isPlainAlias: Node.isTypeAliasDeclaration(declaration) && declaration.getTypeNode() === node,
+        isPlainAlias: Node.isTypeAliasDeclaration(declaration) && declaration.getTypeNode() === skipParentheses(node),
         isTypeof: Node.isTypeQuery(node) || (Node.isImportTypeNode(node) && node.compilerNode.isTypeOf),
       });
+    }
+    for (const qualifier of getQualifierDeclarations(node)) {
+      if (isTaggedInternal(qualifier) && getMixin(node, declaration) == null) {
+        result.push({
+          declarations: [qualifier],
+          id: getDeclarationId(qualifier),
+          mixin: undefined,
+          isPlainAlias: false,
+          isTypeof: true,
+        });
+      }
     }
     for (const value of referenced) {
       if (isValue(value) && !visitedValues.has(value)) {
@@ -279,7 +329,14 @@ export class PublicSignatureReader {
         .getFilePath()
         .slice(sourceRoot.length)
         .replace(/\.tsx?$/, '.d.ts');
-      project.createSourceFile(`${ROOT}${relativePath}`, declarations.getText());
+      const emitted = project.createSourceFile(`${ROOT}${relativePath}`, declarations.getText());
+      for (const implementation of sourceFile.getFunctions()) {
+        // Declarations of an overloaded function do not include its implementation, nor the JSDoc on it.
+        const name = implementation.getName();
+        if (name != null && implementation.getOverloads().length > 0 && hasInternalTag(implementation)) {
+          emitted.getFunction(name)?.addJsDoc({ tags: [{ tagName: 'internal' }] });
+        }
+      }
     }
 
     const publicDeclarations = new Map<DeclarationId, { exportName: string; declaration: Node }>();

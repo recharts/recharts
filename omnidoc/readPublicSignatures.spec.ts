@@ -249,6 +249,14 @@ describe('PublicSignatureReader', () => {
       expect(read('', api).getInternalExports()).toEqual(['get']);
     });
 
+    it('should report an overloaded function when only its implementation is tagged', () => {
+      const api = `export function get(key: string): string;
+        /** @internal */
+        export function get(key: string): string { return key; }`;
+
+      expect(read('', api).getInternalExports()).toEqual(['get']);
+    });
+
     it('should not report exports without the tag', () => {
       expect(read(INTERNAL_RANGE, 'export type Outer = { a: number };').getInternalExports()).toEqual([]);
     });
@@ -279,6 +287,36 @@ describe('PublicSignatureReader', () => {
       const api = "import { Secret } from './types'; export const Public = Secret;";
 
       expect(mentions(types, api)).toEqual({ 'types#Secret': ['Public'] });
+    });
+
+    it.each(['typeof Secret.value', "typeof import('./types').Secret.value"])(
+      'should report an internal class when only its member is mentioned as %s',
+      type => {
+        const types = '/** @internal */ export declare class Secret { static value: number }';
+        const api = `import { Secret } from './types'; export declare const get: () => ${type};`;
+
+        expect(mentions(types, api)).toEqual({ 'types#Secret': ['get'] });
+      },
+    );
+
+    it('should ignore the tag on a member, but still follow the types that the member mentions', () => {
+      const types = `${INTERNAL_RANGE}
+        export declare class Container {
+          /** @internal */ static value: number;
+          /** @internal */ static range: Range;
+        }`;
+      const api = `import { Container } from './types';
+        export declare const getValue: () => typeof Container.value;
+        export declare const getRange: () => typeof Container.range;`;
+
+      expect(mentions(types, api)).toEqual({ 'types#Range': ['getRange'] });
+    });
+
+    it('should report a parenthesized alias, but allow a parenthesized intersection', () => {
+      expect(mentions(INTERNAL_RANGE, `${IMPORT} export type Outer = ((Range));`)).toEqual({
+        'types#Range': ['Outer'],
+      });
+      expect(mentions(INTERNAL_RANGE, `${IMPORT} export type Outer = (Range & { a: number });`)).toEqual({});
     });
 
     it('should allow an internal type that only contributes its members', () => {
