@@ -143,6 +143,11 @@ export const isCategoricalAxis = (layout: LayoutType, axisType: AxisType) =>
   (layout === 'radial' && axisType === 'radiusAxis');
 
 /**
+ * Zoom stretches the scale, and then a tick at the edge of the plot area can miss it by a rounding error.
+ */
+const isSameCoordinate = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
+
+/**
  * Calculate the Coordinates of grid
  * @param  {Array} ticks           The ticks in axis
  * @param {Number} minValue        The minimum value of axis
@@ -163,10 +168,10 @@ export const getCoordinatesOfGrid = (
   let hasMin, hasMax;
 
   const values = ticks.map(entry => {
-    if (entry.coordinate === minValue) {
+    if (isSameCoordinate(entry.coordinate, minValue)) {
       hasMin = true;
     }
-    if (entry.coordinate === maxValue) {
+    if (isSameCoordinate(entry.coordinate, maxValue)) {
       hasMax = true;
     }
 

@@ -62,7 +62,7 @@ import { SetErrorBarContext } from '../context/ErrorBarContext';
 import { GraphicalItemClipPath, useNeedsClip } from './GraphicalItemClipPath';
 import { useChartLayout } from '../context/chartLayoutContext';
 import { BaseAxisWithScale } from '../state/selectors/axisSelectors';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
 import { selectLinePoints } from '../state/selectors/lineSelectors';
 import { useAppSelector } from '../state/hooks';
 import { AxisId } from '../state/cartesianAxisSlice';
@@ -788,7 +788,14 @@ function CurveWithAnimation({
   const totalLength = animationDisabled ? 0 : getTotalLength(pathRef.current);
   const { lineLengths } = useZoomAnimation();
   const zoomProjection = useZoomProjection(xAxisId, yAxisId);
-  const zoomAware = useZoomAwareAnimation(points, points, zoomProjection, projectLinePoints);
+  const zoomAware = useZoomAwareAnimation(
+    points,
+    points,
+    zoomProjection,
+    projectLinePoints,
+    undefined,
+    animationDisabled,
+  );
   const hasCustomDots = React.isValidElement(props.dot) || typeof props.dot === 'function';
   const dotListKey = useAnimationId(hasCustomDots ? zoomAware.animationInput : null, 'line-dots-');
   const zoomAwareInterpolate = useZoomAwareInterpolator(
@@ -796,6 +803,7 @@ function CurveWithAnimation({
     defaultLineAnimateItems,
     zoomProjection,
     projectLinePoints,
+    animationDisabled,
   );
 
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks(
@@ -816,6 +824,11 @@ function CurveWithAnimation({
   if (wasStatic.current && !animationDisabled) {
     // The path was already fully drawn when animation resumed.
     getVisibleLength(1, totalLength);
+    if (measuredProjection !== IDENTITY_PROJECTION) {
+      // The previous points are zoomed, and the animation starts from un-zoomed ones.
+      // eslint-disable-next-line no-param-reassign
+      previousPointsRef.current = zoomAware.geometry;
+    }
   }
   useLayoutEffect(() => {
     renderedProjectionRef.current = zoomProjection;
@@ -842,7 +855,8 @@ function CurveWithAnimation({
         animationEasing={animationEasing}
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
-        staticFrame={animationInterpolateFn === defaultLineAnimateItems ? 'target' : 'interpolated'}
+        keepMounted
+        isFinalFrameTarget={animationInterpolateFn === defaultLineAnimateItems}
         animationInterpolateFn={zoomAwareInterpolate}
         animationMatchBy={animationMatchBy}
         shouldUpdatePreviousRef={shouldUpdatePreviousRef}
@@ -984,7 +998,7 @@ function LineImpl(
   const { needClip } = useNeedsClip(xAxisId, yAxisId);
   const plotArea = usePlotArea();
   const layout = useChartLayout();
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const points: ReadonlyArray<LinePointItem> | undefined = useAppSelector(state =>
     selectLinePoints(state, xAxisId, yAxisId, isPanorama, id),
   );
@@ -1113,7 +1127,7 @@ function LineFn(propsWithFillObject: Props) {
   const dotFill =
     outsideProps.fill ??
     (rechartsTheme == null ? props.fill : getDotFillFromTheme(props.stroke, graphicalItemTheme?.fill));
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const labelColors = useSeriesDataLabelColors(props.stroke);
   return (
     <RegisterGraphicalItemId id={props.id} type="line">

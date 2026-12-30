@@ -10,7 +10,7 @@ import { IfOverflow, Overflowable } from '../util/IfOverflow';
 import { addDot, ReferenceDotSettings, removeDot } from '../state/referenceElementsSlice';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { selectAxisScale } from '../state/selectors/axisSelectors';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
 import { THIN_SHAPE_SIZE, TooltipTargetProvider } from '../context/tooltipTargetContext';
 
 import { useClipPathId } from '../container/ClipPathProvider';
@@ -171,7 +171,7 @@ const useCoordinate = (
 ): Coordinate | null => {
   const isX = isNumOrStr(x);
   const isY = isNumOrStr(y);
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const xAxisScale = useAppSelector(state => selectAxisScale(state, 'xAxis', xAxisId, isPanorama));
   const yAxisScale = useAppSelector(state => selectAxisScale(state, 'yAxis', yAxisId, isPanorama));
 

@@ -76,7 +76,7 @@ describe('zoom gesture components', () => {
   });
 
   it('ZoomPointer installs only the pointer gesture', () => {
-    const { gestures } = renderChart(<ZoomPointer axisInteractions={false} zoomFactor={2} />);
+    const { gestures } = renderChart(<ZoomPointer regions={['plot']} zoomFactor={2} />);
 
     expect(gestures()).toEqual({
       wheel: null,

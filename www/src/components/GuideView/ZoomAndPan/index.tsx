@@ -102,8 +102,8 @@ export function ZoomAndPanGuide() {
             </td>
           </tr>
           <tr>
-            <td>Shift + drag the plot</td>
-            <td>Draws a rectangle and zooms into it.</td>
+            <td>Shift + drag the plot or an axis</td>
+            <td>Draws a rectangle and zooms into it. Over an axis, selects a range of only that axis.</td>
             <td>
               <code>pointer</code>, <code>onSelect</code>, <code>selectionClassName</code>, <code>selectionStyle</code>
             </td>
@@ -112,7 +112,7 @@ export function ZoomAndPanGuide() {
             <td>Wheel or drag over an axis</td>
             <td>As over the plot, but only for that axis.</td>
             <td>
-              <code>axisInteractions</code>
+              <code>regions</code>
             </td>
           </tr>
           <tr>
@@ -182,10 +182,10 @@ export function ZoomAndPanGuide() {
       </p>
       <p>
         With a matching <code>Ctrl</code> or <code>Cmd</code> binding, including the default trackpad pinch binding, the
-        page neither scrolls nor zooms while the pointer is over the plot or, with <code>axisInteractions</code>, an
-        axis, also when the chart is at a zoom limit. Without those keys, the page scrolls where the viewport cannot
-        change, for example when panning past an edge. A continuous scroll that reaches such a limit stays with the
-        chart, so the page does not jump; scroll again after a short pause to move the page.
+        page neither scrolls nor zooms while the pointer is over one of the <code>regions</code>, by default the plot
+        and the axes, also when the chart is at a zoom limit. Without those keys, the page scrolls where the viewport
+        cannot change, for example when panning past an edge. A continuous scroll that reaches such a limit stays with
+        the chart, so the page does not jump; scroll again after a short pause to move the page.
       </p>
       <p>
         The zoom is proportional to the size of the scroll. <code>zoomFactor</code> is the factor of one notch of a
@@ -300,6 +300,20 @@ export function ZoomAndPanGuide() {
         it out. The keyboard pan actions name their dimension, so they take no <code>axis</code>.
       </p>
       <p>
+        The <code>regions</code> say where wheel, pointer and touch gestures may start: over the <code>{`'plot'`}</code>
+        , the <code>{`'xAxis'`}</code> or the <code>{`'yAxis'`}</code>, by default all three. Elsewhere the input is
+        left to the page. The keyboard has no region. To use different inputs in different regions, render a component
+        for each:
+      </p>
+      <pre>{`import { defaultZoomWheelBindings, ZoomWheel } from 'recharts';
+
+// Over the y axis the wheel zooms with or without Ctrl or Cmd. Over the plot it needs one of them, as usual.
+<ZoomWheel
+  regions={['yAxis']}
+  bindings={{ ...defaultZoomWheelBindings, zoom: [{}, ...defaultZoomWheelBindings.zoom] }}
+/>
+<ZoomWheel regions={['plot']} />`}</pre>
+      <p>
         To zoom and pan only one dimension, spread one of the exported presets. Each has the bindings of every gesture:{' '}
         <code>zoomBindingsXY</code> is the defaults, and <code>zoomBindingsX</code> and <code>zoomBindingsY</code> are
         the same bindings restricted to one dimension, without the pan bindings of the other. They are plain objects, so
@@ -357,10 +371,6 @@ export function ZoomAndPanGuide() {
         <code>{`<ZoomWheel bindings={zoomBindingsX.wheel} />`}</code>. Touch is the largest gesture, so a chart for
         desktop only saves the most by leaving it out.
       </p>
-      <p>
-        Only <code>ZoomAndPan</code> turns a <LinkToApi>Brush</LinkToApi> into an overview of the viewport, described
-        below.
-      </p>
       <CodeEditorWithPreview
         Component={SingleGesturesExample}
         sourceCode={singleGesturesExampleSource}
@@ -380,21 +390,24 @@ export function ZoomAndPanGuide() {
 
       <h2>Brush as an overview</h2>
       <p>
-        Add a <LinkToApi>Brush</LinkToApi> to a chart with <code>ZoomAndPan</code> and it becomes an overview of the
-        zoom viewport. Its panorama always shows all the data, and its window shows the part the chart zooms into. The
-        window follows the viewport however it changes: gestures, <code>useZoom()</code> and synced charts. Drag the
-        window to pan, or drag its edges or move them with the arrow keys to zoom. It moves smoothly between data
-        points, and its edges stop at <code>maxZoom</code> of <code>ZoomAndPan</code>.
+        A <LinkToApi>Brush</LinkToApi> is an overview of the zoom viewport, with or without <code>ZoomAndPan</code>. Its
+        panorama always shows all the data, and its window shows the part the chart zooms into. The window follows the
+        viewport however it changes: gestures, <code>useZoom()</code> and synced charts. Drag the window to pan, or drag
+        its edges or move them with the arrow keys to zoom. It moves smoothly between data points.
       </p>
       <p>
-        The Brush is horizontal, so it always edits the <code>x</code> viewport: the category axis of a horizontal
-        chart, and the value axis of a <code>layout=&quot;vertical&quot;</code> one. In this mode it does not slice the
-        data. <code>startIndex</code> and <code>endIndex</code> set the viewport to those data points.{' '}
-        <code>onChange</code> and <code>onDragEnd</code> report the first and the last visible data index, and{' '}
-        <code>onChange</code> also fires when a gesture or <code>useZoom()</code> moves it. Passing those indexes back
-        as <code>startIndex</code> and <code>endIndex</code> does not snap the viewport to the data points.{' '}
-        <code>gap</code> sets how far an arrow key moves an edge. Read the exact viewport with <code>useZoom()</code>.
-        Without <code>ZoomAndPan</code> the Brush selects whole data points.
+        The Brush edits the viewport of the category axis: <code>x</code> in a horizontal chart, and <code>y</code> in a{' '}
+        <code>layout=&quot;vertical&quot;</code> one. <code>startIndex</code> and <code>endIndex</code> set the viewport
+        to those data points. <code>onChange</code> and <code>onDragEnd</code> report the first and the last visible
+        data index, and <code>onChange</code> also fires when a gesture or <code>useZoom()</code> moves it. Passing
+        those indexes back as <code>startIndex</code> and <code>endIndex</code> does not snap the viewport to the data
+        points. <code>gap</code> sets how far an arrow key moves an edge. Read the exact viewport with{' '}
+        <code>useZoom()</code>.
+      </p>
+      <p>
+        Two things depend on <code>ZoomAndPan</code>. With it, the value axis keeps the domain of all the data, and the
+        Brush zooms in up to its <code>maxZoom</code>. With only a Brush, the value axis fits the visible data, and the
+        Brush zooms in up to one data point.
       </p>
       <CodeEditorWithPreview
         Component={BrushOverviewExample}
@@ -429,6 +442,28 @@ export function ZoomAndPanGuide() {
   }, []);
   return null;
 }`}</pre>
+
+      <h2>The visible rows</h2>
+      <p>
+        <code>useVisibleDataRange()</code> returns which rows of the chart <code>data</code> are visible, as{' '}
+        <code>{`{ startIndex, endIndex }`}</code>, both included. Use it to load more detail for the visible range. It
+        works with gestures, <code>&lt;Brush /&gt;</code> and <code>useZoom()</code>, and on both band and point axes.
+        The component renders again only when the indexes change, not with every step of a pan:
+      </p>
+      <pre>{`function LoadVisibleRows({ onRangeChange }) {
+  const range = useVisibleDataRange();
+  useEffect(() => {
+    if (range != null) {
+      onRangeChange(range.startIndex, range.endIndex);
+    }
+  }, [range, onRangeChange]);
+  return null;
+}`}</pre>
+      <p>
+        The indexes point to the <code>data</code> of the chart. The hook returns <code>undefined</code> when the chart
+        has none, for example when each <code>&lt;Line data /&gt;</code> brings its own. If the data is not sorted along
+        the axis, some rows between the two indexes can be off-screen.
+      </p>
 
       <h2>The viewport in your own state</h2>
       <p>
@@ -473,11 +508,6 @@ type ZoomViewport = { x?: AxisViewport; y?: AxisViewport };
         bars, grid, ticks and reference elements all use the same scales, so they all follow the zoom, and the plot clip
         path hides what falls outside. The tooltip uses the same scales too, so it stays on the right data point.
       </p>
-      <p>
-        This is different from a <LinkToApi>Brush</LinkToApi> without <code>ZoomAndPan</code>, which selects an index
-        range. That Brush moves by whole data points; zoom moves smoothly, also between categories.
-      </p>
-
       <h3>Dots at the edge</h3>
       <p>
         The dots of a <LinkToApi>Line</LinkToApi> or an <LinkToApi>Area</LinkToApi> are clipped like the line itself, so

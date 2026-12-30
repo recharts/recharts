@@ -102,11 +102,11 @@ describe('onChange of a Brush without ZoomAndPan', () => {
       </Chart>,
     );
     fireEvent.mouseDown(startTraveller(container), { clientX: 0 });
-    fireEvent.mouseMove(window, { clientX: 80 });
+    fireEvent.mouseMove(window, { clientX: 76 });
     expect(onChange).toHaveBeenCalledTimes(1);
-    fireEvent.mouseMove(window, { clientX: 81 });
+    fireEvent.mouseMove(window, { clientX: 77 });
     expect(onChange).toHaveBeenCalledTimes(1);
-    fireEvent.mouseMove(window, { clientX: 160 });
+    fireEvent.mouseMove(window, { clientX: 150 });
     fireEvent.mouseUp(window);
     expect(onChange.mock.calls).toEqual([[{ startIndex: 2, endIndex: 10 }], [{ startIndex: 4, endIndex: 10 }]]);
   });
@@ -125,7 +125,7 @@ describe('onChange of a Brush without ZoomAndPan', () => {
       </>,
     );
     fireEvent.mouseDown(startTraveller(container), { clientX: 0 });
-    fireEvent.mouseMove(window, { clientX: 80 });
+    fireEvent.mouseMove(window, { clientX: 76 });
     fireEvent.mouseUp(window);
     expect(onChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: 10 });
     expect(onOtherChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: 10 });
@@ -159,7 +159,22 @@ describe('onChange of a Brush without ZoomAndPan', () => {
     expect(viewport().x).toEqual({ start: 0.18, end: 0.62 });
   });
 
-  it('reports the new indexes when data is added and the props do not ask for them', () => {
+  it('moves an end on the last data point to the new last one when data is added', () => {
+    const onChange = vi.fn();
+    const chart = (data: ReadonlyArray<Point>) => (
+      <Chart data={data}>
+        <Brush onChange={onChange} />
+      </Chart>
+    );
+    const { rerender } = render(chart(evenData.slice(0, 6)));
+    zoomX(0.4, 1);
+    expect(onChange).toHaveBeenLastCalledWith({ startIndex: 2, endIndex: 5 });
+    onChange.mockClear();
+    rerender(chart(evenData));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: 10 });
+  });
+
+  it('keeps an end before the last data point when data is added', () => {
     const onChange = vi.fn();
     const chart = (data: ReadonlyArray<Point>) => (
       <Chart data={data}>
@@ -171,7 +186,23 @@ describe('onChange of a Brush without ZoomAndPan', () => {
     expect(onChange).toHaveBeenLastCalledWith({ startIndex: 2, endIndex: 4 });
     onChange.mockClear();
     rerender(chart(evenData));
-    expect(onChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: 10 });
+    // Points 2 to 4 of 11
+    expect(viewport().x.start).toBeCloseTo(0.2);
+    expect(viewport().x.end).toBeCloseTo(0.4);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('shows the data up to the last point when startIndex moves past the kept end', () => {
+    const chart = (data: ReadonlyArray<Point>, startIndex: number) => (
+      <Chart data={data}>
+        <Brush startIndex={startIndex} />
+      </Chart>
+    );
+    const { rerender } = render(chart(evenData.slice(0, 6), 1));
+    zoomX(0.2, 0.6);
+    rerender(chart(evenData, 6));
+    expect(viewport().x.start).toBeCloseTo(0.6);
+    expect(viewport().x.end).toBe(1);
   });
 
   it('is not called when data is added and the props ask for the same indexes', () => {

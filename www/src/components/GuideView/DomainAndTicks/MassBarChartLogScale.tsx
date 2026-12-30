@@ -92,6 +92,8 @@ const solarSystem = [
 ];
 // #endregion
 
+const massDomain: [number, number] = [1e22, 3e30];
+
 export default function MassBarChartLogScale({ defaultIndex }: { defaultIndex?: number }) {
   return (
     <BarChart
@@ -107,7 +109,7 @@ export default function MassBarChartLogScale({ defaultIndex }: { defaultIndex?: 
       <XAxis dataKey="name" />
       <YAxis
         scale="log"
-        domain={[1e22, 3e30]}
+        domain={massDomain}
         width={100}
         label={{ value: 'Mass log10[kg]', position: 'insideLeft', dx: 0, dy: 20, angle: -90 }}
       />

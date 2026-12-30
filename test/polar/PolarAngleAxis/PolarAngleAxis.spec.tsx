@@ -31,7 +31,7 @@ import {
 import { useAppSelectorWithStableTest } from '../../helper/selectorTestHelpers';
 import { expectLastCalledWithScale } from '../../helper/expectScale';
 import { createSelectorTestCase } from '../../helper/createSelectorTestCase';
-import { useIsPanorama } from '../../../src/context/PanoramaContext';
+import { usePanoramaId } from '../../../src/context/PanoramaContext';
 import { expectLastCalledWith, expectNthCalledWith } from '../../helper/expectLastCalledWith';
 import { userEventSetup } from '../../helper/userEventSetup';
 
@@ -2725,7 +2725,7 @@ describe('<PolarAngleAxis />', () => {
       const angleAxisTicksSpy = vi.fn();
       const angleAxisNiceTicksSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
 
         axisSettingsSpy(useAppSelectorWithStableTest(state => selectAngleAxis(state, 'angle-id')));
         angleAxisRangeSpy(useAppSelectorWithStableTest(state => selectAngleAxisRangeWithReversed(state, 'angle-id')));

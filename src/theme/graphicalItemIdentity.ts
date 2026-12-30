@@ -11,7 +11,7 @@
 import { DataKey } from '../util/types';
 
 export type ThemableItem = {
-  dataKey: DataKey<any>;
+  dataKey: DataKey<unknown>;
 };
 
 /**
@@ -27,7 +27,7 @@ export type ThemableItem = {
  */
 export function graphicalItemIdentity(
   item: ThemableItem,
-  allDataKeys: ReadonlyArray<DataKey<any>>,
+  allDataKeys: ReadonlyArray<DataKey<unknown>>,
   themeCount: number,
 ): number {
   if (themeCount <= 0) {

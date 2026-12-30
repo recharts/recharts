@@ -76,7 +76,7 @@ describe('Chart dimensions', () => {
     });
 
     it('should select all brush dimensions = 0', () => {
-      const { spy } = renderTestCase(selectBrushDimensions);
+      const { spy } = renderTestCase(state => selectBrushDimensions(state, state.brush[0]?.id ?? false));
       expectLastCalledWith(spy, {
         height: 0,
         width: 0,
@@ -213,7 +213,7 @@ describe('Chart dimensions', () => {
       });
 
       it('should select brush dimensions', () => {
-        const { spy } = renderTestCase(selectBrushDimensions);
+        const { spy } = renderTestCase(state => selectBrushDimensions(state, state.brush[0]?.id ?? false));
         expectLastCalledWith(spy, {
           height: 40,
           width: 74,
@@ -316,7 +316,7 @@ describe('Chart dimensions', () => {
       });
 
       it('should select brush dimensions', () => {
-        const { spy } = renderTestCase(selectBrushDimensions);
+        const { spy } = renderTestCase(state => selectBrushDimensions(state, state.brush[0]?.id ?? false));
         expectLastCalledWith(spy, {
           height: 40,
           width: 74,

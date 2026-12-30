@@ -58,7 +58,7 @@ import { BaseAxisWithScale } from '../state/selectors/axisSelectors';
 import { ChartData } from '../state/chartDataSlice';
 import { selectRadialBarLegendPayload, selectRadialBarSectors } from '../state/selectors/radialBarSelectors';
 import { useAppSelector } from '../state/hooks';
-import { selectActiveTooltipIndex } from '../state/selectors/tooltipSelectors';
+import { selectActiveRowIndex } from '../state/selectors/activeRowSelectors';
 import { SetPolarLegendPayload } from '../state/SetLegendPayload';
 import type { LegendPayload } from '../component/DefaultLegendContent';
 import { AnimatedItems, AnimationInterpolateFn, useAnimationCallbacks } from '../animation/AnimatedItems';
@@ -201,7 +201,7 @@ function RadialBarSectors({
   // `fill` stays the base color for labels; the shapes paint with the definition
   const baseProps = fillObject == null ? svgProps : { ...svgProps, fill: getFillUrl(getSeriesFillId(id)) };
 
-  const activeIndex = useAppSelector(selectActiveTooltipIndex);
+  const activeIndex = useAppSelector(state => selectActiveRowIndex(state, id));
   const {
     onMouseEnter: onMouseEnterFromProps,
     onClick: onItemClickFromProps,
@@ -650,6 +650,15 @@ function SetRadialBarPayloadLegend({
   return <SetPolarLegendPayload legendPayload={coloredLegendPayload} />;
 }
 
+/**
+ * Sectors do not have the `id` of their data entry, because it would render as a DOM id.
+ * The tooltip needs it: the category axis, or the RadialBar itself, can have `dataKey="id"`.
+ */
+function addEntryId(sector: RadialBarDataItem): unknown {
+  const entry: unknown = sector.payload;
+  return entry != null && typeof entry === 'object' && 'id' in entry ? { ...sector, id: entry.id } : sector;
+}
+
 const SetRadialBarTooltipEntrySettings = React.memo(
   ({
     dataKey,
@@ -668,7 +677,7 @@ const SetRadialBarTooltipEntrySettings = React.memo(
     'dataKey' | 'sectors' | 'stroke' | 'strokeWidth' | 'name' | 'hide' | 'fill' | 'tooltipType' | 'formatter' | 'id'
   > & { unthemedColors: UnthemedColors | undefined }) => {
     const tooltipEntrySettings: TooltipPayloadConfiguration = {
-      dataDefinedOnItem: sectors,
+      dataDefinedOnItem: sectors.map(addEntryId),
       getPosition: noop,
       // The tooltip data are the sectors, so the entry here already includes the props of its Cell.
       getEntryColor: sector => getEntryColor(sector, fill, stroke, unthemedColors),
