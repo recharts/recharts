@@ -747,11 +747,6 @@
       "count": 3
     }
   },
-  "test/cartesian/getTicks.spec.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "test/chart/AccessibilityLayer.spec.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 6
