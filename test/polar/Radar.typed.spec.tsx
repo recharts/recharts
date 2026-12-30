@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { rechartsTestRender } from '../helper/createSelectorTestCase';
 import {
+  RadarProps,
   InternalRadarProps,
   Radar,
   RadarChart,
@@ -72,6 +73,11 @@ describe('Radar with strong typing', () => {
 });
 
 describe('Radar event handlers', () => {
+  it('should forward mouse enter and leave events from the polygon path', () => {
+    type Handler = NonNullable<RadarProps['onMouseEnter' | 'onMouseLeave']>;
+    expectTypeOf<Parameters<Handler>[1]>().toEqualTypeOf<React.MouseEvent<SVGPathElement>>();
+  });
+
   it('should allow calling getRelativeCoordinate with the type provided by Recharts event handler', () => {
     return (
       <RadarChart width={100} height={100}>
