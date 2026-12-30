@@ -571,6 +571,11 @@ describe('Trapezoid animation', () => {
     clickButton(container, 'Change fill');
     expect(getTrapezoid(container)).toHaveAttribute('fill', '#0088fe');
     expect(getTrapezoidPath(container)).toBe(midpointPath);
+
+    // Advancing to 75% must continue on the original 100->140 timeline (width 130),
+    // not a restarted animation rebased at 120 (which would land at 135).
+    await animationManager.setAnimationProgress(0.75);
+    expect(getTrapezoidPath(container)).toBe('M 50,50L 180,50L 145,130L 85,130L 50,50 Z');
   });
 
   it('does not enter a render loop when animationDuration or animationBegin is NaN', () => {
