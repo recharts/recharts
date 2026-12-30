@@ -26,13 +26,13 @@ const radialTick: TickItem = {
   coordinate: 55,
   index: 1,
   value: 55,
-} as unknown as TickItem;
+};
 
 const radialTick2: TickItem = {
   coordinate: 80,
   index: 1,
   value: 80,
-} as unknown as TickItem;
+};
 
 describe('combineCoordinateForDefaultIndex', () => {
   it('returns a PolarCoordinate for radial layout when polarViewBox is available', () => {

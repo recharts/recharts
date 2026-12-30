@@ -103,7 +103,8 @@ export function findShortestPaths(
   let shortestResultLength: number | null = null;
 
   while (queue.length > 0 && results.length < maxResults) {
-    const currentPath = queue.shift()!;
+    const currentPath = queue.shift();
+    if (currentPath == null) continue;
     const current = currentPath[currentPath.length - 1];
 
     if (shortestResultLength != null && currentPath.length > shortestResultLength) {
@@ -237,7 +238,7 @@ async function main(): Promise<void> {
 
 if (isExecutedAsScript()) {
   main().catch(err => {
-    console.error('Error:', (err as Error).message ?? err);
+    console.error('Error:', err instanceof Error ? err.message : err);
     process.exit(1);
   });
 }

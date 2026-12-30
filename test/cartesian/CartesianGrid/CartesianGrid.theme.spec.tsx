@@ -143,8 +143,8 @@ describe('CartesianGrid theme', () => {
   });
 
   describe('fill', () => {
-    function getBgRect(container: ReturnType<typeof rechartsTestRender>['container']): HTMLElement | null {
-      return container.querySelector('.recharts-cartesian-grid-bg') as HTMLElement;
+    function getBgRect(container: ReturnType<typeof rechartsTestRender>['container']): Element | null {
+      return container.querySelector('.recharts-cartesian-grid-bg');
     }
 
     describe('when not defined at all', () => {

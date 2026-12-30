@@ -12,7 +12,7 @@ import { Props as RectangleProps, Rectangle } from '../shape/Rectangle';
 import { addArea, ReferenceAreaSettings, removeArea } from '../state/referenceElementsSlice';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { selectAxisScale } from '../state/selectors/axisSelectors';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
 
 import { useClipPathId } from '../container/ClipPathProvider';
 import { Coordinate, RectanglePosition } from '../util/types';
@@ -258,7 +258,7 @@ function ReferenceAreaImpl(
 ) {
   const { x1, x2, y1, y2, className, shape, xAxisId, yAxisId } = props;
   const clipPathId = useClipPathId();
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const xAxisScale = useAppSelector(state => selectAxisScale(state, 'xAxis', xAxisId, isPanorama));
   const yAxisScale = useAppSelector(state => selectAxisScale(state, 'yAxis', yAxisId, isPanorama));
   if (xAxisScale == null || yAxisScale == null) {
