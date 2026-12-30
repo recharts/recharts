@@ -3,7 +3,7 @@ import { useAppSelector } from '../../state/hooks';
 import { selectIsZoomSupported } from '../../state/selectors/zoomSelectors';
 import { useRegisterZoomAnimation } from '../../animation/zoomAnimationRegistry';
 import { zoomAwareAnimation } from '../../animation/zoomAwareAnimation';
-import type { ZoomGestureRegion } from './zoomGestureSettings';
+import type { ChartRegion } from './zoomGestureSettings';
 
 /*
  * What every zoom gesture component (`ZoomWheel`, `ZoomPointer`, `ZoomKeyboard`, `ZoomTouch`) does
@@ -23,4 +23,4 @@ export function useZoomGestureEnabled(): boolean {
 }
 
 /** Where a gesture may start by default: on the plot and on the axis bands around it. */
-export const defaultZoomRegions: ReadonlyArray<ZoomGestureRegion> = ['plot', 'xAxis', 'yAxis'];
+export const defaultZoomRegions: ReadonlyArray<ChartRegion> = ['plot', 'xAxis', 'yAxis'];

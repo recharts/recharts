@@ -367,6 +367,18 @@ describe('TooltipEntry', () => {
     expectTooltipPayload(container, '', ['Target : 50 ms']);
   });
 
+  it('should stay when a second finger touches the chart, as data does', () => {
+    const { container, wrapper, touch } = renderChart(lineChart(target));
+    touch({ clientX: 190, clientY: 200 });
+    fireEvent.touchStart(wrapper, {
+      touches: [
+        { clientX: 190, clientY: 200 },
+        { clientX: 300, clientY: 300 },
+      ],
+    });
+    expectTooltipPayload(container, '50', ['Target : 50 ms', 'y : 60']);
+  });
+
   it('should add the entry to the data under the finger', () => {
     const { container, touch } = renderChart(lineChart(target));
 
@@ -420,11 +432,12 @@ describe('TooltipEntry', () => {
         vi.runOnlyPendingTimers();
       });
     };
-    vi.spyOn(document, 'elementFromPoint').mockReturnValueOnce(point);
+    const elementFromPoint = vi.spyOn(document, 'elementFromPoint').mockReturnValue(point);
     fireEvent.mouseEnter(point);
     moveFinger(200);
     expectTooltipPayload(container, '', ['Limit : 60', 'x : 50', 'y : 60']);
 
+    elementFromPoint.mockRestore();
     moveFinger(300);
     expectTooltipPayload(container, '', ['Limit : 60']);
   });
@@ -442,7 +455,7 @@ describe('TooltipEntry', () => {
     fireEvent.mouseEnter(container.querySelectorAll('.recharts-bar-rectangle')[1]);
     const activeBar = container.querySelector('.recharts-zIndex-layer_1000 path');
     assertNotNull(activeBar);
-    vi.spyOn(document, 'elementFromPoint').mockReturnValueOnce(activeBar);
+    vi.spyOn(document, 'elementFromPoint').mockReturnValue(activeBar);
     fireEvent.touchMove(activeBar, { touches: [{ clientX: 200, clientY: 200 }] });
     act(() => {
       vi.runOnlyPendingTimers();
@@ -569,6 +582,24 @@ describe('TooltipEntry', () => {
       fire('mouseMove', 200, y);
       expect(container).not.toHaveTextContent('Target');
     }
+  });
+
+  it('should hide while the pointer is on a Brush over the reference element', () => {
+    const { container, fire } = renderChart(
+      lineChart(
+        <>
+          {target}
+          <Brush y={160} height={40} />
+        </>,
+      ),
+    );
+    fire('mouseMove', 100, 180);
+    expectTooltipPayload(container, '0', ['Target : 50 ms', 'y : 20']);
+
+    const brush = container.querySelector('.recharts-brush');
+    assertNotNull(brush);
+    fireEvent.mouseMove(brush, { clientX: 100, clientY: 180 });
+    expectTooltipNotVisible(container);
   });
 
   it('should do nothing outside of a reference element', () => {

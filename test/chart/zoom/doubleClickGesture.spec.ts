@@ -9,7 +9,7 @@ import {
   PointerGestureState,
   ZoomPointerBindings,
 } from '../../../src/chart/zoom/pointerGesture';
-import type { ZoomGestureRegion } from '../../../src/chart/zoom/zoomGestureSettings';
+import type { ChartRegion } from '../../../src/chart/zoom/zoomGestureSettings';
 import { ZoomAxis } from '../../../src/state/zoomSlice';
 import { DEFAULT_ZOOM_FACTOR } from '../../../src/util/zoom/zoomActions';
 import {
@@ -27,10 +27,7 @@ const doubleClick = (target: Element, clientX = 50, clientY = 50): void => {
 describe('installDoubleClickGesture', () => {
   let api: MockZoomApi, uninstall: () => void;
 
-  const install = (
-    axis: ZoomAxis = 'xy',
-    regions: ReadonlyArray<ZoomGestureRegion> = ['plot', 'xAxis', 'yAxis'],
-  ): void => {
+  const install = (axis: ZoomAxis = 'xy', regions: ReadonlyArray<ChartRegion> = ['plot', 'xAxis', 'yAxis']): void => {
     uninstall = installDoubleClickGesture(api, () => ({
       maxZoom: 25,
       regions,

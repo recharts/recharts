@@ -2,6 +2,7 @@ import {
   AnyAction,
   createAction,
   createListenerMiddleware,
+  isAnyOf,
   ListenerEffectAPI,
   ListenerMiddlewareInstance,
   PayloadAction,
@@ -16,6 +17,7 @@ import {
 } from './tooltipSlice';
 import { selectActivePropsFromChartPointer } from './selectors/selectActivePropsFromChartPointer';
 import { selectTooltipEventType } from './selectors/selectTooltipEventType';
+import { touchStartAction } from './touchEventsMiddleware';
 
 import { getRelativeCoordinate } from '../util/getRelativeCoordinate';
 import { RelativePointer, HTMLMousePointer } from '../util/types';
@@ -85,10 +87,11 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
   /*
    * A mousemove that is still waiting for its frame or timeout must not run after the mouse has left the chart,
    * otherwise it would show the tooltip again right after mouseLeaveChart has hidden it.
+   * It must not run after a finger has touched the chart either, because the touch then controls the tooltip.
    */
   mouseMoveMiddleware.startListening({
-    actionCreator: mouseLeaveChart,
-    effect: (_action, listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>) => {
+    matcher: isAnyOf(mouseLeaveChart, touchStartAction),
+    effect: (action, listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>) => {
       if (rafId !== null) {
         cancelAnimationFrame(rafId);
         rafId = null;
@@ -98,7 +101,9 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
         timeoutId = null;
       }
       latestChartPointer = null;
-      listenerApi.getState().tooltipTargets?.trackPointer(listenerApi, 'hover', undefined);
+      if (mouseLeaveChart.match(action)) {
+        listenerApi.getState().tooltipTargets?.trackPointer(listenerApi, 'hover', undefined);
+      }
     },
   });
 

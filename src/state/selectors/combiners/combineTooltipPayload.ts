@@ -16,7 +16,7 @@ import { ActiveLabel } from '../../../synchronisation/types';
 type TooltipPayloadItemLike = {
   name: TooltipEntrySettings['name'];
   unit: TooltipEntrySettings['unit'];
-  dataKey: DataKey<any> | undefined;
+  dataKey: DataKey<unknown> | undefined;
   payload: unknown;
   color: string | undefined;
   fill: string | undefined;
@@ -37,7 +37,7 @@ function parseUnit(value: unknown): TooltipEntrySettings['unit'] {
   return undefined;
 }
 
-function parseDataKey(value: unknown): DataKey<any> | undefined {
+function parseDataKey(value: unknown): DataKey<unknown> | undefined {
   if (typeof value === 'string' || typeof value === 'number') {
     return value;
   }
@@ -106,7 +106,7 @@ export const combineTooltipPayload = (
   tooltipPayloadConfigurations: ReadonlyArray<TooltipPayloadConfiguration>,
   activeIndex: TooltipIndex,
   chartDataState: ChartDataState,
-  tooltipAxisDataKey: DataKey<any> | undefined,
+  tooltipAxisDataKey: DataKey<unknown> | undefined,
   activeLabel: ActiveLabel,
   tooltipPayloadSearcher: TooltipPayloadSearcher | undefined,
   tooltipEventType: TooltipEventType | undefined,
@@ -122,9 +122,9 @@ export const combineTooltipPayload = (
     const { dataDefinedOnItem, settings, getEntryColor } = configuration;
     const sliced = selectFinalData(dataDefinedOnItem, chartData);
 
-    const finalDataKey: DataKey<any> | undefined = settings?.dataKey ?? tooltipAxisDataKey;
+    const finalDataKey: DataKey<unknown> | undefined = settings?.dataKey ?? tooltipAxisDataKey;
     // BaseAxisProps does not support nameKey but it could!
-    const finalNameKey: DataKey<any> | undefined = settings?.nameKey; // ?? tooltipAxis?.nameKey;
+    const finalNameKey: DataKey<unknown> | undefined = settings?.nameKey; // ?? tooltipAxis?.nameKey;
     let tooltipPayload: unknown;
     if (
       tooltipAxisDataKey != null &&

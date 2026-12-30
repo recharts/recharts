@@ -20,7 +20,7 @@ import { ZoomPointer } from './ZoomPointer';
 import { ZoomKeyboard } from './ZoomKeyboard';
 import { ZoomTouch } from './ZoomTouch';
 import { defaultZoomRegions } from './zoomGestureComponent';
-import type { ZoomGestureRegion } from './zoomGestureSettings';
+import type { ChartRegion } from './zoomGestureSettings';
 import type { AxisId } from '../../state/cartesianAxisSlice';
 import type { ZoomControl } from '../../state/zoomSlice';
 
@@ -70,7 +70,7 @@ export type ZoomAndPanProps = {
    * Over an axis they change only that axis; the `axis` of a binding can limit them further.
    * The keyboard has no region. Elsewhere the input is left to the page. @defaultValue ["plot","xAxis","yAxis"]
    */
-  regions?: ReadonlyArray<ZoomGestureRegion>;
+  regions?: ReadonlyArray<ChartRegion>;
   /**
    * When the chart has focus: `+` / `-` zoom, Shift + arrow keys pan, `0` resets. Plain arrow keys
    * stay with the accessibility layer. Enabling keyboard zoom also puts the chart in the tab order
