@@ -1,60 +1,60 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1012346,
-    "totalSizeLabel": "988.62 KB",
+    "totalSize": 1012862,
+    "totalSizeLabel": "989.12 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-30T00:51:44.670Z",
+    "generatedAt": "2026-12-30T15:41:03.398Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1846844,
+        "bytes": 1848421,
         "humanReadableSize": "1.76 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1015257,
-        "humanReadableSize": "991.46 KB",
+        "bytes": 1015773,
+        "humanReadableSize": "991.97 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 320205,
-        "humanReadableSize": "312.70 KB",
+        "bytes": 320347,
+        "humanReadableSize": "312.84 KB",
         "reductionFromBaselinePercent": 68.46
       },
       {
         "stage": "minified+gzip",
-        "bytes": 105669,
-        "humanReadableSize": "103.19 KB",
+        "bytes": 105722,
+        "humanReadableSize": "103.24 KB",
         "reductionFromBaselinePercent": 89.59
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1012346,
+      "value": 1012862,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 664699,
+          "value": 665215,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 209027,
+              "value": 209424,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 132091,
+                  "value": 132230,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
                       "fullPath": "src/state/selectors/axisSelectors.ts",
-                      "value": 64965
+                      "value": 65169
                     },
                     {
                       "name": "combiners",
@@ -151,7 +151,7 @@
                     {
                       "name": "selectChartOffsetInternal.ts",
                       "fullPath": "src/state/selectors/selectChartOffsetInternal.ts",
-                      "value": 3015
+                      "value": 2950
                     },
                     {
                       "name": "lineSelectors.ts",
@@ -308,7 +308,7 @@
                 {
                   "name": "zIndexSlice.ts",
                   "fullPath": "src/state/zIndexSlice.ts",
-                  "value": 3301
+                  "value": 3355
                 },
                 {
                   "name": "store.ts",
@@ -386,6 +386,11 @@
                   "value": 1088
                 },
                 {
+                  "name": "brushSlice.ts",
+                  "fullPath": "src/state/brushSlice.ts",
+                  "value": 1082
+                },
+                {
                   "name": "SetTooltipEntrySettings.tsx",
                   "fullPath": "src/state/SetTooltipEntrySettings.tsx",
                   "value": 980
@@ -394,11 +399,6 @@
                   "name": "layoutSlice.ts",
                   "fullPath": "src/state/layoutSlice.ts",
                   "value": 949
-                },
-                {
-                  "name": "brushSlice.ts",
-                  "fullPath": "src/state/brushSlice.ts",
-                  "value": 878
                 },
                 {
                   "name": "SetLegendPayload.ts",
@@ -1063,7 +1063,7 @@
             {
               "name": "zIndex",
               "fullPath": "src/zIndex",
-              "value": 12600,
+              "value": 12602,
               "children": [
                 {
                   "name": "ZIndexLayer.tsx",
@@ -1088,19 +1088,19 @@
                 {
                   "name": "zIndexSelectors.ts",
                   "fullPath": "src/zIndex/zIndexSelectors.ts",
-                  "value": 1062
+                  "value": 1064
                 }
               ]
             },
             {
               "name": "context",
               "fullPath": "src/context",
-              "value": 9875,
+              "value": 9992,
               "children": [
                 {
                   "name": "chartLayoutContext.tsx",
                   "fullPath": "src/context/chartLayoutContext.tsx",
-                  "value": 7417
+                  "value": 7486
                 },
                 {
                   "name": "chartDataContext.tsx",
@@ -1128,14 +1128,14 @@
                   "value": 228
                 },
                 {
+                  "name": "PanoramaContext.tsx",
+                  "fullPath": "src/context/PanoramaContext.tsx",
+                  "value": 170
+                },
+                {
                   "name": "legendPortalContext.tsx",
                   "fullPath": "src/context/legendPortalContext.tsx",
                   "value": 124
-                },
-                {
-                  "name": "PanoramaContext.tsx",
-                  "fullPath": "src/context/PanoramaContext.tsx",
-                  "value": 122
                 },
                 {
                   "name": "accessibilityContext.tsx",
@@ -2559,60 +2559,60 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1012346,
-    "totalSizeLabel": "988.62 KB",
+    "totalSize": 1012862,
+    "totalSizeLabel": "989.12 KB",
     "moduleCount": 372,
-    "generatedAt": "2026-12-30T00:51:46.890Z",
+    "generatedAt": "2026-12-30T15:41:05.330Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1846844,
+        "bytes": 1848421,
         "humanReadableSize": "1.76 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1015257,
-        "humanReadableSize": "991.46 KB",
+        "bytes": 1015773,
+        "humanReadableSize": "991.97 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 320205,
-        "humanReadableSize": "312.70 KB",
+        "bytes": 320347,
+        "humanReadableSize": "312.84 KB",
         "reductionFromBaselinePercent": 68.46
       },
       {
         "stage": "minified+gzip",
-        "bytes": 105669,
-        "humanReadableSize": "103.19 KB",
+        "bytes": 105722,
+        "humanReadableSize": "103.24 KB",
         "reductionFromBaselinePercent": 89.59
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1012346,
+      "value": 1012862,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 664699,
+          "value": 665215,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 209027,
+              "value": 209424,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 132091,
+                  "value": 132230,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
                       "fullPath": "src/state/selectors/axisSelectors.ts",
-                      "value": 64965
+                      "value": 65169
                     },
                     {
                       "name": "combiners",
@@ -2709,7 +2709,7 @@
                     {
                       "name": "selectChartOffsetInternal.ts",
                       "fullPath": "src/state/selectors/selectChartOffsetInternal.ts",
-                      "value": 3015
+                      "value": 2950
                     },
                     {
                       "name": "lineSelectors.ts",
@@ -2866,7 +2866,7 @@
                 {
                   "name": "zIndexSlice.ts",
                   "fullPath": "src/state/zIndexSlice.ts",
-                  "value": 3301
+                  "value": 3355
                 },
                 {
                   "name": "store.ts",
@@ -2944,6 +2944,11 @@
                   "value": 1088
                 },
                 {
+                  "name": "brushSlice.ts",
+                  "fullPath": "src/state/brushSlice.ts",
+                  "value": 1082
+                },
+                {
                   "name": "SetTooltipEntrySettings.tsx",
                   "fullPath": "src/state/SetTooltipEntrySettings.tsx",
                   "value": 980
@@ -2952,11 +2957,6 @@
                   "name": "layoutSlice.ts",
                   "fullPath": "src/state/layoutSlice.ts",
                   "value": 949
-                },
-                {
-                  "name": "brushSlice.ts",
-                  "fullPath": "src/state/brushSlice.ts",
-                  "value": 878
                 },
                 {
                   "name": "SetLegendPayload.ts",
@@ -3621,7 +3621,7 @@
             {
               "name": "zIndex",
               "fullPath": "src/zIndex",
-              "value": 12600,
+              "value": 12602,
               "children": [
                 {
                   "name": "ZIndexLayer.tsx",
@@ -3646,19 +3646,19 @@
                 {
                   "name": "zIndexSelectors.ts",
                   "fullPath": "src/zIndex/zIndexSelectors.ts",
-                  "value": 1062
+                  "value": 1064
                 }
               ]
             },
             {
               "name": "context",
               "fullPath": "src/context",
-              "value": 9875,
+              "value": 9992,
               "children": [
                 {
                   "name": "chartLayoutContext.tsx",
                   "fullPath": "src/context/chartLayoutContext.tsx",
-                  "value": 7417
+                  "value": 7486
                 },
                 {
                   "name": "chartDataContext.tsx",
@@ -3686,14 +3686,14 @@
                   "value": 228
                 },
                 {
+                  "name": "PanoramaContext.tsx",
+                  "fullPath": "src/context/PanoramaContext.tsx",
+                  "value": 170
+                },
+                {
                   "name": "legendPortalContext.tsx",
                   "fullPath": "src/context/legendPortalContext.tsx",
                   "value": 124
-                },
-                {
-                  "name": "PanoramaContext.tsx",
-                  "fullPath": "src/context/PanoramaContext.tsx",
-                  "value": 122
                 },
                 {
                   "name": "accessibilityContext.tsx",
