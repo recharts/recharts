@@ -1,4 +1,4 @@
-import type { TypeId } from './readPublicSignatures';
+import type { DeclarationId } from './readPublicSignatures';
 
 /**
  * If a public function, hook, component or type mentions another type by name, then that type is public too,
@@ -10,13 +10,12 @@ import type { TypeId } from './readPublicSignatures';
  *
  * Feel free to shrink it though! Export the type from src/index.ts, then delete it from this list.
  */
-export const signatureTypesGrandfatheredWithoutExport: ReadonlyArray<TypeId> = [
+export const signatureTypesGrandfatheredWithoutExport: ReadonlyArray<DeclarationId> = [
   'animation/AnimationHandle#AnimationState',
   'animation/AnimationHandle#AnimationStateCallback',
   'animation/easing#EasingFunction',
   'animation/easing#NamedBezier',
   'animation/timeoutController#CallbackType',
-  'cartesian/Bar#BarEvents',
   'cartesian/Bar#BarMouseEvent',
   'cartesian/Bar#BarRectangleType',
   'cartesian/Brush#BrushTickFormatter',
@@ -50,7 +49,6 @@ export const signatureTypesGrandfatheredWithoutExport: ReadonlyArray<TypeId> = [
   'polar/Pie#PieEvents',
   'polar/Pie#PieSvgAttributes',
   'polar/Radar#PropsWithDefaults',
-  'polar/RadialBar#InternalRadialBarProps',
   'polar/RadialBar#RadialBarBackground',
   'shape/Curve#CurveMouseEventHandler',
   'shape/Symbols#InnerSymbolsProp',
@@ -123,12 +121,23 @@ export const signatureTypesGrandfatheredWithoutExport: ReadonlyArray<TypeId> = [
 /**
  * Types that public declarations mention, and that we decided not to export. Every entry needs a reason.
  */
-export const signatureTypesInternalOnPurpose: Readonly<Record<TypeId, string>> = {
+export const signatureTypesNotExportedOnPurpose: Readonly<Record<DeclarationId, string>> = {
   'container/Layer#LayerProps': 'Part of the public `LayerProps`, which has the same name and adds the SVG attributes.',
-  'shape/Curve#CurveProps': 'Part of the public `CurveProps`, which has the same name and adds the SVG attributes.',
   'shape/Dot#DotProps': 'Part of the public `DotProps`, which has the same name and adds the SVG attributes.',
   'state/tooltipSlice#TooltipPayloadEntry':
     'Shorthand for the public `TooltipPayloadEntry` with its type parameters filled in.',
   'util/types#NoInferDataPoint':
     'Type inference helper. It resolves to the data point type that the user has provided.',
 };
+
+/**
+ * Declarations marked `@internal` that the public API already mentions by name.
+ * They predate the rule that it must not, and are grandfathered in. See `internal-tag.spec.ts`.
+ *
+ * This list must never grow. When a public declaration mentions something internal, change that declaration.
+ */
+export const internalDeclarationsGrandfatheredInSignatures: ReadonlyArray<DeclarationId> = [
+  'cartesian/Bar#BarEvents',
+  'polar/RadialBar#InternalRadialBarProps',
+  'shape/Curve#CurveProps',
+];
