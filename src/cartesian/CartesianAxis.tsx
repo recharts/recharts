@@ -105,7 +105,7 @@ export interface CartesianAxisProps extends ZIndexable {
 
 export interface CartesianAxisRef {
   getCalculatedWidth(): number;
-  getCalculatedHeight(): number;
+  getCalculatedHeight(excludeLabel?: boolean): number;
 }
 
 export const defaultCartesianAxisProps = {
@@ -560,10 +560,10 @@ const CartesianAxisComponent = forwardRef<CartesianAxisRef, InternalProps>((prop
         tickMargin: props.tickMargin,
       });
     },
-    getCalculatedHeight: (): number => {
+    getCalculatedHeight: (excludeLabel = false): number => {
       return getCalculatedXAxisHeight({
         ticks: tickRefs.current,
-        label: props.labelRef?.current,
+        label: excludeLabel ? undefined : props.labelRef?.current,
         labelGapWithTick: 5,
         tickSize: props.tickSize,
         tickMargin: props.tickMargin,

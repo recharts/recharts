@@ -24,6 +24,7 @@ import {
   replaceXAxis,
   removeXAxis,
   updateXAxisHeight,
+  updateXAxisOutsideLabelSpace,
   XAxisOrientation,
   XAxisPadding,
   XAxisSettings,
@@ -39,7 +40,7 @@ import {
 import { selectAxisViewBox } from '../state/selectors/selectChartOffsetInternal';
 import { useIsPanorama } from '../context/PanoramaContext';
 import { useZoomAnimation } from '../animation/zoomAnimationRegistry';
-import { isLabelContentAFunction } from '../component/Label';
+import { defaultLabelProps, isLabelContentAFunction } from '../component/Label';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
 import { axisPropsAreEqual } from '../util/axisPropsAreEqual';
 import { CustomScaleDefinition } from '../util/scale/CustomScaleDefinition';
@@ -263,11 +264,26 @@ function SetXAxisSettings(props: Omit<XAxisSettings, 'type'> & { type: AxisDomai
   return null;
 }
 
+function getLabelPositionProps(label: unknown): { position?: unknown; offset?: number } | undefined {
+  if (isValidElement<{ position?: unknown; offset?: number }>(label)) {
+    return label.props;
+  }
+  if (typeof label === 'object' && label !== null && 'position' in label) {
+    return {
+      position: label.position,
+      offset: 'offset' in label && typeof label.offset === 'number' ? label.offset : undefined,
+    };
+  }
+  return undefined;
+}
+
 const XAxisImpl = (props: PropsWithDefaults) => {
   const { xAxisId, className, height, label } = props;
+  const labelProps = getLabelPositionProps(label);
+  const isOutsideLabel = !props.mirror && labelProps?.position === props.orientation;
 
   const cartesianAxisRef = useRef<CartesianAxisRef>(null);
-  const labelRef = useRef(null);
+  const labelRef = useRef<SVGTextElement>(null);
 
   const viewBox = useAppSelector(selectAxisViewBox);
   const dispatch = useAppDispatch();
@@ -284,6 +300,19 @@ const XAxisImpl = (props: PropsWithDefaults) => {
    */
   const synchronizedSettings = useAppSelector(state => selectXAxisSettingsNoDefaults(state, xAxisId));
   const chartDataLengthEmpty = useAppSelector(state => !state.chartData.chartData?.length);
+
+  useLayoutEffect(() => {
+    if (synchronizedSettings == null) {
+      return;
+    }
+
+    const labelHeight = isOutsideLabel ? (labelRef.current?.getBoundingClientRect().height ?? 0) : 0;
+    const space = labelHeight > 0 ? Math.max(0, labelHeight + (labelProps?.offset ?? defaultLabelProps.offset)) : 0;
+
+    if (space !== (synchronizedSettings.outsideLabelSpace ?? 0)) {
+      dispatch(updateXAxisOutsideLabelSpace({ id: xAxisId, space }));
+    }
+  }, [label, labelProps?.offset, isOutsideLabel, synchronizedSettings, dispatch, xAxisId, axisSize]);
 
   useLayoutEffect(() => {
     // Without data the axis is measured as 0 high and hidden, so start again from the default height.
@@ -310,7 +339,7 @@ const XAxisImpl = (props: PropsWithDefaults) => {
       return;
     }
 
-    const updatedXAxisHeight = axisComponent.getCalculatedHeight();
+    const updatedXAxisHeight = axisComponent.getCalculatedHeight(isOutsideLabel);
 
     // if the height has changed, dispatch an action to update the height
     if (Math.round(axisSize.height) !== Math.round(updatedXAxisHeight)) {
@@ -326,6 +355,7 @@ const XAxisImpl = (props: PropsWithDefaults) => {
     label,
     xAxisId,
     height,
+    isOutsideLabel,
     synchronizedSettings,
   ]);
 

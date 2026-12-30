@@ -155,6 +155,7 @@ export type XAxisSettings = CartesianAxisSettings & {
   height: XAxisHeight;
   orientation: XAxisOrientation;
   heightHistory?: number[];
+  outsideLabelSpace?: number;
 };
 
 /**
@@ -208,10 +209,14 @@ const cartesianAxisSlice = createSlice({
       reducer(state, action: PayloadAction<{ prev: XAxisSettings; next: XAxisSettings }>) {
         const { prev, next } = action.payload;
         if (state.xAxis[prev.id] !== undefined) {
+          const outsideLabelSpace = state.xAxis[prev.id]?.outsideLabelSpace;
           if (prev.id !== next.id) {
             delete state.xAxis[prev.id];
           }
-          state.xAxis[next.id] = castDraft(next);
+          state.xAxis[next.id] = castDraft({
+            ...next,
+            outsideLabelSpace,
+          });
         }
       },
       prepare: prepareAutoBatched<{ prev: XAxisSettings; next: XAxisSettings }>(),
@@ -294,6 +299,13 @@ const cartesianAxisSlice = createSlice({
         };
       }
     },
+    updateXAxisOutsideLabelSpace(state, action: PayloadAction<{ id: AxisId; space: number }>) {
+      const { id, space } = action.payload;
+      const axis = state.xAxis[id];
+      if (axis && axis.outsideLabelSpace !== space) {
+        axis.outsideLabelSpace = space;
+      }
+    },
     updateXAxisHeight(state, action: PayloadAction<{ id: AxisId; height: number }>) {
       const { id, height } = action.payload;
       const axis = state.xAxis[id];
@@ -333,6 +345,7 @@ export const {
   removeZAxis,
   updateYAxisWidth,
   updateXAxisHeight,
+  updateXAxisOutsideLabelSpace,
 } = cartesianAxisSlice.actions;
 
 export const cartesianAxisReducer: Reducer<AxisMapState> = cartesianAxisSlice.reducer;
