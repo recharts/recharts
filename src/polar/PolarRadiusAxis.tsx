@@ -346,8 +346,12 @@ const renderAxisLine = (props: InsideProps, ticks: ReadonlyArray<TickItem>): Rea
 const renderTickItem = (option: Props['tick'], tickProps: any, value: string | number): ReactNode => {
   let tickItem;
 
-  if (React.isValidElement(option)) {
-    tickItem = React.cloneElement(option, tickProps);
+  if (React.isValidElement<Partial<BaseTickContentProps>>(option)) {
+    tickItem = React.cloneElement(option, {
+      ...tickProps,
+      // The formatter that the element already has wins over the one from the axis
+      tickFormatter: option.props.tickFormatter ?? tickProps.tickFormatter,
+    });
   } else if (typeof option === 'function') {
     tickItem = option(tickProps);
   } else {

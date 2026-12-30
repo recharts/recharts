@@ -1291,6 +1291,23 @@ describe('<PolarAngleAxis />', () => {
         expect(getLabels(container)).toEqual(expectedLabels);
       });
 
+      it.each([
+        { name: 'without tickFormatter', axisFormatter: undefined },
+        { name: 'with another tickFormatter', axisFormatter: tickFormatter },
+      ])('should keep the tickFormatter of a tick element on an axis $name', ({ axisFormatter }) => {
+        const { container } = render(
+          <RadarChart width={500} height={500} data={exampleRadarData}>
+            <PolarAngleAxis
+              dataKey="name"
+              tick={<CustomTick tickFormatter={value => `own ${value}`} />}
+              tickFormatter={axisFormatter}
+            />
+          </RadarChart>,
+        );
+
+        expect(getLabels(container)).toEqual(exampleRadarData.map(entry => `own ${entry.name}`));
+      });
+
       it('should pass tickFormatter to a tick element', () => {
         const { container } = render(
           <RadarChart width={500} height={500} data={exampleRadarData}>
