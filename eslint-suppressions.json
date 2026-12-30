@@ -192,11 +192,6 @@
       "count": 1
     }
   },
-  "src/chart/CartesianChart.tsx": {
-    "react-perf/jsx-no-new-object-as-prop": {
-      "count": 1
-    }
-  },
   "src/chart/ComposedChart.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
@@ -226,11 +221,6 @@
       "count": 1
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/chart/PolarChart.tsx": {
-    "react-perf/jsx-no-new-object-as-prop": {
       "count": 1
     }
   },
