@@ -11,7 +11,7 @@ import { useAppSelector } from '../../../src/state/hooks';
 import { ExpectAxisDomain, expectXAxisTicks } from '../../helper/expectAxisTicks';
 import { XAxisSettings } from '../../../src/state/cartesianAxisSlice';
 import { pageData } from '../../../storybook/stories/data';
-import { useIsPanorama } from '../../../src/context/PanoramaContext';
+import { usePanoramaId } from '../../../src/context/PanoramaContext';
 
 describe('<XAxis />', () => {
   const data = [
@@ -158,7 +158,7 @@ describe('<XAxis />', () => {
       const displayedDataSpy = vi.fn();
       const itemDataSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         axisSettingsSpy(useAppSelector(state => selectRenderableAxisSettings(state, 'xAxis', 0)));
         displayedDataSpy(useAppSelector(state => selectDisplayedData(state, 'xAxis', 0, isPanorama)));
         itemDataSpy(useAppSelector(state => selectCartesianGraphicalItemsData(state, 'xAxis', 0)));

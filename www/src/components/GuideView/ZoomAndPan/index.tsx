@@ -102,8 +102,8 @@ export function ZoomAndPanGuide() {
             </td>
           </tr>
           <tr>
-            <td>Shift + drag the plot</td>
-            <td>Draws a rectangle and zooms into it.</td>
+            <td>Shift + drag the plot or an axis</td>
+            <td>Draws a rectangle and zooms into it. Over an axis, selects a range of only that axis.</td>
             <td>
               <code>pointer</code>, <code>onSelect</code>, <code>selectionClassName</code>, <code>selectionStyle</code>
             </td>
@@ -302,8 +302,8 @@ export function ZoomAndPanGuide() {
       <p>
         The <code>regions</code> say where wheel, pointer and touch gestures may start: over the <code>{`'plot'`}</code>
         , the <code>{`'xAxis'`}</code> or the <code>{`'yAxis'`}</code>, by default all three. Elsewhere the input is
-        left to the page. A mouse or pen selection starts only on the plot, so it needs <code>{`'plot'`}</code> in the
-        list. The keyboard has no region. To use different inputs in different regions, render a component for each:
+        left to the page. The keyboard has no region. To use different inputs in different regions, render a component
+        for each:
       </p>
       <pre>{`import { defaultZoomWheelBindings, ZoomWheel } from 'recharts';
 

@@ -11,7 +11,7 @@ import {
   selectRenderedTicksOfAxis,
 } from './state/selectors/axisSelectors';
 import { useAppDispatch, useAppSelector, useAppStateReader } from './state/hooks';
-import { useIsPanorama } from './context/PanoramaContext';
+import { usePanoramaId } from './context/PanoramaContext';
 import { selectZoom, selectIsZoomed, selectIsZoomSupported } from './state/selectors/zoomSelectors';
 import { selectZoomGestureSettings } from './chart/zoom/zoomGestureSelectors';
 import type { ZoomGestureSettings } from './chart/zoom/zoomGestureSettings';
@@ -45,12 +45,12 @@ import { ActiveLabel } from './synchronisation/types';
 import { BandPosition } from './util/scale/RechartsScale';
 
 export const useXAxis = (xAxisId: AxisId): BaseAxisWithScale | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return useAppSelector(state => selectAxisWithScale(state, 'xAxis', xAxisId, isPanorama));
 };
 
 export const useYAxis = (yAxisId: AxisId): BaseAxisWithScale | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return useAppSelector(state => selectAxisWithScale(state, 'yAxis', yAxisId, isPanorama));
 };
 
@@ -97,7 +97,7 @@ export type InverseScaleFunction = (pixelValue: number) => unknown;
  * @public
  */
 export const useXAxisScale = (xAxisId: AxisId = defaultAxisId): ScaleFunction | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const scale = useAppSelector(state => selectAxisScale(state, 'xAxis', xAxisId, isPanorama));
   return scale?.map;
 };
@@ -125,7 +125,7 @@ export const useXAxisScale = (xAxisId: AxisId = defaultAxisId): ScaleFunction | 
  * @public
  */
 export const useYAxisScale = (yAxisId: AxisId = defaultAxisId): ScaleFunction | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const scale = useAppSelector(state => selectAxisScale(state, 'yAxis', yAxisId, isPanorama));
   return scale?.map;
 };
@@ -157,7 +157,7 @@ export const useYAxisScale = (yAxisId: AxisId = defaultAxisId): ScaleFunction | 
  * @public
  */
 export const useXAxisInverseScale = (xAxisId: AxisId = defaultAxisId): InverseScaleFunction | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return useAppSelector(state => selectAxisInverseScale(state, 'xAxis', xAxisId, isPanorama));
 };
 
@@ -180,7 +180,7 @@ export const useXAxisInverseScale = (xAxisId: AxisId = defaultAxisId): InverseSc
  * @public
  */
 export const useXAxisInverseDataSnapScale = (xAxisId: AxisId = defaultAxisId): InverseScaleFunction | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return useAppSelector(state => selectAxisInverseDataSnapScale(state, 'xAxis', xAxisId, isPanorama));
 };
 
@@ -233,7 +233,7 @@ export const useXAxisInverseTickSnapScale = (xAxisId: AxisId = defaultAxisId): I
  * @public
  */
 export const useYAxisInverseScale = (yAxisId: AxisId = defaultAxisId): InverseScaleFunction | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return useAppSelector(state => selectAxisInverseScale(state, 'yAxis', yAxisId, isPanorama));
 };
 
@@ -256,7 +256,7 @@ export const useYAxisInverseScale = (yAxisId: AxisId = defaultAxisId): InverseSc
  * @public
  */
 export const useYAxisInverseDataSnapScale = (yAxisId: AxisId = defaultAxisId): InverseScaleFunction | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return useAppSelector(state => selectAxisInverseDataSnapScale(state, 'yAxis', yAxisId, isPanorama));
 };
 
@@ -702,7 +702,7 @@ export const useActiveTooltipDataPoints = <T = unknown>(): ReadonlyArray<T> | un
  * @public
  */
 export const useXAxisDomain = (xAxisId: AxisId = defaultAxisId): NumberDomain | CategoricalDomain | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return useAppSelector(state => selectAxisDomain(state, 'xAxis', xAxisId, isPanorama));
 };
 
@@ -725,7 +725,7 @@ export const useXAxisDomain = (xAxisId: AxisId = defaultAxisId): NumberDomain | 
  * @public
  */
 export const useYAxisDomain = (yAxisId: AxisId = defaultAxisId): NumberDomain | CategoricalDomain | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return useAppSelector(state => selectAxisDomain(state, 'yAxis', yAxisId, isPanorama));
 };
 

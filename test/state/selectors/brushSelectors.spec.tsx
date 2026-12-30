@@ -3,17 +3,17 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { useAppSelector } from '../../../src/state/hooks';
 import { BarChart, Brush, Customized } from '../../../src';
-import { selectBrushHeight } from '../../../src/state/selectors/selectChartOffsetInternal';
+import { selectTotalBrushHeight } from '../../../src/state/brushSlice';
 import { shouldReturnFromInitialState, shouldReturnUndefinedOutOfContext } from '../../helper/selectorTestHelpers';
 
-describe('selectBrushHeight', () => {
-  shouldReturnUndefinedOutOfContext(selectBrushHeight);
-  shouldReturnFromInitialState(selectBrushHeight, 0);
+describe('selectTotalBrushHeight', () => {
+  shouldReturnUndefinedOutOfContext(selectTotalBrushHeight);
+  shouldReturnFromInitialState(selectTotalBrushHeight, 0);
 
   it('should return brush height if set', () => {
     const heightSpy = vi.fn();
     const Comp = (): null => {
-      const height = useAppSelector(selectBrushHeight);
+      const height = useAppSelector(selectTotalBrushHeight);
       heightSpy(height);
       return null;
     };
