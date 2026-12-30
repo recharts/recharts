@@ -123,7 +123,7 @@ export type {
 export type { ZoomAxisBinding, ZoomGestureModifier, ZoomModifierBinding } from './chart/zoom/ZoomGestureApi';
 export { zoomBindingsX, zoomBindingsXY, zoomBindingsY } from './chart/zoom/zoomBindingPresets';
 export type {
-  ZoomGestureRegion,
+  ChartRegion,
   ZoomGestureSettings,
   ZoomKeyboardGestureSettings,
   ZoomPointerGestureSettings,
@@ -219,6 +219,8 @@ export type {
   Coordinate,
   PolarCoordinate,
   NumberDomain,
+  CategoricalDomain,
+  CategoricalDomainItem,
   Margin,
   AxisDomainItem,
   Padding,

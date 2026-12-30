@@ -11,13 +11,13 @@ import { DataKey } from './types';
  * @param item dataKey and axis IDs of the graphical item, with defaults already applied
  * @returns effective dataKey, or undefined if neither the item nor its value axis define one
  */
-export function useEffectiveDataKey({
+export function useEffectiveDataKey<DataPointType>({
   dataKey,
   xAxisId,
   yAxisId,
   angleAxisId,
   radiusAxisId,
-}: GraphicalItemDataKeySource): DataKey<unknown> | undefined {
+}: GraphicalItemDataKeySource<DataPointType>): DataKey<DataPointType> | DataKey<unknown> | undefined {
   return (
     useAppSelector(state => selectEffectiveDataKey(state, { dataKey, xAxisId, yAxisId, angleAxisId, radiusAxisId })) ??
     dataKey

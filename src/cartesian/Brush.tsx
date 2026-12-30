@@ -295,26 +295,23 @@ function getNameFromUnknown(value: unknown): string | undefined {
   return undefined;
 }
 
-function getAriaLabelText(data: ReadonlyArray<unknown>, index: number, dataKey: Props['dataKey']): string | undefined {
-  const name = getNameFromUnknown(data[index]);
-  if (name != null) {
-    return name;
-  }
-  if (dataKey == null) {
-    return undefined;
-  }
+function getTickLabels(
+  data: ChartData,
+  index: number,
+  dataKey: Props['dataKey'],
+  tickFormatter: BrushTickFormatter | undefined,
+): { text: string | number; ariaText: string | undefined } {
   const value = getValueByDataKey(data[index], dataKey);
-  return isNotNil(value) ? String(value) : undefined;
+  const text = value === undefined ? index : value;
+  if (typeof tickFormatter === 'function') {
+    const formatted = tickFormatter(text, index);
+    return { text: formatted, ariaText: String(formatted) };
+  }
+  const ariaText = getNameFromUnknown(data[index]) ?? (isNotNil(value) ? String(value) : undefined);
+  return { text, ariaText };
 }
 
-function getAriaLabel(
-  data: ReadonlyArray<unknown>,
-  startIndex: number,
-  endIndex: number,
-  dataKey: Props['dataKey'],
-): string | undefined {
-  const start = getAriaLabelText(data, startIndex, dataKey);
-  const end = getAriaLabelText(data, endIndex, dataKey);
+function getAriaLabel(start: string | undefined, end: string | undefined): string | undefined {
   if (start == null || end == null) {
     return undefined;
   }
@@ -326,6 +323,8 @@ function TravellerLayer({
   isFocused,
   travellerX,
   valueIndex,
+  valueText,
+  ariaLabel,
   id,
   onMouseEnter,
   onMouseLeave,
@@ -345,6 +344,8 @@ function TravellerLayer({
    * Whether this traveller had the keyboard focus last.
    */
   isFocused: boolean;
+  valueText: string | undefined;
+  ariaLabel: string | undefined;
   otherProps: BrushLayoutProps;
   onMouseEnter: (e: BrushPointerEvent) => void;
   onMouseLeave: (e: BrushPointerEvent) => void;
@@ -354,19 +355,7 @@ function TravellerLayer({
   onFocus: (id: BrushTravellerId) => void;
   onBlur: () => void;
 }) {
-  const {
-    y,
-    x: xFromProps,
-    travellerWidth,
-    height,
-    traveller,
-    ariaLabel,
-    data,
-    startIndex,
-    endIndex,
-    dataKey,
-  } = otherProps;
-  const { travellerStyleProps } = otherProps;
+  const { y, x: xFromProps, travellerWidth, height, traveller, data, travellerStyleProps } = otherProps;
   const x = Math.max(travellerX, xFromProps);
   const travellerProps: TravellerProps = {
     ...svgPropertiesNoEvents(otherProps),
@@ -407,8 +396,6 @@ function TravellerLayer({
     }
   }, [onBlur]);
 
-  const ariaLabelBrush = ariaLabel || getAriaLabel(data, startIndex, endIndex, dataKey);
-
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<SVGGElement>) => {
       if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) {
@@ -428,11 +415,11 @@ function TravellerLayer({
       ref={ref}
       tabIndex={0}
       role="slider"
-      aria-label={ariaLabelBrush}
+      aria-label={ariaLabel}
       aria-valuemin={0}
       aria-valuemax={data.length - 1}
       aria-valuenow={valueIndex}
-      aria-valuetext={getAriaLabelText(data, valueIndex, dataKey)}
+      aria-valuetext={valueText}
       className="recharts-brush-traveller"
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
@@ -450,24 +437,6 @@ function TravellerLayer({
       />
     </Layer>
   );
-}
-
-type TextOfTickProps = {
-  index: number;
-  data: ChartData;
-  dataKey: Props['dataKey'];
-  tickFormatter: BrushTickFormatter | undefined;
-};
-
-/*
- * This one cannot be a React Component because React is not happy with it returning only string | number.
- * React wants a full React.JSX.Element but that is not compatible with Text component.
- */
-function getTextOfTick(props: TextOfTickProps): number | string {
-  const { index, data, tickFormatter, dataKey } = props;
-  const text: string | number = getValueByDataKey(data[index], dataKey, index);
-
-  return typeof tickFormatter === 'function' ? tickFormatter(text, index) : text;
 }
 
 function Background({
@@ -489,27 +458,21 @@ function Background({
 }
 
 function BrushText({
-  startIndex,
-  endIndex,
+  startText,
+  endText,
   y,
   height,
   travellerWidth,
   stroke,
-  tickFormatter,
-  dataKey,
-  data,
   startX,
   endX,
 }: {
-  startIndex: number;
-  endIndex: number;
+  startText: string | number;
+  endText: string | number;
   y: number;
   height: number;
   travellerWidth: number;
   stroke: string | undefined;
-  tickFormatter: BrushTickFormatter | undefined;
-  dataKey: Props['dataKey'];
-  data: ChartData;
   startX: number;
   endX: number;
 }) {
@@ -522,10 +485,10 @@ function BrushText({
   return (
     <Layer className="recharts-brush-texts">
       <Text textAnchor="end" verticalAnchor="middle" x={startX - offset} y={y + height / 2} {...attrs}>
-        {getTextOfTick({ index: startIndex, tickFormatter, dataKey, data })}
+        {startText}
       </Text>
       <Text textAnchor="start" verticalAnchor="middle" x={endX + travellerWidth + offset} y={y + height / 2} {...attrs}>
-        {getTextOfTick({ index: endIndex, tickFormatter, dataKey, data })}
+        {endText}
       </Text>
     </Layer>
   );
@@ -667,11 +630,21 @@ function BrushInternal(props: BrushInternalProps) {
     return null;
   }
 
+  const start = getTickLabels(data, leftIndex, dataKey, tickFormatter);
+  const end = getTickLabels(data, rightIndex, dataKey, tickFormatter);
+  const ariaLabel = props.ariaLabel || getAriaLabel(start.ariaText, end.ariaText);
   const style = generatePrefixStyle('userSelect', 'none');
 
   return (
     <ZIndexLayer zIndex={getZIndexFromUnknown(props, 0)}>
-      <Layer className={clsx('recharts-brush', className)} style={style}>
+      <Layer
+        className={clsx('recharts-brush', className)}
+        style={style}
+        // A Brush can be placed over the plot area, where a drag on it must not start a zoom gesture of the chart too,
+        // and where the pointer must not show the tooltip of the data behind it.
+        data-recharts-zoom-interaction-island
+        data-recharts-plot-overlay
+      >
         {fillDefinition != null && <defs>{fillDefinition}</defs>}
         <Background x={x} y={calculatedY} width={width} height={height} fill={fill} stroke={stroke} />
         {React.Children.toArray(children).length > 0 && (
@@ -694,6 +667,8 @@ function BrushInternal(props: BrushInternalProps) {
         <TravellerLayer
           travellerX={startX}
           valueIndex={leftIndex}
+          valueText={start.ariaText}
+          ariaLabel={ariaLabel}
           id="startX"
           isFocused={focusedTraveller === 'startX'}
           otherProps={travellerProps}
@@ -708,6 +683,8 @@ function BrushInternal(props: BrushInternalProps) {
         <TravellerLayer
           travellerX={endX}
           valueIndex={rightIndex}
+          valueText={end.ariaText}
+          ariaLabel={ariaLabel}
           id="endX"
           isFocused={focusedTraveller === 'endX'}
           otherProps={travellerProps}
@@ -721,15 +698,12 @@ function BrushInternal(props: BrushInternalProps) {
         />
         {(isTextActive || isDragging || focusedTraveller != null || alwaysShowText) && (
           <BrushText
-            startIndex={leftIndex}
-            endIndex={rightIndex}
+            startText={start.text}
+            endText={end.text}
             y={calculatedY}
             height={height}
             travellerWidth={travellerWidth}
             stroke={stroke}
-            tickFormatter={tickFormatter}
-            dataKey={dataKey}
-            data={data}
             startX={startX}
             endX={endX}
           />

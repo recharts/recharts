@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { forwardRef } from 'react';
+import { forwardRef, useMemo } from 'react';
 import { ChartOptions } from '../state/optionsSlice';
 import { RechartsStoreProvider } from '../state/RechartsStoreProvider';
 import { ChartDataContextProvider } from '../context/chartDataContext';
@@ -54,16 +54,19 @@ export const CartesianChart = forwardRef<SVGSVGElement, CartesianChartOptions>(f
     categoricalChartProps,
   } = props;
 
-  const options: ChartOptions = {
-    chartName,
-    defaultTooltipEventType,
-    validateTooltipEventTypes,
-    tooltipPayloadSearcher,
-    eventEmitter: undefined,
-  };
+  const preloadedState = useMemo(() => {
+    const options: ChartOptions = {
+      chartName,
+      defaultTooltipEventType,
+      validateTooltipEventTypes,
+      tooltipPayloadSearcher,
+      eventEmitter: undefined,
+    };
+    return { options };
+  }, [chartName, defaultTooltipEventType, validateTooltipEventTypes, tooltipPayloadSearcher]);
 
   return (
-    <RechartsStoreProvider preloadedState={{ options }} reduxStoreName={categoricalChartProps.id ?? chartName}>
+    <RechartsStoreProvider preloadedState={preloadedState} reduxStoreName={categoricalChartProps.id ?? chartName}>
       <ChartDataContextProvider chartData={categoricalChartProps.data} />
       <ReportMainChartProps layout={rootChartProps.layout} margin={rootChartProps.margin} />
       <ReportEventSettings

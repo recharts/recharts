@@ -15,7 +15,7 @@ import {
   ZoomPointer,
   ZoomWheel,
 } from '../../src';
-import type { ZoomAndPanProps, ZoomGestureRegion } from '../../src';
+import type { ZoomAndPanProps, ChartRegion } from '../../src';
 import { assertNotNull } from '../helper/assertNotNull';
 import { splitZoomProps, ZoomTestProps, ZoomViewportProbe } from '../helper/splitZoomProps';
 
@@ -149,12 +149,12 @@ describe('zoom gesture regions', () => {
  * Points of a 400 x 300 chart with a 60px YAxis on the left and a 30px XAxis at the bottom. In every
  * chart below, the plot spans 65px to 395px horizontally and 5px to 265px vertically.
  */
-const points: Record<ZoomGestureRegion, { clientX: number; clientY: number }> = {
+const points: Record<ChartRegion, { clientX: number; clientY: number }> = {
   plot: { clientX: 200, clientY: 150 },
   xAxis: { clientX: 200, clientY: 280 },
   yAxis: { clientX: 30, clientY: 150 },
 };
-const allRegions: ReadonlyArray<ZoomGestureRegion> = ['plot', 'xAxis', 'yAxis'];
+const allRegions: ReadonlyArray<ChartRegion> = ['plot', 'xAxis', 'yAxis'];
 const zoomedIn = { x: { start: 0.3, end: 0.6 }, y: { start: 0.3, end: 0.6 } };
 
 const charts = [
@@ -239,14 +239,14 @@ const gestures: ReadonlyArray<{ name: string; perform: (target: Element, at: (ty
 ];
 
 /** The dimensions that a gesture changes in each region. */
-const dimensions: Record<ZoomGestureRegion, ReadonlyArray<'x' | 'y'>> = {
+const dimensions: Record<ChartRegion, ReadonlyArray<'x' | 'y'>> = {
   plot: ['x', 'y'],
   xAxis: ['x'],
   yAxis: ['y'],
 };
 
 describe.each(charts)('regions in a $name chart', ({ layout, reversed }) => {
-  function renderZoomedChart(regions: ReadonlyArray<ZoomGestureRegion>) {
+  function renderZoomedChart(regions: ReadonlyArray<ChartRegion>) {
     const onViewportChange = vi.fn();
     const { container } = render(
       <LineChart width={400} height={300} data={data} layout={layout}>
@@ -273,7 +273,7 @@ describe.each(charts)('regions in a $name chart', ({ layout, reversed }) => {
       [['plot', 'yAxis']],
       [['xAxis', 'yAxis']],
       [['plot', 'xAxis', 'yAxis']],
-    ] satisfies ReadonlyArray<[ReadonlyArray<ZoomGestureRegion>]>)('works only in %j', regions => {
+    ] satisfies ReadonlyArray<[ReadonlyArray<ChartRegion>]>)('works only in %j', regions => {
       allRegions.forEach(region => {
         const { wrapper, onViewportChange } = renderZoomedChart(regions);
         perform(wrapper, points[region]);
@@ -394,7 +394,7 @@ describe('selection over an axis', () => {
         <ZoomPointer regions={['xAxis', 'yAxis']} />
       </>,
     );
-    const isSelecting = (region: ZoomGestureRegion): boolean => {
+    const isSelecting = (region: ChartRegion): boolean => {
       const { clientX, clientY } = points[region];
       fireEvent.pointerDown(wrapper, { ...mouse, clientX, clientY });
       fireEvent.pointerMove(window, { ...mouse, clientX: clientX + 20, clientY: clientY + 20 });
