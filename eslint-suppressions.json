@@ -654,11 +654,6 @@
       "count": 1
     }
   },
-  "storybook/stories/Examples/LineChart/CustomLineShapeChart.stories.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
   "storybook/stories/Examples/LineChart/DualLineChart.stories.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
