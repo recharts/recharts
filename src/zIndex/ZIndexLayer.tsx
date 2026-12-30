@@ -5,7 +5,7 @@ import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { selectZIndexPortalElement } from './zIndexSelectors';
 import { registerZIndexPortal, unregisterZIndexPortal } from '../state/zIndexSlice';
 import { useIsInChartContext } from '../context/chartLayoutContext';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
 
 /**
  * @since 3.4
@@ -68,7 +68,7 @@ export function ZIndexLayer({ zIndex, children }: ZIndexLayerProps) {
    */
   const shouldRenderInPortal = isInChartContext && zIndex !== undefined && zIndex !== 0;
 
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
 
   /**
    * When zIndex changes, the new portal element is not immediately available because

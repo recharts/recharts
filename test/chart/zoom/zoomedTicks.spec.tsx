@@ -182,8 +182,11 @@ describe('ticks of a zoomed axis', () => {
 
   // The end of the window moves over the tick at index 5040, where a new block of ticks starts.
   it('keeps the labels moving on a very deeply zoomed axis with a lot of data', () => {
-    const { container } = renderChart(6000);
-    expectLabelsToFollowPan(panByPixels(container, 4989 / 5999, 0.01, 30), 2);
+    // This many ticks are slow to render, so there are only as many as it takes to start the second block, and only
+    // a few steps around its start. Repeating the texts, which are still unique in the window, saves measuring them.
+    const lastIndex = 5099;
+    const { container } = renderChart(lastIndex + 1, { tickFormatter: (name: string) => name.slice(-2) });
+    expectLabelsToFollowPan(panByPixels(container, 4979.5 / lastIndex, 60 / lastIndex, 8), 2);
   });
 
   it('draws the grid lines at the ticks', () => {

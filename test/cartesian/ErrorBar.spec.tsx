@@ -9,7 +9,7 @@ import {
 } from '../../src/state/selectors/axisSelectors';
 import { expectBars } from '../helper/expectBars';
 import { expectScatterPoints } from '../helper/expectScatterPoints';
-import { useIsPanorama } from '../../src/context/PanoramaContext';
+import { usePanoramaId } from '../../src/context/PanoramaContext';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
 import { expectLastCalledWith } from '../helper/expectLastCalledWith';
 import { assertNotNull } from '../helper/assertNotNull';
@@ -1328,7 +1328,7 @@ describe('<ErrorBar />', () => {
 
       test('selectAxisDomainIncludingNiceTicks', () => {
         const { spy, rerender } = renderTestCase(state =>
-          selectAxisDomainIncludingNiceTicks(state, 'yAxis', 0, useIsPanorama()),
+          selectAxisDomainIncludingNiceTicks(state, 'yAxis', 0, usePanoramaId()),
         );
         expect(spy).toHaveBeenCalledWith([0, 3400]);
         expect(spy).toHaveBeenCalledTimes(3);
@@ -1502,7 +1502,7 @@ describe('<ErrorBar />', () => {
 
       test('selectAxisDomainIncludingNiceTicks', () => {
         const { spy, rerender } = renderTestCase(state =>
-          selectAxisDomainIncludingNiceTicks(state, 'yAxis', 0, useIsPanorama()),
+          selectAxisDomainIncludingNiceTicks(state, 'yAxis', 0, usePanoramaId()),
         );
         expect(spy).toHaveBeenCalledWith([0, 3400]);
         expect(spy).toHaveBeenCalledTimes(3);
@@ -1793,7 +1793,7 @@ describe('<ErrorBar />', () => {
 
       test('selectAxisDomainIncludingNiceTicks', () => {
         const { spy, rerender } = renderTestCase(state =>
-          selectAxisDomainIncludingNiceTicks(state, 'xAxis', 0, useIsPanorama()),
+          selectAxisDomainIncludingNiceTicks(state, 'xAxis', 0, usePanoramaId()),
         );
         expect(spy).toHaveBeenCalledWith([0, 3400]);
         expect(spy).toHaveBeenCalledTimes(3);
@@ -2047,7 +2047,7 @@ describe('<ErrorBar />', () => {
 
       test('selectAxisDomainIncludingNiceTicks', () => {
         const { spy, rerender } = renderTestCase(state =>
-          selectAxisDomainIncludingNiceTicks(state, 'xAxis', 0, useIsPanorama()),
+          selectAxisDomainIncludingNiceTicks(state, 'xAxis', 0, usePanoramaId()),
         );
         expect(spy).toHaveBeenCalledWith([0, 3400]);
         expect(spy).toHaveBeenCalledTimes(3);

@@ -1,3 +1,9 @@
+> [!WARNING]
+> **Storybook is deprecated and will be removed. Do not add new stories.**
+> Add an example to the website in `www` instead, see
+> [`.agents/skills/example/SKILL.md`](../.agents/skills/example/SKILL.md).
+> The notes below are only for maintaining the existing stories.
+
 # Goal
 
 Storybook is a tool for developing UI components in isolation. It makes building UIs organized and efficient.
