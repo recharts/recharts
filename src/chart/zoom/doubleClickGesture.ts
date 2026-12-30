@@ -8,7 +8,7 @@ import {
   ZoomBindingMatch,
   ZoomGestureInstaller,
 } from './ZoomGestureApi';
-import { dimensionsToAxis, regionDimensions } from './dragGesture';
+import { dimensionsToAxis, DragRegion, isDragRegion, regionDimensions } from './dragGesture';
 import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
 import {
   CLICK_MOVEMENT_TOLERANCE,
@@ -20,6 +20,8 @@ import {
 export type DoubleClickGestureConfig = {
   /** Deepest zoom-in, as a zoom factor: `25` shows a 25th of the axis. */
   maxZoom: number;
+  /** Where a click or double-click is handled. */
+  regions: ReadonlyArray<DragRegion>;
   zoomFactor: number;
   bindings: ZoomPointerBindings;
   pointerState?: PointerGestureState;
@@ -75,7 +77,7 @@ export function doubleClickGestureStep(
   geometry: Pick<ZoomGestureGeometry, 'pointerRegion' | 'plotFractions'>,
 ): ZoomGestureStep {
   const step = emptyZoomGestureStep();
-  const { zoomFactor, pointerState, bindings } = config;
+  const { regions, zoomFactor, pointerState, bindings } = config;
   if ((event.type !== 'click' && event.type !== 'dblclick') || event.button !== 0 || pointerState?.dragged) {
     return step;
   }
@@ -83,7 +85,7 @@ export function doubleClickGestureStep(
     return step;
   }
   const region = geometry.pointerRegion(event.clientX, event.clientY, event.target);
-  if (region !== 'plot' && region !== 'xAxis' && region !== 'yAxis') {
+  if (!isDragRegion(region) || !regions.includes(region)) {
     return step;
   }
   const pointerType = clickPointerType(event, pointerState);

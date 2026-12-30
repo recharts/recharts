@@ -198,6 +198,7 @@ describe('Documentation Examples Coverage', () => {
     'AxisViewport',
     'useZoom',
     'useZoomGestures',
+    'useVisibleDataRange',
     'useZoomGestureMatcher',
     'ZoomGestureMatch',
     'UseZoomResult',

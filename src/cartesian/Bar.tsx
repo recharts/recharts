@@ -8,6 +8,7 @@ import {
   ReactNode,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -68,8 +69,9 @@ import { selectBarRectangles } from '../state/selectors/barSelectors';
 import { selectBarStackRowIndexes } from '../state/selectors/barStackSelectors';
 import { BaseAxisWithScale } from '../state/selectors/axisSelectors';
 import { useAppSelector } from '../state/hooks';
-import { useIsPanorama } from '../context/PanoramaContext';
-import { selectActiveTooltipDataKey, selectActiveTooltipIndex } from '../state/selectors/tooltipSelectors';
+import { usePanoramaId } from '../context/PanoramaContext';
+import { selectActiveTooltipDataKey } from '../state/selectors/tooltipSelectors';
+import { selectActiveRowIndex } from '../state/selectors/activeRowSelectors';
 import { SetLegendPayload } from '../state/SetLegendPayload';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
 import { RegisterGraphicalItemId } from '../context/RegisterGraphicalItemId';
@@ -600,6 +602,7 @@ const computeLegendPayloadFromBarData = (
 const SetBarTooltipEntrySettings = React.memo(
   ({
     dataKey,
+    data,
     stroke,
     strokeWidth,
     fill,
@@ -612,27 +615,41 @@ const SetBarTooltipEntrySettings = React.memo(
     unthemedColors,
   }: Pick<
     InternalProps,
-    'dataKey' | 'stroke' | 'strokeWidth' | 'fill' | 'name' | 'hide' | 'unit' | 'formatter' | 'tooltipType' | 'id'
+    | 'dataKey'
+    | 'data'
+    | 'stroke'
+    | 'strokeWidth'
+    | 'fill'
+    | 'name'
+    | 'hide'
+    | 'unit'
+    | 'formatter'
+    | 'tooltipType'
+    | 'id'
   > & { unthemedColors: UnthemedColors | undefined }) => {
-    const tooltipEntrySettings: TooltipPayloadConfiguration = {
-      dataDefinedOnItem: undefined,
-      getPosition: noop,
-      getEntryColor: entry => getEntryColor(entry, fill, stroke, unthemedColors),
-      settings: {
-        stroke,
-        strokeWidth,
-        fill,
-        dataKey,
-        nameKey: undefined,
-        name: getTooltipNameProp(name, dataKey),
-        hide,
-        type: tooltipType,
-        color: fill,
-        unit,
-        formatter,
-        graphicalItemId: id,
-      },
-    };
+    const tooltipEntrySettings: TooltipPayloadConfiguration = useMemo(
+      () => ({
+        // Bar with an empty array draws the data of the chart
+        dataDefinedOnItem: data?.length ? data : undefined,
+        getPosition: noop,
+        getEntryColor: entry => getEntryColor(entry, fill, stroke, unthemedColors),
+        settings: {
+          stroke,
+          strokeWidth,
+          fill,
+          dataKey,
+          nameKey: undefined,
+          name: getTooltipNameProp(name, dataKey),
+          hide,
+          type: tooltipType,
+          color: fill,
+          unit,
+          formatter,
+          graphicalItemId: id,
+        },
+      }),
+      [data, fill, stroke, unthemedColors, strokeWidth, dataKey, name, hide, tooltipType, unit, formatter, id],
+    );
     return <SetTooltipEntrySettings tooltipEntrySettings={tooltipEntrySettings} />;
   },
 );
@@ -668,7 +685,7 @@ const defaultLegacyBarBackgroundProps: ColorStyles2D = {
 };
 
 function BarBackground(props: BarBackgroundProps) {
-  const activeIndex = useAppSelector(selectActiveTooltipIndex);
+  const activeIndex = useAppSelector(state => selectActiveRowIndex(state, props.allOtherBarProps.id));
 
   const { data, dataKey, background: backgroundFromProps, allOtherBarProps } = props;
   const backgroundProps = svgPropertiesNoEventsFromUnknown(backgroundFromProps);
@@ -805,10 +822,11 @@ function BarRectangleWithActiveState(
     entry: BarRectangleItem;
     index: number;
     dataKey: Props['dataKey'];
+    id: GraphicalItemId;
   },
 ) {
-  const { shape, activeBar, baseProps, entryStyleOverrides, themedActiveStyles, entry, index, dataKey } = props;
-  const activeIndex = useAppSelector(selectActiveTooltipIndex);
+  const { shape, activeBar, baseProps, entryStyleOverrides, themedActiveStyles, entry, index, dataKey, id } = props;
+  const activeIndex = useAppSelector(state => selectActiveRowIndex(state, id));
   const activeDataKey = useAppSelector(selectActiveTooltipDataKey);
   /*
    * Bars support stacking, meaning that there can be multiple bars at the same x value.
@@ -820,7 +838,7 @@ function BarRectangleWithActiveState(
    * With shared Tooltip, the activeDataKey is undefined.
    *
    * We use entry.originalDataIndex to match against activeIndex because the render index parameter
-   * is based on the filtered array, while activeIndex is based on the pre-filter displayed data slice.
+   * is based on the filtered array, while activeIndex is based on all the data of this Bar.
    * When entries are filtered out (for example null/zero-dimension bars), these indices can differ.
    */
   const isActive: boolean =
@@ -978,7 +996,7 @@ function BarRectangles({
   const onClickFromContext = useMouseClickItemDispatch(onItemClickFromProps, dataKey, id);
   const isBarOffScreen = useIsBarOffScreen(props);
   const stackId = useStackId(undefined);
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const rowIndexes = useAppSelector(state =>
     stackId == null ? undefined : selectBarStackRowIndexes(state, props, isPanorama),
   );
@@ -1032,6 +1050,7 @@ function BarRectangles({
                 entry={paintedEntry}
                 index={i}
                 dataKey={dataKey}
+                id={id}
                 animationElapsedTime={animationElapsedTime}
                 isAnimating={isAnimating}
                 isEntrance={isEntrance}
@@ -1039,7 +1058,7 @@ function BarRectangles({
             ) : (
               /*
                * If the `activeBar` prop is falsy, then let's call the variant without hooks.
-               * Using the `selectActiveTooltipIndex` selector is usually fast
+               * Using the `selectActiveRowIndex` selector is usually fast
                * but in charts with large-ish amount of data even the few nanoseconds add up to a noticeable jank.
                * If the activeBar is false then we don't need to know which index is active - because we won't use it anyway.
                * So let's just skip the hooks altogether. That way, React can skip rendering the component,
@@ -1379,7 +1398,7 @@ function BarImpl(props: BarImplProps) {
   const { needClip } = useNeedsClip(xAxisId, yAxisId);
   const layout = useChartLayout();
 
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
 
   /*
    * `cells` is an argument to the memoized selector below, so it has to be referentially stable,
@@ -1622,7 +1641,7 @@ function BarFn(propsWithFillObject: Props) {
   const props = resolveDefaultProps({ ...outsideProps, dataKey }, defaultBarProps);
   // stackId may arrive from props or from BarStack context
   const stackId = useStackId(props.stackId);
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
 
   const themeFill = outsideProps.fill ?? graphicalItemStyle?.fill;
   const themeStroke = outsideProps.stroke ?? graphicalItemStyle?.stroke;
@@ -1649,6 +1668,7 @@ function BarFn(propsWithFillObject: Props) {
           />
           <SetBarTooltipEntrySettings
             dataKey={props.dataKey}
+            data={props.data}
             stroke={themedProps.stroke ?? props.stroke}
             strokeWidth={themedProps.strokeWidth ?? props.strokeWidth}
             fill={themedProps.fill ?? props.fill}

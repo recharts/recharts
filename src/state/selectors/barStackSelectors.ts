@@ -6,22 +6,23 @@ import { selectDisplayedStackedData, selectUnfilteredCartesianItems } from './ax
 import type { CartesianGraphicalItemSettings } from '../graphicalItemsSlice';
 import { selectBarRectangles } from './barSelectors';
 import { selectChartLayout } from '../../context/chartLayoutContext';
+import type { PanoramaId } from '../../context/PanoramaContext';
 
 const pickStackId = (state: RechartsRootState, stackId: NormalizedStackId): NormalizedStackId => stackId;
 
-const pickIsPanorama = (state: RechartsRootState, stackId: NormalizedStackId, isPanorama: boolean): boolean =>
+const pickIsPanorama = (state: RechartsRootState, stackId: NormalizedStackId, isPanorama: PanoramaId): PanoramaId =>
   isPanorama;
 
 export const selectAllBarsInStack: (
   state: RechartsRootState,
   stackId: NormalizedStackId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => ReadonlyArray<BarSettings> = createSelector(
   [pickStackId, selectUnfilteredCartesianItems, pickIsPanorama],
   (
     stackId: NormalizedStackId,
     allItems: ReadonlyArray<CartesianGraphicalItemSettings>,
-    isPanorama: boolean,
+    isPanorama: PanoramaId,
   ): ReadonlyArray<BarSettings> => {
     return allItems
       .filter(i => i.type === 'bar')
@@ -35,7 +36,7 @@ export const selectAllBarsInStack: (
 export const selectBarStackRowIndexes = (
   state: RechartsRootState,
   bar: Pick<BarSettings, 'id' | 'xAxisId' | 'yAxisId'>,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ): ReadonlyArray<number> | undefined => {
   const stackedData =
     selectChartLayout(state) === 'horizontal'
@@ -80,7 +81,7 @@ export const expandRectangle = (
 const combineStackRects: (
   state: RechartsRootState,
   stackId: NormalizedStackId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => ReadonlyArray<BarStackItem | undefined> = (state, stackId, isPanorama) => {
   const bars = selectAllBarsInStack(state, stackId, isPanorama);
   const stackRects: Array<BarStackItem | undefined> = [];
@@ -98,7 +99,7 @@ const combineStackRects: (
 export const selectStackRects: (
   state: RechartsRootState,
   stackId: NormalizedStackId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => ReadonlyArray<BarStackItem | undefined> = createSelector(
   [state => state, pickStackId, pickIsPanorama],
   combineStackRects,
@@ -136,7 +137,7 @@ export const combineMaxStrokeWidthOfStack = (allBars: ReadonlyArray<Pick<BarSett
 export const selectMaxStrokeWidthOfStack: (
   state: RechartsRootState,
   stackId: NormalizedStackId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => number = createSelector([selectAllBarsInStack], combineMaxStrokeWidthOfStack);
 
 /**
