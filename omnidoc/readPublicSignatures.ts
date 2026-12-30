@@ -24,7 +24,16 @@ type TypeReference = {
   id: TypeId;
   /** Undefined when users see the type by its name. */
   mixin: Mixin | undefined;
+  /** True for `Internal` in `type Alias = Internal`. */
+  isPlainAlias: boolean;
+  /** True for `typeof Internal`, which has the static members of a class instead of the instance ones. */
+  isTypeof: boolean;
 };
+
+/**
+ * Which members of a class a declaration exposes. A class that is public itself exposes both.
+ */
+type ClassSide = 'instance' | 'static' | 'both';
 
 const ROOT = '/types';
 
@@ -81,20 +90,23 @@ function isMappingUtility(name: Node): boolean {
   return MAPPING_UTILITIES.has(name.getText()) && (name.getSymbol()?.getDeclarations() ?? []).length === 0;
 }
 
+function isMember(node: Node): boolean {
+  return (
+    Node.isPropertyDeclaration(node) ||
+    Node.isPropertySignature(node) ||
+    Node.isMethodDeclaration(node) ||
+    Node.isMethodSignature(node) ||
+    Node.isGetAccessorDeclaration(node) ||
+    Node.isSetAccessorDeclaration(node)
+  );
+}
+
 /**
  * These have no type name to export, so when a declaration references them with `typeof`,
  * the types that they mention count as mentioned by that declaration.
  */
 function isValue(node: Node): boolean {
-  return (
-    Node.isFunctionDeclaration(node) ||
-    Node.isVariableDeclaration(node) ||
-    Node.isPropertyDeclaration(node) ||
-    Node.isPropertySignature(node) ||
-    Node.isMethodDeclaration(node) ||
-    Node.isMethodSignature(node) ||
-    Node.isGetAccessorDeclaration(node)
-  );
+  return Node.isFunctionDeclaration(node) || Node.isVariableDeclaration(node) || isMember(node);
 }
 
 const everyMember: IsExposed = () => true;
@@ -105,6 +117,9 @@ const noMember: IsExposed = () => false;
  */
 function getLiteralKeys(keys: Node): ReadonlySet<unknown> | undefined {
   const type = keys.getType();
+  if (type.isNever()) {
+    return new Set();
+  }
   const parts = type.isUnion() ? type.getUnionTypes() : [type];
   return parts.every(part => part.isStringLiteral()) ? new Set(parts.map(part => part.getLiteralValue())) : undefined;
 }
@@ -155,28 +170,42 @@ function getMixin(reference: Node, declaration: Node): Mixin | undefined {
 }
 
 /**
- * Returns true for a member that belongs to the declaration itself, and that the given filter hides.
+ * Returns true for a member that belongs to the declaration itself, and that users of the declaration do not see.
  */
-function isHiddenMember(node: Node, declaration: Node, isExposed: IsExposed): boolean {
-  if (!Node.isPropertySignature(node) && !Node.isMethodSignature(node) && !Node.isPropertyDeclaration(node)) {
+function isHiddenMember(node: Node, declaration: Node, isExposed: IsExposed, side: ClassSide): boolean {
+  const parent = node.getParentOrThrow();
+  if (Node.isClassDeclaration(parent)) {
+    if (parent !== declaration) {
+      return false;
+    }
+    if (Node.isConstructorDeclaration(node)) {
+      return side === 'instance';
+    }
+    if (Node.isStaticable(node) && side !== 'both' && node.isStatic() !== (side === 'static')) {
+      return true;
+    }
+  }
+  if (!isMember(node)) {
     return false;
   }
-  const parent = node.getParentOrThrow();
+  // The symbol has the name without quotes
+  const name = node.getSymbolOrThrow().getName();
   if (parent === declaration || parent.getParent() === declaration) {
-    return !isExposed(node.getName());
+    return !isExposed(name);
   }
   const mixin = Node.isTypeLiteral(parent) ? getMixin(parent, declaration) : undefined;
-  return mixin != null && !(isExposed(node.getName()) && mixin.isExposed(node.getName()));
+  return mixin != null && !(isExposed(name) && mixin.isExposed(name));
 }
 
 function getTypeReferences(
   declaration: Node,
   isExposed: IsExposed = everyMember,
+  side: ClassSide = 'both',
   visitedValues: Set<Node> = new Set([declaration]),
 ): ReadonlyArray<TypeReference> {
   const result: TypeReference[] = [];
   declaration.forEachDescendant((node, traversal) => {
-    if (isHiddenMember(node, declaration, isExposed)) {
+    if (isHiddenMember(node, declaration, isExposed, side)) {
       traversal.skip();
       return;
     }
@@ -188,12 +217,14 @@ function getTypeReferences(
         declarations: namedTypes,
         id: getTypeId(namedType),
         mixin: getMixin(node, declaration),
+        isPlainAlias: Node.isTypeAliasDeclaration(declaration) && declaration.getTypeNode() === node,
+        isTypeof: Node.isTypeQuery(node),
       });
     }
     for (const value of referenced) {
       if (isValue(value) && !visitedValues.has(value)) {
         visitedValues.add(value);
-        result.push(...getTypeReferences(value, everyMember, visitedValues));
+        result.push(...getTypeReferences(value, everyMember, 'both', visitedValues));
       }
     }
   });
@@ -261,7 +292,7 @@ export class PublicSignatureReader {
   getUnexportedSignatureTypes(): ReadonlyMap<TypeId, ReadonlyArray<string>> {
     const result = new Map<TypeId, Set<string>>();
     for (const { exportName, declaration } of this.publicDeclarations.values()) {
-      for (const id of this.getMentionedInternalTypes(declaration, everyMember, [])) {
+      for (const id of this.getMentionedInternalTypes(declaration, everyMember, 'both', [])) {
         const mentionedBy = result.get(id) ?? new Set<string>();
         mentionedBy.add(exportName);
         result.set(id, mentionedBy);
@@ -279,21 +310,28 @@ export class PublicSignatureReader {
   private getMentionedInternalTypes(
     declaration: Node,
     isExposed: IsExposed,
+    side: ClassSide,
     path: ReadonlyArray<Node>,
   ): ReadonlyArray<TypeId> {
     if (path.includes(declaration)) {
       return [];
     }
-    return getTypeReferences(declaration, isExposed).flatMap(({ id, declarations, mixin }) => {
-      if (this.publicDeclarations.has(id)) {
+    const isInsideMixin = path.length > 0;
+    return getTypeReferences(declaration, isExposed, side).flatMap(reference => {
+      if (this.publicDeclarations.has(reference.id)) {
         return [];
       }
+      // Users do not see the name of an internal alias, so they do not see what it is an alias of either.
+      const mixin = isInsideMixin && reference.isPlainAlias ? { isExposed: everyMember } : reference.mixin;
       if (mixin == null) {
-        return [id];
+        return [reference.id];
       }
       const isMemberExposed: IsExposed = name => isExposed(name) && mixin.isExposed(name);
-      return declarations.flatMap(mixinDeclaration =>
-        this.getMentionedInternalTypes(mixinDeclaration, isMemberExposed, [...path, declaration]),
+      // A class inherits both the instance and the static members from its parent class.
+      const inheritedSide = Node.isClassDeclaration(declaration) ? side : 'instance';
+      const mixinSide = reference.isTypeof ? 'static' : inheritedSide;
+      return reference.declarations.flatMap(mixinDeclaration =>
+        this.getMentionedInternalTypes(mixinDeclaration, isMemberExposed, mixinSide, [...path, declaration]),
       );
     });
   }

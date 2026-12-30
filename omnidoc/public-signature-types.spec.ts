@@ -207,6 +207,42 @@ describe('PublicSignatureReader', () => {
     expect(readMixin("Omit<Range, 'a'> & Range")).toEqual(['types#B', 'types#A']);
   });
 
+  it.each([
+    ['nothing', 'interface Base { a: A }', 'Pick<Base, never>', []],
+    ['everything', 'interface Base { a: A }', 'Omit<Base, never>', ['types#A']],
+    ['a quoted member', 'interface Base { "a": A }', "Pick<Base, 'a'>", ['types#A']],
+    ['all but a quoted member', 'interface Base { "a": A }', "Omit<Base, 'a'>", []],
+    ['all but a method', 'declare class Base { a(): A; b: B }', "Omit<Base, 'a'>", ['types#B']],
+    ['all but a getter', 'declare class Base { get a(): A; b: B }', "Omit<Base, 'a'>", ['types#B']],
+    [
+      'members behind an alias',
+      'interface Inner { a: A; b: B } export type Base = Inner;',
+      "Omit<Base, 'a'>",
+      ['types#B'],
+    ],
+    ['instance members', 'declare class Base { constructor(a: A); static a: A; b: B }', 'Base', ['types#B']],
+    ['static members', 'declare class Base { static a: A; b: B }', "Pick<typeof Base, 'a' | 'b'>", ['types#A']],
+    [
+      'inherited instance members',
+      'declare class Inner { static a: A; b: B } export declare class Base extends Inner { c: number }',
+      'Base',
+      ['types#B'],
+    ],
+  ])('should see %s of a mixin', (_name, base, type, expected) => {
+    const types = `export interface A { a: number } export interface B { b: number } export ${base}`;
+    const api = `import { Base } from './types'; export type Outer = ${type} & { other: number };`;
+
+    expect(Object.keys(unexported(types, api))).toEqual(expected);
+  });
+
+  it('should see both instance and static members that a public class inherits', () => {
+    const types = `export interface A { a: number } export interface B { b: number }
+      export declare class Base { static a: A; b: B }`;
+    const api = "import { Base } from './types'; export declare class Outer extends Base {}";
+
+    expect(Object.keys(unexported(types, api))).toEqual(['types#A', 'types#B']);
+  });
+
   it('should report and reach types mentioned by a class member that is referenced with typeof', () => {
     const types = `export interface State { a: number }
       export class Range { static state: State; static read(): State { return this.state; } }`;

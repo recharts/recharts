@@ -67,7 +67,6 @@ export const signatureTypesGrandfatheredWithoutExport: ReadonlyArray<TypeId> = [
   'util/svgPropertiesAndEvents#SVGElementPropsAndEventsType',
   'util/svgPropertiesNoEvents#DataAttributeKeyType',
   'util/svgPropertiesNoEvents#SVGElementPropKeysType',
-  'util/svgPropertiesNoEvents#SVGPropsNoEvents',
   'util/typedDataKey#TypedDataKey',
   'util/types#AdaptChildAnimationEventHandler',
   'util/types#AdaptChildClipboardEventHandler',
