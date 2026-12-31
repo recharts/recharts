@@ -5,8 +5,7 @@ import * as React from 'react';
 import { SVGProps, useState, useRef, useCallback, forwardRef, useImperativeHandle, useEffect } from 'react';
 
 import get from 'es-toolkit/compat/get';
-import isEqual from 'es-toolkit/compat/isEqual';
-import { clsx } from 'clsx';
+import { isEqual } from 'es-toolkit';
 import { Layer } from '../container/Layer';
 import { Text, Props as TextProps, TextAnchor, TextVerticalAnchor, isValidTextAnchor } from '../component/Text';
 import { CartesianLabelContextProvider, ImplicitLabelType, CartesianLabelFromLabelProp } from '../component/Label';
@@ -26,6 +25,7 @@ import {
   TickItem as TickItemType,
 } from '../util/types';
 import { getTicks } from './getTicks';
+import { useTickChoosers } from '../animation/zoomAnimationRegistry';
 import { svgPropertiesNoEvents, svgPropertiesNoEventsFromUnknown } from '../util/svgPropertiesNoEvents';
 import { AxisId, XAxisOrientation, XAxisPadding, YAxisOrientation, YAxisPadding } from '../state/cartesianAxisSlice';
 import { getCalculatedYAxisWidth } from '../util/YAxisUtils';
@@ -33,6 +33,7 @@ import { getCalculatedXAxisHeight } from '../util/XAxisUtils';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
 import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
+import { clsx } from '../util/clsx';
 import { getClassNameFromUnknown } from '../util/getClassNameFromUnknown';
 import { removeRenderedTicks, setRenderedTicks } from '../state/renderedTicksSlice';
 import { useAppDispatch } from '../state/hooks';
@@ -41,12 +42,14 @@ import { useBackwardsCompatibleTheme } from '../theme/useBackwardsCompatibleThem
 /**
  * The orientation of the axis in correspondence to the chart
  *
+ * @since 3.11
  * @public
  */
 export type Orientation = XAxisOrientation | YAxisOrientation;
 /**
  * A unit to be appended to a value
  *
+ * @since 3.11
  * @public
  */
 export type Unit = string | number;
@@ -114,7 +117,7 @@ export const defaultCartesianAxisProps = {
   // The orientation of axis
   orientation: 'bottom',
   // The ticks
-  ticks: [] as CartesianAxisProps['ticks'],
+  ticks: [],
 
   tickLine: true,
   axisLine: true,
@@ -438,8 +441,9 @@ const Ticks = forwardRef<SVGGElement, TicksProps>((props: TicksProps, ref) => {
     x,
     y,
   } = props;
+  const chooseTicks = useTickChoosers(axisType, axisId)?.chooseAxisTicks ?? getTicks;
   // @ts-expect-error some properties are optional in props but required in getTicks
-  const finalTicks = getTicks({ ...getTicksConfig, ticks }, fontSize, letterSpacing);
+  const finalTicks = chooseTicks({ ...getTicksConfig, ticks }, fontSize, letterSpacing);
   const axisProps = svgPropertiesNoEvents(getTicksConfig);
   const customTickProps = svgPropertiesNoEventsFromUnknown(tick);
   // Use user-provided textAnchor if available, otherwise calculate from orientation/mirror
@@ -528,7 +532,13 @@ const Ticks = forwardRef<SVGGElement, TicksProps>((props: TicksProps, ref) => {
       <RenderedTicksReporter ticks={finalTicks} axisId={axisId} axisType={axisType} />
       {tickLabels.length > 0 && (
         <ZIndexLayer zIndex={DefaultZIndexes.label}>
-          <g className={`recharts-cartesian-axis-tick-labels recharts-${axisType}-tick-labels`} ref={ref} style={style}>
+          <g
+            className={`recharts-cartesian-axis-tick-labels recharts-${axisType}-tick-labels`}
+            ref={ref}
+            style={style}
+            // Mirrored labels are inside the plot area on purpose, so they do not hide the tooltip of the data behind them.
+            data-recharts-plot-overlay={mirror ? undefined : true}
+          >
             {tickLabels}
           </g>
         </ZIndexLayer>

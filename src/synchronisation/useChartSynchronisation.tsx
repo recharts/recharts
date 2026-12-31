@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
-import { PayloadAction } from '@reduxjs/toolkit';
-import { useAppDispatch, useAppSelector } from '../state/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { PayloadAction } from '@reduxjs/toolkit';
+import { useAppDispatch, useAppSelector, useAppStateReader } from '../state/hooks';
 import { selectEventEmitter, selectSyncId, selectSyncMethod } from '../state/selectors/rootPropsSelectors';
-import { BRUSH_SYNC_EVENT, eventCenter, TOOLTIP_SYNC_EVENT } from '../util/Events';
+import { eventCenter, TOOLTIP_SYNC_EVENT, ZOOM_SYNC_EVENT, ZOOM_SYNC_REQUEST_EVENT } from '../util/Events';
+import type { ZoomSyncArguments } from '../util/Events';
 import { createEventEmitter } from '../state/optionsSlice';
 import { setSyncInteraction, TooltipIndex, TooltipSyncState } from '../state/tooltipSlice';
 import { selectTooltipDataKey } from '../state/selectors/selectors';
@@ -11,10 +12,24 @@ import { TooltipTrigger } from '../chart/types';
 import { selectActiveTooltipGraphicalItemId, selectTooltipAxisTicks } from '../state/selectors/tooltipSelectors';
 import { selectSynchronisedTooltipState } from './syncSelectors';
 import { useChartLayout, useViewBox } from '../context/chartLayoutContext';
-import { BrushStartEndIndex } from '../context/brushUpdateContext';
-import { setDataStartEndIndexes } from '../state/chartDataSlice';
 import { ActiveLabel, MouseHandlerDataParam } from './types';
 import { noop } from '../util/DataUtils';
+import { setValueAxisFit, setZoom, setZoomAnimation } from '../state/zoomSlice';
+import type { ValueAxisFit, ZoomState } from '../state/zoomSlice';
+import type { ZoomAnimation } from '../animation/zoomAnimationRegistry';
+import { changedZoomViewport, FULL_VIEWPORT, isFullViewport, viewportsEqual } from '../util/zoom/viewport';
+import { selectCategoricalDimension } from '../state/selectors/axisSelectors';
+import { selectIsZoomSupported, selectZoom } from '../state/selectors/zoomSelectors';
+import { useIsPanorama } from '../context/PanoramaContext';
+
+function zoomStatesEqual(a: ZoomState, b: ZoomState): boolean {
+  return viewportsEqual(a.x, b.x) && viewportsEqual(a.y, b.y);
+}
+
+type IncomingZoomUpdate = {
+  viewport: ZoomState;
+  sequence: number;
+};
 
 /**
  * Listens for tooltip sync events from other charts and dispatches the appropriate
@@ -213,54 +228,6 @@ function useTooltipSyncEventsListener() {
 }
 
 /**
- * Listens for brush sync events from other charts and updates this chart's
- * data start/end indexes to match, keeping brush positions synchronised.
- */
-function useBrushSyncEventsListener() {
-  const mySyncId = useAppSelector(selectSyncId);
-  const myEventEmitter = useAppSelector(selectEventEmitter);
-  const dispatch = useAppDispatch();
-  useEffect(() => {
-    if (mySyncId == null) {
-      // This chart is not synchronised with any other chart so we don't need to listen for any events.
-      return noop;
-    }
-
-    const listener = (incomingSyncId: number | string, action: BrushStartEndIndex, emitter: symbol) => {
-      if (myEventEmitter === emitter) {
-        // We don't want to dispatch actions that we sent ourselves.
-        return;
-      }
-      if (mySyncId === incomingSyncId) {
-        dispatch(setDataStartEndIndexes(action));
-      }
-    };
-    eventCenter.on(BRUSH_SYNC_EVENT, listener);
-
-    return () => {
-      eventCenter.off(BRUSH_SYNC_EVENT, listener);
-    };
-  }, [dispatch, myEventEmitter, mySyncId]);
-}
-
-/**
- * Will receive synchronisation events from other charts.
- *
- * Reads syncMethod from state and decides how to synchronise the tooltip based on that.
- *
- * @returns void
- */
-export function useSynchronisedEventsFromOtherCharts() {
-  const dispatch = useAppDispatch();
-  useEffect(() => {
-    dispatch(createEventEmitter());
-  }, [dispatch]);
-
-  useTooltipSyncEventsListener();
-  useBrushSyncEventsListener();
-}
-
-/**
  * Will send events to other charts.
  * If syncId is undefined, no events will be sent.
  *
@@ -386,20 +353,206 @@ export function useTooltipChartSynchronisation(
 }
 
 /**
- * Emits brush sync events to other charts when the brush start/end indexes change.
- * If syncId is undefined, no events will be sent.
+ * Keeps the semantic zoom viewport in step for charts that share a `syncId`.
+ *
+ * A receiver shows the viewport as sent: the sending chart's controls already clamped it. Incoming
+ * updates carry a sequence so only the matching passive observation is suppressed.
  */
-export function useBrushChartSynchronisation() {
+function useZoomChartSynchronisation(): void {
   const syncId = useAppSelector(selectSyncId);
   const eventEmitterSymbol = useAppSelector(selectEventEmitter);
-  const brushStartIndex = useAppSelector(state => state.chartData.dataStartIndex);
-  const brushEndIndex = useAppSelector(state => state.chartData.dataEndIndex);
+  const zoom = useAppSelector(selectZoom);
+  const isZoomSupported = useAppSelector(selectIsZoomSupported);
+  const isPanorama = useIsPanorama();
+  const dispatch = useAppDispatch();
+  const readState = useAppStateReader();
+  const [incomingSequence, setIncomingSequence] = useState(0);
+  const incomingSequenceRef = useRef(0);
+  const incomingUpdateRef = useRef<IncomingZoomUpdate | null>(null);
+  const lastObservedZoomRef = useRef(zoom);
+  const didInitializeSyncBaselineRef = useRef(false);
 
-  useEffect(() => {
-    if (syncId == null || brushStartIndex == null || brushEndIndex == null || eventEmitterSymbol == null) {
+  useLayoutEffect(() => {
+    if (didInitializeSyncBaselineRef.current) {
       return;
     }
-    const syncAction: BrushStartEndIndex = { startIndex: brushStartIndex, endIndex: brushEndIndex };
-    eventCenter.emit(BRUSH_SYNC_EVENT, syncId, syncAction, eventEmitterSymbol);
-  }, [brushEndIndex, brushStartIndex, eventEmitterSymbol, syncId]);
+    didInitializeSyncBaselineRef.current = true;
+    const initializedZoom = readState()?.zoom.viewport;
+    if (initializedZoom != null) {
+      lastObservedZoomRef.current = initializedZoom;
+    }
+  }, [readState]);
+
+  useEffect(() => {
+    if (syncId == null || isPanorama || !isZoomSupported) {
+      return noop;
+    }
+
+    const listener = (
+      incomingSyncId: number | string,
+      incomingZoom: ZoomState | null,
+      emitter: symbol,
+      valueAxisFit: ValueAxisFit | null,
+      animation: ZoomAnimation | null,
+    ) => {
+      if (eventEmitterSymbol === emitter || incomingSyncId !== syncId) {
+        return;
+      }
+
+      const state = readState();
+      if (state == null) {
+        return;
+      }
+      // A chart synchronised with a Brush fits its value axis to the visible data, as the Brush's own chart does.
+      if (valueAxisFit != null && state.zoom.valueAxisFit == null) {
+        dispatch(setValueAxisFit(valueAxisFit));
+      }
+      // Its series follow the zoom too, instead of starting a new animation at every step of a drag.
+      if (animation != null && state.zoom.animation == null) {
+        dispatch(setZoomAnimation(animation));
+      }
+      if (incomingZoom == null) {
+        return;
+      }
+      // The sending chart's controls already clamped the viewport: follow both dimensions as sent.
+      const next = changedZoomViewport(selectZoom(state), incomingZoom);
+      if (next == null) {
+        return;
+      }
+
+      const sequence = incomingSequenceRef.current + 1;
+      incomingSequenceRef.current = sequence;
+      incomingUpdateRef.current = {
+        viewport: next,
+        sequence,
+      };
+      setIncomingSequence(sequence);
+      dispatch(setZoom(next));
+    };
+
+    /*
+     * Events are sent when the viewport changes, so a chart that mounts later has missed them. A `Brush`
+     * selection outlives that: the new chart asks for it, and follows it only in the dimensions that it
+     * has not zoomed by itself. Other zoom reaches it with the next change.
+     */
+    const catchUp = (...[incomingSyncId, incomingZoom, emitter, valueAxisFit, animation]: ZoomSyncArguments) => {
+      const state = readState();
+      if (state == null || incomingZoom == null) {
+        return;
+      }
+      const { x, y } = selectZoom(state);
+      listener(
+        incomingSyncId,
+        { x: isFullViewport(x) ? incomingZoom.x : x, y: isFullViewport(y) ? incomingZoom.y : y },
+        emitter,
+        valueAxisFit,
+        animation,
+      );
+    };
+
+    eventCenter.on(ZOOM_SYNC_EVENT, listener);
+    if (eventEmitterSymbol != null) {
+      eventCenter.emit(ZOOM_SYNC_REQUEST_EVENT, syncId, catchUp);
+    }
+    return () => {
+      eventCenter.off(ZOOM_SYNC_EVENT, listener);
+    };
+  }, [dispatch, eventEmitterSymbol, isPanorama, isZoomSupported, readState, syncId]);
+
+  useEffect(() => {
+    if (zoom == null) {
+      return;
+    }
+    const currentZoom = readState()?.zoom.viewport;
+    if (currentZoom == null || !zoomStatesEqual(currentZoom, zoom)) {
+      return;
+    }
+    const incomingUpdate = incomingUpdateRef.current;
+    if (incomingUpdate != null && incomingUpdate.sequence > incomingSequence) {
+      return;
+    }
+
+    const previous = lastObservedZoomRef.current;
+    lastObservedZoomRef.current = zoom;
+
+    if (incomingUpdate != null) {
+      incomingUpdateRef.current = null;
+      if (zoomStatesEqual(incomingUpdate.viewport, zoom)) {
+        return;
+      }
+    }
+
+    if (syncId == null || eventEmitterSymbol == null || previous == null || zoomStatesEqual(previous, zoom)) {
+      return;
+    }
+
+    const { valueAxisFit = null, animation = null } = readState()?.zoom ?? {};
+    eventCenter.emit(ZOOM_SYNC_EVENT, syncId, zoom, eventEmitterSymbol, valueAxisFit, animation);
+  }, [eventEmitterSymbol, incomingSequence, readState, syncId, zoom]);
+
+  /*
+   * A Brush can mount when the charts are zoomed already. It changes how the value axis fits, but not the
+   * viewport, so this sends the fit alone: a viewport would reset the zoom of the other charts. The same
+   * goes for how series animate through zoom.
+   */
+  const valueAxisFit = useAppSelector(state => state.zoom.valueAxisFit) ?? null;
+  const animation = useAppSelector(state => state.zoom.animation) ?? null;
+  useEffect(() => {
+    if (syncId != null && eventEmitterSymbol != null && (valueAxisFit != null || animation != null)) {
+      eventCenter.emit(ZOOM_SYNC_EVENT, syncId, null, eventEmitterSymbol, valueAxisFit, animation);
+    }
+  }, [eventEmitterSymbol, syncId, valueAxisFit, animation]);
+}
+
+/**
+ * Tells a chart with the same `syncId` that mounts later what the `Brush` of this chart selects.
+ * Only the `Brush` calls this, so charts without one do not bundle it.
+ */
+export function useBrushSelectionSynchronisation(): void {
+  const syncId = useAppSelector(selectSyncId);
+  const eventEmitterSymbol = useAppSelector(selectEventEmitter);
+  const readState = useAppStateReader();
+
+  useEffect(() => {
+    if (syncId == null || eventEmitterSymbol == null) {
+      return noop;
+    }
+    const answer = (incomingSyncId: number | string, reply: (...args: ZoomSyncArguments) => void) => {
+      const state = readState();
+      if (incomingSyncId !== syncId || state == null) {
+        return;
+      }
+      const { viewport, valueAxisFit, animation } = state.zoom;
+      const dimension = selectCategoricalDimension(state);
+      // A `Brush` that selects all the data has nothing to tell, and another one may have a selection.
+      if (dimension == null || isFullViewport(viewport[dimension])) {
+        return;
+      }
+      // Only what the `Brush` selects: the other dimension can be zoomed by `useZoom`, which is not replayed.
+      const selection = { x: FULL_VIEWPORT, y: FULL_VIEWPORT, [dimension]: viewport[dimension] };
+      reply(syncId, selection, eventEmitterSymbol, valueAxisFit, animation);
+    };
+    eventCenter.on(ZOOM_SYNC_REQUEST_EVENT, answer);
+    return () => {
+      eventCenter.off(ZOOM_SYNC_REQUEST_EVENT, answer);
+    };
+  }, [eventEmitterSymbol, readState, syncId]);
+}
+
+/**
+ * Will receive synchronisation events from other charts.
+ *
+ * Reads syncMethod from state and decides how to synchronise the tooltip based on that. The same
+ * chart-level listener also receives classic Brush and semantic zoom viewport updates.
+ *
+ * @returns void
+ */
+export function useSynchronisedEventsFromOtherCharts() {
+  const dispatch = useAppDispatch();
+  useEffect(() => {
+    dispatch(createEventEmitter());
+  }, [dispatch]);
+
+  useTooltipSyncEventsListener();
+  useZoomChartSynchronisation();
 }

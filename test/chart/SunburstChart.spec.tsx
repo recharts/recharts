@@ -438,4 +438,188 @@ describe('<Sunburst />', () => {
       expect(new Set(hoverCoordinates.map(coordinate => `${coordinate?.x},${coordinate?.y}`)).size).toBe(4);
     });
   });
+
+  describe('nodes without a value', () => {
+    const valuesOnLeavesOnly: SunburstData = {
+      name: 'Root',
+      children: [
+        {
+          name: 'A',
+          children: [
+            { name: 'A1', value: 30 },
+            { name: 'A2', value: 10 },
+          ],
+        },
+        { name: 'B', value: 40 },
+        { name: 'C', value: 20 },
+      ],
+    };
+
+    const innerNodeWithoutValue: SunburstData = { ...valuesOnLeavesOnly, value: 100 };
+
+    // Sectors are rendered depth first: A, A1, A2, B, C
+    const expectedAngles = [
+      { startAngle: 0, endAngle: 144 },
+      { startAngle: 0, endAngle: 108 },
+      { startAngle: 108, endAngle: 144 },
+      { startAngle: 144, endAngle: 288 },
+      { startAngle: 288, endAngle: 0 },
+    ];
+
+    it.each([
+      { description: 'the root', data: valuesOnLeavesOnly },
+      { description: 'an inner node', data: innerNodeWithoutValue },
+    ])('should size the sector by the sum of its children when $description has no value', ({ data }) => {
+      const { container } = rechartsTestRender(<SunburstChart width={400} height={400} data={data} />);
+
+      const sectors = Array.from(container.querySelectorAll('.recharts-sector'));
+
+      expect(sectors).toHaveLength(5);
+      sectors.forEach(sector => expect(sector.getAttribute('d')).not.toContain('NaN'));
+      expect(getPieSectorAngles(sectors)).toEqual(expectedAngles);
+    });
+
+    it('should size the sectors by the sum of the children when the root value is NaN', () => {
+      const { container } = rechartsTestRender(
+        <SunburstChart width={400} height={400} data={{ ...valuesOnLeavesOnly, value: NaN }} />,
+      );
+
+      const sectors = Array.from(container.querySelectorAll('.recharts-sector'));
+
+      expect(sectors).toHaveLength(5);
+      expect(getPieSectorAngles(sectors)).toEqual(expectedAngles);
+    });
+
+    const leavesWithoutFiniteValue: ReadonlyArray<{ description: string; leaf: SunburstData }> = [
+      { description: 'without a value', leaf: { name: 'B' } },
+      { description: 'with a value of NaN', leaf: { name: 'B', value: NaN } },
+      { description: 'with a value of Infinity', leaf: { name: 'B', value: Infinity } },
+      // @ts-expect-error data from an untyped source can hold a string that is not a number
+      { description: 'with a value that is not a number', leaf: { name: 'B', value: 'abc' } },
+    ];
+
+    it.each(leavesWithoutFiniteValue)(
+      'should draw no sector for a leaf $description and keep its later siblings in place',
+      ({ leaf }) => {
+        const data: SunburstData = {
+          name: 'Root',
+          value: 100,
+          children: [{ name: 'A', value: 40 }, leaf, { name: 'C', value: 60 }],
+        };
+        const { container } = rechartsTestRender(<SunburstChart width={400} height={400} data={data} />);
+
+        const sectors = Array.from(container.querySelectorAll('.recharts-sector'));
+
+        expect(sectors).toHaveLength(2);
+        sectors.forEach(sector => expect(sector.getAttribute('d')).not.toContain('NaN'));
+        expect(getPieSectorAngles(sectors)).toEqual([
+          { startAngle: 0, endAngle: 144 },
+          { startAngle: 144, endAngle: 0 },
+        ]);
+      },
+    );
+
+    it.each([
+      {
+        description: 'the root value is 0',
+        data: {
+          name: 'Root',
+          value: 0,
+          children: [
+            { name: 'A', value: 0 },
+            { name: 'B', value: 0 },
+          ],
+        },
+      },
+      {
+        description: 'the root has no value and all its children are 0',
+        data: {
+          name: 'Root',
+          children: [
+            { name: 'A', value: 0 },
+            { name: 'B', value: 0 },
+          ],
+        },
+      },
+    ])('should render no sectors when $description', ({ data }) => {
+      const { container } = rechartsTestRender(<SunburstChart width={400} height={400} data={data} />);
+
+      expect(container.querySelectorAll('.recharts-sector')).toHaveLength(0);
+    });
+
+    it('should show the sum of the children in the label of a node without a value', () => {
+      const { container } = rechartsTestRender(<SunburstChart width={400} height={400} data={valuesOnLeavesOnly} />);
+
+      const labels = Array.from(container.querySelectorAll('.recharts-label-list text'));
+
+      expect(labels.map(label => label.textContent)).toEqual(['40', '30', '10', '40', '20']);
+    });
+
+    it('should show the sum of the children in the tooltip of a node without a value', () => {
+      mockGetBoundingClientRect({ width: 10, height: 10 });
+      const { container } = rechartsTestRender(
+        <SunburstChart width={400} height={400} data={valuesOnLeavesOnly}>
+          <Tooltip defaultIndex="[0]" />
+        </SunburstChart>,
+      );
+
+      expectTooltipPayload(container, '', ['A : 40']);
+    });
+
+    it('should pass the sum of the children to the event handlers of a node without a value', async () => {
+      const user = userEventSetup();
+      const onMouseEnter = vi.fn();
+      const onMouseLeave = vi.fn();
+      const onClick = vi.fn();
+      const { container } = rechartsTestRender(
+        <SunburstChart
+          width={400}
+          height={400}
+          data={valuesOnLeavesOnly}
+          onMouseEnter={onMouseEnter}
+          onMouseLeave={onMouseLeave}
+          onClick={onClick}
+        />,
+      );
+      const expectedNode = {
+        name: 'A',
+        value: 40,
+        children: [
+          { name: 'A1', value: 30 },
+          { name: 'A2', value: 10 },
+        ],
+        tooltipIndex: '[0]',
+      };
+      const sector = container.querySelectorAll('.recharts-sector')[0];
+
+      await user.hover(sector);
+      expectLastCalledWith(onMouseEnter, expectedNode, expect.any(Object));
+      await user.unhover(sector);
+      expectLastCalledWith(onMouseLeave, expectedNode, expect.any(Object));
+      await user.click(sector);
+      expectLastCalledWith(onClick, expectedNode);
+    });
+
+    it('should not change the data', async () => {
+      const user = userEventSetup();
+      const data: SunburstData = {
+        name: 'Root',
+        value: NaN,
+        children: [
+          { name: 'A', children: [{ name: 'A1', value: 30 }, { name: 'A2' }] },
+          { name: 'B', value: 40 },
+        ],
+      };
+      const copy = structuredClone(data);
+      const { container } = rechartsTestRender(
+        <SunburstChart width={400} height={400} data={data}>
+          <Tooltip />
+        </SunburstChart>,
+      );
+
+      await user.hover(container.querySelectorAll('.recharts-sector')[0]);
+
+      expect(data).toEqual(copy);
+    });
+  });
 });

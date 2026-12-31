@@ -1,7 +1,15 @@
 import React from 'react';
-import { describe, it } from 'vitest';
+import { describe, expectTypeOf, it } from 'vitest';
 import { rechartsTestRender } from '../helper/createSelectorTestCase';
-import { Area, AreaChart, CurveProps, getRelativeCoordinate } from '../../src';
+import {
+  Area,
+  AreaChart,
+  CurveProps,
+  getRelativeCoordinate,
+  AreaPointItem,
+  matchByDataKey,
+  AnimationItem,
+} from '../../src';
 import { expectAreaCurve, ExpectedArea } from '../helper/expectAreaCurve';
 
 type ExampleDataPoint = {
@@ -279,6 +287,79 @@ describe('event handlers', () => {
           }}
           onTouchEnd={(_data: CurveProps, e) => {
             getRelativeCoordinate(e);
+          }}
+        />
+      </AreaChart>
+    );
+  });
+});
+
+describe('Area animationMatchBy item type', () => {
+  it('should default the item payload to any', () => {
+    expectTypeOf<AreaPointItem['payload']>().toBeAny();
+    return (
+      <AreaChart>
+        <Area dataKey="value" animationMatchBy={item => item.payload.anything} />
+        <Area dataKey="value" animationMatchBy={(item: AreaPointItem) => item.payload.anything} />
+      </AreaChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    expectTypeOf<AreaPointItem<ExampleDataPoint>['payload']>().toEqualTypeOf<ExampleDataPoint | undefined>();
+    return (
+      <AreaChart>
+        <Area<ExampleDataPoint, number>
+          dataKey="value"
+          animationMatchBy={item => {
+            expectTypeOf(item.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            return item.payload?.name ?? null;
+          }}
+        />
+        <Area<ExampleDataPoint, number>
+          dataKey="value"
+          // @ts-expect-error the payload has no such property
+          animationMatchBy={item => item.payload?.nonexistent}
+        />
+        <Area<ExampleDataPoint, number> dataKey="value" animationMatchBy={matchByDataKey('name')} />
+        <Area data={data} dataKey="value" animationMatchBy={item => item.payload?.name ?? null} />
+      </AreaChart>
+    );
+  });
+});
+
+describe('Area animationInterpolateFn item type', () => {
+  it('should default the item payload to any', () => {
+    return (
+      <AreaChart>
+        <Area
+          dataKey="value"
+          animationInterpolateFn={items => {
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toBeAny();
+            }
+            return [];
+          }}
+        />
+      </AreaChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    return (
+      <AreaChart>
+        <Area<ExampleDataPoint, number>
+          dataKey="value"
+          animationInterpolateFn={(items, animationElapsedTime) => {
+            expectTypeOf(items).toEqualTypeOf<ReadonlyArray<AnimationItem<AreaPointItem<ExampleDataPoint>>> | null>();
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            }
+            return (items ?? []).flatMap(item =>
+              item.status === 'removed' || animationElapsedTime < 1 ? [] : [item.next],
+            );
           }}
         />
       </AreaChart>

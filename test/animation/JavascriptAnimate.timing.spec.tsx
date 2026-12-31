@@ -312,10 +312,41 @@ describe('JavascriptAnimate timing', () => {
       );
 
       expect(child).toHaveBeenLastCalledWith(1);
-      expect(child).toHaveBeenCalledTimes(3);
+      expect(child).toHaveBeenCalledTimes(2);
       expect(animationManager.isAnimating()).toBe(false);
       expect(handleAnimationStart).not.toHaveBeenCalled();
       expect(handleAnimationEnd).not.toHaveBeenCalled();
+    });
+
+    it('should jump to the final state when isActive changes to false mid-animation', async () => {
+      const animationManager = new CompositeAnimationManager();
+      const child = vi.fn();
+
+      const { rerender } = render(
+        <JavascriptAnimate animationId="1" duration={500} animationController={animationManager.factory}>
+          {child}
+        </JavascriptAnimate>,
+      );
+
+      await animationManager.setAnimationProgress(0.5);
+      expect(child).toHaveBeenLastCalledWith(expect.closeTo(0.8, 1));
+      const callsBeforeRerender = child.mock.calls.length;
+
+      rerender(
+        <JavascriptAnimate
+          animationId="1"
+          duration={500}
+          isActive={false}
+          animationController={animationManager.factory}
+        >
+          {child}
+        </JavascriptAnimate>,
+      );
+
+      expect(animationManager.isAnimating()).toBe(false);
+      expect(child).toHaveBeenLastCalledWith(1);
+      // no render after the switch shows the stale mid-animation value
+      expect(child.mock.calls.slice(callsBeforeRerender).every(([time]) => time === 1)).toBe(true);
     });
 
     it('should not start animation on rerender if canBegin is false', () => {

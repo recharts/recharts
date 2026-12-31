@@ -11,6 +11,7 @@ import {
 } from '../state/selectors/axisSelectors';
 import { usePlotArea } from '../hooks';
 import { isFullViewport } from '../util/zoom/viewport';
+import { useIsPanorama } from '../context/PanoramaContext';
 import { CartesianViewBoxRequired } from '../util/types';
 
 type GraphicalItemClipPathProps = {
@@ -26,9 +27,11 @@ export function useNeedsClip(xAxisId: AxisId, yAxisId: AxisId) {
   /*
    * When a dimension is zoomed, the data is drawn into a stretched range that extends past the
    * plotting area, so it must always be clipped - regardless of the axis `allowDataOverflow` prop.
+   * The Brush panorama shares the store with its chart but is never zoomed: it shows all the data.
    */
-  const zoomedX = useAppSelector(state => !isFullViewport(state.zoom.x)) ?? false;
-  const zoomedY = useAppSelector(state => !isFullViewport(state.zoom.y)) ?? false;
+  const isPanorama = useIsPanorama();
+  const zoomedX = useAppSelector(state => !isPanorama && !isFullViewport(state.zoom.viewport.x)) ?? false;
+  const zoomedY = useAppSelector(state => !isPanorama && !isFullViewport(state.zoom.viewport.y)) ?? false;
 
   const needClipX: boolean = (xAxis?.allowDataOverflow ?? implicitXAxis.allowDataOverflow) || zoomedX;
   const needClipY: boolean = (yAxis?.allowDataOverflow ?? implicitYAxis.allowDataOverflow) || zoomedY;
@@ -78,16 +81,43 @@ export function useGraphicalItemClipArea(xAxisId: AxisId, yAxisId: AxisId): Grap
   };
 }
 
-export function GraphicalItemClipPath({ xAxisId, yAxisId, clipPathId }: GraphicalItemClipPathProps) {
+/**
+ * The clip path of a graphical item, `clipPath-${clipPathId}`.
+ *
+ * With `dotSize`, the diameter of a dot including its stroke, it also renders the clip path of the
+ * item's dots, `clipPath-dots-${clipPathId}`. It reaches past the clip area of the item by half a
+ * dot along each clipped dimension, so a dot on a data point at the edge is drawn whole.
+ */
+export function GraphicalItemClipPath({
+  xAxisId,
+  yAxisId,
+  clipPathId,
+  dotSize,
+}: GraphicalItemClipPathProps & { dotSize?: number }) {
   const clipArea = useGraphicalItemClipArea(xAxisId, yAxisId);
 
   if (clipArea == null) {
     return null;
   }
 
+  const padX = dotSize != null && clipArea.isXClipped ? dotSize / 2 : 0;
+  const padY = dotSize != null && clipArea.isYClipped ? dotSize / 2 : 0;
+
   return (
-    <clipPath id={`clipPath-${clipPathId}`}>
-      <rect x={clipArea.x} y={clipArea.y} width={clipArea.width} height={clipArea.height} />
-    </clipPath>
+    <>
+      <clipPath id={`clipPath-${clipPathId}`}>
+        <rect x={clipArea.x} y={clipArea.y} width={clipArea.width} height={clipArea.height} />
+      </clipPath>
+      {dotSize != null && (
+        <clipPath id={`clipPath-dots-${clipPathId}`}>
+          <rect
+            x={clipArea.x - padX}
+            y={clipArea.y - padY}
+            width={clipArea.width + 2 * padX}
+            height={clipArea.height + 2 * padY}
+          />
+        </clipPath>
+      )}
+    </>
   );
 }

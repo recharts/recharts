@@ -22,7 +22,7 @@ export function combineCategoryBarOffsets(
   barBandSize: number,
   bandSize: number | undefined,
   bars: ReadonlyArray<BarSettings>,
-  { chartData, dataStartIndex, dataEndIndex }: ChartDataState,
+  { chartData }: ChartDataState,
   axis: BaseAxisWithScale | undefined,
   ticks: ReadonlyArray<TickItem> | undefined,
 ): ReadonlyMap<GraphicalItemId, CategoryBarPosition> | undefined {
@@ -43,7 +43,6 @@ export function combineCategoryBarOffsets(
   }
   const positionById = new Map<GraphicalItemId, CategoryBarPosition>();
   const slotsByCategory = new Map<number, Array<OccupiedSlot>>();
-  const chartRows = chartData?.slice(dataStartIndex, dataEndIndex + 1);
 
   // combineBarSizeList gives each unstacked bar its own slot in registration order.
   // Independent series can legitimately use the same dataKey on different data arrays.
@@ -60,7 +59,7 @@ export function combineCategoryBarOffsets(
       const size = !fixedSize && isWellBehavedNumber(limit) ? Math.min(position.size, limit) : position.size;
       const offsets: Array<number | undefined> = [];
       positionById.set(bar.id, { size, offsets });
-      const data = bar.data?.length ? bar.data : chartRows;
+      const data = bar.data?.length ? bar.data : chartData;
       data?.forEach((entry, index) => {
         if (getValueByDataKey(entry, bar.dataKey) == null) {
           return;

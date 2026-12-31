@@ -4,7 +4,7 @@ import { readEntryFill } from '../../fill/fillDefinitions';
 import { CellProps } from '../..';
 import { computePieSectors, PieSectorDataItem } from '../../polar/Pie';
 import { RechartsRootState } from '../store';
-import { selectChartDataAndAlwaysIgnoreIndexes } from './dataSelectors';
+import { selectChartDataState } from './dataSelectors';
 import { ChartData, ChartDataState } from '../chartDataSlice';
 import { ChartOffsetInternal } from '../../util/types';
 import { selectChartOffsetInternal } from './selectChartOffsetInternal';
@@ -39,7 +39,7 @@ export const selectDisplayedData: (
   id: GraphicalItemId,
   cells: ReadonlyArray<ReactElement> | undefined,
 ) => ChartData | undefined = createSelector(
-  [selectChartDataAndAlwaysIgnoreIndexes, selectSynchronisedPieSettings, pickCells],
+  [selectChartDataState, selectSynchronisedPieSettings, pickCells],
   ({ chartData }: ChartDataState, pieSettings: PieSettings | undefined, cells): ChartData | undefined => {
     if (pieSettings == null) {
       return undefined;
@@ -84,6 +84,7 @@ export const selectPieLegend: (
       const name = getValueByDataKey(entry, pieSettings.nameKey, pieSettings.name);
       const color = readEntryFill(cells?.[i]?.props).color ?? readEntryFill(entry).color ?? pieSettings.fill;
       return {
+        inactive: pieSettings.hide,
         value: getTooltipNameProp(name, pieSettings.dataKey),
         dataKey: pieSettings.dataKey,
         color,

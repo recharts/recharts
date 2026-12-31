@@ -1,4 +1,4 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, PayloadAction, Reducer } from '@reduxjs/toolkit';
 import { StackOffsetType } from '../util/types';
 import { SyncMethod } from '../synchronisation/types';
 import { BaseValue } from '../cartesian/Area';
@@ -21,7 +21,7 @@ export type UpdatableChartOptions = {
   maxBarSize: number | undefined;
   stackOffset: StackOffsetType;
   /**
-   * Charts that share the same syncId will have their Tooltip and Brush synchronised.
+   * Charts that share the same syncId will have their Tooltip, Brush, and zoom viewport synchronised.
    */
   syncId: number | string | undefined;
   syncMethod: SyncMethod;
@@ -68,6 +68,6 @@ const rootPropsSlice = createSlice({
   },
 });
 
-export const rootPropsReducer = rootPropsSlice.reducer;
+export const rootPropsReducer: Reducer<UpdatableChartOptions> = rootPropsSlice.reducer;
 
 export const { updateOptions } = rootPropsSlice.actions;

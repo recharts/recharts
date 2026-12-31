@@ -9,6 +9,8 @@ import {
   LabelList,
   Line,
   LineChart,
+  RadialBar,
+  RadialBarChart,
   Scatter,
   ScatterChart,
   XAxis,
@@ -299,6 +301,32 @@ describe('<LabelList />', () => {
         </ScatterChart>,
       );
       expect(getLabelTexts(container)).toEqual(['2', '3', '4']);
+    });
+  });
+
+  describe('clockWise in a RadialBarChart', () => {
+    const radialData = [{ name: 'a', value: 40 }];
+
+    const renderRadialLabelPath = (clockWise?: boolean) => {
+      const { container } = render(
+        <RadialBarChart width={300} height={300} data={radialData} startAngle={90} endAngle={-270}>
+          <RadialBar dataKey="value" isAnimationActive={false}>
+            <LabelList dataKey="name" position="insideStart" clockWise={clockWise} />
+          </RadialBar>
+        </RadialBarChart>,
+      );
+      return container.querySelector('.recharts-radial-bar-label path')?.getAttribute('d');
+    };
+
+    // The sweep flag of the arc sets the direction of the path that the label text follows
+    it.each([
+      { clockWise: undefined, sweep: 1 },
+      { clockWise: false, sweep: 1 },
+      { clockWise: true, sweep: 0 },
+    ])('draws the label path with sweep flag $sweep when clockWise is $clockWise', ({ clockWise, sweep }) => {
+      expect(renderRadialLabelPath(clockWise)?.replace(/\s/g, '')).toMatch(
+        new RegExp(`A[\\d.]+,[\\d.]+,0,1,${sweep},`),
+      );
     });
   });
 });

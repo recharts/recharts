@@ -48,7 +48,7 @@ import {
   TooltipEventType,
 } from '../../util/types';
 import { AppliedChartData, ChartData } from '../chartDataSlice';
-import { selectChartDataWithIndexes, selectChartDataSliceWithIndexes } from './dataSelectors';
+import { selectChartDataArray, selectChartDataState } from './dataSelectors';
 import { GraphicalItemSettings } from '../graphicalItemsSlice';
 import { ReferenceAreaSettings, ReferenceDotSettings, ReferenceLineSettings } from '../referenceElementsSlice';
 import { selectChartName, selectReverseStackOrder, selectStackOffsetType } from './rootPropsSelectors';
@@ -71,6 +71,7 @@ import { combineTooltipInteractionState } from './combiners/combineTooltipIntera
 import { combineActiveTooltipIndex } from './combiners/combineActiveTooltipIndex';
 import { selectPolarViewBox } from './polarAxisSelectors';
 import { combineCoordinateForDefaultIndex } from './combiners/combineCoordinateForDefaultIndex';
+import { combinePlaceTooltipIndex, PlaceTooltipIndex } from './combiners/combinePlaceTooltipIndex';
 import { selectIsZoomed } from './zoomSelectors';
 import { selectChartHeight, selectChartWidth } from './containerSelectors';
 import { selectChartOffsetInternal } from './selectChartOffsetInternal';
@@ -93,7 +94,6 @@ import { isWellBehavedNumber } from '../../util/isWellBehavedNumber';
 import { combineRealScaleType } from './combiners/combineRealScaleType';
 import { combineConfiguredScale } from './combiners/combineConfiguredScale';
 import { CustomScaleDefinition } from '../../util/scale/CustomScaleDefinition';
-import { transformCoordinateByCameraZoom } from '../../util/zoom/transform';
 import { selectAllUnfilteredGraphicalItems } from './graphicalItemSelectors';
 
 export { selectAllUnfilteredGraphicalItems } from './graphicalItemSelectors';
@@ -103,9 +103,16 @@ export const selectTooltipAxisRealScaleType: (state: RechartsRootState) => Recha
 
 const selectTooltipAxisPredicate = createSelector([selectTooltipAxisType, selectTooltipAxisId], itemAxisPredicate);
 
+/**
+ * Tooltip never displays inside the Brush panorama, so the panorama graphical items are left out.
+ */
+const selectAllGraphicalItemsOutsidePanorama = createSelector([selectAllUnfilteredGraphicalItems], items =>
+  items.filter(item => !('isPanorama' in item && item.isPanorama)),
+);
+
 export const selectAllGraphicalItemsSettings: (state: RechartsRootState) => ReadonlyArray<GraphicalItemSettings> =
   createSelector(
-    [selectAllUnfilteredGraphicalItems, selectTooltipAxis, selectTooltipAxisPredicate],
+    [selectAllGraphicalItemsOutsidePanorama, selectTooltipAxis, selectTooltipAxisPredicate],
     combineGraphicalItemsSettings,
     {
       memoizeOptions: {
@@ -137,18 +144,15 @@ const selectAnyTooltipItemUsesChartData: (state: RechartsRootState) => boolean =
 );
 
 /**
- * Data for tooltip always use the data with indexes set by a Brush,
- * and never accept the isPanorama flag:
- * because Tooltip never displays inside the panorama anyway
- * so we don't need to worry what would happen there.
+ * Data for tooltip: all of it. Zoom keeps all the data, and the Tooltip never displays inside the panorama.
  */
 export const selectTooltipDisplayedData: (state: RechartsRootState) => ChartData = createSelector(
-  [selectTooltipGraphicalItemsData, selectChartDataWithIndexes],
+  [selectTooltipGraphicalItemsData, selectChartDataArray],
   combineDisplayedData,
 );
 
 const selectTooltipStackedData: (state: RechartsRootState) => DisplayedStackedData = createSelector(
-  [selectAllStackedGraphicalItemsSettings, selectChartDataWithIndexes, selectTooltipAxis],
+  [selectAllStackedGraphicalItemsSettings, selectChartDataState, selectTooltipAxis],
   combineDisplayedStackedData,
 );
 
@@ -157,7 +161,7 @@ const selectAllTooltipAppliedValues: (state: RechartsRootState) => AppliedChartD
     selectTooltipDisplayedData,
     selectTooltipAxis,
     selectAllGraphicalItemsSettings,
-    selectChartDataWithIndexes,
+    selectChartDataArray,
     selectAnyTooltipItemUsesChartData,
     selectTooltipGraphicalItemsData,
     selectChartLayout,
@@ -194,7 +198,7 @@ const selectTooltipStackGroups: (state: RechartsRootState) => Record<StackId, St
 const selectTooltipDomainOfStackGroups: (state: RechartsRootState) => NumberDomain | undefined = createSelector(
   [
     selectTooltipStackGroups,
-    selectChartDataWithIndexes,
+    selectChartDataArray,
     selectTooltipAxisType,
     selectTooltipDomainFromUserPreferences,
     selectAllErrorBarSettings,
@@ -214,7 +218,7 @@ const selectDomainOfAllAppliedNumericalValuesIncludingErrorValues: (
     selectTooltipItemsSettingsExceptStacked,
     selectAllErrorBarSettings,
     selectTooltipAxisType,
-    selectChartDataSliceWithIndexes,
+    selectChartDataArray,
     selectChartLayout,
   ],
   combineDomainOfAllAppliedNumericalValuesIncludingErrorValues,
@@ -320,7 +324,7 @@ export const selectTooltipAxisRangeWithReverse: (state: RechartsRootState) => Ax
  * (index) axis is zoomed; the range is returned unchanged when not zoomed.
  */
 const selectTooltipZoomedAxisRangeWithReverse: (state: RechartsRootState) => AxisRange | undefined = createSelector(
-  [selectTooltipAxisRangeWithReverse, selectTooltipAxisType, (state: RechartsRootState) => state.zoom],
+  [selectTooltipAxisRangeWithReverse, selectTooltipAxisType, (state: RechartsRootState) => state.zoom.viewport],
   (range, axisType, zoom) => {
     if (range == null) {
       return range;
@@ -448,7 +452,7 @@ export const selectTooltipAxisTicks: (state: RechartsRootState) => ReadonlyArray
   combineTicksOfTooltipAxis,
 );
 
-const selectTooltipEventType: (state: RechartsRootState) => TooltipEventType | undefined = createSelector(
+export const selectTooltipEventType: (state: RechartsRootState) => TooltipEventType | undefined = createSelector(
   [selectDefaultTooltipEventType, selectValidateTooltipEventTypes, selectTooltipSettings],
   (defaultTooltipEventType, validateTooltipEventType, settings: TooltipSettingsState) =>
     combineTooltipEventType(settings.shared, defaultTooltipEventType, validateTooltipEventType),
@@ -459,8 +463,31 @@ const selectTooltipTrigger = (state: RechartsRootState) => state.tooltip.setting
 const selectDefaultIndex: (state: RechartsRootState) => TooltipIndex | undefined = state =>
   state.tooltip.settings.defaultIndex;
 
-const selectTooltipInteractionState: (state: RechartsRootState) => TooltipInteractionState | undefined = createSelector(
+const selectTooltipPayloadConfigurations = createSelector(
   [selectTooltipState, selectTooltipEventType, selectTooltipTrigger, selectDefaultIndex],
+  combineTooltipPayloadConfigurations,
+);
+
+/**
+ * Places any tooltip index in the current zoom: where its tooltip sits and whether its point is in
+ * view. Returns `undefined` for every index while the chart is not zoomed.
+ */
+export const selectPlaceTooltipIndex: (state: RechartsRootState) => PlaceTooltipIndex = createSelector(
+  [
+    selectChartWidth,
+    selectChartHeight,
+    selectChartLayout,
+    selectChartOffsetInternal,
+    selectTooltipAxisTicks,
+    selectTooltipPayloadConfigurations,
+    selectPolarViewBox,
+    selectIsZoomed,
+  ],
+  combinePlaceTooltipIndex,
+);
+
+const selectTooltipInteractionState: (state: RechartsRootState) => TooltipInteractionState | undefined = createSelector(
+  [selectTooltipState, selectTooltipEventType, selectTooltipTrigger, selectDefaultIndex, selectPlaceTooltipIndex],
   combineTooltipInteractionState,
 );
 
@@ -494,11 +521,6 @@ export const selectActiveTooltipGraphicalItemId: (state: RechartsRootState) => s
 
     return tooltipInteraction.graphicalItemId;
   },
-);
-
-const selectTooltipPayloadConfigurations = createSelector(
-  [selectTooltipState, selectTooltipEventType, selectTooltipTrigger, selectDefaultIndex],
-  combineTooltipPayloadConfigurations,
 );
 
 const selectTooltipCoordinateForDefaultIndex: (state: RechartsRootState) => Coordinate | undefined = createSelector(
@@ -543,11 +565,7 @@ const selectActiveTooltipCoordinateFromIndex: (state: RechartsRootState) => Coor
     ),
 );
 
-/**
- * Coordinate used to synthesize chart-wrapper pointer moves. Camera transforms are deliberately not
- * applied because pointer hit-testing runs against the untransformed SVG geometry.
- */
-export const selectTooltipPointerCoordinate: (state: RechartsRootState) => Coordinate | undefined = createSelector(
+export const selectActiveTooltipCoordinate: (state: RechartsRootState) => Coordinate | undefined = createSelector(
   [
     selectTooltipInteractionState,
     selectTooltipCoordinateForDefaultIndex,
@@ -565,7 +583,7 @@ export const selectTooltipPointerCoordinate: (state: RechartsRootState) => Coord
     const stored = tooltipInteractionState?.coordinate;
     /*
      * While zoomed/panned, the stored pixel coordinate goes stale as the data moves under the chart -
-     * panning from an axis or scrollbar, or dragging off the chart, never refreshes it, so the cursor
+     * panning from an axis, or dragging off the chart, never refreshes it, so the cursor
      * would freeze. Follow the active data point along the zoomed axis using its live index
      * coordinate. Cartesian layouts keep the pointer's perpendicular position when available;
      * polar x/y components must remain paired as one point.
@@ -585,26 +603,6 @@ export const selectTooltipPointerCoordinate: (state: RechartsRootState) => Coord
   },
 );
 
-export const selectActiveTooltipCoordinate: (state: RechartsRootState) => Coordinate | undefined = createSelector(
-  [
-    selectTooltipPointerCoordinate,
-    selectChartName,
-    selectChartOffsetInternal,
-    (state: RechartsRootState) => state.zoom,
-  ],
-  (coordinate, chartName, offset, zoom): Coordinate | undefined => {
-    if (coordinate == null || offset == null) {
-      return coordinate;
-    }
-    return transformCoordinateByCameraZoom(
-      coordinate,
-      { x: offset.left, y: offset.top, width: offset.width, height: offset.height },
-      chartName,
-      zoom,
-    );
-  },
-);
-
 export const selectIsTooltipActive: (state: RechartsRootState) => boolean = createSelector(
   [selectTooltipInteractionState],
   (tooltipInteractionState: TooltipInteractionState | undefined): boolean => tooltipInteractionState?.active ?? false,
@@ -614,7 +612,7 @@ export const selectActiveTooltipPayload: (state: RechartsRootState) => TooltipPa
   [
     selectTooltipPayloadConfigurations,
     selectActiveTooltipIndex,
-    selectChartDataWithIndexes,
+    selectChartDataState,
     selectTooltipAxisDataKey,
     selectActiveLabel,
     selectTooltipPayloadSearcher,

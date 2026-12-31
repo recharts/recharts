@@ -3,6 +3,7 @@ import { RouterProvider, createMemoryRouter } from 'react-router';
 import { routes } from './routes';
 import { supportedLocales } from './locale';
 import { getSiteRoutes } from './navigation.data';
+import { getHiddenRoutes } from './hiddenGuides';
 import { ColorModeProvider } from './components/color-mode';
 
 export function render(url: string, template: string) {
@@ -24,8 +25,8 @@ export function render(url: string, template: string) {
 export function getAllRoutes(): string[] {
   const allRoutes: string[] = ['/'];
 
-  // Get base routes from getSiteRoutes (without locale prefix)
-  const baseRoutes = getSiteRoutes();
+  // Get base routes from getSiteRoutes (without locale prefix), plus the hidden ones that are not in the sitemap
+  const baseRoutes = [...getSiteRoutes(), ...getHiddenRoutes()];
   allRoutes.push(...baseRoutes);
 
   // Add routes with locale prefixes for all locales

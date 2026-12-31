@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 export const repositoryRoot = path.resolve(scriptDirectory, '../../..');
 export const suppressionsFile = 'eslint-suppressions.json';
+const eslintScript = path.join(repositoryRoot, 'node_modules', 'eslint', 'bin', 'eslint.js');
 
 /**
  * @param {SkillConfig} config
@@ -106,8 +107,9 @@ export function findViolations(file, rule) {
   let output;
   try {
     output = execFileSync(
-      path.join(repositoryRoot, 'node_modules', '.bin', 'eslint'),
-      ['--format', 'json', '--suppressions-location', emptySuppressions, file],
+      // On Windows, node_modules/.bin/eslint is a shell script that Node cannot start, so run the file it points to.
+      process.execPath,
+      [eslintScript, '--format', 'json', '--suppressions-location', emptySuppressions, file],
       { cwd: repositoryRoot, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] },
     );
   } catch (e) {

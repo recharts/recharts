@@ -18,7 +18,7 @@ const selectEmptyGraphicalItemDataKeys = (): ReadonlyArray<DataKey<any>> => STAB
  * Creates a selector of the theme entry of a graphical item, using all dataKeys registered in the current chart.
  * @param dataKey effective dataKey of the graphical item, see {@link useEffectiveDataKey}
  */
-function useGraphicalItemThemeEntry(dataKey: DataKey<unknown> | undefined): GraphicalItemThemeEntrySelector {
+function useGraphicalItemThemeEntry(dataKey: DataKey<never> | undefined): GraphicalItemThemeEntrySelector {
   const activeTheme = useRechartsTheme();
   const graphicalItemDataKeys =
     useAppSelector(activeTheme == null ? selectEmptyGraphicalItemDataKeys : selectAllEffectiveGraphicalItemDataKeys) ??
@@ -52,7 +52,7 @@ function useGraphicalItemThemeEntry(dataKey: DataKey<unknown> | undefined): Grap
  * @param explicitProps props as provided by the user, before merging with theme or defaults
  */
 export function useGraphicalItemIdentity(
-  dataKey: DataKey<unknown> | undefined,
+  dataKey: DataKey<never> | undefined,
   explicitProps: object,
 ): GraphicalItemThemeSelector {
   const selectEntry = useGraphicalItemThemeEntry(dataKey);
@@ -74,7 +74,7 @@ export function useGraphicalItemIdentity(
  * @param explicitProps props as provided by the user, before merging with theme or defaults
  */
 export function useGraphicalItemThemeFill(
-  dataKey: DataKey<unknown> | undefined,
+  dataKey: DataKey<never> | undefined,
   explicitProps: object,
 ): RechartsFill | undefined {
   const theme = useRechartsTheme();

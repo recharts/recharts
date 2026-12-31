@@ -10,17 +10,9 @@ export function getAngledTickWidth(contentSize: Size, unitSize: Size, angle: num
 
 export function getTickBoundaries(viewBox: CartesianViewBoxRequired, sign: number, sizeKey: string) {
   const isWidth = sizeKey === 'width';
-  const { x, y, width, height } = viewBox;
-  if (sign === 1) {
-    return {
-      start: isWidth ? x : y,
-      end: isWidth ? x + width : y + height,
-    };
-  }
-  return {
-    start: isWidth ? x + width : y + height,
-    end: isWidth ? x : y,
-  };
+  const start = isWidth ? viewBox.x : viewBox.y;
+  const end = start + (isWidth ? viewBox.width : viewBox.height);
+  return sign === 1 ? { start, end } : { start: end, end: start };
 }
 
 export function isVisible(

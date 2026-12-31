@@ -1,7 +1,7 @@
 import React from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { rechartsTestRender } from '../../helper/createSelectorTestCase';
-import { Pie, PieChart, PieSectorDataItem, getRelativeCoordinate } from '../../../src';
+import { Pie, PieChart, PieSectorDataItem, getRelativeCoordinate, matchByDataKey, AnimationItem } from '../../../src';
 
 type ExampleDataPoint = {
   value: number;
@@ -84,6 +84,81 @@ describe('Pie event handlers', () => {
           onTouchStart={(_data: PieSectorDataItem, _i: number, e) => getRelativeCoordinate(e)}
           onTouchMove={(_data: PieSectorDataItem, _i: number, e) => getRelativeCoordinate(e)}
           onTouchEnd={(_data: PieSectorDataItem, _i: number, e) => getRelativeCoordinate(e)}
+        />
+      </PieChart>
+    );
+  });
+});
+
+describe('Pie animationMatchBy item type', () => {
+  it('should default the item payload to any', () => {
+    expectTypeOf<PieSectorDataItem['payload']>().toBeAny();
+    return (
+      <PieChart>
+        <Pie dataKey="value" animationMatchBy={item => item.payload.anything} />
+        <Pie dataKey="value" animationMatchBy={(item: PieSectorDataItem) => item.payload.anything} />
+      </PieChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    expectTypeOf<PieSectorDataItem<ExampleDataPoint>['payload']>().toEqualTypeOf<ExampleDataPoint | undefined>();
+    return (
+      <PieChart>
+        <Pie<ExampleDataPoint, number>
+          dataKey="value"
+          animationMatchBy={item => {
+            expectTypeOf(item.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            return item.payload?.name ?? null;
+          }}
+        />
+        <Pie<ExampleDataPoint, number>
+          dataKey="value"
+          // @ts-expect-error the payload has no such property
+          animationMatchBy={item => item.payload?.nonexistent}
+        />
+        <Pie<ExampleDataPoint, number> dataKey="value" animationMatchBy={matchByDataKey('name')} />
+        <Pie data={data} dataKey="value" animationMatchBy={item => item.payload?.name ?? null} />
+      </PieChart>
+    );
+  });
+});
+
+describe('Pie animationInterpolateFn item type', () => {
+  it('should default the item payload to any', () => {
+    return (
+      <PieChart>
+        <Pie
+          dataKey="value"
+          animationInterpolateFn={items => {
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toBeAny();
+            }
+            return [];
+          }}
+        />
+      </PieChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    return (
+      <PieChart>
+        <Pie<ExampleDataPoint, number>
+          dataKey="value"
+          animationInterpolateFn={(items, animationElapsedTime) => {
+            expectTypeOf(items).toEqualTypeOf<ReadonlyArray<
+              AnimationItem<PieSectorDataItem<ExampleDataPoint>>
+            > | null>();
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            }
+            return (items ?? []).flatMap(item =>
+              item.status === 'removed' || animationElapsedTime < 1 ? [] : [item.next],
+            );
+          }}
         />
       </PieChart>
     );

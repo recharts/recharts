@@ -26,12 +26,7 @@ import {
   TooltipPayloadConfiguration,
   TooltipPayloadEntry,
 } from '../../../src/state/tooltipSlice';
-import {
-  ChartDataState,
-  initialChartDataState,
-  setChartData,
-  setDataStartEndIndexes,
-} from '../../../src/state/chartDataSlice';
+import { ChartDataState, initialChartDataState, setChartData } from '../../../src/state/chartDataSlice';
 import { TooltipTrigger } from '../../../src/chart/types';
 import { produceState } from '../../helper/produceState';
 import { arrayTooltipSearcher } from '../../../src/state/optionsSlice';
@@ -410,7 +405,7 @@ describe('selectTooltipPayload', () => {
     expect(selectTooltipPayload(store.getState(), 'item', 'hover', undefined)).toEqual([expectedEntry]);
   });
 
-  it('should return sliced data if set by Brush for item hover', () => {
+  it('should not slice data defined on the item by the Brush indexes for item hover', () => {
     const store = createRechartsStore(preloadedState);
     const tooltipSettings: TooltipPayloadConfiguration = {
       getPosition: noop,
@@ -443,15 +438,15 @@ describe('selectTooltipPayload', () => {
         activeGraphicalItemId: tooltipSettings.settings.graphicalItemId,
       }),
     );
-    store.dispatch(setDataStartEndIndexes({ startIndex: 1, endIndex: 10 }));
+    // The item's own data is used as given, so index 0 is its first entry.
     const expectedEntry: TooltipPayloadEntry = {
-      name: 3,
+      name: 1,
       dataKey: 'y',
       nameKey: 'x',
       stroke: 'red',
       fill: 'green',
-      payload: { x: 3, y: 4 },
-      value: 4,
+      payload: { x: 1, y: 2 },
+      value: 2,
       graphicalItemId: 'graphicalItemId3',
     };
     expect(selectTooltipPayload(store.getState(), 'item', 'hover', undefined)).toEqual([expectedEntry]);
@@ -537,8 +532,6 @@ describe('selectTooltipPayload', () => {
         { name: 'Page B', pv: 200 },
         { name: 'Page A', pv: 300 },
       ],
-      dataStartIndex: 0,
-      dataEndIndex: 2,
     };
     const tooltipPayloadConfiguration: TooltipPayloadConfiguration = {
       settings: {
@@ -574,8 +567,6 @@ describe('selectTooltipPayload', () => {
         { name: 'Page B', pv: 200 },
         { name: 'Page A', pv: 300 },
       ],
-      dataStartIndex: 0,
-      dataEndIndex: 2,
     };
     const tooltipPayloadConfiguration: TooltipPayloadConfiguration = {
       settings: {

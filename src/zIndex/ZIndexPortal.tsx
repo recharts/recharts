@@ -3,8 +3,9 @@ import { useLayoutEffect, useRef } from 'react';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { registerZIndexPortalElement, unregisterZIndexPortalElement } from '../state/zIndexSlice';
 import { selectAllRegisteredZIndexes } from './zIndexSelectors';
+import type { PanoramaId } from '../context/PanoramaContext';
 
-function ZIndexSvgPortal({ zIndex, isPanorama }: { zIndex: number; isPanorama: boolean }) {
+function ZIndexSvgPortal({ zIndex, isPanorama }: { zIndex: number; isPanorama: PanoramaId }) {
   const ref = useRef<SVGGElement>(null);
   const dispatch = useAppDispatch();
   useLayoutEffect(() => {
@@ -15,11 +16,11 @@ function ZIndexSvgPortal({ zIndex, isPanorama }: { zIndex: number; isPanorama: b
       dispatch(unregisterZIndexPortalElement({ zIndex, isPanorama }));
     };
   }, [dispatch, zIndex, isPanorama]);
-  // a bare <g> is not tabbable or pointer-focusable; do not add tabIndex
-  return <g ref={ref} className={`recharts-zIndex-layer_${zIndex}`} />;
+  // React attaches focusin/focusout listeners to portal containers, which makes <g> tabbable in Chromium without tabIndex={-1}
+  return <g ref={ref} tabIndex={-1} style={{ outline: 'none' }} className={`recharts-zIndex-layer_${zIndex}`} />;
 }
 
-export function AllZIndexPortals({ children, isPanorama }: { children?: React.ReactNode; isPanorama: boolean }) {
+export function AllZIndexPortals({ children, isPanorama }: { children?: React.ReactNode; isPanorama: PanoramaId }) {
   const allRegisteredZIndexes: ReadonlyArray<number> | undefined = useAppSelector(selectAllRegisteredZIndexes);
 
   if (!allRegisteredZIndexes || allRegisteredZIndexes.length === 0) {

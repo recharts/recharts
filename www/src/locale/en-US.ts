@@ -7,7 +7,6 @@ export const map = {
   },
   home: {
     slogan: 'A composable charting library built on React components',
-    install: 'Install',
     composable: 'Composable',
     composableContent: 'Quickly build your charts with decoupled, reusable React components.',
     reliable: 'Reliable',
@@ -42,6 +41,7 @@ export const map = {
     activeIndex: 'Active Index',
     sizes: 'Chart size',
     zIndex: 'Z-Index and layers',
+    panorama: 'Brush panorama (minimap)',
     domainAndTicks: 'Domain and Ticks',
     axisTicks: 'Axis ticks',
     performance: 'Performance',
@@ -55,6 +55,7 @@ export const map = {
     'theme-color-testing': 'Theme color testing',
     'label-colors': 'Label colors',
     patterns: 'Patterns and gradients',
+    'zoom-and-pan': 'Zoom & Pan',
   },
   guideSections: {
     'getting-started': 'Getting started',

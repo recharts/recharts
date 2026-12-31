@@ -1,4 +1,3 @@
-import { clsx } from 'clsx';
 import * as React from 'react';
 import {
   createContext,
@@ -7,14 +6,12 @@ import {
   ReactNode,
   useCallback,
   useContext,
-  useEffect,
   useImperativeHandle,
   useMemo,
   useRef,
-  useState,
 } from 'react';
-import throttle from 'es-toolkit/compat/throttle';
-import { isNumber, noop } from '../util/DataUtils';
+import { clsx } from '../util/clsx';
+import { isNumber } from '../util/DataUtils';
 import { warn } from '../util/LogUtils';
 import {
   calculateChartDimensions,
@@ -24,6 +21,7 @@ import {
 } from './responsiveContainerUtils';
 import { Percent, Size } from '../util/types';
 import { isPositiveNumber } from '../util/isWellBehavedNumber';
+import { useElementSize } from '../util/useElementSize';
 
 /**
  * @public
@@ -143,66 +141,25 @@ const SizeDetectorContainer = forwardRef<HTMLDivElement | null, Props>(
     ref,
   ) => {
     const containerRef = useRef<HTMLDivElement | null>(null);
-    /*
-     * We are using a ref to avoid re-creating the ResizeObserver when the onResize function changes.
-     * The ref is updated on every render, so the latest onResize function is always available in the effect.
-     */
-    const onResizeRef = useRef<Props['onResize']>();
-    onResizeRef.current = onResize;
     useImperativeHandle<HTMLDivElement | null, HTMLDivElement | null>(ref, () => containerRef.current);
 
-    const [sizes, setSizes] = useState<{
-      containerWidth: number;
-      containerHeight: number;
-    }>({
-      containerWidth: initialDimension.width,
-      containerHeight: initialDimension.height,
+    const [{ width: containerWidth, height: containerHeight }, setMeasuredElement] = useElementSize({
+      box: 'content-box',
+      initialSize: initialDimension,
+      observe: true,
+      // Without ResizeObserver (for example in jsdom) keep initialDimension instead of measuring zero
+      measureWithoutResizeObserver: false,
+      throttleMs: debounce,
+      onResize: size => onResize?.(size.width, size.height),
     });
 
-    const setContainerSize = useCallback((newWidth: number, newHeight: number) => {
-      setSizes(prevState => {
-        const roundedWidth = Math.round(newWidth);
-        const roundedHeight = Math.round(newHeight);
-        if (prevState.containerWidth === roundedWidth && prevState.containerHeight === roundedHeight) {
-          return prevState;
-        }
-
-        return { containerWidth: roundedWidth, containerHeight: roundedHeight };
-      });
-    }, []);
-
-    useEffect(() => {
-      if (containerRef.current == null || typeof ResizeObserver === 'undefined') {
-        return noop;
-      }
-      let callback = (entries: ResizeObserverEntry[]) => {
-        const entry = entries[0];
-        if (entry == null) {
-          return;
-        }
-        const { width: containerWidth, height: containerHeight } = entry.contentRect;
-        setContainerSize(containerWidth, containerHeight);
-        onResizeRef.current?.(containerWidth, containerHeight);
-      };
-      if (debounce > 0) {
-        callback = throttle(callback, debounce, {
-          trailing: true,
-          leading: false,
-        });
-      }
-      const observer = new ResizeObserver(callback);
-
-      const { width: containerWidth, height: containerHeight } = containerRef.current.getBoundingClientRect();
-      setContainerSize(containerWidth, containerHeight);
-
-      observer.observe(containerRef.current);
-
-      return () => {
-        observer.disconnect();
-      };
-    }, [setContainerSize, debounce]);
-
-    const { containerWidth, containerHeight } = sizes;
+    const setContainerRef = useCallback(
+      (node: HTMLDivElement | null) => {
+        containerRef.current = node;
+        setMeasuredElement(node);
+      },
+      [setMeasuredElement],
+    );
 
     warn(!aspect || aspect > 0, 'The aspect(%s) must be greater than zero.', aspect);
 
@@ -236,7 +193,7 @@ const SizeDetectorContainer = forwardRef<HTMLDivElement | null, Props>(
         id={id ? `${id}` : undefined}
         className={clsx('recharts-responsive-container', className)}
         style={{ ...style, width, height, minWidth, minHeight, maxHeight }}
-        ref={containerRef}
+        ref={setContainerRef}
         {...others}
       >
         <div style={getInnerDivStyle({ width, height })}>
@@ -255,6 +212,9 @@ const SizeDetectorContainer = forwardRef<HTMLDivElement | null, Props>(
  *
  * This component uses the {@link https://developer.mozilla.org/en-US/docs/Web/API/ResizeObserver ResizeObserver} API to monitor changes to the size of its parent element.
  * If you need to support older browsers that do not support this API, you may need to include a polyfill.
+ *
+ * The parent element must have a size of its own: the container measures itself and passes that size to the chart,
+ * so a parent whose height comes from its content leaves the chart with nothing to measure.
  *
  * @see {@link https://recharts.github.io/en-US/guide/sizes/ Chart size guide}
  *

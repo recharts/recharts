@@ -11,6 +11,7 @@ import { ScatterPointItem } from './Scatter';
 import { ReportErrorBarSettings, useErrorBarContext } from '../context/ErrorBarContext';
 import { useXAxis, useYAxis } from '../hooks';
 import { makeNumber } from '../state/selectors/axisSelectors';
+import { isWellBehavedNumber } from '../util/isWellBehavedNumber';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
 import { useChartLayout } from '../context/chartLayoutContext';
@@ -19,6 +20,7 @@ import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
 import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
 import { Styles1D } from '../theme/RechartsTheme';
 import { useBackwardsCompatibleTheme } from '../theme/useBackwardsCompatibleTheme';
+import { useIsOffScreen } from '../animation/zoomAnimationRegistry';
 
 export interface ErrorBarDataItem {
   x: number | undefined;
@@ -35,6 +37,7 @@ export interface ErrorBarDataItem {
  * Except! In Scatter chart, error bars can go both ways.
  *
  * So this property is only ever used in Scatter chart, and ignored elsewhere.
+ * @since 3.11
  * @public
  */
 export type ErrorBarDirection = 'x' | 'y';
@@ -143,6 +146,7 @@ function ErrorBarImpl(props: ErrorBarInternalProps) {
 
   const xAxis = useXAxis(xAxisId);
   const yAxis = useYAxis(yAxisId);
+  const isOffScreen = useIsOffScreen(xAxisId, yAxisId);
 
   if (xAxis?.scale == null || yAxis?.scale == null || data == null) {
     return null;
@@ -156,7 +160,7 @@ function ErrorBarImpl(props: ErrorBarInternalProps) {
   const errorBars = data.map((entry: any, dataIndex: number) => {
     const { x, y, value, errorVal } = dataPointFormatter(entry, dataKey, direction);
 
-    if (!errorVal || x == null || y == null) {
+    if (!errorVal || !isWellBehavedNumber(x) || !isWellBehavedNumber(y)) {
       return null;
     }
 
@@ -191,7 +195,7 @@ function ErrorBarImpl(props: ErrorBarInternalProps) {
       const xMin = scale.map(numericValue - lowBound);
       const xMax = scale.map(numericValue + highBound);
 
-      if (xMin != null && xMax != null) {
+      if (isWellBehavedNumber(xMin) && isWellBehavedNumber(xMax)) {
         // the right line of |--|
         lineCoordinates.push({ x1: xMax, y1: yMin, x2: xMax, y2: yMax });
         // the middle line of |--|
@@ -210,7 +214,7 @@ function ErrorBarImpl(props: ErrorBarInternalProps) {
       const yMin = scale.map(numericValue - lowBound);
       const yMax = scale.map(numericValue + highBound);
 
-      if (yMin != null && yMax != null) {
+      if (isWellBehavedNumber(yMin) && isWellBehavedNumber(yMax)) {
         // the top line
         lineCoordinates.push({ x1: xMin, y1: yMax, x2: xMax, y2: yMax });
         // the middle line
@@ -218,6 +222,16 @@ function ErrorBarImpl(props: ErrorBarInternalProps) {
         // the bottom line
         lineCoordinates.push({ x1: xMin, y1: yMin, x2: xMax, y2: yMin });
       }
+    }
+
+    const middleLine = lineCoordinates[1];
+    if (middleLine == null) {
+      return null;
+    }
+
+    const { x1, y1, x2, y2 } = middleLine;
+    if (isOffScreen?.({ x: x1, y: y1, width: x2 - x1, height: y2 - y1, reach: Math.abs(width), styles: [props] })) {
+      return null;
     }
 
     const scaleDirection: string = direction === 'x' ? 'scaleX' : 'scaleY';

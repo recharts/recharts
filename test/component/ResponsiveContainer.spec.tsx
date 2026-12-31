@@ -1,10 +1,13 @@
 import React, { CSSProperties, ReactNode } from 'react';
 import { afterEach, Mock, MockInstance, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
-import { ResponsiveContainer } from '../../src';
+import { Pie, PieChart, ResponsiveContainer, Tooltip } from '../../src';
 import { mockGetBoundingClientRect } from '../helper/mockGetBoundingClientRect';
+import { mockHTMLElementProperty } from '../helper/mockHTMLElementProperty';
 import { assertNotNull } from '../helper/assertNotNull';
 import { useResponsiveContainerContext } from '../../src/component/ResponsiveContainer';
+import { expectTooltipPayload, showTooltip } from './Tooltip/tooltipTestHelpers';
+import { pieChartMouseHoverTooltipSelector } from './Tooltip/tooltipMouseHoverSelectors';
 
 declare global {
   interface Window {
@@ -22,12 +25,13 @@ describe('<ResponsiveContainer />', () => {
   });
 
   /**
-   * Use this function to simulate a change fired by a window.ResizeObserver
+   * Use this function to simulate a change fired by a window.ResizeObserver.
+   * It sets the element size in the DOM to `contentRect` from the first entry, then notifies.
    * You just need to pass a param with ResizeObserverEntry structure like:
    *
    * @link https://developer.mozilla.org/en-US/docs/Web/API/ResizeObserverEntry
    */
-  let notifyResizeObserverChange: (arg: unknown) => void,
+  let notifyResizeObserverChange: (entries: ReadonlyArray<{ contentRect?: { width: number; height: number } }>) => void,
     consoleWarnSpy: MockInstance<(...args: any[]) => void>,
     resizeObserverMock: Mock<(arg: any) => any>;
 
@@ -41,7 +45,15 @@ describe('<ResponsiveContainer />', () => {
      * from inside our test.
      */
     resizeObserverMock = vi.fn(function ResizeObserverMock(callback) {
-      notifyResizeObserverChange = callback;
+      notifyResizeObserverChange = (entries: ReadonlyArray<{ contentRect?: { width: number; height: number } }>) => {
+        // ResponsiveContainer reads its size from the DOM, not from the entry, so resize the DOM first
+        const contentRect = entries[0]?.contentRect;
+        if (contentRect != null) {
+          mockHTMLElementProperty('clientWidth', contentRect.width);
+          mockHTMLElementProperty('clientHeight', contentRect.height);
+        }
+        callback(entries);
+      };
 
       return {
         observe: vi.fn(),
@@ -188,6 +200,39 @@ describe('<ResponsiveContainer />', () => {
     const testDivAfter = screen.getByTestId('inside');
     assertNotNull(testDivAfter);
     expect(testDivAfter).toHaveStyle({ width: '100px', height: '200px' });
+  });
+
+  // https://github.com/recharts/recharts/issues/2948
+  it('should not add a label to the tooltip of a PieChart with one data item after a resize', () => {
+    const { container } = render(
+      <ResponsiveContainer height={500}>
+        <PieChart>
+          <Pie
+            data={[{ name: 'Female', value: 1467246 }]}
+            dataKey="value"
+            innerRadius="80%"
+            outerRadius="100%"
+            isAnimationActive={false}
+          />
+          <Tooltip />
+        </PieChart>
+      </ResponsiveContainer>,
+    );
+    // Tooltip creates its own ResizeObserver once the chart renders, so keep the one of the container
+    const notifyContainerResize = notifyResizeObserverChange;
+
+    act(() => {
+      notifyContainerResize([{ contentRect: { width: 600, height: 500 } }]);
+    });
+    showTooltip(container, pieChartMouseHoverTooltipSelector);
+    expectTooltipPayload(container, '', ['Female : 1467246']);
+
+    act(() => {
+      notifyContainerResize([{ contentRect: { width: 400, height: 500 } }]);
+    });
+    expect(container.querySelector('.recharts-surface')).toHaveAttribute('width', '400');
+    showTooltip(container, pieChartMouseHoverTooltipSelector);
+    expectTooltipPayload(container, '', ['Female : 1467246']);
   });
 
   it('should resize when debounced', () => {
@@ -400,6 +445,22 @@ describe('<ResponsiveContainer />', () => {
     );
     expect(container.querySelector('.recharts-responsive-container')).not.toBeInTheDocument();
     expect(screen.getByTestId('inside')).toHaveStyle({ width: '100px', height: '100px' });
+  });
+
+  it('should exclude padding and border from the first measurement', () => {
+    // The border box: a 400x200 content box with 15px of padding and 5px of border on every side
+    mockGetBoundingClientRect({ width: 440, height: 240 });
+    // The client size excludes the border
+    mockHTMLElementProperty('clientWidth', 430);
+    mockHTMLElementProperty('clientHeight', 230);
+
+    render(
+      <ResponsiveContainer width="100%" height="100%" style={{ padding: 15, border: '5px solid black' }}>
+        <DimensionSpy />
+      </ResponsiveContainer>,
+    );
+
+    expect(screen.getByTestId('inside')).toHaveStyle({ width: '400px', height: '200px' });
   });
 
   it('should not warn on initial render before dimensions are measured', () => {

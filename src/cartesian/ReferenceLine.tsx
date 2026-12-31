@@ -3,7 +3,7 @@
  */
 import * as React from 'react';
 import { ReactElement, SVGProps, useEffect } from 'react';
-import { clsx } from 'clsx';
+import { clsx } from '../util/clsx';
 import { Layer } from '../container/Layer';
 import { CartesianLabelContextProvider, CartesianLabelFromLabelProp, ImplicitLabelType } from '../component/Label';
 import { IfOverflow, Overflowable } from '../util/IfOverflow';
@@ -14,7 +14,7 @@ import { useViewBox } from '../context/chartLayoutContext';
 import { addLine, ReferenceLineSettings, removeLine } from '../state/referenceElementsSlice';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { selectAxisScale, selectXAxisSettings, selectYAxisSettings } from '../state/selectors/axisSelectors';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
 
 import { useClipPathId } from '../container/ClipPathProvider';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
@@ -38,6 +38,7 @@ import { useBackwardsCompatibleTheme } from '../theme/useBackwardsCompatibleThem
  * and you want the line to end at 50, you would provide `50` here.
  *
  * @inline
+ * @since 3.4
  * @public
  */
 export type ReferenceLineSegment = readonly [
@@ -275,6 +276,12 @@ export const getEndPoints = (
     return getVerticalLineEndPoints(xCoord, ifOverflow, position, xAxisOrientation, xAxisScale, viewBox);
   }
   if (segment != null && segment.length === 2) {
+    // don't render the segment if the scale can't compute a result that makes sense
+    const isOffAxis = (value: number | string | undefined, scale: RechartsScale): boolean =>
+      value != null && !isWellBehavedNumber(scale.map(value, { position }));
+    if (segment.some(end => isOffAxis(end.x, xAxisScale) || isOffAxis(end.y, yAxisScale))) {
+      return null;
+    }
     return getSegmentLineEndPoints(
       segment,
       ifOverflow,
@@ -300,7 +307,7 @@ function ReportReferenceLine(props: ReferenceLineSettings): null {
 function ReferenceLineImpl(props: PropsWithDefaults) {
   const { xAxisId, yAxisId, shape, className, ifOverflow } = props;
 
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const clipPathId = useClipPathId();
   const xAxis = useAppSelector(state => selectXAxisSettings(state, xAxisId));
   const yAxis = useAppSelector(state => selectYAxisSettings(state, yAxisId));

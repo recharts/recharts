@@ -349,6 +349,11 @@ export const commentSimilarityExceptions: ReadonlyArray<CommentSimilarityGroup> 
     reason: 'Axis ID describes the axis itself, not a relation to other components',
   },
   {
+    components: ['ZoomAndPan', 'ZoomKeyboard', 'ZoomPointer', 'ZoomTouch', 'ZoomWheel'],
+    props: ['xAxisId', 'yAxisId'],
+    reason: 'Zoom gestures follow the direction of the axis, they do not plot data against it',
+  },
+  {
     components: ['ZAxis'],
     props: ['zAxisId'],
     reason: 'Axis ID describes the axis itself, not a relation to other components',
@@ -446,5 +451,10 @@ export const commentSimilarityExceptions: ReadonlyArray<CommentSimilarityGroup> 
     props: ['labelStyle'],
     reason:
       'labelStyle in Tooltip styles the title, where the same labelStyle in Legend styles the individual items. Naming inconsistency we keep for backwards compatibility.',
+  },
+  {
+    components: ['RechartsThemeProvider'],
+    props: ['axis'],
+    reason: 'RechartsThemeProvider.axis contains axis theme styles rather than selecting zoom dimensions.',
   },
 ];

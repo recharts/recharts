@@ -1,11 +1,23 @@
 import React from 'react';
 import { MockInstance, vi, beforeEach, describe, it, test, expect, Mock } from 'vitest';
 import { screen, render, fireEvent } from '@testing-library/react';
-import { BarChart, ReferenceLine, Bar, XAxis, YAxis, LineChart, Line, Brush, ComposedChart } from '../../../src';
+import {
+  BarChart,
+  ReferenceLine,
+  Bar,
+  XAxis,
+  YAxis,
+  LineChart,
+  Line,
+  Brush,
+  ComposedChart,
+  IfOverflow,
+} from '../../../src';
 import { useAppSelector } from '../../../src/state/hooks';
 import { selectAxisRangeWithReverse, selectReferenceLinesByAxis } from '../../../src/state/selectors/axisSelectors';
 import { pageData } from '../../../storybook/stories/data';
 import { assertNotNull } from '../../helper/assertNotNull';
+import { usePanoramaId } from '../../../src/context/PanoramaContext';
 import { selectBrushDimensions, selectBrushSettings } from '../../../src/state/selectors/brushSelectors';
 import { PageData } from '../../_data';
 import { userEventSetup } from '../../helper/userEventSetup';
@@ -470,6 +482,52 @@ describe('<ReferenceLine />', () => {
     expect(topTick.textContent).toEqual('105');
   });
 
+  describe('segment with an end that is not a category on the axis', () => {
+    /*
+     * A Brush zooms the axis instead of slicing the data, so the category is still on the axis but
+     * outside of the plot. `hidden` clips the element away; `visible` and `extendDomain` draw it.
+     */
+    test.each(['discard'] satisfies ReadonlyArray<IfOverflow>)(
+      'should not render a segment when an end is outside the brushed range and ifOverflow=%s',
+      ifOverflow => {
+        const { container } = render(
+          <LineChart width={500} height={300} data={data}>
+            <XAxis dataKey="name" />
+            <YAxis />
+            <Line dataKey="uv" isAnimationActive={false} />
+            <ReferenceLine
+              segment={[
+                { x: '201102', y: 0 },
+                { x: '201108', y: 2 },
+              ]}
+              ifOverflow={ifOverflow}
+            />
+            <Brush dataKey="name" startIndex={4} endIndex={8} />
+          </LineChart>,
+        );
+        expectReferenceLines(container, []);
+      },
+    );
+
+    it('should still render a segment when both ends are in the brushed range', () => {
+      const { container } = render(
+        <LineChart width={500} height={300} data={data}>
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <ReferenceLine
+            segment={[
+              { x: '201106', y: 0 },
+              { x: '201108', y: 2 },
+            ]}
+          />
+          <Brush dataKey="name" startIndex={4} endIndex={8} />
+        </LineChart>,
+      );
+      expect(container.querySelectorAll('.recharts-reference-line-line')).toHaveLength(1);
+    });
+  });
+
   describe('state integration', () => {
     it('should report its settings to Redux state, and remove it after removing from DOM', () => {
       const lineSpy = vi.fn();
@@ -555,16 +613,17 @@ describe('<ReferenceLine />', () => {
       const rootXAxisRangeSpy = vi.fn();
       const panoramaXAxisRangeSpy = vi.fn();
       const RootComp = (): null => {
-        brushDimensionsSpy(useAppSelector(selectBrushDimensions));
-        brushPaddingSpy(useAppSelector(selectBrushSettings)?.padding);
+        brushDimensionsSpy(useAppSelector(state => selectBrushDimensions(state, state.brush[0]?.id ?? false)));
+        brushPaddingSpy(useAppSelector(state => selectBrushSettings(state, state.brush[0]?.id ?? false))?.padding);
         rootYAxisRangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'yAxis', 0, false)));
         rootXAxisRangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'xAxis', 0, false)));
         return null;
       };
 
       const PanoramaComp = (): null => {
-        panoramaYAxisRangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'yAxis', 0, true)));
-        panoramaXAxisRangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'xAxis', 0, true)));
+        const panoramaId = usePanoramaId();
+        panoramaYAxisRangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'yAxis', 0, panoramaId)));
+        panoramaXAxisRangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'xAxis', 0, panoramaId)));
         return null;
       };
 

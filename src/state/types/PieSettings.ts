@@ -10,7 +10,7 @@ export type PiePresentationProps = SVGPropsNoEvents<WithoutId<SVGProps<SVGPathEl
 export interface PieSettings extends BasePolarGraphicalItemSettings {
   type: 'pie';
   name: string | number | undefined;
-  nameKey: DataKey<any>;
+  nameKey: DataKey<unknown>;
   tooltipType: TooltipType | undefined;
 
   legendType: LegendType;
@@ -23,7 +23,7 @@ export interface PieSettings extends BasePolarGraphicalItemSettings {
   paddingAngle: number;
   minAngle: number;
   innerRadius: number | string;
-  outerRadius: number | string | ((element: any) => number | string);
+  outerRadius: number | string | ((element: unknown) => number | string);
   maxRadius: number | undefined;
   cornerRadius: number | string | undefined;
   presentationProps: PiePresentationProps | null;

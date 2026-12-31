@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import React from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import React, { useState } from 'react';
+import { act } from '@testing-library/react';
 import {
   Funnel,
   FunnelChart,
+  FunnelTrapezoidItem,
   Legend,
   RechartsFill,
   RechartsTheme,
@@ -11,7 +13,8 @@ import {
   pattern,
   patterns,
 } from '../../src';
-import { rechartsTestRender as render } from '../helper/createSelectorTestCase';
+import { createSelectorTestCase, rechartsTestRender as render } from '../helper/createSelectorTestCase';
+import { assertNotNull } from '../helper/assertNotNull';
 
 const data = [
   { name: 'a', value: 300 },
@@ -77,5 +80,54 @@ describe('Funnel with fill objects', () => {
 
     expect(getTrapezoidPaths(container)[0]).toHaveAttribute('fill', 'green');
     expect(getTrapezoidPaths(container)[1]).toHaveAttribute('fill', 'url(#my-funnel-fill-1)');
+  });
+});
+
+describe('Funnel animation item payload', () => {
+  const nextData = data.map(entry => ({ ...entry, value: entry.value + 10 }));
+  const matchBy = vi.fn((item: FunnelTrapezoidItem) => item.name);
+
+  function ChangingDataFunnel() {
+    const [currentData, setCurrentData] = useState(data);
+    return (
+      <>
+        <button type="button" onClick={() => setCurrentData(nextData)}>
+          change data
+        </button>
+        <FunnelChart width={400} height={400}>
+          <Funnel data={currentData} dataKey="value" nameKey="name" isAnimationActive animationMatchBy={matchBy} />
+        </FunnelChart>
+      </>
+    );
+  }
+
+  const renderTestCase = createSelectorTestCase(ChangingDataFunnel);
+
+  /*
+   * The trapezoid `payload` is not the data entry itself:
+   * it is the entry with the presentation props and the theme colors on top,
+   * its fill object replaced by its color, and the original entry under `payload`.
+   */
+  it('should give animationMatchBy the entry with a color fill, and the original entry under payload', async () => {
+    const { container, animationManager } = renderTestCase();
+    await animationManager.completeAnimation();
+    const button = container.querySelector('button');
+    assertNotNull(button);
+    act(() => button.click());
+
+    const payloads = matchBy.mock.calls.map(([item]) => item.payload);
+    const nextEntryWithFillObject = nextData[1];
+    expect(payloads).toContainEqual(
+      expect.objectContaining({
+        name: 'b',
+        value: 210,
+        fill: 'blue',
+        payload: nextEntryWithFillObject,
+      }),
+    );
+    expect(payloads).toContainEqual(expect.objectContaining({ name: 'c', fill: 'orange', payload: nextData[2] }));
+    payloads.forEach(payload => {
+      expect(typeof payload?.fill === 'string' || payload?.fill === undefined).toBe(true);
+    });
   });
 });

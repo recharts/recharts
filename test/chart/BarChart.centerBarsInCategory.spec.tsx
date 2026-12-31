@@ -176,7 +176,32 @@ describe('centerBarsInCategory', () => {
     expect(centers(container, 'other')).toEqual([98, 233]);
   });
 
-  it('treats a stack as one slot and uses the rows selected by a Brush', () => {
+  it('reserves the minimum height for a zero segment but not a missing segment in a stack', () => {
+    const { container } = render(
+      <BarChart
+        width={300}
+        height={200}
+        margin={margin}
+        data={[
+          { lower: null, upper: 5 },
+          { lower: 0, upper: 5 },
+        ]}
+        centerBarsInCategory
+      >
+        <YAxis hide domain={[0, 10]} />
+        <Bar dataKey="lower" stackId="work" minPointSize={20} isAnimationActive={false} />
+        <Bar dataKey="upper" stackId="work" isAnimationActive={false} />
+      </BarChart>,
+    );
+    const paths = getAllBarPaths(container);
+    const bottom = (bar: Element) => Number(bar.getAttribute('y')) + Number(bar.getAttribute('height'));
+    expect(paths).toHaveLength(3);
+    expect(paths[0].getAttribute('height')).toBe('20');
+    expect(bottom(paths[1])).toBe(200);
+    expect(bottom(paths[2])).toBe(180);
+  });
+
+  it('centers a stack as one slot when a Brush zooms past the first category', () => {
     const data = [{ a: 2, b: 3, c: 1 }, { b: 4 }, { a: 2, b: 1, c: 3 }, { c: 5 }];
     const { container } = render(
       <BarChart width={300} height={300} margin={margin} data={data} barSize={20} centerBarsInCategory>
@@ -188,7 +213,8 @@ describe('centerBarsInCategory', () => {
     );
     expect(centers(container, 'a')).toEqual([138]);
     expect(centers(container, 'b')).toEqual([50, 138]);
-    expect(centers(container, 'c')).toEqual([162, 250]);
-    expect(getAllBarPaths(container)).toHaveLength(5);
+    // The Brush clips the first category, but its rightmost bar is close enough to the plot to stay mounted.
+    expect(centers(container, 'c')).toEqual([-38, 162, 250]);
+    expect(getAllBarPaths(container)).toHaveLength(6);
   });
 });

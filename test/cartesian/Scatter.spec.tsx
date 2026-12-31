@@ -827,4 +827,36 @@ describe('<Scatter />', () => {
       ]);
     });
   });
+
+  describe('with lineType="fitting"', () => {
+    type LineDatum = { x: number | null; y: number | null };
+
+    function renderFittingLine(points: ReadonlyArray<LineDatum>): string | null | undefined {
+      const { container } = rechartsTestRender(
+        <ScatterChart width={400} height={400}>
+          <XAxis dataKey="x" type="number" domain={[0, 4]} />
+          <YAxis dataKey="y" type="number" domain={[0, 4]} />
+          <Scatter data={points} line lineType="fitting" isAnimationActive={false} />
+        </ScatterChart>,
+      );
+      return container.querySelector('.recharts-scatter-line path')?.getAttribute('d');
+    }
+
+    const lineData: ReadonlyArray<LineDatum> = [
+      { x: 1, y: 3 },
+      { x: 2, y: 2 },
+      { x: 3, y: 1 },
+    ];
+
+    it('should leave a point without a position out of the fitted line', () => {
+      const expected = renderFittingLine(lineData);
+      expect(expected).toBeTruthy();
+      expect(renderFittingLine([...lineData, { x: null, y: null }])).toBe(expected);
+      expect(renderFittingLine([{ x: null, y: 2 }, ...lineData])).toBe(expected);
+    });
+
+    it('should not draw a fitted line when no point has a position', () => {
+      expect(renderFittingLine([{ x: null, y: null }])).toBeFalsy();
+    });
+  });
 });

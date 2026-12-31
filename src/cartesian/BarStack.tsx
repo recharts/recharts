@@ -5,12 +5,13 @@ import { useUniqueId } from '../util/useUniqueId';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
 import { useAppSelector } from '../state/hooks';
 import { inflateRectangle, selectMaxStrokeWidthOfStack, selectStackRects } from '../state/selectors/barStackSelectors';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
 import { Layer, Props as LayerProps } from '../container/Layer';
 import { Rectangle, RectRadius } from '../shape/Rectangle';
 import { propsAreEqual } from '../util/propsAreEqual';
 
 /**
+ * @since 3.6
  * @public
  */
 export type BarStackProps = {
@@ -112,7 +113,7 @@ export const inflateRadius = (radius: RectRadius, inflation: number): RectRadius
  * to achieve rounded corners for the entire stack.
  */
 const BarStackClipPath = ({ stackId, radius }: { stackId: NormalizedStackId; radius: RectRadius }) => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const positions = useAppSelector(state => selectStackRects(state, stackId, isPanorama));
   const maxStrokeWidth = useAppSelector(state => selectMaxStrokeWidthOfStack(state, stackId, isPanorama));
   if (positions == null || positions.length === 0) {

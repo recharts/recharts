@@ -1,0 +1,14 @@
+automation:
+  auto_issue_session: true
+  remote_control: false
+
+scripts:
+  - name: Setup
+    command: npm install && npm run build
+    triggers:
+      - session.create
+  - name: Run website
+    command: cd www && npm run start -- --port "$COPILOT_PORT"
+
+server_ready_pattern: '(?i)Local:\s+(https?://\S+)'
+auto_open_in_browser: false

@@ -24,8 +24,13 @@ import {
   TooltipEventType,
 } from '../../util/types';
 import { TooltipTrigger } from '../../chart/types';
-import { selectChartDataWithIndexes } from './dataSelectors';
-import { selectTooltipAxisDomain, selectTooltipAxisTicks, selectTooltipDisplayedData } from './tooltipSelectors';
+import { selectChartDataState } from './dataSelectors';
+import {
+  selectPlaceTooltipIndex,
+  selectTooltipAxisDomain,
+  selectTooltipAxisTicks,
+  selectTooltipDisplayedData,
+} from './tooltipSelectors';
 import { AxisRange, selectTooltipAxisDataKey } from './axisSelectors';
 import { selectChartName } from './rootPropsSelectors';
 import { selectChartLayout } from '../../context/chartLayoutContext';
@@ -81,7 +86,7 @@ export const selectTooltipInteractionState: (
   trigger: TooltipTrigger,
   defaultIndex: TooltipIndex | undefined,
 ) => TooltipInteractionState = createSelector(
-  [selectTooltipState, pickTooltipEventType, pickTrigger, pickDefaultIndex],
+  [selectTooltipState, pickTooltipEventType, pickTrigger, pickDefaultIndex, selectPlaceTooltipIndex],
   combineTooltipInteractionState,
 );
 
@@ -99,7 +104,7 @@ export const selectTooltipDataKey = (
   state: RechartsRootState,
   tooltipEventType: TooltipEventType | undefined,
   trigger: TooltipTrigger,
-): DataKey<any> | undefined => {
+): DataKey<unknown> | undefined => {
   if (tooltipEventType == null) {
     return undefined;
   }
@@ -176,7 +181,7 @@ export const selectTooltipPayload: (
   [
     selectTooltipPayloadConfigurations,
     selectActiveIndex,
-    selectChartDataWithIndexes,
+    selectChartDataState,
     selectTooltipAxisDataKey,
     selectActiveLabel,
     selectTooltipPayloadSearcher,

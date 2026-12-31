@@ -76,7 +76,7 @@ describe('Chart dimensions', () => {
     });
 
     it('should select all brush dimensions = 0', () => {
-      const { spy } = renderTestCase(selectBrushDimensions);
+      const { spy } = renderTestCase(state => selectBrushDimensions(state, state.brush[0]?.id ?? false));
       expectLastCalledWith(spy, {
         height: 0,
         width: 0,
@@ -176,7 +176,7 @@ describe('Chart dimensions', () => {
           top: 11,
           width: 74,
         });
-        expect(spy).toHaveBeenCalledTimes(3);
+        expect(spy).toHaveBeenCalledTimes(2);
       });
 
       it('should return clipPath ID', () => {
@@ -213,14 +213,14 @@ describe('Chart dimensions', () => {
       });
 
       it('should select brush dimensions', () => {
-        const { spy } = renderTestCase(selectBrushDimensions);
+        const { spy } = renderTestCase(state => selectBrushDimensions(state, state.brush[0]?.id ?? false));
         expectLastCalledWith(spy, {
           height: 40,
           width: 74,
           x: 14,
           y: 147,
         });
-        expect(spy).toHaveBeenCalledTimes(3);
+        expect(spy).toHaveBeenCalledTimes(2);
       });
 
       it('should render two surfaces, one for main chart and another for panorama', () => {
@@ -316,7 +316,7 @@ describe('Chart dimensions', () => {
       });
 
       it('should select brush dimensions', () => {
-        const { spy } = renderTestCase(selectBrushDimensions);
+        const { spy } = renderTestCase(state => selectBrushDimensions(state, state.brush[0]?.id ?? false));
         expectLastCalledWith(spy, {
           height: 40,
           width: 74,

@@ -1,11 +1,9 @@
 import * as React from 'react';
 import { cloneElement, isValidElement } from 'react';
 import { ActiveDotProps, ActiveDotType, adaptEventHandlers, DataKey } from '../util/types';
-import { Dot } from '../shape/Dot';
+import { Dot, readClipDot } from '../shape/Dot';
 import { DotSymbol, getDotSymbol } from '../shape/DotSymbol';
 import { Layer } from '../container/Layer';
-import { useAppSelector } from '../state/hooks';
-import { selectActiveTooltipIndex } from '../state/selectors/tooltipSelectors';
 import { useActiveTooltipDataPoints } from '../hooks';
 import { isNullish } from '../util/DataUtils';
 import { svgPropertiesNoEventsFromUnknown } from '../util/svgPropertiesNoEvents';
@@ -101,21 +99,34 @@ interface ActivePointsProps extends ZIndexable {
   itemDataKey: DataKey<any> | undefined;
   activeDot: ActiveDotType;
   themedActiveStyles?: ColorStyles2D;
-  clipPath?: string;
+  /**
+   * Whether clipping is needed (cartesian only)
+   */
+  needClip?: boolean;
+  /**
+   * Clip path ID (cartesian only). The active dot is clipped with `clipPath-${clipPathId}`, or with
+   * `clipPath-dots-${clipPathId}` when the `activeDot` option sets `clipDot: false`.
+   */
+  clipPathId?: string;
 }
 
+/**
+ * Renders the first series point matching the active tooltip payload.
+ * Skips the point search when active dots are disabled or the active payload is empty.
+ * @returns The active dot in its z-index layer, or null when there is no point to render.
+ */
 export function ActivePoints({
   points,
   mainColor,
   activeDot,
   themedActiveStyles,
   itemDataKey,
-  clipPath,
+  needClip,
+  clipPathId,
   zIndex = DefaultZIndexes.activeDot,
 }: ActivePointsProps) {
-  const activeTooltipIndex = useAppSelector(selectActiveTooltipIndex);
   const activeDataPoints = useActiveTooltipDataPoints();
-  if (points == null || activeDataPoints == null) {
+  if (activeDot === false || points == null || activeDataPoints == null || activeDataPoints.length === 0) {
     return null;
   }
 
@@ -125,11 +136,15 @@ export function ActivePoints({
     return null;
   }
 
+  const clipPath =
+    needClip && clipPathId != null ? `url(#clipPath-${readClipDot(activeDot) ? '' : 'dots-'}${clipPathId})` : undefined;
+
   return (
     <ZIndexLayer zIndex={zIndex}>
       <ActivePoint
         point={activePoint}
-        childIndex={Number(activeTooltipIndex)}
+        // the index in the data, same as in `dot`. The active index can be an index of the axis ticks instead.
+        childIndex={points.indexOf(activePoint)}
         mainColor={mainColor}
         dataKey={itemDataKey}
         activeDot={activeDot}

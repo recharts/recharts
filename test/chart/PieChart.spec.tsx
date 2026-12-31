@@ -104,6 +104,61 @@ describe('<PieChart />', () => {
     ]);
   });
 
+  test('minAngle accounts for paddingAngle when deciding whether a segment needs the minimum', () => {
+    // data [10, 90] with paddingAngle=20 → 360 - 2 * 20 = 320° left for the sectors.
+    // The small sector would get 10% of 320° = 32°, below minAngle=34, so it must be enlarged:
+    // 34 + 10% of (320 - 2 * 34) = 59.2°, and the large one 34 + 90% of 252 = 260.8°.
+    const { container } = rechartsTestRender(
+      <PieChart width={800} height={400}>
+        <Pie
+          dataKey="value"
+          isAnimationActive={false}
+          data={[
+            { name: 'A', value: 10 },
+            { name: 'B', value: 90 },
+          ]}
+          cx={200}
+          cy={200}
+          outerRadius={80}
+          paddingAngle={20}
+          minAngle={34}
+        />
+      </PieChart>,
+    );
+
+    expectPieSectorAngles(container, [
+      { startAngle: 0, endAngle: 59.2 },
+      { startAngle: 79.2, endAngle: 340 },
+    ]);
+  });
+
+  test('minAngle is not applied when the minimums do not fit next to the padding', () => {
+    // data [10, 90] with paddingAngle=170 → 360 - 2 * 170 = 20° left for the sectors,
+    // which can't hold two 30° minimums. The sectors keep their natural 2° and 18° instead of running backwards.
+    const { container } = rechartsTestRender(
+      <PieChart width={800} height={400}>
+        <Pie
+          dataKey="value"
+          isAnimationActive={false}
+          data={[
+            { name: 'A', value: 10 },
+            { name: 'B', value: 90 },
+          ]}
+          cx={200}
+          cy={200}
+          outerRadius={80}
+          paddingAngle={170}
+          minAngle={30}
+        />
+      </PieChart>,
+    );
+
+    expectPieSectorAngles(container, [
+      { startAngle: 0, endAngle: 2 },
+      { startAngle: 172, endAngle: 190 },
+    ]);
+  });
+
   describe('missing values with a function dataKey', () => {
     type Datum = { name: string; value?: number };
     const sparseData: Array<Datum> = [{ name: 'A', value: 1 }, { name: 'Missing' }, { name: 'B', value: 1 }];
@@ -407,6 +462,7 @@ describe('<PieChart />', () => {
         {
           color: '#808080',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group A',
             value: 0,
@@ -417,6 +473,7 @@ describe('<PieChart />', () => {
         {
           color: '#808080',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group B',
             value: 0,
@@ -427,6 +484,7 @@ describe('<PieChart />', () => {
         {
           color: '#808080',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group C',
             value: 0,
@@ -437,6 +495,7 @@ describe('<PieChart />', () => {
         {
           color: '#808080',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group D',
             value: 0,
@@ -447,6 +506,7 @@ describe('<PieChart />', () => {
         {
           color: '#808080',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group E',
             value: 0,
@@ -457,6 +517,7 @@ describe('<PieChart />', () => {
         {
           color: '#808080',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group F',
             value: 0,
@@ -529,6 +590,7 @@ describe('<PieChart />', () => {
         {
           color: '#ff7300',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group A',
             v: 89,
@@ -540,6 +602,7 @@ describe('<PieChart />', () => {
         {
           color: '#ff7300',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group B',
             v: 100,
@@ -551,6 +614,7 @@ describe('<PieChart />', () => {
         {
           color: '#ff7300',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group C',
             v: 200,
@@ -562,6 +626,7 @@ describe('<PieChart />', () => {
         {
           color: '#ff7300',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group D',
             v: 20,
@@ -573,6 +638,7 @@ describe('<PieChart />', () => {
         {
           color: '#ff7300',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group E',
             v: 40,
@@ -584,6 +650,7 @@ describe('<PieChart />', () => {
         {
           color: '#ff7300',
           dataKey: 'value',
+          inactive: false,
           payload: {
             name: 'Group F',
             v: 60,

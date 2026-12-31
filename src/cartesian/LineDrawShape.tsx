@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { RefObject } from 'react';
+import { RefObject, useLayoutEffect, useReducer } from 'react';
 import { Curve, Props as CurveProps } from '../shape/Curve';
 import { ShapeAnimationProps } from '../util/types';
 
@@ -112,13 +112,18 @@ function computeAnimatedStrokeDasharray(
   visibleLength: number,
 ): string {
   if (userStrokeDasharray) {
-    const lines = `${userStrokeDasharray}`.split(/[,\s]+/gim).map(num => parseFloat(num));
+    // trim first: leading or trailing whitespace would otherwise leave an empty entry, which parses to NaN
+    const lines = `${userStrokeDasharray}`
+      .trim()
+      .split(/[,\s]+/gim)
+      .map(num => parseFloat(num));
     return getStrokeDasharray(visibleLength, totalLength, lines);
   }
   return generateSimpleStrokeDasharray(totalLength, visibleLength);
 }
 
 /**
+ * @since 3.9
  * @public
  */
 export type LineDrawShapeProps = Omit<CurveProps, 'pathRef'> &
@@ -176,16 +181,55 @@ export function LineDrawShape(props: LineDrawShapeProps): React.ReactElement | n
     ...curveProps
   } = props;
   const finalConnectNulls = connectNulls ?? false;
+  const { pathRef } = curveProps;
+  const [, remeasure] = useReducer((count: number) => count + 1, 0);
 
   let strokeDasharray: string | undefined;
+  let hideUnmeasuredPath = false;
+  let measuredLength: number | null = null;
 
   if (visibleLength != null) {
-    const { pathRef } = curveProps;
-    const totalLength = getTotalLength(pathRef?.current ?? null);
+    const path = pathRef?.current ?? null;
+    const totalLength = getTotalLength(path);
+    measuredLength = path == null ? null : totalLength;
     strokeDasharray = computeAnimatedStrokeDasharray(userStrokeDasharray, totalLength, visibleLength);
+    /*
+     * On the first render the path is not in the DOM yet, so its length reads 0 and the dasharray
+     * comes out as "0px 0px". SVG draws a dasharray that sums to zero as a solid line. The render
+     * that measures the path comes when the animation starts (a state update from an effect), and
+     * React 18 runs that render in a later task, so the browser can paint the whole line once
+     * before the entrance animation hides it and draws it in.
+     * Hide the path until it is in the DOM. A dasharray cannot do this: with round or square caps,
+     * zero-length dashes still paint their caps.
+     */
+    hideUnmeasuredPath = path == null;
   } else if (userStrokeDasharray != null) {
     strokeDasharray = String(userStrokeDasharray);
   }
 
-  return <Curve {...curveProps} connectNulls={finalConnectNulls} strokeDasharray={strokeDasharray} />;
+  /*
+   * The length above is of the path that the DOM held while rendering, which is the previous one. When
+   * the path got longer than the visible part and the trailing gap together, as when the chart zooms
+   * in, the pattern repeats and draws a second piece of the line further on. Measure the new path
+   * before the browser paints it, and render again if it is too long for the pattern.
+   */
+  useLayoutEffect(() => {
+    if (measuredLength == null || visibleLength == null) {
+      return;
+    }
+    const currentLength = getTotalLength(pathRef?.current ?? null);
+    // Only a path that got longer needs another render: one that did not change would render the same.
+    if (currentLength > measuredLength && currentLength > visibleLength + measuredLength) {
+      remeasure();
+    }
+  });
+
+  return (
+    <Curve
+      {...curveProps}
+      visibility={hideUnmeasuredPath ? 'hidden' : curveProps.visibility}
+      connectNulls={finalConnectNulls}
+      strokeDasharray={strokeDasharray}
+    />
+  );
 }

@@ -807,6 +807,24 @@ describe('<Legend />', () => {
       expect(surface.getAttribute('aria-label')).toBe('UV legend icon');
     });
 
+    test('applies formatter when Legend is mounted conditionally', () => {
+      const formatter = vi.fn((value: unknown) => `Formatted ${String(value)}`);
+      const chart = (showLegend: boolean) => (
+        <LineChart width={500} height={500} data={numericalData}>
+          {showLegend && <Legend formatter={formatter} />}
+          <Line dataKey="value" name="UV" />
+        </LineChart>
+      );
+      const { queryByText, getByText, rerender } = rechartsTestRender(chart(false));
+
+      expect(queryByText('Formatted UV')).not.toBeInTheDocument();
+
+      rerender(chart(true));
+
+      expect(getByText('Formatted UV')).toBeInTheDocument();
+      expect(formatter).toHaveBeenCalled();
+    });
+
     test('aria-label drops the value when the legend entry has no name or string dataKey', () => {
       const { container } = rechartsTestRender(
         <LineChart width={500} height={500} data={numericalData}>
@@ -1334,8 +1352,10 @@ describe('<Legend />', () => {
 
       expect(container.querySelectorAll('.recharts-default-legend')).toHaveLength(0);
 
+      // The rerender first renders with the previous range, then again once the Legend size is removed from the store.
+      expect(yAxisRangeSpy).toHaveBeenNthCalledWith(3, [485, 5]);
       expect(yAxisRangeSpy).toHaveBeenLastCalledWith([495, 5]);
-      expect(yAxisRangeSpy).toHaveBeenCalledTimes(3);
+      expect(yAxisRangeSpy).toHaveBeenCalledTimes(4);
 
       expectBars(container, [
         {
@@ -1615,8 +1635,7 @@ describe('<Legend />', () => {
         {
           wrapperStyle: { left: '31px', right: '33px', bottom: '37px', top: '41px' },
           name: 'all provided',
-          expectedStyle:
-            'position: absolute; width: 470px; height: auto; left: 31px; right: 33px; bottom: 37px; top: 41px;',
+          expectedStyle: 'position: absolute; width: 470px; height: auto; inset: 41px 33px 37px 31px;',
         },
         {
           wrapperStyle: { left: '31px', right: '33px', bottom: '37px' },
@@ -2553,6 +2572,21 @@ describe('<Legend />', () => {
   });
 
   describe('as a child of PieChart', () => {
+    it('should mark every legend item of a hidden Pie as inactive', () => {
+      const { container } = rechartsTestRender(
+        <PieChart width={500} height={500}>
+          <Legend inactiveColor="yellow" />
+          <Pie data={numericalData} dataKey="percent" nameKey="value" hide />
+        </PieChart>,
+      );
+      const legendItems = assertHasLegend(container);
+      expect(legendItems).toHaveLength(numericalData.length);
+      legendItems.forEach((legendItem, i) => {
+        expect.soft(legendItem.getAttribute('class')).toBe(`recharts-legend-item legend-item-${i} inactive`);
+        expect.soft(legendItem.querySelector('.recharts-legend-icon')?.getAttribute('fill')).toBe('yellow');
+      });
+    });
+
     it('should render one legend item for each segment, and it should use nameKey as its label', () => {
       const { container } = rechartsTestRender(
         <PieChart width={500} height={500}>
@@ -3079,6 +3113,21 @@ describe('<Legend />', () => {
   });
 
   describe('as a child of RadialBarChart', () => {
+    it('should mark every legend item of a hidden RadialBar as inactive', () => {
+      const { container } = rechartsTestRender(
+        <RadialBarChart width={500} height={500} data={numericalData}>
+          <Legend inactiveColor="yellow" />
+          <RadialBar dataKey="percent" hide />
+        </RadialBarChart>,
+      );
+      const legendItems = assertHasLegend(container);
+      expect(legendItems).toHaveLength(numericalData.length);
+      legendItems.forEach((legendItem, i) => {
+        expect.soft(legendItem.getAttribute('class')).toBe(`recharts-legend-item legend-item-${i} inactive`);
+        expect.soft(legendItem.querySelector('.recharts-legend-icon')?.getAttribute('fill')).toBe('yellow');
+      });
+    });
+
     it('should render one legend item for each segment, with no label text, and rect icon with no color, by default', () => {
       const { container } = rechartsTestRender(
         <RadialBarChart width={500} height={500} data={numericalData}>
@@ -3477,8 +3526,10 @@ describe('<Legend />', () => {
         height: 0,
         width: 0,
       };
+      // The rerender first renders with the previous size, then again once the Legend size is removed from the store.
+      expect(legendSpy).toHaveBeenNthCalledWith(3, expectedAfterFirstRender);
       expect(legendSpy).toHaveBeenLastCalledWith(expectedAfterSecondRender);
-      expect(legendSpy).toHaveBeenCalledTimes(3);
+      expect(legendSpy).toHaveBeenCalledTimes(4);
     });
   });
 });

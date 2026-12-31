@@ -19,6 +19,8 @@ type BundleVisualizationEntry = {
   readonly examplePath: string;
   readonly totalSize: number;
   readonly totalSizeLabel: string;
+  /** What `totalSize` measures. Default: Tree-shaken total. */
+  readonly totalSizeTitle?: string;
   readonly moduleCount: number;
   readonly generatedAt: string;
   readonly stages: ReadonlyArray<BundleVisualizationStage>;
@@ -207,6 +209,8 @@ type BundleVisualizationLoadState = {
 
 type BundleSizeSunburstProps = {
   readonly forceFallbackData?: boolean;
+  /** Shows this data instead of loading the website's generated data. The bundle report app uses it. */
+  readonly entry?: BundleVisualizationEntry;
 };
 
 let bundleVisualizationEntryPromise: Promise<BundleVisualizationEntry | null> | undefined;
@@ -491,8 +495,9 @@ function getHumanReadableSize(sizeInBytesVal: unknown): string {
   return `${value.toFixed(2)} ${units[unitIndex]}`;
 }
 
-function BundleSizeSunburst({ forceFallbackData = false }: BundleSizeSunburstProps) {
-  const { entry: bundleVisualizationEntry } = useBundleVisualizationEntry(forceFallbackData);
+function BundleSizeSunburst({ forceFallbackData = false, entry }: BundleSizeSunburstProps) {
+  const { entry: loadedEntry } = useBundleVisualizationEntry(forceFallbackData || entry != null);
+  const bundleVisualizationEntry = entry ?? loadedEntry;
   const minifiedGzipStage = useMemo(
     () => bundleVisualizationEntry.stages.find(stage => stage.stage === 'minified+gzip'),
     [bundleVisualizationEntry.stages],
@@ -512,7 +517,7 @@ function BundleSizeSunburst({ forceFallbackData = false }: BundleSizeSunburstPro
           </span>
         </div>
         <div style={summaryCardStyle}>
-          <strong>Tree-shaken total</strong>
+          <strong>{bundleVisualizationEntry.totalSizeTitle ?? 'Tree-shaken total'}</strong>
           <span style={detailTextStyle}>{bundleVisualizationEntry.totalSizeLabel}</span>
         </div>
         <div style={summaryCardStyle}>

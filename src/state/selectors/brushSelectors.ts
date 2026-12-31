@@ -3,9 +3,10 @@ import { RechartsRootState } from '../store';
 import { selectChartOffsetInternal } from './selectChartOffsetInternal';
 import { selectMargin } from './containerSelectors';
 import { isNumber } from '../../util/DataUtils';
-import { BrushSettings } from '../brushSlice';
+import { selectBrushSettings } from '../brushSlice';
+import type { PanoramaId } from '../../context/PanoramaContext';
 
-export const selectBrushSettings = (state: RechartsRootState): BrushSettings => state.brush;
+export { selectBrushSettings };
 
 export type BrushDimensions = {
   x: number;
@@ -14,7 +15,7 @@ export type BrushDimensions = {
   height: number;
 };
 
-export const selectBrushDimensions: (state: RechartsRootState) => BrushDimensions = createSelector(
+export const selectBrushDimensions: (state: RechartsRootState, brushId: PanoramaId) => BrushDimensions = createSelector(
   [selectBrushSettings, selectChartOffsetInternal, selectMargin],
   (brushSettings, offset, margin): BrushDimensions => ({
     height: brushSettings.height,

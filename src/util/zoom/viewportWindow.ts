@@ -1,6 +1,6 @@
 import { ZoomState } from '../../state/zoomSlice';
-import { AxisViewport, clampRatio, clampViewport, getViewportWidth, panViewport } from './viewport';
-import { ZoomLimits } from './zoomActions';
+import { AxisViewport, getViewportWidth } from './viewport';
+import { clampRatio, clampViewport, panViewport } from './viewportMath';
 
 export type ViewportWindowArea = {
   x: number;
@@ -9,12 +9,18 @@ export type ViewportWindowArea = {
   height: number;
 };
 
+/**
+ * Per-axis orientation flags, one per screen dimension - see {@link isRangeFlipped} for what "flipped"
+ * means. Used throughout this module to keep screen direction and domain direction in sync:
+ * - {@link axisViewportToPixelWindow} / {@link pixelWindowToAxisViewport} swap which edge (`start`
+ *   vs `end`) maps to the low-pixel edge.
+ * - Pan deltas get their sign flipped so dragging still moves the view the same screen way.
+ * - A zoom focus point's pixel ratio gets mirrored (`1 - ratio`) into a domain ratio.
+ */
 export type ViewportWindowFlipped = {
   x: boolean;
   y: boolean;
 };
-
-export type ViewportWindowRect = ViewportWindowArea;
 
 export type ViewportWindowHandle =
   'body' | 'left' | 'right' | 'top' | 'bottom' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
@@ -36,8 +42,8 @@ export function axisViewportToPixelWindow(
   if (length <= 0) {
     return { start, end: start };
   }
-  const pixelStartRatio = flipped ? 1 - viewport.endRatio : viewport.startRatio;
-  const pixelEndRatio = flipped ? 1 - viewport.startRatio : viewport.endRatio;
+  const pixelStartRatio = flipped ? 1 - viewport.end : viewport.start;
+  const pixelEndRatio = flipped ? 1 - viewport.start : viewport.end;
   return {
     start: start + pixelStartRatio * length,
     end: start + pixelEndRatio * length,
@@ -52,21 +58,21 @@ export function pixelWindowToAxisViewport(
   flipped: boolean,
 ): AxisViewport {
   if (length <= 0) {
-    return { startRatio: 0, endRatio: 1 };
+    return { start: 0, end: 1 };
   }
   const low = (Math.min(pixelStart, pixelEnd) - start) / length;
   const high = (Math.max(pixelStart, pixelEnd) - start) / length;
   if (flipped) {
-    return clampViewport({ startRatio: 1 - high, endRatio: 1 - low });
+    return clampViewport({ start: 1 - high, end: 1 - low });
   }
-  return clampViewport({ startRatio: low, endRatio: high });
+  return clampViewport({ start: low, end: high });
 }
 
 export function zoomStateToRect(
   zoom: ZoomState,
   area: ViewportWindowArea,
   flipped: ViewportWindowFlipped,
-): ViewportWindowRect {
+): ViewportWindowArea {
   const xWindow = axisViewportToPixelWindow(zoom.x, area.x, area.width, flipped.x);
   const yWindow = axisViewportToPixelWindow(zoom.y, area.y, area.height, flipped.y);
   return {
@@ -78,7 +84,7 @@ export function zoomStateToRect(
 }
 
 export function rectToZoomState(
-  rect: ViewportWindowRect,
+  rect: ViewportWindowArea,
   area: ViewportWindowArea,
   flipped: ViewportWindowFlipped,
 ): ZoomState {
@@ -106,7 +112,7 @@ export function panZoomStateByPixels(
 export function centerViewportAroundRatio(viewport: AxisViewport, centerRatio: number): AxisViewport {
   const width = getViewportWidth(viewport);
   const targetStart = clampRatio(centerRatio) - width / 2;
-  return panViewport(viewport, targetStart - viewport.startRatio);
+  return panViewport(viewport, targetStart - viewport.start);
 }
 
 export function centerZoomStateAtPoint(
@@ -131,7 +137,7 @@ export function resizeZoomStateRect(
   handle: ViewportWindowHandle,
   pointerX: number,
   pointerY: number,
-  limits?: ZoomLimits,
+  maxZoom?: number,
 ): ZoomState {
   const rect = zoomStateToRect(zoom, area, flipped);
   let left = rect.x;
@@ -142,12 +148,12 @@ export function resizeZoomStateRect(
   const clampedX = clampPixel(pointerX, area.x, area.width);
   const clampedY = clampPixel(pointerY, area.y, area.height);
 
-  // The zoom limits in pixel terms: a window narrower than minSize would exceed maxZoom, wider
-  // than maxSize would fall below minZoom. Only the dragged edge is clamped, so the anchor holds.
-  const minSizeX = limits ? Math.max((1 / limits.maxZoom) * area.width, MIN_PIXEL_SIZE) : MIN_PIXEL_SIZE;
-  const maxSizeX = limits ? Math.min(1, 1 / limits.minZoom) * area.width : area.width;
-  const minSizeY = limits ? Math.max((1 / limits.maxZoom) * area.height, MIN_PIXEL_SIZE) : MIN_PIXEL_SIZE;
-  const maxSizeY = limits ? Math.min(1, 1 / limits.minZoom) * area.height : area.height;
+  // maxZoom in pixel terms: a window narrower than minSize would exceed it. Only the dragged edge is
+  // clamped, so the anchor holds.
+  const minSizeX = maxZoom ? Math.max((1 / maxZoom) * area.width, MIN_PIXEL_SIZE) : MIN_PIXEL_SIZE;
+  const maxSizeX = area.width;
+  const minSizeY = maxZoom ? Math.max((1 / maxZoom) * area.height, MIN_PIXEL_SIZE) : MIN_PIXEL_SIZE;
+  const maxSizeY = area.height;
 
   if (handle.includes('left')) {
     left = Math.min(Math.max(clampedX, right - maxSizeX), right - minSizeX);
@@ -164,54 +170,48 @@ export function resizeZoomStateRect(
   return rectToZoomState({ x: left, y: top, width: right - left, height: bottom - top }, area, flipped);
 }
 
+type AxisEdge = 'start' | 'end' | 'center';
+
+const TOP_HITS: Record<AxisEdge, ViewportWindowHit> = { start: 'top-left', end: 'top-right', center: 'top' };
+const BOTTOM_HITS: Record<AxisEdge, ViewportWindowHit> = {
+  start: 'bottom-left',
+  end: 'bottom-right',
+  center: 'bottom',
+};
+const CENTER_HITS: Record<AxisEdge, ViewportWindowHit> = { start: 'left', end: 'right', center: 'body' };
+
+function hitAxisEdge(value: number, start: number, end: number, handleSize: number): AxisEdge {
+  const distanceStart = Math.abs(value - start);
+  const distanceEnd = Math.abs(value - end);
+  if (distanceStart <= handleSize && distanceStart <= distanceEnd) {
+    return 'start';
+  }
+  if (distanceEnd <= handleSize && distanceEnd < distanceStart) {
+    return 'end';
+  }
+  return 'center';
+}
+
 export function hitTestViewportWindow(
-  rect: ViewportWindowRect,
+  rect: ViewportWindowArea,
   x: number,
   y: number,
   handleSize = 8,
 ): ViewportWindowHit {
-  const left = rect.x;
   const right = rect.x + rect.width;
-  const top = rect.y;
   const bottom = rect.y + rect.height;
-  const inX = x >= left && x <= right;
-  const inY = y >= top && y <= bottom;
-  if (!inX || !inY) {
+  if (!(x >= rect.x && x <= right) || !(y >= rect.y && y <= bottom)) {
     return 'outside';
   }
 
-  const distanceLeft = Math.abs(x - left);
-  const distanceRight = Math.abs(x - right);
-  const distanceTop = Math.abs(y - top);
-  const distanceBottom = Math.abs(y - bottom);
-  const onLeft = distanceLeft <= handleSize && distanceLeft <= distanceRight;
-  const onRight = distanceRight <= handleSize && distanceRight < distanceLeft;
-  const onTop = distanceTop <= handleSize && distanceTop <= distanceBottom;
-  const onBottom = distanceBottom <= handleSize && distanceBottom < distanceTop;
+  const xEdge = hitAxisEdge(x, rect.x, right, handleSize);
+  const yEdge = hitAxisEdge(y, rect.y, bottom, handleSize);
 
-  if (onTop && onLeft) {
-    return 'top-left';
+  if (yEdge === 'start') {
+    return TOP_HITS[xEdge];
   }
-  if (onTop && onRight) {
-    return 'top-right';
+  if (yEdge === 'end') {
+    return BOTTOM_HITS[xEdge];
   }
-  if (onBottom && onLeft) {
-    return 'bottom-left';
-  }
-  if (onBottom && onRight) {
-    return 'bottom-right';
-  }
-  if (onLeft) {
-    return 'left';
-  }
-  if (onRight) {
-    return 'right';
-  }
-  if (onTop) {
-    return 'top';
-  }
-  if (onBottom) {
-    return 'bottom';
-  }
-  return 'body';
+  return CENTER_HITS[xEdge];
 }

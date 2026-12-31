@@ -1,10 +1,29 @@
 import * as React from 'react';
-import { Component, MutableRefObject, ReactElement, ReactNode, RefObject, useCallback, useMemo, useRef } from 'react';
+import {
+  Component,
+  MutableRefObject,
+  ReactElement,
+  ReactNode,
+  RefObject,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 
-import { clsx } from 'clsx';
+import { once } from 'es-toolkit';
 import { CurveType, Props as CurveProps } from '../shape/Curve';
 import { Layer } from '../container/Layer';
 import { LineDrawShape, LineDrawShapeProps } from './LineDrawShape';
+import {
+  GeometryProjector,
+  useZoomAnimation,
+  useZoomAwareAnimation,
+  useZoomAwareInterpolator,
+  useZoomProjection,
+} from '../animation/zoomAnimationRegistry';
+import { IDENTITY_PROJECTION, projectNullablePosition, ZoomProjection } from '../util/zoom/projection';
+import { useAnimationId } from '../util/useAnimationId';
 import { useAnimatedLineLength } from './useAnimatedLineLength';
 import {
   CartesianLabelListContextProvider,
@@ -17,7 +36,7 @@ import { Dots } from '../component/Dots';
 import { getLegendPayloadDot, getNoDotsLegendType } from '../shape/DotSymbol';
 import { ErrorBarDataItem, ErrorBarDataPointFormatter } from './ErrorBar';
 import { interpolate, isNullish, noop } from '../util/DataUtils';
-import { isClipDot } from '../util/ReactUtils';
+import { clsx } from '../util/clsx';
 import { getCateCoordinateOfLine, getTooltipNameProp, getValueByDataKey } from '../util/ChartUtils';
 import {
   ActiveDotType,
@@ -43,7 +62,7 @@ import { SetErrorBarContext } from '../context/ErrorBarContext';
 import { GraphicalItemClipPath, useNeedsClip } from './GraphicalItemClipPath';
 import { useChartLayout } from '../context/chartLayoutContext';
 import { BaseAxisWithScale } from '../state/selectors/axisSelectors';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
 import { selectLinePoints } from '../state/selectors/lineSelectors';
 import { useAppSelector } from '../state/hooks';
 import { AxisId } from '../state/cartesianAxisSlice';
@@ -57,7 +76,8 @@ import { RegisterGraphicalItemId } from '../context/RegisterGraphicalItemId';
 import { SetCartesianGraphicalItem } from '../state/SetGraphicalItem';
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
-import { getRadiusAndStrokeWidthFromDot } from '../util/getRadiusAndStrokeWidthFromDot';
+import { getMaxDotSize } from '../util/getMaxDotSize';
+import { useIsDotOffScreen } from './useIsDotOffScreen';
 import { Shape } from '../util/ActiveShapeUtils';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
 import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
@@ -80,11 +100,15 @@ import {
 } from '../theme/labelTheme';
 
 /**
+ * @since 3.9
  * @public
  */
-export interface LinePointItem {
+export interface LinePointItem<DataPointType = any> {
   readonly value: number;
-  readonly payload?: any;
+  /**
+   * The data point that this item represents.
+   */
+  readonly payload?: DataPointType;
   /**
    * Line coordinates can have gaps in them. We have `connectNulls` prop that allows to connect those gaps anyway.
    * What it means is that some points can have `null` x or y coordinates.
@@ -207,7 +231,7 @@ export interface LineProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<LinePointItem, CartesianLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<LinePointItem<DataPointType>, CartesianLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -226,7 +250,7 @@ export interface LineProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationMatchBy?: AnimationMatchByProp<LinePointItem>;
+  animationMatchBy?: AnimationMatchByProp<LinePointItem<DataPointType>>;
   className?: string;
   /**
    * Whether to connect the line across null points.
@@ -603,6 +627,7 @@ function LineDotsWrapper({
 }) {
   const { dot, dataKey, dotFill, needClip } = props;
   const { unthemedColors } = props;
+  const isOffScreen = useIsDotOffScreen(points, props);
 
   /*
    * Exclude ID from the props passed to the Dots component
@@ -623,10 +648,14 @@ function LineDotsWrapper({
       unthemedColors={unthemedColors}
       needClip={needClip}
       clipPathId={clipPathId}
+      isOffScreen={isOffScreen}
     />
   );
 }
 
+/**
+ * Shares lazily built label entries for each points array, hiding them while labels are disabled during animation.
+ */
 function LineLabelListProvider({
   showLabels,
   children,
@@ -636,38 +665,43 @@ function LineLabelListProvider({
   children: ReactNode;
   points: ReadonlyArray<LinePointItem>;
 }) {
-  const labelListEntries: ReadonlyArray<CartesianLabelListEntry> = useMemo(() => {
-    return points?.map((point): CartesianLabelListEntry => {
-      const viewBox: TrapezoidViewBox = {
-        x: point.x ?? 0,
-        y: point.y ?? 0,
-        width: 0,
-        lowerWidth: 0,
-        upperWidth: 0,
-        height: 0,
-      };
-      return {
-        ...viewBox,
-        value: point.value,
-        payload: point.payload,
-        viewBox,
-        /*
-         * Line is not passing parentViewBox to the LabelList so the labels can escape - looks like a bug, should we pass parentViewBox?
-         * Or should this just be the root chart viewBox?
-         */
-        parentViewBox: undefined,
-        fill: undefined,
-      };
-    });
-  }, [points]);
+  const getLabelListEntries = useMemo(
+    () =>
+      once(() =>
+        points?.map((point): CartesianLabelListEntry => {
+          const viewBox: TrapezoidViewBox = {
+            x: point.x ?? 0,
+            y: point.y ?? 0,
+            width: 0,
+            lowerWidth: 0,
+            upperWidth: 0,
+            height: 0,
+          };
+          return {
+            ...viewBox,
+            value: point.value,
+            payload: point.payload,
+            viewBox,
+            /*
+             * Line is not passing parentViewBox to the LabelList so the labels can escape - looks like a bug, should we pass parentViewBox?
+             * Or should this just be the root chart viewBox?
+             */
+            parentViewBox: undefined,
+            fill: undefined,
+          };
+        }),
+      ),
+    [points],
+  );
   return (
-    <CartesianLabelListContextProvider value={showLabels ? labelListEntries : undefined}>
+    <CartesianLabelListContextProvider value={showLabels ? getLabelListEntries : undefined}>
       {children}
     </CartesianLabelListContextProvider>
   );
 }
 
 function StaticCurve({
+  dotListKey,
   clipPathId,
   pathRef,
   points,
@@ -677,6 +711,7 @@ function StaticCurve({
   isEntrance,
   visibleLength,
 }: {
+  dotListKey: string;
   clipPathId: string;
   pathRef: RefObject<SVGPathElement>;
   points: ReadonlyArray<LinePointItem>;
@@ -713,10 +748,18 @@ function StaticCurve({
           shapeProps={curveProps}
         />
       )}
-      <LineDotsWrapper points={points} clipPathId={clipPathId} props={props} />
+      <LineDotsWrapper key={dotListKey} points={points} clipPathId={clipPathId} props={props} />
     </>
   );
 }
+
+/** Moves line points with the zoom, see {@link useZoomAwareAnimation}. */
+const projectLinePoints: GeometryProjector<ReadonlyArray<LinePointItem>> = (points, projection) =>
+  points.map(point => ({
+    ...point,
+    x: projectNullablePosition(projection, 'x', point.x),
+    y: projectNullablePosition(projection, 'y', point.y),
+  }));
 
 function CurveWithAnimation({
   clipPathId,
@@ -738,15 +781,59 @@ function CurveWithAnimation({
     animationMatchBy,
     animationInterpolateFn,
     layout,
+    xAxisId,
+    yAxisId,
   } = props;
-  const totalLength = getTotalLength(pathRef.current);
+  const animationDisabled = isAnimationActive === false;
+  const totalLength = animationDisabled ? 0 : getTotalLength(pathRef.current);
+  const { lineLengths } = useZoomAnimation();
+  const zoomProjection = useZoomProjection(xAxisId, yAxisId);
+  const zoomAware = useZoomAwareAnimation(
+    points,
+    points,
+    zoomProjection,
+    projectLinePoints,
+    undefined,
+    animationDisabled,
+  );
+  const hasCustomDots = React.isValidElement(props.dot) || typeof props.dot === 'function';
+  const dotListKey = useAnimationId(hasCustomDots ? zoomAware.animationInput : null, 'line-dots-');
+  const zoomAwareInterpolate = useZoomAwareInterpolator(
+    animationInterpolateFn,
+    defaultLineAnimateItems,
+    zoomProjection,
+    projectLinePoints,
+    animationDisabled,
+  );
 
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks(
     props.onAnimationStart,
     props.onAnimationEnd,
+    !animationDisabled,
   );
   const showLabels = !isAnimating;
-  const getVisibleLength = useAnimatedLineLength(points);
+  const getVisibleLength = useAnimatedLineLength(zoomAware.animationInput);
+  /*
+   * `totalLength` measures the path that the DOM holds while this renders, which the previous commit
+   * rendered with the zoom remembered here. Animation frames re-render only the children, so both stay
+   * as they were measured until this renders again.
+   */
+  const renderedProjectionRef = useRef<ZoomProjection>(IDENTITY_PROJECTION);
+  const wasStatic = useRef(false);
+  const measuredProjection = renderedProjectionRef.current;
+  if (wasStatic.current && !animationDisabled) {
+    // The path was already fully drawn when animation resumed.
+    getVisibleLength(1, totalLength);
+    if (measuredProjection !== IDENTITY_PROJECTION) {
+      // The previous points are zoomed, and the animation starts from un-zoomed ones.
+      // eslint-disable-next-line no-param-reassign
+      previousPointsRef.current = zoomAware.geometry;
+    }
+  }
+  useLayoutEffect(() => {
+    renderedProjectionRef.current = zoomProjection;
+    wasStatic.current = animationDisabled;
+  });
 
   // Guard for totalLength: don't update previousPointsRef before SVG path is measured
   const shouldUpdatePreviousRef = useCallback(
@@ -758,9 +845,9 @@ function CurveWithAnimation({
     <LineLabelListProvider points={points} showLabels={showLabels}>
       {props.children}
       <AnimatedItems
-        animationInput={points}
+        animationInput={zoomAware.animationInput}
         animationIdPrefix="recharts-line-"
-        items={points}
+        items={zoomAware.geometry}
         previousItemsRef={previousPointsRef}
         isAnimationActive={isAnimationActive}
         animationBegin={animationBegin}
@@ -768,18 +855,32 @@ function CurveWithAnimation({
         animationEasing={animationEasing}
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
-        animationInterpolateFn={animationInterpolateFn}
+        keepMounted
+        isFinalFrameTarget={animationInterpolateFn === defaultLineAnimateItems}
+        animationInterpolateFn={zoomAwareInterpolate}
         animationMatchBy={animationMatchBy}
         shouldUpdatePreviousRef={shouldUpdatePreviousRef}
         layout={layout}
       >
         {(stepData, animationElapsedTime, isEntrance) => {
           const animationActive = isAnimating || animationElapsedTime < 1;
-          const visibleLength = animationActive ? getVisibleLength(animationElapsedTime, totalLength) : null;
+          /*
+           * The final frame (animationElapsedTime=1) renders in the same batch as onAnimationEnd,
+           * so isAnimating is already false. It must still reach getVisibleLength, or the hook never
+           * learns that the line is fully drawn and the next data update draws it in again.
+           */
+          const lineLength = animationDisabled
+            ? null
+            : getVisibleLength(
+                animationElapsedTime,
+                lineLengths(totalLength, stepData, measuredProjection, zoomProjection, props.type, props.connectNulls),
+              );
+          const visibleLength = animationActive ? lineLength : null;
           return (
             <StaticCurve
+              dotListKey={dotListKey}
               props={props}
-              points={stepData}
+              points={zoomAware.toZoomed(stepData, animationElapsedTime)}
               clipPathId={clipPathId}
               pathRef={pathRef}
               animationElapsedTime={animationElapsedTime}
@@ -820,8 +921,7 @@ const errorBarDataPointFormatter: ErrorBarDataPointFormatter<LinePointItem> = (
 // eslint-disable-next-line react/prefer-stateless-function
 class LineWithState extends Component<InternalProps> {
   render() {
-    const { hide, dot, points, className, xAxisId, yAxisId, top, left, width, height, id, needClip, zIndex } =
-      this.props;
+    const { hide, dot, points, className, xAxisId, yAxisId, id, needClip, zIndex } = this.props;
 
     if (hide) {
       return null;
@@ -829,27 +929,22 @@ class LineWithState extends Component<InternalProps> {
 
     const layerClass = clsx('recharts-line', className);
     const clipPathId = id;
-    const { r, strokeWidth } = getRadiusAndStrokeWidthFromDot(dot);
-    const clipDot = isClipDot(dot);
-    const dotSize = r * 2 + strokeWidth;
-    const activePointsClipPath = needClip ? `url(#clipPath-${clipDot ? '' : 'dots-'}${clipPathId})` : undefined;
+    const dotSize = needClip
+      ? getMaxDotSize({
+          dot,
+          activeDot: this.props.activeDot,
+          seriesR: this.props.r,
+          seriesStrokeWidth: this.props.strokeWidth,
+          points,
+        })
+      : undefined;
 
     return (
       <ZIndexLayer zIndex={zIndex}>
         <Layer className={layerClass}>
           {needClip && (
             <defs>
-              <GraphicalItemClipPath clipPathId={clipPathId} xAxisId={xAxisId} yAxisId={yAxisId} />
-              {!clipDot && (
-                <clipPath id={`clipPath-dots-${clipPathId}`}>
-                  <rect
-                    x={left - dotSize / 2}
-                    y={top - dotSize / 2}
-                    width={width + dotSize}
-                    height={height + dotSize}
-                  />
-                </clipPath>
-              )}
+              <GraphicalItemClipPath clipPathId={clipPathId} xAxisId={xAxisId} yAxisId={yAxisId} dotSize={dotSize} />
             </defs>
           )}
           <SetErrorBarContext
@@ -870,7 +965,8 @@ class LineWithState extends Component<InternalProps> {
           points={points}
           mainColor={this.props.stroke}
           itemDataKey={this.props.dataKey}
-          clipPath={activePointsClipPath}
+          needClip={needClip}
+          clipPathId={clipPathId}
           themedActiveStyles={this.props.themedActiveStyles}
         />
       </ZIndexLayer>
@@ -902,7 +998,7 @@ function LineImpl(
   const { needClip } = useNeedsClip(xAxisId, yAxisId);
   const plotArea = usePlotArea();
   const layout = useChartLayout();
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const points: ReadonlyArray<LinePointItem> | undefined = useAppSelector(state =>
     selectLinePoints(state, xAxisId, yAxisId, isPanorama, id),
   );
@@ -1031,7 +1127,7 @@ function LineFn(propsWithFillObject: Props) {
   const dotFill =
     outsideProps.fill ??
     (rechartsTheme == null ? props.fill : getDotFillFromTheme(props.stroke, graphicalItemTheme?.fill));
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const labelColors = useSeriesDataLabelColors(props.stroke);
   return (
     <RegisterGraphicalItemId id={props.id} type="line">

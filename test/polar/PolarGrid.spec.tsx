@@ -934,7 +934,7 @@ describe('<PolarGrid />', () => {
    * the grid lines are pointing to labels sometimes and sometimes they are not.
    *
    * In 2.x it didn't support multiple axes at all (it picked a random one)
-   * so having the abilitity to pick a specific one is an improvement, and we should iterate on the behaviour later.
+   * so having the ability to pick a specific one is an improvement, and we should iterate on the behaviour later.
    */
   describe('with multiple axes', () => {
     function RadialBarChartWithMultipleAxesWrapper({ children }: { children: React.ReactNode }) {

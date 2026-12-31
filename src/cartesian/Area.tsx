@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { MutableRefObject, PureComponent, ReactElement, ReactNode, useMemo, useRef } from 'react';
-import { clsx } from 'clsx';
+import { once } from 'es-toolkit';
 import { BaseLineType, CurveType, Props as CurveProps } from '../shape/Curve';
 import { Layer } from '../container/Layer';
 import {
@@ -36,7 +36,7 @@ import {
   TooltipType,
   TrapezoidViewBox,
 } from '../util/types';
-import { isClipDot } from '../util/ReactUtils';
+import { clsx } from '../util/clsx';
 import type { LegendPayload } from '../component/DefaultLegendContent';
 import { Formatter } from '../component/DefaultTooltipContent';
 import { ActivePoints } from '../component/ActivePoints';
@@ -46,9 +46,8 @@ import { GraphicalItemClipPath, useNeedsClip } from './GraphicalItemClipPath';
 import { BaseAxisWithScale } from '../state/selectors/axisSelectors';
 import { ChartData } from '../state/chartDataSlice';
 import { AreaPointItem, ComputedArea, selectArea } from '../state/selectors/areaSelectors';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
 import { useCartesianChartLayout, useChartLayout } from '../context/chartLayoutContext';
-import { useChartName } from '../state/selectors/selectors';
 import { SetLegendPayload } from '../state/SetLegendPayload';
 import { useAppSelector } from '../state/hooks';
 import { AnimatedItems, AnimationInterpolateFn, useAnimationCallbacks } from '../animation/AnimatedItems';
@@ -61,7 +60,8 @@ import { RegisterGraphicalItemId } from '../context/RegisterGraphicalItemId';
 import { AreaSettings } from '../state/types/AreaSettings';
 import { SetCartesianGraphicalItem } from '../state/SetGraphicalItem';
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
-import { getRadiusAndStrokeWidthFromDot } from '../util/getRadiusAndStrokeWidthFromDot';
+import { getMaxDotSize } from '../util/getMaxDotSize';
+import { useIsDotOffScreen } from './useIsDotOffScreen';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
 import { Shape } from '../util/ActiveShapeUtils';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
@@ -72,6 +72,14 @@ import { StackDataPoint } from '../util/stacks/stackTypes';
 import { AreaRevealShape, AreaRevealShapeProps } from './AreaRevealShape';
 import { ColorGraphicalItemStyle, ColorStyles2D } from '../theme/themeFill';
 import { RechartsFill } from '../fill/RechartsFill';
+import {
+  GeometryProjector,
+  useZoomAwareAnimation,
+  useZoomAwareInterpolator,
+  useZoomProjection,
+} from '../animation/zoomAnimationRegistry';
+import { projectNullablePosition, projectPosition, ZoomProjection } from '../util/zoom/projection';
+import { ZoomDimension } from '../state/zoomSlice';
 import { FillObjectDefinition, getFillUrl, getSeriesFillId, splitFill } from '../fill/fillDefinitions';
 import { useRechartsTheme } from '../theme/RechartsThemeContext';
 import { useBackwardsCompatibleTheme } from '../theme/useBackwardsCompatibleTheme';
@@ -88,6 +96,7 @@ import {
 
 /**
  * @inline
+ * @since 3.11
  * @public
  */
 export type BaseValue = number | 'dataMin' | 'dataMax';
@@ -234,7 +243,7 @@ export interface AreaProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<AreaPointItem, CartesianLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<AreaPointItem<DataPointType>, CartesianLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -253,7 +262,7 @@ export interface AreaProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationMatchBy?: AnimationMatchByProp<AreaPointItem>;
+  animationMatchBy?: AnimationMatchByProp<AreaPointItem<DataPointType>>;
   /**
    * Configures the starting value used to build the internal baseline for non-ranged, non-stacked areas.
    *
@@ -488,7 +497,7 @@ export const defaultAreaProps = {
   xAxisId: 0,
   yAxisId: 0,
   zIndex: DefaultZIndexes.area,
-} as const satisfies Partial<Props<never, never>>;
+} as const satisfies Partial<Props<unknown, never>>;
 
 /**
  * Because of naming conflict, we are forced to ignore certain (valid) SVG attributes.
@@ -617,6 +626,7 @@ function AreaDotsWrapper({
 }) {
   const { needClip, dot, dataKey, dotFill, unthemedColors, ...propsWithoutDotFill } = props;
   const areaProps: DotsDotProps = svgPropertiesNoEvents(propsWithoutDotFill);
+  const isOffScreen = useIsDotOffScreen(points, props);
 
   return (
     <Dots
@@ -629,10 +639,14 @@ function AreaDotsWrapper({
       unthemedColors={unthemedColors}
       needClip={needClip}
       clipPathId={clipPathId}
+      isOffScreen={isOffScreen}
     />
   );
 }
 
+/**
+ * Shares lazily built label entries for each points array, hiding them while labels are disabled during animation.
+ */
 function AreaLabelListProvider({
   showLabels,
   children,
@@ -642,27 +656,32 @@ function AreaLabelListProvider({
   children: ReactNode;
   points: ReadonlyArray<AreaPointItem>;
 }) {
-  const labelListEntries: ReadonlyArray<CartesianLabelListEntry> = points.map((point): CartesianLabelListEntry => {
-    const viewBox: TrapezoidViewBox = {
-      x: point.x ?? 0,
-      y: point.y ?? 0,
-      width: 0,
-      lowerWidth: 0,
-      upperWidth: 0,
-      height: 0,
-    };
-    return {
-      ...viewBox,
-      value: point.value,
-      payload: point.payload,
-      parentViewBox: undefined,
-      viewBox,
-      fill: undefined,
-    };
-  });
-
+  const getLabelListEntries = useMemo(
+    () =>
+      once(() =>
+        points.map((point): CartesianLabelListEntry => {
+          const viewBox: TrapezoidViewBox = {
+            x: point.x ?? 0,
+            y: point.y ?? 0,
+            width: 0,
+            lowerWidth: 0,
+            upperWidth: 0,
+            height: 0,
+          };
+          return {
+            ...viewBox,
+            value: point.value,
+            payload: point.payload,
+            parentViewBox: undefined,
+            viewBox,
+            fill: undefined,
+          };
+        }),
+      ),
+    [points],
+  );
   return (
-    <CartesianLabelListContextProvider value={showLabels ? labelListEntries : undefined}>
+    <CartesianLabelListContextProvider value={showLabels ? getLabelListEntries : undefined}>
       {children}
     </CartesianLabelListContextProvider>
   );
@@ -740,6 +759,47 @@ function interpolateScalarBaseLine(
   return baseLine;
 }
 
+type AreaGeometry = {
+  points: ReadonlyArray<AreaPointItem>;
+  baseLine: BaseLineType | undefined;
+};
+
+function projectCoordinates<T extends NullableCoordinate>(
+  coordinates: ReadonlyArray<T>,
+  projection: ZoomProjection,
+): ReadonlyArray<T> {
+  return coordinates.map(coordinate => ({
+    ...coordinate,
+    x: projectNullablePosition(projection, 'x', coordinate.x),
+    y: projectNullablePosition(projection, 'y', coordinate.y),
+  }));
+}
+
+function projectAreaGeometry(
+  { points, baseLine }: AreaGeometry,
+  projection: ZoomProjection,
+  valueDimension: ZoomDimension,
+): AreaGeometry {
+  let projectedBaseLine: BaseLineType | undefined;
+  if (Array.isArray(baseLine)) {
+    projectedBaseLine = projectCoordinates(baseLine, projection);
+  } else if (isNumber(baseLine)) {
+    projectedBaseLine = projectPosition(projection, valueDimension, baseLine);
+  } else {
+    projectedBaseLine = baseLine;
+  }
+  return { points: projectCoordinates(points, projection), baseLine: projectedBaseLine };
+}
+
+/*
+ * Moves the area with the zoom, see {@link useZoomAwareAnimation}. A number baseline lies on the value
+ * axis: y in a horizontal layout, x in a vertical one.
+ */
+const projectHorizontalArea: GeometryProjector<AreaGeometry> = (geometry, projection) =>
+  projectAreaGeometry(geometry, projection, 'y');
+const projectVerticalArea: GeometryProjector<AreaGeometry> = (geometry, projection) =>
+  projectAreaGeometry(geometry, projection, 'x');
+
 function AreaWithAnimation({
   needClip,
   clipPathId,
@@ -763,9 +823,28 @@ function AreaWithAnimation({
     animationMatchBy,
     animationInterpolateFn,
   } = props;
-  const animationInput = useMemo(() => ({ points, baseLine }), [points, baseLine]);
-  const baseLineAnimationState = useAnimationStartSnapshot(animationInput, previousBaselineRef);
   const layout = useCartesianChartLayout();
+  const zoomedGeometry: AreaGeometry = useMemo(() => ({ points, baseLine }), [points, baseLine]);
+  const zoomProjection = useZoomProjection(props.xAxisId, props.yAxisId);
+  const zoomAware = useZoomAwareAnimation(
+    zoomedGeometry,
+    zoomedGeometry,
+    zoomProjection,
+    layout === 'vertical' ? projectVerticalArea : projectHorizontalArea,
+    undefined,
+    isAnimationActive === false,
+  );
+  const { animationInput } = zoomAware;
+  const zoomAwareInterpolate = useZoomAwareInterpolator(
+    animationInterpolateFn,
+    defaultAreaAnimateItems,
+    zoomProjection,
+    projectCoordinates,
+    isAnimationActive === false,
+  );
+  // Animate in un-zoomed positions; every frame is projected with the current zoom before rendering.
+  const { points: animatedPoints, baseLine: animatedBaseLine } = zoomAware.geometry;
+  const baseLineAnimationState = useAnimationStartSnapshot(animationInput, previousBaselineRef);
 
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks(
     props.onAnimationStart,
@@ -779,10 +858,10 @@ function AreaWithAnimation({
   }
 
   let baseLineAnimationItems: ReadonlyArray<AnimationItem<NullableCoordinate>> | null;
-  if (Array.isArray(baseLine) && Array.isArray(prevBaseLine)) {
-    baseLineAnimationItems = matchAnimationItems(prevBaseLine, baseLine, animationMatchBy);
-  } else if (Array.isArray(baseLine)) {
-    baseLineAnimationItems = matchAnimationItems(null, baseLine, animationMatchBy);
+  if (Array.isArray(animatedBaseLine) && Array.isArray(prevBaseLine)) {
+    baseLineAnimationItems = matchAnimationItems(prevBaseLine, animatedBaseLine, animationMatchBy);
+  } else if (Array.isArray(animatedBaseLine)) {
+    baseLineAnimationItems = matchAnimationItems(null, animatedBaseLine, animationMatchBy);
   } else {
     baseLineAnimationItems = null;
   }
@@ -791,7 +870,7 @@ function AreaWithAnimation({
     <AnimatedItems
       animationInput={animationInput}
       animationIdPrefix="recharts-area-"
-      items={points}
+      items={animatedPoints}
       previousItemsRef={previousPointsRef}
       isAnimationActive={isAnimationActive}
       animationBegin={animationBegin}
@@ -799,28 +878,30 @@ function AreaWithAnimation({
       animationEasing={animationEasing}
       onAnimationStart={handleAnimationStart}
       onAnimationEnd={handleAnimationEnd}
-      animationInterpolateFn={animationInterpolateFn}
+      animationInterpolateFn={zoomAwareInterpolate}
+      isFinalFrameTarget={animationInterpolateFn === defaultAreaAnimateItems}
       animationMatchBy={animationMatchBy}
       layout={layout}
     >
       {(stepPoints, animationElapsedTime, isEntrance) => {
         let stepBaseLine: number | ReadonlyArray<NullableCoordinate> | undefined;
         if (animationElapsedTime === 1) {
-          stepBaseLine = baseLine;
-        } else if (Array.isArray(baseLine)) {
-          stepBaseLine = animationInterpolateFn(baseLineAnimationItems, animationElapsedTime, layout);
+          stepBaseLine = animatedBaseLine;
+        } else if (Array.isArray(animatedBaseLine)) {
+          stepBaseLine = zoomAwareInterpolate(baseLineAnimationItems, animationElapsedTime, layout);
         } else {
           stepBaseLine = isEntrance
-            ? baseLine
-            : interpolateScalarBaseLine(baseLine, prevBaseLine, animationElapsedTime);
+            ? animatedBaseLine
+            : interpolateScalarBaseLine(animatedBaseLine, prevBaseLine, animationElapsedTime);
         }
         baseLineAnimationState.syncStepValue(stepBaseLine, animationElapsedTime);
+        const frame = zoomAware.toZoomed({ points: stepPoints, baseLine: stepBaseLine }, animationElapsedTime);
         return (
           <AreaLabelListProvider showLabels={!isAnimating} points={points}>
             {props.children}
             <StaticArea
-              points={stepPoints}
-              baseLine={stepBaseLine}
+              points={frame.points}
+              baseLine={frame.baseLine}
               needClip={needClip}
               clipPathId={clipPathId}
               props={props}
@@ -865,8 +946,7 @@ function RenderArea({ needClip, clipPathId, props }: { needClip: boolean; clipPa
 
 class AreaWithState extends PureComponent<InternalProps> {
   render() {
-    const { hide, dot, points, className, top, left, needClip, xAxisId, yAxisId, width, height, id, baseLine, zIndex } =
-      this.props;
+    const { hide, dot, points, className, needClip, xAxisId, yAxisId, id, baseLine, zIndex } = this.props;
 
     if (hide) {
       return null;
@@ -874,10 +954,15 @@ class AreaWithState extends PureComponent<InternalProps> {
 
     const layerClass = clsx('recharts-area', className);
     const clipPathId = id;
-    const { r, strokeWidth } = getRadiusAndStrokeWidthFromDot(dot);
-    const clipDot = isClipDot(dot);
-    const dotSize = r * 2 + strokeWidth;
-    const activePointsClipPath = needClip ? `url(#clipPath-${clipDot ? '' : 'dots-'}${clipPathId})` : undefined;
+    const dotSize = needClip
+      ? getMaxDotSize({
+          dot,
+          activeDot: this.props.activeDot,
+          seriesR: this.props.r,
+          seriesStrokeWidth: this.props.strokeWidth,
+          points,
+        })
+      : undefined;
     const { fillObject, fill } = this.props;
 
     return (
@@ -890,17 +975,7 @@ class AreaWithState extends PureComponent<InternalProps> {
           )}
           {needClip && (
             <defs>
-              <GraphicalItemClipPath clipPathId={clipPathId} xAxisId={xAxisId} yAxisId={yAxisId} />
-              {!clipDot && (
-                <clipPath id={`clipPath-dots-${clipPathId}`}>
-                  <rect
-                    x={left - dotSize / 2}
-                    y={top - dotSize / 2}
-                    width={width + dotSize}
-                    height={height + dotSize}
-                  />
-                </clipPath>
-              )}
+              <GraphicalItemClipPath clipPathId={clipPathId} xAxisId={xAxisId} yAxisId={yAxisId} dotSize={dotSize} />
             </defs>
           )}
           <SetLabelListClipArea xAxisId={xAxisId} yAxisId={yAxisId}>
@@ -912,7 +987,8 @@ class AreaWithState extends PureComponent<InternalProps> {
           mainColor={getLegendItemColor(this.props.stroke, this.props.fill)}
           itemDataKey={this.props.dataKey}
           activeDot={this.props.activeDot}
-          clipPath={activePointsClipPath}
+          needClip={needClip}
+          clipPathId={clipPathId}
           themedActiveStyles={this.props.themedActiveStyles}
         />
         {this.props.isRange && Array.isArray(baseLine) && (
@@ -921,7 +997,8 @@ class AreaWithState extends PureComponent<InternalProps> {
             mainColor={getLegendItemColor(this.props.stroke, this.props.fill)}
             itemDataKey={this.props.dataKey}
             activeDot={this.props.activeDot}
-            clipPath={activePointsClipPath}
+            needClip={needClip}
+            clipPathId={clipPathId}
             themedActiveStyles={this.props.themedActiveStyles}
           />
         )}
@@ -952,20 +1029,14 @@ function AreaImpl<DataPointType, ValueAxisType>(
     ...everythingElse
   } = props;
   const layout = useChartLayout();
-  const chartName = useChartName();
   const { needClip } = useNeedsClip(xAxisId, yAxisId);
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
 
   const { points, isRange, baseLine } = useAppSelector(state => selectArea(state, props.id, isPanorama)) ?? {};
   const plotArea = usePlotArea();
 
   if ((layout !== 'horizontal' && layout !== 'vertical') || plotArea == null) {
     // Can't render Area in an unsupported layout
-    return null;
-  }
-
-  if (chartName !== 'AreaChart' && chartName !== 'ComposedChart') {
-    // There is nothing stopping us from rendering Area in other charts, except for historical reasons. Do we want to allow that?
     return null;
   }
 
@@ -1056,7 +1127,6 @@ export function computeArea({
   xAxis,
   yAxis,
   displayedData,
-  dataStartIndex,
   xAxisTicks,
   yAxisTicks,
   bandSize,
@@ -1069,7 +1139,6 @@ export function computeArea({
   xAxis: BaseAxisWithScale;
   yAxis: BaseAxisWithScale;
   displayedData: ChartData;
-  dataStartIndex: number;
   xAxisTicks: TickItem[];
   yAxisTicks: TickItem[];
   bandSize: number;
@@ -1084,7 +1153,7 @@ export function computeArea({
     let valueAsArray: ReadonlyArray<unknown> | undefined;
 
     if (hasStack) {
-      valueAsArray = stackedData[dataStartIndex + index];
+      valueAsArray = stackedData[index];
     } else {
       const rawValue = getValueByDataKey(entry, dataKey);
 
@@ -1193,7 +1262,7 @@ function AreaFn(propsWithFillObject: Props<any, any>) {
   );
   const dotFill =
     outsideProps.fill ?? (rechartsTheme == null ? props.fill : getLegendItemColor(props.stroke, theme?.fill));
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   // Report all props to Redux store first, before calling hooks, to avoid circular dependencies.
   const labelColors = useSeriesDataLabelColors(getLegendItemColor(props.stroke, props.fill));
   return (

@@ -13,17 +13,17 @@ import { RechartsRootState } from '../state/store';
 import { setChartSize, setMargin } from '../state/layoutSlice';
 import { selectChartOffsetInternal, selectChartViewBox } from '../state/selectors/selectChartOffsetInternal';
 import { selectChartHeight, selectChartWidth } from '../state/selectors/containerSelectors';
-import { useIsPanorama } from './PanoramaContext';
+import { useIsPanorama, usePanoramaId } from './PanoramaContext';
 import { selectBrushDimensions, selectBrushSettings } from '../state/selectors/brushSelectors';
 import { useResponsiveContainerContext } from '../component/ResponsiveContainer';
 import { isPositiveNumber } from '../util/isWellBehavedNumber';
 
 export const useViewBox = (): CartesianViewBoxRequired | undefined => {
-  const panorama = useIsPanorama();
+  const panoramaId = usePanoramaId();
   const rootViewBox = useAppSelector(selectChartViewBox);
-  const brushDimensions = useAppSelector(selectBrushDimensions);
-  const brushPadding = useAppSelector(selectBrushSettings)?.padding;
-  if (!panorama || !brushDimensions || !brushPadding) {
+  const brushDimensions = useAppSelector(state => selectBrushDimensions(state, panoramaId));
+  const brushPadding = useAppSelector(state => selectBrushSettings(state, panoramaId))?.padding;
+  if (panoramaId === false || !brushDimensions || !brushPadding) {
     return rootViewBox;
   }
   return {
@@ -72,6 +72,7 @@ export const useOffsetInternal = (): ChartOffsetInternal => {
  * Returns `undefined` if used outside a chart context.
  *
  * @returns {number | undefined} The width of the chart in pixels, or `undefined` if not in a chart context.
+ * @since 3.0
  * @public
  */
 export const useChartWidth = (): number | undefined => {
@@ -96,6 +97,7 @@ export const useChartWidth = (): number | undefined => {
  * Returns `undefined` if used outside a chart context.
  *
  * @returns {number | undefined} The height of the chart in pixels, or `undefined` if not in a chart context.
+ * @since 3.0
  * @public
  */
 export const useChartHeight = (): number | undefined => {
@@ -111,6 +113,7 @@ export const useChartHeight = (): number | undefined => {
  * Returns `undefined` if used outside a chart context.
  *
  * @returns {Margin | undefined} The margin of the chart in pixels, or `undefined` if not in a chart context.
+ * @since 3.2
  * @public
  */
 export const useMargin = (): Margin | undefined => {

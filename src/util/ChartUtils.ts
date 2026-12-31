@@ -37,7 +37,6 @@ import { ValueType } from '../component/DefaultTooltipContent';
 import { LegendSettings } from '../state/legendSlice';
 import { AxisRange, BaseAxisWithScale } from '../state/selectors/axisSelectors';
 import { StackGroup } from './stacks/stackTypes';
-import { getSliced } from './getSliced';
 import { isWellBehavedNumber } from './isWellBehavedNumber';
 import { RechartsScale } from './scale/RechartsScale';
 import { isOutsidePosition } from '../cartesian/getCartesianPosition';
@@ -144,6 +143,11 @@ export const isCategoricalAxis = (layout: LayoutType, axisType: AxisType) =>
   (layout === 'radial' && axisType === 'radiusAxis');
 
 /**
+ * Zoom stretches the scale, and then a tick at the edge of the plot area can miss it by a rounding error.
+ */
+const isSameCoordinate = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
+
+/**
  * Calculate the Coordinates of grid
  * @param  {Array} ticks           The ticks in axis
  * @param {Number} minValue        The minimum value of axis
@@ -164,10 +168,10 @@ export const getCoordinatesOfGrid = (
   let hasMin, hasMax;
 
   const values = ticks.map(entry => {
-    if (entry.coordinate === minValue) {
+    if (isSameCoordinate(entry.coordinate, minValue)) {
       hasMin = true;
     }
-    if (entry.coordinate === maxValue) {
+    if (isSameCoordinate(entry.coordinate, maxValue)) {
       hasMax = true;
     }
 
@@ -443,29 +447,15 @@ export const offsetPositive: OffsetAccessor = series => {
 
 /**
  * Function type to compute offset for stacked data.
- *
- * d3-shape has something fishy going on with its types.
- * In @definitelytyped/d3-shape, this function (the offset accessor) is typed as Series<> => void.
- * However! When I actually open the storybook I can see that the offset accessor actually receives Array<Series<>>.
- * The same I can see in the source code itself:
- * https://github.com/DefinitelyTyped/DefinitelyTyped/discussions/66042
- * That one unfortunately has no types but we can tell it passes three-dimensional array.
- *
- * Which leads me to believe that definitelytyped is wrong on this one.
- * There's open discussion on this topic without much attention:
- * https://github.com/DefinitelyTyped/DefinitelyTyped/discussions/66042
+ * Receives all stacked series at once, and mutates them in place.
  */
-type OffsetAccessor = (series: Array<Series<Record<string, unknown>, string>>, order: number[]) => void;
+type OffsetAccessor = (series: Array<Series<Record<string, unknown>, DataKey<unknown>>>, order: number[]) => void;
 
 const STACK_OFFSET_MAP: Record<StackOffsetType, OffsetAccessor> = {
   sign: offsetSign,
-  // @ts-expect-error definitelytyped types are incorrect
   expand: stackOffsetExpand,
-  // @ts-expect-error definitelytyped types are incorrect
   none: stackOffsetNone,
-  // @ts-expect-error definitelytyped types are incorrect
   silhouette: stackOffsetSilhouette,
-  // @ts-expect-error definitelytyped types are incorrect
   wiggle: stackOffsetWiggle,
   positive: offsetPositive,
 };
@@ -480,7 +470,6 @@ export const getStackedData = (
     .keys(dataKeys)
     .value((d, key) => Number(getValueByDataKey(d, key, 0)))
     .order(stackOrderNone)
-    // @ts-expect-error definitelytyped types are incorrect
     .offset(offsetAccessor);
 
   const result = stack(data);
@@ -504,6 +493,7 @@ export const getStackedData = (
 /**
  * Externally, we accept both strings and numbers as stack IDs
  * @inline
+ * @since 3.11
  * @public
  */
 export type StackId = string | number;
@@ -645,8 +635,8 @@ const makeDomainFinite = (domain: NumberDomain): NumberDomain => {
 
 export const getDomainOfStackGroups = (
   stackGroups: Record<StackId, StackGroup> | undefined,
-  startIndex: number,
-  endIndex: number,
+  /** The indexes of the chart data to include. All of it when `undefined`. */
+  dataIndexes?: ReadonlyArray<number>,
 ): NumberDomain | undefined => {
   if (stackGroups == null || Object.keys(stackGroups).length === 0) {
     return undefined;
@@ -658,11 +648,12 @@ export const getDomainOfStackGroups = (
         if (!group) {
           return result;
         }
-        const { stackedData } = group;
+        const { stackedData, graphicalItems } = group;
         const domain: NumberDomain = stackedData.reduce(
-          (res: NumberDomain, entry): NumberDomain => {
-            const sliced = getSliced(entry, startIndex, endIndex);
-            const s = getDomainOfSingle(sliced);
+          (res: NumberDomain, entry, seriesIndex): NumberDomain => {
+            // An item with data of its own is not limited to the indexes of the chart data.
+            const indexes = graphicalItems?.[seriesIndex]?.data?.length ? undefined : dataIndexes;
+            const s = getDomainOfSingle(indexes?.map(index => entry[index] ?? []) ?? entry);
             if (!isWellBehavedNumber(s[0]) || !isWellBehavedNumber(s[1])) {
               return res;
             }
