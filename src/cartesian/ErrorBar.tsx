@@ -165,7 +165,10 @@ function ErrorBarImpl(props: ErrorBarInternalProps) {
     }
 
     const lineCoordinates: Array<RectangleCoordinate> = [];
-    let lowBound: number | undefined, highBound: number | undefined;
+    let lowBound: number | undefined,
+      highBound: number | undefined,
+      // Each whisker grows from the data value. In Bar, `x` and `y` are a corner of the rectangle, not the value.
+      transformOrigin: string | undefined;
 
     // numeric strings from the data would be concatenated by `value + highBound`
     if (Array.isArray(errorVal)) {
@@ -202,6 +205,7 @@ function ErrorBarImpl(props: ErrorBarInternalProps) {
         lineCoordinates.push({ x1: xMin, y1: yMid, x2: xMax, y2: yMid });
         // the left line of |--|
         lineCoordinates.push({ x1: xMin, y1: yMin, x2: xMin, y2: yMax });
+        transformOrigin = `${scale.map(numericValue, { position: 'middle' })}px ${yMid}px`;
       }
     } else if (direction === 'y') {
       // error bar for horizontal charts, the x is fixed, y is a range value
@@ -221,6 +225,7 @@ function ErrorBarImpl(props: ErrorBarInternalProps) {
         lineCoordinates.push({ x1: xMid, y1: yMin, x2: xMid, y2: yMax });
         // the bottom line
         lineCoordinates.push({ x1: xMin, y1: yMin, x2: xMax, y2: yMin });
+        transformOrigin = `${xMid}px ${scale.map(numericValue, { position: 'middle' })}px`;
       }
     }
 
@@ -235,8 +240,6 @@ function ErrorBarImpl(props: ErrorBarInternalProps) {
     }
 
     const scaleDirection: string = direction === 'x' ? 'scaleX' : 'scaleY';
-
-    const transformOrigin = `${x + offset}px ${y + offset}px`;
 
     return (
       <Layer className="recharts-errorBar" key={`bar-${x}-${y}-${value}-${dataIndex}`} {...svgProps}>

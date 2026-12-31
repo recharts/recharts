@@ -886,6 +886,106 @@ describe('<ErrorBar />', () => {
     });
   });
 
+  describe('animation origin', () => {
+    const data = [
+      { name: 'food', uv: 60, uvError: [5, 20] },
+      { name: 'cosmetic', uv: -80, uvError: [15, 10] },
+    ];
+
+    /**
+     * The middle line runs from the low bound to the high bound on a linear axis,
+     * so the size of the two errors tells where on that line the data value is.
+     */
+    function expectErrorBarsToGrowFromTheDataValue(container: HTMLElement) {
+      const errorBars = container.querySelectorAll('.recharts-errorBar');
+      expect(errorBars).toHaveLength(data.length);
+      errorBars.forEach((errorBar, index) => {
+        const lines = errorBar.querySelectorAll('line');
+        const middleLine = lines[1];
+        const entry = data[index];
+        assertNotNull(middleLine);
+        assertNotNull(entry);
+        const [low, high] = entry.uvError;
+        const valueBetween = (from: string, to: string) => {
+          const start = Number(middleLine.getAttribute(from));
+          const end = Number(middleLine.getAttribute(to));
+          return start + ((end - start) * low) / (low + high);
+        };
+        lines.forEach(line => {
+          const [originX, originY] = line.style.transformOrigin.split(' ').map(parseFloat);
+          expect(originX).toBeCloseTo(valueBetween('x1', 'x2'));
+          expect(originY).toBeCloseTo(valueBetween('y1', 'y2'));
+        });
+      });
+    }
+
+    it('should be the data point in Line', () => {
+      const { container } = createSelectorTestCase(() => (
+        <LineChart data={data} width={500} height={500}>
+          <Line isAnimationActive={false} dataKey="uv">
+            <ErrorBar isAnimationActive dataKey="uvError" />
+          </Line>
+        </LineChart>
+      ))();
+
+      expectErrorBarsToGrowFromTheDataValue(container);
+    });
+
+    it('should be the data point in Scatter with a category YAxis', () => {
+      const { container } = createSelectorTestCase(() => (
+        <ScatterChart width={400} height={400}>
+          <XAxis type="number" dataKey="x" />
+          <YAxis type="category" dataKey="y" />
+          <Scatter
+            isAnimationActive={false}
+            data={[
+              { x: 10, y: 1, error: 1 },
+              { x: 20, y: 2, error: 1 },
+              { x: 30, y: 3, error: 1 },
+            ]}
+          >
+            <ErrorBar isAnimationActive direction="y" dataKey="error" />
+          </Scatter>
+        </ScatterChart>
+      ))();
+
+      // the bounds of the first and the last point are not on the axis, so only the second one has an error bar
+      const point = container.querySelectorAll('.recharts-scatter-symbol .recharts-symbols')[1];
+      assertNotNull(point);
+      const lines = container.querySelectorAll<SVGLineElement>('.recharts-errorBar line');
+      expect(lines).toHaveLength(3);
+      lines.forEach(line => {
+        expect(line.style.transformOrigin).toBe(`${point.getAttribute('cx')}px ${point.getAttribute('cy')}px`);
+      });
+    });
+
+    it('should be the end of the bar in a horizontal BarChart', () => {
+      const { container } = createSelectorTestCase(() => (
+        <BarChart data={data} width={500} height={500}>
+          <Bar isAnimationActive={false} dataKey="uv">
+            <ErrorBar isAnimationActive dataKey="uvError" />
+          </Bar>
+        </BarChart>
+      ))();
+
+      expectErrorBarsToGrowFromTheDataValue(container);
+    });
+
+    it('should be the end of the bar in a vertical BarChart', () => {
+      const { container } = createSelectorTestCase(() => (
+        <BarChart layout="vertical" data={data} width={500} height={500}>
+          <XAxis type="number" />
+          <YAxis type="category" dataKey="name" />
+          <Bar isAnimationActive={false} dataKey="uv">
+            <ErrorBar isAnimationActive dataKey="uvError" />
+          </Bar>
+        </BarChart>
+      ))();
+
+      expectErrorBarsToGrowFromTheDataValue(container);
+    });
+  });
+
   it('renders two ErrorBars in ScatterChart, one for XAxis another for YAxis', () => {
     const renderTestCase = createSelectorTestCase(() => (
       <ScatterChart width={500} height={500}>
