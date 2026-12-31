@@ -126,4 +126,42 @@ describe('Bar should not re-animate when the surrounding component re-renders', 
       expect(getBarFills(container)).toEqual(['orange', 'purple']);
     });
   });
+
+  describe('with animation callbacks that are new functions on every render', () => {
+    const renderTestCase = createSelectorTestCase(({ children }) => (
+      <BarChart width={400} height={400} data={smallerData}>
+        <Bar dataKey="pv" onAnimationStart={() => onAnimationStart()} onAnimationEnd={() => onAnimationEnd()}>
+          <LabelList dataKey="pv" />
+        </Bar>
+        {children}
+      </BarChart>
+    ));
+
+    it('should not restart the animation while it is running', async () => {
+      const { container, animationManager, rerenderSameComponent } = renderTestCase();
+      await animationManager.setAnimationProgress(0.5);
+      expect(onAnimationStart).toHaveBeenCalledTimes(1);
+
+      rerenderSameComponent();
+      expect(onAnimationStart).toHaveBeenCalledTimes(1);
+
+      await animationManager.completeAnimation();
+      expect(onAnimationStart).toHaveBeenCalledTimes(1);
+      expect(onAnimationEnd).toHaveBeenCalledTimes(1);
+      expect(getLabels(container)).toEqual(['2400', '4567']);
+    });
+
+    it('should not replay the animation after it has completed', async () => {
+      const { container, animationManager, rerenderSameComponent } = renderTestCase();
+      await animationManager.completeAnimation();
+      expect(onAnimationEnd).toHaveBeenCalledTimes(1);
+
+      rerenderSameComponent();
+
+      expect(animationManager.isAnimating()).toBe(false);
+      expect(onAnimationStart).toHaveBeenCalledTimes(1);
+      expect(onAnimationEnd).toHaveBeenCalledTimes(1);
+      expect(getLabels(container)).toEqual(['2400', '4567']);
+    });
+  });
 });

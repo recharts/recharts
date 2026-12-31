@@ -9,6 +9,7 @@ import { usePrefersReducedMotion } from '../util/usePrefersReducedMotion';
 import { JavascriptAnimation } from './AnimationHandle';
 import { RequestAnimationFrameTimeoutController } from './timeoutController';
 import { AnimationController } from './AnimationController';
+import { useStableCallback } from './useStableCallback';
 
 type JavascriptAnimateProps = {
   animationId: string;
@@ -55,6 +56,13 @@ export function JavascriptAnimate(outsideProps: JavascriptAnimateProps) {
   const isActive = isActiveProp === 'auto' ? !Global.isSsr && !prefersReducedMotion : isActiveProp;
 
   const animationController = useAnimationController(props.animationController);
+  /*
+   * The callbacks are only called by the animation, they do not configure it. Reading them through a stable function
+   * means that a new function identity (an inline callback, for example) does not restart a running animation,
+   * or replay a finished one.
+   */
+  const handleAnimationStart = useStableCallback(onAnimationStart);
+  const handleAnimationEnd = useStableCallback(onAnimationEnd);
   const [style, setStyle] = useState<number | string>(isActive ? from : to);
   const [prevIsActive, setPrevIsActive] = useState(isActive);
   const [previousId, setPreviousId] = useState(animationId);
@@ -86,14 +94,24 @@ export function JavascriptAnimate(outsideProps: JavascriptAnimateProps) {
       easing: easingFunction,
       animationDuration: duration,
       animationBegin: begin,
-      onAnimationStart,
-      onAnimationEnd,
+      onAnimationStart: handleAnimationStart,
+      onAnimationEnd: handleAnimationEnd,
       from,
       to,
     });
 
     return animationController(timeoutController, animation, setStyle);
-  }, [animationController, animationId, isActive, canBegin, duration, easing, begin, onAnimationStart, onAnimationEnd]);
+  }, [
+    animationController,
+    animationId,
+    isActive,
+    canBegin,
+    duration,
+    easing,
+    begin,
+    handleAnimationStart,
+    handleAnimationEnd,
+  ]);
 
   // Restart the timeline without replacing the rendered children.
   if (previousId !== animationId) {

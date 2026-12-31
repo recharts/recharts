@@ -11,6 +11,7 @@
   "types/animation/timeoutController.d.ts",
   "types/animation/useAnimationController.d.ts",
   "types/animation/useAnimationStartSnapshot.d.ts",
+  "types/animation/useStableCallback.d.ts",
   "types/animation/util.d.ts",
   "types/animation/zoomAnimationRegistry.d.ts",
   "types/animation/zoomAwareAnimation.d.ts",

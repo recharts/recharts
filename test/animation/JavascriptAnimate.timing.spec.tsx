@@ -391,4 +391,102 @@ describe('JavascriptAnimate timing', () => {
       expect(child).toHaveBeenCalledTimes(2);
     });
   });
+
+  describe('with callbacks that are new functions on every render', () => {
+    it('should not restart a running animation, and should call the latest callbacks', async () => {
+      const animationManager = new CompositeAnimationManager();
+      const firstStart = vi.fn();
+      const firstEnd = vi.fn();
+      const latestStart = vi.fn();
+      const latestEnd = vi.fn();
+
+      const { rerender } = render(
+        <JavascriptAnimate
+          animationId="1"
+          duration={500}
+          onAnimationStart={() => firstStart()}
+          onAnimationEnd={() => firstEnd()}
+          animationController={animationManager.factory}
+        >
+          {() => <div className="test-wrapper" />}
+        </JavascriptAnimate>,
+      );
+      await animationManager.setAnimationProgress(0.5);
+      expect(firstStart).toHaveBeenCalledTimes(1);
+
+      rerender(
+        <JavascriptAnimate
+          animationId="1"
+          duration={500}
+          onAnimationStart={() => latestStart()}
+          onAnimationEnd={() => latestEnd()}
+          animationController={animationManager.factory}
+        >
+          {() => <div className="test-wrapper" />}
+        </JavascriptAnimate>,
+      );
+      expect(firstStart).toHaveBeenCalledTimes(1);
+      expect(latestStart).not.toHaveBeenCalled();
+
+      await animationManager.completeAnimation();
+
+      expect(firstEnd).not.toHaveBeenCalled();
+      expect(latestEnd).toHaveBeenCalledTimes(1);
+      expect(latestStart).not.toHaveBeenCalled();
+    });
+
+    it('should not replay a completed animation', async () => {
+      const animationManager = new CompositeAnimationManager();
+      const start = vi.fn();
+      const end = vi.fn();
+      const renderAnimate = () => (
+        <JavascriptAnimate
+          animationId="1"
+          duration={500}
+          onAnimationStart={() => start()}
+          onAnimationEnd={() => end()}
+          animationController={animationManager.factory}
+        >
+          {() => <div className="test-wrapper" />}
+        </JavascriptAnimate>
+      );
+
+      const { rerender } = render(renderAnimate());
+      await animationManager.completeAnimation();
+      expect(start).toHaveBeenCalledTimes(1);
+      expect(end).toHaveBeenCalledTimes(1);
+
+      rerender(renderAnimate());
+      rerender(renderAnimate());
+
+      expect(start).toHaveBeenCalledTimes(1);
+      expect(end).toHaveBeenCalledTimes(1);
+      expect(animationManager.isAnimating()).toBe(false);
+    });
+
+    it('should not loop when onAnimationStart updates state of the parent', async () => {
+      const animationManager = new CompositeAnimationManager();
+      const starts: Array<number> = [];
+
+      function Parent() {
+        const [startCount, setStartCount] = useState(0);
+        starts.push(startCount);
+        return (
+          <JavascriptAnimate
+            animationId="1"
+            duration={500}
+            onAnimationStart={() => setStartCount(count => count + 1)}
+            animationController={animationManager.factory}
+          >
+            {() => <div className="test-wrapper" />}
+          </JavascriptAnimate>
+        );
+      }
+
+      render(<Parent />);
+      await animationManager.completeAnimation();
+
+      expect(starts.at(-1)).toBe(1);
+    });
+  });
 });

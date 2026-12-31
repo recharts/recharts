@@ -10,6 +10,7 @@ import { CSSTransitionAnimation } from './AnimationHandle';
 import { RequestAnimationFrameTimeoutController } from './timeoutController';
 import { EasingInput, NamedBezier } from './easing';
 import { AnimationController } from './AnimationController';
+import { useStableCallback } from './useStableCallback';
 
 type CSSTransitionAnimateProps = {
   animationId: string;
@@ -56,7 +57,7 @@ export function CSSTransitionAnimate(outsideProps: CSSTransitionAnimateProps) {
     duration,
     easing,
     begin,
-    onAnimationEnd,
+    onAnimationEnd: onAnimationEndFromProps,
     onAnimationStart: onAnimationStartFromProps,
     children,
   } = props;
@@ -74,10 +75,18 @@ export function CSSTransitionAnimate(outsideProps: CSSTransitionAnimateProps) {
   });
   const initialized = useRef(false);
 
+  /*
+   * The callbacks are only called by the animation, they do not configure it. Reading them through a stable function
+   * means that a new function identity (an inline callback, for example) does not restart a running animation,
+   * or replay a finished one.
+   */
+  const handleAnimationStart = useStableCallback(onAnimationStartFromProps);
+  const onAnimationEnd = useStableCallback(onAnimationEndFromProps);
+
   const onAnimationStart = useCallback(() => {
     setStyle(from);
-    onAnimationStartFromProps();
-  }, [from, onAnimationStartFromProps]);
+    handleAnimationStart();
+  }, [from, handleAnimationStart]);
 
   useEffect(() => {
     if (!isActive || !canBegin) {
