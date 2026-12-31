@@ -249,12 +249,3 @@ export function isInteractiveZoomTarget(target: EventTarget | null, region?: Poi
   }
   return interactive != null;
 }
-
-/** iPadOS can report an Apple Pencil stroke through both Pointer Events and Touch Events. */
-export function getSingleStylusTouch(event: TouchEvent): Touch | undefined {
-  const touch = event.touches[0];
-  if (event.touches.length === 1 && touch != null && 'touchType' in touch && touch.touchType === 'stylus') {
-    return touch;
-  }
-  return undefined;
-}

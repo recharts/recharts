@@ -328,7 +328,10 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnMouseEnter = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
-        dispatch(isOnPlotOverlay(e.target) ? mouseLeaveChart() : mouseMoveAction(e));
+        // Prevented while a pen pans the chart, as for mousemove below.
+        if (!e.defaultPrevented) {
+          dispatch(isOnPlotOverlay(e.target) ? mouseLeaveChart() : mouseMoveAction(e));
+        }
         dispatch(externalEventAction({ handler: onMouseEnter, reactEvent: e }));
       },
       [dispatch, onMouseEnter],
@@ -425,7 +428,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnTouchStart = useCallback(
       (e: React.TouchEvent<HTMLDivElement>) => {
-        if (dispatchTouchEvents && !isPenPanTouch(e.nativeEvent)) {
+        if (dispatchTouchEvents) {
           dispatch(touchStartAction(e.touches.length));
         }
         dispatch(externalEventAction({ handler: onTouchStart, reactEvent: e }));

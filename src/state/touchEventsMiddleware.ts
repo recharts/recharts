@@ -28,7 +28,9 @@ const penPanTouches = new WeakSet<TouchEvent>();
 
 export function consumePenPanTouch(event: TouchEvent): void {
   penPanTouches.add(event);
-  event.preventDefault();
+  if (event.cancelable) {
+    event.preventDefault();
+  }
 }
 
 export function isPenPanTouch(event: TouchEvent): boolean {

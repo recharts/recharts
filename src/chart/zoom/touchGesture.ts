@@ -672,6 +672,24 @@ export function createTouchGestureMachine(): TouchGestureMachine {
     }
   };
 
+  /** The pointer gesture pans with this touch: only a pen that has not moved can still be tapping. */
+  const onPenPanTouch = (event: TouchEvent): void => {
+    const a = event.touches[0];
+    const start = doubleTapStart ?? tapStart;
+    const canBeTap =
+      event.type === 'touchmove' &&
+      event.touches.length === 1 &&
+      a != null &&
+      start != null &&
+      distance(start, a) < SINGLE_TOUCH_PAN_TOLERANCE;
+    if (!canBeTap) {
+      tapCandidate = null;
+      if (mode !== 'none') {
+        clearState();
+      }
+    }
+  };
+
   const onTouchCancel = (): void => {
     matchActiveGesture();
     tapCandidate = null;
@@ -686,10 +704,7 @@ export function createTouchGestureMachine(): TouchGestureMachine {
         return step;
       }
       if (isPenPanTouch(event)) {
-        if (event.type === 'touchstart') {
-          tapCandidate = null;
-          clearState();
-        }
+        onPenPanTouch(event);
         return step;
       }
       switch (event.type) {
@@ -771,9 +786,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
   };
 
   const onTouchStart = (event: TouchEvent): void => {
-    if (!isPenPanTouch(event)) {
-      trackTarget(event.target);
-    }
+    trackTarget(event.target);
     onEvent(event);
   };
 

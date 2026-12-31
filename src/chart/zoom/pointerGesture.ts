@@ -4,7 +4,6 @@ import {
   bindingAxis,
   chooseZoomBinding,
   createZoomConflictWarner,
-  getSingleStylusTouch,
   isInteractiveZoomTarget,
   matchesZoomModifiers,
   sameBindingAxis,
@@ -167,6 +166,7 @@ function getDragStart(
 
 type Drag = DragStart & {
   pointerId: number;
+  /** Whether a pen pans, so its touch and mouse events must not move the tooltip or the page. */
   penPan: boolean;
   lastX: number;
   lastY: number;
@@ -187,6 +187,11 @@ type PointerGestureStep = ZoomGestureStep & {
   /** The pointer whose release ended a drag beyond the click tolerance. */
   suppressClickFor?: number;
 };
+
+/** Only WebKit reports `touchType`, which is also where a pen sends touch events that need claiming. */
+function isStylusTouch(touch: Touch): boolean {
+  return 'touchType' in touch && touch.touchType === 'stylus';
+}
 
 function isPointerEvent(event: Event): event is PointerEvent {
   return 'pointerId' in event;
@@ -294,8 +299,8 @@ export function createPointerGestureMachine(): PointerGestureMachine {
     const { action, dimensions, startPixels } = start;
     const penPan = action === 'pan' && event.pointerType === 'pen';
     if (penPan) {
-      // Cancel compatibility mouse events and clear hover that preceded the pen press.
-      step.effects.push({ type: 'preventDefault' }, { type: 'clearPointerTooltip' });
+      // A pen can hover, or send a mouseover, before it presses.
+      step.effects.push({ type: 'clearPointerTooltip' });
     }
     presses.set(press.pointerId, press);
     drag = { ...start, pointerId: event.pointerId, penPan, lastX: event.clientX, lastY: event.clientY };
@@ -482,6 +487,17 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     event.preventDefault();
   };
 
+  /*
+   * A pen that leaves the chart and returns while it pans would show the tooltip again. React derives
+   * mouseenter from the mouseover of the chart, or from the mouseout of the element the pen came from.
+   */
+  const onPenMouseBoundary = (event: MouseEvent) => {
+    const entered = event.type === 'mouseover' ? event.target : event.relatedTarget;
+    if (entered instanceof Node && api.element.contains(entered)) {
+      event.preventDefault();
+    }
+  };
+
   const onEvent = (event: Event) => {
     const config = getConfig();
     const step = machine.step(event, config, api);
@@ -518,37 +534,52 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
       if (drag.action === 'pan') {
         api.element.addEventListener('mousemove', onPanMouseMove, { signal });
       }
+      if (drag.penPan) {
+        window.addEventListener('mouseover', onPenMouseBoundary, { capture: true, signal });
+        window.addEventListener('mouseout', onPenMouseBoundary, { capture: true, signal });
+      }
     }
   };
 
+  /*
+   * iPadOS reports an Apple Pencil stroke through both Pointer Events and Touch Events. While the pen
+   * pans, claim its touch moves, so that neither the page, the touch gesture nor the tooltip follows
+   * them. The press of a lone pen is not claimed: it can still become a tap or a double-tap.
+   */
   const onStylusTouch = (event: TouchEvent): void => {
-    const stylus = getSingleStylusTouch(event);
-    if (stylus == null) {
+    if (!Array.from(event.touches).some(isStylusTouch)) {
+      return;
+    }
+    const isStart = event.type === 'touchstart';
+    if (isStart && event.touches.length === 1) {
       return;
     }
     const drag = machine.activeDrag();
     if (drag?.penPan) {
       consumePenPanTouch(event);
-    } else if (drag == null && event.type === 'touchstart') {
-      // iPadOS can deliver touchstart before pointerdown. Check the same bindings in both orders.
-      const start = getDragStart(
-        {
-          clientX: stylus.clientX,
-          clientY: stylus.clientY,
-          pointerType: 'pen',
-          target: event.target,
-          ctrlKey: event.ctrlKey,
-          altKey: event.altKey,
-          metaKey: event.metaKey,
-          shiftKey: event.shiftKey,
-        },
-        getConfig(),
-        api,
-      );
-      if (start != null && start !== 'conflict' && start.action === 'pan') {
-        consumePenPanTouch(event);
-        api.clearPointerTooltip();
-      }
+      return;
+    }
+    // A pen next to a resting finger would start a pinch, and touchstart can arrive before pointerdown.
+    const stylus = isStart && drag == null ? Array.from(event.changedTouches).find(isStylusTouch) : undefined;
+    if (stylus == null) {
+      return;
+    }
+    const start = getDragStart(
+      {
+        clientX: stylus.clientX,
+        clientY: stylus.clientY,
+        pointerType: 'pen',
+        target: event.target,
+        ctrlKey: event.ctrlKey,
+        altKey: event.altKey,
+        metaKey: event.metaKey,
+        shiftKey: event.shiftKey,
+      },
+      getConfig(),
+      api,
+    );
+    if (start != null && start !== 'conflict' && start.action === 'pan') {
+      consumePenPanTouch(event);
     }
   };
 

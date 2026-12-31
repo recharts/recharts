@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { installTouchGesture, TouchGestureConfig } from '../../../src/chart/zoom/touchGesture';
 import { installPointerGesture } from '../../../src/chart/zoom/pointerGesture';
@@ -67,18 +67,21 @@ type RenderedChart = {
 function renderChart(throttleDelay: number | 'raf' = 'raf', allowPen = false): RenderedChart {
   let readState: () => RechartsRootState | undefined = () => undefined;
   const { container } = render(
-    <LineChart width={320} height={240} data={data} throttleDelay={throttleDelay}>
-      <XAxis dataKey="name" />
-      <YAxis />
-      <Tooltip />
-      <Line dataKey="value" isAnimationActive={false} />
-      <PointerPan allowPen={allowPen} />
-      <TouchGesture
-        onState={read => {
-          readState = read;
-        }}
-      />
-    </LineChart>,
+    <>
+      <LineChart width={320} height={240} data={data} throttleDelay={throttleDelay}>
+        <XAxis dataKey="name" />
+        <YAxis />
+        <Tooltip />
+        <Line dataKey="value" isAnimationActive={false} />
+        <PointerPan allowPen={allowPen} />
+        <TouchGesture
+          onState={read => {
+            readState = read;
+          }}
+        />
+      </LineChart>
+      <button type="button">outside</button>
+    </>,
   );
   const wrapper = container.querySelector<HTMLElement>('.recharts-wrapper');
   assertNotNull(wrapper);
@@ -197,8 +200,9 @@ describe('pen pan in a chart', () => {
     expect(zoom()?.x?.start).toBeCloseTo(0.3);
     expect(zoom()?.x?.end).toBeCloseTo(0.8);
     expect(tooltipActive()).toBe(false);
-    expect(penDown.defaultPrevented).toBe(true);
-    expect(stylusStart.defaultPrevented).toBe(true);
+    // The press itself is left alone, because it may still become a tap.
+    expect(penDown.defaultPrevented).toBe(false);
+    expect(stylusStart.defaultPrevented).toBe(false);
     expect(stylusMove.defaultPrevented).toBe(true);
   });
 
@@ -221,6 +225,7 @@ describe('pen pan in a chart', () => {
     expect(stylusStart.defaultPrevented).toBe(false);
     expect(stylusMove.defaultPrevented).toBe(false);
   });
+
   it('does not count taps on either side of a pen pan as a double-tap', () => {
     const { wrapper, zoom } = renderChart('raf', true);
     pinchOut(wrapper);
@@ -244,6 +249,103 @@ describe('pen pan in a chart', () => {
 
     expect(zoom()?.x.start).toBeCloseTo(0.3);
     expect(zoom()?.x.end).toBeCloseTo(0.8);
+  });
+
+  it('resets on a pen double-tap, also when the pen jitters', () => {
+    const { wrapper, zoom } = renderChart('raf', true);
+    pinchOut(wrapper);
+
+    const stylus = { ...PLOT_CENTER, touchType: 'stylus' } as const;
+    const jitter = { ...stylus, clientX: stylus.clientX + 1 };
+    for (let tap = 0; tap < 2; tap++) {
+      act(() => {
+        wrapper.dispatchEvent(pointerEvent('pointerdown', { ...stylus, pointerType: 'pen' }));
+        wrapper.dispatchEvent(touchEvent('touchstart', [stylus]));
+        wrapper.dispatchEvent(pointerEvent('pointermove', { ...jitter, pointerType: 'pen' }));
+        wrapper.dispatchEvent(touchEvent('touchmove', [jitter]));
+        wrapper.dispatchEvent(pointerEvent('pointerup', { ...jitter, pointerType: 'pen' }));
+        wrapper.dispatchEvent(touchEvent('touchend', []));
+      });
+    }
+
+    expect(zoom()?.x).toEqual({ start: 0, end: 1 });
+  });
+
+  it.each(['pointerdown', 'touchstart'])(
+    'does not pinch with a resting finger and a panning pen when %s arrives first',
+    firstEvent => {
+      const { wrapper, zoom, tooltipActive } = renderChart('raf', true);
+      pinchOut(wrapper);
+      const finger = { clientX: PLOT_CENTER.clientX - 60, clientY: PLOT_CENTER.clientY };
+      const stylus = { ...PLOT_CENTER, touchType: 'stylus' } as const;
+      const end = { ...stylus, clientX: stylus.clientX - 25 };
+      touch(wrapper, 'touchstart', [finger]);
+
+      const penDown = pointerEvent('pointerdown', { ...stylus, pointerId: 2, pointerType: 'pen' });
+      const stylusStart = touchEvent('touchstart', [finger, stylus], [stylus]);
+      const stylusMove = touchEvent('touchmove', [finger, end], [end]);
+      act(() => {
+        const [first, second] = firstEvent === 'pointerdown' ? [penDown, stylusStart] : [stylusStart, penDown];
+        wrapper.dispatchEvent(first);
+        wrapper.dispatchEvent(second);
+        wrapper.dispatchEvent(pointerEvent('pointermove', { ...end, pointerId: 2, pointerType: 'pen' }));
+        wrapper.dispatchEvent(stylusMove);
+        vi.runOnlyPendingTimers();
+      });
+
+      // Only the pan: the visible half of the axis keeps its width.
+      expect(zoom()?.x?.start).toBeCloseTo(0.3);
+      expect(zoom()?.x?.end).toBeCloseTo(0.8);
+      expect(tooltipActive()).toBe(false);
+      expect(stylusStart.defaultPrevented).toBe(true);
+      expect(stylusMove.defaultPrevented).toBe(true);
+    },
+  );
+
+  it('still pinches with a finger and a pen when no pan binding accepts the pen', () => {
+    const { wrapper, zoom } = renderChart();
+    const finger = { clientX: PLOT_CENTER.clientX - 50, clientY: PLOT_CENTER.clientY };
+    const stylus = { clientX: PLOT_CENTER.clientX + 50, clientY: PLOT_CENTER.clientY, touchType: 'stylus' } as const;
+    act(() => {
+      wrapper.dispatchEvent(touchEvent('touchstart', [finger, stylus], [stylus]));
+      wrapper.dispatchEvent(
+        touchEvent('touchmove', [
+          { ...finger, clientX: finger.clientX - 50 },
+          { ...stylus, clientX: stylus.clientX + 50 },
+        ]),
+      );
+    });
+
+    expect(zoom()?.x).toEqual({ start: 0.25, end: 0.75 });
+  });
+
+  it.each([
+    { from: 'outside the page', outside: false },
+    { from: 'another element', outside: true },
+  ])('keeps the tooltip hidden when a panning pen returns to the chart from $from', ({ outside }) => {
+    const { wrapper, tooltipActive } = renderChart('raf', true);
+    const enter = () =>
+      act(() => {
+        // React derives mouseenter from the mouseover of the chart, or the mouseout of a React element.
+        if (outside) {
+          fireEvent.mouseOut(screen.getByText('outside'), { ...PLOT_CENTER, relatedTarget: wrapper });
+        } else {
+          fireEvent.mouseOver(wrapper, PLOT_CENTER);
+        }
+        vi.runOnlyPendingTimers();
+      });
+
+    act(() => {
+      wrapper.dispatchEvent(pointerEvent('pointerdown', { ...PLOT_CENTER, pointerType: 'pen' }));
+    });
+    enter();
+    expect(tooltipActive()).toBe(false);
+
+    act(() => {
+      wrapper.dispatchEvent(pointerEvent('pointerup', { ...PLOT_CENTER, pointerType: 'pen' }));
+    });
+    enter();
+    expect(tooltipActive()).toBe(true);
   });
 
   it('cancels a queued finger tooltip update when a pen pan starts', () => {

@@ -76,16 +76,20 @@ export function wheelEvent(init: WheelEventInit = {}): WheelEvent {
   return new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init });
 }
 
+type TouchPoint = { clientX: number; clientY: number; touchType?: 'stylus' };
+
 /**
- * A touch event carrying the given fingers in `touches`. jsdom has no `Touch` constructor, so the
+ * A touch event carrying the given fingers in `touches`, all of them changed by default. jsdom has no `Touch` constructor, so the
  * fingers are plain points, which is all the touch gesture reads from them.
  */
 export function touchEvent(
   type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel',
-  touches: ReadonlyArray<{ clientX: number; clientY: number; touchType?: 'stylus' }>,
+  touches: ReadonlyArray<TouchPoint>,
+  changedTouches: ReadonlyArray<TouchPoint> = touches,
 ): TouchEvent {
   const event = new Event(type, { bubbles: true, cancelable: true });
   Object.defineProperty(event, 'touches', { value: touches });
+  Object.defineProperty(event, 'changedTouches', { value: changedTouches });
   // @ts-expect-error the gesture reads only the TouchEvent fields defined above
   return event;
 }
