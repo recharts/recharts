@@ -371,6 +371,23 @@ describe('<Sunburst />', () => {
       expectTooltipCoordinate(container, { x: 330.78, y: 170.75 });
     });
 
+    it('should show the tooltip in the middle of the rendered sector when the chart sweeps more than a full circle', () => {
+      const { container } = rechartsTestRender(
+        <SunburstChart
+          width={400}
+          height={400}
+          startAngle={0}
+          endAngle={540}
+          data={{ name: 'Root', value: 100, children: [{ name: 'A', value: 100 }] }}
+        >
+          <Tooltip defaultIndex="[0]" />
+        </SunburstChart>,
+      );
+
+      // Sector stops after a full circle, so its middle is at 180 degrees and not at 270. The ring is 75 thick, so 87.5 from the center.
+      expectTooltipCoordinate(container, { x: 122.5, y: 210 });
+    });
+
     it('should not show the tooltip when defaultIndex does not match any node', () => {
       const { container } = rechartsTestRender(
         <SunburstChart width={400} height={400} data={exampleSunburstData}>
