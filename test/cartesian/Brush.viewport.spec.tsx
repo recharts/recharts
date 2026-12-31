@@ -659,6 +659,36 @@ describe('when a Brush unmounts', () => {
       expectViewports(full);
     });
 
+    it('resets its own axis while a Brush in a chart with the other layout selects along the other axis', async () => {
+      const mixedCharts = (horizontalBrush: ReactNode, verticalBrush: ReactNode) => (
+        <>
+          {chart(horizontalBrush, { name: 'source', syncId: 'brush-unmount' })}
+          <BarChart layout="vertical" width={400} height={300} data={evenData(10)} syncId="brush-unmount">
+            <XAxis type="number" />
+            <YAxis type="category" dataKey="x" />
+            <Bar dataKey="uv" isAnimationActive={false} />
+            {verticalBrush}
+            <Probe name="target" />
+          </BarChart>
+        </>
+      );
+      const verticalBrush = <Brush className="vertical" />;
+      const { container, rerender } = render(mixedCharts(<Brush endIndex={3} />, verticalBrush));
+      const traveller = container.querySelector('.vertical .recharts-brush-traveller');
+      assertNotNull(traveller);
+      fireEvent.keyDown(traveller, { key: 'ArrowRight' });
+      expect(getApi('source').viewport).toEqual({ x: { start: 0, end: 0.4 }, y: { start: 0.1, end: 1 } });
+      expect(getApi('target').viewport).toEqual({ x: { start: 0, end: 0.4 }, y: { start: 0.1, end: 1 } });
+
+      await settle(() => rerender(mixedCharts(null, verticalBrush)));
+      expect(getApi('source').viewport).toEqual({ x: full, y: { start: 0.1, end: 1 } });
+      expect(getApi('target').viewport).toEqual({ x: full, y: { start: 0.1, end: 1 } });
+
+      await settle(() => rerender(mixedCharts(null, null)));
+      expect(getApi('source').viewport).toEqual({ x: full, y: full });
+      expect(getApi('target').viewport).toEqual({ x: full, y: full });
+    });
+
     it('resets all charts when their Brushes unmount together', async () => {
       const { rerender } = render(charts(<Brush endIndex={3} />, <Brush />));
       expectViewports({ start: 0, end: 0.4 });

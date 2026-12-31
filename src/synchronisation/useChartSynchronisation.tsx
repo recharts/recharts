@@ -540,17 +540,22 @@ export function useBrushSelectionSynchronisation(): void {
   }, [eventEmitterSymbol, readState, syncId]);
 }
 
-/** Whether another chart with the same `syncId` has a `Brush` with a selection. Only the `Brush` calls this. */
+/**
+ * Whether another chart with the same `syncId` has a `Brush` with a selection along the categorical axis of this one.
+ * Only the `Brush` calls this.
+ */
 export function isSelectionInSynchronisedChart(state: RechartsRootState): boolean {
   const syncId = selectSyncId(state);
   const ownEmitter = selectEventEmitter(state);
-  if (syncId == null) {
+  const dimension = selectCategoricalDimension(state);
+  if (syncId == null || dimension == null) {
     return false;
   }
   let isFound = false;
   // The answers come synchronously, one from each `Brush` with a selection.
-  eventCenter.emit(ZOOM_SYNC_REQUEST_EVENT, syncId, (_syncId, _zoom, emitter) => {
-    isFound = isFound || emitter !== ownEmitter;
+  eventCenter.emit(ZOOM_SYNC_REQUEST_EVENT, syncId, (_syncId, selection, emitter) => {
+    // A `Brush` in a chart with the other layout selects along the other axis, and answers with this one full.
+    isFound = isFound || (emitter !== ownEmitter && selection != null && !isFullViewport(selection[dimension]));
   });
   return isFound;
 }

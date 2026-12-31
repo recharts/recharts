@@ -90,7 +90,8 @@ function useReleaseSelection(): { readonly current: AxisViewport | null } {
   const released = useRef<AxisViewport | null>(null);
   useEffect(() => {
     const stateOnMount = readState();
-    if (released.current != null && stateOnMount != null) {
+    // Zoom that something else set in the meantime is newer than the selection, and stays.
+    if (released.current != null && stateOnMount != null && isFullViewport(selectCategoricalViewport(stateOnMount))) {
       writeViewport(stateOnMount, released.current);
     }
     released.current = null;
