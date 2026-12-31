@@ -1,6 +1,19 @@
 import React from 'react';
 import { describe, expect, test, it } from 'vitest';
-import { Bar, BarChart, Brush, ErrorBar, Line, LineChart, Scatter, ScatterChart, XAxis, YAxis } from '../../src';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  Brush,
+  ErrorBar,
+  Line,
+  LineChart,
+  Scatter,
+  ScatterChart,
+  XAxis,
+  YAxis,
+} from '../../src';
 import { expectXAxisTicks, expectYAxisTicks } from '../helper/expectAxisTicks';
 import {
   getErrorDomainByDataKey,
@@ -1479,6 +1492,22 @@ describe('<ErrorBar />', () => {
           },
         ]);
       });
+    });
+
+    it('should not loop forever when ErrorBar is a child of Area', () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <AreaChart width={500} height={500} data={dataWithError}>
+          <YAxis dataKey="uv" />
+          <Area dataKey="uv">
+            <ErrorBar dataKey="uvError" />
+          </Area>
+          {children}
+        </AreaChart>
+      ));
+
+      const { spy } = renderTestCase(state => selectAxisDomainIncludingNiceTicks(state, 'yAxis', 0, usePanoramaId()));
+
+      expectLastCalledWith(spy, [0, 3600]);
     });
 
     describe('extending YAxis domain when data is defined on the graphical item', () => {
