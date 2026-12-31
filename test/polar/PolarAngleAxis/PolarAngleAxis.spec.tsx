@@ -3075,6 +3075,52 @@ describe('<PolarAngleAxis />', () => {
     });
   });
 
+  describe('className', () => {
+    it('should put className on the axis group and keep the class names of the axis line and tick lines', () => {
+      const { container } = render(
+        <RadarChart width={500} height={500} data={exampleRadarData}>
+          <PolarAngleAxis dataKey="name" className="my-angle-axis" />
+          <Radar dataKey="value" isAnimationActive={false} />
+        </RadarChart>,
+      );
+
+      expect(container.querySelectorAll('.recharts-polar-angle-axis.my-angle-axis')).toHaveLength(1);
+      expect(container.querySelectorAll('.recharts-polar-angle-axis-line')).toHaveLength(1);
+      expect(container.querySelectorAll('.recharts-polar-angle-axis-tick-line')).toHaveLength(exampleRadarData.length);
+      expect(container.querySelectorAll('.my-angle-axis')).toHaveLength(1);
+    });
+
+    it('should keep the class name of a circular axis line', () => {
+      const { container } = render(
+        <RadarChart width={500} height={500} data={exampleRadarData}>
+          <PolarAngleAxis dataKey="name" className="my-angle-axis" axisLineType="circle" />
+          <Radar dataKey="value" isAnimationActive={false} />
+        </RadarChart>,
+      );
+
+      expect(container.querySelectorAll('.recharts-polar-angle-axis-line')).toHaveLength(1);
+      expect(container.querySelectorAll('.my-angle-axis')).toHaveLength(1);
+    });
+
+    it('should add the className of axisLine and tickLine next to their own class names', () => {
+      const { container } = render(
+        <RadarChart width={500} height={500} data={exampleRadarData}>
+          <PolarAngleAxis
+            dataKey="name"
+            axisLine={{ className: 'my-axis-line' }}
+            tickLine={{ className: 'my-tick-line' }}
+          />
+          <Radar dataKey="value" isAnimationActive={false} />
+        </RadarChart>,
+      );
+
+      expect(container.querySelectorAll('.recharts-polar-angle-axis-line.my-axis-line')).toHaveLength(1);
+      expect(container.querySelectorAll('.recharts-polar-angle-axis-tick-line.my-tick-line')).toHaveLength(
+        exampleRadarData.length,
+      );
+    });
+  });
+
   describe('with hide', () => {
     const renderTestCase = createSelectorTestCase(({ children }) => (
       <RadialBarChart width={500} height={500} data={PageData}>

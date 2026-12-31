@@ -1402,6 +1402,32 @@ describe('<PolarRadiusAxis />', () => {
     });
   });
 
+  describe('className', () => {
+    it('should put className on the axis group and keep the class name of the axis line', () => {
+      const { container } = render(
+        <RadarChart width={500} height={500} data={exampleRadarData}>
+          <PolarRadiusAxis className="my-radius-axis" />
+          <Radar dataKey="value" isAnimationActive={false} />
+        </RadarChart>,
+      );
+
+      expect(container.querySelectorAll('.recharts-polar-radius-axis.my-radius-axis')).toHaveLength(1);
+      expect(container.querySelectorAll('.recharts-polar-radius-axis-line')).toHaveLength(1);
+      expect(container.querySelectorAll('.my-radius-axis')).toHaveLength(1);
+    });
+
+    it('should add the className of axisLine next to its own class name', () => {
+      const { container } = render(
+        <RadarChart width={500} height={500} data={exampleRadarData}>
+          <PolarRadiusAxis axisLine={{ className: 'my-axis-line' }} />
+          <Radar dataKey="value" isAnimationActive={false} />
+        </RadarChart>,
+      );
+
+      expect(container.querySelectorAll('.recharts-polar-radius-axis-line.my-axis-line')).toHaveLength(1);
+    });
+  });
+
   describe('with hide', () => {
     const renderTestCase = createSelectorTestCase(({ children }) => (
       <RadarChart width={500} height={500} data={exampleRadarData}>
