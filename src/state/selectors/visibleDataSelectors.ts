@@ -12,11 +12,12 @@ import {
   selectBaseAxis,
   selectCartesianGraphicalItemsData,
   selectCategoricalViewport,
+  selectDuplicateDomain,
 } from './axisSelectors';
 import { selectChartDataArray } from './dataSelectors';
 import { getValueByDataKey } from '../../util/ChartUtils';
-import type { CategoricalDomain, NumberDomain } from '../../util/types';
-import { isNumber } from '../../util/DataUtils';
+import type { CategoricalDomain } from '../../util/types';
+import { isNumber, isNumOrStr } from '../../util/DataUtils';
 import { isFullViewport } from '../../util/zoom/viewport';
 import { MIN_VIEWPORT_WIDTH } from '../../util/zoom/viewportMath';
 import {
@@ -73,14 +74,28 @@ const selectCategoricalZoomAxisSettings = (state: RechartsRootState): AllAxisSet
   return axis == null ? undefined : selectBaseAxis(state, axis.axisType, axis.axisId);
 };
 
-const selectCategoricalZoomAxisDomain = (state: RechartsRootState): NumberDomain | CategoricalDomain | undefined => {
+const selectCategoryDomainForPlacement = (state: RechartsRootState): CategoricalDomain | undefined => {
   const axis = selectCategoricalZoomAxis(state);
-  return axis == null ? undefined : selectAxisDomain(state, axis.axisType, axis.axisId, false);
-};
-
-const selectHasSeriesData = (state: RechartsRootState): boolean => {
-  const axis = selectCategoricalZoomAxis(state);
-  return axis != null && selectCartesianGraphicalItemsData(state, axis.axisType, axis.axisId).length > 0;
+  if (axis == null) {
+    return undefined;
+  }
+  const { axisType, axisId } = axis;
+  const settings = selectBaseAxis(state, axisType, axisId);
+  if (settings?.type !== 'category' || settings.dataKey == null) {
+    return undefined;
+  }
+  const domain = selectAxisDomain(state, axisType, axisId, false);
+  if (domain == null || !settings.allowDuplicatedCategory) {
+    return domain;
+  }
+  if (selectCartesianGraphicalItemsData(state, axisType, axisId).length === 0) {
+    // A domain shorter than the chart data has the categories without the missing ones.
+    return domain.length < selectChartDataArray(state).length ? domain : undefined;
+  }
+  // A series can have a different number of rows. Only a serial domain has one index for every
+  // duplicated-domain entry, including the missing ones. Real categories can also be 0, 1, 2, ...
+  const duplicates = selectDuplicateDomain(state, axisType, axisId, false);
+  return duplicates?.length === domain.length ? undefined : domain;
 };
 
 const selectCategoricalZoomAxisScale = (state: RechartsRootState): RechartsScale | undefined => {
@@ -144,14 +159,9 @@ const toCategoryKey = (value: unknown): unknown => (value instanceof Date ? valu
 const selectCategoryPlaces: (
   state: RechartsRootState,
 ) => { count: number; categoryOfIndex: ReadonlyArray<number> } | undefined = createSelector(
-  [selectChartDataArray, selectCategoricalZoomAxisSettings, selectCategoricalZoomAxisDomain, selectHasSeriesData],
-  (data, axis, domain, hasSeriesData) => {
-    if (axis?.type !== 'category' || axis.dataKey == null || domain == null) {
-      return undefined;
-    }
-    // A domain shorter than the data has the categories without the missing ones. Otherwise nothing is missing.
-    // This comparison only applies when the domain comes from the chart data, not from a series.
-    if (axis.allowDuplicatedCategory && (hasSeriesData || domain.length >= data.length)) {
+  [selectChartDataArray, selectCategoricalZoomAxisSettings, selectCategoryDomainForPlacement],
+  (data, axis, domain) => {
+    if (axis == null || domain == null || data.length === 0) {
       return undefined;
     }
     const places = new Map<unknown, number>();
@@ -161,10 +171,21 @@ const selectCategoryPlaces: (
         places.set(key, places.size);
       }
     });
-    return {
-      count: places.size,
-      categoryOfIndex: data.map(entry => places.get(toCategoryKey(getValueByDataKey(entry, axis.dataKey))) ?? NaN),
-    };
+    const categoryOfIndex: number[] = [];
+    for (const entry of data) {
+      const key = toCategoryKey(getValueByDataKey(entry, axis.dataKey));
+      const place = places.get(key);
+      // A shorter series can omit a valid chart category. Its domain cannot place the chart rows then.
+      if (axis.allowDuplicatedCategory && place == null && isNumOrStr(key)) {
+        return undefined;
+      }
+      categoryOfIndex.push(place ?? NaN);
+    }
+    // The axis key may exist only on the series, not on any of the chart rows the Brush selects.
+    if (axis.allowDuplicatedCategory && places.size > 0 && categoryOfIndex.every(Number.isNaN)) {
+      return undefined;
+    }
+    return { count: places.size, categoryOfIndex };
   },
 );
 
