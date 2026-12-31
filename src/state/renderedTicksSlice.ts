@@ -7,8 +7,8 @@
  *
  * This renderedTickSlice stores those actually rendered ticks so that we can return them from a hook later.
  */
-import { createSlice, PayloadAction, Reducer } from '@reduxjs/toolkit';
-import { castDraft, WritableDraft } from 'immer';
+import { createSlice, Draft, PayloadAction, Reducer } from '@reduxjs/toolkit';
+import { castDraft } from './castDraft';
 import { TickItem } from '../util/types';
 import { areRenderedTicksEqual } from '../util/propsAreEqual';
 import { AxisId } from './cartesianAxisSlice';
@@ -32,7 +32,7 @@ export const renderedTicksSlice = createSlice({
   initialState,
   reducers: {
     setRenderedTicks: (
-      state: WritableDraft<RenderedTicksState>,
+      state: Draft<RenderedTicksState>,
       action: PayloadAction<{
         axisType: 'xAxis' | 'yAxis';
         axisId: AxisId;
@@ -46,7 +46,7 @@ export const renderedTicksSlice = createSlice({
       state[axisType][axisId] = castDraft(ticks);
     },
     removeRenderedTicks: (
-      state: WritableDraft<RenderedTicksState>,
+      state: Draft<RenderedTicksState>,
       action: PayloadAction<{
         axisType: 'xAxis' | 'yAxis';
         axisId: AxisId;

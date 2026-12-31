@@ -31,7 +31,7 @@ import {
 import { useAppSelectorWithStableTest } from '../../helper/selectorTestHelpers';
 import { expectLastCalledWithScale } from '../../helper/expectScale';
 import { createSelectorTestCase } from '../../helper/createSelectorTestCase';
-import { useIsPanorama } from '../../../src/context/PanoramaContext';
+import { usePanoramaId } from '../../../src/context/PanoramaContext';
 import { expectLastCalledWith, expectNthCalledWith } from '../../helper/expectLastCalledWith';
 import { userEventSetup } from '../../helper/userEventSetup';
 
@@ -2725,7 +2725,7 @@ describe('<PolarAngleAxis />', () => {
       const angleAxisTicksSpy = vi.fn();
       const angleAxisNiceTicksSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
 
         axisSettingsSpy(useAppSelectorWithStableTest(state => selectAngleAxis(state, 'angle-id')));
         angleAxisRangeSpy(useAppSelectorWithStableTest(state => selectAngleAxisRangeWithReversed(state, 'angle-id')));
@@ -3072,6 +3072,31 @@ describe('<PolarAngleAxis />', () => {
       fireEvent.touchEnd(axisLabel);
       expect(onTouchEnd).toHaveBeenCalledTimes(1);
       expect(onTouchEnd).toHaveBeenLastCalledWith(tickItem, 0, expect.any(Object));
+    });
+  });
+
+  describe('with hide', () => {
+    const renderTestCase = createSelectorTestCase(({ children }) => (
+      <RadialBarChart width={500} height={500} data={PageData}>
+        <RadialBar dataKey="uv" isAnimationActive={false} />
+        <PolarAngleAxis type="number" domain={[0, 1000]} hide />
+        {children}
+      </RadialBarChart>
+    ));
+
+    it('should not render the axis line, tick lines or tick labels', () => {
+      const { container } = renderTestCase();
+      expect(container.querySelector('.recharts-polar-angle-axis')).toBeNull();
+      expectAngleAxisTicks(container, []);
+      expectAngleAxisTickLabels(container, []);
+    });
+
+    it('should still apply its domain to the chart', () => {
+      const { spy } = renderTestCase(state => selectPolarAxisScale(state, 'angleAxis', 0));
+      expectLastCalledWithScale(spy, {
+        domain: [0, 1000],
+        range: [0, 360],
+      });
     });
   });
 });

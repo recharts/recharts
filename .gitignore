@@ -43,3 +43,10 @@ bundle-visualization.html
 www/public/generated/bundleSizeData.generated.json
 
 .claude
+
+# Bundle report (npm run bundle-report)
+bundle-report/data/
+bundle-report/dist/
+
+# Perf report (npm run perf-report)
+perf-report/data/

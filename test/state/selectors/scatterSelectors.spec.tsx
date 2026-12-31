@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { selectScatterPoints } from '../../../src/state/selectors/scatterSelectors';
-import { Pie, PieChart, Scatter, ScatterChart } from '../../../src';
+import { Pie, PieChart, Scatter, ScatterChart, ScatterPointItem } from '../../../src';
 import { shouldReturnFromInitialState, shouldReturnUndefinedOutOfContext } from '../../helper/selectorTestHelpers';
 import { RechartsRootState } from '../../../src/state/store';
 import { createSelectorTestCase } from '../../helper/createSelectorTestCase';
@@ -41,8 +41,8 @@ describe('selectScatterPoints', () => {
 
     it('should return computed scatter points', () => {
       const { spy } = renderTestCase(selector);
-      // this really should be ReadonlyArray<ScatterPointItem> but because Scatter expands all properties of everything, the type does not really match the object.
-      const expectedPoints: ReadonlyArray<any> = [
+      // Scatter copies all fields of the data entry to its point, so each point has the fields of both types.
+      const expectedPoints: ReadonlyArray<ScatterPointItem & (typeof pageData)[number]> = [
         {
           name: 'Page A',
           uv: 590,

@@ -99,4 +99,37 @@ describe('DefaultTooltipContent', () => {
     const tooltipItems = container.querySelectorAll('li.recharts-tooltip-item');
     expect(tooltipItems.length).toBe(2);
   });
+
+  it('orders null sort keys after ordinary values and before undefined when itemSorter="value"', () => {
+    const { container } = render(
+      <DefaultTooltipContent
+        {...mockProps}
+        itemSorter="value"
+        formatter={(val, name) => [String(val), String(name)]}
+        payload={[
+          {
+            dataKey: 'undef',
+            name: 'undef',
+            value: undefined,
+            graphicalItemId: 'recharts-area-0',
+          },
+          {
+            dataKey: 'nil',
+            name: 'nil',
+            // @ts-expect-error testing null sort key
+            value: null,
+            graphicalItemId: 'recharts-area-1',
+          },
+          {
+            dataKey: 'one',
+            name: 'one',
+            value: 1,
+            graphicalItemId: 'recharts-area-2',
+          },
+        ]}
+      />,
+    );
+    const names = Array.from(container.querySelectorAll('span.recharts-tooltip-item-name')).map(el => el.textContent);
+    expect(names).toEqual(['one', 'nil', 'undef']);
+  });
 });

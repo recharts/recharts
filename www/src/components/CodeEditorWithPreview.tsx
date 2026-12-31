@@ -1,4 +1,5 @@
 import React, { ComponentType, ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import * as ReactDOMScope from 'react-dom';
 import * as RechartsScope from 'recharts';
 import * as D3ShapeScope from 'd3-shape';
 import * as RechartsDevtoolsScope from '@recharts/devtools';
@@ -57,6 +58,7 @@ const PreviewResult = React.memo(({ Component, isEditMode, codeToRun, Runner, co
     const scope = {
       import: {
         react: React,
+        'react-dom': ReactDOMScope,
         recharts: RechartsScope,
         'd3-shape': D3ShapeScope,
         '@recharts/devtools': RechartsDevtoolsScope,

@@ -3,9 +3,10 @@
  * The state is a map from z-index numbers to element references.
  */
 import { createSlice, PayloadAction, prepareAutoBatched, Reducer } from '@reduxjs/toolkit';
-import { castDraft } from 'immer';
+import { castDraft } from './castDraft';
 
 import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
+import type { PanoramaId } from '../context/PanoramaContext';
 
 type ZIndexEntry = {
   /**
@@ -20,8 +21,9 @@ type ZIndexEntry = {
    * Panorama items can't mix with normal items in the same z-index layer,
    * because they are rendered in a different SVG element.
    * So we need to have a separate element reference for panorama z-index portals.
+   * Every Brush has a panorama of its own, so the references are keyed by the Brush ID.
    */
-  panoramaElement: Element | undefined;
+  panoramaElements: Record<string, Element>;
   consumers: number;
 };
 
@@ -37,7 +39,7 @@ const initialState: ZIndexState = {
       ...acc,
       [current]: {
         element: undefined,
-        panoramaElement: undefined,
+        panoramaElements: {},
         consumers: 0,
       },
     }),
@@ -63,7 +65,7 @@ const zIndexSlice = createSlice({
           state.zIndexMap[zIndex] = {
             consumers: 1,
             element: undefined,
-            panoramaElement: undefined,
+            panoramaElements: {},
           };
         }
       },
@@ -89,11 +91,11 @@ const zIndexSlice = createSlice({
       prepare: prepareAutoBatched<{ zIndex: number }>(),
     },
     registerZIndexPortalElement: {
-      reducer: (state, action: PayloadAction<{ zIndex: number; element: Element; isPanorama: boolean }>) => {
+      reducer: (state, action: PayloadAction<{ zIndex: number; element: Element; isPanorama: PanoramaId }>) => {
         const { zIndex, element, isPanorama } = action.payload;
         if (state.zIndexMap[zIndex]) {
           if (isPanorama) {
-            state.zIndexMap[zIndex].panoramaElement = castDraft(element);
+            state.zIndexMap[zIndex].panoramaElements[isPanorama] = castDraft(element);
           } else {
             state.zIndexMap[zIndex].element = castDraft(element);
           }
@@ -101,24 +103,24 @@ const zIndexSlice = createSlice({
           state.zIndexMap[zIndex] = {
             consumers: 0,
             element: isPanorama ? undefined : castDraft(element),
-            panoramaElement: isPanorama ? castDraft(element) : undefined,
+            panoramaElements: isPanorama ? { [isPanorama]: castDraft(element) } : {},
           };
         }
       },
-      prepare: prepareAutoBatched<{ zIndex: number; element: Element; isPanorama: boolean }>(),
+      prepare: prepareAutoBatched<{ zIndex: number; element: Element; isPanorama: PanoramaId }>(),
     },
     unregisterZIndexPortalElement: {
-      reducer: (state, action: PayloadAction<{ zIndex: number; isPanorama: boolean }>) => {
-        const { zIndex } = action.payload;
+      reducer: (state, action: PayloadAction<{ zIndex: number; isPanorama: PanoramaId }>) => {
+        const { zIndex, isPanorama } = action.payload;
         if (state.zIndexMap[zIndex]) {
-          if (action.payload.isPanorama) {
-            state.zIndexMap[zIndex].panoramaElement = undefined;
+          if (isPanorama) {
+            delete state.zIndexMap[zIndex].panoramaElements[isPanorama];
           } else {
             state.zIndexMap[zIndex].element = undefined;
           }
         }
       },
-      prepare: prepareAutoBatched<{ zIndex: number; isPanorama: boolean }>(),
+      prepare: prepareAutoBatched<{ zIndex: number; isPanorama: PanoramaId }>(),
     },
   },
 });

@@ -37,7 +37,7 @@ describe('zIndexSelectors', () => {
 
     it('should return undefined for undefined zIndex', () => {
       const store = createRechartsStore();
-      expect(selectZIndexPortalElement(store.getState(), undefined, true)).toBeUndefined();
+      expect(selectZIndexPortalElement(store.getState(), undefined, 'brush')).toBeUndefined();
       expect(selectZIndexPortalElement(store.getState(), undefined, false)).toBeUndefined();
     });
 
@@ -47,10 +47,25 @@ describe('zIndexSelectors', () => {
       const mainElement = document.createElement('div');
       const panoramaElement = document.createElement('div');
       store.dispatch(registerZIndexPortalElement({ zIndex: 10, element: mainElement, isPanorama: false }));
-      store.dispatch(registerZIndexPortalElement({ zIndex: 10, element: panoramaElement, isPanorama: true }));
+      store.dispatch(registerZIndexPortalElement({ zIndex: 10, element: panoramaElement, isPanorama: 'brush' }));
 
       expect(selectZIndexPortalElement(store.getState(), 10, false)).toBe(mainElement);
-      expect(selectZIndexPortalElement(store.getState(), 10, true)).toBe(panoramaElement);
+      expect(selectZIndexPortalElement(store.getState(), 10, 'brush')).toBe(panoramaElement);
+    });
+
+    it('should keep the elements of every panorama apart', () => {
+      const store = createRechartsStore();
+
+      const first = document.createElement('div');
+      const second = document.createElement('div');
+      store.dispatch(registerZIndexPortalElement({ zIndex: 10, element: first, isPanorama: 'first' }));
+      store.dispatch(registerZIndexPortalElement({ zIndex: 10, element: second, isPanorama: 'second' }));
+      expect(selectZIndexPortalElement(store.getState(), 10, 'first')).toBe(first);
+      expect(selectZIndexPortalElement(store.getState(), 10, 'second')).toBe(second);
+
+      store.dispatch(unregisterZIndexPortalElement({ zIndex: 10, isPanorama: 'first' }));
+      expect(selectZIndexPortalElement(store.getState(), 10, 'first')).toBeUndefined();
+      expect(selectZIndexPortalElement(store.getState(), 10, 'second')).toBe(second);
     });
   });
 
@@ -84,6 +99,17 @@ describe('zIndexSelectors', () => {
       ]);
     });
 
+    it('should keep fractional zIndexes', () => {
+      const store = createRechartsStore();
+
+      store.dispatch(registerZIndexPortal({ zIndex: 100.5 }));
+      store.dispatch(registerZIndexPortal({ zIndex: -0.5 }));
+
+      expect(selectAllRegisteredZIndexes(store.getState())).toEqual([
+        -100, -50, -0.5, 100, 100.5, 200, 300, 400, 500, 600, 1000, 1100, 1200, 1900, 2000,
+      ]);
+    });
+
     it('should memoize results based on array contents', () => {
       const store = createRechartsStore();
 
@@ -107,7 +133,7 @@ describe('zIndexSelectors', () => {
       const element1 = document.createElement('div');
       const element2 = document.createElement('div');
       store.dispatch(registerZIndexPortalElement({ zIndex: 5, element: element1, isPanorama: false }));
-      store.dispatch(registerZIndexPortalElement({ zIndex: 5, element: element2, isPanorama: true }));
+      store.dispatch(registerZIndexPortalElement({ zIndex: 5, element: element2, isPanorama: 'brush' }));
       const fourthSelection = selectAllRegisteredZIndexes(store.getState());
       expect(fourthSelection).toBe(thirdSelection); // Same reference due to memoization
     });

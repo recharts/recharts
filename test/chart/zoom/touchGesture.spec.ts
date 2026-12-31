@@ -400,6 +400,106 @@ describe('installTouchGesture', () => {
 
       expect(start(at(50, 50))).toBe(false);
     });
+
+    it('resets both axes on a default double-tap over the plot', () => {
+      install();
+      tap(at(50, 50));
+      tap(at(50, 50));
+
+      expect(api.reset).toHaveBeenCalledTimes(1);
+      expect(api.reset).toHaveBeenCalledWith('xy');
+    });
+
+    it.each([
+      ['x', 'xAxis'],
+      ['y', 'yAxis'],
+    ] as const)('resets only %s on a default double-tap over the %s band', (expectedAxis, region) => {
+      install();
+      regionIs(region);
+      tap(at(50, 50));
+      tap(at(50, 50));
+
+      expect(api.reset).toHaveBeenCalledTimes(1);
+      expect(api.reset).toHaveBeenCalledWith(expectedAxis);
+    });
+
+    it('does nothing on an x-only double-tap over the y-axis band', () => {
+      install({ bindings: zoomBindingsX.touch });
+      regionIs('yAxis');
+      expect(start(at(50, 50))).toBe(false);
+      end();
+      expect(start(at(50, 50))).toBe(false);
+      end();
+
+      expect(api.reset).not.toHaveBeenCalled();
+    });
+
+    it('resets only the axis when double-tapping an axis band with one-finger axis pan disabled', () => {
+      install({ bindings: { ...defaultZoomTouchBindings, oneFingerDrag: [{ action: 'pan', region: 'plot' }] } });
+      regionIs('xAxis');
+      expect(start(at(50, 50))).toBe(false);
+      end();
+      expect(start(at(50, 50))).toBe(true);
+      end();
+
+      expect(api.reset).toHaveBeenCalledTimes(1);
+      expect(api.reset).toHaveBeenCalledWith('x');
+    });
+
+    it('still recognizes an axis-band double-tap when the first tap moves within tap tolerance', () => {
+      install();
+      regionIs('xAxis');
+      start(at(50, 50));
+      move(at(52, 50));
+      end();
+      tap(at(52, 50));
+
+      expect(api.reset).toHaveBeenCalledTimes(1);
+      expect(api.reset).toHaveBeenCalledWith('x');
+    });
+
+    it('does not count an axis-band drag that returns to its start as the first tap', () => {
+      install();
+      regionIs('xAxis');
+      start(at(50, 50));
+      move(at(70, 50));
+      move(at(50, 50));
+      end();
+      tap(at(50, 50));
+
+      expect(api.reset).not.toHaveBeenCalled();
+    });
+
+    it('does not pair a tap on the plot with a tap on an axis band', () => {
+      install();
+      regionIs('plot');
+      tap(at(50, 50));
+      regionIs('xAxis');
+      tap(at(50, 55));
+
+      expect(api.reset).not.toHaveBeenCalled();
+    });
+
+    it('zooms only the band axis on a double-tap zoom over an axis band', () => {
+      install({ zoomFactor: 2, bindings: { ...defaultZoomTouchBindings, doubleTap: [{ action: 'zoomIn' }] } });
+      regionIs('xAxis');
+      tap(at(25, 75));
+      tap(at(25, 75));
+
+      expect(api.zoomBy).toHaveBeenCalledTimes(1);
+      expect(api.zoomBy).toHaveBeenCalledWith('x', 2, 0.25);
+    });
+
+    it('zooms only the band axis on a double-tap-drag over an axis band', () => {
+      install();
+      regionIs('yAxis');
+      tap(at(25, 50));
+      start(at(25, 50));
+      move(at(25, 30));
+
+      expect(api.zoomBy).toHaveBeenCalledTimes(1);
+      expect(api.zoomBy).toHaveBeenCalledWith('y', 1.2, 0.5);
+    });
   });
 
   describe('double-tap, then drag', () => {

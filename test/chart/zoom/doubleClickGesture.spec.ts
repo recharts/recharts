@@ -1,10 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clickPointerType, installDoubleClickGesture } from '../../../src/chart/zoom/doubleClickGesture';
+import {
+  clickPointerType,
+  doubleClickGestureStep,
+  installDoubleClickGesture,
+} from '../../../src/chart/zoom/doubleClickGesture';
 import {
   installPointerGesture,
   PointerGestureState,
   ZoomPointerBindings,
 } from '../../../src/chart/zoom/pointerGesture';
+import type { ChartRegion } from '../../../src/chart/zoom/zoomGestureSettings';
 import { ZoomAxis } from '../../../src/state/zoomSlice';
 import { DEFAULT_ZOOM_FACTOR } from '../../../src/util/zoom/zoomActions';
 import {
@@ -22,9 +27,10 @@ const doubleClick = (target: Element, clientX = 50, clientY = 50): void => {
 describe('installDoubleClickGesture', () => {
   let api: MockZoomApi, uninstall: () => void;
 
-  const install = (axis: ZoomAxis = 'xy'): void => {
+  const install = (axis: ZoomAxis = 'xy', regions: ReadonlyArray<ChartRegion> = ['plot', 'xAxis', 'yAxis']): void => {
     uninstall = installDoubleClickGesture(api, () => ({
       maxZoom: 25,
+      regions,
       zoomFactor: DEFAULT_ZOOM_FACTOR,
       bindings: pointerBindings({ reset: [{ kind: 'dblclick', axis }] }),
     }));
@@ -56,12 +62,56 @@ describe('installDoubleClickGesture', () => {
     expect(api.reset).toHaveBeenCalledWith('x');
   });
 
-  it.each(['xAxis', 'yAxis'] as const)('resets when double-clicking the %s band', region => {
+  it.each([
+    ['x', 'xAxis'],
+    ['y', 'yAxis'],
+  ] as const)('resets only %s when double-clicking the %s band', (expectedAxis, region) => {
     api.pointerRegion.mockReturnValue(region);
     install();
     doubleClick(api.element);
 
     expect(api.reset).toHaveBeenCalledTimes(1);
+    expect(api.reset).toHaveBeenCalledWith(expectedAxis);
+  });
+
+  it('does nothing when an x-only reset double-clicks the y-axis band', () => {
+    api.pointerRegion.mockReturnValue('yAxis');
+    install('x');
+    doubleClick(api.element);
+
+    expect(api.reset).not.toHaveBeenCalled();
+    expect(api.refreshPointer).not.toHaveBeenCalled();
+  });
+
+  it('does not match pointer.reset for a disallowed axis band', () => {
+    api.pointerRegion.mockReturnValue('yAxis');
+    const event = new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 });
+    const step = doubleClickGestureStep(
+      event,
+      {
+        maxZoom: 25,
+        regions: ['plot', 'xAxis', 'yAxis'],
+        zoomFactor: DEFAULT_ZOOM_FACTOR,
+        bindings: pointerBindings({ reset: [{ kind: 'dblclick', axis: 'x' }] }),
+      },
+      api,
+    );
+
+    expect(step.matches).toEqual([]);
+    expect(step.effects).toEqual([]);
+  });
+
+  it.each([
+    ['plot', ['xAxis', 'yAxis']],
+    ['xAxis', ['plot', 'yAxis']],
+    ['yAxis', ['plot', 'xAxis']],
+  ] as const)('does nothing over the %s when it is not one of the regions', (region, regions) => {
+    api.pointerRegion.mockReturnValue(region);
+    install('xy', regions);
+    doubleClick(api.element);
+
+    expect(api.reset).not.toHaveBeenCalled();
+    expect(api.refreshPointer).not.toHaveBeenCalled();
   });
 
   it('does nothing outside the chart', () => {
@@ -102,7 +152,7 @@ describe('installDoubleClickGesture', () => {
 
   it('can bind an Alt + click to zoom and retain the default double-click reset', () => {
     const bindings = pointerBindings({ zoomIn: [{ kind: 'click', modifiers: ['Alt'] }] });
-    uninstall = installDoubleClickGesture(api, () => ({ maxZoom: 25, zoomFactor: 2, bindings }));
+    uninstall = installDoubleClickGesture(api, () => ({ maxZoom: 25, regions: ['plot'], zoomFactor: 2, bindings }));
     api.element.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 25, clientY: 75, altKey: true }));
 
     expect(api.zoomBy).toHaveBeenCalledWith('x', 2, 0.25);
@@ -122,6 +172,7 @@ describe('installDoubleClickGesture', () => {
     }));
     uninstall = installDoubleClickGesture(api, () => ({
       maxZoom: 25,
+      regions: ['plot', 'xAxis', 'yAxis'],
       zoomFactor: DEFAULT_ZOOM_FACTOR,
       bindings,
       pointerState,
@@ -205,6 +256,7 @@ describe('installDoubleClickGesture', () => {
     }));
     uninstall = installDoubleClickGesture(api, () => ({
       maxZoom: 25,
+      regions: ['plot', 'xAxis', 'yAxis'],
       zoomFactor: DEFAULT_ZOOM_FACTOR,
       bindings,
       pointerState,
@@ -238,6 +290,7 @@ describe('installDoubleClickGesture', () => {
       }));
       uninstall = installDoubleClickGesture(api, () => ({
         maxZoom: 25,
+        regions: ['plot', 'xAxis', 'yAxis'],
         zoomFactor: DEFAULT_ZOOM_FACTOR,
         bindings,
         pointerState,
@@ -444,6 +497,7 @@ describe('installDoubleClickGesture', () => {
     const bindings = pointerBindings({ zoomIn: [{ kind: 'click' }], reset: [{ kind: 'click' }] });
     uninstall = installDoubleClickGesture(api, () => ({
       maxZoom: 25,
+      regions: ['plot', 'xAxis', 'yAxis'],
       zoomFactor: DEFAULT_ZOOM_FACTOR,
       bindings,
     }));

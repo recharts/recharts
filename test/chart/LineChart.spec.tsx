@@ -727,15 +727,15 @@ describe('<LineChart />', () => {
     const leftCursor = container.querySelectorAll('.recharts-brush-traveller')[0];
     const rightCursor = container.querySelectorAll('.recharts-brush-traveller')[1];
 
-    // move the left cursor to the right 200px
+    // the data points are 71px apart: move the left cursor to the right by two of them
 
     fireEvent.mouseDown(leftCursor, { clientX: 0, clientY: 0, bubbles: true, cancelable: true });
-    fireEvent.mouseMove(window, { clientX: 200, clientY: 0, bubbles: true, cancelable: true });
+    fireEvent.mouseMove(window, { clientX: 142, clientY: 0, bubbles: true, cancelable: true });
     fireEvent.mouseUp(window);
 
-    // move the right cursor to the left 60px
+    // move the right cursor to the left by one
     fireEvent.mouseDown(rightCursor, { clientX: 400, clientY: 0, bubbles: true, cancelable: true });
-    fireEvent.mouseMove(window, { clientX: 340, clientY: 0, bubbles: true, cancelable: true });
+    fireEvent.mouseMove(window, { clientX: 329, clientY: 0, bubbles: true, cancelable: true });
     fireEvent.mouseUp(window);
 
     // we should only have three dots now

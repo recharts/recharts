@@ -11,16 +11,18 @@ import { CustomScaleDefinition } from '../../../util/scale/CustomScaleDefinition
 import { AxisRange } from '../axisSelectors';
 import { upperFirst } from '../../../util/DataUtils';
 
+const d3ScaleByName: ReadonlyMap<string, unknown> = new Map(Object.entries(d3Scales));
+
 function getD3ScaleFromType<Domain extends CategoricalDomainItem = CategoricalDomainItem>(
   realScaleType: D3ScaleType | RechartsScaleType,
 ): CustomScaleDefinition<Domain> | undefined {
-  const scales = d3Scales as Record<string, unknown>;
-  if (realScaleType in scales && typeof scales[realScaleType] === 'function') {
-    return scales[realScaleType]();
+  const directScale = d3ScaleByName.get(realScaleType);
+  if (typeof directScale === 'function') {
+    return directScale();
   }
-  const name = `scale${upperFirst(realScaleType)}`;
-  if (name in scales && typeof scales[name] === 'function') {
-    return scales[name]();
+  const prefixedScale = d3ScaleByName.get(`scale${upperFirst(realScaleType)}`);
+  if (typeof prefixedScale === 'function') {
+    return prefixedScale();
   }
   return undefined;
 }

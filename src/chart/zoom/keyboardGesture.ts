@@ -16,7 +16,7 @@ import {
   ZoomGestureModifier,
   ZoomModifierBinding,
 } from './ZoomGestureApi';
-import { useZoomGesture, useZoomGestureRegistration } from './useZoomApi';
+import { useZoomGesture, useZoomGestureRegistration, ZoomAxisIds } from './useZoomApi';
 import type { ZoomKeyboardGestureSettings } from './zoomGestureSettings';
 import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
 
@@ -270,11 +270,11 @@ export const installKeyboardGesture: ZoomGestureInstaller<KeyboardGestureConfig>
  * bundle the keyboard binding logic.
  *
  * This is the install site consumers should use instead of calling
- * `useZoomGesture(installKeyboardGesture, config)` directly: the bare installer attaches the
+ * `useZoomGesture(installKeyboardGesture, config, axisIds)` directly: the bare installer attaches the
  * listeners but leaves the shortcuts undiscoverable. `config` should be memoized.
  */
-export function useKeyboardGesture(config: KeyboardGestureConfig): SelectionRect | null {
-  const selection = useZoomGesture(installKeyboardGesture, config);
+export function useKeyboardGesture(config: KeyboardGestureConfig, axisIds: ZoomAxisIds): SelectionRect | null {
+  const selection = useZoomGesture(installKeyboardGesture, config, axisIds);
   const settings = useMemo(
     (): ZoomKeyboardGestureSettings => ({
       ...config,

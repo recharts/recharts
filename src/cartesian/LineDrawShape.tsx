@@ -129,10 +129,7 @@ function computeAnimatedStrokeDasharray(
 export type LineDrawShapeProps = Omit<CurveProps, 'pathRef'> &
   ShapeAnimationProps & {
     /**
-     * CurveProps use Ref which includes the object plus callback.
-     * Here in LineDrawShape we have to read from it so we only allow the object - but we keep `Curve.ref` the same
-     * for backwards compatibility.
-     * LineDrawShape is new since 3.9 so there's no backwards to go.
+     * An object ref to the rendered SVG `<path>` element, used to measure its length.
      */
     pathRef: RefObject<SVGPathElement>;
     /**

@@ -41,6 +41,8 @@ export const map = {
     activeIndex: 'Active Index',
     sizes: 'Chart size',
     zIndex: 'Z-Index and layers',
+    'data-attributes': 'Data attributes',
+    panorama: 'Brush panorama (minimap)',
     domainAndTicks: 'Domain and Ticks',
     axisTicks: 'Axis ticks',
     performance: 'Performance',

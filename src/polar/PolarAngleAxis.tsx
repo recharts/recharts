@@ -23,7 +23,7 @@ import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { selectPolarAngleAxisTicks, selectPolarAxisScale } from '../state/selectors/polarScaleSelectors';
 import { selectAngleAxis, selectMaxRadius, selectPolarViewBox } from '../state/selectors/polarAxisSelectors';
 import { defaultPolarAngleAxisProps } from './defaultPolarAngleAxisProps';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
 import { svgPropertiesNoEvents, svgPropertiesNoEventsFromUnknown } from '../util/svgPropertiesNoEvents';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
@@ -476,7 +476,7 @@ export const PolarAngleAxisWrapper: FunctionComponent<PropsWithDefaults> = (defa
   const viewBox = useAppSelector(selectPolarViewBox);
   const maxRadius = useAppSelector(selectMaxRadius);
   const scale = useAppSelector(state => selectPolarAxisScale(state, 'angleAxis', angleAxisId));
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const ticks = useAppSelector(state => selectPolarAngleAxisTicks(state, 'angleAxis', angleAxisId, isPanorama));
   const theme = useRechartsTheme();
 
@@ -511,10 +511,14 @@ export const PolarAngleAxisWrapper: FunctionComponent<PropsWithDefaults> = (defa
 export function PolarAngleAxis<DataPointType = any, DataValueType = any>(
   outsideProps: Props<DataPointType, DataValueType>,
 ): React.ReactNode {
+  const isPanorama = usePanoramaId();
   const props: PropsWithDefaults<DataPointType, DataValueType> = resolveDefaultProps(
     outsideProps,
     defaultPolarAngleAxisProps,
   );
+  if (isPanorama) {
+    return null;
+  }
 
   return (
     <SetAngleAxisSettings
@@ -536,7 +540,8 @@ export function PolarAngleAxis<DataPointType = any, DataValueType = any>(
       tick={props.tick}
       domain={props.domain}
     >
-      <PolarAngleAxisWrapper {...props} />
+      {/* A hidden axis still sets up the scale of the chart, it only renders nothing */}
+      {props.hide ? null : <PolarAngleAxisWrapper {...props} />}
     </SetAngleAxisSettings>
   );
 }

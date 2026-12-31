@@ -23,6 +23,18 @@
     {
       "path": "bundlewatch-bundles/treeshaking-sankey.js",
       "maxSize": "300kB"
+    },
+    {
+      "path": "bundlewatch-bundles/LineChart-TinyLineChart.js",
+      "maxSize": "96kB"
+    },
+    {
+      "path": "bundlewatch-bundles/LineChart-SimpleLineChart.js",
+      "maxSize": "115kB"
+    },
+    {
+      "path": "bundlewatch-bundles/RadarChart-SpecifiedDomainRadarChart.js",
+      "maxSize": "99kB"
     }
   ],
   "ci": {

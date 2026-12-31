@@ -91,8 +91,8 @@ export const commentSimilarityExceptions: ReadonlyArray<CommentSimilarityGroup> 
   },
   {
     components: ['Brush'],
-    props: ['width'],
-    reason: 'Brush width defaults to chart width, unlike other components',
+    props: ['width', 'height'],
+    reason: 'Brush width and height default from axis, position, and chart dimensions, unlike other components',
   },
   {
     components: ['Brush'],
@@ -347,6 +347,11 @@ export const commentSimilarityExceptions: ReadonlyArray<CommentSimilarityGroup> 
     components: ['YAxis'],
     props: ['yAxisId'],
     reason: 'Axis ID describes the axis itself, not a relation to other components',
+  },
+  {
+    components: ['ZoomAndPan', 'ZoomKeyboard', 'ZoomPointer', 'ZoomTouch', 'ZoomWheel'],
+    props: ['xAxisId', 'yAxisId'],
+    reason: 'Zoom gestures follow the direction of the axis, they do not plot data against it',
   },
   {
     components: ['ZAxis'],

@@ -4,6 +4,7 @@
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
 import { ZoomViewport } from '../../util/zoom/viewport';
 import { axisIncludes, PointerRegion, SelectionRect, ZoomGestureApi } from './ZoomGestureApi';
+import type { ChartRegion } from './zoomGestureSettings';
 
 /** Minimum drag length (as a fraction of the visible window) before a selection counts. */
 const MIN_SELECT_FRACTION = 0.01;
@@ -17,10 +18,31 @@ export function isDragRegion(region: PointerRegion): region is DragRegion {
   return region === 'plot' || region === 'xAxis' || region === 'yAxis';
 }
 
+/** The region whose dimensions a gesture changes: a Brush acts like the band of the axis it moves. */
+export function regionOfAxis(region: ChartRegion, geometry: Pick<ZoomGestureApi, 'brushAxis'>): DragRegion {
+  return region === 'brush' ? geometry.brushAxis().region : region;
+}
+
 /** The dimensions a gesture that starts in `region` may change: an axis band changes only its own axis. */
 export function regionDimensions(region: DragRegion, axis: ZoomAxis): ReadonlyArray<ZoomDimension> {
   const candidates: ReadonlyArray<ZoomDimension> = region === 'plot' ? DIMENSIONS : [region === 'xAxis' ? 'x' : 'y'];
   return candidates.filter(dimension => axisIncludes(axis, dimension));
+}
+
+/** The axis covering `dimensions`, or `null` when none are selected. */
+export function dimensionsToAxis(dimensions: ReadonlyArray<ZoomDimension>): ZoomAxis | null {
+  const hasX = dimensions.includes('x');
+  const hasY = dimensions.includes('y');
+  if (hasX && hasY) {
+    return 'xy';
+  }
+  if (hasX) {
+    return 'x';
+  }
+  if (hasY) {
+    return 'y';
+  }
+  return null;
 }
 
 /**
@@ -28,7 +50,7 @@ export function regionDimensions(region: DragRegion, axis: ZoomAxis): ReadonlyAr
  * coordinates.
  */
 export function panWithDrag(
-  geometry: Pick<ZoomGestureApi, 'getOffset'>,
+  geometry: Pick<ZoomGestureApi, 'getOffset' | 'chartPixels'>,
   dimensions: ReadonlyArray<ZoomDimension>,
   from: { clientX: number; clientY: number },
   to: { clientX: number; clientY: number },
@@ -37,13 +59,16 @@ export function panWithDrag(
   if (offset == null || offset.width <= 0 || offset.height <= 0) {
     return [];
   }
+  // In chart pixels, like the plot size, so the content keeps up with the pointer on a scaled chart.
+  const a = geometry.chartPixels(from.clientX, from.clientY);
+  const b = geometry.chartPixels(to.clientX, to.clientY);
   // The content follows the drag, so the view moves the opposite way.
   const pans: Array<{ type: 'pan'; dimension: ZoomDimension; delta: number }> = [];
   if (dimensions.includes('x')) {
-    pans.push({ type: 'pan', dimension: 'x', delta: -(to.clientX - from.clientX) / offset.width });
+    pans.push({ type: 'pan', dimension: 'x', delta: -(b.x - a.x) / offset.width });
   }
   if (dimensions.includes('y')) {
-    pans.push({ type: 'pan', dimension: 'y', delta: -(to.clientY - from.clientY) / offset.height });
+    pans.push({ type: 'pan', dimension: 'y', delta: -(b.y - a.y) / offset.height });
   }
   return pans;
 }

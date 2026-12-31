@@ -1,5 +1,5 @@
 import * as React from 'react';
-import omit from 'es-toolkit/compat/omit';
+import { omit, once } from 'es-toolkit';
 import {
   Key,
   MutableRefObject,
@@ -8,6 +8,7 @@ import {
   ReactNode,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -67,8 +68,9 @@ import { useChartLayout } from '../context/chartLayoutContext';
 import { selectBarRectangles } from '../state/selectors/barSelectors';
 import { BaseAxisWithScale } from '../state/selectors/axisSelectors';
 import { useAppSelector } from '../state/hooks';
-import { useIsPanorama } from '../context/PanoramaContext';
-import { selectActiveTooltipDataKey, selectActiveTooltipIndex } from '../state/selectors/tooltipSelectors';
+import { usePanoramaId } from '../context/PanoramaContext';
+import { selectActiveTooltipDataKey } from '../state/selectors/tooltipSelectors';
+import { selectActiveRowIndex } from '../state/selectors/activeRowSelectors';
 import { SetLegendPayload } from '../state/SetLegendPayload';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
 import { RegisterGraphicalItemId } from '../context/RegisterGraphicalItemId';
@@ -108,18 +110,14 @@ import { getActiveStyleOverrides, useThemedActiveStyles } from '../theme/activeS
 import {
   GeometryProjector,
   ItemsProjector,
+  OffScreenBox,
   SameItems,
+  useIsOffScreen,
   useZoomAwareAnimation,
   useZoomAwareInterpolator,
   useZoomProjection,
-} from '../animation/useZoomAwareAnimation';
-import {
-  geometriesEqual,
-  projectLength,
-  projectNullablePosition,
-  projectPosition,
-  ZoomProjection,
-} from '../util/zoom/projection';
+} from '../animation/zoomAnimationRegistry';
+import { projectLength, projectNullablePosition, projectPosition, ZoomProjection } from '../util/zoom/projection';
 import { ZoomDimension } from '../state/zoomSlice';
 import { RechartsFill } from '../fill/RechartsFill';
 import {
@@ -151,7 +149,7 @@ type BarRectangleType = {
  * @since 3.6
  * @public
  */
-export interface BarRectangleItem extends Omit<RectangleProps, 'fill'> {
+export interface BarRectangleItem<DataPointType = any> extends Omit<RectangleProps, 'fill'> {
   /**
    * The color of the entry. A fill object in the props paints the entry with its definition.
    */
@@ -160,7 +158,10 @@ export interface BarRectangleItem extends Omit<RectangleProps, 'fill'> {
   /** the coordinate of background rectangle */
   background?: BarRectangleType;
   tooltipPosition: Coordinate;
-  readonly payload?: any;
+  /**
+   * The data point that this bar represents.
+   */
+  readonly payload?: DataPointType;
   parentViewBox: CartesianViewBoxRequired;
   // These are inherited from RectangleProps, but we need to redefine them here and make non-nullable
   x: number;
@@ -182,7 +183,7 @@ export interface BarRectangleItem extends Omit<RectangleProps, 'fill'> {
  * @since 3.7
  * @public
  */
-export type BarShapeProps = BarRectangleItem &
+export type BarShapeProps<DataPointType = any> = BarRectangleItem<DataPointType> &
   ShapeAnimationProps & {
     isActive: boolean;
     index: number;
@@ -302,7 +303,7 @@ export interface BarProps<DataPointType, ValueAxisType>
    *
    * @see {@link https://recharts.github.io/en-US/examples/CustomShapeBarChart/ Custom shape bar chart example}
    */
-  shape?: ActiveShape<BarShapeProps, SVGPathElement>;
+  shape?: ActiveShape<BarShapeProps<DataPointType>, SVGPathElement>;
 
   /**
    * The active bar is shown when a user enters a bar chart and this chart has tooltip. Options:
@@ -319,7 +320,7 @@ export interface BarProps<DataPointType, ValueAxisType>
    * @example <Bar activeBar={{ fill: 'red' }} />
    * @example <Bar activeBar={CustomActiveBarFn} />
    */
-  activeBar?: ActiveShape<BarShapeProps, SVGPathElement>;
+  activeBar?: ActiveShape<BarShapeProps<DataPointType>, SVGPathElement>;
   /**
    * Renders a background for each bar. Options:
    *  - `false`: no background;
@@ -332,7 +333,7 @@ export interface BarProps<DataPointType, ValueAxisType>
    *
    * @see {@link https://recharts.github.io/en-US/examples/BarChartHasBackground/ BarChart with background example}
    */
-  background?: ActiveShape<BarShapeProps, SVGPathElement> & ZIndexable;
+  background?: ActiveShape<BarShapeProps<DataPointType>, SVGPathElement> & ZIndexable;
   /**
    * The radius of corners.
    *
@@ -387,7 +388,7 @@ export interface BarProps<DataPointType, ValueAxisType>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<BarRectangleItem, CartesianLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<BarRectangleItem<DataPointType>, CartesianLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -403,7 +404,7 @@ export interface BarProps<DataPointType, ValueAxisType>
    * @see matchByDataKey
    * @see matchAppend
    */
-  animationMatchBy?: AnimationMatchByProp<BarRectangleItem>;
+  animationMatchBy?: AnimationMatchByProp<BarRectangleItem<DataPointType>>;
   /**
    * The unique identifier of this component.
    * Used as an HTML attribute `id`, and also to identify this element internally.
@@ -440,8 +441,8 @@ export interface BarProps<DataPointType, ValueAxisType>
   zIndex?: number;
 }
 
-type BarMouseEvent = (
-  data: BarRectangleItem,
+type BarMouseEvent<DataPointType> = (
+  data: BarRectangleItem<DataPointType>,
   index: number,
   event: React.MouseEvent<SVGPathElement, MouseEvent>,
 ) => void;
@@ -452,41 +453,41 @@ type BarMouseEvent = (
  *
  * @internal
  */
-export interface BarEvents {
+export interface BarEvents<DataPointType = any> {
   /**
    * The customized event handler of click on the bars in this group
    *
    * @see {@link https://recharts.github.io/en-US/examples/BarChartWithCustomizedEvent/ Chart with customized event example}
    */
-  onClick: BarMouseEvent;
+  onClick: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mouseenter on the bars in this group
    */
-  onMouseEnter: BarMouseEvent;
+  onMouseEnter: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mouseleave on the bars in this group
    */
-  onMouseLeave: BarMouseEvent;
+  onMouseLeave: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mousemove on the bars in this group
    */
-  onMouseMove: BarMouseEvent;
+  onMouseMove: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mousedown on the bars in this group
    */
-  onMouseDown: BarMouseEvent;
+  onMouseDown: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mouseup on the bars in this group
    */
-  onMouseUp: BarMouseEvent;
+  onMouseUp: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mouseover on the bars in this group
    */
-  onMouseOver: BarMouseEvent;
+  onMouseOver: BarMouseEvent<DataPointType>;
   /**
    * The customized event handler of mouseout on the bars in this group
    */
-  onMouseOut: BarMouseEvent;
+  onMouseOut: BarMouseEvent<DataPointType>;
 }
 
 type InternalBarProps = {
@@ -560,24 +561,24 @@ type InternalBarProps = {
   paintFill?: string;
 };
 
-type BarSvgProps = Omit<
-  PresentationAttributesAdaptChildEvent<BarRectangleItem, SVGPathElement>,
+type BarSvgProps<DataPointType> = Omit<
+  PresentationAttributesAdaptChildEvent<BarRectangleItem<DataPointType>, SVGPathElement>,
   'radius' | 'name' | 'ref'
 >;
 
 /**
  * @public
  */
-export type Props<DataPointType = any, ValueAxisType = any> = Partial<BarEvents> &
+export type Props<DataPointType = any, ValueAxisType = any> = Partial<BarEvents<DataPointType>> &
   BarProps<DataPointType, ValueAxisType> &
-  Omit<BarSvgProps, keyof BarEvents | 'fill'>;
+  Omit<BarSvgProps<DataPointType>, keyof BarEvents | 'fill'>;
 
 /**
  * Props with `fill` resolved to the base color string. Theme and color logic work with these.
  */
 type StringFillProps = Omit<Props, 'fill'> & { fill?: string };
 
-type InternalProps = BarSvgProps & InternalBarProps;
+type InternalProps = BarSvgProps<BarRectangleItem['payload']> & InternalBarProps;
 
 const computeLegendPayloadFromBarData = (
   props: StringFillProps,
@@ -600,6 +601,7 @@ const computeLegendPayloadFromBarData = (
 const SetBarTooltipEntrySettings = React.memo(
   ({
     dataKey,
+    data,
     stroke,
     strokeWidth,
     fill,
@@ -612,35 +614,68 @@ const SetBarTooltipEntrySettings = React.memo(
     unthemedColors,
   }: Pick<
     InternalProps,
-    'dataKey' | 'stroke' | 'strokeWidth' | 'fill' | 'name' | 'hide' | 'unit' | 'formatter' | 'tooltipType' | 'id'
+    | 'dataKey'
+    | 'data'
+    | 'stroke'
+    | 'strokeWidth'
+    | 'fill'
+    | 'name'
+    | 'hide'
+    | 'unit'
+    | 'formatter'
+    | 'tooltipType'
+    | 'id'
   > & { unthemedColors: UnthemedColors | undefined }) => {
-    const tooltipEntrySettings: TooltipPayloadConfiguration = {
-      dataDefinedOnItem: undefined,
-      getPosition: noop,
-      getEntryColor: entry => getEntryColor(entry, fill, stroke, unthemedColors),
-      settings: {
-        stroke,
-        strokeWidth,
-        fill,
-        dataKey,
-        nameKey: undefined,
-        name: getTooltipNameProp(name, dataKey),
-        hide,
-        type: tooltipType,
-        color: fill,
-        unit,
-        formatter,
-        graphicalItemId: id,
-      },
-    };
+    const tooltipEntrySettings: TooltipPayloadConfiguration = useMemo(
+      () => ({
+        // Bar with an empty array draws the data of the chart
+        dataDefinedOnItem: data?.length ? data : undefined,
+        getPosition: noop,
+        getEntryColor: entry => getEntryColor(entry, fill, stroke, unthemedColors),
+        settings: {
+          stroke,
+          strokeWidth,
+          fill,
+          dataKey,
+          nameKey: undefined,
+          name: getTooltipNameProp(name, dataKey),
+          hide,
+          type: tooltipType,
+          color: fill,
+          unit,
+          formatter,
+          graphicalItemId: id,
+        },
+      }),
+      [data, fill, stroke, unthemedColors, strokeWidth, dataKey, name, hide, tooltipType, unit, formatter, id],
+    );
     return <SetTooltipEntrySettings tooltipEntrySettings={tooltipEntrySettings} />;
   },
 );
 
+type IsOffScreenBar = (box: OffScreenBox, ...shapes: ReadonlyArray<unknown>) => boolean;
+
+/**
+ * Finds the bars that zoom moved out of sight along the category axis. Along the value axis, bars
+ * reach from the base line to their value, so there are few to skip.
+ */
+function useIsBarOffScreen({
+  layout,
+  xAxisId,
+  yAxisId,
+}: Pick<InternalProps, 'layout' | 'xAxisId' | 'yAxisId'>): IsOffScreenBar | undefined {
+  const isOffScreen = useIsOffScreen(xAxisId, yAxisId);
+  return (
+    isOffScreen &&
+    (({ x, y, width, height, styles }, ...shapes) =>
+      isOffScreen(layout === 'vertical' ? { y, height, styles } : { x, width, styles }, ...shapes))
+  );
+}
+
 type BarBackgroundProps = {
   background?: ActiveShape<BarShapeProps, SVGPathElement>;
   data: ReadonlyArray<BarRectangleItem> | undefined;
-  dataKey: DataKey<any> | undefined;
+  dataKey: Props['dataKey'];
   allOtherBarProps: InternalProps;
 };
 
@@ -649,7 +684,7 @@ const defaultLegacyBarBackgroundProps: ColorStyles2D = {
 };
 
 function BarBackground(props: BarBackgroundProps) {
-  const activeIndex = useAppSelector(selectActiveTooltipIndex);
+  const activeIndex = useAppSelector(state => selectActiveRowIndex(state, props.allOtherBarProps.id));
 
   const { data, dataKey, background: backgroundFromProps, allOtherBarProps } = props;
   const backgroundProps = svgPropertiesNoEventsFromUnknown(backgroundFromProps);
@@ -669,6 +704,7 @@ function BarBackground(props: BarBackgroundProps) {
   const onMouseEnterFromContext = useMouseEnterItemDispatch(onMouseEnterFromProps, dataKey, allOtherBarProps.id);
   const onMouseLeaveFromContext = useMouseLeaveItemDispatch(onMouseLeaveFromProps);
   const onClickFromContext = useMouseClickItemDispatch(onItemClickFromProps, dataKey, allOtherBarProps.id);
+  const isBarOffScreen = useIsBarOffScreen(allOtherBarProps);
   if (!backgroundFromProps || data == null) {
     return null;
   }
@@ -678,7 +714,10 @@ function BarBackground(props: BarBackgroundProps) {
       {data.map((entry: BarRectangleItem, i: number) => {
         const { value, background: backgroundFromDataEntry, tooltipPosition, ...rest } = entry;
 
-        if (!backgroundFromDataEntry) {
+        if (
+          !backgroundFromDataEntry ||
+          isBarOffScreen?.({ ...backgroundFromDataEntry, styles: [backgroundThemeProps] }, backgroundFromProps)
+        ) {
           return null;
         }
 
@@ -736,31 +775,36 @@ function BarLabelListProvider({
     }),
     [rects, fill, stroke, unthemedColors],
   );
-  const labelListEntries: ReadonlyArray<CartesianLabelListEntry> | undefined = rects?.map(
-    (entry: BarRectangleItem): CartesianLabelListEntry => {
-      const viewBox: TrapezoidViewBox = {
-        x: entry.x,
-        y: entry.y,
-        width: entry.width,
-        lowerWidth: entry.width,
-        upperWidth: entry.width,
-        height: entry.height,
-      };
-      return {
-        ...viewBox,
-        value: entry.value,
-        payload: entry.payload,
-        parentViewBox: entry.parentViewBox,
-        viewBox,
-        fill: entry.fill,
-        // rects skip bars without a size, so the position in rects is not the index of the data entry
-        originalDataIndex: entry.originalDataIndex,
-      };
-    },
+  // Most Bars have no labels, and this list is as long as the data: build it only when a LabelList reads it.
+  const getLabelListEntries = React.useMemo(
+    () =>
+      once(() =>
+        rects?.map((entry: BarRectangleItem): CartesianLabelListEntry => {
+          const viewBox: TrapezoidViewBox = {
+            x: entry.x,
+            y: entry.y,
+            width: entry.width,
+            lowerWidth: entry.width,
+            upperWidth: entry.width,
+            height: entry.height,
+          };
+          return {
+            ...viewBox,
+            value: entry.value,
+            payload: entry.payload,
+            parentViewBox: entry.parentViewBox,
+            viewBox,
+            fill: entry.fill,
+            // rects skip bars without a size, so the position in rects is not the index of the data entry
+            originalDataIndex: entry.originalDataIndex,
+          };
+        }),
+      ),
+    [rects],
   );
 
   return (
-    <CartesianLabelListContextProvider value={showLabels ? labelListEntries : undefined}>
+    <CartesianLabelListContextProvider value={showLabels ? getLabelListEntries : undefined}>
       <DataLabelColorsContextProvider value={labelColors}>{children}</DataLabelColorsContextProvider>
     </CartesianLabelListContextProvider>
   );
@@ -775,11 +819,12 @@ function BarRectangleWithActiveState(
     themedActiveStyles: ColorStyles2D | undefined;
     entry: BarRectangleItem;
     index: number;
-    dataKey: DataKey<any> | undefined;
+    dataKey: Props['dataKey'];
+    id: GraphicalItemId;
   },
 ) {
-  const { shape, activeBar, baseProps, entryStyleOverrides, themedActiveStyles, entry, index, dataKey } = props;
-  const activeIndex = useAppSelector(selectActiveTooltipIndex);
+  const { shape, activeBar, baseProps, entryStyleOverrides, themedActiveStyles, entry, index, dataKey, id } = props;
+  const activeIndex = useAppSelector(state => selectActiveRowIndex(state, id));
   const activeDataKey = useAppSelector(selectActiveTooltipDataKey);
   /*
    * Bars support stacking, meaning that there can be multiple bars at the same x value.
@@ -791,7 +836,7 @@ function BarRectangleWithActiveState(
    * With shared Tooltip, the activeDataKey is undefined.
    *
    * We use entry.originalDataIndex to match against activeIndex because the render index parameter
-   * is based on the filtered array, while activeIndex is based on the pre-filter displayed data slice.
+   * is based on the filtered array, while activeIndex is based on all the data of this Bar.
    * When entries are filtered out (for example null/zero-dimension bars), these indices can differ.
    */
   const isActive: boolean =
@@ -898,7 +943,7 @@ function BarRectangleNeverActive(
     entryStyleOverrides: UnthemedColors | undefined;
     entry: BarRectangleItem;
     index: number;
-    dataKey: DataKey<any> | undefined;
+    dataKey: Props['dataKey'];
   },
 ) {
   const { shape, baseProps, entryStyleOverrides, entry, index, dataKey } = props;
@@ -944,6 +989,8 @@ function BarRectangles({
   const onMouseEnterFromContext = useMouseEnterItemDispatch(onMouseEnterFromProps, dataKey, id);
   const onMouseLeaveFromContext = useMouseLeaveItemDispatch(onMouseLeaveFromProps);
   const onClickFromContext = useMouseClickItemDispatch(onItemClickFromProps, dataKey, id);
+  const isBarOffScreen = useIsBarOffScreen(props);
+  const customShape = shape === defaultBarShape ? undefined : shape;
 
   if (!data) {
     return null;
@@ -952,6 +999,15 @@ function BarRectangles({
   return (
     <>
       {data.map((entry: BarRectangleItem, i: number) => {
+        if (
+          isBarOffScreen?.(
+            { x: entry.x, y: entry.y, width: entry.width, height: entry.height, styles: [props, entry] },
+            customShape,
+            activeBar,
+          )
+        ) {
+          return null;
+        }
         // a data entry with its own fill object paints with its own definition
         const paintedEntry =
           readEntryFill(entry.payload).fillObject == null
@@ -981,6 +1037,7 @@ function BarRectangles({
                 entry={paintedEntry}
                 index={i}
                 dataKey={dataKey}
+                id={id}
                 animationElapsedTime={animationElapsedTime}
                 isAnimating={isAnimating}
                 isEntrance={isEntrance}
@@ -988,7 +1045,7 @@ function BarRectangles({
             ) : (
               /*
                * If the `activeBar` prop is falsy, then let's call the variant without hooks.
-               * Using the `selectActiveTooltipIndex` selector is usually fast
+               * Using the `selectActiveRowIndex` selector is usually fast
                * but in charts with large-ish amount of data even the few nanoseconds add up to a noticeable jank.
                * If the activeBar is false then we don't need to know which index is active - because we won't use it anyway.
                * So let's just skip the hooks altogether. That way, React can skip rendering the component,
@@ -1119,14 +1176,12 @@ const projectHorizontalBarItems: ItemsProjector<BarRectangleItem> = (rectangles,
  * axis. So a zoom can change bars in ways no projection undoes, and bars count as the same when their
  * data is: the same values of the same data entries.
  */
-const sameBars: SameItems<ReadonlyArray<BarRectangleItem> | undefined> = (previous, next) =>
+const sameBars: SameItems<ReadonlyArray<BarRectangleItem> | undefined> = (previous, next, equal) =>
   previous === next ||
   (previous != null &&
     next != null &&
     previous.length === next.length &&
-    previous.every(
-      (rect, index) => rect.payload === next[index]?.payload && geometriesEqual(rect.value, next[index]?.value),
-    ));
+    previous.every((rect, index) => rect.payload === next[index]?.payload && equal(rect.value, next[index]?.value)));
 
 function RectanglesWithAnimation({
   props,
@@ -1158,12 +1213,14 @@ function RectanglesWithAnimation({
     zoomProjection,
     layout === 'vertical' ? projectHorizontalBars : projectVerticalBars,
     sameBars,
+    isAnimationActive === false,
   );
   const zoomAwareInterpolate = useZoomAwareInterpolator(
     animationInterpolateFn,
     defaultBarAnimateItems,
     zoomProjection,
     layout === 'vertical' ? projectHorizontalBarItems : projectVerticalBarItems,
+    isAnimationActive === false,
   );
 
   return (
@@ -1186,6 +1243,7 @@ function RectanglesWithAnimation({
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
         animationInterpolateFn={zoomAwareInterpolate}
+        isFinalFrameTarget={animationInterpolateFn === defaultBarAnimateItems}
         animationMatchBy={props.animationMatchBy}
         layout={layout}
       >
@@ -1326,7 +1384,7 @@ function BarImpl(props: BarImplProps) {
   const { needClip } = useNeedsClip(xAxisId, yAxisId);
   const layout = useChartLayout();
 
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
 
   /*
    * `cells` is an argument to the memoized selector below, so it has to be referentially stable,
@@ -1395,7 +1453,6 @@ export function computeBarRectangles({
   offset,
   cells,
   parentViewBox,
-  dataStartIndex,
 }: {
   layout: 'horizontal' | 'vertical';
   barSettings: BarSettings;
@@ -1417,7 +1474,6 @@ export function computeBarRectangles({
   displayedData: ChartData;
   cells: ReadonlyArray<ReactElement> | undefined;
   parentViewBox: CartesianViewBoxRequired;
-  dataStartIndex: number;
 }): ReadonlyArray<BarRectangleItem> | undefined {
   const numericAxis = layout === 'horizontal' ? yAxis : xAxis;
   // @ts-expect-error this assumes that the domain is always numeric, but doesn't check for it
@@ -1430,8 +1486,7 @@ export function computeBarRectangles({
       let value, x: number | null, y, width, height, background: BarRectangleType;
 
       if (stackedData) {
-        // Use dataStartIndex to access the correct element in the full stackedData array
-        const untruncatedValue = stackedData[index + dataStartIndex];
+        const untruncatedValue = stackedData[index];
         if (untruncatedValue == null) {
           return null;
         }
@@ -1467,7 +1522,7 @@ export function computeBarRectangles({
         background = { x, y: offset.top, width, height: offset.height };
 
         if (stackedData && y != null) {
-          y -= stackedMinPointSizeShift?.[index + dataStartIndex] ?? 0;
+          y -= stackedMinPointSizeShift?.[index] ?? 0;
         }
 
         if (Math.abs(minPointSize) > 0 && Math.abs(height) < Math.abs(minPointSize)) {
@@ -1496,7 +1551,7 @@ export function computeBarRectangles({
         background = { x: offset.left, y, width: offset.width, height };
 
         if (stackedData) {
-          x += stackedMinPointSizeShift?.[index + dataStartIndex] ?? 0;
+          x += stackedMinPointSizeShift?.[index] ?? 0;
         }
 
         if (Math.abs(minPointSize) > 0 && Math.abs(width) < Math.abs(minPointSize)) {
@@ -1525,7 +1580,7 @@ export function computeBarRectangles({
        * `id` from a data entry is never spread on rendered elements to avoid duplicate DOM ids.
        * The raw entry, id included, stays available through `payload`.
        */
-      const entryWithoutId = entry != null && typeof entry === 'object' ? omit(entry, ['id']) : entry;
+      const entryWithoutId = entry != null && typeof entry === 'object' && 'id' in entry ? omit(entry, ['id']) : entry;
       const barRectangleItem: BarRectangleItem = {
         // @ts-expect-error spread of unknown type
         ...entryWithoutId,
@@ -1540,7 +1595,7 @@ export function computeBarRectangles({
         tooltipPosition: { x: x + width / 2, y: y + height / 2 },
         parentViewBox,
         originalDataIndex: index,
-        ...(cells && cells[index] && cells[index].props),
+        ...cells?.[index]?.props,
       } satisfies BarRectangleItem;
 
       return withEntryFillColor(barRectangleItem, entry);
@@ -1572,7 +1627,7 @@ function BarFn(propsWithFillObject: Props) {
   const props = resolveDefaultProps({ ...outsideProps, dataKey }, defaultBarProps);
   // stackId may arrive from props or from BarStack context
   const stackId = useStackId(props.stackId);
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
 
   const themeFill = outsideProps.fill ?? graphicalItemStyle?.fill;
   const themeStroke = outsideProps.stroke ?? graphicalItemStyle?.stroke;
@@ -1599,6 +1654,7 @@ function BarFn(propsWithFillObject: Props) {
           />
           <SetBarTooltipEntrySettings
             dataKey={props.dataKey}
+            data={props.data}
             stroke={themedProps.stroke ?? props.stroke}
             strokeWidth={themedProps.strokeWidth ?? props.strokeWidth}
             fill={themedProps.fill ?? props.fill}

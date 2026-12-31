@@ -64,10 +64,10 @@ describe('touch zoom gestures', () => {
     }
   });
 
-  it('leaves touch axis pan and pinch disabled when axisInteractions is false', async () => {
+  it('leaves touch axis pan and pinch disabled when the axes are not in regions', async () => {
     const onViewportChange = vi.fn();
     const { wrapper } = renderChart({
-      axisInteractions: false,
+      regions: ['plot'],
       initialViewport: { x: { start: 0.2, end: 0.6 } },
       onViewportChange,
     });

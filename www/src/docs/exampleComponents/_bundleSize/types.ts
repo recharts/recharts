@@ -16,6 +16,8 @@ export type BundleVisualizationEntry = {
   readonly examplePath: string;
   readonly totalSize: number;
   readonly totalSizeLabel: string;
+  /** What `totalSize` measures. Default: Tree-shaken total. */
+  readonly totalSizeTitle?: string;
   readonly moduleCount: number;
   readonly generatedAt: string;
   readonly stages: ReadonlyArray<BundleVisualizationStage>;

@@ -17,12 +17,12 @@ import { Layer } from '../container/Layer';
 import { LineDrawShape, LineDrawShapeProps } from './LineDrawShape';
 import {
   GeometryProjector,
+  useZoomAnimation,
   useZoomAwareAnimation,
   useZoomAwareInterpolator,
   useZoomProjection,
-} from '../animation/useZoomAwareAnimation';
+} from '../animation/zoomAnimationRegistry';
 import { IDENTITY_PROJECTION, projectNullablePosition, ZoomProjection } from '../util/zoom/projection';
-import { zoomedLineLengths } from './zoomedLineLength';
 import { useAnimationId } from '../util/useAnimationId';
 import { useAnimatedLineLength } from './useAnimatedLineLength';
 import {
@@ -37,7 +37,6 @@ import { getLegendPayloadDot, getNoDotsLegendType } from '../shape/DotSymbol';
 import { ErrorBarDataItem, ErrorBarDataPointFormatter } from './ErrorBar';
 import { interpolate, isNullish, noop } from '../util/DataUtils';
 import { clsx } from '../util/clsx';
-import { isClipDot } from '../util/ReactUtils';
 import { getCateCoordinateOfLine, getTooltipNameProp, getValueByDataKey } from '../util/ChartUtils';
 import {
   ActiveDotType,
@@ -63,7 +62,7 @@ import { SetErrorBarContext } from '../context/ErrorBarContext';
 import { GraphicalItemClipPath, useNeedsClip } from './GraphicalItemClipPath';
 import { useChartLayout } from '../context/chartLayoutContext';
 import { BaseAxisWithScale } from '../state/selectors/axisSelectors';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
 import { selectLinePoints } from '../state/selectors/lineSelectors';
 import { useAppSelector } from '../state/hooks';
 import { AxisId } from '../state/cartesianAxisSlice';
@@ -77,7 +76,8 @@ import { RegisterGraphicalItemId } from '../context/RegisterGraphicalItemId';
 import { SetCartesianGraphicalItem } from '../state/SetGraphicalItem';
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
-import { getRadiusAndStrokeWidthFromDot } from '../util/getRadiusAndStrokeWidthFromDot';
+import { getMaxDotSize } from '../util/getMaxDotSize';
+import { useIsDotOffScreen } from './useIsDotOffScreen';
 import { Shape } from '../util/ActiveShapeUtils';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
 import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
@@ -103,9 +103,12 @@ import {
  * @since 3.9
  * @public
  */
-export interface LinePointItem {
+export interface LinePointItem<DataPointType = any> {
   readonly value: number;
-  readonly payload?: any;
+  /**
+   * The data point that this item represents.
+   */
+  readonly payload?: DataPointType;
   /**
    * Line coordinates can have gaps in them. We have `connectNulls` prop that allows to connect those gaps anyway.
    * What it means is that some points can have `null` x or y coordinates.
@@ -228,7 +231,7 @@ export interface LineProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<LinePointItem, CartesianLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<LinePointItem<DataPointType>, CartesianLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -247,7 +250,7 @@ export interface LineProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationMatchBy?: AnimationMatchByProp<LinePointItem>;
+  animationMatchBy?: AnimationMatchByProp<LinePointItem<DataPointType>>;
   className?: string;
   /**
    * Whether to connect the line across null points.
@@ -624,6 +627,7 @@ function LineDotsWrapper({
 }) {
   const { dot, dataKey, dotFill, needClip } = props;
   const { unthemedColors } = props;
+  const isOffScreen = useIsDotOffScreen(points, props);
 
   /*
    * Exclude ID from the props passed to the Dots component
@@ -644,6 +648,7 @@ function LineDotsWrapper({
       unthemedColors={unthemedColors}
       needClip={needClip}
       clipPathId={clipPathId}
+      isOffScreen={isOffScreen}
     />
   );
 }
@@ -781,8 +786,16 @@ function CurveWithAnimation({
   } = props;
   const animationDisabled = isAnimationActive === false;
   const totalLength = animationDisabled ? 0 : getTotalLength(pathRef.current);
+  const { lineLengths } = useZoomAnimation();
   const zoomProjection = useZoomProjection(xAxisId, yAxisId);
-  const zoomAware = useZoomAwareAnimation(points, points, zoomProjection, projectLinePoints);
+  const zoomAware = useZoomAwareAnimation(
+    points,
+    points,
+    zoomProjection,
+    projectLinePoints,
+    undefined,
+    animationDisabled,
+  );
   const hasCustomDots = React.isValidElement(props.dot) || typeof props.dot === 'function';
   const dotListKey = useAnimationId(hasCustomDots ? zoomAware.animationInput : null, 'line-dots-');
   const zoomAwareInterpolate = useZoomAwareInterpolator(
@@ -790,6 +803,7 @@ function CurveWithAnimation({
     defaultLineAnimateItems,
     zoomProjection,
     projectLinePoints,
+    animationDisabled,
   );
 
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks(
@@ -810,6 +824,11 @@ function CurveWithAnimation({
   if (wasStatic.current && !animationDisabled) {
     // The path was already fully drawn when animation resumed.
     getVisibleLength(1, totalLength);
+    if (measuredProjection !== IDENTITY_PROJECTION) {
+      // The previous points are zoomed, and the animation starts from un-zoomed ones.
+      // eslint-disable-next-line no-param-reassign
+      previousPointsRef.current = zoomAware.geometry;
+    }
   }
   useLayoutEffect(() => {
     renderedProjectionRef.current = zoomProjection;
@@ -836,7 +855,8 @@ function CurveWithAnimation({
         animationEasing={animationEasing}
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
-        staticFrame={animationInterpolateFn === defaultLineAnimateItems ? 'target' : 'interpolated'}
+        keepMounted
+        isFinalFrameTarget={animationInterpolateFn === defaultLineAnimateItems}
         animationInterpolateFn={zoomAwareInterpolate}
         animationMatchBy={animationMatchBy}
         shouldUpdatePreviousRef={shouldUpdatePreviousRef}
@@ -853,14 +873,7 @@ function CurveWithAnimation({
             ? null
             : getVisibleLength(
                 animationElapsedTime,
-                zoomedLineLengths(
-                  totalLength,
-                  stepData,
-                  measuredProjection,
-                  zoomProjection,
-                  props.type,
-                  props.connectNulls,
-                ),
+                lineLengths(totalLength, stepData, measuredProjection, zoomProjection, props.type, props.connectNulls),
               );
           const visibleLength = animationActive ? lineLength : null;
           return (
@@ -908,8 +921,7 @@ const errorBarDataPointFormatter: ErrorBarDataPointFormatter<LinePointItem> = (
 // eslint-disable-next-line react/prefer-stateless-function
 class LineWithState extends Component<InternalProps> {
   render() {
-    const { hide, dot, points, className, xAxisId, yAxisId, top, left, width, height, id, needClip, zIndex } =
-      this.props;
+    const { hide, dot, points, className, xAxisId, yAxisId, id, needClip, zIndex } = this.props;
 
     if (hide) {
       return null;
@@ -917,27 +929,22 @@ class LineWithState extends Component<InternalProps> {
 
     const layerClass = clsx('recharts-line', className);
     const clipPathId = id;
-    const { r, strokeWidth } = getRadiusAndStrokeWidthFromDot(dot);
-    const clipDot = isClipDot(dot);
-    const dotSize = r * 2 + strokeWidth;
-    const activePointsClipPath = needClip ? `url(#clipPath-${clipDot ? '' : 'dots-'}${clipPathId})` : undefined;
+    const dotSize = needClip
+      ? getMaxDotSize({
+          dot,
+          activeDot: this.props.activeDot,
+          seriesR: this.props.r,
+          seriesStrokeWidth: this.props.strokeWidth,
+          points,
+        })
+      : undefined;
 
     return (
       <ZIndexLayer zIndex={zIndex}>
         <Layer className={layerClass}>
           {needClip && (
             <defs>
-              <GraphicalItemClipPath clipPathId={clipPathId} xAxisId={xAxisId} yAxisId={yAxisId} />
-              {!clipDot && (
-                <clipPath id={`clipPath-dots-${clipPathId}`}>
-                  <rect
-                    x={left - dotSize / 2}
-                    y={top - dotSize / 2}
-                    width={width + dotSize}
-                    height={height + dotSize}
-                  />
-                </clipPath>
-              )}
+              <GraphicalItemClipPath clipPathId={clipPathId} xAxisId={xAxisId} yAxisId={yAxisId} dotSize={dotSize} />
             </defs>
           )}
           <SetErrorBarContext
@@ -958,7 +965,8 @@ class LineWithState extends Component<InternalProps> {
           points={points}
           mainColor={this.props.stroke}
           itemDataKey={this.props.dataKey}
-          clipPath={activePointsClipPath}
+          needClip={needClip}
+          clipPathId={clipPathId}
           themedActiveStyles={this.props.themedActiveStyles}
         />
       </ZIndexLayer>
@@ -990,7 +998,7 @@ function LineImpl(
   const { needClip } = useNeedsClip(xAxisId, yAxisId);
   const plotArea = usePlotArea();
   const layout = useChartLayout();
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const points: ReadonlyArray<LinePointItem> | undefined = useAppSelector(state =>
     selectLinePoints(state, xAxisId, yAxisId, isPanorama, id),
   );
@@ -1119,7 +1127,7 @@ function LineFn(propsWithFillObject: Props) {
   const dotFill =
     outsideProps.fill ??
     (rechartsTheme == null ? props.fill : getDotFillFromTheme(props.stroke, graphicalItemTheme?.fill));
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const labelColors = useSeriesDataLabelColors(props.stroke);
   return (
     <RegisterGraphicalItemId id={props.id} type="line">

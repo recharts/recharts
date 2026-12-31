@@ -26,19 +26,23 @@ const config: TouchGestureConfig = {
 };
 
 function PointerPan({ allowPen }: { allowPen: boolean }): null {
-  useZoomGesture(installPointerGesture, {
-    bindings: {
-      ...zoomBindingsX.pointer,
-      pan: allowPen ? zoomBindingsX.pointer.pan : [{ kind: 'drag', axis: 'x', pointerType: 'mouse' }],
+  useZoomGesture(
+    installPointerGesture,
+    {
+      bindings: {
+        ...zoomBindingsX.pointer,
+        pan: allowPen ? zoomBindingsX.pointer.pan : [{ kind: 'drag', axis: 'x', pointerType: 'mouse' }],
+      },
+      maxZoom: 25,
+      regions: ['plot'],
     },
-    maxZoom: 25,
-    regions: ['plot'],
-  });
+    { xAxisId: 0, yAxisId: 0 },
+  );
   return null;
 }
 
 function TouchGesture({ onState }: { onState: (read: () => RechartsRootState | undefined) => void }): null {
-  useZoomGesture(installTouchGesture, config);
+  useZoomGesture(installTouchGesture, config, { xAxisId: 0, yAxisId: 0 });
   onState(useAppStateReader());
   return null;
 }

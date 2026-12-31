@@ -207,6 +207,51 @@ describe('useElementSize', () => {
     }
   });
 
+  it('delivers periodic updates during sustained resize notifications and cancels pending timer on detach', () => {
+    vi.useFakeTimers();
+    try {
+      const onResize = vi.fn();
+      const { node, resize } = createMeasuredNode({ width: 100, height: 50 });
+      const { result } = renderHook(() => useElementSize({ ...borderBoxOptions, throttleMs: 200, onResize }));
+      act(() => {
+        result.current[1](node);
+      });
+      resize({ width: 120, height: 60 });
+      act(() => {
+        triggerResizeObserver();
+        vi.advanceTimersByTime(50);
+      });
+      resize({ width: 150, height: 70 });
+      act(() => {
+        triggerResizeObserver();
+        vi.advanceTimersByTime(50);
+      });
+      resize({ width: 180, height: 80 });
+      act(() => {
+        triggerResizeObserver();
+        vi.advanceTimersByTime(50);
+      });
+      resize({ width: 220, height: 90 });
+      act(() => {
+        triggerResizeObserver();
+        vi.advanceTimersByTime(50);
+      });
+      expect(result.current[0]).toEqual({ width: 220, height: 90 });
+      expect(onResize).toHaveBeenCalledTimes(1);
+      expect(onResize).toHaveBeenLastCalledWith({ width: 220, height: 90 });
+
+      resize({ width: 300, height: 100 });
+      act(() => {
+        triggerResizeObserver();
+        result.current[1](null);
+        vi.advanceTimersByTime(200);
+      });
+      expect(onResize).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('measures once and does not observe when observe is false', () => {
     const { node } = createMeasuredNode({ width: 100, height: 50 });
     const { result } = renderHook(() => useElementSize({ ...borderBoxOptions, observe: false }));

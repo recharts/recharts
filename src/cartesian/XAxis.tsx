@@ -38,6 +38,7 @@ import {
 } from '../state/selectors/axisSelectors';
 import { selectAxisViewBox } from '../state/selectors/selectChartOffsetInternal';
 import { useIsPanorama } from '../context/PanoramaContext';
+import { useZoomAnimation } from '../animation/zoomAnimationRegistry';
 import { isLabelContentAFunction } from '../component/Label';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
 import { axisPropsAreEqual } from '../util/axisPropsAreEqual';
@@ -269,10 +270,10 @@ const XAxisImpl = (props: PropsWithDefaults) => {
   const labelRef = useRef(null);
 
   const viewBox = useAppSelector(selectAxisViewBox);
-  const isPanorama = useIsPanorama();
   const dispatch = useAppDispatch();
   const axisType = 'xAxis';
-  const cartesianTickItems = useAppSelector(state => selectTicksOfAxis(state, axisType, xAxisId, isPanorama));
+  const { selectTicks = selectTicksOfAxis } = useZoomAnimation();
+  const cartesianTickItems = useAppSelector(state => selectTicks(state, axisType, xAxisId, false));
   const axisSize = useAppSelector(state => selectXAxisSize(state, xAxisId));
   const position = useAppSelector(state => selectXAxisPosition(state, xAxisId));
   /*
@@ -386,7 +387,12 @@ type PropsWithDefaults<DataPointType = any, DataValueType = any> = RequiresDefau
 >;
 
 const XAxisSettingsDispatcher = <DataPointType, DataValueType>(outsideProps: Props<DataPointType, DataValueType>) => {
+  const isPanorama = useIsPanorama();
   const props: PropsWithDefaults<DataPointType, DataValueType> = resolveDefaultProps(outsideProps, xAxisDefaultProps);
+  // The Brush panorama shares the store with the main chart, so an axis in there would overwrite the main one.
+  if (isPanorama) {
+    return null;
+  }
   return (
     <>
       <SetXAxisSettings

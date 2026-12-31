@@ -1,5 +1,5 @@
 import { createSlice, PayloadAction, Reducer } from '@reduxjs/toolkit';
-import { castDraft } from 'immer';
+import { castDraft } from './castDraft';
 import { AxisId, BaseCartesianAxis, TicksSettings } from './cartesianAxisSlice';
 
 export type RadiusAxisSettings = BaseCartesianAxis & TicksSettings;
