@@ -36,6 +36,7 @@
   "types/cartesian/ZAxis.d.ts",
   "types/cartesian/cartesianPositionToCSSTranslate.d.ts",
   "types/cartesian/cartesianViewBoxToTrapezoid.d.ts",
+  "types/cartesian/getBrushDefaultSize.d.ts",
   "types/cartesian/getCartesianPosition.d.ts",
   "types/cartesian/getEquidistantTicks.d.ts",
   "types/cartesian/getTicks.d.ts",
