@@ -1534,6 +1534,35 @@ describe('<Brush />', () => {
     const brushTexts = (container: Element) => container.querySelector('.recharts-brush-texts');
 
     describe('with the mouse', () => {
+      test.each([1, 2])('should ignore mouse button %i on the slide and travellers', button => {
+        const { slide, startTraveller, endTraveller, onChange, onDragEnd } = renderBrush({
+          startIndex: 3,
+          endIndex: 6,
+        });
+
+        for (const target of [slide, startTraveller, endTraveller]) {
+          fireEvent.mouseDown(target, { button, clientX: 200 });
+          fireEvent.mouseMove(window, { clientX: 200 + barWidth });
+          fireEvent.mouseUp(window, { button });
+        }
+
+        expect(onChange).not.toHaveBeenCalled();
+        expect(onDragEnd).not.toHaveBeenCalled();
+      });
+
+      test('should keep dragging with the primary button when another button is pressed and released', () => {
+        const { slide, startTraveller, onDragEnd } = renderBrush({ startIndex: 3, endIndex: 6 });
+
+        fireEvent.mouseDown(slide, { button: 0, clientX: 200 });
+        fireEvent.mouseDown(startTraveller, { button: 2, clientX: 200 });
+        fireEvent.mouseUp(window, { button: 2 });
+        expect(onDragEnd).not.toHaveBeenCalled();
+
+        fireEvent.mouseMove(window, { clientX: 200 + barWidth });
+        fireEvent.mouseUp(window, { button: 0 });
+        expect(onDragEnd).toHaveBeenCalledExactlyOnceWith({ startIndex: 4, endIndex: 7 });
+      });
+
       test('should move the selection when the slide is dragged in either direction', () => {
         const { slide, onChange } = renderBrush({ startIndex: 3, endIndex: 6 });
 
