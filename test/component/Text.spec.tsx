@@ -661,10 +661,11 @@ describe('scaleToFit=true', () => {
 
   it('does not write an invalid scale when the text is empty', () => {
     mockGetBoundingClientRect({ width: 0, height: 0 });
+    const emptyLabel = '';
     const { container } = render(
       <Surface width={300} height={300}>
         <Text width={200} scaleToFit>
-          {''}
+          {emptyLabel}
         </Text>
       </Surface>,
     );
