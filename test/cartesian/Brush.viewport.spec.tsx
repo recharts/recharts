@@ -18,6 +18,9 @@ import {
   XAxis,
   YAxis,
   ZoomAndPan,
+  zoomBindingsX,
+  zoomBindingsY,
+  ZoomKeyboard,
   ZoomWheel,
 } from '../../src';
 import type { UseZoomResult } from '../../src';
@@ -614,6 +617,36 @@ describe('when a Brush unmounts', () => {
     ['ZoomAndPan', <ZoomAndPan key="zoom" />],
     ['a single zoom gesture', <ZoomWheel key="zoom" />],
   ])('keeps the zoom while the chart has %s', async (_name, zoom) => {
+    const { rerender } = render(chart([<Brush key="brush" endIndex={3} />, zoom]));
+    const zoomed = getApi().viewport.x;
+    expect(zoomed).not.toEqual(full);
+    await settle(() => rerender(chart([null, zoom])));
+    expect(getApi().viewport.x).toEqual(zoomed);
+  });
+
+  const noKeys = { zoomIn: [], zoomOut: [], reset: [], panLeft: [], panRight: [], panUp: [], panDown: [] };
+
+  it.each([
+    ['ZoomAndPan with bindings for y', <ZoomAndPan key="zoom" {...zoomBindingsY} />],
+    [
+      'ZoomAndPan without gestures',
+      <ZoomAndPan key="zoom" wheel={false} pointer={false} keyboard={false} touch={false} />,
+    ],
+    ['a gesture without bindings', <ZoomWheel key="zoom" bindings={{ zoom: [], pan: [] }} />],
+    ['a gesture only on the y axis', <ZoomWheel key="zoom" regions={['yAxis']} />],
+    ['keys that pan y', <ZoomKeyboard key="zoom" bindings={{ ...noKeys, panUp: [{ key: 'ArrowUp' }] }} />],
+  ])('shows all the data again along x next to %s', async (_name, zoom) => {
+    const { rerender } = render(chart([<Brush key="brush" endIndex={3} />, zoom]));
+    expect(getApi().viewport.x).not.toEqual(full);
+    await settle(() => rerender(chart([null, zoom])));
+    expect(getApi().viewport.x).toEqual(full);
+  });
+
+  it.each([
+    ['ZoomAndPan with bindings for x', <ZoomAndPan key="zoom" {...zoomBindingsX} />],
+    ['a gesture only on the x axis', <ZoomWheel key="zoom" regions={['xAxis']} />],
+    ['keys that pan x', <ZoomKeyboard key="zoom" bindings={{ ...noKeys, panLeft: [{ key: 'ArrowLeft' }] }} />],
+  ])('keeps the zoom along x next to %s', async (_name, zoom) => {
     const { rerender } = render(chart([<Brush key="brush" endIndex={3} />, zoom]));
     const zoomed = getApi().viewport.x;
     expect(zoomed).not.toEqual(full);

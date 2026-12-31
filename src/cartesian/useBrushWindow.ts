@@ -15,7 +15,10 @@ import {
   selectVisibleDataIndexes,
 } from '../state/selectors/visibleDataSelectors';
 import type { RechartsRootState } from '../state/store';
-import { setAxisViewport, setZoom, type ZoomDimension, type ZoomState } from '../state/zoomSlice';
+import type { ZoomKeyBinding } from '../chart/zoom/keyboardGesture';
+import type { ZoomAxisBinding } from '../chart/zoom/ZoomGestureApi';
+import { setAxisViewport, setZoom } from '../state/zoomSlice';
+import type { ZoomDimension, ZoomGestureRegistration, ZoomState } from '../state/zoomSlice';
 import {
   isSelectionInSynchronisedChart,
   sendZoomToSynchronisedCharts,
@@ -65,6 +68,32 @@ function useWriteViewport(): (state: RechartsRootState, viewport: AxisViewport) 
   );
 }
 
+/** The keyboard pan actions name their direction. All other bindings have an `axis`, which is both when omitted. */
+const dimensionOfAction: Record<string, ZoomDimension | undefined> = {
+  panLeft: 'x',
+  panRight: 'x',
+  panUp: 'y',
+  panDown: 'y',
+};
+
+/** Whether the user can change the viewport along this axis with the gesture. */
+function isGestureAlong({ settings }: ZoomGestureRegistration, dimension: ZoomDimension): boolean {
+  // The band of an axis changes only that axis. The 'brush' region is gone together with the Brush.
+  if (
+    'regions' in settings &&
+    !settings.regions.some(region => region === 'plot' || region === (dimension === 'x' ? 'xAxis' : 'yAxis'))
+  ) {
+    return false;
+  }
+  return Object.entries<ReadonlyArray<ZoomAxisBinding & Partial<ZoomKeyBinding>>>(settings.bindings).some(
+    ([action, bindings]) =>
+      bindings.some(binding => {
+        const axis = dimensionOfAction[action] ?? binding.axis ?? 'xy';
+        return axis === 'xy' || axis === dimension;
+      }),
+  );
+}
+
 /**
  * Whether a Brush made the selection along this axis, and nothing is left in the chart, or in the ones synchronised
  * with it, to change it.
@@ -75,8 +104,7 @@ function isSelectionAbandoned(state: RechartsRootState, dimension: ZoomDimension
     !isFullViewport(viewport) &&
     brushSelections.has(viewport) &&
     state.brush.length === 0 &&
-    Object.keys(state.zoom.controls).length === 0 &&
-    Object.keys(state.zoom.gestures).length === 0 &&
+    !Object.values(state.zoom.gestures).some(gesture => isGestureAlong(gesture, dimension)) &&
     !isSelectionInSynchronisedChart(state, dimension)
   );
 }
