@@ -14,6 +14,7 @@ import {
 import { ZoomViewport } from '../../util/zoom/viewport';
 import { DragRegion, getSelectionRect, isDragRegion, panWithDrag, regionDimensions } from './dragGesture';
 import { DEFAULT_MAX_ZOOM } from '../../util/zoom/zoomActions';
+import type { ChartRegion } from './zoomGestureSettings';
 import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
 
 export type { DragRegion };
@@ -100,9 +101,9 @@ export type PointerGestureConfig = {
   maxZoom: number;
   /**
    * Where a drag may start. A drag on the plot changes every dimension of its binding's `axis`; a
-   * drag on an axis band changes only that axis.
+   * drag on an axis band changes only that axis. No drag starts on a Brush: it moves its own window.
    */
-  regions: ReadonlyArray<DragRegion>;
+  regions: ReadonlyArray<ChartRegion>;
   /** For `select`: report the selected window here instead of zooming into it. */
   onSelect?: (selection: ZoomViewport) => void;
   /** Shared with the click gesture so a drag does not also trigger a click action. */

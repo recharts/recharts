@@ -89,7 +89,7 @@ describe('zoom gesture steps', () => {
       api,
     );
 
-    expect(step).toEqual({ matches: [], effects: [], capture: false });
+    expect(step).toEqual({ matches: [], effects: [], capture: false, overBrush: false });
   });
 
   it('pointer: follows a drag from press to release through its own state', () => {
