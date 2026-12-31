@@ -1,10 +1,12 @@
 import * as React from 'react';
-import { useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { CSSProperties } from 'react';
+import { useTooltipPortal } from '../../context/tooltipPortalContext';
 import { useIsPanorama } from '../../context/PanoramaContext';
-import { useAppDispatch, useAppSelector } from '../../state/hooks';
+import { useAppDispatch, useAppSelector, useAppStateReader } from '../../state/hooks';
 import { removeZoomControl, setZoomControl } from '../../state/zoomSlice';
-import { selectIsZoomSupported } from '../../state/selectors/zoomSelectors';
+import { selectIsZoomSupported, selectZoom } from '../../state/selectors/zoomSelectors';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
 import { ZoomViewport } from '../../util/zoom/viewport';
 import { DEFAULT_MAX_ZOOM, DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
@@ -20,7 +22,7 @@ import { ZoomPointer } from './ZoomPointer';
 import { ZoomKeyboard } from './ZoomKeyboard';
 import { ZoomTouch } from './ZoomTouch';
 import { defaultZoomRegions } from './zoomGestureComponent';
-import type { ZoomGestureRegion } from './zoomGestureSettings';
+import type { ChartRegion } from './zoomGestureSettings';
 import type { AxisId } from '../../state/cartesianAxisSlice';
 import type { ZoomControl } from '../../state/zoomSlice';
 
@@ -68,9 +70,11 @@ export type ZoomAndPanProps = {
   /**
    * Where wheel, mouse, pen and touch gestures may start: over the plot, or over the band of the x or y axis around it.
    * Over an axis they change only that axis; the `axis` of a binding can limit them further.
+   * Add `'brush'` for the wheel, a click, a double-click and a double-tap over a `Brush`, which then change only
+   * the axis of the Brush. Drags there always move the Brush itself, and a touch pinch there is not supported.
    * The keyboard has no region. Elsewhere the input is left to the page. @defaultValue ["plot","xAxis","yAxis"]
    */
-  regions?: ReadonlyArray<ZoomGestureRegion>;
+  regions?: ReadonlyArray<ChartRegion>;
   /**
    * When the chart has focus: `+` / `-` zoom, Shift + arrow keys pan, `0` resets. Plain arrow keys
    * stay with the accessibility layer. Enabling keyboard zoom also puts the chart in the tab order
@@ -93,6 +97,12 @@ export type ZoomAndPanProps = {
    * selection here instead of zooming into it.
    */
   onSelect?: (selection: ZoomViewport) => void;
+  /**
+   * Format a screen reader announcement after zooming, panning or resetting. The viewport gives
+   * the visible fractions of both axes, as in `useZoom().viewport`. A polite live region reports
+   * only the last change in a burst. Omit this prop to leave zoom announcements off.
+   */
+  announce?: (viewport: Required<ZoomViewport>) => string;
   /** Finger spread (px) before a pinch starts zooming, so small two-finger moves stay a pure pan. @defaultValue 12 */
   pinchThreshold?: number;
   /** Class added to the drag selection rectangle, next to the stable `recharts-zoom-selection` class. */
@@ -113,6 +123,48 @@ export type ZoomAndPanProps = {
    */
   yAxisId?: AxisId;
 };
+
+// Only charts that request announcements subscribe to the viewport here. Keep the live region
+// mounted and empty before the first change so screen readers can observe the text update.
+function ZoomAnnouncement({ announce }: Required<Pick<ZoomAndPanProps, 'announce'>>) {
+  const portal = useTooltipPortal();
+  const viewport = useAppSelector(selectZoom);
+  const readState = useAppStateReader();
+  const previous = useRef<typeof viewport>(undefined);
+  const formatter = useRef(announce);
+  const [message, setMessage] = useState<{ viewport: Required<ZoomViewport>; text: string }>();
+
+  useLayoutEffect(() => {
+    formatter.current = announce;
+  }, [announce]);
+
+  useEffect(() => {
+    // A sibling may have called setViewport in a mount-time layout effect since our first render.
+    const current = readState()?.zoom.viewport;
+    previous.current ??= current;
+    if (viewport == null || viewport !== current || viewport === previous.current) {
+      return undefined;
+    }
+    previous.current = viewport;
+    const timer = setTimeout(() => setMessage({ viewport, text: formatter.current(viewport) }), 250);
+    return () => clearTimeout(timer);
+  }, [readState, viewport]);
+
+  if (portal == null) {
+    return null;
+  }
+  return createPortal(
+    <span
+      aria-live="polite"
+      aria-atomic="true"
+      style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}
+    >
+      {/* Clear the old text while waiting, so a repeated message is a live update too. */}
+      {message != null && message.viewport === viewport ? message.text : null}
+    </span>,
+    portal,
+  );
+}
 
 /**
  * The defaults of {@link ZoomAndPan}.
@@ -204,6 +256,7 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
 
   return (
     <>
+      {props.announce != null && !isPanorama && isZoomSupported && <ZoomAnnouncement announce={props.announce} />}
       {props.wheel && (
         <ZoomWheel
           maxZoom={maxZoom}

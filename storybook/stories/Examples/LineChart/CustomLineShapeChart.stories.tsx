@@ -40,10 +40,12 @@ const CustomLineShapeProps = (props: CurveProps & CustomLineShapeProps) => {
     for (let i = 1, c = points.length; i < c; ++i) {
       let counter = 0;
 
-      const p1 = points[i - 1]!;
-      const p2 = points[i]!;
+      const p1 = points[i - 1];
+      const p2 = points[i];
 
       if (
+        p1 != null &&
+        p2 != null &&
         isWellBehavedNumber(p1.x) &&
         isWellBehavedNumber(p1.y) &&
         isWellBehavedNumber(p2.x) &&

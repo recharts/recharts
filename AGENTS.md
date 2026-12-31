@@ -44,6 +44,14 @@ Do not attempt to fix too much at once, or when it is not related to the current
 
 Do not focus too much on fitting the existing style, if it is not ideal.
 
+## Examples and demos: website, not Storybook
+
+Storybook (the `storybook` folder) is being phased out and will be removed. Do not add new stories
+or other new files to it. To demonstrate a feature or a use case, add an example to the website in
+`www` and follow `.agents/skills/example/SKILL.md`. For visual regression coverage, use `test-vr`.
+
+Fixing or updating existing stories is fine when a change breaks them.
+
 ## Bundle size and tree-shaking
 
 Recharts is often one of the largest parts of an app's JavaScript, and users have asked for

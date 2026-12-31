@@ -14,7 +14,7 @@ import {
 } from './pointerGesture';
 import { DoubleClickGestureConfig, installDoubleClickGesture } from './doubleClickGesture';
 import { doubleClickGestureConfig, pointerGestureConfig } from './zoomGestureConfigs';
-import type { ZoomGestureRegion, ZoomPointerGestureSettings } from './zoomGestureSettings';
+import type { ChartRegion, ZoomPointerGestureSettings } from './zoomGestureSettings';
 import { SelectionOverlay } from './SelectionOverlay';
 import { defaultZoomRegions, useZoomGestureEnabled } from './zoomGestureComponent';
 
@@ -40,9 +40,11 @@ export type ZoomPointerProps = {
   /**
    * Where these gestures may start: over the plot, or over the band of the x or y axis around it.
    * Over an axis they change only that axis; the `axis` of a binding can limit them further.
+   * Add `'brush'` for a click and a double-click over a `Brush`, which then change only the axis of the Brush.
+   * Drags there always move the Brush itself.
    * Elsewhere the input is left to the page. @defaultValue ["plot","xAxis","yAxis"]
    */
-  regions?: ReadonlyArray<ZoomGestureRegion>;
+  regions?: ReadonlyArray<ChartRegion>;
   /**
    * The bindings of every action of this gesture; an empty list disables that action. Defaults to
    * `defaultZoomPointerBindings`.

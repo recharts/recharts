@@ -19,7 +19,8 @@ import {
   selectRightAxesOffset,
   selectTopAxesOffset,
 } from '../../state/selectors/selectChartOffsetInternal';
-import { selectAxisRangeWithReverse } from '../../state/selectors/axisSelectors';
+import { selectAxisRangeWithReverse, selectCategoricalDimension } from '../../state/selectors/axisSelectors';
+import { selectBrushDimensions } from '../../state/selectors/brushSelectors';
 import { selectIsTooltipActive, selectActiveTooltipCoordinate } from '../../state/selectors/tooltipSelectors';
 import { selectAllXAxes, selectAllYAxes } from '../../state/selectors/selectAllAxes';
 import { mouseMoveAction } from '../../state/mouseEventsMiddleware';
@@ -27,7 +28,13 @@ import { getHtmlElementScale } from '../../util/getRelativeCoordinate';
 import { useChartElementHost } from '../../context/chartElementContext';
 import { useId } from '../../util/useId';
 import { useIsPanorama } from '../../context/PanoramaContext';
-import { AxisViewport, changedZoomViewport, FULL_VIEWPORT, viewportsEqual } from '../../util/zoom/viewport';
+import {
+  AxisViewport,
+  changedZoomViewport,
+  FULL_VIEWPORT,
+  getViewportWidth,
+  viewportsEqual,
+} from '../../util/zoom/viewport';
 import { clampRatio, clampViewport, isRangeFlipped } from '../../util/zoom/viewportMath';
 import { panDimension, selectDimension, zoomDimension } from '../../util/zoom/zoomActions';
 import { axisIncludes, SelectionRect, ZoomGestureApi, ZoomGestureInstaller } from './ZoomGestureApi';
@@ -67,6 +74,17 @@ function axisDimension(target: EventTarget | null | undefined): ZoomDimension | 
   return null;
 }
 
+const INTERACTION_ISLAND_ATTRIBUTE = 'data-recharts-zoom-interaction-island';
+
+/** The id of the Brush that an element belongs to, or `null`. A Brush is an interaction island with its id as the value. */
+function brushIdOf(state: RechartsRootState, target: EventTarget | null | undefined): string | null {
+  if (!(target instanceof Element)) {
+    return null;
+  }
+  const islandId = target.closest(`[${INTERACTION_ISLAND_ATTRIBUTE}]`)?.getAttribute(INTERACTION_ISLAND_ATTRIBUTE);
+  return state.brush.find(({ id }) => id === islandId)?.id ?? null;
+}
+
 function createZoomGestureApi(
   element: HTMLElement,
   readState: () => RechartsRootState | undefined,
@@ -104,7 +122,7 @@ function createZoomGestureApi(
     element,
     getOffset: offset,
     chartPixels,
-    plotFractions: (clientX, clientY) => {
+    plotFractions: (clientX, clientY, target) => {
       const state = readState();
       const o = offset();
       if (state == null || o == null) {
@@ -113,10 +131,20 @@ function createZoomGestureApi(
       const p = chartPixels(clientX, clientY);
       const fx = (p.x - o.left) / o.width;
       const fy = (p.y - o.top) / o.height;
-      return {
+      const fractions = {
         x: clampRatio(isFlipped(state, 'x') ? 1 - fx : fx),
         y: clampRatio(isFlipped(state, 'y') ? 1 - fy : fy),
       };
+      const brushId = brushIdOf(state, target);
+      const dimension = selectCategoricalDimension(state);
+      if (brushId != null && dimension != null) {
+        const brush = selectBrushDimensions(state, brushId);
+        const ratio = clampRatio((p.x - brush.x) / brush.width);
+        const position = dimension === 'x' && isFlipped(state, 'x') ? 1 - ratio : ratio;
+        const viewport = state.zoom.viewport[dimension];
+        fractions[dimension] = clampRatio((position - viewport.start) / getViewportWidth(viewport));
+      }
+      return fractions;
     },
     plotPixels: (clientX, clientY) => {
       const o = offset();
@@ -131,6 +159,10 @@ function createZoomGestureApi(
     },
     pointerRegion: (clientX, clientY, target) => {
       const state = readState();
+      // Before the axes and the plot: a Brush can be over the plot, and its preview can have axes.
+      if (state != null && brushIdOf(state, target) != null) {
+        return 'brush';
+      }
       const axis = axisDimension(target);
       if (state != null && axis != null && hasAxis(state, axis)) {
         return axis === 'x' ? 'xAxis' : 'yAxis';
@@ -173,6 +205,13 @@ function createZoomGestureApi(
         return 'yAxis';
       }
       return 'outside';
+    },
+    brushAxis: () => {
+      const state = readState();
+      if (state == null || selectCategoricalDimension(state) !== 'y') {
+        return { region: 'xAxis', panRight: 1 };
+      }
+      return { region: 'yAxis', panRight: isFlipped(state, 'y') ? -1 : 1 };
     },
     zoomBy: (dimension, factor, plotFocus) => {
       const state = readState();

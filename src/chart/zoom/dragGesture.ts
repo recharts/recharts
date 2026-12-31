@@ -4,6 +4,7 @@
 import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
 import { ZoomViewport } from '../../util/zoom/viewport';
 import { axisIncludes, PointerRegion, SelectionRect, ZoomGestureApi } from './ZoomGestureApi';
+import type { ChartRegion } from './zoomGestureSettings';
 
 /** Minimum drag length (as a fraction of the visible window) before a selection counts. */
 const MIN_SELECT_FRACTION = 0.01;
@@ -15,6 +16,11 @@ export type DragRegion = Extract<PointerRegion, 'plot' | 'xAxis' | 'yAxis'>;
 
 export function isDragRegion(region: PointerRegion): region is DragRegion {
   return region === 'plot' || region === 'xAxis' || region === 'yAxis';
+}
+
+/** The region whose dimensions a gesture changes: a Brush acts like the band of the axis it moves. */
+export function regionOfAxis(region: ChartRegion, geometry: Pick<ZoomGestureApi, 'brushAxis'>): DragRegion {
+  return region === 'brush' ? geometry.brushAxis().region : region;
 }
 
 /** The dimensions a gesture that starts in `region` may change: an axis band changes only its own axis. */
