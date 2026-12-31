@@ -1376,8 +1376,8 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
     return null;
   }
 
-  handleClick = (node: TreemapNode) => {
-    const { onClick, type } = this.props;
+  handleNestClick = (node: TreemapNode) => {
+    const { type } = this.props;
     if (type === 'nest' && node.children) {
       const { width, height, dataKey, nameKey, aspectRatio, nodeInset, nodeGap } = this.props;
       const root = computeNode({
@@ -1400,9 +1400,6 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
         currentRoot: root,
         nestIndex,
       });
-    }
-    if (onClick) {
-      onClick(node);
     }
   };
 
@@ -1467,7 +1464,7 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
           nodeHasOwnColors={hasOwnColors(node) || hasOwnColors(this.props)}
           branchIndex={branchIndex}
           treemapProps={this.props}
-          onNestClick={this.handleClick}
+          onNestClick={this.handleNestClick}
           defaultLabelEntry={defaultLabels.get(node.tooltipIndex)}
         />
         {node.children && node.children.length
