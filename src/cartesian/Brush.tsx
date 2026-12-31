@@ -565,7 +565,7 @@ type TravellerProps = {
   stroke?: SVGAttributes<SVGElement>['stroke'];
 };
 
-/** Makes the value axis fit the visible data, as it did when the Brush sliced the data. `ZoomAndPan` overrules it. */
+/** Makes the value axis fit the visible data, as it did when the Brush sliced the data. The zoom gestures overrule it. */
 function useFitValueAxis(): void {
   const dispatch = useAppDispatch();
   const hasValueAxisFit = useAppSelector(state => state.zoom.valueAxisFit != null);
@@ -785,11 +785,15 @@ export const defaultBrushProps = {
  * and `endIndex` move the viewport to whole data points, and `onChange` and `onDragEnd` report the first
  * and the last visible data index. Read the exact viewport with `useZoom`.
  *
+ * When the Brush unmounts, the chart shows all the data again, unless something else can change the selection at that
+ * moment: another Brush, `ZoomAndPan` with a gesture for the same axis, or a Brush in a chart with the same `syncId`.
+ * Then the selection stays, also when `ZoomAndPan` unmounts later. Zoom set by `useZoom` stays too.
+ *
  * A chart can have more than one Brush, each with its own place, size and preview. Brushes for the same axis show
  * and move the same viewport, so set `startIndex` and `endIndex` on only one of them.
  *
- * The value axis fits the visible data. Add `ZoomAndPan` to the chart to keep the domain of all the data
- * instead; the Brush then zooms in up to its `maxZoom`.
+ * The value axis fits the visible data. Add `ZoomAndPan`, or one of its gestures such as `ZoomWheel`, to the
+ * chart to keep the domain of all the data instead; the Brush then zooms in up to its `maxZoom`.
  *
  * @see {@link https://recharts.github.io/en-US/examples/BrushBarChart/ BarChart with Brush}
  * @see {@link https://recharts.github.io/en-US/examples/SynchronizedLineChart/ Synchronized Brush}

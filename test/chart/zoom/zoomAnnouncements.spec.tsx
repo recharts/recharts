@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Line, LineChart, XAxis, ZoomAndPan, zoomBindingsX } from '../../../src';
+import { Brush, Line, LineChart, XAxis, ZoomAndPan, ZoomAnnouncements, zoomBindingsX } from '../../../src';
 import type { ZoomViewport } from '../../../src';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { ZoomViewportProbe } from '../../helper/splitZoomProps';
@@ -123,6 +123,27 @@ describe('zoom announcements', () => {
     advance(500);
     expect(region).toHaveTextContent('same label');
     expect(announce).toHaveBeenCalledTimes(2);
+  });
+
+  it('announces nothing from the panorama of a Brush', () => {
+    const announce = vi.fn(() => 'zoomed');
+    const { container, getByRole } = render(
+      <LineChart width={400} height={300} data={data}>
+        <XAxis dataKey="x" type="number" domain={[0, 100]} />
+        <Line dataKey="y" isAnimationActive={false} />
+        <ZoomAndPan />
+        <Brush>
+          <LineChart>
+            <Line dataKey="y" isAnimationActive={false} />
+            <ZoomAnnouncements announce={announce} />
+          </LineChart>
+        </Brush>
+      </LineChart>,
+    );
+    fireEvent.keyDown(getByRole('application'), { key: '+' });
+    advance(500);
+    expect(announce).not.toHaveBeenCalled();
+    expect(container.querySelector('[aria-live="polite"]')).toBeNull();
   });
 
   it('only mounts a live region when requested and cancels pending announcements when disabled', () => {

@@ -3,7 +3,19 @@ import { ReactNode, useState } from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { scaleLinear } from 'victory-vendor/d3-scale';
-import { Bar, BarChart, Brush, Line, LineChart, useZoom, XAxis, YAxis, ZoomAndPan } from '../../../src';
+import {
+  Bar,
+  BarChart,
+  Brush,
+  Line,
+  LineChart,
+  useZoom,
+  XAxis,
+  YAxis,
+  ZoomAndPan,
+  ZoomKeyboard,
+  ZoomWheel,
+} from '../../../src';
 import type { UseZoomResult } from '../../../src';
 import type { BrushStartEndIndex } from '../../../src/context/brushUpdateContext';
 import { useAppStateReader } from '../../../src/state/hooks';
@@ -206,32 +218,54 @@ describe('Brush in a chart with ZoomAndPan', () => {
     expect(zoomApi.viewport.x.end).toBeCloseTo(0.25);
   });
 
-  it('keeps following the zoom control that mounted last when the settings of another one change', () => {
-    const chart = (firstMaxZoom: number) => (
+  it.each(['first', 'last'])(
+    'zooms in up to the largest maxZoom of the zoom gestures, when it is the %s one',
+    position => {
+      const { container } = render(
+        <ZoomedChart
+          zoom={
+            <>
+              <ZoomWheel maxZoom={position === 'first' ? 4 : 2} />
+              <ZoomKeyboard maxZoom={position === 'first' ? 2 : 4} />
+            </>
+          }
+        />,
+      );
+
+      drag(travellers(container)[1], 385, 5);
+
+      expect(zoomApi.viewport.x).toEqual({ start: 0, end: 0.25 });
+    },
+  );
+
+  it.each([
+    ['skips a NaN maxZoom when another gesture has a valid one', 4, 0.25],
+    ['zooms in up to one data point when every maxZoom is NaN', NaN, 0.1],
+  ])('%s', (_name, otherMaxZoom, expectedEnd) => {
+    const { container } = render(
       <ZoomedChart
         zoom={
           <>
-            <ZoomAndPan maxZoom={firstMaxZoom} />
-            <ZoomAndPan maxZoom={2} />
+            <ZoomWheel maxZoom={NaN} />
+            <ZoomKeyboard maxZoom={otherMaxZoom} />
           </>
         }
-      />
+      />,
     );
-    const { container, rerender } = render(chart(4));
 
-    rerender(chart(5));
     drag(travellers(container)[1], 385, 5);
 
-    expect(zoomApi.viewport.x).toEqual({ start: 0, end: 0.5 });
+    expect(zoomApi.viewport.x.start).toBe(0);
+    expect(zoomApi.viewport.x.end).toBeCloseTo(expectedEnd);
   });
 
-  it('follows the remaining zoom control when the one that mounted last unmounts', () => {
+  it('follows the remaining zoom gestures when the ones with a larger maxZoom unmount', () => {
     const chart = (showLast: boolean) => (
       <ZoomedChart
         zoom={
           <>
             <ZoomAndPan maxZoom={4} />
-            {showLast && <ZoomAndPan maxZoom={2} />}
+            {showLast && <ZoomAndPan maxZoom={5} />}
           </>
         }
       />
@@ -738,6 +772,26 @@ describe('Brush in a chart with ZoomAndPan', () => {
         <Probe />
       </LineChart>,
     );
+
+    expect(zoomApi.viewport.x.start).toBeCloseTo(0.03);
+  });
+
+  it('keeps following the axis of the gesture that mounted last when the settings of another one change', () => {
+    const chart = (maxZoom: number, startIndex: number) => (
+      <LineChart width={400} height={300} data={[0, 1, 2, 3, 100].map(x => ({ x, uv: x }))}>
+        <XAxis dataKey="uv" />
+        <XAxis xAxisId="value" dataKey="x" type="number" domain={[0, 100]} />
+        <Line dataKey="uv" isAnimationActive={false} />
+        <Line xAxisId="value" dataKey="uv" isAnimationActive={false} />
+        <ZoomWheel maxZoom={maxZoom} />
+        <ZoomKeyboard xAxisId="value" />
+        <Brush startIndex={startIndex} />
+        <Probe />
+      </LineChart>
+    );
+    const { rerender } = render(chart(10, 0));
+
+    rerender(chart(20, 3));
 
     expect(zoomApi.viewport.x.start).toBeCloseTo(0.03);
   });

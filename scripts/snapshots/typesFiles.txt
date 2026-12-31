@@ -67,6 +67,7 @@
   "types/chart/zoom",
   "types/chart/zoom/SelectionOverlay.d.ts",
   "types/chart/zoom/ZoomAndPan.d.ts",
+  "types/chart/zoom/ZoomAnnouncements.d.ts",
   "types/chart/zoom/ZoomGestureApi.d.ts",
   "types/chart/zoom/ZoomKeyboard.d.ts",
   "types/chart/zoom/ZoomPointer.d.ts",
