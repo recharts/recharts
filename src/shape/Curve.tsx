@@ -142,14 +142,14 @@ export interface CurveProps {
    */
   type?: CurveType;
   /**
-   * This option affects the interpolation algorithm when the `type` prop is set to 'monotone'.
-   * It also specifies the type of baseline when the curve is closed.
+   * Selects the direction of `monotone` and `bump` interpolation and the axis used for `baseLine`.
+   * Defaults to the chart layout, or `horizontal` outside a chart.
    */
   layout?: LayoutType;
   /**
-   * Baseline of the area:
-   * - number: uses the corresponding axis value as a flat baseline;
-   * - an array of coordinates: describes a custom baseline path.
+   * Closes the area between the curve and a baseline. A number sets a constant y coordinate
+   * in a horizontal layout or a constant x coordinate in a vertical layout, in pixels.
+   * For a varying baseline, supply one coordinate per point in the same order.
    */
   baseLine?: BaseLineType;
   /**
@@ -163,7 +163,14 @@ export interface CurveProps {
    * @see {@link https://recharts.github.io/en-US/examples/AreaChartConnectNulls/ AreaChart with connectNull true and false}
    */
   connectNulls?: boolean;
+  /**
+   * SVG path data for the `d` attribute, used when `points` is omitted or empty.
+   * @example path="M10,30 L50,10 L90,30"
+   */
   path?: string;
+  /**
+   * A ref to the rendered SVG `<path>` element, for example to measure its length.
+   */
   pathRef?: Ref<SVGPathElement>;
   /**
    * The pattern of dashes and gaps used to paint the line.
@@ -344,6 +351,12 @@ const CurveImpl: React.FC<StringFillProps> = props => {
 };
 
 /**
+ * Draws a line or an area as an SVG path. Use `Curve` when you already have pixel coordinates,
+ * for example when drawing a custom shape for a {@link Line} or an {@link Area}.
+ *
+ * To draw a line, set `stroke` and `fill="none"`. To fill the area between the line and
+ * a baseline, set `baseLine` and choose a `fill` color.
+ *
  * @public
  */
 export const Curve = (props: Props) => {
