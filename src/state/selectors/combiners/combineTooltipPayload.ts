@@ -120,9 +120,17 @@ export const combineTooltipPayload = (
   /*
    * A row without a position on the axis has no tick, and so no category either. Its label is undefined,
    * and searching for that would find a row where the category is missing.
+   * There is nothing to show for it, not even entries without a value: those are visible with filterNull={false}.
    */
-  const hasNoTick =
-    tooltipTicks != null && tooltipTicks.length > 0 && findTickByIndex(tooltipTicks, Number(activeIndex)) == null;
+  if (
+    tooltipEventType === 'axis' &&
+    tooltipAxisDataKey != null &&
+    tooltipTicks != null &&
+    tooltipTicks.length > 0 &&
+    findTickByIndex(tooltipTicks, Number(activeIndex)) == null
+  ) {
+    return [];
+  }
 
   const init: Array<TooltipPayloadEntry> = [];
 
@@ -154,9 +162,7 @@ export const combineTooltipPayload = (
       tooltipEventType === 'axis'
     ) {
       const getCategory = (entry: unknown): unknown => getValueByDataKey(getDataRow(entry), tooltipAxisDataKey);
-      tooltipPayload = hasNoTick
-        ? undefined
-        : sliced[findActiveRowIndex(sliced, Number(activeIndex), getCategory, activeLabel)];
+      tooltipPayload = sliced[findActiveRowIndex(sliced, Number(activeIndex), getCategory, activeLabel)];
     } else {
       /*
        * This is a problem because it assumes that the index is pointing to the displayed data

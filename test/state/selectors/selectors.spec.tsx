@@ -608,7 +608,7 @@ describe('selectTooltipPayload', () => {
       dataDefinedOnItem: undefined,
       getPosition: noop,
     };
-    const selectValue = (tooltipTicks: ReadonlyArray<TickItem> | undefined) =>
+    const selectPayload = (tooltipTicks: ReadonlyArray<TickItem> | undefined) =>
       combineTooltipPayload(
         [tooltipPayloadConfiguration],
         '1',
@@ -618,12 +618,13 @@ describe('selectTooltipPayload', () => {
         arrayTooltipSearcher,
         'axis',
         tooltipTicks,
-      )?.[0].value;
+      );
+    const selectValue = (tooltipTicks: ReadonlyArray<TickItem> | undefined) => selectPayload(tooltipTicks)?.[0]?.value;
     const firstTick: TickItem = { coordinate: 0, index: 0, value: 0 };
     const lastTick: TickItem = { coordinate: 400, index: 2, value: 3 };
 
-    it('should return no data if the row has no tick', () => {
-      expect(selectValue([firstTick, lastTick])).toBe(undefined);
+    it('should return no entries if the row has no tick', () => {
+      expect(selectPayload([firstTick, lastTick])).toEqual([]);
     });
 
     it('should return the row if its tick has an undefined value', () => {

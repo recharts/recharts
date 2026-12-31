@@ -159,6 +159,18 @@ describe('Tooltip when a point has no position on the axis', () => {
     expectTooltipNotVisible(container);
   });
 
+  it('should not show an empty tooltip for the row without a position when filterNull is false', () => {
+    const data = [{ x: 0, v: 10 }, { v: 30 }, { x: 3, v: 40 }];
+    const { container } = render(
+      <LineChart width={400} height={300} data={data} margin={margin}>
+        <XAxis dataKey="x" type="number" />
+        <Tooltip defaultIndex={1} filterNull={false} />
+        <Line dataKey="v" isAnimationActive={false} />
+      </LineChart>,
+    );
+    expectTooltipNotVisible(container);
+  });
+
   it('should show the row with a missing category on a category axis, because it has a tick', () => {
     // with a repeated category, every row has its own tick
     const data = [{ x: 'a', v: 10 }, { v: 30 }, { x: 'a', v: 40 }];
