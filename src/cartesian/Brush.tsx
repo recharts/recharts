@@ -785,8 +785,9 @@ export const defaultBrushProps = {
  * and `endIndex` move the viewport to whole data points, and `onChange` and `onDragEnd` report the first
  * and the last visible data index. Read the exact viewport with `useZoom`.
  *
- * When the Brush unmounts, the chart shows all the data again. The selection stays only while something else can
- * change it: another Brush, `ZoomAndPan`, or a Brush in a chart with the same `syncId`. Zoom set by `useZoom` stays too.
+ * When the Brush unmounts, the chart shows all the data again, unless something else can change the selection at that
+ * moment: another Brush, `ZoomAndPan`, or a Brush in a chart with the same `syncId`. Then the selection stays, also when
+ * `ZoomAndPan` unmounts later. Zoom set by `useZoom` stays too.
  *
  * A chart can have more than one Brush, each with its own place, size and preview. Brushes for the same axis show
  * and move the same viewport, so set `startIndex` and `endIndex` on only one of them.

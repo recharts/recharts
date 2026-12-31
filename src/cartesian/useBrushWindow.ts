@@ -15,7 +15,7 @@ import {
   selectVisibleDataIndexes,
 } from '../state/selectors/visibleDataSelectors';
 import type { RechartsRootState } from '../state/store';
-import { setAxisViewport } from '../state/zoomSlice';
+import { setAxisViewport, setZoom, type ZoomDimension, type ZoomState } from '../state/zoomSlice';
 import {
   isSelectionInSynchronisedChart,
   sendZoomToSynchronisedCharts,
@@ -65,16 +65,19 @@ function useWriteViewport(): (state: RechartsRootState, viewport: AxisViewport) 
   );
 }
 
-/** Whether a Brush made the selection, and nothing is left in the chart, or in the ones synchronised with it, to change it. */
-function isSelectionAbandoned(state: RechartsRootState): boolean {
-  const viewport = selectCategoricalViewport(state);
+/**
+ * Whether a Brush made the selection along this axis, and nothing is left in the chart, or in the ones synchronised
+ * with it, to change it.
+ */
+function isSelectionAbandoned(state: RechartsRootState, dimension: ZoomDimension): boolean {
+  const viewport = state.zoom.viewport[dimension];
   return (
     !isFullViewport(viewport) &&
     brushSelections.has(viewport) &&
     state.brush.length === 0 &&
     Object.keys(state.zoom.controls).length === 0 &&
     Object.keys(state.zoom.gestures).length === 0 &&
-    !isSelectionInSynchronisedChart(state)
+    !isSelectionInSynchronisedChart(state, dimension)
   );
 }
 
@@ -84,15 +87,16 @@ function isSelectionAbandoned(state: RechartsRootState): boolean {
  * Returns a ref to the selection that was taken back. React can also clean up the effects of a Brush that it keeps, to
  * hide it in an `Activity`. The ref has a value until the effects run again, and then the selection returns.
  */
-function useReleaseSelection(): { readonly current: AxisViewport | null } {
+function useReleaseSelection(): { readonly current: ZoomState | null } {
   const readState = useAppStateReader();
-  const writeViewport = useWriteViewport();
-  const released = useRef<AxisViewport | null>(null);
+  const dispatch = useAppDispatch();
+  const released = useRef<ZoomState | null>(null);
   useEffect(() => {
-    const stateOnMount = readState();
-    // Zoom that something else set in the meantime is newer than the selection, and stays.
-    if (released.current != null && stateOnMount != null && isFullViewport(selectCategoricalViewport(stateOnMount))) {
-      writeViewport(stateOnMount, released.current);
+    const current = readState()?.zoom.viewport;
+    if (released.current != null && current != null) {
+      // Zoom that something else set in the meantime is newer than the selection, and stays.
+      const { x, y } = released.current;
+      dispatch(setZoom({ x: isFullViewport(current.x) ? x : current.x, y: isFullViewport(current.y) ? y : current.y }));
     }
     released.current = null;
     return () => {
@@ -102,18 +106,24 @@ function useReleaseSelection(): { readonly current: AxisViewport | null } {
        */
       queueMicrotask(() => {
         const state = readState();
-        if (state != null && isSelectionAbandoned(state)) {
-          released.current = selectCategoricalViewport(state);
-          writeViewport(state, FULL_VIEWPORT);
-          // The chart sends its viewport by itself, but not when it unmounted together with the Brush.
-          const nextState = readState();
-          if (nextState != null) {
-            sendZoomToSynchronisedCharts(nextState);
-          }
+        if (state == null) {
+          return;
         }
+        // Both axes: the layout can have changed in the same update, and a synchronised Brush can select along the other.
+        const isXAbandoned = isSelectionAbandoned(state, 'x');
+        const isYAbandoned = isSelectionAbandoned(state, 'y');
+        if (!isXAbandoned && !isYAbandoned) {
+          return;
+        }
+        const { x, y } = state.zoom.viewport;
+        released.current = { x: isXAbandoned ? x : FULL_VIEWPORT, y: isYAbandoned ? y : FULL_VIEWPORT };
+        const next = { x: isXAbandoned ? FULL_VIEWPORT : x, y: isYAbandoned ? FULL_VIEWPORT : y };
+        dispatch(setZoom(next));
+        // The chart sends its viewport by itself, but not when it unmounted together with the Brush.
+        sendZoomToSynchronisedCharts(state, next);
       });
     };
-  }, [readState, writeViewport]);
+  }, [readState, dispatch]);
   return released;
 }
 

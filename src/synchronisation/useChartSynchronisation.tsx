@@ -16,7 +16,7 @@ import { useChartLayout, useViewBox } from '../context/chartLayoutContext';
 import { ActiveLabel, MouseHandlerDataParam } from './types';
 import { noop } from '../util/DataUtils';
 import { setValueAxisFit, setZoom, setZoomAnimation } from '../state/zoomSlice';
-import type { ValueAxisFit, ZoomState } from '../state/zoomSlice';
+import type { ValueAxisFit, ZoomDimension, ZoomState } from '../state/zoomSlice';
 import type { ZoomAnimation } from '../animation/zoomAnimationRegistry';
 import { changedZoomViewport, FULL_VIEWPORT, isFullViewport, viewportsEqual } from '../util/zoom/viewport';
 import { selectCategoricalDimension } from '../state/selectors/axisSelectors';
@@ -541,20 +541,19 @@ export function useBrushSelectionSynchronisation(): void {
 }
 
 /**
- * Whether another chart with the same `syncId` has a `Brush` with a selection along the categorical axis of this one.
+ * Whether another chart with the same `syncId` has a `Brush` with a selection along this axis.
  * Only the `Brush` calls this.
  */
-export function isSelectionInSynchronisedChart(state: RechartsRootState): boolean {
+export function isSelectionInSynchronisedChart(state: RechartsRootState, dimension: ZoomDimension): boolean {
   const syncId = selectSyncId(state);
   const ownEmitter = selectEventEmitter(state);
-  const dimension = selectCategoricalDimension(state);
-  if (syncId == null || dimension == null) {
+  if (syncId == null) {
     return false;
   }
   let isFound = false;
   // The answers come synchronously, one from each `Brush` with a selection.
   eventCenter.emit(ZOOM_SYNC_REQUEST_EVENT, syncId, (_syncId, selection, emitter) => {
-    // A `Brush` in a chart with the other layout selects along the other axis, and answers with this one full.
+    // A `Brush` in a chart with the other layout selects along the other axis, and answers with a full viewport here.
     isFound = isFound || (emitter !== ownEmitter && selection != null && !isFullViewport(selection[dimension]));
   });
   return isFound;
@@ -564,11 +563,11 @@ export function isSelectionInSynchronisedChart(state: RechartsRootState): boolea
  * Sends the viewport to the charts with the same `syncId`, also from a chart that has unmounted. Charts that show it
  * already ignore it. Only the `Brush` calls this.
  */
-export function sendZoomToSynchronisedCharts(state: RechartsRootState): void {
+export function sendZoomToSynchronisedCharts(state: RechartsRootState, zoom: ZoomState): void {
   const syncId = selectSyncId(state);
   const eventEmitterSymbol = selectEventEmitter(state);
   if (syncId != null && eventEmitterSymbol != null) {
-    eventCenter.emit(ZOOM_SYNC_EVENT, syncId, state.zoom.viewport, eventEmitterSymbol, null, null);
+    eventCenter.emit(ZOOM_SYNC_EVENT, syncId, zoom, eventEmitterSymbol, null, null);
   }
 }
 
