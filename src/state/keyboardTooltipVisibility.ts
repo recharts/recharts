@@ -1,7 +1,11 @@
 import { RechartsRootState } from './store';
 import { Coordinate, PolarCoordinate, TooltipEventType } from '../util/types';
 import { selectCoordinateForDefaultIndex } from './selectors/selectors';
-import { selectPlaceTooltipIndex } from './selectors/tooltipSelectors';
+import {
+  selectPlaceTooltipIndex,
+  selectTooltipAxisTicks,
+  selectTooltipDisplayedData,
+} from './selectors/tooltipSelectors';
 
 export type VisibleKeyboardIndex = {
   index: number;
@@ -10,8 +14,19 @@ export type VisibleKeyboardIndex = {
 };
 
 /**
+ * How many indexes the keyboard can walk through. Points without a position on the axis have no tick,
+ * so this is not the number of ticks.
+ */
+export function selectKeyboardIndexCount(state: RechartsRootState): number {
+  const ticks = selectTooltipAxisTicks(state);
+  const lastTick = ticks?.[ticks.length - 1];
+  return lastTick == null ? selectTooltipDisplayedData(state).length : lastTick.index + 1;
+}
+
+/**
  * The keyboard tooltip target for `index`, or `undefined` when that point has been zoomed or panned
- * out of view. The rendered tooltip uses the same rule, see `selectPlaceTooltipIndex`.
+ * out of view, or when it has no position on the axis. The rendered tooltip uses the same rule for the
+ * view, see `selectPlaceTooltipIndex`.
  */
 export function selectVisibleKeyboardIndex(
   state: RechartsRootState,
@@ -22,7 +37,11 @@ export function selectVisibleKeyboardIndex(
   if (placement != null && !placement.inView) {
     return undefined;
   }
-  return { index, coordinate: selectCoordinateForDefaultIndex(state, tooltipEventType, 'hover', String(index)) };
+  const coordinate = selectCoordinateForDefaultIndex(state, tooltipEventType, 'hover', String(index));
+  if (coordinate == null && selectTooltipAxisTicks(state)?.length) {
+    return undefined;
+  }
+  return { index, coordinate };
 }
 
 /**

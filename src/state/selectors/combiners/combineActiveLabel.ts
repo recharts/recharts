@@ -1,6 +1,7 @@
 import { TickItem } from '../../../util/types';
 import { TooltipIndex } from '../../tooltipSlice';
 import { isNan } from '../../../util/DataUtils';
+import { findTickByIndex } from '../../../util/TickUtils';
 import { ActiveLabel } from '../../../synchronisation/types';
 
 export const combineActiveLabel = (
@@ -11,5 +12,5 @@ export const combineActiveLabel = (
   if (isNan(n) || activeIndex == null) {
     return undefined;
   }
-  return n >= 0 ? tooltipTicks?.[n]?.value : undefined;
+  return findTickByIndex(tooltipTicks, n)?.value;
 };
