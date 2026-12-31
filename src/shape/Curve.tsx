@@ -148,7 +148,7 @@ export interface CurveProps {
   layout?: LayoutType;
   /**
    * Closes the area between the curve and a baseline. A number sets a constant y coordinate
-   * in a horizontal layout or a constant x coordinate in a vertical layout, in pixels.
+   * in a horizontal layout or a constant x coordinate in a vertical layout, in SVG user coordinates.
    * For a varying baseline, supply one coordinate per point in the same order.
    */
   baseLine?: BaseLineType;
@@ -351,11 +351,12 @@ const CurveImpl: React.FC<StringFillProps> = props => {
 };
 
 /**
- * Draws a line or an area as an SVG path. Use `Curve` when you already have pixel coordinates,
+ * Draws a line or an area as an SVG path. Use `Curve` when you already have SVG user coordinates,
  * for example when drawing a custom shape for a {@link Line} or an {@link Area}.
  *
- * To draw a line, set `stroke` and `fill="none"`. To fill the area between the line and
- * a baseline, set `baseLine` and choose a `fill` color.
+ * To draw a line, set `stroke` and `fill="none"`. To fill the area between a curve generated
+ * from `points` and a baseline, set `baseLine` and choose a `fill` color. When passing `path`
+ * instead of `points`, `baseLine` is ignored, so include the baseline in the path data.
  *
  * @public
  */
