@@ -1076,6 +1076,60 @@ describe('<Sankey />', () => {
     });
   });
 
+  describe('links with numeric strings as values', () => {
+    const nodes = [{ name: 'Search' }, { name: 'Ads' }, { name: 'Visit' }, { name: 'Buy' }];
+    const withNumbers = {
+      nodes,
+      links: [
+        { source: 0, target: 2, value: 10 },
+        { source: 1, target: 2, value: 20.5 },
+        { source: 2, target: 3, value: 30.5 },
+      ],
+    };
+    // Parsed from JSON, because the type of the link value allows only numbers. APIs often return decimals as strings.
+    const withStrings: typeof withNumbers = JSON.parse(
+      JSON.stringify(withNumbers, (key, value) => (key === 'value' ? String(value) : value)),
+    );
+
+    it.each(['justify', 'top'] as const)('has the same layout as with numbers when verticalAlign=%s', verticalAlign => {
+      const getLayout = (data: typeof withNumbers) => {
+        const result = computeData({
+          data,
+          width: 400,
+          height: 200,
+          iterations: 32,
+          nodeWidth: 10,
+          nodePadding: 10,
+          sort: true,
+          verticalAlign,
+          align: 'justify',
+        });
+        return {
+          nodes: result.nodes.map(({ value, x, y, dy }) => ({ value, x, y, dy })),
+          links: result.links.map(({ dy, sy, ty }) => ({ dy, sy, ty })),
+        };
+      };
+
+      expect(withStrings.links.map(link => link.value)).toEqual(['10', '20.5', '30.5']);
+      expect(getLayout(withStrings).nodes.map(node => node.value)).toEqual([10, 20.5, 30.5, 30.5]);
+      expect(getLayout(withStrings)).toEqual(getLayout(withNumbers));
+    });
+
+    it('shows the sum of the links in the Tooltip of a node', () => {
+      const { container } = render(
+        <Sankey width={400} height={200} data={withStrings}>
+          <Tooltip />
+        </Sankey>,
+      );
+
+      const visitNode = container.querySelectorAll('.recharts-sankey-node')[2];
+      assertNotNull(visitNode);
+      fireEvent.mouseOver(visitNode, { clientX: 200, clientY: 100 });
+
+      expect(getTooltip(container)).toHaveTextContent('Visit : 30.5');
+    });
+  });
+
   describe('layout of graphs that contain a cycle', () => {
     const computeOptions = {
       width: 1000,

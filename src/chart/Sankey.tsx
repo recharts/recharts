@@ -75,7 +75,8 @@ const cubicValue = (start: number, control1: number, control2: number, end: numb
 };
 
 // TODO why is this not reading dataKey?
-const getValue = (entry: LinkDataItem | SankeyNode | undefined): number => (entry && entry.value) || 0;
+// Adding numeric strings from the data would concatenate them, so they are converted to numbers first.
+const getValue = (entry: LinkDataItem | SankeyNode | undefined): number => Number(entry?.value) || 0;
 
 const getSumOfIds = (links: ReadonlyArray<LinkDataItem>, ids: number[]): number =>
   ids.reduce((result, id) => result + getValue(links[id]), 0);
