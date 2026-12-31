@@ -1771,6 +1771,108 @@ describe('<Brush />', () => {
         expect(endTraveller).toHaveAttribute('aria-valuetext', '13: 10');
       });
 
+      test('should keep a string ariaLabel on both travellers while moving them with the keyboard', () => {
+        const { startTraveller, endTraveller } = renderBrush({
+          ariaLabel: 'Selected range',
+        });
+
+        expect(startTraveller).toHaveAttribute('aria-label', 'Selected range');
+        expect(endTraveller).toHaveAttribute('aria-label', 'Selected range');
+
+        fireEvent.keyDown(startTraveller, { key: 'ArrowRight' });
+        expect(startTraveller).toHaveAttribute('aria-valuenow', '1');
+        expect(startTraveller).toHaveAttribute('aria-valuetext', 'B');
+        expect(startTraveller).toHaveAttribute('aria-label', 'Selected range');
+        expect(endTraveller).toHaveAttribute('aria-valuenow', '13');
+        expect(endTraveller).toHaveAttribute('aria-label', 'Selected range');
+
+        fireEvent.keyDown(endTraveller, { key: 'ArrowLeft' });
+        expect(endTraveller).toHaveAttribute('aria-valuenow', '12');
+        expect(endTraveller).toHaveAttribute('aria-valuetext', 'M');
+        expect(startTraveller).toHaveAttribute('aria-label', 'Selected range');
+        expect(endTraveller).toHaveAttribute('aria-label', 'Selected range');
+      });
+
+      test('should label the start and end travellers separately and keep the labels while moving them', () => {
+        const { startTraveller, endTraveller } = renderBrush({
+          ariaLabel: { start: 'Start date', end: 'End date' },
+        });
+
+        expect(startTraveller).toHaveAttribute('aria-label', 'Start date');
+        expect(endTraveller).toHaveAttribute('aria-label', 'End date');
+
+        fireEvent.keyDown(startTraveller, { key: 'ArrowRight' });
+        expect(startTraveller).toHaveAttribute('aria-valuenow', '1');
+        expect(startTraveller).toHaveAttribute('aria-valuetext', 'B');
+        expect(startTraveller).toHaveAttribute('aria-label', 'Start date');
+        expect(endTraveller).toHaveAttribute('aria-valuenow', '13');
+        expect(endTraveller).toHaveAttribute('aria-label', 'End date');
+
+        fireEvent.keyDown(endTraveller, { key: 'ArrowLeft' });
+        expect(endTraveller).toHaveAttribute('aria-valuenow', '12');
+        expect(endTraveller).toHaveAttribute('aria-valuetext', 'M');
+        expect(startTraveller).toHaveAttribute('aria-valuenow', '1');
+        expect(startTraveller).toHaveAttribute('aria-label', 'Start date');
+        expect(endTraveller).toHaveAttribute('aria-label', 'End date');
+      });
+
+      test('should fall back to the generated label for the end traveller when only the start ariaLabel is given', () => {
+        const { startTraveller, endTraveller } = renderBrush({
+          ariaLabel: { start: 'Start date' },
+        });
+
+        expect(startTraveller).toHaveAttribute('aria-label', 'Start date');
+        expect(endTraveller).toHaveAttribute('aria-label', 'Min value: A, Max value: N');
+
+        fireEvent.keyDown(startTraveller, { key: 'ArrowRight' });
+        expect(startTraveller).toHaveAttribute('aria-label', 'Start date');
+        expect(startTraveller).toHaveAttribute('aria-valuenow', '1');
+        expect(endTraveller).toHaveAttribute('aria-label', 'Min value: B, Max value: N');
+
+        fireEvent.keyDown(endTraveller, { key: 'ArrowLeft' });
+        expect(endTraveller).toHaveAttribute('aria-valuenow', '12');
+        expect(endTraveller).toHaveAttribute('aria-label', 'Min value: B, Max value: M');
+        expect(startTraveller).toHaveAttribute('aria-label', 'Start date');
+      });
+
+      test('should fall back to the generated label for the start traveller when only the end ariaLabel is given', () => {
+        const { startTraveller, endTraveller } = renderBrush({
+          ariaLabel: { end: 'End date' },
+        });
+
+        expect(startTraveller).toHaveAttribute('aria-label', 'Min value: A, Max value: N');
+        expect(endTraveller).toHaveAttribute('aria-label', 'End date');
+
+        fireEvent.keyDown(endTraveller, { key: 'ArrowLeft' });
+        expect(endTraveller).toHaveAttribute('aria-label', 'End date');
+        expect(endTraveller).toHaveAttribute('aria-valuenow', '12');
+        expect(startTraveller).toHaveAttribute('aria-label', 'Min value: A, Max value: M');
+
+        fireEvent.keyDown(startTraveller, { key: 'ArrowRight' });
+        expect(startTraveller).toHaveAttribute('aria-valuenow', '1');
+        expect(startTraveller).toHaveAttribute('aria-label', 'Min value: B, Max value: M');
+        expect(endTraveller).toHaveAttribute('aria-label', 'End date');
+      });
+
+      test('should generate the same labels for both travellers when no ariaLabel is given', () => {
+        const { startTraveller, endTraveller } = renderBrush();
+
+        expect(startTraveller).toHaveAttribute('aria-label', 'Min value: A, Max value: N');
+        expect(endTraveller).toHaveAttribute('aria-label', 'Min value: A, Max value: N');
+
+        fireEvent.keyDown(startTraveller, { key: 'ArrowRight' });
+        expect(startTraveller).toHaveAttribute('aria-valuenow', '1');
+        expect(startTraveller).toHaveAttribute('aria-valuetext', 'B');
+        expect(startTraveller).toHaveAttribute('aria-label', 'Min value: B, Max value: N');
+        expect(endTraveller).toHaveAttribute('aria-label', 'Min value: B, Max value: N');
+
+        fireEvent.keyDown(endTraveller, { key: 'ArrowLeft' });
+        expect(endTraveller).toHaveAttribute('aria-valuenow', '12');
+        expect(endTraveller).toHaveAttribute('aria-valuetext', 'M');
+        expect(startTraveller).toHaveAttribute('aria-label', 'Min value: B, Max value: M');
+        expect(endTraveller).toHaveAttribute('aria-label', 'Min value: B, Max value: M');
+      });
+
       test('should label the travellers with the dataKey value when the data has no name', () => {
         const { container } = render(
           <BarChart width={400} height={100} data={[{ value: 1 }, { value: 2 }]}>
