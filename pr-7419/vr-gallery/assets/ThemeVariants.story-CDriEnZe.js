@@ -1,0 +1,1 @@
+import{a,c,n,r,t,u as e}from"./entry-BNCipiUi.js";var o=e({ThemeVariants:()=>i});c();var s=t();function i(){let c=a(),t=`legacy`;return c===r?t=`dark`:c===n?t=`light`:c!==void 0&&(t=`unexpected`),s.jsx(`div`,{"data-recharts-theme":t,children:t})}export{i as ThemeVariants,o as t};

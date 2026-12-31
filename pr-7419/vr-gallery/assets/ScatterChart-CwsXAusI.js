@@ -1,0 +1,1 @@
+import{c as e,d as r}from"./entry-BNCipiUi.js";import{q as n}from"./RechartsWrapper-BvoohNsI.js";import{t}from"./CartesianChart-BqEW9VC-.js";var i=r(e()),a=[`item`],o=i.forwardRef((e,r)=>i.createElement(t,{chartName:`ScatterChart`,defaultTooltipEventType:`item`,validateTooltipEventTypes:a,tooltipPayloadSearcher:n,categoricalChartProps:e,ref:r}));export{o as t};

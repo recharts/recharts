@@ -1,0 +1,1 @@
+import{Lt as e,en as t}from"./Text-DGXBafvc.js";import{Cn as n,Er as r,Gn as i,X as a,et as o,lt as s}from"./referenceElementsSlice-DaQQh40q.js";var c=e([o,s,a,n,(e,t)=>{let n=i(e).find(e=>e.id===t)?.data;return n!=null&&n.length>0?n:r(e).chartData}],(e,n,r,i,a)=>e==null||n!==`axis`||r==null||i==null||a==null?e:String(t(a,Number(e),i,r)));export{c as t};

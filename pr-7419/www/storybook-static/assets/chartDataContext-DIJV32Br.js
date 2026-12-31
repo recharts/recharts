@@ -1,0 +1,13 @@
+import{n}from"./rolldown-runtime-Dxh6kD9_.js";import{t}from"./react-B-9xuW-m.js";import{Bt as e,R as r,Rt as i,z as a,zt as o}from"./zIndexSlice-Dai-XJdE.js";import{A as s,M as c,j as l}from"./RechartsWrapper-BK6Tsad3.js";var u,d,f,p,m;function h(){return(h=n((()=>{u=t(),s(),i(),r(),d=n=>{let{chartData:t}=n,e=o(),r=a();return u.useEffect(()=>r?()=>{}:(e(l(t)),()=>{e(l(void 0))}),[t,e,r]),null},f=n=>{let{computedData:t}=n,e=o();return u.useEffect(()=>(e(c(t)),()=>{e(l(void 0))}),[t,e]),null},p=n=>n.chartData.chartData,m=()=>e(p);try{d.displayName=`ChartDataContextProvider`,d.__docgenInfo={description:``,displayName:`ChartDataContextProvider`,filePath:`/__w/recharts/recharts/src/context/chartDataContext.tsx`,methods:[],props:{chartData:{defaultValue:null,declarations:[{fileName:`recharts/src/context/chartDataContext.tsx`,name:`TypeLiteral`}],description:``,name:`chartData`,required:!0,tags:{},type:{name:`ChartData | undefined`}}},tags:{}}}catch{}try{f.displayName=`SetComputedData`,f.__docgenInfo={description:``,displayName:`SetComputedData`,filePath:`/__w/recharts/recharts/src/context/chartDataContext.tsx`,methods:[],props:{computedData:{defaultValue:null,declarations:[{fileName:`recharts/src/context/chartDataContext.tsx`,name:`TypeLiteral`}],description:``,name:`computedData`,required:!0,tags:{},type:{name:`unknown`}}},tags:{}}}catch{}try{m.displayName=`useChartData`,m.__docgenInfo={description:`"data" is the data of the chart - it has no type because this part of recharts is very flexible.
+Basically it's an array of "something" and then there's the dataKey property in various places
+that's meant to pull other things away from the data.
+
+Some charts have \`data\` defined on the chart root, and they will return the array through this hook.
+For example: <ComposedChart data={data} />.
+
+Other charts, such as Pie, have data defined on individual graphical elements.
+These charts will return \`undefined\` through this hook, and you need to read the data from children.
+For example: <PieChart><Pie data={data} />
+
+Some charts also allow setting both - data on the parent, and data on the children at the same time!
+However, this particular selector will only return the ones defined on the parent.`,displayName:`useChartData`,filePath:`/__w/recharts/recharts/src/context/chartDataContext.tsx`,methods:[],props:{},tags:{deprecated:`use one of the other selectors instead - which one, depends on how do you identify the applicable graphical items.`,return:`data array for some charts and undefined for other`}}}catch{}})))()}export{m as i,f as n,h as r,d as t};

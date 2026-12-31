@@ -1,1 +1,0 @@
-import{Rt as e}from"./Text-CwOmSY6i.js";var t=()=>e(e=>e.rootProps.accessibilityLayer)??!0;export{t};
