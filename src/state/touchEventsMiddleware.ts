@@ -77,6 +77,15 @@ export function createTouchEventMiddleware(): ListenerMiddlewareInstance<Rechart
     },
   });
 
+  /*
+   * A touchmove that is still waiting for its frame or timeout must not run after the tooltip was closed,
+   * otherwise it would show the tooltip again.
+   */
+  touchEventMiddleware.startListening({
+    actionCreator: mouseLeaveChart,
+    effect: cancelPending,
+  });
+
   touchEventMiddleware.startListening({
     actionCreator: touchEventAction,
     effect: (
