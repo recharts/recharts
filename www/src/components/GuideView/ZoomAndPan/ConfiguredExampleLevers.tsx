@@ -41,13 +41,16 @@ export function migrateConfiguredExampleState(legacy: LegacyConfiguredExampleSta
   };
 }
 
-const regionDescriptions: Record<ChartRegion, string> = {
+/** The example has no Brush, so it has no control for the `'brush'` region. */
+type ExampleRegion = Exclude<ChartRegion, 'brush'>;
+
+const regionDescriptions: Record<ExampleRegion, string> = {
   plot: 'Wheel, drag, click and touch over the plot.',
   xAxis: 'The same over the x axis, changing only x.',
   yAxis: 'The same over the y axis, changing only y.',
 };
 
-function createRegionLever(region: ChartRegion): Lever<ConfiguredExampleProps> {
+function createRegionLever(region: ExampleRegion): Lever<ConfiguredExampleProps> {
   return createCheckboxLever<ConfiguredExampleProps>({
     key: `regions-${region}`,
     label: `regions: ${region}`,
