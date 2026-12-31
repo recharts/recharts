@@ -34,7 +34,7 @@ function PointerPan({ allowPen }: { allowPen: boolean }): null {
         pan: allowPen ? zoomBindingsX.pointer.pan : [{ kind: 'drag', axis: 'x', pointerType: 'mouse' }],
       },
       maxZoom: 25,
-      regions: ['plot'],
+      regions: ['plot', 'xAxis'],
     },
     { xAxisId: 0, yAxisId: 0 },
   );
@@ -348,6 +348,49 @@ describe('pen pan in a chart', () => {
     expect(tooltipActive()).toBe(true);
   });
 
+  it('pans once when the pen starts on a tick label that the pan removes', () => {
+    const { wrapper, zoom } = renderChart('raf', true);
+    pinchOut(wrapper);
+    const label = wrapper.querySelector('.recharts-xAxis-tick-labels text');
+    assertNotNull(label);
+    const start = { clientX: 150, clientY: 220 };
+
+    act(() => {
+      label.dispatchEvent(pointerEvent('pointerdown', { ...start, pointerType: 'pen' }));
+      label.dispatchEvent(touchEvent('touchstart', [{ ...start, touchType: 'stylus' }]));
+    });
+    for (const distance of [10, 25]) {
+      const at = { ...start, clientX: start.clientX - distance };
+      const stylusMove = touchEvent('touchmove', [{ ...at, touchType: 'stylus' }]);
+      act(() => {
+        window.dispatchEvent(pointerEvent('pointermove', { ...at, pointerType: 'pen' }));
+      });
+      expect(label.isConnected).toBe(false);
+      act(() => {
+        label.dispatchEvent(stylusMove);
+      });
+      expect(stylusMove.defaultPrevented).toBe(true);
+    }
+
+    expect(zoom()?.x?.start).toBeCloseTo(0.3);
+    expect(zoom()?.x?.end).toBeCloseTo(0.8);
+  });
+
+  it('keeps the tooltip of a hovering pen when it taps without moving', () => {
+    const { wrapper, tooltipActive } = renderChart('raf', true);
+    act(() => {
+      fireEvent.mouseOver(wrapper, PLOT_CENTER);
+      vi.runOnlyPendingTimers();
+    });
+    act(() => {
+      wrapper.dispatchEvent(pointerEvent('pointerdown', { ...PLOT_CENTER, pointerType: 'pen' }));
+      wrapper.dispatchEvent(pointerEvent('pointerup', { ...PLOT_CENTER, pointerType: 'pen' }));
+      vi.runOnlyPendingTimers();
+    });
+
+    expect(tooltipActive()).toBe(true);
+  });
+
   it('cancels a queued finger tooltip update when a pen pan starts', () => {
     const { wrapper, tooltipActive } = renderChart('raf', true);
     pinchOut(wrapper);
@@ -358,6 +401,7 @@ describe('pen pan in a chart', () => {
     expect(tooltipActive()).toBe(false);
     act(() => {
       wrapper.dispatchEvent(pointerEvent('pointerdown', { ...PLOT_CENTER, pointerType: 'pen' }));
+      wrapper.dispatchEvent(pointerEvent('pointermove', { ...finger, pointerType: 'pen' }));
       vi.runOnlyPendingTimers();
     });
     expect(tooltipActive()).toBe(false);

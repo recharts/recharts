@@ -193,6 +193,10 @@ function isStylusTouch(touch: Touch): boolean {
   return 'touchType' in touch && touch.touchType === 'stylus';
 }
 
+function isTouchEvent(event: Event): event is TouchEvent {
+  return 'touches' in event;
+}
+
 function isPointerEvent(event: Event): event is PointerEvent {
   return 'pointerId' in event;
 }
@@ -300,10 +304,6 @@ export function createPointerGestureMachine(): PointerGestureMachine {
     }
     const { action, dimensions, startPixels } = start;
     const penPan = action === 'pan' && event.pointerType === 'pen';
-    if (penPan) {
-      // A pen can hover, or send a mouseover, before it presses.
-      step.effects.push({ type: 'clearPointerTooltip' });
-    }
     presses.set(press.pointerId, press);
     drag = { ...start, pointerId: event.pointerId, penPan, lastX: event.clientX, lastY: event.clientY };
     step.matches.push(`pointer.${action}`);
@@ -313,7 +313,8 @@ export function createPointerGestureMachine(): PointerGestureMachine {
   };
 
   const onPointerMove = (event: PointerEvent, geometry: PointerGeometry): void => {
-    if (!presses.has(event.pointerId)) {
+    const press = presses.get(event.pointerId);
+    if (press == null) {
       return;
     }
     /*
@@ -325,6 +326,7 @@ export function createPointerGestureMachine(): PointerGestureMachine {
       endPress(event.pointerId);
       return;
     }
+    const wasDragged = press.dragged;
     recordMovement(event);
     if (drag == null || drag.pointerId !== event.pointerId) {
       return;
@@ -334,9 +336,12 @@ export function createPointerGestureMachine(): PointerGestureMachine {
       step.effects.push(...panWithDrag(geometry, drag.dimensions, { clientX: drag.lastX, clientY: drag.lastY }, event));
       drag.lastX = event.clientX;
       drag.lastY = event.clientY;
-      // A pan only moves the view: keep the active tooltip on its data point, not under the pointer.
-      if (!drag.penPan) {
+      if (!drag.penPan || !press.dragged) {
+        // A pan only moves the view: keep the active tooltip on its data point, not under the pointer.
         step.effects.push({ type: 'refreshPointer' });
+      } else if (!wasDragged) {
+        // Hide the tooltip once the pen drags, and not on its press: a tap leaves the tooltip alone.
+        step.effects.push({ type: 'clearPointerTooltip' });
       }
       return;
     }
@@ -550,16 +555,39 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     }
   };
 
+  const stylusTouchOptions = { capture: true, passive: false };
+  let stylusTargets = new AbortController();
+
+  /*
+   * Panning re-renders the axis ticks, and the moves of a touch that started on a removed tick label no
+   * longer pass through the chart element. Listen on the target too. The touch gesture does the same,
+   * but only as the touchstart bubbles, so this listener runs first.
+   */
+  const trackStylusTarget = (event: TouchEvent): void => {
+    if (event.touches.length === 1) {
+      stylusTargets.abort();
+      stylusTargets = new AbortController();
+    }
+    if (event.target !== api.element) {
+      const { signal } = stylusTargets;
+      // eslint-disable-next-line @typescript-eslint/no-use-before-define
+      event.target?.addEventListener('touchmove', onStylusTouch, { ...stylusTouchOptions, signal });
+    }
+  };
+
   /*
    * iPadOS reports an Apple Pencil stroke through both Pointer Events and Touch Events. While the pen
    * pans, claim its touch moves, so that neither the page, the touch gesture nor the tooltip follows
    * them. The press of a lone pen is not claimed: it can still become a tap or a double-tap.
    */
-  const onStylusTouch = (event: TouchEvent): void => {
-    if (!Array.from(event.touches).some(isStylusTouch)) {
+  const onStylusTouch = (event: Event): void => {
+    if (!isTouchEvent(event) || !Array.from(event.touches).some(isStylusTouch)) {
       return;
     }
     const isStart = event.type === 'touchstart';
+    if (isStart) {
+      trackStylusTarget(event);
+    }
     if (isStart && event.touches.length === 1) {
       return;
     }
@@ -593,7 +621,6 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
   };
 
   // Claim the stylus touch before the touch gesture and React's tooltip handler receive it.
-  const stylusTouchOptions = { capture: true, passive: false };
   api.element.addEventListener('touchstart', onStylusTouch, stylusTouchOptions);
   api.element.addEventListener('touchmove', onStylusTouch, stylusTouchOptions);
   api.element.addEventListener('pointerdown', owner.resetClaim, true);
@@ -601,6 +628,7 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
   return () => {
     api.element.removeEventListener('touchstart', onStylusTouch, stylusTouchOptions);
     api.element.removeEventListener('touchmove', onStylusTouch, stylusTouchOptions);
+    stylusTargets.abort();
     api.element.removeEventListener('pointerdown', owner.resetClaim, true);
     api.element.removeEventListener('pointerdown', onEvent);
     // Only clears a selection in progress; the event is not read.
