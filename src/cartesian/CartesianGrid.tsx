@@ -3,19 +3,25 @@ import { ReactElement, SVGProps } from 'react';
 
 import { warn } from '../util/LogUtils';
 import { isNumber } from '../util/DataUtils';
-import { ChartOffsetInternal } from '../util/types';
+import { CartesianTickItem, ChartOffsetInternal } from '../util/types';
 
 import { AxisPropsNeededForTicksGenerator, getCoordinatesOfGrid, getTicksOfAxis } from '../util/ChartUtils';
 import { getTicks, GetTicksInput } from './getTicks';
 import { defaultCartesianAxisProps } from './CartesianAxis';
 import { useChartHeight, useChartWidth, useOffsetInternal } from '../context/chartLayoutContext';
 import { AxisId } from '../state/cartesianAxisSlice';
-import { selectAxisPropsNeededForCartesianGridTicksGenerator } from '../state/selectors/axisSelectors';
+import {
+  selectAxisPropsNeededForCartesianGridTicksGenerator,
+  selectTicksOfAxis,
+} from '../state/selectors/axisSelectors';
 import { selectIsZoomed } from '../state/selectors/zoomSelectors';
 import { useAppSelector } from '../state/hooks';
+import { ChooseTicks, useTickChoosers, useZoomAnimation } from '../animation/zoomAnimationRegistry';
 import { RechartsRootState } from '../state/store';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
+import { useUniqueId } from '../util/useUniqueId';
 import { useClipPathId } from '../container/ClipPathProvider';
+import { isFullViewport } from '../util/zoom/viewport';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
 import { isPositiveNumber } from '../util/isWellBehavedNumber';
@@ -467,48 +473,66 @@ function getTickFontStyle(tick: unknown): TickFontStyle {
   return { fontSize, letterSpacing };
 }
 
-const defaultVerticalCoordinatesGenerator: VerticalCoordinatesGenerator = (
-  { xAxis, width, height, offset },
-  syncWithTicks,
-) => {
-  const { fontSize, letterSpacing } = getTickFontStyle(xAxis?.tick);
-  return getCoordinatesOfGrid(
-    getTicks(
-      {
-        ...defaultCartesianAxisProps,
-        ...xAxis,
-        ticks: getTicksOfAxis(xAxis, true),
-        viewBox: { x: 0, y: 0, width, height },
-      },
-      fontSize,
-      letterSpacing,
-    ),
-    offset.left,
-    offset.left + offset.width,
-    syncWithTicks,
+const createDefaultVerticalCoordinatesGenerator =
+  (chooseTicks: ChooseTicks, axisTicks: ReadonlyArray<CartesianTickItem> | undefined): VerticalCoordinatesGenerator =>
+  ({ xAxis, width, height, offset }, syncWithTicks) => {
+    const { fontSize, letterSpacing } = getTickFontStyle(xAxis?.tick);
+    return getCoordinatesOfGrid(
+      chooseTicks(
+        {
+          ...defaultCartesianAxisProps,
+          ...xAxis,
+          ticks: axisTicks ?? getTicksOfAxis(xAxis, true),
+          viewBox: { x: 0, y: 0, width, height },
+        },
+        fontSize,
+        letterSpacing,
+      ),
+      offset.left,
+      offset.left + offset.width,
+      syncWithTicks,
+    );
+  };
+const createDefaultHorizontalCoordinatesGenerator =
+  (chooseTicks: ChooseTicks, axisTicks: ReadonlyArray<CartesianTickItem> | undefined): HorizontalCoordinatesGenerator =>
+  ({ yAxis, width, height, offset }, syncWithTicks) => {
+    const { fontSize, letterSpacing } = getTickFontStyle(yAxis?.tick);
+    return getCoordinatesOfGrid(
+      chooseTicks(
+        {
+          ...defaultCartesianAxisProps,
+          ...yAxis,
+          ticks: axisTicks ?? getTicksOfAxis(yAxis, true),
+          viewBox: { x: 0, y: 0, width, height },
+        },
+        fontSize,
+        letterSpacing,
+      ),
+      offset.top,
+      offset.top + offset.height,
+      syncWithTicks,
+    );
+  };
+
+/**
+ * A zoomed axis has different ticks than its domain alone would give: a number axis makes them for the part of
+ * the domain that is visible. So the grid of a zoomed axis takes the very same ticks as the axis.
+ *
+ * @returns `undefined` when the axis is not zoomed: then its ticks follow from its settings
+ */
+function useTicksOfZoomedAxis(
+  axisType: 'xAxis' | 'yAxis',
+  axisId: AxisId,
+  zoomed: boolean,
+): ReadonlyArray<CartesianTickItem> | undefined {
+  const { selectTicks = selectTicksOfAxis } = useZoomAnimation();
+  const isPanorama = usePanoramaId();
+  // The panorama of a Brush shows the whole domain, however far the chart is zoomed.
+  return useAppSelector(state =>
+    zoomed && !isPanorama ? selectTicks(state, axisType, axisId, isPanorama) : undefined,
   );
-};
-const defaultHorizontalCoordinatesGenerator: HorizontalCoordinatesGenerator = (
-  { yAxis, width, height, offset },
-  syncWithTicks,
-) => {
-  const { fontSize, letterSpacing } = getTickFontStyle(yAxis?.tick);
-  return getCoordinatesOfGrid(
-    getTicks(
-      {
-        ...defaultCartesianAxisProps,
-        ...yAxis,
-        ticks: getTicksOfAxis(yAxis, true),
-        viewBox: { x: 0, y: 0, width, height },
-      },
-      fontSize,
-      letterSpacing,
-    ),
-    offset.top,
-    offset.top + offset.height,
-    syncWithTicks,
-  );
-};
+}
+
 function areGridAxisScalesEqual(
   a: AxisPropsForCartesianGridTicksGeneration['scale'],
   b: AxisPropsForCartesianGridTicksGeneration['scale'],
@@ -578,6 +602,25 @@ const defaultLegacyGridThemeProps: ColorStyles2D = {
 };
 
 /**
+ * One dimension of the clip area of the grid lines: the plot area when the dimension is zoomed, otherwise
+ * the plot area and the grid together, padded by half their size on both sides.
+ */
+function linesClipSpan(
+  zoomed: boolean,
+  plotStart: number,
+  plotSize: number,
+  gridStart: number,
+  gridSize: number,
+): [start: number, size: number] {
+  if (zoomed) {
+    return [plotStart, plotSize];
+  }
+  const start = Math.min(plotStart, gridStart);
+  const size = Math.max(plotStart + plotSize, gridStart + gridSize) - start;
+  return [start - size / 2, size * 2];
+}
+
+/**
  * Renders background grid with lines and fill colors in a Cartesian chart.
  *
  * @consumes CartesianChartContext
@@ -610,9 +653,16 @@ export function CartesianGrid(propsWithFillObjects: Props) {
   const { xAxisId, yAxisId, x, y, width, height, syncWithTicks, horizontalValues, verticalValues } =
     propsIncludingDefaults;
 
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const isZoomed = useAppSelector(selectIsZoomed);
-  const clipPathId = useClipPathId();
+  const zoomedX = useAppSelector(state => !isFullViewport(state.zoom.viewport.x)) ?? false;
+  const zoomedY = useAppSelector(state => !isFullViewport(state.zoom.viewport.y)) ?? false;
+  const xTickChoosers = useTickChoosers('xAxis', xAxisId);
+  const yTickChoosers = useTickChoosers('yAxis', yAxisId);
+  const zoomedXAxisTicks = useTicksOfZoomedAxis('xAxis', xAxisId, zoomedX);
+  const zoomedYAxisTicks = useTicksOfZoomedAxis('yAxis', yAxisId, zoomedY);
+  const plotClipPathId = useClipPathId();
+  const gridLinesClipPathId = useUniqueId('recharts-grid-lines-clip');
   const selectXAxis = React.useCallback(
     (state: RechartsRootState) =>
       selectAxisPropsNeededForCartesianGridTicksGenerator(state, 'xAxis', xAxisId, isPanorama),
@@ -657,10 +707,18 @@ export function CartesianGrid(propsWithFillObjects: Props) {
    * Not a bad thing per se but also not necessary.
    */
   const verticalCoordinatesGenerator =
-    propsIncludingDefaults.verticalCoordinatesGenerator || defaultVerticalCoordinatesGenerator;
+    propsIncludingDefaults.verticalCoordinatesGenerator ||
+    createDefaultVerticalCoordinatesGenerator(
+      xTickChoosers?.chooseGridTicks ?? getTicks,
+      verticalValues?.length ? undefined : zoomedXAxisTicks,
+    );
 
   const horizontalCoordinatesGenerator =
-    propsIncludingDefaults.horizontalCoordinatesGenerator || defaultHorizontalCoordinatesGenerator;
+    propsIncludingDefaults.horizontalCoordinatesGenerator ||
+    createDefaultHorizontalCoordinatesGenerator(
+      yTickChoosers?.chooseGridTicks ?? getTicks,
+      horizontalValues?.length ? undefined : zoomedYAxisTicks,
+    );
 
   let { horizontalPoints, verticalPoints } = propsIncludingDefaults;
 
@@ -729,12 +787,26 @@ export function CartesianGrid(propsWithFillObjects: Props) {
     verticalPoints = verticalPoints?.filter(p => p >= x - 0.5 && p <= x + width + 0.5);
   }
 
+  /*
+   * The background and the stripes are clipped to the plot area, as everything else in a zoomed chart.
+   * The grid lines are clipped to the plot area only along the zoomed dimensions: the lines along the
+   * plot edges of a dimension that is not zoomed keep their whole stroke, as they do without zoom.
+   * Both groups render with or without zoom, so zooming changes only their clip path and does not
+   * remount the lines or stripes, including any custom elements that render them.
+   */
+  const linesClipX = linesClipSpan(zoomedX, offset.left, offset.width, x, width);
+  const linesClipY = linesClipSpan(zoomedY, offset.top, offset.height, y, height);
+
   return (
     <ZIndexLayer zIndex={propsIncludingDefaults.zIndex}>
-      <g
-        className="recharts-cartesian-grid"
-        clipPath={isZoomed && clipPathId != null ? `url(#${clipPathId})` : undefined}
-      >
+      <g className="recharts-cartesian-grid">
+        {isZoomed && (
+          <defs>
+            <clipPath id={gridLinesClipPathId}>
+              <rect x={linesClipX[0]} y={linesClipY[0]} width={linesClipX[1]} height={linesClipY[1]} />
+            </clipPath>
+          </defs>
+        )}
         {(background.definition != null ||
           horizontalStripes.definitions != null ||
           verticalStripes.definitions != null) && (
@@ -744,36 +816,40 @@ export function CartesianGrid(propsWithFillObjects: Props) {
             {verticalStripes.definitions}
           </defs>
         )}
-        <Background
-          fill={background.paint}
-          fillOpacity={themeProps.fillOpacity}
-          x={propsIncludingDefaults.x}
-          y={propsIncludingDefaults.y}
-          width={propsIncludingDefaults.width}
-          height={propsIncludingDefaults.height}
-          ry={propsIncludingDefaults.ry}
-        />
+        <g clipPath={isZoomed && plotClipPathId != null ? `url(#${plotClipPathId})` : undefined}>
+          <Background
+            fill={background.paint}
+            fillOpacity={themeProps.fillOpacity}
+            x={propsIncludingDefaults.x}
+            y={propsIncludingDefaults.y}
+            width={propsIncludingDefaults.width}
+            height={propsIncludingDefaults.height}
+            ry={propsIncludingDefaults.ry}
+          />
 
-        <HorizontalStripes {...propsIncludingDefaults} horizontalPoints={horizontalPoints} />
-        <VerticalStripes {...propsIncludingDefaults} verticalPoints={verticalPoints} />
+          <HorizontalStripes {...propsIncludingDefaults} horizontalPoints={horizontalPoints} />
+          <VerticalStripes {...propsIncludingDefaults} verticalPoints={verticalPoints} />
+        </g>
 
-        <HorizontalGridLines
-          {...propsIncludingDefaults}
-          {...themeProps}
-          offset={offset}
-          horizontalPoints={horizontalPoints}
-          xAxis={xAxis}
-          yAxis={yAxis}
-        />
+        <g clipPath={isZoomed ? `url(#${gridLinesClipPathId})` : undefined}>
+          <HorizontalGridLines
+            {...propsIncludingDefaults}
+            {...themeProps}
+            offset={offset}
+            horizontalPoints={horizontalPoints}
+            xAxis={xAxis}
+            yAxis={yAxis}
+          />
 
-        <VerticalGridLines
-          {...propsIncludingDefaults}
-          {...themeProps}
-          offset={offset}
-          verticalPoints={verticalPoints}
-          xAxis={xAxis}
-          yAxis={yAxis}
-        />
+          <VerticalGridLines
+            {...propsIncludingDefaults}
+            {...themeProps}
+            offset={offset}
+            verticalPoints={verticalPoints}
+            xAxis={xAxis}
+            yAxis={yAxis}
+          />
+        </g>
       </g>
     </ZIndexLayer>
   );

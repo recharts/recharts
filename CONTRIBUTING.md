@@ -53,6 +53,13 @@ To observe what the website will look like, run:
 npm run start -w www
 ```
 
+## Examples
+
+To show how a feature or use case works, add an example to the website in `www`.
+[`.agents/skills/example/SKILL.md`](/.agents/skills/example/SKILL.md) explains how.
+
+Please do not add new Storybook stories. Storybook is deprecated and will be removed.
+
 ## <a name="license"></a>License
 
 By contributing to Recharts, you agree that your contributions will be licensed under its MIT license.

@@ -69,6 +69,7 @@ export function clampDimensionToMaxZoom(current: AxisViewport, maxZoom: number):
  * Same clamp, but anchored: whichever edge moved least compared to `previous` stays fixed and only
  * the other edge gives. This is what window editors (brush travellers, minimap resize handles)
  * want - the handle being dragged hits the limit while the opposite edge does not jump around.
+ * Near an axis edge the fixed edge is shifted only as needed to keep the window inside `[0, 1]`.
  */
 export function clampDimensionToMaxZoomAnchored(
   next: AxisViewport,
@@ -83,10 +84,13 @@ export function clampDimensionToMaxZoomAnchored(
   }
   const startMoved = Math.abs(next.start - previous.start);
   const endMoved = Math.abs(next.end - previous.end);
+  // shift, never clip, so the window keeps its target width when the anchored edge is near an axis edge
   if (startMoved <= endMoved) {
-    return clampViewport({ start: next.start, end: next.start + targetWidth });
+    const start = Math.min(Math.max(next.start, 0), 1 - targetWidth);
+    return clampViewport({ start, end: start + targetWidth });
   }
-  return clampViewport({ start: next.end - targetWidth, end: next.end });
+  const end = Math.max(Math.min(next.end, 1), targetWidth);
+  return clampViewport({ start: end - targetWidth, end });
 }
 
 /**
@@ -109,8 +113,9 @@ export function selectDimension(
   const minWidth = Math.min(1 / maxZoom, width);
   if (end - start < minWidth) {
     const mid = (start + end) / 2;
-    start = mid - minWidth / 2;
-    end = mid + minWidth / 2;
+    // shift, never clip, so the window keeps `minWidth` when the selection is near an axis edge
+    start = Math.min(Math.max(mid - minWidth / 2, 0), 1 - minWidth);
+    end = start + minWidth;
   }
 
   return clampViewport({ start, end });

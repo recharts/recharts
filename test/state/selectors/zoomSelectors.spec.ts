@@ -11,9 +11,9 @@ import {
   selectAxisViewport,
   selectIsZoomed,
   selectAriaKeyShortcuts,
-  selectZoomGestureSettings,
   selectZoom,
 } from '../../../src/state/selectors/zoomSelectors';
+import { selectZoomGestureSettings } from '../../../src/chart/zoom/zoomGestureSelectors';
 import { FULL_VIEWPORT } from '../../../src/util/zoom/viewport';
 
 describe('zoom selectors', () => {

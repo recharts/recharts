@@ -37,7 +37,6 @@ import {
   TrapezoidViewBox,
 } from '../util/types';
 import { clsx } from '../util/clsx';
-import { isClipDot } from '../util/ReactUtils';
 import type { LegendPayload } from '../component/DefaultLegendContent';
 import { Formatter } from '../component/DefaultTooltipContent';
 import { ActivePoints } from '../component/ActivePoints';
@@ -47,7 +46,7 @@ import { GraphicalItemClipPath, useNeedsClip } from './GraphicalItemClipPath';
 import { BaseAxisWithScale } from '../state/selectors/axisSelectors';
 import { ChartData } from '../state/chartDataSlice';
 import { AreaPointItem, ComputedArea, selectArea } from '../state/selectors/areaSelectors';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
 import { useCartesianChartLayout, useChartLayout } from '../context/chartLayoutContext';
 import { SetLegendPayload } from '../state/SetLegendPayload';
 import { useAppSelector } from '../state/hooks';
@@ -61,7 +60,8 @@ import { RegisterGraphicalItemId } from '../context/RegisterGraphicalItemId';
 import { AreaSettings } from '../state/types/AreaSettings';
 import { SetCartesianGraphicalItem } from '../state/SetGraphicalItem';
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
-import { getRadiusAndStrokeWidthFromDot } from '../util/getRadiusAndStrokeWidthFromDot';
+import { getMaxDotSize } from '../util/getMaxDotSize';
+import { useIsDotOffScreen } from './useIsDotOffScreen';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
 import { Shape } from '../util/ActiveShapeUtils';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
@@ -626,6 +626,7 @@ function AreaDotsWrapper({
 }) {
   const { needClip, dot, dataKey, dotFill, unthemedColors, ...propsWithoutDotFill } = props;
   const areaProps: DotsDotProps = svgPropertiesNoEvents(propsWithoutDotFill);
+  const isOffScreen = useIsDotOffScreen(points, props);
 
   return (
     <Dots
@@ -638,6 +639,7 @@ function AreaDotsWrapper({
       unthemedColors={unthemedColors}
       needClip={needClip}
       clipPathId={clipPathId}
+      isOffScreen={isOffScreen}
     />
   );
 }
@@ -829,6 +831,8 @@ function AreaWithAnimation({
     zoomedGeometry,
     zoomProjection,
     layout === 'vertical' ? projectVerticalArea : projectHorizontalArea,
+    undefined,
+    isAnimationActive === false,
   );
   const { animationInput } = zoomAware;
   const zoomAwareInterpolate = useZoomAwareInterpolator(
@@ -836,6 +840,7 @@ function AreaWithAnimation({
     defaultAreaAnimateItems,
     zoomProjection,
     projectCoordinates,
+    isAnimationActive === false,
   );
   // Animate in un-zoomed positions; every frame is projected with the current zoom before rendering.
   const { points: animatedPoints, baseLine: animatedBaseLine } = zoomAware.geometry;
@@ -874,6 +879,7 @@ function AreaWithAnimation({
       onAnimationStart={handleAnimationStart}
       onAnimationEnd={handleAnimationEnd}
       animationInterpolateFn={zoomAwareInterpolate}
+      isFinalFrameTarget={animationInterpolateFn === defaultAreaAnimateItems}
       animationMatchBy={animationMatchBy}
       layout={layout}
     >
@@ -940,8 +946,7 @@ function RenderArea({ needClip, clipPathId, props }: { needClip: boolean; clipPa
 
 class AreaWithState extends PureComponent<InternalProps> {
   render() {
-    const { hide, dot, points, className, top, left, needClip, xAxisId, yAxisId, width, height, id, baseLine, zIndex } =
-      this.props;
+    const { hide, dot, points, className, needClip, xAxisId, yAxisId, id, baseLine, zIndex } = this.props;
 
     if (hide) {
       return null;
@@ -949,10 +954,15 @@ class AreaWithState extends PureComponent<InternalProps> {
 
     const layerClass = clsx('recharts-area', className);
     const clipPathId = id;
-    const { r, strokeWidth } = getRadiusAndStrokeWidthFromDot(dot);
-    const clipDot = isClipDot(dot);
-    const dotSize = r * 2 + strokeWidth;
-    const activePointsClipPath = needClip ? `url(#clipPath-${clipDot ? '' : 'dots-'}${clipPathId})` : undefined;
+    const dotSize = needClip
+      ? getMaxDotSize({
+          dot,
+          activeDot: this.props.activeDot,
+          seriesR: this.props.r,
+          seriesStrokeWidth: this.props.strokeWidth,
+          points,
+        })
+      : undefined;
     const { fillObject, fill } = this.props;
 
     return (
@@ -965,17 +975,7 @@ class AreaWithState extends PureComponent<InternalProps> {
           )}
           {needClip && (
             <defs>
-              <GraphicalItemClipPath clipPathId={clipPathId} xAxisId={xAxisId} yAxisId={yAxisId} />
-              {!clipDot && (
-                <clipPath id={`clipPath-dots-${clipPathId}`}>
-                  <rect
-                    x={left - dotSize / 2}
-                    y={top - dotSize / 2}
-                    width={width + dotSize}
-                    height={height + dotSize}
-                  />
-                </clipPath>
-              )}
+              <GraphicalItemClipPath clipPathId={clipPathId} xAxisId={xAxisId} yAxisId={yAxisId} dotSize={dotSize} />
             </defs>
           )}
           <SetLabelListClipArea xAxisId={xAxisId} yAxisId={yAxisId}>
@@ -987,7 +987,8 @@ class AreaWithState extends PureComponent<InternalProps> {
           mainColor={getLegendItemColor(this.props.stroke, this.props.fill)}
           itemDataKey={this.props.dataKey}
           activeDot={this.props.activeDot}
-          clipPath={activePointsClipPath}
+          needClip={needClip}
+          clipPathId={clipPathId}
           themedActiveStyles={this.props.themedActiveStyles}
         />
         {this.props.isRange && Array.isArray(baseLine) && (
@@ -996,7 +997,8 @@ class AreaWithState extends PureComponent<InternalProps> {
             mainColor={getLegendItemColor(this.props.stroke, this.props.fill)}
             itemDataKey={this.props.dataKey}
             activeDot={this.props.activeDot}
-            clipPath={activePointsClipPath}
+            needClip={needClip}
+            clipPathId={clipPathId}
             themedActiveStyles={this.props.themedActiveStyles}
           />
         )}
@@ -1028,7 +1030,7 @@ function AreaImpl<DataPointType, ValueAxisType>(
   } = props;
   const layout = useChartLayout();
   const { needClip } = useNeedsClip(xAxisId, yAxisId);
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
 
   const { points, isRange, baseLine } = useAppSelector(state => selectArea(state, props.id, isPanorama)) ?? {};
   const plotArea = usePlotArea();
@@ -1125,7 +1127,6 @@ export function computeArea({
   xAxis,
   yAxis,
   displayedData,
-  dataStartIndex,
   xAxisTicks,
   yAxisTicks,
   bandSize,
@@ -1138,7 +1139,6 @@ export function computeArea({
   xAxis: BaseAxisWithScale;
   yAxis: BaseAxisWithScale;
   displayedData: ChartData;
-  dataStartIndex: number;
   xAxisTicks: TickItem[];
   yAxisTicks: TickItem[];
   bandSize: number;
@@ -1153,7 +1153,7 @@ export function computeArea({
     let valueAsArray: ReadonlyArray<unknown> | undefined;
 
     if (hasStack) {
-      valueAsArray = stackedData[dataStartIndex + index];
+      valueAsArray = stackedData[index];
     } else {
       const rawValue = getValueByDataKey(entry, dataKey);
 
@@ -1262,7 +1262,7 @@ function AreaFn(propsWithFillObject: Props<any, any>) {
   );
   const dotFill =
     outsideProps.fill ?? (rechartsTheme == null ? props.fill : getLegendItemColor(props.stroke, theme?.fill));
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   // Report all props to Redux store first, before calling hooks, to avoid circular dependencies.
   const labelColors = useSeriesDataLabelColors(getLegendItemColor(props.stroke, props.fill));
   return (

@@ -1,8 +1,6 @@
-import { createSelector } from 'reselect';
 import { RechartsRootState } from '../store';
-import type { ZoomGestureSettings } from '../../chart/zoom/zoomGestureSettings';
 import { AxisViewport, isFullViewport } from '../../util/zoom/viewport';
-import type { ZoomDimension, ZoomGestureKind, ZoomGestureRegistration, ZoomState } from '../zoomSlice';
+import type { ZoomDimension, ZoomState } from '../zoomSlice';
 import { isZoomSupported } from '../../util/zoom/zoomSupport';
 
 /**
@@ -28,55 +26,24 @@ export const selectIsZoomed = (state: RechartsRootState): boolean =>
  */
 export const selectIsZoomSupported = (state: RechartsRootState): boolean => isZoomSupported(state.options.chartName);
 
-const noGestures: ZoomGestureSettings = {
-  wheel: null,
-  pointer: null,
-  keyboard: null,
-  touch: null,
-};
-
-function withGestureSettings<Kind extends ZoomGestureKind>(
-  gestures: ZoomGestureSettings,
-  { kind, settings }: ZoomGestureRegistration<Kind>,
-): ZoomGestureSettings {
-  return gestures[kind] == null ? { ...gestures, [kind]: settings } : gestures;
-}
-
-const selectZoomGestureRegistrations = (state: RechartsRootState) => state.zoom.gestures;
-
-export const selectInstalledZoomGestures = createSelector([selectZoomGestureRegistrations], registrations =>
-  Object.values(registrations).map(registration => ({
-    id: registration.id,
-    gestures: withGestureSettings(noGestures, registration),
-  })),
-);
-
-/**
- * The settings of the zoom gestures installed on the chart; a gesture that is not installed is `null`.
- *
- * When more than one component installs the same gesture, the one installed first handles its
- * input, and its settings show here.
- */
-export const selectZoomGestureSettings: (state: RechartsRootState) => ZoomGestureSettings = createSelector(
-  [selectZoomGestureRegistrations],
-  (registrations): ZoomGestureSettings => Object.values(registrations).reduce(withGestureSettings, noGestures),
-);
-
 /**
  * The `aria-keyshortcuts` value for the installed keyboard zoom gesture, or `null` when that
  * gesture is not installed. A `null` here means the chart surface must not carry the attribute.
+ *
+ * Every chart reads this, so it walks the registrations itself instead of merging all gesture
+ * settings with `selectZoomGestureSettings`, which only the zoom hooks bundle. With more than one
+ * keyboard gesture, it lists the shortcuts of all of them.
  */
-export const selectAriaKeyShortcuts = createSelector([selectInstalledZoomGestures], registrations => {
-  const shortcuts = new Set<string>();
-  let installed = false;
-  for (const { gestures } of registrations) {
-    if (gestures.keyboard != null) {
-      installed = true;
-      gestures.keyboard.ariaKeyShortcuts
-        .split(' ')
-        .filter(Boolean)
-        .forEach(key => shortcuts.add(key));
+export const selectAriaKeyShortcuts = (state: RechartsRootState): string | null => {
+  let shortcuts: Set<string> | null = null;
+  for (const { kind, settings } of Object.values(state.zoom.gestures)) {
+    // The type of a registration does not tie its settings to its kind, so `in` narrows them.
+    if (kind === 'keyboard' && 'ariaKeyShortcuts' in settings) {
+      shortcuts ??= new Set();
+      for (const shortcut of settings.ariaKeyShortcuts.split(' ').filter(Boolean)) {
+        shortcuts.add(shortcut);
+      }
     }
   }
-  return installed ? Array.from(shortcuts).join(' ') : null;
-});
+  return shortcuts == null ? null : Array.from(shortcuts).join(' ');
+};

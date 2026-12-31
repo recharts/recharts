@@ -6,9 +6,9 @@ import type { ZoomViewport } from '../../util/zoom/viewport';
 import { useZoomGesture, useZoomGestureRegistration, ZoomAxisIds } from './useZoomApi';
 import type { AxisId } from '../../state/cartesianAxisSlice';
 import { defaultZoomTouchBindings, installTouchGesture, TouchGestureConfig, ZoomTouchBindings } from './touchGesture';
-import type { ZoomTouchGestureSettings } from './zoomGestureSettings';
+import type { ChartRegion, ZoomTouchGestureSettings } from './zoomGestureSettings';
 import { SelectionOverlay } from './SelectionOverlay';
-import { gestureRegions, useZoomGestureEnabled } from './zoomGestureComponent';
+import { defaultZoomRegions, useZoomGestureEnabled } from './zoomGestureComponent';
 
 /**
  * Props for {@link ZoomTouch}.
@@ -30,10 +30,13 @@ export type ZoomTouchProps = {
    */
   zoomFactor?: number;
   /**
-   * Gestures on the axis bands around the plot: wheel over an axis zooms only that axis, and a drag
-   * on an axis pans only that axis. @defaultValue true
+   * Where these gestures may start: over the plot, or over the band of the x or y axis around it.
+   * Over an axis they change only that axis; the `axis` of a binding can limit them further.
+   * Add `'brush'` for a double-tap over a `Brush`, which then changes only the axis of the Brush.
+   * Drags there always move the Brush itself, and a pinch there is not supported.
+   * Elsewhere the input is left to the page. @defaultValue ["plot","xAxis","yAxis"]
    */
-  axisInteractions?: boolean;
+  regions?: ReadonlyArray<ChartRegion>;
   /** Finger spread (px) before a pinch starts zooming, so small two-finger moves stay a pure pan. @defaultValue 12 */
   pinchThreshold?: number;
   /**
@@ -53,13 +56,14 @@ export type ZoomTouchProps = {
   selectionStyle?: CSSProperties;
   /**
    * The id of the XAxis whose direction these gestures follow: on a reversed axis, panning to the
-   * right moves toward the start of the data. Required when the chart has more than one XAxis.
+   * right moves toward the start of the data. Pass it whenever that XAxis has an `xAxisId`
+   * other than the default, even if it is the only one.
    * @defaultValue 0
    */
   xAxisId?: AxisId;
   /**
-   * The id of the YAxis whose direction these gestures follow. Required when the chart has more
-   * than one YAxis.
+   * The id of the YAxis whose direction these gestures follow. Pass it whenever that YAxis
+   * has a `yAxisId` other than the default, even if it is the only one.
    * @defaultValue 0
    */
   yAxisId?: AxisId;
@@ -71,7 +75,7 @@ export type ZoomTouchProps = {
 export const zoomTouchDefaultProps = {
   maxZoom: DEFAULT_MAX_ZOOM,
   zoomFactor: DEFAULT_ZOOM_FACTOR,
-  axisInteractions: true,
+  regions: defaultZoomRegions,
   pinchThreshold: 12,
   bindings: defaultZoomTouchBindings,
   xAxisId: 0,
@@ -113,17 +117,17 @@ function TouchGesture({
  */
 export function ZoomTouch(outsideProps: ZoomTouchProps) {
   const props = resolveDefaultProps(outsideProps, zoomTouchDefaultProps);
-  const { maxZoom, zoomFactor, axisInteractions, pinchThreshold, bindings, onSelect, xAxisId, yAxisId } = props;
+  const { maxZoom, zoomFactor, regions, pinchThreshold, bindings, onSelect, xAxisId, yAxisId } = props;
   const enabled = useZoomGestureEnabled();
   const settings = useMemo(
     (): ZoomTouchGestureSettings => ({
       maxZoom,
-      regions: gestureRegions(axisInteractions),
+      regions,
       pinchThreshold,
       zoomFactor,
       bindings,
     }),
-    [maxZoom, axisInteractions, pinchThreshold, zoomFactor, bindings],
+    [maxZoom, regions, pinchThreshold, zoomFactor, bindings],
   );
   const config = useMemo((): TouchGestureConfig => ({ ...settings, onSelect }), [settings, onSelect]);
   if (!enabled) {

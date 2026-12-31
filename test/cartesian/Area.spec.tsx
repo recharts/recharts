@@ -1393,7 +1393,6 @@ describe('computeArea', () => {
         [5, 10],
         [6, 12],
       ],
-      dataStartIndex: 0,
       areaSettings,
       layout: 'horizontal',
       // @ts-expect-error incomplete mock
@@ -1455,7 +1454,6 @@ describe('computeArea', () => {
         [5, 10],
         [6, 12],
       ],
-      dataStartIndex: 0,
       areaSettings,
       layout: 'vertical',
       // @ts-expect-error incomplete mock
@@ -1517,7 +1515,6 @@ describe('computeArea', () => {
         [5, 10],
         [6, 12],
       ],
-      dataStartIndex: 0,
       areaSettings,
       layout: 'vertical',
       // @ts-expect-error incomplete mock

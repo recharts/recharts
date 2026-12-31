@@ -14,9 +14,9 @@ import {
 } from './pointerGesture';
 import { DoubleClickGestureConfig, installDoubleClickGesture } from './doubleClickGesture';
 import { doubleClickGestureConfig, pointerGestureConfig } from './zoomGestureConfigs';
-import type { ZoomPointerGestureSettings } from './zoomGestureSettings';
+import type { ChartRegion, ZoomPointerGestureSettings } from './zoomGestureSettings';
 import { SelectionOverlay } from './SelectionOverlay';
-import { gestureRegions, useZoomGestureEnabled } from './zoomGestureComponent';
+import { defaultZoomRegions, useZoomGestureEnabled } from './zoomGestureComponent';
 
 /**
  * Props for {@link ZoomPointer}.
@@ -38,10 +38,13 @@ export type ZoomPointerProps = {
    */
   zoomFactor?: number;
   /**
-   * Gestures on the axis bands around the plot: wheel over an axis zooms only that axis, and a drag
-   * on an axis pans only that axis. @defaultValue true
+   * Where these gestures may start: over the plot, or over the band of the x or y axis around it.
+   * Over an axis they change only that axis; the `axis` of a binding can limit them further.
+   * Add `'brush'` for a click and a double-click over a `Brush`, which then change only the axis of the Brush.
+   * Drags there always move the Brush itself.
+   * Elsewhere the input is left to the page. @defaultValue ["plot","xAxis","yAxis"]
    */
-  axisInteractions?: boolean;
+  regions?: ReadonlyArray<ChartRegion>;
   /**
    * The bindings of every action of this gesture; an empty list disables that action. Defaults to
    * `defaultZoomPointerBindings`.
@@ -59,13 +62,14 @@ export type ZoomPointerProps = {
   selectionStyle?: CSSProperties;
   /**
    * The id of the XAxis whose direction these gestures follow: on a reversed axis, panning to the
-   * right moves toward the start of the data. Required when the chart has more than one XAxis.
+   * right moves toward the start of the data. Pass it whenever that XAxis has an `xAxisId`
+   * other than the default, even if it is the only one.
    * @defaultValue 0
    */
   xAxisId?: AxisId;
   /**
-   * The id of the YAxis whose direction these gestures follow. Required when the chart has more
-   * than one YAxis.
+   * The id of the YAxis whose direction these gestures follow. Pass it whenever that YAxis
+   * has a `yAxisId` other than the default, even if it is the only one.
    * @defaultValue 0
    */
   yAxisId?: AxisId;
@@ -77,7 +81,7 @@ export type ZoomPointerProps = {
 export const zoomPointerDefaultProps = {
   maxZoom: DEFAULT_MAX_ZOOM,
   zoomFactor: DEFAULT_ZOOM_FACTOR,
-  axisInteractions: true,
+  regions: defaultZoomRegions,
   bindings: defaultZoomPointerBindings,
   xAxisId: 0,
   yAxisId: 0,
@@ -120,18 +124,18 @@ function PointerGesture({
  */
 export function ZoomPointer(outsideProps: ZoomPointerProps) {
   const props = resolveDefaultProps(outsideProps, zoomPointerDefaultProps);
-  const { maxZoom, zoomFactor, axisInteractions, bindings, onSelect, xAxisId, yAxisId } = props;
+  const { maxZoom, zoomFactor, regions, bindings, onSelect, xAxisId, yAxisId } = props;
   const enabled = useZoomGestureEnabled();
   // shared by the drag and the double-click, which must tell a double-click from the end of a drag
   const pointerState = useRef<PointerGestureState>({ lastPointer: null, dragged: false }).current;
   const settings = useMemo(
     (): ZoomPointerGestureSettings => ({
       maxZoom,
-      regions: gestureRegions(axisInteractions),
+      regions,
       zoomFactor,
       bindings,
     }),
-    [maxZoom, axisInteractions, zoomFactor, bindings],
+    [maxZoom, regions, zoomFactor, bindings],
   );
   const config = useMemo(
     () => pointerGestureConfig(settings, pointerState, onSelect),

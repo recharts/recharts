@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { forwardRef } from 'react';
+import { forwardRef, useMemo } from 'react';
 import { ChartOptions } from '../state/optionsSlice';
 import { RechartsStoreProvider } from '../state/RechartsStoreProvider';
 import { ChartDataContextProvider } from '../context/chartDataContext';
@@ -9,7 +9,6 @@ import { ReportEventSettings } from '../state/ReportEventSettings';
 import { CartesianChartProps, Margin, TooltipEventType } from '../util/types';
 import { TooltipPayloadSearcher } from '../state/tooltipSlice';
 import { CategoricalChart } from './CategoricalChart';
-import { ZoomAnimationRegistryProvider } from '../animation/zoomAnimationRegistry';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
 import { initialEventSettingsState } from '../state/eventSettingsSlice';
 
@@ -55,16 +54,19 @@ export const CartesianChart = forwardRef<SVGSVGElement, CartesianChartOptions>(f
     categoricalChartProps,
   } = props;
 
-  const options: ChartOptions = {
-    chartName,
-    defaultTooltipEventType,
-    validateTooltipEventTypes,
-    tooltipPayloadSearcher,
-    eventEmitter: undefined,
-  };
+  const preloadedState = useMemo(() => {
+    const options: ChartOptions = {
+      chartName,
+      defaultTooltipEventType,
+      validateTooltipEventTypes,
+      tooltipPayloadSearcher,
+      eventEmitter: undefined,
+    };
+    return { options };
+  }, [chartName, defaultTooltipEventType, validateTooltipEventTypes, tooltipPayloadSearcher]);
 
   return (
-    <RechartsStoreProvider preloadedState={{ options }} reduxStoreName={categoricalChartProps.id ?? chartName}>
+    <RechartsStoreProvider preloadedState={preloadedState} reduxStoreName={categoricalChartProps.id ?? chartName}>
       <ChartDataContextProvider chartData={categoricalChartProps.data} />
       <ReportMainChartProps layout={rootChartProps.layout} margin={rootChartProps.margin} />
       <ReportEventSettings
@@ -84,9 +86,7 @@ export const CartesianChart = forwardRef<SVGSVGElement, CartesianChartOptions>(f
         className={rootChartProps.className}
         reverseStackOrder={rootChartProps.reverseStackOrder}
       />
-      <ZoomAnimationRegistryProvider>
-        <CategoricalChart {...rootChartProps} ref={ref} />
-      </ZoomAnimationRegistryProvider>
+      <CategoricalChart {...rootChartProps} ref={ref} />
     </RechartsStoreProvider>
   );
 });

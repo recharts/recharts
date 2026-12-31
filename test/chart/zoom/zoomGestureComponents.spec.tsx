@@ -19,7 +19,7 @@ import {
 } from '../../../src';
 import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
-import { selectZoomGestureSettings } from '../../../src/state/selectors/zoomSelectors';
+import { selectZoomGestureSettings } from '../../../src/chart/zoom/zoomGestureSelectors';
 import { assertNotNull } from '../../helper/assertNotNull';
 
 const data = Array.from({ length: 10 }, (_, i) => ({ name: `#${i}`, value: i * 10 }));
@@ -76,7 +76,7 @@ describe('zoom gesture components', () => {
   });
 
   it('ZoomPointer installs only the pointer gesture', () => {
-    const { gestures } = renderChart(<ZoomPointer axisInteractions={false} zoomFactor={2} />);
+    const { gestures } = renderChart(<ZoomPointer regions={['plot']} zoomFactor={2} />);
 
     expect(gestures()).toEqual({
       wheel: null,

@@ -25,7 +25,12 @@ shared fixtures and mounts a story by its story id:
 // test-vr/tests/App.story.tsx
 import * as React from 'react';
 import { CartesianGrid, Legend, Line, LineChart, XAxis, YAxis } from '../../src';
-import { pageData } from '../../storybook/stories/data';
+
+const pageData = [
+  { name: 'Page A', uv: 400, pv: 2400 },
+  { name: 'Page B', uv: 300, pv: 4567 },
+  { name: 'Page C', uv: 300, pv: 1398 },
+];
 
 export const LineChartStory = () => (
   <LineChart width={800} height={500} data={pageData}>
@@ -73,6 +78,16 @@ testWithThemes('LineChartHasMultiSeries', async ({ mountStory }) => {
 
 Keep the JSX in the story file rather than declaring a component inside the spec. This lets the
 gallery resolve the story by id and keeps the same rendering path for tests and manual review.
+
+A "story" here is only a `test-vr` story file, not Storybook. Storybook is deprecated: do not import from
+`storybook/` in new tests, and do not add stories there.
+
+## Helpers
+
+The [`@recharts/devtools`](https://github.com/recharts/devtools) package has `generateMockData(length, seed)` for
+reproducible mock data and `RechartsDevtools`, which stories need to be inspectable in the gallery preview.
+For type-safe cartesian charts, use `createHorizontalChart` or `createVerticalChart`. See
+`.agents/skills/example/SKILL.md` for how to use them.
 
 ## Fixture and project structure
 

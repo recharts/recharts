@@ -11,13 +11,9 @@ import {
   selectRenderedTicksOfAxis,
 } from './state/selectors/axisSelectors';
 import { useAppDispatch, useAppSelector, useAppStateReader } from './state/hooks';
-import { useIsPanorama } from './context/PanoramaContext';
-import {
-  selectZoom,
-  selectIsZoomed,
-  selectIsZoomSupported,
-  selectZoomGestureSettings,
-} from './state/selectors/zoomSelectors';
+import { usePanoramaId } from './context/PanoramaContext';
+import { selectZoom, selectIsZoomed, selectIsZoomSupported } from './state/selectors/zoomSelectors';
+import { selectZoomGestureSettings } from './chart/zoom/zoomGestureSelectors';
 import type { ZoomGestureSettings } from './chart/zoom/zoomGestureSettings';
 import { setZoom, ZoomAxis, ZoomState } from './state/zoomSlice';
 import type { RechartsRootState } from './state/store';
@@ -30,6 +26,8 @@ import {
   panDimension,
   zoomDimension,
 } from './util/zoom/zoomActions';
+import { type DataIndexRange, isSameDataIndexes } from './util/zoom/dataIndexViewport';
+import { selectVisibleDataRange } from './state/selectors/visibleDataSelectors';
 import { axisIncludes } from './chart/zoom/ZoomGestureApi';
 import { useRegisterZoomAnimation } from './animation/zoomAnimationRegistry';
 import { zoomAwareAnimation } from './animation/zoomAwareAnimation';
@@ -47,12 +45,12 @@ import { ActiveLabel } from './synchronisation/types';
 import { BandPosition } from './util/scale/RechartsScale';
 
 export const useXAxis = (xAxisId: AxisId): BaseAxisWithScale | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return useAppSelector(state => selectAxisWithScale(state, 'xAxis', xAxisId, isPanorama));
 };
 
 export const useYAxis = (yAxisId: AxisId): BaseAxisWithScale | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return useAppSelector(state => selectAxisWithScale(state, 'yAxis', yAxisId, isPanorama));
 };
 
@@ -99,7 +97,7 @@ export type InverseScaleFunction = (pixelValue: number) => unknown;
  * @public
  */
 export const useXAxisScale = (xAxisId: AxisId = defaultAxisId): ScaleFunction | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const scale = useAppSelector(state => selectAxisScale(state, 'xAxis', xAxisId, isPanorama));
   return scale?.map;
 };
@@ -127,7 +125,7 @@ export const useXAxisScale = (xAxisId: AxisId = defaultAxisId): ScaleFunction | 
  * @public
  */
 export const useYAxisScale = (yAxisId: AxisId = defaultAxisId): ScaleFunction | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const scale = useAppSelector(state => selectAxisScale(state, 'yAxis', yAxisId, isPanorama));
   return scale?.map;
 };
@@ -159,7 +157,7 @@ export const useYAxisScale = (yAxisId: AxisId = defaultAxisId): ScaleFunction | 
  * @public
  */
 export const useXAxisInverseScale = (xAxisId: AxisId = defaultAxisId): InverseScaleFunction | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return useAppSelector(state => selectAxisInverseScale(state, 'xAxis', xAxisId, isPanorama));
 };
 
@@ -182,7 +180,7 @@ export const useXAxisInverseScale = (xAxisId: AxisId = defaultAxisId): InverseSc
  * @public
  */
 export const useXAxisInverseDataSnapScale = (xAxisId: AxisId = defaultAxisId): InverseScaleFunction | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return useAppSelector(state => selectAxisInverseDataSnapScale(state, 'xAxis', xAxisId, isPanorama));
 };
 
@@ -235,7 +233,7 @@ export const useXAxisInverseTickSnapScale = (xAxisId: AxisId = defaultAxisId): I
  * @public
  */
 export const useYAxisInverseScale = (yAxisId: AxisId = defaultAxisId): InverseScaleFunction | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return useAppSelector(state => selectAxisInverseScale(state, 'yAxis', yAxisId, isPanorama));
 };
 
@@ -258,7 +256,7 @@ export const useYAxisInverseScale = (yAxisId: AxisId = defaultAxisId): InverseSc
  * @public
  */
 export const useYAxisInverseDataSnapScale = (yAxisId: AxisId = defaultAxisId): InverseScaleFunction | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return useAppSelector(state => selectAxisInverseDataSnapScale(state, 'yAxis', yAxisId, isPanorama));
 };
 
@@ -612,6 +610,35 @@ export const useZoom = (options?: UseZoomOptions): UseZoomResult => {
 };
 
 /**
+ * Returns which rows of the chart `data` are visible in the current zoom viewport, as the indexes of the first
+ * and the last one, both included. When the chart is not zoomed, that is all of them. Use it, for example, to load
+ * more detailed data for the visible range, or to show how many rows are visible.
+ *
+ * The range follows the zoom however it changes: `ZoomAndPan`, `Brush`, {@link useZoom}, or a chart with the same
+ * `syncId`. The component renders again only when the indexes change, not with every step of a zoom or a pan,
+ * and the returned object stays the same until then, so it can be a dependency of an effect.
+ *
+ * Rows are measured along the categorical axis: the x axis, or the y axis in a chart with `layout="vertical"`.
+ * - Where the axis has bands, as with a `Bar`, a row counts as visible when any part of its band is.
+ * - Otherwise, a row counts when its point is visible. If there is no point in the viewport, both
+ *   indexes are of the point nearest to its middle.
+ * - If the data is not sorted along the axis, some of the rows between the two indexes can be off-screen.
+ *
+ * Returns `undefined` when the chart itself has no data, for example when each `<Line data={...}>` brings its own,
+ * when none of the rows has a value on the axis, and in charts that cannot be zoomed, such as polar charts.
+ *
+ * This hook must be used within a chart context (inside a `<LineChart>`, `<BarChart>`, etc.).
+ * This hook returns `undefined` if used outside a chart context.
+ *
+ * @returns Indexes of the first and the last visible row of the chart data, or undefined if there are none.
+ * @experimental
+ * @public
+ */
+export const useVisibleDataRange = (): DataIndexRange | undefined => {
+  return useAppSelector<DataIndexRange | undefined>(selectVisibleDataRange, isSameDataIndexes);
+};
+
+/**
  * Read which zoom gestures `ZoomAndPan` installed on the chart and how they are bound: their axis,
  * regions, factors and bindings: those passed to `ZoomAndPan`, or the defaults, such as
  * `defaultZoomWheelBindings`, for a gesture that is just switched on. A gesture that is switched off is `null`, and so is
@@ -665,8 +692,9 @@ export const useActiveTooltipDataPoints = <T = unknown>(): ReadonlyArray<T> | un
  *
  * The values of the domain are calculated based on the data and the `dataKey` of the axis.
  *
- * If the chart has a Brush, the domain will be filtered to the brushed indexes if the hook is used outside a Brush context,
- * and the full domain will be returned if the hook is used inside a Brush context.
+ * The domain covers all the data, also when a Brush or zoom shows only a part of it. The exception is the value axis
+ * of a chart with a Brush and without `ZoomAndPan`: its domain fits the visible data, unless the hook is used
+ * inside of the Brush.
  *
  * @param xAxisId The `xAxisId` of the X-axis. Defaults to `0` if not provided.
  * @returns The domain of the X-axis, or `undefined` if it cannot be calculated or if used outside a chart context.
@@ -674,7 +702,7 @@ export const useActiveTooltipDataPoints = <T = unknown>(): ReadonlyArray<T> | un
  * @public
  */
 export const useXAxisDomain = (xAxisId: AxisId = defaultAxisId): NumberDomain | CategoricalDomain | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return useAppSelector(state => selectAxisDomain(state, 'xAxis', xAxisId, isPanorama));
 };
 
@@ -687,7 +715,9 @@ export const useXAxisDomain = (xAxisId: AxisId = defaultAxisId): NumberDomain | 
  *
  * The values of the domain are calculated based on the data and the `dataKey` of the axis.
  *
- * Does not interact with Brushes, as Y-axes do not support brushing.
+ * The domain covers all the data, also when a Brush or zoom shows only a part of it. The exception is the value axis
+ * of a chart with a Brush and without `ZoomAndPan`: its domain fits the visible data, unless the hook is used
+ * inside of the Brush.
  *
  * @param yAxisId The `yAxisId` of the Y-axis. Defaults to `0` if not provided.
  * @returns The domain of the Y-axis, or `undefined` if it cannot be calculated or if used outside a chart context.
@@ -695,7 +725,7 @@ export const useXAxisDomain = (xAxisId: AxisId = defaultAxisId): NumberDomain | 
  * @public
  */
 export const useYAxisDomain = (yAxisId: AxisId = defaultAxisId): NumberDomain | CategoricalDomain | undefined => {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return useAppSelector(state => selectAxisDomain(state, 'yAxis', yAxisId, isPanorama));
 };
 

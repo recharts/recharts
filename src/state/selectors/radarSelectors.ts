@@ -10,7 +10,7 @@ import {
   selectRadiusAxis,
 } from './polarAxisSelectors';
 import { AxisId } from '../cartesianAxisSlice';
-import { selectChartDataAndAlwaysIgnoreIndexes } from './dataSelectors';
+import { selectChartDataState } from './dataSelectors';
 import { ChartDataState } from '../chartDataSlice';
 import { DataKey, LayoutType, PolarViewBoxRequired, TickItem } from '../../util/types';
 import { selectChartLayout } from '../../context/chartLayoutContext';
@@ -19,6 +19,7 @@ import { AngleAxisSettings, RadiusAxisSettings } from '../polarAxisSlice';
 import { selectUnfilteredPolarItems } from './polarSelectors';
 import { GraphicalItemId } from '../graphicalItemsSlice';
 import { RechartsScale } from '../../util/scale/RechartsScale';
+import type { PanoramaId } from '../../context/PanoramaContext';
 
 const selectRadiusAxisScale = (state: RechartsRootState, radiusAxisId: AxisId): RechartsScale | undefined =>
   selectPolarAxisScale(state, 'radiusAxis', radiusAxisId);
@@ -51,7 +52,7 @@ const selectRadiusAxisTicks = (
   state: RechartsRootState,
   radiusAxisId: AxisId,
   _angleAxisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ): ReadonlyArray<TickItem> | undefined => {
   return selectPolarAxisTicks(state, 'radiusAxis', radiusAxisId, isPanorama);
 };
@@ -89,7 +90,7 @@ const selectAngleAxisTicks = (
   state: RechartsRootState,
   _radiusAxisId: AxisId,
   angleAxisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ): ReadonlyArray<TickItem> | undefined => {
   return selectPolarAxisTicks(state, 'angleAxis', angleAxisId, isPanorama);
 };
@@ -130,7 +131,7 @@ const pickId = (
   _state: RechartsRootState,
   _radiusAxisId: AxisId,
   _angleAxisId: AxisId,
-  _isPanorama: boolean,
+  _isPanorama: PanoramaId,
   radarId: GraphicalItemId,
 ): GraphicalItemId => radarId;
 
@@ -138,7 +139,7 @@ const selectBandSizeOfAxis: (
   state: RechartsRootState,
   radiusAxisId: AxisId,
   angleAxisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
   radarId: GraphicalItemId,
 ) => number | undefined = createSelector(
   [
@@ -166,9 +167,9 @@ const selectSynchronisedRadarDataKey: (
   state: RechartsRootState,
   _radiusAxisId: AxisId,
   _angleAxisId: AxisId,
-  _isPanorama: boolean,
+  _isPanorama: PanoramaId,
   radarId: GraphicalItemId,
-) => DataKey<any> | undefined = createSelector([selectUnfilteredPolarItems, pickId], (graphicalItems, radarId) => {
+) => DataKey<unknown> | undefined = createSelector([selectUnfilteredPolarItems, pickId], (graphicalItems, radarId) => {
   if (graphicalItems == null) {
     return undefined;
   }
@@ -182,31 +183,30 @@ export const selectRadarPoints: (
   state: RechartsRootState,
   radiusAxisId: AxisId,
   angleAxisId: AxisId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
   radarId: GraphicalItemId,
 ) => RadarComposedData | undefined = createSelector(
   [
     selectRadiusAxisForRadar,
     selectAngleAxisWithScaleAndViewport,
-    selectChartDataAndAlwaysIgnoreIndexes,
+    selectChartDataState,
     selectSynchronisedRadarDataKey,
     selectBandSizeOfAxis,
   ],
   (
     radiusAxis: RadiusAxisForRadar | undefined,
     angleAxis: AngleAxisForRadar | undefined,
-    { chartData, dataStartIndex, dataEndIndex }: ChartDataState,
-    dataKey: DataKey<any> | undefined,
+    { chartData }: ChartDataState,
+    dataKey: DataKey<unknown> | undefined,
     bandSize: number | undefined,
   ): RadarComposedData | undefined => {
     if (radiusAxis == null || angleAxis == null || chartData == null || bandSize == null || dataKey == null) {
       return undefined;
     }
-    const displayedData = chartData.slice(dataStartIndex, dataEndIndex + 1);
     return computeRadarPoints({
       radiusAxis,
       angleAxis,
-      displayedData,
+      displayedData: chartData,
       dataKey,
       bandSize,
     });

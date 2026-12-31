@@ -11,10 +11,11 @@ import {
   AnimationMatchByProp,
   BarRectangleItem,
   createHorizontalChart,
+  DataIndexRange,
   Margin,
 } from 'recharts';
 import { generateMockData, MockDataType, RechartsDevtools } from '@recharts/devtools';
-import { CSSProperties } from 'react';
+import { CSSProperties, useState } from 'react';
 
 // #region Sample data
 const data: ReadonlyArray<MockDataType> = generateMockData(40, 7843);
@@ -39,19 +40,28 @@ const legendWrapperStyle: CSSProperties = { lineHeight: '40px' };
 
 // #endregion
 const BrushBarChart = () => {
+  const [lastDrag, setLastDrag] = useState<DataIndexRange>();
+
   return (
-    <Typed.BarChart style={chartStyle} responsive data={data} margin={margin}>
-      <CartesianGrid />
-      <Typed.XAxis dataKey="label" />
-      <Typed.YAxis width="auto" niceTicks="snap125" />
-      <Tooltip />
-      <Legend position="top" wrapperStyle={legendWrapperStyle} />
-      <ReferenceLine y={0} />
-      <Typed.Brush dataKey="label" height={30} stroke="#8884d8" />
-      <Typed.Bar dataKey="x" animationMatchBy={animationMatch} />
-      <Typed.Bar dataKey="y" animationMatchBy={animationMatch} />
-      <RechartsDevtools />
-    </Typed.BarChart>
+    <>
+      <Typed.BarChart style={chartStyle} responsive data={data} margin={margin}>
+        <CartesianGrid />
+        <Typed.XAxis dataKey="label" />
+        <Typed.YAxis width="auto" niceTicks="snap125" />
+        <Tooltip />
+        <Legend position="top" wrapperStyle={legendWrapperStyle} />
+        <ReferenceLine y={0} />
+        <Typed.Brush dataKey="label" height={30} stroke="#8884d8" onDragEnd={setLastDrag} />
+        <Typed.Bar dataKey="x" animationMatchBy={animationMatch} />
+        <Typed.Bar dataKey="y" animationMatchBy={animationMatch} />
+        <RechartsDevtools />
+      </Typed.BarChart>
+      {lastDrag && (
+        <output>
+          Last drag selected {data[lastDrag.startIndex]?.label} to {data[lastDrag.endIndex]?.label}
+        </output>
+      )}
+    </>
   );
 };
 

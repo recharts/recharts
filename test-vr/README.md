@@ -43,6 +43,9 @@ testWithThemes('LineChart', async ({ mountStory }) => {
 });
 ```
 
+Stories in `test-vr/tests/perf/` have a lot of data and no specs. `npm run perf-report` measures them, and can measure
+any other story too. See "Measuring performance" in [DEVELOPING.md](../DEVELOPING.md).
+
 The story id is the path of the story file under `test-vr/tests/` (without the `.story.tsx` suffix) plus the export name.
 The gallery page at `test-vr/gallery/` resolves the story and renders it into `#root`.
 

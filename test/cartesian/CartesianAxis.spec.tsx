@@ -88,9 +88,10 @@ describe('<CartesianAxis />', () => {
   });
 
   it('gets font states from its ComputedStyle', () => {
-    const myStyle = { fontSize: '14px', letterSpacing: '0.5em' } as CSSStyleDeclaration;
+    const myStyle = { fontSize: '14px', letterSpacing: '0.5em' };
+    const computedStyle = Object.assign(document.createElement('span').style, myStyle);
 
-    vi.spyOn(window, 'getComputedStyle').mockReturnValue(myStyle);
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue(computedStyle);
 
     render(
       <Surface width={500} height={500}>

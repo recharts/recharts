@@ -14,7 +14,7 @@ import { useViewBox } from '../context/chartLayoutContext';
 import { addLine, ReferenceLineSettings, removeLine } from '../state/referenceElementsSlice';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { selectAxisScale, selectXAxisSettings, selectYAxisSettings } from '../state/selectors/axisSelectors';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
 
 import { useClipPathId } from '../container/ClipPathProvider';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
@@ -307,7 +307,7 @@ function ReportReferenceLine(props: ReferenceLineSettings): null {
 function ReferenceLineImpl(props: PropsWithDefaults) {
   const { xAxisId, yAxisId, shape, className, ifOverflow } = props;
 
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const clipPathId = useClipPathId();
   const xAxis = useAppSelector(state => selectXAxisSettings(state, xAxisId));
   const yAxis = useAppSelector(state => selectYAxisSettings(state, yAxisId));

@@ -100,6 +100,7 @@ describe('reduceCSSCalc', () => {
     ['calc(10px + (5px - 2px))', '13px'],
     ['calc(10px + (5px * 2))', '20px'],
     ['calc(10px / (2 + 3))', '2px'],
+    ['calc(1in + 0px)', '96px'], // a fixed unit other than px is converted to px
   ])('should transform %s -> %s', (input, expected) => {
     expect(reduceCSSCalc(input)).toEqual(expected);
   });

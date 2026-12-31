@@ -552,6 +552,8 @@ type PieStyleProps = Pick<
 
 type PieGraphicalItems = ReadonlyArray<ColorGraphicalItemStyle>;
 
+const emptyGraphicalItems: PieGraphicalItems = [];
+
 /**
  * Resolves the styles of a single sector when a theme is present.
  * Returns undefined without a theme, in which case the legacy styles apply.
@@ -1532,14 +1534,14 @@ function PieFn(propsWithFillObject: Props) {
           <SetPiePayloadLegend
             {...propsWithoutId}
             id={id}
-            graphicalItems={getColorGraphicalItems(theme?.graphicalItems) ?? []}
+            graphicalItems={getColorGraphicalItems(theme?.graphicalItems) ?? emptyGraphicalItems}
             explicitStyleProps={explicitStyleProps}
             pieFillObject={pieFillObject}
           />
           <PieImpl
             {...propsWithoutId}
             id={id}
-            graphicalItems={getColorGraphicalItems(theme?.graphicalItems) ?? []}
+            graphicalItems={getColorGraphicalItems(theme?.graphicalItems) ?? emptyGraphicalItems}
             explicitStyleProps={explicitStyleProps}
             pieFillObject={pieFillObject}
           />

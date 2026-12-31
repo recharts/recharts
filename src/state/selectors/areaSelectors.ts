@@ -11,7 +11,7 @@ import {
 import { RechartsRootState } from '../store';
 import { AxisId } from '../cartesianAxisSlice';
 import { selectChartLayout } from '../../context/chartLayoutContext';
-import { selectChartDataWithIndexesIfNotInPanoramaPosition3 } from './dataSelectors';
+import { selectChartDataState } from './dataSelectors';
 import { getBandSizeOfAxis, isCategoricalAxis, StackId } from '../../util/ChartUtils';
 import { isNotNil } from '../../util/DataUtils';
 import { ChartData } from '../chartDataSlice';
@@ -21,6 +21,7 @@ import { AreaSettings } from '../types/AreaSettings';
 import { GraphicalItemId } from '../graphicalItemsSlice';
 import { selectChartBaseValue } from './rootPropsSelectors';
 import { selectXAxisIdFromGraphicalItemId, selectYAxisIdFromGraphicalItemId } from './graphicalItemSelectors';
+import type { PanoramaId } from '../../context/PanoramaContext';
 
 /**
  * @since 3.9
@@ -42,16 +43,16 @@ export type ComputedArea = {
   isRange: boolean;
 };
 
-const selectXAxisWithScale = (state: RechartsRootState, graphicalItemId: GraphicalItemId, isPanorama: boolean) =>
+const selectXAxisWithScale = (state: RechartsRootState, graphicalItemId: GraphicalItemId, isPanorama: PanoramaId) =>
   selectAxisWithScale(state, 'xAxis', selectXAxisIdFromGraphicalItemId(state, graphicalItemId), isPanorama);
 
-const selectXAxisTicks = (state: RechartsRootState, graphicalItemId: GraphicalItemId, isPanorama: boolean) =>
+const selectXAxisTicks = (state: RechartsRootState, graphicalItemId: GraphicalItemId, isPanorama: PanoramaId) =>
   selectTicksOfGraphicalItem(state, 'xAxis', selectXAxisIdFromGraphicalItemId(state, graphicalItemId), isPanorama);
 
-const selectYAxisWithScale = (state: RechartsRootState, graphicalItemId: GraphicalItemId, isPanorama: boolean) =>
+const selectYAxisWithScale = (state: RechartsRootState, graphicalItemId: GraphicalItemId, isPanorama: PanoramaId) =>
   selectAxisWithScale(state, 'yAxis', selectYAxisIdFromGraphicalItemId(state, graphicalItemId), isPanorama);
 
-const selectYAxisTicks = (state: RechartsRootState, graphicalItemId: GraphicalItemId, isPanorama: boolean) =>
+const selectYAxisTicks = (state: RechartsRootState, graphicalItemId: GraphicalItemId, isPanorama: PanoramaId) =>
   selectTicksOfGraphicalItem(state, 'yAxis', selectYAxisIdFromGraphicalItemId(state, graphicalItemId), isPanorama);
 
 const selectBandSize = createSelector(
@@ -78,7 +79,7 @@ const pickAreaId = (_state: RechartsRootState, id: GraphicalItemId): GraphicalIt
 const selectSynchronisedAreaSettings: (
   state: RechartsRootState,
   id: GraphicalItemId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => AreaSettings | undefined = createSelector(
   [selectUnfilteredCartesianItems, pickAreaId],
   (graphicalItems, id: GraphicalItemId) =>
@@ -105,7 +106,7 @@ const selectNumericalAxisIdFromGraphicalItemId = (
 const selectNumericalAxisStackGroups = (
   state: RechartsRootState,
   graphicalItemId: GraphicalItemId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ): Record<StackId, StackGroup> | undefined =>
   selectStackGroups(
     state,
@@ -117,7 +118,7 @@ const selectNumericalAxisStackGroups = (
 export const selectGraphicalItemStackedData: (
   state: RechartsRootState,
   id: GraphicalItemId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => ReadonlyArray<StackDataPoint> | undefined = createSelector(
   [selectSynchronisedAreaSettings, selectNumericalAxisStackGroups],
   (areaSettings: AreaSettings | undefined, stackGroups: Record<StackId, StackGroup> | undefined) => {
@@ -148,7 +149,7 @@ export const selectGraphicalItemStackedData: (
 const selectStackDataKeys: (
   state: RechartsRootState,
   id: GraphicalItemId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => ReadonlyArray<DataKey<unknown>> | undefined = createSelector(
   [selectSynchronisedAreaSettings, selectNumericalAxisStackGroups],
   (areaSettings: AreaSettings | undefined, stackGroups: Record<StackId, StackGroup> | undefined) => {
@@ -166,7 +167,7 @@ const selectStackDataKeys: (
 export const selectArea: (
   state: RechartsRootState,
   id: GraphicalItemId,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => ComputedArea | undefined = createSelector(
   [
     selectChartLayout,
@@ -175,7 +176,7 @@ export const selectArea: (
     selectXAxisTicks,
     selectYAxisTicks,
     selectGraphicalItemStackedData,
-    selectChartDataWithIndexesIfNotInPanoramaPosition3,
+    selectChartDataState,
     selectBandSize,
     selectSynchronisedAreaSettings,
     selectChartBaseValue,
@@ -188,7 +189,7 @@ export const selectArea: (
     xAxisTicks,
     yAxisTicks,
     stackedData: ReadonlyArray<StackDataPoint> | undefined,
-    { chartData, dataStartIndex, dataEndIndex },
+    { chartData },
     bandSize,
     areaSettings,
     chartBaseValue,
@@ -213,7 +214,7 @@ export const selectArea: (
     if (data && data.length > 0) {
       displayedData = data;
     } else {
-      displayedData = chartData?.slice(dataStartIndex, dataEndIndex + 1);
+      displayedData = chartData;
     }
 
     if (displayedData == null) {
@@ -226,7 +227,6 @@ export const selectArea: (
       yAxis,
       xAxisTicks,
       yAxisTicks,
-      dataStartIndex,
       areaSettings,
       stackedData,
       displayedData,
