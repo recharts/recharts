@@ -35,13 +35,22 @@ import type { RechartsScale } from '../../util/scale/RechartsScale';
  * this module.
  */
 
-/** The `ZoomAndPan` that the Brush follows, or `undefined` when the chart has none. The one mounted last wins. */
-export const selectActiveZoomControl = (state: RechartsRootState): ZoomControl | undefined =>
+/** The zoom gesture whose axes the Brush follows, or `undefined` when the chart has none. The one mounted last wins. */
+const selectActiveZoomControl = (state: RechartsRootState): ZoomControl | undefined =>
   Object.values(state.zoom.controls).pop();
 
 /**
+ * How far the zoom gestures of the chart can zoom in, or `undefined` when it has none. The gestures can have
+ * different limits, and the Brush can show every viewport that they reach, so the largest one counts.
+ */
+export const selectGesturesMaxZoom = (state: RechartsRootState): number | undefined => {
+  const controls = Object.values(state.zoom.controls);
+  return controls.length === 0 ? undefined : Math.max(...controls.map(control => control.maxZoom));
+};
+
+/**
  * The categorical axis that the visible data is measured along, or `undefined` in a chart that cannot
- * zoom. A Brush does not name an axis, so this is the axis that `ZoomAndPan` names, then the axis with the
+ * zoom. A Brush does not name an axis, so this is the axis that a zoom gesture names, then the axis with the
  * default id, like the axes use, and then the first one.
  */
 type CategoricalZoomAxis = { axisType: 'xAxis' | 'yAxis'; axisId: AxisId };
@@ -218,10 +227,10 @@ const selectNarrowestDataWidth: (state: RechartsRootState) => number = createSel
   placement => (placement == null ? 1 : narrowestDataWidth(placement)),
 );
 
-/** How narrow the user can make the viewport with a Brush: up to `maxZoom` of `ZoomAndPan`, or else one data point. */
+/** How narrow the user can make the viewport with a Brush: up to `maxZoom` of the zoom gestures, or else one data point. */
 export const selectNarrowestBrushWidth = (state: RechartsRootState): number => {
-  const control = selectActiveZoomControl(state);
-  return Math.max(control == null ? selectNarrowestDataWidth(state) : 1 / control.maxZoom, MIN_VIEWPORT_WIDTH);
+  const maxZoom = selectGesturesMaxZoom(state);
+  return Math.max(maxZoom == null ? selectNarrowestDataWidth(state) : 1 / maxZoom, MIN_VIEWPORT_WIDTH);
 };
 
 const selectFullDataIndexes: (state: RechartsRootState) => DataIndexRange = createSelector(
