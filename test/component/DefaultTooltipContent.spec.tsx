@@ -132,4 +132,52 @@ describe('DefaultTooltipContent', () => {
     const names = Array.from(container.querySelectorAll('span.recharts-tooltip-item-name')).map(el => el.textContent);
     expect(names).toEqual(['one', 'nil', 'undef']);
   });
+
+  it.each([
+    { value: [0, 10], expectedText: 'Temperature : 0 ~ 10' },
+    { value: [null, 5], expectedText: 'Temperature :  ~ 5' },
+    { value: [5, null], expectedText: 'Temperature : 5 ~ ' },
+    { value: [undefined, 5], expectedText: 'Temperature :  ~ 5' },
+    { value: [5, undefined], expectedText: 'Temperature : 5 ~ ' },
+    { value: [0, null], expectedText: 'Temperature : 0 ~ ' },
+    { value: [null, 0], expectedText: 'Temperature :  ~ 0' },
+  ])('keeps the series name when formatting range value $value', ({ value, expectedText }) => {
+    const { container } = render(
+      <DefaultTooltipContent
+        {...mockProps}
+        payload={[
+          {
+            dataKey: 'temp',
+            name: 'Temperature',
+            // @ts-expect-error testing range values with missing bounds
+            value,
+            graphicalItemId: 'recharts-area-0',
+          },
+        ]}
+      />,
+    );
+    const item = container.querySelector('li.recharts-tooltip-item');
+    expect(item?.textContent).toBe(expectedText);
+  });
+
+  it.each([{ value: [null, null] }, { value: [undefined, undefined] }, { value: [] }])(
+    'omits the tooltip item when range value $value has no numeric or string bounds',
+    ({ value }) => {
+      const { container } = render(
+        <DefaultTooltipContent
+          {...mockProps}
+          payload={[
+            {
+              dataKey: 'temp',
+              name: 'Temperature',
+              // @ts-expect-error testing range values with all bounds missing
+              value,
+              graphicalItemId: 'recharts-area-0',
+            },
+          ]}
+        />,
+      );
+      expect(container.querySelectorAll('li.recharts-tooltip-item').length).toBe(0);
+    },
+  );
 });
