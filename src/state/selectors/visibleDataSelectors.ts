@@ -1,7 +1,6 @@
 import { createSelector } from 'reselect';
 import type { RechartsRootState } from '../store';
 import { AxisId, defaultAxisId } from '../cartesianAxisSlice';
-import type { ChartData } from '../chartDataSlice';
 import type { ValueAxisFit, ZoomControl } from '../zoomSlice';
 import { selectIsZoomSupported } from './zoomSelectors';
 import { selectChartLayout } from '../../context/chartLayoutContext';
@@ -134,8 +133,6 @@ export function isSamePlacement(a: DataPlacement | undefined, b: DataPlacement |
 
 const toCategoryKey = (value: unknown): unknown => (value instanceof Date ? value.getTime() : value);
 
-type CategoryMapping = { count: number; categoryOfIndex: ReadonlyArray<number> };
-
 /**
  * The places of the data points on a category axis are not always one for each, in the order of the data:
  * - With `allowDuplicatedCategory={false}`, the data points with the same category share one place.
@@ -147,13 +144,14 @@ type CategoryMapping = { count: number; categoryOfIndex: ReadonlyArray<number> }
 const selectCategoryPlaces: (
   state: RechartsRootState,
 ) => { count: number; categoryOfIndex: ReadonlyArray<number> } | undefined = createSelector(
-  [selectChartDataArray, selectCategoricalZoomAxisSettings, selectCategoricalZoomAxisDomain],
-  (data, axis, domain) => {
+  [selectChartDataArray, selectCategoricalZoomAxisSettings, selectCategoricalZoomAxisDomain, selectHasSeriesData],
+  (data, axis, domain, hasSeriesData) => {
     if (axis?.type !== 'category' || axis.dataKey == null || domain == null) {
       return undefined;
     }
     // A domain shorter than the data has the categories without the missing ones. Otherwise nothing is missing.
-    if (axis.allowDuplicatedCategory && domain.length >= data.length) {
+    // This comparison only applies when the domain comes from the chart data, not from a series.
+    if (axis.allowDuplicatedCategory && (hasSeriesData || domain.length >= data.length)) {
       return undefined;
     }
     const places = new Map<unknown, number>();
