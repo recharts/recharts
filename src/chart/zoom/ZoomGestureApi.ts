@@ -127,10 +127,10 @@ export function createZoomConflictWarner(): (input: string) => void {
 export type SelectionRect = { x: number; y: number; width: number; height: number };
 
 /**
- * Which region of the chart a pointer is over: the plot area, one of the axis bands around it, or
- * outside the chart entirely. Lets gestures scope themselves (e.g. wheel over the x-axis zooms x).
+ * Which region of the chart a pointer is over: a Brush, the plot area, one of the axis bands around it,
+ * or outside the chart entirely. Lets gestures scope themselves (e.g. wheel over the x-axis zooms x).
  */
-export type PointerRegion = 'plot' | 'xAxis' | 'yAxis' | 'outside';
+export type PointerRegion = 'plot' | 'xAxis' | 'yAxis' | 'brush' | 'outside';
 
 /**
  * The single surface every zoom gesture module talks to. {@link useZoomApi} builds it; the gesture
@@ -154,12 +154,22 @@ export type ZoomGestureApi = {
    * Maps a pointer's client coordinates to fractions `0..1` of the visible window, per dimension, in
    * the direction of the axis domain (so on a normal value y axis, the bottom of the plot is `0`).
    * Returns null when the plot is not measured yet.
+   *
+   * A Brush shows the whole axis, so with a `target` inside one, the fraction along its axis is where
+   * the position under the pointer is in the visible window, or the nearest edge of that window.
    */
-  plotFractions: (clientX: number, clientY: number) => { x: number; y: number } | null;
+  plotFractions: (clientX: number, clientY: number, target?: EventTarget | null) => { x: number; y: number } | null;
   /** Maps a pointer's client coordinates to wrapper-relative pixels, clamped to the plot area. */
   plotPixels: (clientX: number, clientY: number) => { x: number; y: number } | null;
-  /** Which region (plot / axis band / outside) the pointer is over. */
+  /** Which region (Brush / plot / axis band / outside) the pointer is over. */
   pointerRegion: (clientX: number, clientY: number, target?: EventTarget | null) => PointerRegion;
+  /**
+   * The axis band that a Brush acts for, and the sign of the {@link panBy} delta that moves the window of
+   * the Brush to the right, when the gesture has the same axis as the Brush. They differ from the axis
+   * itself only in a vertical chart with a flipped y axis: the Brush is not parallel to that axis, and
+   * always starts at its left end.
+   */
+  brushAxis: () => { region: 'xAxis' | 'yAxis'; panRight: 1 | -1 };
   /**
    * Zoom one dimension by `factor` (>1 in) around `plotFocus`, a {@link plotFractions} value.
    * Returns whether the viewport changed; it does not at a zoom limit.
@@ -225,8 +235,13 @@ const INTERACTIVE_ZOOM_TARGET_SELECTOR = [
 
 /**
  * Whether an event target is (inside) an interactive element that keeps its native pointer and wheel
- * behavior, such as a button rendered in the chart.
+ * behavior, such as a button rendered in the chart. In the `brush` region the Brush itself and its
+ * travellers, which are sliders, do not count: they are that region. What surrounds the Brush still does.
  */
-export function isInteractiveZoomTarget(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest(INTERACTIVE_ZOOM_TARGET_SELECTOR) != null;
+export function isInteractiveZoomTarget(target: EventTarget | null, region?: PointerRegion): boolean {
+  let interactive = target instanceof Element ? target.closest(INTERACTIVE_ZOOM_TARGET_SELECTOR) : null;
+  while (region === 'brush' && interactive?.matches('.recharts-brush, .recharts-brush-traveller')) {
+    interactive = interactive.parentElement?.closest(INTERACTIVE_ZOOM_TARGET_SELECTOR) ?? null;
+  }
+  return interactive != null;
 }

@@ -32,6 +32,8 @@ export type ZoomTouchProps = {
   /**
    * Where these gestures may start: over the plot, or over the band of the x or y axis around it.
    * Over an axis they change only that axis; the `axis` of a binding can limit them further.
+   * Add `'brush'` for a double-tap over a `Brush`, which then changes only the axis of the Brush.
+   * Drags there always move the Brush itself, and a pinch there is not supported.
    * Elsewhere the input is left to the page. @defaultValue ["plot","xAxis","yAxis"]
    */
   regions?: ReadonlyArray<ChartRegion>;

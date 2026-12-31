@@ -24,7 +24,7 @@ describe('<Sector />', () => {
 
     const sectors = container.querySelectorAll('.recharts-sector');
     expect(sectors).toHaveLength(1);
-    const path = sectors[0].getAttribute('d') as string;
+    const path = sectors[0].getAttribute('d') ?? '';
     expect(path).not.toBeFalsy();
     expect(path.length - path.split('A').join('').length).toBe(6);
     expect(container).toMatchSnapshot();
