@@ -6,15 +6,14 @@ import {
   createZoomConflictWarner,
   isInteractiveZoomTarget,
   matchesZoomModifiers,
-  PointerRegion,
   ZoomAxisBinding,
   ZoomBindingMatch,
   ZoomGestureInstaller,
   ZoomModifierBinding,
 } from './ZoomGestureApi';
+import { DragRegion, regionOfAxis } from './dragGesture';
+import type { ChartRegion } from './zoomGestureSettings';
 import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
-
-export type WheelRegion = Exclude<PointerRegion, 'outside'>;
 
 /**
  * Wheel input that zooms the dimensions of its `axis` around the pointer.
@@ -87,7 +86,7 @@ export type WheelGestureConfig = {
   /** Deepest zoom-in, as a zoom factor: `25` shows a 25th of the axis. */
   maxZoom: number;
   /** Where the wheel is handled. Elsewhere the page scrolls as usual. */
-  regions: ReadonlyArray<WheelRegion>;
+  regions: ReadonlyArray<ChartRegion>;
   /** Zoom factor per wheel notch; `1.15` zooms in by 15%. Must be greater than 1. */
   zoomFactor: number;
   /** Fraction of the visible window panned per pixel of wheel delta. */
@@ -146,7 +145,7 @@ function compileWheelBindings(bindings: ZoomWheelBindings): ReadonlyArray<Compil
 }
 
 function wheelAction(
-  region: WheelRegion,
+  region: DragRegion,
   event: WheelEvent,
   bindings: ReadonlyArray<CompiledWheelBinding>,
 ): WheelAction | 'conflict' | null {
@@ -216,9 +215,10 @@ function getCompiledWheelBindings(bindings: ZoomWheelBindings): ReadonlyArray<Co
 
 /**
  * What a wheel event does. `capture` says whether the installer decides to claim the event by
- * whether its zooms and pans changed the viewport (see {@link installWheelGesture}).
+ * whether its zooms and pans changed the viewport (see {@link installWheelGesture}). `overBrush` says
+ * that the pointer is not at a position of the plot, so the tooltip must not move to it.
  */
-export type WheelGestureStep = ZoomGestureStep & { capture: boolean };
+export type WheelGestureStep = ZoomGestureStep & { capture: boolean; overBrush: boolean };
 
 /**
  * Decides what a wheel event does: the binding it matches, and the zooms or pans that follow.
@@ -226,9 +226,9 @@ export type WheelGestureStep = ZoomGestureStep & { capture: boolean };
 export function wheelGestureStep(
   event: WheelEvent,
   config: WheelGestureConfig,
-  geometry: Pick<ZoomGestureGeometry, 'pointerRegion' | 'plotFractions'>,
+  geometry: Pick<ZoomGestureGeometry, 'pointerRegion' | 'plotFractions' | 'brushAxis'>,
 ): WheelGestureStep {
-  const step: WheelGestureStep = { ...emptyZoomGestureStep(), capture: false };
+  const step: WheelGestureStep = { ...emptyZoomGestureStep(), capture: false, overBrush: false };
   // The browser is already scrolling the page with this gesture and ignores preventDefault.
   if (event.type !== 'wheel' || !event.cancelable) {
     return step;
@@ -238,17 +238,18 @@ export function wheelGestureStep(
   if (region === 'outside' || !regions.includes(region)) {
     return step;
   }
-  if (isInteractiveZoomTarget(event.target)) {
+  if (isInteractiveZoomTarget(event.target, region)) {
     return step;
   }
   const zoomKey = event.ctrlKey || event.metaKey;
   const pixels = wheelPixels(event);
-  const action = wheelAction(region, event, getCompiledWheelBindings(bindings));
+  step.overBrush = region === 'brush';
+  const action = wheelAction(regionOfAxis(region, geometry), event, getCompiledWheelBindings(bindings));
   if (action === 'conflict') {
     step.effects.push({ type: 'conflict', input: 'wheel' });
     return step;
   }
-  const fractions = geometry.plotFractions(event.clientX, event.clientY);
+  const fractions = geometry.plotFractions(event.clientX, event.clientY, event.target);
   if (action == null || fractions == null) {
     return step;
   }
@@ -274,7 +275,7 @@ export function wheelGestureStep(
     const factor = wheelZoomFactor(zoomDelta, pinch, zoomFactor);
     dimensions.forEach(dimension => step.effects.push({ type: 'zoom', dimension, factor, at: fractions[dimension] }));
   } else if (dimensions.length === 1 && action.anyDelta) {
-    const direction = action.reverse ? -1 : 1;
+    const direction = (action.reverse ? -1 : 1) * (step.overBrush ? geometry.brushAxis().panRight : 1);
     dimensions.forEach(dimension => step.effects.push({ type: 'pan', dimension, delta: direction * delta * panStep }));
   } else if (dimensions.includes(pixels.dominant)) {
     // A two-dimensional pan follows both deltas, but only where the larger one can move: the small
@@ -320,7 +321,9 @@ export const installWheelGesture: ZoomGestureInstaller<WheelGestureConfig> = (ap
     }
     lastCaptured = event.timeStamp;
     event.preventDefault();
-    if (changed) {
+    if (changed && step.overBrush) {
+      api.refreshPointer();
+    } else if (changed) {
       api.refreshPointer(event.clientX, event.clientY);
     }
   };

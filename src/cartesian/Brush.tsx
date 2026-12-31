@@ -599,8 +599,9 @@ function BrushInternal(props: BrushInternalProps) {
       className={clsx('recharts-brush', className)}
       style={style}
       // A Brush can be placed over the plot area, where a drag on it must not start a zoom gesture of the chart too,
-      // and where the pointer must not show the tooltip of the data behind it.
-      data-recharts-zoom-interaction-island
+      // and where the pointer must not show the tooltip of the data behind it. The value tells the zoom gestures with
+      // the 'brush' region which Brush is under the pointer.
+      data-recharts-zoom-interaction-island={brushId}
       data-recharts-plot-overlay
     >
       {fillDefinition != null && <defs>{fillDefinition}</defs>}

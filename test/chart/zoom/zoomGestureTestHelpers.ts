@@ -44,6 +44,7 @@ export function createMockZoomApi(): MockZoomApi {
       y: clampToPlot(clientY),
     })),
     pointerRegion: vi.fn((): PointerRegion => 'plot'),
+    brushAxis: vi.fn((): ReturnType<ZoomGestureApi['brushAxis']> => ({ region: 'xAxis', panRight: 1 })),
     zoomBy: vi.fn(() => true),
     panBy: vi.fn(() => true),
     selectionToViewport: vi.fn(() => ({ start: 0.25, end: 0.75 })),
