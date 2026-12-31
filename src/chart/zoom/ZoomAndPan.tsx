@@ -234,10 +234,10 @@ function useRegisterZoomControl({ maxZoom, xAxisId, yAxisId }: ZoomControl, iner
  * this component does nothing, and input such as the mouse wheel is left to the page.
  *
  * A chart can have more than one `ZoomAndPan`, for example one for touch and another for the
- * keyboard, as long as each installs different gestures: switch the others off with props. Two
- * instances can also install the same wheel, pointer or touch gesture with different `regions`, but
- * `useZoomGestures` and `useZoomGestureMatcher` then report only one of them. When two
- * instances install the same gesture in the same region, how they behave is not defined.
+ * keyboard: switch the other gestures off with props. Two instances can also install the same wheel,
+ * pointer or touch gesture with different `regions`, but `useZoomGestures` then reports only the one
+ * installed first. When two instances handle the same input, the one installed first acts on it, and
+ * a warning in development names the input.
  *
  * `ZoomAndPan` bundles the code of every gesture, also of those switched off with props. To bundle
  * only the gestures a chart uses, render `ZoomWheel`, `ZoomPointer`, `ZoomKeyboard` or `ZoomTouch`
