@@ -7,9 +7,8 @@ export function DataAttributes() {
     <article>
       <h1>Data attributes</h1>
       <p>
-        Recharts uses four <code>data-recharts-*</code> attributes in the DOM. They fall into two very different groups:
-        behavior hooks that you may add to your own elements, and private DOM implementation details that Recharts
-        writes for its own event handling.
+        Recharts reads two <code>data-recharts-*</code> attributes as behavior hooks that you may add to your own
+        elements.
       </p>
       <p>
         Data attributes are not a styling API. Use props, themes, <code>className</code> and <code>style</code> to
@@ -107,53 +106,6 @@ export function DataAttributes() {
         Brush does not also pan the chart.
       </p>
 
-      <h2>Private implementation details</h2>
-      <p>
-        These attributes are outputs written by Recharts for its own hit-testing and tooltip state. They are private
-        implementation details. Do not invent them, parse their values, or rely on them in application code and
-        end-to-end tests. They may move to different elements, change shape, or disappear in any release.
-      </p>
-      <table className={styles.table}>
-        <thead>
-          <tr>
-            <th>Attribute</th>
-            <th>Status</th>
-            <th>What Recharts uses it for</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>
-              <code>data-recharts-item-index</code>
-            </td>
-            <td>private DOM implementation detail</td>
-            <td>
-              Identifies the item under a finger during touch hit-testing in item-based charts. The value is not a
-              stable row number in every chart; nested charts can use a path into their data tree.
-            </td>
-          </tr>
-          <tr>
-            <td>
-              <code>data-recharts-item-id</code>
-            </td>
-            <td>private DOM implementation detail</td>
-            <td>
-              Associates an individual item with its graphical series during touch hit-testing. The value currently
-              comes from the series <code>id</code> prop when one is supplied, and from an internal generated ID
-              otherwise.
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      <p>
-        Adding either of these private attributes yourself can confuse tooltip hit-testing. A custom shape may receive
-        them as opaque props; forward the shape props to the painted SVG shape, such as a <code>Sector</code>, not only
-        to a wrapping group, because touch hit-testing reads them from the element under the finger. Do not read or
-        depend on their values. If you need a stable DOM hook in a test, render your own attribute or class from a
-        custom shape or custom element. If you need the identity of a series in application logic, use the documented{' '}
-        <code>id</code> prop rather than reading these attributes from the DOM.
-      </p>
-
       <h2>When to use data attributes</h2>
       <ul>
         <li>
@@ -173,15 +125,7 @@ export function DataAttributes() {
 
       <h2>When not to use them</h2>
       <ul>
-        <li>Do not use any of these attributes for colors, typography or layout; use props, themes and CSS instead.</li>
-        <li>
-          Do not depend on the private item attributes as a compatibility contract, even in tests. Prefer testing
-          user-visible behavior, or render explicit hooks through a custom shape.
-        </li>
-        <li>
-          Do not treat the presence or absence of an internal attribute as a feature detection mechanism. Check the
-          documented component API instead.
-        </li>
+        <li>Do not use these attributes for colors, typography or layout; use props, themes and CSS instead.</li>
       </ul>
       <p>
         For drawing your own overlay content, see the{' '}

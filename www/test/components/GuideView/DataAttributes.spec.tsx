@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { DataAttributes } from '../../../src/components/GuideView/DataAttributes';
 
 describe('Data attributes guide', () => {
-  it('documents every data-recharts attribute and whether it is public or private', () => {
+  it('documents the public data-recharts attributes', () => {
     render(
       <MemoryRouter>
         <DataAttributes />
@@ -17,8 +17,6 @@ describe('Data attributes guide', () => {
     [
       ['data-recharts-plot-overlay', 'public behavior hook'],
       ['data-recharts-zoom-interaction-island', 'public behavior hook'],
-      ['data-recharts-item-index', 'private DOM implementation detail'],
-      ['data-recharts-item-id', 'private DOM implementation detail'],
     ].forEach(([attribute, status]) => {
       expect(screen.getByRole('row', { name: new RegExp(`^${attribute} ${status}`) })).toBeInTheDocument();
     });
