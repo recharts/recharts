@@ -1163,6 +1163,41 @@ describe('AreaChart vertical', () => {
 
     expectTooltipPayload(container, 'Page A', ['uv : 400']);
   });
+
+  test('ArrowRight advances forward and ArrowLeft moves backward along the vertical category axis', () => {
+    const { container } = renderTestCase();
+    const svg = getMainSurface(container);
+
+    act(() => svg.focus());
+    expectTooltipPayload(container, 'Page A', ['uv : 400']);
+
+    arrowRight(svg);
+    expectTooltipPayload(container, 'Page B', ['uv : 300']);
+
+    arrowLeft(svg);
+    expectTooltipPayload(container, 'Page A', ['uv : 400']);
+  });
+
+  test('Respects reversed YAxis direction in vertical layout', () => {
+    const { container } = render(
+      <AreaChart width={100} height={50} data={PageData} layout="vertical">
+        <Area type="monotone" dataKey="uv" stroke="#ff7300" fill="#ff7300" />
+        <Tooltip />
+        <XAxis type="number" />
+        <YAxis dataKey="name" type="category" reversed />
+      </AreaChart>,
+    );
+    const svg = getMainSurface(container);
+
+    act(() => svg.focus());
+    expectTooltipPayload(container, 'Page A', ['uv : 400']);
+
+    arrowLeft(svg);
+    expectTooltipPayload(container, 'Page B', ['uv : 300']);
+
+    arrowRight(svg);
+    expectTooltipPayload(container, 'Page A', ['uv : 400']);
+  });
 });
 
 describe('Multiple charts navigation', () => {

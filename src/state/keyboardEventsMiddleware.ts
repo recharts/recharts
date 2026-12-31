@@ -118,7 +118,7 @@ keyboardEventsMiddleware.startListening({
         }
 
         const direction = selectChartDirection(currentState);
-        const directionMultiplier = direction === 'left-to-right' ? 1 : -1;
+        const directionMultiplier = direction === 'left-to-right' || direction === 'top-to-bottom' ? 1 : -1;
         const movement = key === 'ArrowRight' ? 1 : -1;
         let next: VisibleKeyboardIndex | undefined;
         if (isOutsideDomain) {
