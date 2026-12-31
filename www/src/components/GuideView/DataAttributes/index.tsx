@@ -106,7 +106,7 @@ export function DataAttributes() {
         Do not put the attribute on the whole chart or a large container. Everything inside becomes invisible to zoom
         gestures. It is meant for small interactive islands. Recharts currently uses it on the Brush so dragging the
         Brush does not also pan the chart. The Brush is also the exception: if you add <code>brush</code> to the zoom
-        regions, the wheel, a click, a double-click and a double-tap over it do zoom.
+        regions, your configured wheel, click, double-click and double-tap gestures can act over it too.
       </p>
 
       <h2>When to use data attributes</h2>
