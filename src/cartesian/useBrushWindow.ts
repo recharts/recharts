@@ -16,7 +16,10 @@ import {
 } from '../state/selectors/visibleDataSelectors';
 import type { RechartsRootState } from '../state/store';
 import { setAxisViewport } from '../state/zoomSlice';
-import { isSelectionInSynchronisedChart } from '../synchronisation/useChartSynchronisation';
+import {
+  isSelectionInSynchronisedChart,
+  sendZoomToSynchronisedCharts,
+} from '../synchronisation/useChartSynchronisation';
 import {
   dataIndexesInViewport,
   dataIndexExtent,
@@ -62,13 +65,13 @@ function useWriteViewport(): (state: RechartsRootState, viewport: AxisViewport) 
   );
 }
 
-/** Whether a Brush made this selection, and without the Brush `brushId` nothing is left in the chart to change it with. */
-function isSelectionOnlyOfBrush(state: RechartsRootState, brushId: string): boolean {
+/** Whether a Brush made the selection, and nothing is left in the chart, or in the ones synchronised with it, to change it. */
+function isSelectionAbandoned(state: RechartsRootState): boolean {
   const viewport = selectCategoricalViewport(state);
   return (
     !isFullViewport(viewport) &&
     brushSelections.has(viewport) &&
-    state.brush.every(({ id }) => id === brushId) &&
+    state.brush.length === 0 &&
     Object.keys(state.zoom.controls).length === 0 &&
     Object.keys(state.zoom.gestures).length === 0 &&
     !isSelectionInSynchronisedChart(state)
@@ -78,10 +81,10 @@ function isSelectionOnlyOfBrush(state: RechartsRootState, brushId: string): bool
 /**
  * Shows all the data again when the Brush unmounts, because its selection would otherwise stay with no way to change it.
  *
- * Returns a ref to the selection that was taken back. It has a value only between the cleanup of the effects and
- * their next run, when React runs them again without a new mount, as `StrictMode` does. The selection then returns.
+ * Returns a ref to the selection that was taken back. React can also clean up the effects of a Brush that it keeps, to
+ * hide it in an `Activity`. The ref has a value until the effects run again, and then the selection returns.
  */
-function useReleaseSelection(brushId: string): { readonly current: AxisViewport | null } {
+function useReleaseSelection(): { readonly current: AxisViewport | null } {
   const readState = useAppStateReader();
   const writeViewport = useWriteViewport();
   const released = useRef<AxisViewport | null>(null);
@@ -92,13 +95,24 @@ function useReleaseSelection(brushId: string): { readonly current: AxisViewport 
     }
     released.current = null;
     return () => {
-      const state = readState();
-      if (state != null && isSelectionOnlyOfBrush(state, brushId)) {
-        released.current = selectCategoricalViewport(state);
-        writeViewport(state, FULL_VIEWPORT);
-      }
+      /*
+       * Only after all effects of this commit: what replaces the Brush registers later than this cleanup, and what
+       * unmounts with it can still be registered. `StrictMode` has also run the effects of the Brush again by then.
+       */
+      queueMicrotask(() => {
+        const state = readState();
+        if (state != null && isSelectionAbandoned(state)) {
+          released.current = selectCategoricalViewport(state);
+          writeViewport(state, FULL_VIEWPORT);
+          // The chart sends its viewport by itself, but not when it unmounted together with the Brush.
+          const nextState = readState();
+          if (nextState != null) {
+            sendZoomToSynchronisedCharts(nextState);
+          }
+        }
+      });
     };
-  }, [brushId, readState, writeViewport]);
+  }, [readState, writeViewport]);
   return released;
 }
 
@@ -117,12 +131,10 @@ function useReleaseSelection(brushId: string): { readonly current: AxisViewport 
  * - When the Brush unmounts, its selection goes with it, unless something else can still change it.
  */
 export function useBrushIndexes({
-  brushId,
   startIndex,
   endIndex,
   onChange,
 }: {
-  brushId: string;
   startIndex: number | undefined;
   endIndex: number | undefined;
   onChange: OnBrushUpdate | undefined;
@@ -133,7 +145,7 @@ export function useBrushIndexes({
   const currentPlacement = useAppSelector(selectDataPlacement);
   const chartData = useChartData();
   // Before the effects below: they need the selection back when React runs all effects again.
-  const releasedSelection = useReleaseSelection(brushId);
+  const releasedSelection = useReleaseSelection();
 
   /** The indexes last told to the app through `onChange`, or that its own props asked for. */
   const reported = useRef<BrushStartEndIndex | null>(null);

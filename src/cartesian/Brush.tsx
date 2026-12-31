@@ -612,7 +612,7 @@ function BrushInternal(props: BrushInternalProps) {
   useRegisterZoomAnimation(zoomAwareAnimation);
   useBrushSelectionSynchronisation();
   useFitValueAxis();
-  useBrushIndexes({ brushId, startIndex: props.startIndex, endIndex: props.endIndex, onChange });
+  useBrushIndexes({ startIndex: props.startIndex, endIndex: props.endIndex, onChange });
   const {
     startX,
     endX,

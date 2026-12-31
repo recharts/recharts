@@ -491,34 +491,39 @@ describe('when a Brush unmounts', () => {
       <Probe name={name} />
     </BarChart>
   );
+  /** The selection is released after all effects of the update, so the tests have to wait for it. */
+  const settle = (update: () => void) =>
+    act(async () => {
+      update();
+    });
   const countBars = (container: Element) => container.querySelectorAll('.recharts-bar-rectangle').length;
 
-  it('shows all the data again after its index props zoomed the chart', () => {
+  it('shows all the data again after its index props zoomed the chart', async () => {
     const { container, rerender } = render(chart(<Brush endIndex={3} />));
     expect(getApi().viewport.x).toEqual({ start: 0, end: 0.4 });
 
     // the reproduction of https://github.com/recharts/recharts/issues/6258 filters the data and hides the Brush at once
-    rerender(chart(null, { length: 5 }));
+    await settle(() => rerender(chart(null, { length: 5 })));
     expect(getApi().viewport.x).toEqual(full);
     expect(countBars(container)).toBe(5);
 
-    rerender(chart(<Brush endIndex={3} />));
+    await settle(() => rerender(chart(<Brush endIndex={3} />)));
     expect(getApi().viewport.x).toEqual({ start: 0, end: 0.4 });
   });
 
-  it('shows all the data again after the user moved it', () => {
+  it('shows all the data again after the user moved it', async () => {
     const { container, rerender } = render(chart(<Brush />));
     const traveller = container.querySelector('.recharts-brush-traveller');
     assertNotNull(traveller);
     fireEvent.keyDown(traveller, { key: 'ArrowRight' });
     expect(getApi().viewport.x).toEqual({ start: 0.1, end: 1 });
 
-    rerender(chart(null));
+    await settle(() => rerender(chart(null)));
     expect(getApi().viewport.x).toEqual(full);
     expect(countBars(container)).toBe(10);
   });
 
-  it('resets the y axis in the vertical layout', () => {
+  it('resets the y axis in the vertical layout', async () => {
     const vertical = (brush: ReactNode) => (
       <BarChart layout="vertical" width={400} height={300} data={evenData(10)}>
         <XAxis type="number" />
@@ -530,65 +535,100 @@ describe('when a Brush unmounts', () => {
     );
     const { rerender } = render(vertical(<Brush endIndex={3} />));
     expect(getApi().viewport.y).toEqual({ start: 0, end: 0.4 });
-    rerender(vertical(null));
+    await settle(() => rerender(vertical(null)));
     expect(getApi().viewport.y).toEqual(full);
   });
 
-  it('does not call onChange', () => {
+  it('does not call onChange', async () => {
     const onChange = vi.fn();
     const { rerender } = render(chart(<Brush endIndex={3} onChange={onChange} />));
-    rerender(chart(null));
+    await settle(() => rerender(chart(null)));
     expect(getApi().viewport.x).toEqual(full);
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('keeps the selection, and does not report it, when StrictMode runs the effects twice', () => {
+  it('keeps the selection, and does not report it, when StrictMode runs the effects twice', async () => {
     const onChange = vi.fn();
     const { rerender } = render(<StrictMode>{chart(<Brush endIndex={3} onChange={onChange} />)}</StrictMode>);
     expect(getApi().viewport.x).toEqual({ start: 0, end: 0.4 });
     expect(onChange).not.toHaveBeenCalled();
-    rerender(<StrictMode>{chart(null)}</StrictMode>);
+    await settle(() => rerender(<StrictMode>{chart(null)}</StrictMode>));
     expect(getApi().viewport.x).toEqual(full);
   });
 
-  it('keeps the zoom that useZoom set', () => {
+  it('does not report anything when StrictMode runs the effects of two Brushes twice', async () => {
+    const onChange = vi.fn();
+    await settle(() => {
+      render(
+        <StrictMode>
+          {chart([<Brush key="first" endIndex={3} onChange={onChange} />, <Brush key="second" y={200} />])}
+        </StrictMode>,
+      );
+    });
+    expect(getApi().viewport.x).toEqual({ start: 0, end: 0.4 });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['another Brush', <Brush key="replacement" />],
+    ['ZoomAndPan', <ZoomAndPan key="replacement" />],
+    ['a single zoom gesture', <ZoomWheel key="replacement" />],
+  ])('keeps the zoom when %s replaces it', async (_name, replacement) => {
+    const { rerender } = render(chart(<Brush key="brush" endIndex={3} />));
+    await settle(() => rerender(chart(replacement)));
+    expect(getApi().viewport.x).toEqual({ start: 0, end: 0.4 });
+  });
+
+  it.each([
+    ['ZoomAndPan', <ZoomAndPan key="zoom" />],
+    ['a single zoom gesture', <ZoomWheel key="zoom" />],
+  ])('shows all the data again when %s unmounts together with it', async (_name, zoom) => {
+    const { rerender } = render(chart([<Brush key="brush" endIndex={3} />, zoom]));
+    expect(getApi().viewport.x).not.toEqual(full);
+    await settle(() => rerender(chart(null)));
+    expect(getApi().viewport.x).toEqual(full);
+  });
+
+  it('keeps the zoom that useZoom set', async () => {
     const { rerender } = render(chart(<Brush endIndex={3} />));
     zoomX(0.2, 0.6);
-    rerender(chart(null));
+    await settle(() => rerender(chart(null)));
     expect(getApi().viewport.x).toEqual({ start: 0.2, end: 0.6 });
   });
 
   it.each([
     ['ZoomAndPan', <ZoomAndPan key="zoom" />],
     ['a single zoom gesture', <ZoomWheel key="zoom" />],
-  ])('keeps the zoom while the chart has %s', (_name, zoom) => {
+  ])('keeps the zoom while the chart has %s', async (_name, zoom) => {
     const { rerender } = render(chart([<Brush key="brush" endIndex={3} />, zoom]));
     const zoomed = getApi().viewport.x;
     expect(zoomed).not.toEqual(full);
-    rerender(chart([null, zoom]));
+    await settle(() => rerender(chart([null, zoom])));
     expect(getApi().viewport.x).toEqual(zoomed);
   });
 
-  it('keeps the zoom until the last Brush of the chart unmounts', () => {
+  it('keeps the zoom until the last Brush of the chart unmounts', async () => {
     const first = <Brush key="first" endIndex={3} />;
     const second = <Brush key="second" y={200} />;
     const { rerender } = render(chart([first, second]));
-    rerender(chart([second]));
+    await settle(() => rerender(chart([second])));
     expect(getApi().viewport.x).toEqual({ start: 0, end: 0.4 });
-    rerender(chart([]));
+    await settle(() => rerender(chart([])));
     expect(getApi().viewport.x).toEqual(full);
 
-    rerender(chart([first, second]));
+    await settle(() => rerender(chart([first, second])));
     expect(getApi().viewport.x).toEqual({ start: 0, end: 0.4 });
-    rerender(chart([]));
+    await settle(() => rerender(chart([])));
     expect(getApi().viewport.x).toEqual(full);
   });
 
   describe('in charts with the same syncId', () => {
     const charts = (sourceBrush: ReactNode, targetBrush: ReactNode) => (
       <>
-        {chart(sourceBrush, { name: 'source', syncId: 'brush-unmount' })}
-        {chart(targetBrush, { name: 'target', syncId: 'brush-unmount' })}
+        {[
+          chart(sourceBrush, { name: 'source', syncId: 'brush-unmount' }),
+          chart(targetBrush, { name: 'target', syncId: 'brush-unmount' }),
+        ]}
       </>
     );
     const expectViewports = (viewport: { start: number; end: number }) => {
@@ -596,26 +636,33 @@ describe('when a Brush unmounts', () => {
       expect(getApi('target').viewport.x).toEqual(viewport);
     };
 
-    it('resets the charts without a Brush too', () => {
+    it('resets the charts without a Brush too', async () => {
       const { rerender } = render(charts(<Brush endIndex={3} />, null));
       expectViewports({ start: 0, end: 0.4 });
-      rerender(charts(null, null));
+      await settle(() => rerender(charts(null, null)));
       expectViewports(full);
     });
 
-    it('keeps the zoom while another chart has a Brush', () => {
+    it('resets the other charts when the whole chart with the Brush unmounts', async () => {
+      const { rerender } = render(charts(<Brush endIndex={3} />, null));
+      expectViewports({ start: 0, end: 0.4 });
+      await settle(() => rerender(<>{[chart(null, { name: 'target', syncId: 'brush-unmount' })]}</>));
+      expect(getApi('target').viewport.x).toEqual(full);
+    });
+
+    it('keeps the zoom while another chart has a Brush', async () => {
       const { rerender } = render(charts(<Brush endIndex={3} />, <Brush />));
       expectViewports({ start: 0, end: 0.4 });
-      rerender(charts(null, <Brush />));
+      await settle(() => rerender(charts(null, <Brush />)));
       expectViewports({ start: 0, end: 0.4 });
-      rerender(charts(null, null));
+      await settle(() => rerender(charts(null, null)));
       expectViewports(full);
     });
 
-    it('resets all charts when their Brushes unmount together', () => {
+    it('resets all charts when their Brushes unmount together', async () => {
       const { rerender } = render(charts(<Brush endIndex={3} />, <Brush />));
       expectViewports({ start: 0, end: 0.4 });
-      rerender(charts(null, null));
+      await settle(() => rerender(charts(null, null)));
       expectViewports(full);
     });
   });

@@ -548,11 +548,23 @@ export function isSelectionInSynchronisedChart(state: RechartsRootState): boolea
     return false;
   }
   let isFound = false;
-  // The answers come synchronously, one from each `Brush`, also from those in this chart.
+  // The answers come synchronously, one from each `Brush` with a selection.
   eventCenter.emit(ZOOM_SYNC_REQUEST_EVENT, syncId, (_syncId, _zoom, emitter) => {
     isFound = isFound || emitter !== ownEmitter;
   });
   return isFound;
+}
+
+/**
+ * Sends the viewport to the charts with the same `syncId`, also from a chart that has unmounted. Charts that show it
+ * already ignore it. Only the `Brush` calls this.
+ */
+export function sendZoomToSynchronisedCharts(state: RechartsRootState): void {
+  const syncId = selectSyncId(state);
+  const eventEmitterSymbol = selectEventEmitter(state);
+  if (syncId != null && eventEmitterSymbol != null) {
+    eventCenter.emit(ZOOM_SYNC_EVENT, syncId, state.zoom.viewport, eventEmitterSymbol, null, null);
+  }
 }
 
 /**
