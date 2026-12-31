@@ -882,11 +882,6 @@
       "count": 4
     }
   },
-  "test/shape/Sector.spec.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "test/state/externalEventsMiddleware.spec.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 16
