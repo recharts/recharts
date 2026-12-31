@@ -2,6 +2,7 @@ import { createSlice, Reducer } from '@reduxjs/toolkit';
 import { TooltipEventType } from '../util/types';
 import { TooltipIndex, TooltipPayloadSearcher } from './tooltipSlice';
 import { isNan } from '../util/DataUtils';
+import type { combineActivePolarProps } from './selectors/selectors';
 
 /**
  * These chart options are decided internally, by Recharts,
@@ -19,6 +20,7 @@ export type ChartOptions = {
   validateTooltipEventTypes?: ReadonlyArray<TooltipEventType>;
   // Should this instead be a property of a graphical item? Do we want to mix items with different data types in one chart?
   tooltipPayloadSearcher: TooltipPayloadSearcher;
+  combineActivePolarProps?: typeof combineActivePolarProps;
   /**
    * We use this to identify which chart is sending events when synchronising.
    * Without it, we can't tell the difference between an action that arrived from another chart

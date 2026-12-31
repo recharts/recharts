@@ -125,6 +125,26 @@ describe.skipIf(!es6EntryExists)('tree-shaking: bundle sizes', () => {
   }, 60_000);
 });
 
+describe.skipIf(!es6EntryExists)('tree-shaking: polar pointer handling', () => {
+  const polarExports = ['inRangeOfSector', 'getActivePolarCoordinate', 'calculateActiveTickIndex'];
+
+  async function bundledPolarExports(components: string[]) {
+    const output = await treeshake(components, { rechartsBuild: 'es6' });
+    const rendered = output.flatMap(chunk =>
+      chunk.type === 'chunk' ? Object.values(chunk.modules).flatMap(module => module.renderedExports) : [],
+    );
+    return polarExports.filter(name => rendered.includes(name));
+  }
+
+  it.each(['Line', 'Bar'])('omits polar hit testing from %sChart', async series => {
+    expect(await bundledPolarExports([`${series}Chart`, series])).toEqual([]);
+  });
+
+  it('keeps polar hit testing in a radar chart', async () => {
+    expect(await bundledPolarExports(['RadarChart', 'Radar'])).toEqual(polarExports);
+  });
+});
+
 const srcDirectory = path.resolve(__dirname, '..', 'src');
 
 /**

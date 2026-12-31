@@ -24,6 +24,7 @@ export const selectActivePropsFromChartPointer: (
     selectTooltipAxisTicks,
     selectOrderedTooltipTicks,
     selectChartOffsetInternal,
+    (state: RechartsRootState) => state.options.combineActivePolarProps,
   ],
   combineActiveProps,
 );
