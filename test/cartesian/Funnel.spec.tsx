@@ -271,6 +271,49 @@ describe('<Funnel />', () => {
     ]);
   });
 
+  it.each([false, true])(
+    'should draw the same shapes when the data fields are called x, y, width and height, with reversed=%s',
+    reversed => {
+      const getPaths = (funnelData: ReadonlyArray<Record<string, unknown>>, dataKey: string, nameKey: string) => {
+        const { container } = render(
+          <FunnelChart width={500} height={500}>
+            <Funnel
+              dataKey={dataKey}
+              nameKey={nameKey}
+              data={funnelData}
+              reversed={reversed}
+              isAnimationActive={false}
+            />
+          </FunnelChart>,
+        );
+        return Array.from(container.querySelectorAll('.recharts-funnel-trapezoid path')).map(path =>
+          path.getAttribute('d'),
+        );
+      };
+
+      const expected = getPaths(
+        [
+          { name: 'Visits', value: 100 },
+          { name: 'Sales', value: 50 },
+        ],
+        'value',
+        'name',
+      );
+      expect(expected).toHaveLength(2);
+
+      expect(
+        getPaths(
+          [
+            { x: 'Visits', y: 100, width: 1, height: 2 },
+            { x: 'Sales', y: 50, width: 3, height: 4 },
+          ],
+          'y',
+          'x',
+        ),
+      ).toEqual(expected);
+    },
+  );
+
   it('should draw the stage above a null value', () => {
     const nullData = [
       { value: 100, name: 'A' },
