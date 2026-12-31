@@ -328,7 +328,7 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
             ref={pathRef}
             style={{
               ...animationStyle,
-              ...props.style,
+              ...otherPathProps.style,
             }}
           />
         );
