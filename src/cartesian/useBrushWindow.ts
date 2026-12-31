@@ -8,7 +8,7 @@ import { useAppDispatch, useAppSelector, useAppStateReader } from '../state/hook
 import { selectCategoricalDimension, selectCategoricalViewport } from '../state/selectors/axisSelectors';
 import {
   isSamePlacement,
-  selectActiveZoomControl,
+  selectGesturesMaxZoom,
   selectDataPlacement,
   selectIsBrushFlipped,
   selectNarrowestBrushWidth,
@@ -134,9 +134,9 @@ export function useBrushIndexes({
         reported.current = requestedIndexes;
       }
       if (!isSameDataIndexes(visible, requestedIndexes)) {
-        const control = selectActiveZoomControl(state);
+        const maxZoom = selectGesturesMaxZoom(state);
         // `maxZoom` can widen the range, and then the Brush shows other indexes than requested, and reports them.
-        const next = control == null ? requested : clampDimensionToMaxZoom(requested, control.maxZoom);
+        const next = maxZoom == null ? requested : clampDimensionToMaxZoom(requested, maxZoom);
         writeViewport(state, next);
         visible = dataIndexesInViewport(placement, next);
       }
@@ -148,12 +148,12 @@ export function useBrushIndexes({
   }, [startIndex, endIndex, onChange, readState, writeViewport]);
 
   /*
-   * The axes, the series and `ZoomAndPan` get into the store in layout effects, and the data in an effect of a
+   * The axes, the series and the zoom gestures get into the store in layout effects, and the data in an effect of a
    * component that comes before the chart's children. React runs all effects of a commit before it renders again,
    * so here the store has everything that the next render draws. Moving the viewport now makes that render draw only
    * the selection. Without this, a chart that mounts or gets its data draws all of the data first, only for the
    * layout effect below to replace it. It runs after every render, to not miss new data.
-   * It is also always the first to apply the indexes: the layout effects of a `ZoomAndPan` that comes after the
+   * It is also always the first to apply the indexes: the layout effects of a zoom gesture that comes after the
    * Brush run later than those of the Brush, which would not know its `maxZoom` yet.
    */
   useEffect(showAndReport);

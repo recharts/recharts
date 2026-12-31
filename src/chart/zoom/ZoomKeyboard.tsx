@@ -8,7 +8,7 @@ import {
   useKeyboardGesture,
   ZoomKeyboardBindings,
 } from './keyboardGesture';
-import { useZoomGestureEnabled } from './zoomGestureComponent';
+import { useZoomGestureComponent } from './zoomGestureComponent';
 import type { ZoomAxisIds } from './useZoomApi';
 import type { AxisId } from '../../state/cartesianAxisSlice';
 
@@ -80,7 +80,8 @@ function KeyboardGesture({ config, xAxisId, yAxisId }: { config: KeyboardGesture
  * By default `+` / `-` zoom, Shift + arrow keys pan, and `0` resets. Plain arrow keys stay with the
  * accessibility layer.
  *
- * Unlike `ZoomAndPan`, it does not turn a `Brush` into an overview of the zoom viewport.
+ * A `Brush` in the same chart shows and changes the same viewport, and zooms in up to `maxZoom`. The
+ * value axis then keeps the domain of all the data while zoomed, as with `ZoomAndPan`.
  *
  * @experimental
  * @public
@@ -90,7 +91,7 @@ export function ZoomKeyboard(outsideProps: ZoomKeyboardProps) {
     outsideProps,
     zoomKeyboardDefaultProps,
   );
-  const enabled = useZoomGestureEnabled();
+  const enabled = useZoomGestureComponent({ maxZoom, xAxisId, yAxisId });
   const config = useMemo(
     (): KeyboardGestureConfig => ({ maxZoom, zoomFactor, panStep, bindings }),
     [maxZoom, zoomFactor, panStep, bindings],

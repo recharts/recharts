@@ -8,7 +8,7 @@ import type { AxisId } from '../../state/cartesianAxisSlice';
 import { defaultZoomTouchBindings, installTouchGesture, TouchGestureConfig, ZoomTouchBindings } from './touchGesture';
 import type { ChartRegion, ZoomTouchGestureSettings } from './zoomGestureSettings';
 import { SelectionOverlay } from './SelectionOverlay';
-import { defaultZoomRegions, useZoomGestureEnabled } from './zoomGestureComponent';
+import { defaultZoomRegions, useZoomGestureComponent } from './zoomGestureComponent';
 
 /**
  * Props for {@link ZoomTouch}.
@@ -110,7 +110,8 @@ function TouchGesture({
  * By default a pinch zooms, a two-finger drag pans, a double-tap resets, and a double-tap then drag
  * zooms. One finger on the plot stays with the tooltip and page scrolling.
  *
- * Unlike `ZoomAndPan`, it does not turn a `Brush` into an overview of the zoom viewport.
+ * A `Brush` in the same chart shows and changes the same viewport, and zooms in up to `maxZoom`. The
+ * value axis then keeps the domain of all the data while zoomed, as with `ZoomAndPan`.
  *
  * @experimental
  * @public
@@ -118,7 +119,7 @@ function TouchGesture({
 export function ZoomTouch(outsideProps: ZoomTouchProps) {
   const props = resolveDefaultProps(outsideProps, zoomTouchDefaultProps);
   const { maxZoom, zoomFactor, regions, pinchThreshold, bindings, onSelect, xAxisId, yAxisId } = props;
-  const enabled = useZoomGestureEnabled();
+  const enabled = useZoomGestureComponent({ maxZoom, xAxisId, yAxisId });
   const settings = useMemo(
     (): ZoomTouchGestureSettings => ({
       maxZoom,
