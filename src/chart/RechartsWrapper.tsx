@@ -57,6 +57,7 @@ export type RechartsWrapperProps = ExternalMouseEvents & {
 /**
  * Chart elements such as a Brush or axis labels can be placed over the plot area. The pointer is then not pointing
  * at the data behind them, so it should not show the tooltip there. Any element with this attribute is treated so.
+ * This attribute is a public behavior hook: custom elements may use it to ask for this behavior.
  */
 function isOnPlotOverlay(target: EventTarget | null | undefined): boolean {
   return target instanceof Element && target.closest('[data-recharts-plot-overlay]') != null;

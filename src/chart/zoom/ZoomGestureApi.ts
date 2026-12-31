@@ -235,7 +235,9 @@ const INTERACTIVE_ZOOM_TARGET_SELECTOR = [
 
 /**
  * Whether an event target is (inside) an interactive element that keeps its native pointer and wheel
- * behavior, such as a button rendered in the chart. In the `brush` region the Brush itself and its
+ * behavior, such as a button rendered in the chart. The data attribute is a public behavior hook for custom
+ * interactive elements; it is experimental while zoom and pan is experimental.
+ * In the `brush` region the Brush itself and its
  * travellers, which are sliders, do not count: they are that region. What surrounds the Brush still does.
  */
 export function isInteractiveZoomTarget(target: EventTarget | null, region?: PointerRegion): boolean {
