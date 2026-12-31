@@ -94,8 +94,14 @@ export interface BrushProps<DataPointType, DataValueType> extends DataConsumer<D
    * Custom accessible label applied to the brush's traveller handles. If
    * not provided, one is generated automatically from the data at the
    * current start and end index.
+   *
+   * Pass an object to give the start and end traveller separate labels that
+   * stay the same as the values change. Any traveller without its own label
+   * falls back to the generated label.
+   *
+   * @example <Brush ariaLabel={{ start: 'Start date', end: 'End date' }} />
    */
-  ariaLabel?: string;
+  ariaLabel?: string | { start?: string; end?: string };
 
   /**
    * Height of the brush in pixels.
@@ -302,6 +308,16 @@ function getAriaLabel(start: string | undefined, end: string | undefined): strin
     return undefined;
   }
   return `Min value: ${start}, Max value: ${end}`;
+}
+
+function getTravellerAriaLabel(
+  ariaLabel: Props['ariaLabel'],
+  traveller: 'start' | 'end',
+  start: string | undefined,
+  end: string | undefined,
+): string | undefined {
+  const customLabel = typeof ariaLabel === 'string' ? ariaLabel : ariaLabel?.[traveller];
+  return customLabel || getAriaLabel(start, end);
 }
 
 function TravellerLayer({
@@ -591,7 +607,8 @@ function BrushInternal(props: BrushInternalProps) {
 
   const start = getTickLabels(data, leftIndex, dataKey, tickFormatter);
   const end = getTickLabels(data, rightIndex, dataKey, tickFormatter);
-  const ariaLabel = props.ariaLabel || getAriaLabel(start.ariaText, end.ariaText);
+  const startAriaLabel = getTravellerAriaLabel(props.ariaLabel, 'start', start.ariaText, end.ariaText);
+  const endAriaLabel = getTravellerAriaLabel(props.ariaLabel, 'end', start.ariaText, end.ariaText);
   const style = generatePrefixStyle('userSelect', 'none');
 
   return (
@@ -626,7 +643,7 @@ function BrushInternal(props: BrushInternalProps) {
         travellerX={startX}
         valueIndex={leftIndex}
         valueText={start.ariaText}
-        ariaLabel={ariaLabel}
+        ariaLabel={startAriaLabel}
         id="startX"
         otherProps={travellerProps}
         onMouseEnter={showText}
@@ -641,7 +658,7 @@ function BrushInternal(props: BrushInternalProps) {
         travellerX={endX}
         valueIndex={rightIndex}
         valueText={end.ariaText}
-        ariaLabel={ariaLabel}
+        ariaLabel={endAriaLabel}
         id="endX"
         otherProps={travellerProps}
         onMouseEnter={showText}
