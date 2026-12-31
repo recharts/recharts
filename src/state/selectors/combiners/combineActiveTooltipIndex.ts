@@ -1,9 +1,26 @@
 import { TooltipIndex, TooltipInteractionState } from '../../tooltipSlice';
 import { ChartData } from '../../chartDataSlice';
+import type { GraphicalItemId } from '../../graphicalItemsSlice';
 import { isWellBehavedNumber } from '../../../util/isWellBehavedNumber';
 import { DataKey, CategoricalDomain, NumberDomain } from '../../../util/types';
 import { getValueByDataKey } from '../../../util/ChartUtils';
 import { isWellFormedNumberDomain } from '../../../util/isDomainSpecifiedByUser';
+
+export const resolveTooltipInteractionData = (
+  tooltipInteraction: TooltipInteractionState | undefined,
+  displayedData: ChartData,
+  graphicalItems: ReadonlyArray<{ id: GraphicalItemId; data?: ChartData }>,
+): ChartData => {
+  const graphicalItemId = tooltipInteraction?.graphicalItemId;
+  if (graphicalItemId == null) {
+    return displayedData;
+  }
+  const itemData = graphicalItems.find(item => item.id === graphicalItemId)?.data;
+  if (itemData != null && itemData.length > 0) {
+    return itemData;
+  }
+  return displayedData;
+};
 
 function toFiniteNumber(value: unknown): number | undefined {
   if (typeof value === 'number') {

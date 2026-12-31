@@ -24,8 +24,10 @@ import {
   TooltipEventType,
 } from '../../util/types';
 import { TooltipTrigger } from '../../chart/types';
+import { ChartData } from '../chartDataSlice';
 import { selectChartDataState } from './dataSelectors';
 import {
+  selectAllGraphicalItemsSettings,
   selectPlaceTooltipIndex,
   selectTooltipAxisDomain,
   selectTooltipAxisTicks,
@@ -38,7 +40,7 @@ import { selectChartOffsetInternal } from './selectChartOffsetInternal';
 import { selectChartHeight, selectChartWidth } from './containerSelectors';
 import { combineActiveLabel } from './combiners/combineActiveLabel';
 import { combineTooltipInteractionState } from './combiners/combineTooltipInteractionState';
-import { combineActiveTooltipIndex } from './combiners/combineActiveTooltipIndex';
+import { combineActiveTooltipIndex, resolveTooltipInteractionData } from './combiners/combineActiveTooltipIndex';
 import { selectPolarViewBox } from './polarAxisSelectors';
 import { combineCoordinateForDefaultIndex } from './combiners/combineCoordinateForDefaultIndex';
 import { combineTooltipPayloadConfigurations } from './combiners/combineTooltipPayloadConfigurations';
@@ -90,13 +92,23 @@ export const selectTooltipInteractionState: (
   combineTooltipInteractionState,
 );
 
+const selectInteractionChartData: (
+  state: RechartsRootState,
+  tooltipEventType: TooltipEventType | undefined,
+  trigger: TooltipTrigger,
+  defaultIndex: TooltipIndex | undefined,
+) => ChartData = createSelector(
+  [selectTooltipInteractionState, selectTooltipDisplayedData, selectAllGraphicalItemsSettings],
+  resolveTooltipInteractionData,
+);
+
 export const selectActiveIndex: (
   state: RechartsRootState,
   tooltipEventType: TooltipEventType | undefined,
   trigger: TooltipTrigger,
   defaultIndex: TooltipIndex | undefined,
 ) => TooltipIndex | null = createSelector(
-  [selectTooltipInteractionState, selectTooltipDisplayedData, selectTooltipAxisDataKey, selectTooltipAxisDomain],
+  [selectTooltipInteractionState, selectInteractionChartData, selectTooltipAxisDataKey, selectTooltipAxisDomain],
   combineActiveTooltipIndex,
 );
 

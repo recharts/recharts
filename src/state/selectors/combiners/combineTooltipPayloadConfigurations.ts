@@ -21,11 +21,16 @@ export const combineTooltipPayloadConfigurations = (
     // No point filtering if the payload is empty
     return [];
   }
+  const appropriateMouseInteraction =
+    trigger === 'hover' ? tooltipState.itemInteraction.hover : tooltipState.itemInteraction.click;
+
   let filterByGraphicalItemId: GraphicalItemId | undefined;
-  if (trigger === 'hover') {
-    filterByGraphicalItemId = tooltipState.itemInteraction.hover.graphicalItemId;
+  if (appropriateMouseInteraction.active) {
+    filterByGraphicalItemId = appropriateMouseInteraction.graphicalItemId;
+  } else if (tooltipState.keyboardInteraction.active) {
+    filterByGraphicalItemId = tooltipState.keyboardInteraction.graphicalItemId;
   } else {
-    filterByGraphicalItemId = tooltipState.itemInteraction.click.graphicalItemId;
+    filterByGraphicalItemId = appropriateMouseInteraction.graphicalItemId;
   }
   if (tooltipState.syncInteraction.active && filterByGraphicalItemId == null) {
     /*

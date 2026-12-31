@@ -68,7 +68,7 @@ import { combineActiveLabel } from './combiners/combineActiveLabel';
 import { selectTooltipSettings } from './selectTooltipSettings';
 
 import { combineTooltipInteractionState } from './combiners/combineTooltipInteractionState';
-import { combineActiveTooltipIndex } from './combiners/combineActiveTooltipIndex';
+import { combineActiveTooltipIndex, resolveTooltipInteractionData } from './combiners/combineActiveTooltipIndex';
 import { selectPolarViewBox } from './polarAxisSelectors';
 import { combineCoordinateForDefaultIndex } from './combiners/combineCoordinateForDefaultIndex';
 import { combinePlaceTooltipIndex, PlaceTooltipIndex } from './combiners/combinePlaceTooltipIndex';
@@ -491,8 +491,13 @@ const selectTooltipInteractionState: (state: RechartsRootState) => TooltipIntera
   combineTooltipInteractionState,
 );
 
+const selectTooltipInteractionChartData: (state: RechartsRootState) => ChartData = createSelector(
+  [selectTooltipInteractionState, selectTooltipDisplayedData, selectAllGraphicalItemsSettings],
+  resolveTooltipInteractionData,
+);
+
 export const selectActiveTooltipIndex: (state: RechartsRootState) => TooltipIndex | null = createSelector(
-  [selectTooltipInteractionState, selectTooltipDisplayedData, selectTooltipAxisDataKey, selectTooltipAxisDomain],
+  [selectTooltipInteractionState, selectTooltipInteractionChartData, selectTooltipAxisDataKey, selectTooltipAxisDomain],
   combineActiveTooltipIndex,
 );
 

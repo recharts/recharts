@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import {
   Bar,
   Brush,
@@ -39,6 +39,7 @@ import {
   expectTooltipCoordinate,
   expectTooltipNotVisible,
   expectTooltipPayload,
+  getTooltip,
   showTooltip,
   showTooltipOnCoordinate,
 } from '../component/Tooltip/tooltipTestHelpers';
@@ -2579,5 +2580,131 @@ describe('ScatterChart with data with type property', () => {
   it('should render without throwing error', () => {
     const { container } = renderTestCase();
     expect(container).toBeInTheDocument();
+  });
+});
+
+describe('ScatterChart keyboard navigation across multiple Scatter series', () => {
+  function getFocusSurface(container: Element): HTMLElement | SVGElement {
+    const surface = container.querySelector('svg.recharts-surface');
+    assertNotNull(surface);
+    if (!(surface instanceof HTMLElement || surface instanceof SVGElement)) {
+      throw new Error('Expected surface to be an HTMLElement or SVGElement');
+    }
+    return surface;
+  }
+
+  it('shows tooltip for points in subsequent Scatter series when navigating with arrow keys and stops at boundaries', () => {
+    const { container } = render(
+      <ScatterChart width={480} height={280} accessibilityLayer>
+        <XAxis type="number" dataKey="x" />
+        <YAxis type="number" dataKey="y" />
+        <Tooltip isAnimationActive={false} />
+        <Scatter
+          fill="blue"
+          data={[
+            { x: 1, y: 10 },
+            { x: 2, y: 20 },
+          ]}
+          isAnimationActive={false}
+        />
+        <Scatter
+          fill="red"
+          data={[
+            { x: 3, y: 30 },
+            { x: 4, y: 40 },
+          ]}
+          isAnimationActive={false}
+        />
+      </ScatterChart>,
+    );
+
+    const surface = getFocusSurface(container);
+    const tooltip = getTooltip(container);
+
+    act(() => {
+      surface.focus();
+    });
+    expect(tooltip).toHaveTextContent('x : 1');
+    expect(tooltip).toHaveTextContent('y : 10');
+
+    fireEvent.keyDown(surface, { key: 'ArrowLeft' });
+    expect(tooltip).toHaveTextContent('x : 1');
+    expect(tooltip).toHaveTextContent('y : 10');
+
+    fireEvent.keyDown(surface, { key: 'ArrowRight' });
+    expect(tooltip).toHaveTextContent('x : 2');
+    expect(tooltip).toHaveTextContent('y : 20');
+
+    fireEvent.keyDown(surface, { key: 'ArrowRight' });
+    expect(tooltip).toHaveTextContent('x : 3');
+    expect(tooltip).toHaveTextContent('y : 30');
+
+    fireEvent.keyDown(surface, { key: 'ArrowRight' });
+    expect(tooltip).toHaveTextContent('x : 4');
+    expect(tooltip).toHaveTextContent('y : 40');
+
+    fireEvent.keyDown(surface, { key: 'ArrowRight' });
+    expect(tooltip).toHaveTextContent('x : 4');
+    expect(tooltip).toHaveTextContent('y : 40');
+
+    fireEvent.keyDown(surface, { key: 'ArrowLeft' });
+    expect(tooltip).toHaveTextContent('x : 3');
+    expect(tooltip).toHaveTextContent('y : 30');
+
+    fireEvent.keyDown(surface, { key: 'ArrowLeft' });
+    expect(tooltip).toHaveTextContent('x : 2');
+    expect(tooltip).toHaveTextContent('y : 20');
+  });
+
+  it('highlights only the active Scatter activeShape and resets properly after mouse hover leaves', () => {
+    const { container } = render(
+      <ScatterChart width={480} height={280} accessibilityLayer>
+        <XAxis type="number" dataKey="x" />
+        <YAxis type="number" dataKey="y" />
+        <Tooltip isAnimationActive={false} />
+        <Scatter
+          fill="blue"
+          data={[
+            { x: 1, y: 10 },
+            { x: 2, y: 20 },
+          ]}
+          activeShape={{ className: 'custom-active-scatter' }}
+          isAnimationActive={false}
+        />
+        <Scatter
+          fill="red"
+          data={[
+            { x: 3, y: 30 },
+            { x: 4, y: 40 },
+          ]}
+          activeShape={{ className: 'custom-active-scatter' }}
+          isAnimationActive={false}
+        />
+      </ScatterChart>,
+    );
+
+    const symbols = container.querySelectorAll('.recharts-scatter-symbol');
+    expect(symbols).toHaveLength(4);
+    const surface = getFocusSurface(container);
+    const tooltip = getTooltip(container);
+
+    // Hover a point in the second Scatter, then leave the chart.
+    fireEvent.mouseOver(symbols[2]);
+    expect(tooltip).toHaveTextContent('x : 3');
+    fireEvent.mouseLeave(surface);
+    expect(tooltip.textContent).toBe('');
+
+    // Focusing the chart with the keyboard should start at the first Scatter, not the stale hovered Scatter.
+    act(() => {
+      surface.focus();
+    });
+    expect(tooltip).toHaveTextContent('x : 1');
+    expect(container.querySelectorAll('.custom-active-scatter')).toHaveLength(1);
+
+    fireEvent.keyDown(surface, { key: 'ArrowRight' });
+    fireEvent.keyDown(surface, { key: 'ArrowRight' });
+    expect(tooltip).toHaveTextContent('x : 3');
+    expect(tooltip).toHaveTextContent('y : 30');
+    expect(container.querySelectorAll('.custom-active-scatter')).toHaveLength(1);
   });
 });
