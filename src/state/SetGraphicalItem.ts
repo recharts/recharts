@@ -25,6 +25,14 @@ function getCartesianMarkerMap(dispatch: AppDispatch): Map<GraphicalItemId, Elem
   return map;
 }
 
+/**
+ * ZIndexLayer moves its children to a different place in the DOM,
+ * so document order matches JSX order only for markers in the same layer.
+ */
+function getZIndexLayer(marker: Element): Element | null {
+  return marker.closest('[class^="recharts-zIndex-layer_"]');
+}
+
 function findBeforeId(
   marker: Element | null,
   markerMap: Map<GraphicalItemId, Element>,
@@ -33,13 +41,14 @@ function findBeforeId(
   if (!marker || typeof marker.compareDocumentPosition !== 'function' || !existingItems || existingItems.length === 0) {
     return undefined;
   }
+  const layer = getZIndexLayer(marker);
   for (let i = 0; i < existingItems.length; i++) {
     const existing = existingItems[i];
     if (!existing) {
       continue;
     }
     const otherMarker = markerMap.get(existing.id);
-    if (!otherMarker || otherMarker === marker) {
+    if (!otherMarker || otherMarker === marker || getZIndexLayer(otherMarker) !== layer) {
       continue;
     }
     const position = marker.compareDocumentPosition(otherMarker);

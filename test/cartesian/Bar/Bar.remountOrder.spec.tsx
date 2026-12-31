@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { fireEvent } from '@testing-library/react';
 import { renderWithStrictMode } from '../../helper/renderWithStrictMode';
-import { Bar, BarChart, BarStack, XAxis, YAxis } from '../../../src';
+import { Bar, BarChart, BarStack, XAxis, YAxis, ZIndexLayer } from '../../../src';
 
 const data = [
   { name: 'x', a: 1, b: 2, c: 3 },
@@ -271,5 +271,38 @@ describe('Bar conditional unmount and remount order (#8830)', () => {
     expect(remountedRed[0].y).toBeCloseTo(initialRed[0].y, 4);
     expect(remountedGreen[0].y).toBeCloseTo(initialGreen[0].y, 4);
     expect(remountedBlue[0].y).toBeCloseTo(initialBlue[0].y, 4);
+  });
+
+  it('keeps a Bar in a ZIndexLayer before a later Bar that is removed and rendered again', () => {
+    function ZIndexChart() {
+      const [showB, setShowB] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setShowB(v => !v)}>
+            Toggle b
+          </button>
+          <BarChart width={400} height={200} data={data}>
+            <XAxis dataKey="name" />
+            <YAxis />
+            <ZIndexLayer zIndex={100}>
+              <Bar dataKey="a" fill="red" isAnimationActive={false} />
+            </ZIndexLayer>
+            {showB && <Bar dataKey="b" fill="green" isAnimationActive={false} />}
+          </BarChart>
+        </>
+      );
+    }
+
+    const { container, getByRole } = renderWithStrictMode(<ZIndexChart />);
+    const button = getByRole('button', { name: 'Toggle b' });
+    fireEvent.click(button);
+    expect(getBarRectsByFill(container, 'green')).toHaveLength(0);
+    fireEvent.click(button);
+
+    const red = getBarRectsByFill(container, 'red');
+    const green = getBarRectsByFill(container, 'green');
+    expect(red).toHaveLength(2);
+    expect(green).toHaveLength(2);
+    expect(red[0].x).toBeLessThan(green[0].x);
   });
 });
