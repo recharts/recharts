@@ -103,8 +103,6 @@ export type PointerGestureConfig = {
    * drag on an axis band changes only that axis.
    */
   regions: ReadonlyArray<DragRegion>;
-  /** Where selection may start; defaults to `regions`. */
-  selectRegions?: ReadonlyArray<DragRegion>;
   /** For `select`: report the selected window here instead of zooming into it. */
   onSelect?: (selection: ZoomViewport) => void;
   /** Shared with the click gesture so a drag does not also trigger a click action. */
@@ -114,15 +112,11 @@ export type PointerGestureConfig = {
 
 function dragAction(
   event: PointerEvent,
-  region: DragRegion,
   config: PointerGestureConfig,
 ): ZoomBindingMatch<'pan' | 'select', ZoomPointerDragBinding> | 'conflict' | null {
   const { bindings } = config;
   const candidates: Array<ZoomBindingMatch<'pan' | 'select', ZoomPointerDragBinding>> = [];
   (['pan', 'select'] as const).forEach(action => {
-    if (action === 'select' && !(config.selectRegions ?? config.regions).includes(region)) {
-      return;
-    }
     bindings[action].forEach(binding => {
       if (
         (binding.pointerType == null || binding.pointerType === event.pointerType) &&
@@ -155,6 +149,11 @@ type PointerGeometry = Pick<
   'getOffset' | 'chartPixels' | 'plotFractions' | 'plotPixels' | 'pointerRegion'
 >;
 
+type PointerGestureStep = ZoomGestureStep & {
+  /** The pointer whose release ended a drag beyond the click tolerance. */
+  suppressClickFor?: number;
+};
+
 function isPointerEvent(event: Event): event is PointerEvent {
   return 'pointerId' in event;
 }
@@ -169,7 +168,7 @@ export type PointerGestureMachine = {
    * Decides what a pointer event, or the window losing focus (`blur`), does to a mouse or pen drag,
    * and updates the pointer state shared with the click gesture. Touch is left to the touch gesture.
    */
-  step: (event: Event, config: PointerGestureConfig, geometry: PointerGeometry) => ZoomGestureStep;
+  step: (event: Event, config: PointerGestureConfig, geometry: PointerGeometry) => PointerGestureStep;
   /** Ends every press, as when the gesture is uninstalled, and forgets the shared pointer state. */
   end: (config: PointerGestureConfig) => ZoomGestureStep;
   /** Whether a press is tracked, so pointer events off the chart matter. */
@@ -182,7 +181,7 @@ export function createPointerGestureMachine(): PointerGestureMachine {
   let drag: Drag | null = null;
   const presses = new Map<number, PointerPress>();
   let lastPointerId: number | null = null;
-  let step = emptyZoomGestureStep();
+  let step: PointerGestureStep = emptyZoomGestureStep();
   let config: PointerGestureConfig = {
     maxZoom: DEFAULT_MAX_ZOOM,
     regions: [],
@@ -258,7 +257,7 @@ export function createPointerGestureMachine(): PointerGestureMachine {
     if (!isDragRegion(region) || !regions.includes(region)) {
       return;
     }
-    const selected = dragAction(event, region, config);
+    const selected = dragAction(event, config);
     if (selected === 'conflict') {
       step.effects.push({ type: 'conflict', input: 'pointer drag' });
       return;
@@ -329,6 +328,9 @@ export function createPointerGestureMachine(): PointerGestureMachine {
     const ending = drag?.pointerId === event.pointerId ? drag : null;
     if (ending != null) {
       step.matches.push(`pointer.${ending.action}`);
+      if (press.dragged) {
+        step.suppressClickFor = event.pointerId;
+      }
     }
     const isSelect = ending?.action === 'select';
     if (ending != null && isSelect) {
@@ -408,7 +410,35 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
   const machine = createPointerGestureMachine();
   let tracking: AbortController | null = null;
   let dragTracking: { drag: object; controller: AbortController } | null = null;
+  let clearClickSuppression: (() => void) | undefined;
   const warnConflict = createZoomConflictWarner();
+
+  /*
+   * The browser can send a click after a drag. Catch it on the wrapper in capture, before it
+   * reaches the item or React's delegated onClick handlers. onSelect can uninstall the gesture
+   * before that click arrives, so keep these listeners until the click, a new press or the next task.
+   */
+  const suppressClick = (pointerId: number): void => {
+    clearClickSuppression?.();
+    const onClick = (event: MouseEvent) => {
+      // Keyboard activation has no click count. Some browsers send a plain MouseEvent.
+      if (event.detail === 0 || (isPointerEvent(event) && event.pointerId !== pointerId)) {
+        return;
+      }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      clearClickSuppression?.();
+    };
+    const timer = setTimeout(() => clearClickSuppression?.(), 0);
+    clearClickSuppression = function clear() {
+      clearTimeout(timer);
+      api.element.removeEventListener('click', onClick, true);
+      api.element.removeEventListener('pointerdown', clear, true);
+      clearClickSuppression = undefined;
+    };
+    api.element.addEventListener('click', onClick, true);
+    api.element.addEventListener('pointerdown', clearClickSuppression, true);
+  };
 
   /*
    * Dragging across the chart would otherwise select the text it passes over, such as the axis tick
@@ -430,6 +460,9 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
   const onEvent = (event: Event) => {
     const config = getConfig();
     const step = machine.step(event, config, api);
+    if (step.suppressClickFor != null) {
+      suppressClick(step.suppressClickFor);
+    }
     applyZoomGestureEffects(api, event, step.effects, { warnConflict, onSelect: config.onSelect });
     // eslint-disable-next-line @typescript-eslint/no-use-before-define
     syncListeners();

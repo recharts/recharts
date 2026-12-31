@@ -1,10 +1,12 @@
 import * as React from 'react';
-import { useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { CSSProperties } from 'react';
+import { useTooltipPortal } from '../../context/tooltipPortalContext';
 import { useIsPanorama } from '../../context/PanoramaContext';
-import { useAppDispatch, useAppSelector } from '../../state/hooks';
+import { useAppDispatch, useAppSelector, useAppStateReader } from '../../state/hooks';
 import { removeZoomControl, setZoomControl } from '../../state/zoomSlice';
-import { selectIsZoomSupported } from '../../state/selectors/zoomSelectors';
+import { selectIsZoomSupported, selectZoom } from '../../state/selectors/zoomSelectors';
 import { resolveDefaultProps } from '../../util/resolveDefaultProps';
 import { ZoomViewport } from '../../util/zoom/viewport';
 import { DEFAULT_MAX_ZOOM, DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
@@ -19,6 +21,8 @@ import { ZoomWheel } from './ZoomWheel';
 import { ZoomPointer } from './ZoomPointer';
 import { ZoomKeyboard } from './ZoomKeyboard';
 import { ZoomTouch } from './ZoomTouch';
+import { defaultZoomRegions } from './zoomGestureComponent';
+import type { ChartRegion } from './zoomGestureSettings';
 import type { AxisId } from '../../state/cartesianAxisSlice';
 import type { ZoomControl } from '../../state/zoomSlice';
 
@@ -64,10 +68,11 @@ export type ZoomAndPanProps = {
    */
   pointer?: boolean | ZoomPointerBindings;
   /**
-   * Gestures on the axis bands around the plot: wheel over an axis zooms only that axis, and a drag
-   * on an axis pans only that axis. @defaultValue true
+   * Where wheel, mouse, pen and touch gestures may start: over the plot, or over the band of the x or y axis around it.
+   * Over an axis they change only that axis; the `axis` of a binding can limit them further.
+   * The keyboard has no region. Elsewhere the input is left to the page. @defaultValue ["plot","xAxis","yAxis"]
    */
-  axisInteractions?: boolean;
+  regions?: ReadonlyArray<ChartRegion>;
   /**
    * When the chart has focus: `+` / `-` zoom, Shift + arrow keys pan, `0` resets. Plain arrow keys
    * stay with the accessibility layer. Enabling keyboard zoom also puts the chart in the tab order
@@ -90,6 +95,12 @@ export type ZoomAndPanProps = {
    * selection here instead of zooming into it.
    */
   onSelect?: (selection: ZoomViewport) => void;
+  /**
+   * Format a screen reader announcement after zooming, panning or resetting. The viewport gives
+   * the visible fractions of both axes, as in `useZoom().viewport`. A polite live region reports
+   * only the last change in a burst. Omit this prop to leave zoom announcements off.
+   */
+  announce?: (viewport: Required<ZoomViewport>) => string;
   /** Finger spread (px) before a pinch starts zooming, so small two-finger moves stay a pure pan. @defaultValue 12 */
   pinchThreshold?: number;
   /** Class added to the drag selection rectangle, next to the stable `recharts-zoom-selection` class. */
@@ -111,6 +122,48 @@ export type ZoomAndPanProps = {
   yAxisId?: AxisId;
 };
 
+// Only charts that request announcements subscribe to the viewport here. Keep the live region
+// mounted and empty before the first change so screen readers can observe the text update.
+function ZoomAnnouncement({ announce }: Required<Pick<ZoomAndPanProps, 'announce'>>) {
+  const portal = useTooltipPortal();
+  const viewport = useAppSelector(selectZoom);
+  const readState = useAppStateReader();
+  const previous = useRef<typeof viewport>(undefined);
+  const formatter = useRef(announce);
+  const [message, setMessage] = useState<{ viewport: Required<ZoomViewport>; text: string }>();
+
+  useLayoutEffect(() => {
+    formatter.current = announce;
+  }, [announce]);
+
+  useEffect(() => {
+    // A sibling may have called setViewport in a mount-time layout effect since our first render.
+    const current = readState()?.zoom.viewport;
+    previous.current ??= current;
+    if (viewport == null || viewport !== current || viewport === previous.current) {
+      return undefined;
+    }
+    previous.current = viewport;
+    const timer = setTimeout(() => setMessage({ viewport, text: formatter.current(viewport) }), 250);
+    return () => clearTimeout(timer);
+  }, [readState, viewport]);
+
+  if (portal == null) {
+    return null;
+  }
+  return createPortal(
+    <span
+      aria-live="polite"
+      aria-atomic="true"
+      style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}
+    >
+      {/* Clear the old text while waiting, so a repeated message is a live update too. */}
+      {message != null && message.viewport === viewport ? message.text : null}
+    </span>,
+    portal,
+  );
+}
+
 /**
  * The defaults of {@link ZoomAndPan}.
  */
@@ -120,7 +173,7 @@ export const zoomAndPanDefaultProps = {
   zoomFactor: DEFAULT_ZOOM_FACTOR,
   wheelPanStep: 0.0015,
   pointer: true,
-  axisInteractions: true,
+  regions: defaultZoomRegions,
   keyboard: true,
   keyboardPanStep: 0.1,
   touch: true,
@@ -179,8 +232,10 @@ function useRegisterZoomControl({ maxZoom, xAxisId, yAxisId }: ZoomControl, iner
  * this component does nothing, and input such as the mouse wheel is left to the page.
  *
  * A chart can have more than one `ZoomAndPan`, for example one for touch and another for the
- * keyboard, as long as each installs different gestures: switch the others off with props. When two
- * instances install the same gesture, how they behave is not defined.
+ * keyboard, as long as each installs different gestures: switch the others off with props. Two
+ * instances can also install the same wheel, pointer or touch gesture with different `regions`, but
+ * `useZoomGestures` and `useZoomGestureMatcher` then report only one of them. When two
+ * instances install the same gesture in the same region, how they behave is not defined.
  *
  * `ZoomAndPan` bundles the code of every gesture, also of those switched off with props. To bundle
  * only the gestures a chart uses, render `ZoomWheel`, `ZoomPointer`, `ZoomKeyboard` or `ZoomTouch`
@@ -192,14 +247,14 @@ function useRegisterZoomControl({ maxZoom, xAxisId, yAxisId }: ZoomControl, iner
 export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
   const props = resolveDefaultProps(outsideProps, zoomAndPanDefaultProps);
   useRegisterZoomAnimation(zoomAwareAnimation);
-  const { maxZoom, axisInteractions, zoomFactor, onSelect, selectionClassName, selectionStyle, xAxisId, yAxisId } =
-    props;
+  const { maxZoom, regions, zoomFactor, onSelect, selectionClassName, selectionStyle, xAxisId, yAxisId } = props;
   const isPanorama = useIsPanorama();
   const isZoomSupported = useAppSelector(selectIsZoomSupported);
   useRegisterZoomControl({ maxZoom, xAxisId, yAxisId }, isPanorama || !isZoomSupported);
 
   return (
     <>
+      {props.announce != null && !isPanorama && isZoomSupported && <ZoomAnnouncement announce={props.announce} />}
       {props.wheel && (
         <ZoomWheel
           maxZoom={maxZoom}
@@ -207,7 +262,7 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
           yAxisId={yAxisId}
           zoomFactor={zoomFactor}
           panStep={props.wheelPanStep}
-          axisInteractions={axisInteractions}
+          regions={regions}
           bindings={gestureBindings(props.wheel, defaultZoomWheelBindings)}
         />
       )}
@@ -217,7 +272,7 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
           xAxisId={xAxisId}
           yAxisId={yAxisId}
           zoomFactor={zoomFactor}
-          axisInteractions={axisInteractions}
+          regions={regions}
           bindings={gestureBindings(props.pointer, defaultZoomPointerBindings)}
           onSelect={onSelect}
           selectionClassName={selectionClassName}
@@ -240,7 +295,7 @@ export function ZoomAndPan(outsideProps: ZoomAndPanProps) {
           xAxisId={xAxisId}
           yAxisId={yAxisId}
           zoomFactor={zoomFactor}
-          axisInteractions={axisInteractions}
+          regions={regions}
           pinchThreshold={props.pinchThreshold}
           bindings={gestureBindings(props.touch, defaultZoomTouchBindings)}
           onSelect={onSelect}

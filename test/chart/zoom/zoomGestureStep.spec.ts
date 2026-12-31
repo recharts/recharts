@@ -111,6 +111,7 @@ describe('zoom gesture steps', () => {
     expect(state.step(pointerEvent('pointerup', { clientX: 20, clientY: 10, buttons: 0 }), config, api)).toEqual({
       matches: ['pointer.pan'],
       effects: [],
+      suppressClickFor: 1,
     });
     expect(state.activeDrag()).toBeNull();
     expectChartUntouched(api);
@@ -118,7 +119,7 @@ describe('zoom gesture steps', () => {
 
   it('double-click: matches the default reset binding', () => {
     const event = new MouseEvent('dblclick', { clientX: 10, clientY: 10 });
-    const config = { maxZoom: 25, zoomFactor: 2, bindings: pointerBindings() } as const;
+    const config = { maxZoom: 25, regions: ['plot'], zoomFactor: 2, bindings: pointerBindings() } as const;
 
     expect(doubleClickGestureStep(event, config, api)).toEqual({
       matches: ['pointer.reset'],

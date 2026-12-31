@@ -10,6 +10,7 @@ import { BarSettings } from './types/BarSettings';
 import { RadialBarSettings } from './types/RadialBarSettings';
 import { PieSettings } from './types/PieSettings';
 import { RadarSettings } from './types/RadarSettings';
+import type { PanoramaId } from '../context/PanoramaContext';
 
 /**
  * Unique ID of the graphical item.
@@ -53,7 +54,7 @@ export interface BaseCartesianGraphicalItemSettings extends GraphicalItemSetting
    * Graphical items that are inside Brush panorama should not interact with the main area graphical items
    * and vice versa.
    */
-  isPanorama: boolean;
+  isPanorama: PanoramaId;
 }
 
 export type CartesianGraphicalItemSettings = AreaSettings | BarSettings | LineSettings | ScatterSettings;

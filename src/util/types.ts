@@ -793,8 +793,19 @@ export type AxisDomain =
  */
 export type NumberDomain = readonly [min: number, max: number];
 
+/**
+ * A single value in the domain of a `category` axis.
+ * @since 3.12
+ * @public
+ */
 export type CategoricalDomainItem = number | string | Date;
 
+/**
+ * The domain of a `category` axis: all of its values.
+ * See {@link NumberDomain} for the domain of a `number` axis.
+ * @since 3.12
+ * @public
+ */
 export type CategoricalDomain = ReadonlyArray<CategoricalDomainItem>;
 
 /**

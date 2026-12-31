@@ -28,7 +28,7 @@ import { selectTooltipAxisTicks } from '../../src/state/selectors/tooltipSelecto
 import { pageData } from '../../storybook/stories/data';
 import { useChartLayout, useViewBox } from '../../src/context/chartLayoutContext';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
-import { useIsPanorama } from '../../src/context/PanoramaContext';
+import { usePanoramaId } from '../../src/context/PanoramaContext';
 import { RechartsRootState } from '../../src/state/store';
 import { expectBrush } from '../helper/expectBrush';
 import { mockChartScale } from '../helper/mockChartScale';
@@ -1155,13 +1155,13 @@ describe('<Brush />', () => {
       const panoramaDataSpy = vi.fn();
 
       const RootComp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         rootDataSpy(useAppSelector(state => selectDisplayedData(state, 'xAxis', 0, isPanorama)));
         return null;
       };
 
       const PanoramaComp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         panoramaDataSpy(useAppSelector(state => selectDisplayedData(state, 'xAxis', 1, isPanorama)));
         return null;
       };
@@ -1194,7 +1194,8 @@ describe('<Brush />', () => {
       const panoramaLayoutSpy = vi.fn();
 
       const PanoramaComp = (): null => {
-        panoramaDataSpy(useAppSelector(state => selectDisplayedData(state, 'xAxis', 0, true)));
+        const panoramaId = usePanoramaId();
+        panoramaDataSpy(useAppSelector(state => selectDisplayedData(state, 'xAxis', 0, panoramaId)));
         panoramaViewBoxSpy(useViewBox());
         panoramaLayoutSpy(useChartLayout());
         return null;
@@ -1234,8 +1235,9 @@ describe('<Brush />', () => {
       };
 
       const PanoramaComp = (): null => {
+        const panoramaId = usePanoramaId();
         panoramaViewBoxSpy(useViewBox());
-        panoramaYAxisRangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'yAxis', 0, true)));
+        panoramaYAxisRangeSpy(useAppSelector(state => selectAxisRangeWithReverse(state, 'yAxis', 0, panoramaId)));
         return null;
       };
 
@@ -1293,8 +1295,9 @@ describe('<Brush />', () => {
       };
 
       const PanoramaComp = (): null => {
-        panoramaXDomainSpy(useAppSelector(state => selectAxisDomain(state, 'xAxis', 0, true)));
-        panoramaYDomainSpy(useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, true)));
+        const panoramaId = usePanoramaId();
+        panoramaXDomainSpy(useAppSelector(state => selectAxisDomain(state, 'xAxis', 0, panoramaId)));
+        panoramaYDomainSpy(useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, panoramaId)));
         return null;
       };
 
@@ -1331,7 +1334,8 @@ describe('<Brush />', () => {
       };
 
       const PanoramaComp = (): null => {
-        panoramaYDomainSpy(useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, true)));
+        const panoramaId = usePanoramaId();
+        panoramaYDomainSpy(useAppSelector(state => selectAxisDomain(state, 'yAxis', 0, panoramaId)));
         return null;
       };
 
@@ -1737,6 +1741,34 @@ describe('<Brush />', () => {
 
         expect(brushTexts(container)?.children[0]).toHaveTextContent('0: 10');
         expect(brushTexts(container)?.children[1]).toHaveTextContent('13: 10');
+      });
+
+      test('should announce the formatted dates as the travellers move', () => {
+        const dates = [10, 13, 14, 15].map(day => ({ date: Date.UTC(2025, 0, day) }));
+        const { getAllByRole } = render(
+          <BarChart width={400} height={100} data={dates}>
+            <Brush dataKey="date" tickFormatter={value => new Date(value).toISOString().slice(0, 10)} />
+          </BarChart>,
+        );
+        const [start, end] = getAllByRole('slider');
+
+        fireEvent.keyDown(start, { key: 'ArrowRight' });
+
+        expect(start).toHaveAttribute('aria-valuenow', '1');
+        expect(start).toHaveAttribute('aria-valuetext', '2025-01-13');
+        expect(end).toHaveAttribute('aria-valuetext', '2025-01-15');
+        expect(start).toHaveAttribute('aria-label', 'Min value: 2025-01-13, Max value: 2025-01-15');
+      });
+
+      test('should keep a custom range label while formatting each traveller value', () => {
+        const { startTraveller, endTraveller } = renderBrush({
+          ariaLabel: 'Selected range',
+          tickFormatter: (value, index) => `${index}: ${value}`,
+        });
+
+        expect(startTraveller).toHaveAttribute('aria-label', 'Selected range');
+        expect(startTraveller).toHaveAttribute('aria-valuetext', '0: 10');
+        expect(endTraveller).toHaveAttribute('aria-valuetext', '13: 10');
       });
 
       test('should label the travellers with the dataKey value when the data has no name', () => {

@@ -13,17 +13,17 @@ import { RechartsRootState } from '../state/store';
 import { setChartSize, setMargin } from '../state/layoutSlice';
 import { selectChartOffsetInternal, selectChartViewBox } from '../state/selectors/selectChartOffsetInternal';
 import { selectChartHeight, selectChartWidth } from '../state/selectors/containerSelectors';
-import { useIsPanorama } from './PanoramaContext';
+import { useIsPanorama, usePanoramaId } from './PanoramaContext';
 import { selectBrushDimensions, selectBrushSettings } from '../state/selectors/brushSelectors';
 import { useResponsiveContainerContext } from '../component/ResponsiveContainer';
 import { isPositiveNumber } from '../util/isWellBehavedNumber';
 
 export const useViewBox = (): CartesianViewBoxRequired | undefined => {
-  const panorama = useIsPanorama();
+  const panoramaId = usePanoramaId();
   const rootViewBox = useAppSelector(selectChartViewBox);
-  const brushDimensions = useAppSelector(selectBrushDimensions);
-  const brushPadding = useAppSelector(selectBrushSettings)?.padding;
-  if (!panorama || !brushDimensions || !brushPadding) {
+  const brushDimensions = useAppSelector(state => selectBrushDimensions(state, panoramaId));
+  const brushPadding = useAppSelector(state => selectBrushSettings(state, panoramaId))?.padding;
+  if (panoramaId === false || !brushDimensions || !brushPadding) {
     return rootViewBox;
   }
   return {

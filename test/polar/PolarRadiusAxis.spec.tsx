@@ -19,7 +19,7 @@ import {
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
 import { selectPolarAxisScale } from '../../src/state/selectors/polarScaleSelectors';
 import { expectLastCalledWithScale } from '../helper/expectScale';
-import { useIsPanorama } from '../../src/context/PanoramaContext';
+import { usePanoramaId } from '../../src/context/PanoramaContext';
 import { expectLastCalledWith } from '../helper/expectLastCalledWith';
 
 type ExpectedRadiusAxisTick = {
@@ -1235,7 +1235,7 @@ describe('<PolarRadiusAxis />', () => {
       const radiusAxisRangeSpy = vi.fn();
       const radiusAxisDomainSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         radiusAxisSpy(useAppSelector(state => selectRadiusAxis(state, 'radius-id')));
         radiusAxisRangeSpy(useAppSelector(state => selectRadiusAxisRangeWithReversed(state, 'radius-id')));
         radiusAxisDomainSpy(useAppSelector(state => selectAxisDomain(state, 'radiusAxis', 'radius-id', isPanorama)));
@@ -1295,7 +1295,7 @@ describe('<PolarRadiusAxis />', () => {
       const radiusAxisDomainSpy = vi.fn();
       const realScaleTypeSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         radiusAxisDomainSpy(useAppSelector(state => selectAxisDomain(state, 'radiusAxis', 'radius-id', isPanorama)));
         realScaleTypeSpy(useAppSelector(state => selectRealScaleType(state, 'radiusAxis', 'radius-id')));
         return null;

@@ -11,7 +11,10 @@
 import { DataKey } from '../util/types';
 
 export type ThemableItem = {
-  dataKey: DataKey<any>;
+  /**
+   * `never` accepts the dataKey of any data type. The identity only compares dataKeys, and never calls them.
+   */
+  dataKey: DataKey<never>;
 };
 
 /**
@@ -27,7 +30,7 @@ export type ThemableItem = {
  */
 export function graphicalItemIdentity(
   item: ThemableItem,
-  allDataKeys: ReadonlyArray<DataKey<any>>,
+  allDataKeys: ReadonlyArray<DataKey<unknown>>,
   themeCount: number,
 ): number {
   if (themeCount <= 0) {
