@@ -24,7 +24,7 @@ const polarViewBox: PolarViewBoxRequired = {
 
 const radialTick: TickItem = {
   coordinate: 55,
-  index: 1,
+  index: 0,
   value: 55,
 };
 
@@ -90,5 +90,26 @@ describe('combineCoordinateForDefaultIndex', () => {
     );
 
     expect(result).toEqual({ x: 210, y: 55 });
+  });
+
+  it('matches tick by tick.index when earlier rows are omitted from tooltipTicks', () => {
+    const sparseTicks: ReadonlyArray<TickItem> = [
+      { coordinate: 10, index: 0, value: 0 },
+      { coordinate: 110, index: 1, value: 1 },
+      { coordinate: 310, index: 3, value: 3 },
+      { coordinate: 410, index: 4, value: 4 },
+    ];
+
+    expect(combineCoordinateForDefaultIndex(400, 260, 'horizontal', offset, sparseTicks, '3', [], undefined)).toEqual({
+      x: 310,
+      y: 135,
+    });
+    expect(combineCoordinateForDefaultIndex(400, 260, 'horizontal', offset, sparseTicks, '4', [], undefined)).toEqual({
+      x: 410,
+      y: 135,
+    });
+    expect(
+      combineCoordinateForDefaultIndex(400, 260, 'horizontal', offset, sparseTicks, '2', [], undefined),
+    ).toBeUndefined();
   });
 });

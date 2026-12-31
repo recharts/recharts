@@ -1,7 +1,7 @@
 import { RechartsRootState } from './store';
 import { Coordinate, PolarCoordinate, TooltipEventType } from '../util/types';
 import { selectCoordinateForDefaultIndex } from './selectors/selectors';
-import { selectPlaceTooltipIndex } from './selectors/tooltipSelectors';
+import { selectPlaceTooltipIndex, selectTooltipAxisTicks } from './selectors/tooltipSelectors';
 
 export type VisibleKeyboardIndex = {
   index: number;
@@ -10,14 +10,21 @@ export type VisibleKeyboardIndex = {
 };
 
 /**
- * The keyboard tooltip target for `index`, or `undefined` when that point has been zoomed or panned
- * out of view. The rendered tooltip uses the same rule, see `selectPlaceTooltipIndex`.
+ * The keyboard tooltip target for `index`, or `undefined` when that point has no position on the
+ * tooltip axis or has been zoomed or panned out of view. The rendered tooltip uses the same rule,
+ * see `selectPlaceTooltipIndex`.
  */
 export function selectVisibleKeyboardIndex(
   state: RechartsRootState,
   tooltipEventType: TooltipEventType | undefined,
   index: number,
 ): VisibleKeyboardIndex | undefined {
+  if (tooltipEventType === 'axis') {
+    const tooltipTicks = selectTooltipAxisTicks(state);
+    if (tooltipTicks != null && tooltipTicks.length > 0 && !tooltipTicks.some(tick => tick.index === index)) {
+      return undefined;
+    }
+  }
   const placement = selectPlaceTooltipIndex(state)(String(index));
   if (placement != null && !placement.inView) {
     return undefined;

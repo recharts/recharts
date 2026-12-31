@@ -8,8 +8,8 @@ export const combineActiveLabel = (
   activeIndex: TooltipIndex,
 ): ActiveLabel => {
   const n = Number(activeIndex);
-  if (isNan(n) || activeIndex == null) {
+  if (isNan(n) || activeIndex == null || n < 0) {
     return undefined;
   }
-  return n >= 0 ? tooltipTicks?.[n]?.value : undefined;
+  return tooltipTicks?.find(tick => tick.index === n)?.value;
 };

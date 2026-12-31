@@ -113,9 +113,9 @@ export const calculateActiveTickIndex = (
 ): number | undefined => {
   const len = ticks?.length ?? 0;
 
-  // if there are 1 or fewer ticks or if there is no coordinate then the active tick is at index 0
+  // if there are 1 or fewer ticks or if there is no coordinate then the active tick is the first available tick
   if (len <= 1 || coordinate == null) {
-    return 0;
+    return ticks?.[0]?.index ?? 0;
   }
 
   if (axisType === 'angleAxis' && range != null && Math.abs(Math.abs(range[1] - range[0]) - 360) <= 1e-6) {
