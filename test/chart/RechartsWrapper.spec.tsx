@@ -1,7 +1,8 @@
 import React from 'react';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { act, fireEvent, render } from '@testing-library/react';
-import { Bar, BarChart } from '../../src';
+import { createPortal } from 'react-dom';
+import { act, createEvent, fireEvent, render } from '@testing-library/react';
+import { Bar, BarChart, Legend, XAxis } from '../../src';
 import { RechartsWrapper } from '../../src/chart/RechartsWrapper';
 import { assertNotNull } from '../helper/assertNotNull';
 import { getMockDomRect, mockGetBoundingClientRect } from '../helper/mockGetBoundingClientRect';
@@ -188,6 +189,59 @@ describe('RechartsWrapper', () => {
         </BarChart>,
       );
       expect(getSurfaceSize(container)).toEqual({ width: '440', height: '240' });
+    });
+  });
+
+  /*
+   * While the browser drags text or an element, it sends no mousemove and no mouseup.
+   * https://github.com/recharts/recharts/issues/6815
+   */
+  describe('native drag', () => {
+    const data = [{ name: 'A', value: 1 }];
+    const DraggableLegendItem = () => (
+      <ul>
+        <li draggable>drag me</li>
+      </ul>
+    );
+    const TextInPortal = () => createPortal(<p>outside</p>, document.body);
+
+    function renderChart() {
+      return render(
+        <BarChart width={400} height={300} data={data}>
+          <XAxis dataKey="name" />
+          <Bar dataKey="value" isAnimationActive={false} />
+          <Legend content={<DraggableLegendItem />} />
+          <TextInPortal />
+        </BarChart>,
+      );
+    }
+
+    function startDrag(target: Node | null | undefined): Event {
+      assertNotNull(target);
+      const event = createEvent.dragStart(target);
+      fireEvent(target, event);
+      return event;
+    }
+
+    it('should not let the browser drag the selected text of a tick label', () => {
+      const { container } = renderChart();
+      const tickLabel = container.querySelector('.recharts-xAxis-tick-labels tspan');
+      expect(startDrag(tickLabel?.firstChild).defaultPrevented).toBe(true);
+    });
+
+    it('should not let the browser drag the selected text when the press lands next to it', () => {
+      const { container } = renderChart();
+      expect(startDrag(container.querySelector('svg.recharts-surface')).defaultPrevented).toBe(true);
+    });
+
+    it('should let the browser drag draggable elements', () => {
+      const { getByText } = renderChart();
+      expect(startDrag(getByText('drag me')).defaultPrevented).toBe(false);
+    });
+
+    it('should let the browser drag the text that a child of the chart renders outside of the chart', () => {
+      const { getByText } = renderChart();
+      expect(startDrag(getByText('outside').firstChild).defaultPrevented).toBe(false);
     });
   });
 });
