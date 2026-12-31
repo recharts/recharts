@@ -64,3 +64,12 @@ export const API = {
     ],
   },
 };
+
+export const WithCustomNeck = {
+  ...API,
+  args: {
+    ...API.args,
+    neckWidth: '30%',
+    neckHeight: '25%',
+  },
+};

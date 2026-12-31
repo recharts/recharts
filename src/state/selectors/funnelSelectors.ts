@@ -19,6 +19,8 @@ export type ResolvedFunnelSettings = {
   nameKey: DataKey<any>;
   tooltipType?: TooltipType;
   lastShapeType?: 'triangle' | 'rectangle';
+  neckWidth?: number | string;
+  neckHeight?: number | string;
   reversed?: boolean;
   customWidth?: string | number;
   cells: ReadonlyArray<ReactElement>;
@@ -57,6 +59,8 @@ export const selectFunnelTrapezoids: (
       nameKey,
       tooltipType,
       lastShapeType,
+      neckWidth,
+      neckHeight,
       reversed,
       customWidth,
       cells,
@@ -108,6 +112,8 @@ export const selectFunnelTrapezoids: (
       displayedData,
       tooltipType,
       lastShapeType,
+      neckWidth,
+      neckHeight,
       reversed,
       offset,
       customWidth,
