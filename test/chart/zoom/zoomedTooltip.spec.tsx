@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Line, LineChart, Margin, Tooltip, TooltipProps, XAxis, YAxis } from '../../../src';
+import { Bar, Brush, ComposedChart, Line, LineChart, Margin, Tooltip, TooltipProps, XAxis, YAxis } from '../../../src';
 import { useAppDispatch } from '../../../src/state/hooks';
 import { setAxisViewport } from '../../../src/state/zoomSlice';
 import { AxisViewport } from '../../../src/util/zoom/viewport';
@@ -148,5 +148,88 @@ describe('synced tooltip while the receiving chart is zoomed', () => {
     showTooltipOnCoordinate(source, '.recharts-wrapper', { clientX: 232, clientY: 30 });
 
     expectTooltipPayload(receiver, 'C', ['value : 30']);
+  });
+});
+
+describe('tooltip over the axis padding while zoomed', () => {
+  // The plot area is 300px in both dimensions, from 0 to 300. The padding leaves 50 to 250 for the data.
+  const size = { width: 300, height: 300, margin: { top: 0, right: 0, bottom: 0, left: 0 } };
+  const viewport = { start: 0.25, end: 0.75 };
+  const eightRows = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((name, index) => ({ name, value: index + 1 }));
+
+  beforeEach(() => {
+    mockGetBoundingClientRect({ x: 0, y: 0, width: 300, height: 300 });
+  });
+
+  const items = [
+    { item: 'Bar', element: <Bar dataKey="value" isAnimationActive={false} />, first: 'C', last: 'F' },
+    { item: 'Line', element: <Line dataKey="value" isAnimationActive={false} />, first: 'C', last: 'F' },
+  ];
+
+  function hoverLabel(container: HTMLElement, layout: 'horizontal' | 'vertical', position: number) {
+    showTooltipOnCoordinate(
+      container,
+      '.recharts-wrapper',
+      layout === 'horizontal' ? { clientX: position, clientY: 150 } : { clientX: 150, clientY: position },
+    );
+    return container.querySelector('.recharts-tooltip-label')?.textContent;
+  }
+
+  describe.each(items)('with $item', ({ element, first, last }) => {
+    it.each([false, true])('shows the nearest visible point in a horizontal chart, reversed=%s', reversed => {
+      const { container } = render(
+        <ComposedChart {...size} data={eightRows}>
+          <XAxis dataKey="name" hide padding={{ left: 50, right: 50 }} reversed={reversed} />
+          <Tooltip />
+          {element}
+          <ZoomViewportProbe initialViewport={{ x: viewport }} />
+        </ComposedChart>,
+      );
+      expect(hoverLabel(container, 'horizontal', 5)).toBe(reversed ? last : first);
+      expect(hoverLabel(container, 'horizontal', 45)).toBe(reversed ? last : first);
+      expect(hoverLabel(container, 'horizontal', 255)).toBe(reversed ? first : last);
+      expect(hoverLabel(container, 'horizontal', 295)).toBe(reversed ? first : last);
+    });
+
+    it('shows the nearest visible point in a vertical chart', () => {
+      const { container } = render(
+        <ComposedChart {...size} data={eightRows} layout="vertical">
+          <XAxis type="number" hide />
+          <YAxis type="category" dataKey="name" hide padding={{ top: 50, bottom: 50 }} />
+          <Tooltip />
+          {element}
+          <ZoomViewportProbe initialViewport={{ y: viewport }} />
+        </ComposedChart>,
+      );
+      expect(hoverLabel(container, 'vertical', 5)).toBe(first);
+      expect(hoverLabel(container, 'vertical', 295)).toBe(last);
+    });
+  });
+
+  it('shows the first and the last point that a Brush selects', () => {
+    const { container } = render(
+      <ComposedChart {...size} data={eightRows}>
+        <XAxis dataKey="name" hide padding={{ left: 50, right: 50 }} />
+        <Tooltip />
+        <Bar dataKey="value" isAnimationActive={false} />
+        <Brush startIndex={2} endIndex={5} />
+      </ComposedChart>,
+    );
+    expect(hoverLabel(container, 'horizontal', 5)).toBe('C');
+    expect(hoverLabel(container, 'horizontal', 295)).toBe('F');
+  });
+
+  it('still shows a bar whose middle is outside of the view', () => {
+    const { container } = render(
+      <ComposedChart {...size} data={eightRows}>
+        <XAxis dataKey="name" hide padding={{ left: 50, right: 50 }} />
+        <Tooltip />
+        <Bar dataKey="value" isAnimationActive={false} />
+        <ZoomViewportProbe initialViewport={{ x: { start: 0.2, end: 0.7 } }} />
+      </ComposedChart>,
+    );
+    // B takes the fractions 0.125 to 0.25, so only its last part is visible, from 50 to 70.
+    expect(hoverLabel(container, 'horizontal', 60)).toBe('B');
+    expect(hoverLabel(container, 'horizontal', 5)).toBe('B');
   });
 });
