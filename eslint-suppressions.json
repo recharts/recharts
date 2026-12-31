@@ -491,11 +491,6 @@
       "count": 5
     }
   },
-  "src/state/selectors/radarSelectors.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
   "src/state/selectors/tooltipSelectors.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
@@ -981,9 +976,6 @@
     }
   },
   "www/src/components/GuideView/ActiveIndex/BarChartClickable.tsx": {
-    "react-perf/jsx-no-new-function-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 1
     }
@@ -1259,9 +1251,6 @@
     }
   },
   "www/src/docs/exampleComponents/BarChart/BarChartNavExample.tsx": {
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 1
     }
@@ -1310,9 +1299,6 @@
     }
   },
   "www/src/docs/exampleComponents/BarChart/CandlestickExample.tsx": {
-    "react-perf/jsx-no-new-array-as-prop": {
-      "count": 1
-    },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 1
     }

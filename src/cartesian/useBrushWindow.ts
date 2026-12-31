@@ -191,6 +191,10 @@ function pageXOf(event: MouseEvent | TouchEvent | BrushPointerEvent): number | u
   return 'changedTouches' in event ? event.changedTouches[0]?.pageX : event.pageX;
 }
 
+function isNonPrimaryMouseButton(event: MouseEvent | TouchEvent | BrushPointerEvent): boolean {
+  return 'button' in event && event.button !== 0;
+}
+
 /**
  * The events of a touch go to the element where it started, also after that is removed from the document,
  * and then they never reach the window. Moving to another zIndex layer removes it in the middle of a drag.
@@ -307,22 +311,28 @@ export function useBrushWindow({
     [readState, writeViewport, getChartScaleX],
   );
 
-  const onEnd = useCallback(() => {
-    const wasDragging = dragRef.current != null;
-    dragRef.current = null;
-    setIsDragging(false);
-    window.removeEventListener('mousemove', onMove, true);
-    window.removeEventListener('touchmove', onMove, true);
-    window.removeEventListener('mouseup', onEnd, true);
-    window.removeEventListener('touchend', onEnd, true);
-    window.removeEventListener('touchcancel', onEnd, true);
-    stopTouchRef.current?.();
-    stopTouchRef.current = null;
-    const state = readState();
-    if (wasDragging && state != null) {
-      latest.current.onDragEnd?.(selectVisibleDataIndexes(state));
-    }
-  }, [onMove, readState]);
+  const onEnd = useCallback(
+    (event?: MouseEvent | TouchEvent) => {
+      if (event != null && isNonPrimaryMouseButton(event)) {
+        return;
+      }
+      const wasDragging = dragRef.current != null;
+      dragRef.current = null;
+      setIsDragging(false);
+      window.removeEventListener('mousemove', onMove, true);
+      window.removeEventListener('touchmove', onMove, true);
+      window.removeEventListener('mouseup', onEnd, true);
+      window.removeEventListener('touchend', onEnd, true);
+      window.removeEventListener('touchcancel', onEnd, true);
+      stopTouchRef.current?.();
+      stopTouchRef.current = null;
+      const state = readState();
+      if (wasDragging && state != null) {
+        latest.current.onDragEnd?.(selectVisibleDataIndexes(state));
+      }
+    },
+    [onMove, readState],
+  );
 
   // Stop listening when the Brush unmounts in the middle of a drag. The drag did not end, so `onDragEnd` is not called.
   useEffect(
@@ -335,6 +345,9 @@ export function useBrushWindow({
 
   const startDrag = useCallback(
     (target: Drag['target'], event: BrushPointerEvent) => {
+      if (isNonPrimaryMouseButton(event)) {
+        return;
+      }
       const pageX = pageXOf(event);
       const state = readState();
       if (pageX == null || state == null) {

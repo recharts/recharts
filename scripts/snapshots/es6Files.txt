@@ -36,6 +36,7 @@
   "es6/cartesian/ZAxis.js",
   "es6/cartesian/cartesianPositionToCSSTranslate.js",
   "es6/cartesian/cartesianViewBoxToTrapezoid.js",
+  "es6/cartesian/getBrushDefaultSize.js",
   "es6/cartesian/getCartesianPosition.js",
   "es6/cartesian/getEquidistantTicks.js",
   "es6/cartesian/getTicks.js",
