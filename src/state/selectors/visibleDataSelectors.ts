@@ -42,10 +42,13 @@ const selectActiveZoomControl = (state: RechartsRootState): ZoomControl | undefi
 /**
  * How far the zoom gestures of the chart can zoom in, or `undefined` when it has none. The gestures can have
  * different limits, and the Brush can show every viewport that they reach, so the largest one counts.
+ * A `NaN` limit is skipped, because it would win over every valid one.
  */
 export const selectGesturesMaxZoom = (state: RechartsRootState): number | undefined => {
-  const controls = Object.values(state.zoom.controls);
-  return controls.length === 0 ? undefined : Math.max(...controls.map(control => control.maxZoom));
+  const limits = Object.values(state.zoom.controls)
+    .map(control => control.maxZoom)
+    .filter(maxZoom => !Number.isNaN(maxZoom));
+  return limits.length === 0 ? undefined : Math.max(...limits);
 };
 
 /**

@@ -238,6 +238,27 @@ describe('Brush in a chart with ZoomAndPan', () => {
     },
   );
 
+  it.each([
+    ['skips a NaN maxZoom when another gesture has a valid one', 4, 0.25],
+    ['zooms in up to one data point when every maxZoom is NaN', NaN, 0.1],
+  ])('%s', (_name, otherMaxZoom, expectedEnd) => {
+    const { container } = render(
+      <ZoomedChart
+        zoom={
+          <>
+            <ZoomWheel maxZoom={NaN} />
+            <ZoomKeyboard maxZoom={otherMaxZoom} />
+          </>
+        }
+      />,
+    );
+
+    drag(travellers(container)[1], 385, 5);
+
+    expect(zoomApi.viewport.x.start).toBe(0);
+    expect(zoomApi.viewport.x.end).toBeCloseTo(expectedEnd);
+  });
+
   it('follows the remaining zoom gestures when the ones with a larger maxZoom unmount', () => {
     const chart = (showLast: boolean) => (
       <ZoomedChart

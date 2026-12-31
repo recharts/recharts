@@ -22,21 +22,9 @@ export type ZoomAnnouncementsProps = {
   announce: (viewport: Required<ZoomViewport>) => string;
 };
 
-/**
- * Announces zoom changes of a cartesian chart to screen readers, and nothing else. Add it as a child of
- * the chart, next to the gestures it uses, such as `ZoomWheel` or `ZoomKeyboard`. It is the `announce` prop
- * of {@link ZoomAndPan} on its own.
- *
- * It announces the viewport however it changes: with gestures, a `Brush`, `useZoom` or a chart with the
- * same `syncId`.
- *
- * @experimental
- * @public
- */
-export function ZoomAnnouncements({ announce }: ZoomAnnouncementsProps) {
+// Keep the live region mounted and empty before the first change, so that screen readers can observe the text update.
+function LiveRegion({ announce }: ZoomAnnouncementsProps) {
   const portal = useTooltipPortal();
-  const isPanorama = useIsPanorama();
-  const isZoomSupported = useAppSelector(selectIsZoomSupported);
   const viewport = useAppSelector(selectZoom);
   const readState = useAppStateReader();
   const previous = useRef<typeof viewport>(undefined);
@@ -59,7 +47,7 @@ export function ZoomAnnouncements({ announce }: ZoomAnnouncementsProps) {
     return () => clearTimeout(timer);
   }, [readState, viewport]);
 
-  if (portal == null || isPanorama || !isZoomSupported) {
+  if (portal == null) {
     return null;
   }
   return createPortal(
@@ -73,4 +61,25 @@ export function ZoomAnnouncements({ announce }: ZoomAnnouncementsProps) {
     </span>,
     portal,
   );
+}
+
+/**
+ * Announces zoom changes of a cartesian chart to screen readers, and nothing else. Add it as a child of
+ * the chart, next to the gestures it uses, such as `ZoomWheel` or `ZoomKeyboard`. It is the `announce` prop
+ * of {@link ZoomAndPan} on its own.
+ *
+ * It announces the viewport however it changes: with gestures, a `Brush`, `useZoom` or a chart with the
+ * same `syncId`.
+ *
+ * @experimental
+ * @public
+ */
+export function ZoomAnnouncements({ announce }: ZoomAnnouncementsProps) {
+  const isPanorama = useIsPanorama();
+  const isZoomSupported = useAppSelector(selectIsZoomSupported);
+  // The panorama of a Brush shares the viewport of the chart around it, which makes its own announcements.
+  if (isPanorama || !isZoomSupported) {
+    return null;
+  }
+  return <LiveRegion announce={announce} />;
 }
