@@ -168,6 +168,82 @@ describe('Brush without ZoomAndPan', () => {
     expect(yDomains.main).toEqual([0, 1000]);
   });
 
+  it.each([
+    { name: 'bands', Chart: BarChart, series: <Bar dataKey="uv" isAnimationActive={false} />, start: 1 / 3 },
+    { name: 'points', Chart: LineChart, series: <Line dataKey="uv" isAnimationActive={false} />, start: 1 / 2 },
+  ])('skips a row without a category when moving the traveller on an axis with $name', ({ Chart, series, start }) => {
+    const data = [{ name: 'A', uv: 100 }, { uv: 1000 }, { name: 'B', uv: 3 }, { name: 'C', uv: 4 }];
+    const onChange = vi.fn();
+    const { container } = render(
+      <Chart width={400} height={300} data={data}>
+        <XAxis dataKey="name" />
+        <YAxis />
+        {series}
+        <Brush dataKey="name" onChange={onChange} />
+        <Probe />
+      </Chart>,
+    );
+    const traveller = container.querySelector('.recharts-brush-traveller');
+    assertNotNull(traveller);
+    fireEvent.keyDown(traveller, { key: 'ArrowRight' });
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: 3 });
+    expect(traveller).toHaveAttribute('aria-valuetext', 'B');
+    expect(getApi().viewport.x.start).toBeCloseTo(start);
+    expect(yDomains.main).toEqual([0, 4]);
+  });
+
+  it.each([
+    { names: ['A', undefined, 'B', 'C'], series: undefined, next: 'B', start: 1 / 3 },
+    { names: [0, null, 1, 2], series: [0, 1, 2], next: '1', start: 1 / 3 },
+    { names: ['A', NaN, 'B', 'C'], series: ['A', 'B', 'C', 'D'], next: 'B', start: 1 / 4 },
+    { names: ['A', undefined, 'B', 'C', 'D'], series: ['A', 'B', 'C'], next: 'B', start: 1 / 4 },
+    { names: [0, NaN, 1, 2, 3], series: [0, 2, 3], next: '1', start: 1 / 4 },
+  ])('skips the missing category in $names with Bar data', ({ names, series, next, start }) => {
+    const data = names.map(name => ({ name, uv: 1 }));
+    const onChange = vi.fn();
+    const { container } = render(
+      <BarChart width={400} height={300} data={data}>
+        <XAxis dataKey="name" />
+        <Bar dataKey="uv" data={series?.map(name => ({ name, uv: 1 })) ?? data} isAnimationActive={false} />
+        <Brush dataKey="name" onChange={onChange} />
+        <Probe />
+      </BarChart>,
+    );
+    const traveller = container.querySelector('.recharts-brush-traveller');
+    assertNotNull(traveller);
+    fireEvent.keyDown(traveller, { key: 'ArrowRight' });
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: names.length - 1 });
+    expect(traveller).toHaveAttribute('aria-valuetext', next);
+    expect(getApi().viewport.x.start).toBeCloseTo(start);
+  });
+
+  it.each([
+    { names: ['A', 'B', 'B', 'C'], description: 'repeated categories' },
+    { names: [0, 1, 1, 2], description: 'repeated numeric categories' },
+    { names: ['A', 'B', 'C', 'D'], description: 'only some chart categories' },
+    { names: ['A', 'B', 'C', 'D'], description: 'a series-only category key', key: 'category' },
+  ])('keeps chart indexes for a shorter Bar with $description', ({ names, key = 'name' }) => {
+    const data = names.map(name => ({ name, uv: 1 }));
+    const series = names.slice(0, 3).map(name => ({ [key]: name, uv: 1 }));
+    const onChange = vi.fn();
+    const { container } = render(
+      <BarChart width={400} height={300} data={data}>
+        <XAxis dataKey={key} />
+        <Bar dataKey="uv" data={series} isAnimationActive={false} />
+        <Brush dataKey="name" onChange={onChange} />
+        <Probe />
+      </BarChart>,
+    );
+    const traveller = container.querySelector('.recharts-brush-traveller');
+    assertNotNull(traveller);
+    fireEvent.keyDown(traveller, { key: 'ArrowRight' });
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 1, endIndex: 3 });
+    expect(getApi().viewport.x.start).toBeCloseTo(1 / 4);
+  });
+
   describe('when data points share a category', () => {
     const data = ['A', 'A', 'B', 'C', 'C'].map((name, i) => ({ name, uv: name === 'B' ? 5 : 100 + i }));
 
