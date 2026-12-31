@@ -21,7 +21,7 @@ export const selectBrushDimensions: (state: RechartsRootState, brushId: Panorama
   (brushSettings, offset, margin, chartWidth, chartHeight): BrushDimensions => {
     const { width, height } = getBrushDefaultSize({
       axis: 'x',
-      position: undefined,
+      position: 'bottom',
       offset: 0,
       plotSize: { width: offset.width, height: offset.height },
       chartSize: {

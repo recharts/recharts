@@ -8,7 +8,7 @@ export type BrushAxis = 'x' | 'y';
 
 export type GetBrushDefaultSizeInput = {
   axis: BrushAxis;
-  position: CartesianPosition | undefined;
+  position: CartesianPosition;
   offset: number;
   plotSize: Size;
   chartSize: Size;
@@ -18,14 +18,14 @@ export type GetBrushDefaultSizeInput = {
 
 function getDefaultLength(
   axis: BrushAxis,
-  position: CartesianPosition | undefined,
+  position: CartesianPosition,
   offset: number,
   plotSize: Size,
   chartSize: Size,
 ): number {
   const isX = axis === 'x';
 
-  if (position == null || position === 'center') {
+  if (position === 'center') {
     return isX ? plotSize.width : plotSize.height;
   }
 

@@ -11,11 +11,10 @@ describe('getBrushDefaultSize', () => {
   const tableCases: ReadonlyArray<{
     label: string;
     axis: BrushAxis;
-    position: CartesianPosition | undefined;
+    position: CartesianPosition;
     expected: Size;
   }> = [
     // axis="x"
-    { label: 'not set (x)', axis: 'x', position: undefined, expected: { width: 400, height: DEFAULT_BRUSH_THICKNESS } },
     { label: 'top (x)', axis: 'x', position: 'top', expected: { width: 400, height: DEFAULT_BRUSH_THICKNESS } },
     { label: 'bottom (x)', axis: 'x', position: 'bottom', expected: { width: 400, height: DEFAULT_BRUSH_THICKNESS } },
     { label: 'left (x)', axis: 'x', position: 'left', expected: { width: 150, height: DEFAULT_BRUSH_THICKNESS } },
@@ -83,7 +82,6 @@ describe('getBrushDefaultSize', () => {
     },
 
     // axis="y"
-    { label: 'not set (y)', axis: 'y', position: undefined, expected: { width: DEFAULT_BRUSH_THICKNESS, height: 200 } },
     { label: 'top (y)', axis: 'y', position: 'top', expected: { width: DEFAULT_BRUSH_THICKNESS, height: 80 } },
     { label: 'bottom (y)', axis: 'y', position: 'bottom', expected: { width: DEFAULT_BRUSH_THICKNESS, height: 80 } },
     { label: 'left (y)', axis: 'y', position: 'left', expected: { width: DEFAULT_BRUSH_THICKNESS, height: 200 } },
