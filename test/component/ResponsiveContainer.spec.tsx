@@ -115,6 +115,24 @@ describe('<ResponsiveContainer />', () => {
     expect(screen.getByTestId('inside')).toBeInTheDocument();
   });
 
+  it('should derive width from percentage height and aspect when width is omitted', () => {
+    render(
+      <ResponsiveContainer height="100%" aspect={2}>
+        <DimensionSpy />
+      </ResponsiveContainer>,
+    );
+
+    act(() => {
+      notifyResizeObserverChange([{ contentRect: { width: 800, height: 150 } }]);
+    });
+    expect(screen.getByTestId('inside')).toHaveStyle({ width: '300px', height: '150px' });
+
+    act(() => {
+      notifyResizeObserverChange([{ contentRect: { width: 800, height: 100 } }]);
+    });
+    expect(screen.getByTestId('inside')).toHaveStyle({ width: '200px', height: '100px' });
+  });
+
   it('should ignore height completely if aspect+width are defined', () => {
     render(
       <ResponsiveContainer height={Math.random() * 1000} aspect={2} width={300}>

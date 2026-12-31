@@ -11,10 +11,10 @@ const data = [
 // #endregion
 const Example = () => {
   return (
-    <div style={{ width: '100%', height: 300 }}>
-      <ResponsiveContainer>
+    <div style={{ height: 'clamp(180px, 50vw, 300px)' }}>
+      <ResponsiveContainer height="100%" aspect={1.5}>
         <PieChart>
-          <Pie dataKey="value" data={data} label />
+          <Pie dataKey="value" data={data} outerRadius="65%" label />
         </PieChart>
       </ResponsiveContainer>
     </div>

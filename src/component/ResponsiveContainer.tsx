@@ -28,7 +28,8 @@ import { useElementSize } from '../util/useElementSize';
  */
 export interface Props extends Omit<React.HTMLAttributes<HTMLDivElement>, 'id' | 'className' | 'style' | 'onResize'> {
   /**
-   * width / height. If specified, the height will be calculated by width / aspect.
+   * Ratio of width to height. The height is calculated as width / aspect.
+   * If only height is specified, the width is calculated as height * aspect.
    */
   aspect?: number;
   /**
