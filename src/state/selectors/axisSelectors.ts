@@ -752,7 +752,7 @@ export function getErrorDomainByDataKey<DataPointType>(
       }
       // log(0) and logs of the other sign do not exist: such an end would invalidate the whole axis, which removes
       // the item together with its ErrorBar, and then both come back in an endless loop
-      return ends.map(end => (end * appliedNumericValue > 0 ? end : appliedNumericValue));
+      return ends.map(end => (Math.sign(end) === Math.sign(appliedNumericValue) ? end : appliedNumericValue));
     }),
   );
 }

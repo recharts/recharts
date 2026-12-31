@@ -103,6 +103,12 @@ describe('getErrorDomainByDataKey', () => {
       expect(getErrorDomainByDataKey({ err: [12, 5] }, 10, asymmetric, 'log')).toEqual([10, 15]);
     });
 
+    it('should keep the ends of very small values', () => {
+      const [low, high] = getErrorDomainByDataKey({ small: 5e-201 }, 1e-200, [errorBars[0]], 'log');
+      expect(low).toBeLessThan(1e-200);
+      expect(high).toBeGreaterThan(1e-200);
+    });
+
     it('should apply the same rule to negative values', () => {
       expect(getErrorDomainByDataKey(entry, -10, errorBars, 'log')).toEqual([-15, -5, -22, -10]);
     });
