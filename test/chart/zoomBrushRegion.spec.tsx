@@ -295,6 +295,20 @@ describe("other settings with the 'brush' region", () => {
     expect(onViewportChange).not.toHaveBeenCalled();
   });
 
+  it.each(brushParts)('leaves the wheel and a double-tap to an interaction island around the Brush, over %s', part => {
+    const { find, onViewportChange } = renderChart(
+      horizontal,
+      { regions: ['brush'] },
+      <g data-recharts-zoom-interaction-island="true">{brushOverPlot}</g>,
+    );
+
+    fireEvent.wheel(find(part), { deltaY: -100, ctrlKey: true, ...at(0.45) });
+    doubleTap(find(part), at(0.45));
+    flush();
+
+    expect(onViewportChange).not.toHaveBeenCalled();
+  });
+
   it('leaves the wheel to an interaction island of a custom traveller', () => {
     const traveller = () => <g className="island" data-recharts-zoom-interaction-island="true" />;
     const { find, onViewportChange } = renderChart(

@@ -236,11 +236,12 @@ const INTERACTIVE_ZOOM_TARGET_SELECTOR = [
 /**
  * Whether an event target is (inside) an interactive element that keeps its native pointer and wheel
  * behavior, such as a button rendered in the chart. In the `brush` region the Brush itself and its
- * travellers, which are sliders, do not count: they are that region.
+ * travellers, which are sliders, do not count: they are that region. What surrounds the Brush still does.
  */
 export function isInteractiveZoomTarget(target: EventTarget | null, region?: PointerRegion): boolean {
-  const interactive = target instanceof Element ? target.closest(INTERACTIVE_ZOOM_TARGET_SELECTOR) : null;
-  return (
-    interactive != null && !(region === 'brush' && interactive.matches('.recharts-brush, .recharts-brush-traveller'))
-  );
+  let interactive = target instanceof Element ? target.closest(INTERACTIVE_ZOOM_TARGET_SELECTOR) : null;
+  while (region === 'brush' && interactive?.matches('.recharts-brush, .recharts-brush-traveller')) {
+    interactive = interactive.parentElement?.closest(INTERACTIVE_ZOOM_TARGET_SELECTOR) ?? null;
+  }
+  return interactive != null;
 }
