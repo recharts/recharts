@@ -461,52 +461,45 @@ describe('<YAxis />', () => {
     ]);
   });
 
-  it('Renders evenly distributed ticks when domain={[0, 1000]} and dataKey is "noExist", and allowDataOverflow', () => {
-    const domain = [0, 1000] as const;
-    const { container } = render(
-      <AreaChart width={600} height={400} data={data}>
-        <YAxis stroke="#ff7300" domain={domain} allowDataOverflow />
-        <Area dataKey="noExist" stroke="#ff7300" fill="#ff7300" />
-      </AreaChart>,
-    );
-    expectYAxisTicks(container, [
-      {
-        textContent: '0',
-        x: '57',
-        y: '395',
-      },
-      {
-        textContent: '250',
-        x: '57',
-        y: '297.5',
-      },
-      {
-        textContent: '500',
-        x: '57',
-        y: '200',
-      },
-      {
-        textContent: '750',
-        x: '57',
-        y: '102.5',
-      },
-      {
-        textContent: '1000',
-        x: '57',
-        y: '5',
-      },
-    ]);
-  });
-
-  it('Renders no ticks when domain={[0, 1000]} and dataKey is "noExist", and allowDataOverflow=false', () => {
-    const { container } = render(
-      <AreaChart width={600} height={400} data={data}>
-        <YAxis stroke="#ff7300" domain={[0, 1000]} allowDataOverflow={false} />
-        <Area dataKey="noExist" stroke="#ff7300" fill="#ff7300" />
-      </AreaChart>,
-    );
-    expectYAxisTicks(container, []);
-  });
+  it.each([true, false])(
+    'Renders evenly distributed ticks when domain={[0, 1000]} and dataKey is "noExist", and allowDataOverflow=%s',
+    allowDataOverflow => {
+      const domain = [0, 1000] as const;
+      const { container } = render(
+        <AreaChart width={600} height={400} data={data}>
+          <YAxis stroke="#ff7300" domain={domain} allowDataOverflow={allowDataOverflow} />
+          <Area dataKey="noExist" stroke="#ff7300" fill="#ff7300" />
+        </AreaChart>,
+      );
+      expectYAxisTicks(container, [
+        {
+          textContent: '0',
+          x: '57',
+          y: '395',
+        },
+        {
+          textContent: '250',
+          x: '57',
+          y: '297.5',
+        },
+        {
+          textContent: '500',
+          x: '57',
+          y: '200',
+        },
+        {
+          textContent: '750',
+          x: '57',
+          y: '102.5',
+        },
+        {
+          textContent: '1000',
+          x: '57',
+          y: '5',
+        },
+      ]);
+    },
+  );
 
   it('Renders no ticks when dataKey is "noExist"', () => {
     const { container } = render(

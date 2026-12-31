@@ -136,9 +136,10 @@ describe('parsing axis domain provided by user', () => {
     );
 
     it.each(validCases)(
-      'should return $expected when domain = $domain and allowDataOverflow = true',
+      'should return $expected when domain = $domain and data is undefined',
       ({ domain, expected }) => {
         expect(parseNumericalUserDomain(domain, undefined, true)).toEqual(expected);
+        expect(parseNumericalUserDomain(domain, undefined, false)).toEqual(expected);
       },
     );
 

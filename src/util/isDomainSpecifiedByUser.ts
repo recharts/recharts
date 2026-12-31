@@ -105,7 +105,7 @@ export function numericalDomainSpecifiedWithoutRequiringData(
  * Well it adjusts the domain based on where the "nice ticks" land, and nice ticks depend on the tick count.
  *
  * @param userDomain external prop, user provided, before validation. Can have various shapes: array, function, special magical strings inside too.
- * @param dataDomain calculated from data. Can be undefined, as an option for performance optimization
+ * @param dataDomain calculated from data. Is undefined when there are no numbers in the data: it is empty, or full of nulls
  * @param allowDataOverflow provided by users. If true then the data domain wins
  *
  * @return [min, max] domain if it's well-formed; undefined if the domain is invalid
@@ -115,10 +115,6 @@ export function parseNumericalUserDomain(
   dataDomain: NumberDomain | undefined,
   allowDataOverflow: boolean,
 ): NumberDomain | undefined {
-  if (!allowDataOverflow && dataDomain == null) {
-    // Cannot compute data overflow if the data is not provided
-    return undefined;
-  }
   if (typeof userDomain === 'function' && dataDomain != null) {
     try {
       const result = userDomain(dataDomain, allowDataOverflow);
@@ -188,6 +184,7 @@ export function parseNumericalUserDomain(
     const candidate = [finalMin, finalMax];
     if (isWellFormedNumberDomain(candidate)) {
       if (dataDomain == null) {
+        // Nothing can overflow without data, so a domain given in numbers is final whatever `allowDataOverflow` says
         return candidate;
       }
       return extendDomain(candidate, dataDomain, allowDataOverflow);
