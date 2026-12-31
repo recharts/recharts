@@ -40,6 +40,17 @@ export function getNumberIntervalTicks(
   return getEveryNth(ticks, interval + 1);
 }
 
+const ticksByIndexCache = new WeakMap<ReadonlyArray<TickItem>, ReadonlyMap<number, TickItem>>();
+
+function getTicksByIndex(ticks: ReadonlyArray<TickItem>): ReadonlyMap<number, TickItem> {
+  let ticksByIndex = ticksByIndexCache.get(ticks);
+  if (ticksByIndex == null) {
+    ticksByIndex = new Map(ticks.map(tick => [tick.index, tick]));
+    ticksByIndexCache.set(ticks, ticksByIndex);
+  }
+  return ticksByIndex;
+}
+
 /**
  * Finds the tick of the point at `index`.
  *
@@ -47,6 +58,9 @@ export function getNumberIntervalTicks(
  * have no tick. After such a point, the ticks are at other places in the array than their `index` says.
  */
 export function findTickByIndex(ticks: ReadonlyArray<TickItem> | undefined, index: number): TickItem | undefined {
-  const tickAtIndex = ticks?.[index];
-  return tickAtIndex?.index === index ? tickAtIndex : ticks?.find(tick => tick.index === index);
+  if (ticks == null) {
+    return undefined;
+  }
+  const tickAtIndex = ticks[index];
+  return tickAtIndex?.index === index ? tickAtIndex : getTicksByIndex(ticks).get(index);
 }
