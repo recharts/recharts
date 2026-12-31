@@ -1,8 +1,8 @@
 import React from 'react';
 import { describe, expect, it, Mock, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
-import { Sankey, SankeyLinkProps, SankeyNodeProps, Tooltip, XAxis, YAxis, LabelList } from '../../src';
-import { computeData } from '../../src/chart/Sankey';
+import { Sankey, SankeyLinkProps, SankeyNode, SankeyNodeProps, Tooltip, XAxis, YAxis, LabelList } from '../../src';
+import { computeData, resolveNodeLinkCollisions } from '../../src/chart/Sankey';
 import { exampleSankeyData } from '../_data';
 import { useChartHeight, useChartWidth, useViewBox } from '../../src/context/chartLayoutContext';
 import { useAppSelector } from '../../src/state/hooks';
@@ -1003,19 +1003,30 @@ describe('<Sankey />', () => {
       expect(nodes[5]?.y).toBeCloseTo(0);
     });
 
-    it('does not look up both link endpoints again for every column', () => {
-      const data = makeBranchingChainData();
-      const lookups = vi.spyOn(Map.prototype, 'get');
-      try {
-        const { nodes } = computeData({ data, ...computeOptions });
-        const nodeSet = new Set<unknown>(nodes);
-        const endpointReads = lookups.mock.calls.filter(([key]) => nodeSet.has(key));
-
-        // All links are adjacent. A full pass per column would need 2 * links * (2 * segments + 1) reads.
-        expect(endpointReads.length).toBeLessThanOrEqual(2 * data.links.length);
-      } finally {
-        lookups.mockRestore();
+    it('visits adjacent link endpoints only once across all columns', () => {
+      const { nodes, links } = computeData({ data: makeBranchingChainData(), ...computeOptions });
+      const depthTree: SankeyNode[][] = [];
+      for (const node of nodes) {
+        (depthTree[node.depth] ??= []).push(node);
       }
+
+      let endpointReads = 0;
+      const countedLinks = links.map(link => ({
+        ...link,
+        get source() {
+          endpointReads++;
+          return link.source;
+        },
+        get target() {
+          endpointReads++;
+          return link.target;
+        },
+      }));
+
+      resolveNodeLinkCollisions([...nodes], depthTree, countedLinks, computeOptions.height, computeOptions.nodePadding);
+
+      // All links are adjacent. A full scan would read both endpoints for each of the 57 columns.
+      expect(endpointReads).toBe(2 * links.length);
     });
 
     it('computes the layout in linear time for a heavily branching graph', () => {

@@ -513,7 +513,8 @@ const getLinkYAtX = (sourceNode: SankeyNode, targetNode: SankeyNode, link: LinkD
   return cubicValue(sourceY, sourceY, targetY, targetY, boundedProgress);
 };
 
-const resolveNodeLinkCollisions = (
+/** @internal */
+export const resolveNodeLinkCollisions = (
   tree: SankeyNode[],
   depthTree: SankeyNode[][],
   links: LinkDataItemDy[],
