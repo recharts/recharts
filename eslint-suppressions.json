@@ -491,11 +491,6 @@
       "count": 5
     }
   },
-  "src/state/selectors/radarSelectors.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
   "src/state/selectors/tooltipSelectors.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
