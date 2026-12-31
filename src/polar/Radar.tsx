@@ -4,6 +4,7 @@ import { last } from 'es-toolkit';
 
 import { clsx } from '../util/clsx';
 import { interpolate, isNullish, noop } from '../util/DataUtils';
+import { isWellBehavedNumber } from '../util/isWellBehavedNumber';
 import { polarToCartesian } from '../util/PolarUtils';
 import { getTooltipNameProp, getValueByDataKey } from '../util/ChartUtils';
 import { Polygon } from '../shape/Polygon';
@@ -469,7 +470,11 @@ function RadarLabelListProvider({
   //   }),
   // );
 
-  const labelListEntries: ReadonlyArray<CartesianLabelListEntry> = points.map((point): CartesianLabelListEntry => {
+  const labelListEntries = points.flatMap((point, index): CartesianLabelListEntry | [] => {
+    // A missing value has NaN coordinates, so there is nowhere to put its label.
+    if (!isWellBehavedNumber(point.x) || !isWellBehavedNumber(point.y)) {
+      return [];
+    }
     const viewBox: TrapezoidViewBox = {
       x: point.x,
       y: point.y,
@@ -485,6 +490,7 @@ function RadarLabelListProvider({
       parentViewBox: undefined,
       viewBox,
       fill: undefined,
+      originalDataIndex: index,
     };
   });
 

@@ -5,6 +5,8 @@ import { expect, it, vi } from 'vitest';
 import {
   DefaultZIndexes,
   InternalRadarProps,
+  LabelList,
+  LabelProps,
   PolarAngleAxis,
   PolarRadiusAxis,
   Radar,
@@ -600,6 +602,34 @@ describe('<Radar />', () => {
       const { container } = renderRadar({ label: true });
 
       expect(container.innerHTML).not.toContain('NaN');
+    });
+
+    it('should not call a custom label for a null value', () => {
+      const label = vi.fn(({ x, y, value }: LabelProps) => (
+        <text className="custom-label" x={x} y={y}>
+          {value}
+        </text>
+      ));
+      const { container } = renderRadar({ label });
+
+      expect(label.mock.calls.map(([{ value }]) => value)).toEqual([80, 60, 70]);
+      expect(container.querySelectorAll('.custom-label')).toHaveLength(3);
+      expect(container.innerHTML).not.toContain('NaN');
+    });
+
+    it('should keep the data index of the labels after a null value', () => {
+      const { container } = renderRadar({
+        children: (
+          <LabelList dataKey="subject" content={({ index, value }) => <text data-index={index}>{value}</text>} />
+        ),
+      });
+
+      const labels = Array.from(container.querySelectorAll('.recharts-label-list text'));
+      expect(labels.map(label => [label.getAttribute('data-index'), label.textContent])).toEqual([
+        ['0', 'Math'],
+        ['1', 'Physics'],
+        ['3', 'Art'],
+      ]);
     });
   });
 
