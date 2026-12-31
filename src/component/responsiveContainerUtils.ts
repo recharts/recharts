@@ -41,15 +41,17 @@ export const calculateChartDimensions = (
 
   if (aspect && aspect > 0) {
     // When only height is specified, the measured width is just the available space.
-    if (props.width !== undefined && calculatedWidth) {
-      calculatedHeight = calculatedWidth / aspect;
-    } else if (calculatedHeight) {
-      calculatedWidth = calculatedHeight * aspect;
+    const widthForAspect = props.width === undefined ? undefined : calculatedWidth;
+    if (widthForAspect) {
+      calculatedHeight = widthForAspect / aspect;
     }
 
-    // if maxHeight is set, overwrite if calculatedHeight is greater than maxHeight
     if (maxHeight && calculatedHeight != null && calculatedHeight > maxHeight) {
       calculatedHeight = maxHeight;
+    }
+
+    if (!widthForAspect && calculatedHeight) {
+      calculatedWidth = calculatedHeight * aspect;
     }
   }
 
