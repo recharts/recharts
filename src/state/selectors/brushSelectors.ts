@@ -20,6 +20,9 @@ export const selectBrushDimensions: (state: RechartsRootState, brushId: Panorama
   [selectBrushSettings, selectChartOffsetInternal, selectMargin, selectChartWidth, selectChartHeight],
   (brushSettings, offset, margin, chartWidth, chartHeight): BrushDimensions => {
     const { width, height } = getBrushDefaultSize({
+      axis: 'x',
+      position: undefined,
+      offset: 0,
       plotSize: { width: offset.width, height: offset.height },
       chartSize: {
         width: Math.max(chartWidth - (margin?.left || 0) - (margin?.right || 0), 0),

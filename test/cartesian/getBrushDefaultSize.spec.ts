@@ -159,23 +159,10 @@ describe('getBrushDefaultSize', () => {
         offset,
         plotSize,
         chartSize,
+        width: undefined,
+        height: undefined,
       }),
     ).toEqual(expected);
-  });
-
-  it('defaults axis to "x" and offset to 0 when omitted', () => {
-    expect(getBrushDefaultSize({ plotSize, chartSize })).toEqual({
-      width: 400,
-      height: DEFAULT_BRUSH_THICKNESS,
-    });
-    expect(getBrushDefaultSize({ position: 'insideTop', plotSize, chartSize })).toEqual({
-      width: 400,
-      height: DEFAULT_BRUSH_THICKNESS,
-    });
-    expect(getBrushDefaultSize({ axis: 'y', position: 'insideLeft', plotSize, chartSize })).toEqual({
-      width: DEFAULT_BRUSH_THICKNESS,
-      height: 200,
-    });
   });
 
   it('clamps inset length to 0 when 2 * offset exceeds plot size', () => {
@@ -186,6 +173,8 @@ describe('getBrushDefaultSize', () => {
         offset: 250,
         plotSize,
         chartSize,
+        width: undefined,
+        height: undefined,
       }),
     ).toEqual({ width: 0, height: DEFAULT_BRUSH_THICKNESS });
 
@@ -196,6 +185,8 @@ describe('getBrushDefaultSize', () => {
         offset: 150,
         plotSize,
         chartSize,
+        width: undefined,
+        height: undefined,
       }),
     ).toEqual({ width: DEFAULT_BRUSH_THICKNESS, height: 0 });
   });
@@ -209,6 +200,7 @@ describe('getBrushDefaultSize', () => {
         plotSize,
         chartSize,
         width: 123,
+        height: undefined,
       }),
     ).toEqual({ width: 123, height: DEFAULT_BRUSH_THICKNESS });
 
@@ -220,6 +212,7 @@ describe('getBrushDefaultSize', () => {
         plotSize,
         chartSize,
         height: 24,
+        width: undefined,
       }),
     ).toEqual({ width: 200, height: 24 });
 
@@ -231,6 +224,7 @@ describe('getBrushDefaultSize', () => {
         plotSize,
         chartSize,
         width: 56,
+        height: undefined,
       }),
     ).toEqual({ width: 56, height: 100 });
 
@@ -242,6 +236,7 @@ describe('getBrushDefaultSize', () => {
         plotSize,
         chartSize,
         height: 145,
+        width: undefined,
       }),
     ).toEqual({ width: DEFAULT_BRUSH_THICKNESS, height: 145 });
 
@@ -265,6 +260,9 @@ describe('getBrushDefaultSize', () => {
         position: 'left',
         plotSize: { width: -20, height: -10 },
         chartSize: { width: -40, height: -30 },
+        offset: 0,
+        width: undefined,
+        height: undefined,
       }),
     ).toEqual({ width: 0, height: DEFAULT_BRUSH_THICKNESS });
 
@@ -274,6 +272,9 @@ describe('getBrushDefaultSize', () => {
         position: 'top',
         plotSize: { width: -20, height: -10 },
         chartSize: { width: -40, height: -30 },
+        offset: 0,
+        width: undefined,
+        height: undefined,
       }),
     ).toEqual({ width: DEFAULT_BRUSH_THICKNESS, height: 0 });
 
@@ -285,6 +286,7 @@ describe('getBrushDefaultSize', () => {
         chartSize,
         width: Number.NaN,
         height: Number.NaN,
+        offset: 0,
       }),
     ).toEqual({ width: 400, height: DEFAULT_BRUSH_THICKNESS });
   });

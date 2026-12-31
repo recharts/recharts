@@ -7,13 +7,13 @@ export const DEFAULT_BRUSH_THICKNESS = 40;
 export type BrushAxis = 'x' | 'y';
 
 export type GetBrushDefaultSizeInput = {
-  axis?: BrushAxis;
-  position?: CartesianPosition;
-  offset?: number;
+  axis: BrushAxis;
+  position: CartesianPosition | undefined;
+  offset: number;
   plotSize: Size;
   chartSize: Size;
-  width?: number;
-  height?: number;
+  width: number | undefined;
+  height: number | undefined;
 };
 
 function getDefaultLength(
@@ -64,9 +64,9 @@ function getDefaultLength(
  * and keep their literal horizontal/vertical meaning for both axes.
  */
 export function getBrushDefaultSize({
-  axis = 'x',
+  axis,
   position,
-  offset = 0,
+  offset,
   plotSize,
   chartSize,
   width,
