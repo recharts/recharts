@@ -475,6 +475,66 @@ describe('<ResponsiveContainer />', () => {
     expect(consoleWarnSpy).not.toHaveBeenCalled();
   });
 
+  describe('warning about a container without a size', () => {
+    const renderWithoutSize = () => {
+      const { container } = render(
+        <ResponsiveContainer width="100%" height="100%">
+          <DimensionSpy />
+        </ResponsiveContainer>,
+      );
+      expect(container.querySelector('.recharts-responsive-container')).toBeInTheDocument();
+      expect(screen.queryByTestId('inside')).not.toBeInTheDocument();
+    };
+
+    afterEach(() => {
+      Reflect.deleteProperty(HTMLElement.prototype, 'checkVisibility');
+    });
+
+    // jsdom does not implement checkVisibility
+    const mockCheckVisibility = (isVisible: boolean) => {
+      HTMLElement.prototype.checkVisibility = () => isVisible;
+    };
+
+    it('should warn when the container is displayed', () => {
+      mockCheckVisibility(true);
+      renderWithoutSize();
+      expect(consoleWarnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('The width(0) and height(0) of chart should be greater than 0'),
+      );
+    });
+
+    it('should warn when the browser cannot tell if the container is displayed', () => {
+      renderWithoutSize();
+      expect(consoleWarnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('The width(0) and height(0) of chart should be greater than 0'),
+      );
+    });
+
+    it('should not warn when the container is not displayed, for example in a closed tab', () => {
+      mockCheckVisibility(false);
+      renderWithoutSize();
+      expect(consoleWarnSpy).not.toHaveBeenCalled();
+    });
+
+    it('should not warn when the container stops being displayed, for example in a suspended Suspense', () => {
+      mockGetBoundingClientRect({ width: 400, height: 200 });
+      render(
+        <ResponsiveContainer width="100%" height="100%">
+          <DimensionSpy />
+        </ResponsiveContainer>,
+      );
+      expect(screen.getByTestId('inside')).toHaveStyle({ width: '400px', height: '200px' });
+
+      mockCheckVisibility(false);
+      act(() => {
+        notifyResizeObserverChange([{ contentRect: { width: 0, height: 0 } }]);
+      });
+
+      expect(screen.queryByTestId('inside')).not.toBeInTheDocument();
+      expect(consoleWarnSpy).not.toHaveBeenCalled();
+    });
+  });
+
   it('should warn when aspect is not greater than zero', () => {
     render(
       <ResponsiveContainer aspect={-1} width="100%" height={100}>
