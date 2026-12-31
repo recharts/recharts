@@ -4,6 +4,7 @@ import AreaChartConnectNulls from './AreaChartConnectNulls';
 import CardinalAreaChart from './CardinalAreaChart';
 import PercentAreaChart from './PercentAreaChart';
 import SynchronizedAreaChart from './SynchronizedAreaChart';
+import ThrottledKeyboardNavigation from './ThrottledKeyboardNavigation';
 import TinyAreaChart from './TinyAreaChart';
 import AreaChartFillByValue from './AreaChartFillByValue';
 import simpleAreaChartSource from './SimpleAreaChart?raw';
@@ -12,6 +13,7 @@ import areaChartConnectNullsSource from './AreaChartConnectNulls?raw';
 import cardinalAreaChartSource from './CardinalAreaChart?raw';
 import percentAreaChartSource from './PercentAreaChart?raw';
 import synchronizedAreaChartSource from './SynchronizedAreaChart?raw';
+import throttledKeyboardNavigationSource from './ThrottledKeyboardNavigation?raw';
 import tinyAreaChartSource from './TinyAreaChart?raw';
 import areaChartFillByValueSource from './AreaChartFillByValue?raw';
 import { ChartExample } from '../types.ts';
@@ -70,6 +72,13 @@ export const areaChartExamples = {
     Component: SynchronizedAreaChart,
     sourceCode: synchronizedAreaChartSource,
     name: 'Synchronized Area Chart',
+  },
+  ThrottledKeyboardNavigation: {
+    Component: ThrottledKeyboardNavigation,
+    sourceCode: throttledKeyboardNavigationSource,
+    name: 'Throttled Keyboard Navigation',
+    description:
+      'Focus the first chart and press Right twice. Tab to the second chart within a second and press Right again. Only the focused chart should show a tooltip.',
   },
   TinyAreaChart: {
     Component: TinyAreaChart,
