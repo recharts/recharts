@@ -16,6 +16,7 @@ import {
 } from '../state/selectors/visibleDataSelectors';
 import type { RechartsRootState } from '../state/store';
 import { setAxisViewport } from '../state/zoomSlice';
+import { isSelectionInSynchronisedChart } from '../synchronisation/useChartSynchronisation';
 import {
   dataIndexesInViewport,
   dataIndexExtent,
@@ -25,7 +26,7 @@ import {
   nextDataEdge,
   viewportOfDataIndexes,
 } from '../util/zoom/dataIndexViewport';
-import { AxisViewport, FULL_VIEWPORT, getViewportWidth, viewportsEqual } from '../util/zoom/viewport';
+import { AxisViewport, FULL_VIEWPORT, getViewportWidth, isFullViewport, viewportsEqual } from '../util/zoom/viewport';
 import { panViewport } from '../util/zoom/viewportMath';
 import { axisViewportToPixelWindow } from '../util/zoom/viewportWindow';
 import { clampDimensionToMaxZoom } from '../util/zoom/zoomActions';
@@ -41,17 +42,64 @@ export type BrushTravellerId = 'startX' | 'endX';
 
 export type BrushPointerEvent = ReactMouseEvent<SVGGElement> | ReactTouchEvent<SVGGElement>;
 
+/**
+ * The viewports that a Brush wrote, to tell them from the zoom of `useZoom` and the gestures. By reference: the store
+ * and the `syncId` synchronisation keep the object, so this also knows the selection of a Brush in another chart.
+ */
+const brushSelections = new WeakSet<AxisViewport>();
+
 function useWriteViewport(): (state: RechartsRootState, viewport: AxisViewport) => void {
   const dispatch = useAppDispatch();
   return useCallback(
     (state, viewport) => {
       const dimension = selectCategoricalDimension(state);
       if (dimension != null && !viewportsEqual(state.zoom.viewport[dimension], viewport)) {
+        brushSelections.add(viewport);
         dispatch(setAxisViewport({ dimension, viewport }));
       }
     },
     [dispatch],
   );
+}
+
+/** Whether a Brush made this selection, and without the Brush `brushId` nothing is left in the chart to change it with. */
+function isSelectionOnlyOfBrush(state: RechartsRootState, brushId: string): boolean {
+  const viewport = selectCategoricalViewport(state);
+  return (
+    !isFullViewport(viewport) &&
+    brushSelections.has(viewport) &&
+    state.brush.every(({ id }) => id === brushId) &&
+    Object.keys(state.zoom.controls).length === 0 &&
+    Object.keys(state.zoom.gestures).length === 0 &&
+    !isSelectionInSynchronisedChart(state)
+  );
+}
+
+/**
+ * Shows all the data again when the Brush unmounts, because its selection would otherwise stay with no way to change it.
+ *
+ * Returns a ref to the selection that was taken back. It has a value only between the cleanup of the effects and
+ * their next run, when React runs them again without a new mount, as `StrictMode` does. The selection then returns.
+ */
+function useReleaseSelection(brushId: string): { readonly current: AxisViewport | null } {
+  const readState = useAppStateReader();
+  const writeViewport = useWriteViewport();
+  const released = useRef<AxisViewport | null>(null);
+  useEffect(() => {
+    const stateOnMount = readState();
+    if (released.current != null && stateOnMount != null) {
+      writeViewport(stateOnMount, released.current);
+    }
+    released.current = null;
+    return () => {
+      const state = readState();
+      if (state != null && isSelectionOnlyOfBrush(state, brushId)) {
+        released.current = selectCategoricalViewport(state);
+        writeViewport(state, FULL_VIEWPORT);
+      }
+    };
+  }, [brushId, readState, writeViewport]);
+  return released;
 }
 
 /**
@@ -66,12 +114,15 @@ function useWriteViewport(): (state: RechartsRootState, viewport: AxisViewport) 
  *   its points in the same places moves nothing, so data written inline is fine.
  * - `onChange` reports the indexes whenever they change, whatever moved the viewport: the Brush, a
  *   gesture, `useZoom` or a chart with the same `syncId`. Indexes that the props ask for are not reported.
+ * - When the Brush unmounts, its selection goes with it, unless something else can still change it.
  */
 export function useBrushIndexes({
+  brushId,
   startIndex,
   endIndex,
   onChange,
 }: {
+  brushId: string;
   startIndex: number | undefined;
   endIndex: number | undefined;
   onChange: OnBrushUpdate | undefined;
@@ -81,6 +132,8 @@ export function useBrushIndexes({
   const visibleDataIndexes = useAppSelector(selectVisibleDataIndexes);
   const currentPlacement = useAppSelector(selectDataPlacement);
   const chartData = useChartData();
+  // Before the effects below: they need the selection back when React runs all effects again.
+  const releasedSelection = useReleaseSelection(brushId);
 
   /** The indexes last told to the app through `onChange`, or that its own props asked for. */
   const reported = useRef<BrushStartEndIndex | null>(null);
@@ -159,11 +212,11 @@ export function useBrushIndexes({
   useEffect(showAndReport);
 
   useLayoutEffect(() => {
-    if (applied.current != null) {
+    if (applied.current != null && releasedSelection.current == null) {
       showAndReport();
     }
     // The selected values are not read: they run the effect again when the viewport or the data changes.
-  }, [visibleDataIndexes, currentPlacement, chartData, showAndReport]);
+  }, [visibleDataIndexes, currentPlacement, chartData, showAndReport, releasedSelection]);
 }
 
 /** Moves one edge of the viewport, up to `minWidth` from the other edge, which keeps its exact value. */

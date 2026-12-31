@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PayloadAction } from '@reduxjs/toolkit';
+import type { RechartsRootState } from '../state/store';
 import { useAppDispatch, useAppSelector, useAppStateReader } from '../state/hooks';
 import { selectEventEmitter, selectSyncId, selectSyncMethod } from '../state/selectors/rootPropsSelectors';
 import { eventCenter, TOOLTIP_SYNC_EVENT, ZOOM_SYNC_EVENT, ZOOM_SYNC_REQUEST_EVENT } from '../util/Events';
@@ -537,6 +538,21 @@ export function useBrushSelectionSynchronisation(): void {
       eventCenter.off(ZOOM_SYNC_REQUEST_EVENT, answer);
     };
   }, [eventEmitterSymbol, readState, syncId]);
+}
+
+/** Whether another chart with the same `syncId` has a `Brush` with a selection. Only the `Brush` calls this. */
+export function isSelectionInSynchronisedChart(state: RechartsRootState): boolean {
+  const syncId = selectSyncId(state);
+  const ownEmitter = selectEventEmitter(state);
+  if (syncId == null) {
+    return false;
+  }
+  let isFound = false;
+  // The answers come synchronously, one from each `Brush`, also from those in this chart.
+  eventCenter.emit(ZOOM_SYNC_REQUEST_EVENT, syncId, (_syncId, _zoom, emitter) => {
+    isFound = isFound || emitter !== ownEmitter;
+  });
+  return isFound;
 }
 
 /**
