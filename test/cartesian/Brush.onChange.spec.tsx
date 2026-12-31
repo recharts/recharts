@@ -331,7 +331,7 @@ describe('number of selected data points when the whole Brush window is dragged'
     { travellerDistance: -45, selected: ['Jan', 'Nov'], selectedAtTheEnd: ['Feb', 'Dec'], count: 11 },
     { travellerDistance: -426, selected: ['Jan', 'Apr'], selectedAtTheEnd: ['Sep', 'Dec'], count: 4 },
   ])(
-    'selects $count points at the end of the chart, same as at its start',
+    'selects $count points at the end of the chart, and the original ones after dragging back',
     ({ travellerDistance, selected, selectedAtTheEnd, count }) => {
       const onChange = vi.fn();
       const { container } = render(
@@ -361,6 +361,9 @@ describe('number of selected data points when the whole Brush window is dragged'
       const counts = selections().map(selection => selection.count);
       expect(Math.max(...counts)).toBe(count);
       expect(Math.min(...counts)).toBeGreaterThanOrEqual(count - 1);
+
+      drag(container.querySelector('.recharts-brush-slide'), -chartWidth, 61);
+      expect(selections().at(-1)).toEqual({ names: selected, count });
     },
   );
 });
