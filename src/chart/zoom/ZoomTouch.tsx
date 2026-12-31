@@ -109,7 +109,8 @@ function TouchGesture({
  * By default a pinch zooms, a two-finger drag pans, a double-tap resets, and a double-tap then drag
  * zooms. One finger on the plot stays with the tooltip and page scrolling.
  *
- * Unlike `ZoomAndPan`, it does not turn a `Brush` into an overview of the zoom viewport.
+ * A `Brush` in the same chart shows and changes the same viewport. Unlike with `ZoomAndPan`, the Brush
+ * does not follow the `maxZoom`, `xAxisId` and `yAxisId` set here, and the value axis fits the visible data.
  *
  * @experimental
  * @public

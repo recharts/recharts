@@ -88,7 +88,8 @@ function WheelGesture({ settings, xAxisId, yAxisId }: { settings: ZoomWheelGestu
  * over the chart, also at a zoom limit. Without those keys the page scrolls where the viewport
  * cannot change, for example when panning past an edge.
  *
- * Unlike `ZoomAndPan`, it does not turn a `Brush` into an overview of the zoom viewport.
+ * A `Brush` in the same chart shows and changes the same viewport. Unlike with `ZoomAndPan`, the Brush
+ * does not follow the `maxZoom`, `xAxisId` and `yAxisId` set here, and the value axis fits the visible data.
  *
  * @experimental
  * @public

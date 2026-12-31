@@ -80,7 +80,8 @@ function KeyboardGesture({ config, xAxisId, yAxisId }: { config: KeyboardGesture
  * By default `+` / `-` zoom, Shift + arrow keys pan, and `0` resets. Plain arrow keys stay with the
  * accessibility layer.
  *
- * Unlike `ZoomAndPan`, it does not turn a `Brush` into an overview of the zoom viewport.
+ * A `Brush` in the same chart shows and changes the same viewport. Unlike with `ZoomAndPan`, the Brush
+ * does not follow the `maxZoom`, `xAxisId` and `yAxisId` set here, and the value axis fits the visible data.
  *
  * @experimental
  * @public
