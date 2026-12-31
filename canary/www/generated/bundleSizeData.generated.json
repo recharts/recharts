@@ -1,21 +1,21 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1018471,
-    "totalSizeLabel": "994.60 KB",
+    "totalSize": 1018504,
+    "totalSizeLabel": "994.63 KB",
     "moduleCount": 373,
-    "generatedAt": "2026-12-31T22:33:30.386Z",
+    "generatedAt": "2026-12-31T23:02:43.846Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1875501,
+        "bytes": 1877632,
         "humanReadableSize": "1.79 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1021384,
-        "humanReadableSize": "997.45 KB",
+        "bytes": 1021417,
+        "humanReadableSize": "997.48 KB",
         "reductionFromBaselinePercent": 0
       },
       {
@@ -34,27 +34,27 @@
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1018471,
+      "value": 1018504,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 670824,
+          "value": 670857,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 210582,
+              "value": 210615,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 132835,
+                  "value": 132836,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
                       "fullPath": "src/state/selectors/axisSelectors.ts",
-                      "value": 65169
+                      "value": 65170
                     },
                     {
                       "name": "combiners",
@@ -318,7 +318,7 @@
                 {
                   "name": "zoomSlice.ts",
                   "fullPath": "src/state/zoomSlice.ts",
-                  "value": 3247
+                  "value": 3279
                 },
                 {
                   "name": "graphicalItemsSlice.ts",
@@ -2564,21 +2564,21 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1018471,
-    "totalSizeLabel": "994.60 KB",
+    "totalSize": 1018504,
+    "totalSizeLabel": "994.63 KB",
     "moduleCount": 373,
-    "generatedAt": "2026-12-31T22:33:31.935Z",
+    "generatedAt": "2026-12-31T23:02:45.337Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1875501,
+        "bytes": 1877632,
         "humanReadableSize": "1.79 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1021384,
-        "humanReadableSize": "997.45 KB",
+        "bytes": 1021417,
+        "humanReadableSize": "997.48 KB",
         "reductionFromBaselinePercent": 0
       },
       {
@@ -2597,27 +2597,27 @@
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1018471,
+      "value": 1018504,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 670824,
+          "value": 670857,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 210582,
+              "value": 210615,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 132835,
+                  "value": 132836,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
                       "fullPath": "src/state/selectors/axisSelectors.ts",
-                      "value": 65169
+                      "value": 65170
                     },
                     {
                       "name": "combiners",
@@ -2881,7 +2881,7 @@
                 {
                   "name": "zoomSlice.ts",
                   "fullPath": "src/state/zoomSlice.ts",
-                  "value": 3247
+                  "value": 3279
                 },
                 {
                   "name": "graphicalItemsSlice.ts",
