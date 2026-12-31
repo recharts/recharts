@@ -11,7 +11,7 @@ import {
   sankeyLinkMouseHoverTooltipSelector,
   sankeyNodeMouseHoverTooltipSelector,
 } from '../component/Tooltip/tooltipMouseHoverSelectors';
-import { getTooltip, showTooltip } from '../component/Tooltip/tooltipTestHelpers';
+import { expectTooltipPayload, getTooltip, showTooltip } from '../component/Tooltip/tooltipTestHelpers';
 
 import { useClipPathId } from '../../src/container/ClipPathProvider';
 import { expectLastCalledWith } from '../helper/expectLastCalledWith';
@@ -260,6 +260,61 @@ describe('<Sankey />', () => {
       fireEvent.click(tooltipTriggerElement);
 
       expect(tooltip).not.toBeVisible();
+    });
+  });
+
+  describe('with Tooltip and custom nameKey and dataKey', () => {
+    const data = {
+      nodes: [{ title: 'Coal' }, { title: 'Power' }],
+      links: [{ source: 0, target: 1, value: 10, amount: 1234 }],
+    };
+
+    it.each([
+      { type: 'string', nameKey: 'title', dataKey: 'amount' },
+      {
+        type: 'function',
+        nameKey: (node: { title: string }) => node.title,
+        dataKey: (link: { amount: number }) => link.amount,
+      },
+    ])('should read the name and value of a link using $type keys', ({ nameKey, dataKey }) => {
+      const { container } = render(
+        <Sankey width={500} height={300} data={data} nameKey={nameKey} dataKey={dataKey}>
+          <Tooltip />
+        </Sankey>,
+      );
+      showTooltip(container, sankeyLinkMouseHoverTooltipSelector);
+      expectTooltipPayload(container, '', ['Coal - Power : 1234']);
+    });
+
+    it('should read the name of a node using nameKey, and keep its computed value', () => {
+      const { container } = render(
+        <Sankey width={500} height={300} data={data} nameKey="title" dataKey="amount">
+          <Tooltip />
+        </Sankey>,
+      );
+      showTooltip(container, sankeyNodeMouseHoverTooltipSelector);
+      expectTooltipPayload(container, '', ['Coal : 10']);
+    });
+
+    it('should call the formatter with the original name and dataKey', () => {
+      const formatter = vi.fn();
+      const numericNames = {
+        nodes: [{ title: 42 }, { title: 43 }],
+        links: [{ source: 0, target: 1, value: 10, amount: 1234 }],
+      };
+      const { container } = render(
+        <Sankey width={500} height={300} data={numericNames} nameKey="title" dataKey="amount">
+          <Tooltip formatter={formatter} />
+        </Sankey>,
+      );
+      showTooltip(container, sankeyNodeMouseHoverTooltipSelector);
+      expect(formatter).toHaveBeenLastCalledWith(
+        10,
+        42,
+        expect.objectContaining({ dataKey: 'amount' }),
+        0,
+        expect.any(Array),
+      );
     });
   });
 
