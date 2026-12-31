@@ -41,7 +41,9 @@ export function DataAttributes() {
               Marks an element drawn over the plot area. Mouse and touch movement over it does not point at the data
               underneath, and clears a hover tooltip and its cursor. A click there does not activate a click-triggered
               tooltip. A tooltip that is already open from a click, or forced with <code>active</code>, stays visible.
-              Chart-level event props such as <code>onMouseMove</code> and <code>onClick</code> still fire.
+              Chart-level event props such as <code>onMouseMove</code> and <code>onClick</code> still fire. An element
+              that is part of a data item, such as one inside a custom shape, still belongs to that item: the
+              item&apos;s own hover and click handlers run and can show its tooltip.
             </td>
           </tr>
           <tr>
@@ -103,7 +105,8 @@ export function DataAttributes() {
       <p>
         Do not put the attribute on the whole chart or a large container. Everything inside becomes invisible to zoom
         gestures. It is meant for small interactive islands. Recharts currently uses it on the Brush so dragging the
-        Brush does not also pan the chart.
+        Brush does not also pan the chart. The Brush is also the exception: if you add <code>brush</code> to the zoom
+        regions, the wheel, a click, a double-click and a double-tap over it do zoom.
       </p>
 
       <h2>When to use data attributes</h2>
