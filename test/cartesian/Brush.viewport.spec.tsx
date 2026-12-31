@@ -197,6 +197,8 @@ describe('Brush without ZoomAndPan', () => {
     { names: ['A', undefined, 'B', 'C'], series: undefined, next: 'B', start: 1 / 3 },
     { names: [0, null, 1, 2], series: [0, 1, 2], next: '1', start: 1 / 3 },
     { names: ['A', NaN, 'B', 'C'], series: ['A', 'B', 'C', 'D'], next: 'B', start: 1 / 4 },
+    { names: ['A', undefined, 'B', 'C', 'D'], series: ['A', 'B', 'C'], next: 'B', start: 1 / 4 },
+    { names: [0, NaN, 1, 2, 3], series: [0, 2, 3], next: '1', start: 1 / 4 },
   ])('skips the missing category in $names with Bar data', ({ names, series, next, start }) => {
     const data = names.map(name => ({ name, uv: 1 }));
     const onChange = vi.fn();
@@ -212,7 +214,7 @@ describe('Brush without ZoomAndPan', () => {
     assertNotNull(traveller);
     fireEvent.keyDown(traveller, { key: 'ArrowRight' });
 
-    expect(onChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: 3 });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ startIndex: 2, endIndex: names.length - 1 });
     expect(traveller).toHaveAttribute('aria-valuetext', next);
     expect(getApi().viewport.x.start).toBeCloseTo(start);
   });

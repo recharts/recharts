@@ -172,14 +172,28 @@ const selectCategoryPlaces: (
       }
     });
     const categoryOfIndex: number[] = [];
+    let useChartOrder = false;
     for (const entry of data) {
       const key = toCategoryKey(getValueByDataKey(entry, axis.dataKey));
       const place = places.get(key);
-      // A shorter series can omit a valid chart category. Its domain cannot place the chart rows then.
+      // A category omitted by a series still needs a place, unlike a row without a category.
       if (axis.allowDuplicatedCategory && place == null && isNumOrStr(key)) {
-        return undefined;
+        useChartOrder = true;
+        categoryOfIndex.push(-1);
+      } else {
+        categoryOfIndex.push(place ?? NaN);
       }
-      categoryOfIndex.push(place ?? NaN);
+    }
+    if (useChartOrder) {
+      // The series domain cannot place all chart rows. Number the valid ones in chart order instead.
+      let count = 0;
+      for (let index = 0; index < categoryOfIndex.length; index++) {
+        if (!Number.isNaN(categoryOfIndex[index])) {
+          categoryOfIndex[index] = count;
+          count += 1;
+        }
+      }
+      return count === data.length ? undefined : { count, categoryOfIndex };
     }
     // The axis key may exist only on the series, not on any of the chart rows the Brush selects.
     if (axis.allowDuplicatedCategory && places.size > 0 && categoryOfIndex.every(Number.isNaN)) {
