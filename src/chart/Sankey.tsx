@@ -520,54 +520,54 @@ const resolveNodeLinkCollisions = (
   height: number,
   nodePadding: number,
 ) => {
-  const depthByNode = new Map<SankeyNode, number>();
-
-  for (let depth = 0; depth < depthTree.length; depth++) {
-    const nodes = depthTree[depth];
-    if (nodes == null) {
+  // A link can only obstruct columns strictly between its endpoints. Start checking it at the
+  // first such column and drop it at the other end, including for links that run right to left.
+  type Crossing = { source: SankeyNode; target: SankeyNode; link: LinkDataItemDy; end: number };
+  const starts: Crossing[][] = [];
+  for (const link of links) {
+    if (link == null) {
       continue;
     }
-
-    for (const node of nodes) {
-      depthByNode.set(node, depth);
+    const source = tree[link.source];
+    const target = tree[link.target];
+    if (source == null || target == null) {
+      continue;
+    }
+    const first = Math.min(source.depth, target.depth) + 1;
+    const end = Math.max(source.depth, target.depth);
+    if (first < end) {
+      (starts[first] ??= []).push({ source, target, link, end });
     }
   }
 
+  if (starts.length === 0) {
+    return;
+  }
+
+  const active = new Set<Crossing>();
   for (let depth = 0; depth < depthTree.length; depth++) {
+    for (const crossing of starts[depth] ?? []) {
+      active.add(crossing);
+    }
     const nodes = depthTree[depth];
-    if (nodes == null || nodes.length === 0) {
+    const firstNode = nodes?.[0];
+    if (nodes == null || firstNode == null || active.size === 0) {
       continue;
     }
 
-    const depthX = nodes[0] == null ? undefined : nodes[0].x + nodes[0].dx / 2;
-    if (depthX == null) {
-      continue;
+    const depthX = firstNode.x + firstNode.dx / 2;
+    const containedNodeObstacles: { y: number; dy: number; fixed: true }[] = [];
+    for (const crossing of active) {
+      const { source, target, link, end } = crossing;
+      if (depth >= end) {
+        active.delete(crossing);
+        continue;
+      }
+      const y = getLinkYAtX(source, target, link, depthX) - link.dy / 2;
+      if (nodes.some(node => node.y >= y && node.y + node.dy <= y + link.dy)) {
+        containedNodeObstacles.push({ y, dy: link.dy, fixed: true });
+      }
     }
-
-    const fixedObstacles = links.flatMap(link => {
-      const sourceNode = tree[link.source];
-      const targetNode = tree[link.target];
-      if (sourceNode == null || targetNode == null) {
-        return [];
-      }
-
-      const sourceDepth = depthByNode.get(sourceNode);
-      const targetDepth = depthByNode.get(targetNode);
-      if (sourceDepth == null || targetDepth == null) {
-        return [];
-      }
-
-      if (depth <= Math.min(sourceDepth, targetDepth) || depth >= Math.max(sourceDepth, targetDepth)) {
-        return [];
-      }
-
-      const y = getLinkYAtX(sourceNode, targetNode, link, depthX) - link.dy / 2;
-      return [{ y, dy: link.dy, fixed: true as const }];
-    });
-
-    const containedNodeObstacles = fixedObstacles.filter(obstacle =>
-      nodes.some(node => node.y >= obstacle.y && node.y + node.dy <= obstacle.y + obstacle.dy),
-    );
 
     if (containedNodeObstacles.length === 0) {
       continue;

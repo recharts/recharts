@@ -979,6 +979,45 @@ describe('<Sankey />', () => {
       expect(nodes.map(node => node.depth)).toEqual([0, 1, 2]);
     });
 
+    it('keeps every intermediate column clear of a link spanning several depths', () => {
+      const data = {
+        nodes: ['source', 'start', 'a', 'b', 'c', 'end'].map(name => ({ name })),
+        links: [
+          { source: 0, target: 5, value: 100 },
+          { source: 1, target: 2, value: 5 },
+          { source: 2, target: 3, value: 5 },
+          { source: 3, target: 4, value: 5 },
+          { source: 4, target: 5, value: 5 },
+        ],
+      };
+
+      const { nodes, links } = computeData({ data, ...computeOptions });
+      const wideLink = links[0];
+      assertNotNull(wideLink);
+
+      // The wide link runs horizontally along the top. The small flow must stay below it
+      // in all three columns, and the shared endpoint can still start at the top.
+      for (const node of nodes.slice(2, 5)) {
+        expect(node.y).toBeGreaterThanOrEqual(wideLink.dy);
+      }
+      expect(nodes[5]?.y).toBeCloseTo(0);
+    });
+
+    it('does not look up both link endpoints again for every column', () => {
+      const data = makeBranchingChainData();
+      const lookups = vi.spyOn(Map.prototype, 'get');
+      try {
+        const { nodes } = computeData({ data, ...computeOptions });
+        const nodeSet = new Set<unknown>(nodes);
+        const endpointReads = lookups.mock.calls.filter(([key]) => nodeSet.has(key));
+
+        // All links are adjacent. A full pass per column would need 2 * links * (2 * segments + 1) reads.
+        expect(endpointReads.length).toBeLessThanOrEqual(2 * data.links.length);
+      } finally {
+        lookups.mockRestore();
+      }
+    });
+
     it('computes the layout in linear time for a heavily branching graph', () => {
       const { segments, ...data } = makeBranchingChainData();
 

@@ -9,6 +9,7 @@ import {
   ErrorBar,
   Line,
   LineChart,
+  Sankey,
   Scatter,
   ScatterChart,
   Tooltip,
@@ -213,3 +214,21 @@ export const LargeAnimatedScatterWithZoom = ({ points }: LargeDataProps) => (
     <ZoomAndPan />
   </ScatterSeries>
 );
+
+/** A chain of diamonds, as in #7478. Each link goes only to the next column. */
+export const LargeSankey = ({ points = DEFAULT_POINTS }: LargeDataProps) => {
+  const data = React.useMemo(() => {
+    const nodes = Array.from({ length: points }, (_, i) => ({ name: String(i) }));
+    const links = [];
+    for (let i = 1; i < points; i++) {
+      if (i % 3 === 0) {
+        links.push({ source: i - 2, target: i, value: 1 }, { source: i - 1, target: i, value: 1 });
+      } else {
+        links.push({ source: i - (i % 3), target: i, value: 1 });
+      }
+    }
+    return { nodes, links };
+  }, [points]);
+
+  return <Sankey {...size} data={data} nodeWidth={size.width / (points * 2)} />;
+};
