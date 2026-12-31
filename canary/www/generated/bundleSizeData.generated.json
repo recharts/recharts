@@ -1,55 +1,55 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1015466,
-    "totalSizeLabel": "991.67 KB",
-    "moduleCount": 372,
-    "generatedAt": "2026-12-31T17:53:30.891Z",
+    "totalSize": 1017866,
+    "totalSizeLabel": "994.01 KB",
+    "moduleCount": 373,
+    "generatedAt": "2026-12-31T20:56:41.403Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1861031,
-        "humanReadableSize": "1.77 MB",
+        "bytes": 1864750,
+        "humanReadableSize": "1.78 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1018377,
-        "humanReadableSize": "994.51 KB",
+        "bytes": 1020779,
+        "humanReadableSize": "996.85 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 320933,
-        "humanReadableSize": "313.41 KB",
-        "reductionFromBaselinePercent": 68.49
+        "bytes": 321699,
+        "humanReadableSize": "314.16 KB",
+        "reductionFromBaselinePercent": 68.48
       },
       {
         "stage": "minified+gzip",
-        "bytes": 105870,
-        "humanReadableSize": "103.39 KB",
+        "bytes": 106126,
+        "humanReadableSize": "103.64 KB",
         "reductionFromBaselinePercent": 89.6
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1015466,
+      "value": 1017866,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 667819,
+          "value": 670219,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 209944,
+              "value": 210425,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 132230,
+                  "value": 132678,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -164,6 +164,11 @@
                       "value": 1456
                     },
                     {
+                      "name": "brushSelectors.ts",
+                      "fullPath": "src/state/selectors/brushSelectors.ts",
+                      "value": 895
+                    },
+                    {
                       "name": "touchSelectors.ts",
                       "fullPath": "src/state/selectors/touchSelectors.ts",
                       "value": 859
@@ -192,11 +197,6 @@
                       "name": "rootPropsSelectors.ts",
                       "fullPath": "src/state/selectors/rootPropsSelectors.ts",
                       "value": 451
-                    },
-                    {
-                      "name": "brushSelectors.ts",
-                      "fullPath": "src/state/selectors/brushSelectors.ts",
-                      "value": 447
                     },
                     {
                       "name": "selectPlotArea.ts",
@@ -376,6 +376,11 @@
                   "value": 1126
                 },
                 {
+                  "name": "brushSlice.ts",
+                  "fullPath": "src/state/brushSlice.ts",
+                  "value": 1115
+                },
+                {
                   "name": "ReportMainChartProps.tsx",
                   "fullPath": "src/state/ReportMainChartProps.tsx",
                   "value": 1091
@@ -384,11 +389,6 @@
                   "name": "referenceElementsSlice.ts",
                   "fullPath": "src/state/referenceElementsSlice.ts",
                   "value": 1088
-                },
-                {
-                  "name": "brushSlice.ts",
-                  "fullPath": "src/state/brushSlice.ts",
-                  "value": 1082
                 },
                 {
                   "name": "SetTooltipEntrySettings.tsx",
@@ -749,7 +749,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 104810,
+              "value": 106264,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -805,6 +805,11 @@
                   "name": "useAnimatedLineLength.ts",
                   "fullPath": "src/cartesian/useAnimatedLineLength.ts",
                   "value": 2635
+                },
+                {
+                  "name": "getBrushDefaultSize.ts",
+                  "fullPath": "src/cartesian/getBrushDefaultSize.ts",
+                  "value": 1454
                 },
                 {
                   "name": "cartesianPositionToCSSTranslate.tsx",
@@ -1024,12 +1029,12 @@
             {
               "name": "shape",
               "fullPath": "src/shape",
-              "value": 15648,
+              "value": 16113,
               "children": [
                 {
                   "name": "Curve.tsx",
                   "fullPath": "src/shape/Curve.tsx",
-                  "value": 5284
+                  "value": 5749
                 },
                 {
                   "name": "Symbols.tsx",
@@ -2559,55 +2564,55 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1015466,
-    "totalSizeLabel": "991.67 KB",
-    "moduleCount": 372,
-    "generatedAt": "2026-12-31T17:53:33.337Z",
+    "totalSize": 1017866,
+    "totalSizeLabel": "994.01 KB",
+    "moduleCount": 373,
+    "generatedAt": "2026-12-31T20:56:43.074Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1861031,
-        "humanReadableSize": "1.77 MB",
+        "bytes": 1864750,
+        "humanReadableSize": "1.78 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1018377,
-        "humanReadableSize": "994.51 KB",
+        "bytes": 1020779,
+        "humanReadableSize": "996.85 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 320933,
-        "humanReadableSize": "313.41 KB",
-        "reductionFromBaselinePercent": 68.49
+        "bytes": 321699,
+        "humanReadableSize": "314.16 KB",
+        "reductionFromBaselinePercent": 68.48
       },
       {
         "stage": "minified+gzip",
-        "bytes": 105870,
-        "humanReadableSize": "103.39 KB",
+        "bytes": 106126,
+        "humanReadableSize": "103.64 KB",
         "reductionFromBaselinePercent": 89.6
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1015466,
+      "value": 1017866,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 667819,
+          "value": 670219,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 209944,
+              "value": 210425,
               "children": [
                 {
                   "name": "selectors",
                   "fullPath": "src/state/selectors",
-                  "value": 132230,
+                  "value": 132678,
                   "children": [
                     {
                       "name": "axisSelectors.ts",
@@ -2722,6 +2727,11 @@
                       "value": 1456
                     },
                     {
+                      "name": "brushSelectors.ts",
+                      "fullPath": "src/state/selectors/brushSelectors.ts",
+                      "value": 895
+                    },
+                    {
                       "name": "touchSelectors.ts",
                       "fullPath": "src/state/selectors/touchSelectors.ts",
                       "value": 859
@@ -2750,11 +2760,6 @@
                       "name": "rootPropsSelectors.ts",
                       "fullPath": "src/state/selectors/rootPropsSelectors.ts",
                       "value": 451
-                    },
-                    {
-                      "name": "brushSelectors.ts",
-                      "fullPath": "src/state/selectors/brushSelectors.ts",
-                      "value": 447
                     },
                     {
                       "name": "selectPlotArea.ts",
@@ -2934,6 +2939,11 @@
                   "value": 1126
                 },
                 {
+                  "name": "brushSlice.ts",
+                  "fullPath": "src/state/brushSlice.ts",
+                  "value": 1115
+                },
+                {
                   "name": "ReportMainChartProps.tsx",
                   "fullPath": "src/state/ReportMainChartProps.tsx",
                   "value": 1091
@@ -2942,11 +2952,6 @@
                   "name": "referenceElementsSlice.ts",
                   "fullPath": "src/state/referenceElementsSlice.ts",
                   "value": 1088
-                },
-                {
-                  "name": "brushSlice.ts",
-                  "fullPath": "src/state/brushSlice.ts",
-                  "value": 1082
                 },
                 {
                   "name": "SetTooltipEntrySettings.tsx",
@@ -3307,7 +3312,7 @@
             {
               "name": "cartesian",
               "fullPath": "src/cartesian",
-              "value": 104810,
+              "value": 106264,
               "children": [
                 {
                   "name": "Line.tsx",
@@ -3363,6 +3368,11 @@
                   "name": "useAnimatedLineLength.ts",
                   "fullPath": "src/cartesian/useAnimatedLineLength.ts",
                   "value": 2635
+                },
+                {
+                  "name": "getBrushDefaultSize.ts",
+                  "fullPath": "src/cartesian/getBrushDefaultSize.ts",
+                  "value": 1454
                 },
                 {
                   "name": "cartesianPositionToCSSTranslate.tsx",
@@ -3582,12 +3592,12 @@
             {
               "name": "shape",
               "fullPath": "src/shape",
-              "value": 15648,
+              "value": 16113,
               "children": [
                 {
                   "name": "Curve.tsx",
                   "fullPath": "src/shape/Curve.tsx",
-                  "value": 5284
+                  "value": 5749
                 },
                 {
                   "name": "Symbols.tsx",
