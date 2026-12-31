@@ -374,4 +374,30 @@ describe('YAxis tick', () => {
       },
     ]);
   });
+
+  it('should pass verticalAnchor to the tick labels', () => {
+    const { container } = render(
+      <LineChart width={600} height={300} data={lineData}>
+        <YAxis dataKey="uv" verticalAnchor="end" />
+        <Line dataKey="pv" />
+      </LineChart>,
+    );
+
+    const tspans = container.querySelectorAll('.recharts-cartesian-axis-tick-value tspan');
+    expect(tspans.length).toBeGreaterThan(0);
+    tspans.forEach(tspan => expect(tspan).toHaveAttribute('dy', '0em'));
+  });
+
+  it('should pass verticalAnchor to a custom tick function', () => {
+    const tick: Mock<(props: YAxisTickContentProps) => ReactNode> = vi.fn(() => null);
+    render(
+      <LineChart width={600} height={300} data={lineData}>
+        <YAxis dataKey="uv" verticalAnchor="end" tick={tick} />
+        <Line dataKey="pv" />
+      </LineChart>,
+    );
+
+    expect(tick).toHaveBeenCalled();
+    tick.mock.calls.forEach(([props]) => expect(props.verticalAnchor).toBe('end'));
+  });
 });

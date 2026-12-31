@@ -125,6 +125,10 @@ export function isValidTextAnchor(value: string | undefined): value is TextAncho
  */
 export type TextVerticalAnchor = 'start' | 'middle' | 'end';
 
+export function isValidTextVerticalAnchor(value: unknown): value is TextVerticalAnchor {
+  return value === 'start' || value === 'middle' || value === 'end';
+}
+
 /**
  * @inline
  * @since 3.6

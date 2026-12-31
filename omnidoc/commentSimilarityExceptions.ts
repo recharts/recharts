@@ -30,6 +30,12 @@ export const commentSimilarityExceptions: ReadonlyArray<CommentSimilarityGroup> 
       'Label and LabelList take the default background from the label theme, Text is the primitive that does not read the label theme.',
   },
   {
+    components: ['XAxis', 'YAxis'],
+    props: ['verticalAnchor'],
+    reason:
+      'Axes calculate the default verticalAnchor of their tick labels from orientation and mirror, Text always defaults to `end`.',
+  },
+  {
     components: ['*'],
     props: ['children'],
     reason: 'Children comments vary widely based on component purpose',
