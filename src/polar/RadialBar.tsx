@@ -1021,6 +1021,18 @@ export function computeRadialBarDataItems({
           outerRadius += delta;
         }
       }
+      if (startAngle != null) {
+        backgroundSector = {
+          background: {
+            cx,
+            cy,
+            innerRadius: radiusAxis.scale.rangeMin(),
+            outerRadius: radiusAxis.scale.rangeMax(),
+            startAngle,
+            endAngle: startAngle + pos.size,
+          },
+        };
+      }
     }
 
     return withEntryFillColor<RadialBarDataItem>(
