@@ -10,6 +10,7 @@ import {
 } from '../../util/ChartUtils';
 import {
   AxisDomain,
+  EvaluatedAxisDomainType,
   AxisTick,
   AxisType,
   CartesianTickItem,
@@ -2160,9 +2161,17 @@ export const selectDuplicateDomain: (
  * A number axis without nice ticks, for example a time axis, makes a tick from every data value.
  * With `allowDataOverflow`, its domain can be smaller than the data, and then some values are outside of the axis.
  * These should have neither a tick nor a grid line.
+ * A category axis can have a domain of two numbers too, for example the indexes of duplicated categories.
  */
-const isOutsideOfDomain = (value: unknown, domain: NumberDomain | CategoricalDomain | undefined): boolean =>
-  isWellFormedNumberDomain(domain) && !isValueWithinNumberDomain(value, domain);
+const isOutsideOfDomain = (
+  value: unknown,
+  axis: { type?: EvaluatedAxisDomainType; allowDataOverflow?: boolean },
+  domain: NumberDomain | CategoricalDomain | undefined,
+): boolean =>
+  axis.type === 'number' &&
+  axis.allowDataOverflow === true &&
+  isWellFormedNumberDomain(domain) &&
+  !isValueWithinNumberDomain(value, domain);
 
 export const selectAxisPropsNeededForCartesianGridTicksGenerator: (
   state: RechartsRootState,
@@ -2212,10 +2221,9 @@ export const selectAxisPropsNeededForCartesianGridTicksGenerator: (
       type: axis.type,
       unit: axis.unit,
       axisType,
-      categoricalDomain:
-        axis.allowDataOverflow && hasTicksFromData
-          ? categoricalDomain?.filter(value => !isOutsideOfDomain(value, axisDomain))
-          : categoricalDomain,
+      categoricalDomain: hasTicksFromData
+        ? categoricalDomain?.filter(value => !isOutsideOfDomain(value, axis, axisDomain))
+        : categoricalDomain,
       duplicateDomain,
       isCategorical,
       niceTicks,
@@ -2292,7 +2300,7 @@ export const combineAxisTicks = (
     return categoricalDomain
       .map((entry: unknown, index: number): TickItem | null => {
         const scaled = scale.map(entry);
-        if (!isWellBehavedNumber(scaled) || (axis.allowDataOverflow && isOutsideOfDomain(entry, axisDomain))) {
+        if (!isWellBehavedNumber(scaled) || isOutsideOfDomain(entry, axis, axisDomain)) {
           return null;
         }
         return {

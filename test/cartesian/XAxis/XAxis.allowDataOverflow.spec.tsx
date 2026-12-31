@@ -118,6 +118,17 @@ describe('ticks of a number axis with allowDataOverflow, and a domain smaller th
     expect(getGridLines(container, 'vertical')).toEqual(['5', '250', '495']);
   });
 
+  it('should keep the ticks and grid lines of duplicated categories, whose domain is made of indexes', () => {
+    const { container } = rechartsTestRender(
+      <LineChart width={500} height={300} data={[{ x: 100 }, { x: 100 }]}>
+        <CartesianGrid />
+        <XAxis dataKey="x" type="category" scale="identity" interval={1} allowDataOverflow />
+      </LineChart>,
+    );
+    expectXAxisTicks(container, [{ textContent: '100', x: '100', y: '273' }]);
+    expect(getGridLines(container, 'vertical')).toContain('100');
+  });
+
   // Only the first axis makes its grid lines from the data. The other two must not lose any of it.
   it.each<{ axis: string; props: XAxisProps; expected: ReadonlyArray<number> }>([
     { axis: 'without nice ticks', props: { scale: 'time' }, expected: [100, 150, 200] },
