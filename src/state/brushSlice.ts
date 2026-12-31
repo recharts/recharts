@@ -1,16 +1,18 @@
 import { createSlice, PayloadAction, Reducer } from '@reduxjs/toolkit';
 import { Padding } from '../util/types';
 import type { PanoramaId } from '../context/PanoramaContext';
+import { DEFAULT_BRUSH_THICKNESS } from '../cartesian/getBrushDefaultSize';
+import { isNumber } from '../util/DataUtils';
 
 /**
- * From all Brush properties, only height has a default value and will always be defined.
- * Other properties are nullable and will be computed from offsets and margins if they are not set.
+ * Brush geometry properties may be undefined when not explicitly set by the user,
+ * in which case they are computed from the chart's offsets, margins, and defaults.
  */
 export type BrushSettings = {
   x: number | undefined;
   y: number | undefined;
   width: number | undefined;
-  height: number;
+  height: number | undefined;
   padding: Padding;
 };
 
@@ -50,6 +52,9 @@ export const selectBrushSettings = ({ brush }: BrushState, brushId: PanoramaId):
  * The height of all Brushes in the chart together.
  */
 export const selectTotalBrushHeight = ({ brush }: BrushState): number =>
-  brush.reduce((total, { settings }) => total + settings.height, 0);
+  brush.reduce(
+    (total, { settings }) => total + (isNumber(settings.height) ? settings.height : DEFAULT_BRUSH_THICKNESS),
+    0,
+  );
 
 export const brushReducer: Reducer<BrushRegistration[]> = brushSlice.reducer;

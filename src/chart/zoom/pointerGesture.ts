@@ -2,7 +2,7 @@ import { ZoomDimension } from '../../state/zoomSlice';
 import {
   bindingAxis,
   chooseZoomBinding,
-  createZoomConflictWarner,
+  createZoomGestureOwner,
   isInteractiveZoomTarget,
   matchesZoomModifiers,
   sameBindingAxis,
@@ -14,6 +14,7 @@ import {
 import { ZoomViewport } from '../../util/zoom/viewport';
 import { DragRegion, getSelectionRect, isDragRegion, panWithDrag, regionDimensions } from './dragGesture';
 import { DEFAULT_MAX_ZOOM } from '../../util/zoom/zoomActions';
+import type { ChartRegion } from './zoomGestureSettings';
 import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
 
 export type { DragRegion };
@@ -100,9 +101,9 @@ export type PointerGestureConfig = {
   maxZoom: number;
   /**
    * Where a drag may start. A drag on the plot changes every dimension of its binding's `axis`; a
-   * drag on an axis band changes only that axis.
+   * drag on an axis band changes only that axis. No drag starts on a Brush: it moves its own window.
    */
-  regions: ReadonlyArray<DragRegion>;
+  regions: ReadonlyArray<ChartRegion>;
   /** For `select`: report the selected window here instead of zooming into it. */
   onSelect?: (selection: ZoomViewport) => void;
   /** Shared with the click gesture so a drag does not also trigger a click action. */
@@ -169,6 +170,8 @@ export type PointerGestureMachine = {
    * and updates the pointer state shared with the click gesture. Touch is left to the touch gesture.
    */
   step: (event: Event, config: PointerGestureConfig, geometry: PointerGeometry) => PointerGestureStep;
+  /** Drop a rejected drag while tracking the press for the click gesture. */
+  rejectDrag: () => void;
   /** Ends every press, as when the gesture is uninstalled, and forgets the shared pointer state. */
   end: (config: PointerGestureConfig) => ZoomGestureStep;
   /** Whether a press is tracked, so pointer events off the chart matter. */
@@ -383,6 +386,9 @@ export function createPointerGestureMachine(): PointerGestureMachine {
       }
       return step;
     },
+    rejectDrag: () => {
+      drag = null;
+    },
     end: nextConfig => {
       step = emptyZoomGestureStep();
       config = nextConfig;
@@ -411,7 +417,7 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
   let tracking: AbortController | null = null;
   let dragTracking: { drag: object; controller: AbortController } | null = null;
   let clearClickSuppression: (() => void) | undefined;
-  const warnConflict = createZoomConflictWarner();
+  const owner = createZoomGestureOwner(api.element);
 
   /*
    * The browser can send a click after a drag. Catch it on the wrapper in capture, before it
@@ -460,10 +466,14 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
   const onEvent = (event: Event) => {
     const config = getConfig();
     const step = machine.step(event, config, api);
-    if (step.suppressClickFor != null) {
+    const rejected = step.matches.length > 0 && owner.isClaimedByAnother(event);
+    if (!rejected && step.suppressClickFor != null) {
       suppressClick(step.suppressClickFor);
     }
-    applyZoomGestureEffects(api, event, step.effects, { warnConflict, onSelect: config.onSelect });
+    applyZoomGestureEffects(api, event, step, { owner, onSelect: config.onSelect });
+    if (rejected) {
+      machine.rejectDrag();
+    }
     // eslint-disable-next-line @typescript-eslint/no-use-before-define
     syncListeners();
   };
@@ -481,10 +491,10 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     } else if (machine.isPressed() && tracking == null) {
       tracking = new AbortController();
       const { signal } = tracking;
-      window.addEventListener('pointermove', onEvent, { signal });
-      window.addEventListener('pointerup', onEvent, { signal });
-      window.addEventListener('pointercancel', onEvent, { signal });
-      window.addEventListener('blur', onEvent, { signal });
+      for (const type of ['pointermove', 'pointerup', 'pointercancel', 'blur']) {
+        window.addEventListener(type, owner.resetClaim, { capture: true, signal });
+        window.addEventListener(type, onEvent, { signal });
+      }
     }
     if (drag != null && dragTracking == null) {
       dragTracking = { drag, controller: new AbortController() };
@@ -496,11 +506,13 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     }
   };
 
+  api.element.addEventListener('pointerdown', owner.resetClaim, true);
   api.element.addEventListener('pointerdown', onEvent);
   return () => {
+    api.element.removeEventListener('pointerdown', owner.resetClaim, true);
     api.element.removeEventListener('pointerdown', onEvent);
     // Only clears a selection in progress; the event is not read.
-    applyZoomGestureEffects(api, new Event('pointercancel'), machine.end(getConfig()).effects, { warnConflict });
+    applyZoomGestureEffects(api, new Event('pointercancel'), machine.end(getConfig()), { owner });
     syncListeners();
   };
 };

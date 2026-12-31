@@ -172,7 +172,7 @@ const selectSynchronisedRadarDataKey: (
   _angleAxisId: AxisId,
   _isPanorama: PanoramaId,
   radarId: GraphicalItemId,
-) => DataKey<any> | undefined = /* @__PURE__ */ createSelector(
+) => DataKey<unknown> | undefined = /* @__PURE__ */ createSelector(
   [selectUnfilteredPolarItems, pickId],
   (graphicalItems, radarId) => {
     if (graphicalItems == null) {
@@ -203,7 +203,7 @@ export const selectRadarPoints: (
     radiusAxis: RadiusAxisForRadar | undefined,
     angleAxis: AngleAxisForRadar | undefined,
     { chartData }: ChartDataState,
-    dataKey: DataKey<any> | undefined,
+    dataKey: DataKey<unknown> | undefined,
     bandSize: number | undefined,
   ): RadarComposedData | undefined => {
     if (radiusAxis == null || angleAxis == null || chartData == null || bandSize == null || dataKey == null) {

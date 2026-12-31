@@ -1,14 +1,15 @@
 import {
   bindingAxis,
   chooseZoomBinding,
-  createZoomConflictWarner,
+  createZoomGestureOwner,
   isInteractiveZoomTarget,
   matchesZoomModifiers,
   sameBindingAxis,
   ZoomBindingMatch,
   ZoomGestureInstaller,
 } from './ZoomGestureApi';
-import { dimensionsToAxis, DragRegion, isDragRegion, regionDimensions } from './dragGesture';
+import { dimensionsToAxis, regionDimensions, regionOfAxis } from './dragGesture';
+import type { ChartRegion } from './zoomGestureSettings';
 import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
 import {
   CLICK_MOVEMENT_TOLERANCE,
@@ -21,7 +22,7 @@ export type DoubleClickGestureConfig = {
   /** Deepest zoom-in, as a zoom factor: `25` shows a 25th of the axis. */
   maxZoom: number;
   /** Where a click or double-click is handled. */
-  regions: ReadonlyArray<DragRegion>;
+  regions: ReadonlyArray<ChartRegion>;
   zoomFactor: number;
   bindings: ZoomPointerBindings;
   pointerState?: PointerGestureState;
@@ -74,18 +75,15 @@ export function clickPointerType(
 export function doubleClickGestureStep(
   event: MouseEvent,
   config: DoubleClickGestureConfig,
-  geometry: Pick<ZoomGestureGeometry, 'pointerRegion' | 'plotFractions'>,
+  geometry: Pick<ZoomGestureGeometry, 'pointerRegion' | 'plotFractions' | 'brushAxis'>,
 ): ZoomGestureStep {
   const step = emptyZoomGestureStep();
   const { regions, zoomFactor, pointerState, bindings } = config;
   if ((event.type !== 'click' && event.type !== 'dblclick') || event.button !== 0 || pointerState?.dragged) {
     return step;
   }
-  if (isInteractiveZoomTarget(event.target)) {
-    return step;
-  }
   const region = geometry.pointerRegion(event.clientX, event.clientY, event.target);
-  if (!isDragRegion(region) || !regions.includes(region)) {
+  if (region === 'outside' || !regions.includes(region) || isInteractiveZoomTarget(event.target, region)) {
     return step;
   }
   const pointerType = clickPointerType(event, pointerState);
@@ -112,7 +110,7 @@ export function doubleClickGestureStep(
   if (selected == null) {
     return step;
   }
-  const dimensions = regionDimensions(region, bindingAxis(selected.binding));
+  const dimensions = regionDimensions(regionOfAxis(region, geometry), bindingAxis(selected.binding));
   const resetAxis = dimensionsToAxis(dimensions);
   if (resetAxis == null) {
     return step;
@@ -121,7 +119,7 @@ export function doubleClickGestureStep(
     step.matches.push('pointer.reset');
     step.effects.push({ type: 'reset', axis: resetAxis });
   } else {
-    const fractions = geometry.plotFractions(event.clientX, event.clientY);
+    const fractions = geometry.plotFractions(event.clientX, event.clientY, event.target);
     if (fractions == null) {
       return step;
     }
@@ -129,7 +127,11 @@ export function doubleClickGestureStep(
     const factor = selected.action === 'zoomIn' ? zoomFactor : 1 / zoomFactor;
     dimensions.forEach(dimension => step.effects.push({ type: 'zoom', dimension, factor, at: fractions[dimension] }));
   }
-  step.effects.push({ type: 'refreshPointer', clientX: event.clientX, clientY: event.clientY });
+  step.effects.push(
+    region === 'brush'
+      ? { type: 'refreshPointer' }
+      : { type: 'refreshPointer', clientX: event.clientX, clientY: event.clientY },
+  );
   return step;
 }
 
@@ -138,15 +140,18 @@ export function doubleClickGestureStep(
  * {@link doubleClickGestureStep}.
  */
 export const installDoubleClickGesture: ZoomGestureInstaller<DoubleClickGestureConfig> = (api, getConfig) => {
-  const warnConflict = createZoomConflictWarner();
+  const owner = createZoomGestureOwner(api.element);
   const onClick = (event: MouseEvent) => {
-    const { effects } = doubleClickGestureStep(event, getConfig(), api);
-    applyZoomGestureEffects(api, event, effects, { warnConflict });
+    applyZoomGestureEffects(api, event, doubleClickGestureStep(event, getConfig(), api), { owner });
   };
 
+  api.element.addEventListener('click', owner.resetClaim, true);
+  api.element.addEventListener('dblclick', owner.resetClaim, true);
   api.element.addEventListener('click', onClick);
   api.element.addEventListener('dblclick', onClick);
   return () => {
+    api.element.removeEventListener('click', owner.resetClaim, true);
+    api.element.removeEventListener('dblclick', owner.resetClaim, true);
     api.element.removeEventListener('click', onClick);
     api.element.removeEventListener('dblclick', onClick);
   };

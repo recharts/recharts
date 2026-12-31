@@ -211,15 +211,15 @@ describe('<ZoomAndPan /> keyboard focus', () => {
   });
 
   it('keeps aria-keyshortcuts while another ZoomAndPan still installs the keyboard gesture', () => {
-    const chart = (second: boolean) => (
+    const chart = (first: boolean) => (
       <LineChart width={400} height={300} data={data}>
         <Line dataKey="value" isAnimationActive={false} />
-        <ZoomAndPan />
-        {second && (
+        {first && (
           <ZoomAndPan
             keyboard={{ ...defaultZoomKeyboardBindings, zoomIn: [{ key: 'z', modifiers: ['Alt'], ariaKey: 'z' }] }}
           />
         )}
+        <ZoomAndPan />
       </LineChart>
     );
     const { container, rerender } = render(chart(true));
@@ -446,11 +446,11 @@ describe('<ZoomAndPan /> settings', () => {
 
   it('keeps the settings of a gesture that another ZoomAndPan still installs', () => {
     let readState: () => RechartsRootState | undefined = () => undefined;
-    const chart = (second: boolean) => (
+    const chart = (first: boolean) => (
       <LineChart width={400} height={300} data={data}>
         <Line dataKey="value" isAnimationActive={false} />
+        {first && <ZoomAndPan zoomFactor={3} />}
         <ZoomAndPan zoomFactor={2} />
-        {second && <ZoomAndPan zoomFactor={3} />}
         <StateReader
           onState={read => {
             readState = read;

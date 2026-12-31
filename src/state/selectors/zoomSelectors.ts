@@ -31,16 +31,19 @@ export const selectIsZoomSupported = (state: RechartsRootState): boolean => isZo
  * gesture is not installed. A `null` here means the chart surface must not carry the attribute.
  *
  * Every chart reads this, so it walks the registrations itself instead of merging all gesture
- * settings with `selectZoomGestureSettings`, which only the zoom hooks bundle. Like that selector,
- * the latest keyboard registration wins.
+ * settings with `selectZoomGestureSettings`, which only the zoom hooks bundle. With more than one
+ * keyboard gesture, it lists the shortcuts of all of them.
  */
 export const selectAriaKeyShortcuts = (state: RechartsRootState): string | null => {
-  let ariaKeyShortcuts: string | null = null;
+  let shortcuts: Set<string> | null = null;
   for (const { kind, settings } of Object.values(state.zoom.gestures)) {
     // The type of a registration does not tie its settings to its kind, so `in` narrows them.
     if (kind === 'keyboard' && 'ariaKeyShortcuts' in settings) {
-      ariaKeyShortcuts = settings.ariaKeyShortcuts;
+      shortcuts ??= new Set();
+      for (const shortcut of settings.ariaKeyShortcuts.split(' ').filter(Boolean)) {
+        shortcuts.add(shortcut);
+      }
     }
   }
-  return ariaKeyShortcuts;
+  return shortcuts == null ? null : Array.from(shortcuts).join(' ');
 };

@@ -41,7 +41,7 @@ export type ValueAxisFit = {
   readonly selectVisibleIndexes: (state: RechartsRootState) => ReadonlyArray<number>;
 };
 
-/** What a `Brush` needs to know about a `ZoomAndPan` in the same chart. */
+/** What a `Brush` needs to know about a zoom gesture component, such as `ZoomWheel`, in the same chart. */
 export type ZoomControl = {
   /** How far the Brush may zoom in, as a zoom factor. */
   maxZoom: number;
@@ -80,7 +80,7 @@ export type ZoomSliceState = {
    */
   gestures: Record<string, ZoomGestureRegistration>;
   /**
-   * The `ZoomAndPan` components in the chart by their id, in the order they mounted. While there is one,
+   * The zoom gesture components in the chart by their id, in the order they mounted. While there is one,
    * the value axis keeps the domain of all the data when the chart is zoomed. Without one, the chart zooms
    * the way a `Brush` always has: the value axis fits the data that is visible.
    */

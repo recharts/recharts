@@ -91,8 +91,8 @@ export const commentSimilarityExceptions: ReadonlyArray<CommentSimilarityGroup> 
   },
   {
     components: ['Brush'],
-    props: ['width'],
-    reason: 'Brush width defaults to chart width, unlike other components',
+    props: ['width', 'height'],
+    reason: 'Brush width and height default from axis, position, and chart dimensions, unlike other components',
   },
   {
     components: ['Brush'],

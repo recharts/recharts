@@ -464,7 +464,7 @@ export const selectCategoricalViewport = (state: RechartsRootState): AxisViewpor
  * Zoom keeps all the data and stretches the axis range, so the viewport decides what is visible. A
  * Brush used to slice the data instead, and then the value axis fitted the data in the slice. To keep
  * that, a Brush registers a `ValueAxisFit`, and the value axis fits the data visible in the viewport
- * of the categorical axis, unless the chart has `ZoomAndPan`, whose zoom keeps the value axis as it is.
+ * of the categorical axis, unless the chart has zoom gestures, whose zoom keeps the value axis as it is.
  * Charts without a Brush do not bundle the code that finds the visible data.
  */
 

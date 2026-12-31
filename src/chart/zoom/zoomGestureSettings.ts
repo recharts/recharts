@@ -4,12 +4,13 @@ import type { ZoomKeyboardBindings } from './keyboardGesture';
 import type { ZoomTouchBindings } from './touchGesture';
 
 /**
- * Where a zoom gesture may start: on the plot area, or on the band of the x or y axis around it.
+ * Where a zoom gesture may start: on the plot area, on the band of the x or y axis around it, or on a
+ * `Brush`. A Brush is not a part of the plot, also when it is placed over it.
  *
  * @experimental
  * @public
  */
-export type ChartRegion = 'plot' | 'xAxis' | 'yAxis';
+export type ChartRegion = 'plot' | 'xAxis' | 'yAxis' | 'brush';
 
 /**
  * The settings of the installed wheel and trackpad gesture.

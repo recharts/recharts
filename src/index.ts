@@ -101,6 +101,8 @@ export { ZoomKeyboard } from './chart/zoom/ZoomKeyboard';
 export type { ZoomKeyboardProps } from './chart/zoom/ZoomKeyboard';
 export { ZoomTouch } from './chart/zoom/ZoomTouch';
 export type { ZoomTouchProps } from './chart/zoom/ZoomTouch';
+export { ZoomAnnouncements } from './chart/zoom/ZoomAnnouncements';
+export type { ZoomAnnouncementsProps } from './chart/zoom/ZoomAnnouncements';
 export { defaultZoomKeyboardBindings } from './chart/zoom/keyboardGesture';
 export type {
   ZoomKeyAxisBinding,

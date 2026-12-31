@@ -2,7 +2,7 @@ import { ZoomAxis, ZoomDimension } from '../../state/zoomSlice';
 import {
   bindingAxis,
   chooseZoomBinding,
-  createZoomConflictWarner,
+  createZoomGestureOwner,
   isInteractiveZoomTarget,
   matchesZoomModifiers,
   sameBindingAxis,
@@ -14,12 +14,13 @@ import { ZoomViewport } from '../../util/zoom/viewport';
 import { DEFAULT_MAX_ZOOM, DEFAULT_ZOOM_FACTOR } from '../../util/zoom/zoomActions';
 import {
   dimensionsToAxis,
-  DragRegion,
   getSelectionRect,
   isDragRegion,
   panWithDrag,
   regionDimensions,
+  regionOfAxis,
 } from './dragGesture';
+import type { ChartRegion } from './zoomGestureSettings';
 import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
 
 const DOUBLE_TAP_MS = 300;
@@ -113,9 +114,10 @@ export type TouchGestureConfig = {
   maxZoom: number;
   /**
    * Where a touch gesture may start. On the plot, gestures change every dimension of their binding's
-   * `axis`; on an axis band, a one-finger drag pans that axis and a pinch zooms only that axis.
+   * `axis`; on an axis band, a one-finger drag pans that axis and a pinch zooms only that axis. On a
+   * Brush only a double-tap is handled, because the Brush starts its own drag with the first finger.
    */
-  regions: ReadonlyArray<DragRegion>;
+  regions: ReadonlyArray<ChartRegion>;
   /** For a `doubleTapDrag` selection: report the selected window here instead of zooming into it. */
   onSelect?: (selection: ZoomViewport) => void;
   /** Finger spread (px) before a pinch starts zooming, so small two-finger moves stay a pure pan. */
@@ -200,7 +202,7 @@ function twoFingerBinding(
 
 type TouchGeometry = Pick<
   ZoomGestureGeometry,
-  'getOffset' | 'chartPixels' | 'plotFractions' | 'plotPixels' | 'pointerRegion'
+  'getOffset' | 'chartPixels' | 'plotFractions' | 'plotPixels' | 'pointerRegion' | 'brushAxis'
 >;
 
 /**
@@ -208,7 +210,7 @@ type TouchGeometry = Pick<
  * does; `end` forgets any touch in progress, as when the gesture is uninstalled.
  */
 export type TouchGestureMachine = {
-  step: (event: Event, config: TouchGestureConfig, geometry: TouchGeometry) => ZoomGestureStep;
+  step: (event: Event, config: TouchGestureConfig, geometry: TouchGeometry, claimed?: boolean) => ZoomGestureStep;
   end: () => ZoomGestureStep;
 };
 
@@ -218,7 +220,8 @@ export type TouchGestureMachine = {
  * - two fingers: pinch to zoom and drag to pan; over an axis band only that axis changes,
  * - one finger on an axis band: pan that axis,
  * - one finger on the plot: left to the tooltip and the page unless a pan binding is supplied,
- * - double-tap on the plot or an axis band: reset, and double-tap then drag: zoom or select.
+ * - double-tap on the plot or an axis band: reset, and double-tap then drag: zoom or select,
+ * - on a Brush only a double-tap, for the axis of the Brush.
  *
  * A touch is only claimed (its default prevented) once it starts a gesture the config enables, so
  * the page keeps scrolling everywhere else. Double-taps are timed by `event.timeStamp`.
@@ -229,11 +232,11 @@ export function createTouchGestureMachine(): TouchGestureMachine {
   let panDimensions: ReadonlyArray<ZoomDimension> = [];
   let lastPan: Pt | null = null;
   let tapStart: Pt | null = null;
-  let tapRegion: DragRegion | null = null;
+  let tapRegion: ChartRegion | null = null;
   let plotPanEngaged = false;
   let axisPanMoved = false;
   // double-tap / double-tap-drag
-  let tapCandidate: { endedAt: number; position: Pt; region: DragRegion } | null = null;
+  let tapCandidate: { endedAt: number; position: Pt; region: ChartRegion } | null = null;
   let doubleTapStart: Pt | null = null;
   let anchor: { x: number; y: number } | null = null;
   let anchorPixels: { x: number; y: number } | null = null;
@@ -296,9 +299,9 @@ export function createTouchGestureMachine(): TouchGestureMachine {
     step.effects.push({ type: 'selection', rect: null });
   };
 
-  const regionAt = (g: TouchGeometry, at: Pt, target: EventTarget | null): DragRegion | null => {
+  const regionAt = (g: TouchGeometry, at: Pt, target: EventTarget | null): ChartRegion | null => {
     const region = g.pointerRegion(at.clientX, at.clientY, target);
-    return isDragRegion(region) && config.regions.includes(region) ? region : null;
+    return region !== 'outside' && config.regions.includes(region) ? region : null;
   };
 
   /** Reports the gesture a touch is currently running, if any. */
@@ -324,7 +327,7 @@ export function createTouchGestureMachine(): TouchGestureMachine {
     }
     const m = midpoint(a, b);
     const region = regionAt(g, m, event.target);
-    if (region == null) {
+    if (region == null || !isDragRegion(region)) {
       return;
     }
     const zoomDimensions = binding.scale?.action === 'zoom' ? regionDimensions(region, binding.scale.axis) : [];
@@ -358,14 +361,15 @@ export function createTouchGestureMachine(): TouchGestureMachine {
   };
 
   const onTouchStart = (g: TouchGeometry, event: TouchEvent): void => {
-    if (isInteractiveZoomTarget(event.target)) {
+    const { touches } = event;
+    const a = touches[0];
+    const b = touches[1];
+    const region = a == null ? null : regionAt(g, a, event.target);
+    if (isInteractiveZoomTarget(event.target, region ?? undefined)) {
       tapCandidate = null;
       clearState();
       return;
     }
-    const { touches } = event;
-    const a = touches[0];
-    const b = touches[1];
 
     if (a != null && b != null) {
       tapCandidate = null;
@@ -381,11 +385,12 @@ export function createTouchGestureMachine(): TouchGestureMachine {
       return;
     }
     const position = { clientX: a.clientX, clientY: a.clientY };
-    const region = regionAt(g, position, event.target);
     if (region == null) {
       return;
     }
-    const oneFingerBindings: ReadonlyArray<ZoomTouchOneFingerBinding> = config.bindings.oneFingerDrag;
+    const isBrush = region === 'brush';
+    const axisRegion = regionOfAxis(region, g);
+    const oneFingerBindings: ReadonlyArray<ZoomTouchOneFingerBinding> = isBrush ? [] : config.bindings.oneFingerDrag;
     const oneFinger = touchBinding(
       event,
       oneFingerBindings.filter(
@@ -404,13 +409,13 @@ export function createTouchGestureMachine(): TouchGestureMachine {
     );
     const tapDrag = touchBinding(
       event,
-      config.bindings.doubleTapDrag,
+      isBrush ? [] : config.bindings.doubleTapDrag,
       (first, second) => first.action === second.action && sameBindingAxis(first, second),
       'double-tap drag',
       warnConflict,
     );
-    const tapDimensions = tap == null ? [] : regionDimensions(region, bindingAxis(tap));
-    const tapDragDimensions = tapDrag == null ? [] : regionDimensions(region, bindingAxis(tapDrag));
+    const tapDimensions = tap == null ? [] : regionDimensions(axisRegion, bindingAxis(tap));
+    const tapDragDimensions = tapDrag == null ? [] : regionDimensions(axisRegion, bindingAxis(tapDrag));
     const isDoubleTap =
       (tapDimensions.length > 0 || tapDragDimensions.length > 0) &&
       candidate != null &&
@@ -419,9 +424,10 @@ export function createTouchGestureMachine(): TouchGestureMachine {
       distance(candidate.position, position) <= DOUBLE_TAP_MAX_DISTANCE;
     if (isDoubleTap) {
       mode = 'doubleTapPending';
-      anchor = g.plotFractions(a.clientX, a.clientY);
+      anchor = g.plotFractions(a.clientX, a.clientY, event.target);
       anchorPixels = g.plotPixels(a.clientX, a.clientY);
       doubleTapStart = position;
+      tapRegion = region;
       lastDragClient = position;
       lastDragY = a.clientY;
       doubleTapAction = tap != null && tapDimensions.length > 0 ? tap.action : null;
@@ -433,7 +439,7 @@ export function createTouchGestureMachine(): TouchGestureMachine {
     }
     if (region !== 'plot') {
       if (oneFinger != null) {
-        panDimensions = regionDimensions(region, bindingAxis(oneFinger));
+        panDimensions = regionDimensions(axisRegion, bindingAxis(oneFinger));
         if (panDimensions.length > 0) {
           mode = 'axisPan';
           lastPan = position;
@@ -640,7 +646,9 @@ export function createTouchGestureMachine(): TouchGestureMachine {
           step.effects.push({ type: 'zoom', dimension, factor, at: focus[dimension] }),
         );
       }
-      if (doubleTapStart != null) {
+      if (tapRegion === 'brush') {
+        step.effects.push({ type: 'refreshPointer' });
+      } else if (doubleTapStart != null) {
         step.effects.push({ type: 'refreshPointer', clientX: doubleTapStart.clientX, clientY: doubleTapStart.clientY });
       }
     }
@@ -670,7 +678,7 @@ export function createTouchGestureMachine(): TouchGestureMachine {
   };
 
   return {
-    step: (event, nextConfig, nextGeometry) => {
+    step: (event, nextConfig, nextGeometry, claimed = false) => {
       step = emptyZoomGestureStep();
       config = nextConfig;
       if (!isTouchEvent(event)) {
@@ -682,6 +690,10 @@ export function createTouchGestureMachine(): TouchGestureMachine {
           break;
         case 'touchmove':
           onTouchMove(nextGeometry, event);
+          // A selection that lost its preview cannot commit on release, even if the winner unmounts.
+          if (claimed && step.matches.includes('touch.doubleTapDrag.select')) {
+            clearState();
+          }
           break;
         case 'touchend':
           onTouchEnd(nextGeometry, event);
@@ -708,12 +720,17 @@ export function createTouchGestureMachine(): TouchGestureMachine {
  */
 export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (api, getConfig) => {
   const machine = createTouchGestureMachine();
-  const warnConflict = createZoomConflictWarner();
+  const owner = createZoomGestureOwner(api.element);
   // Elements a touch started on, also listened to directly: see `trackTarget`.
   let targetListeners: AbortController | null = null;
   const trackedTargets = new Set<EventTarget>();
   // A touch event reaches both a tracked target and, by bubbling, the chart element. Handle it once.
   const handledEvents = new WeakSet<Event>();
+
+  const onCapture = (event: Event): void => {
+    owner.resetClaim(event);
+    handledEvents.delete(event);
+  };
 
   const untrackTargets = (): void => {
     targetListeners?.abort();
@@ -727,11 +744,18 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     }
     handledEvents.add(event);
     const config = getConfig();
-    const step = machine.step(event, config, api);
+    const step = machine.step(event, config, api, owner.isClaimedByAnother(event));
     if (event.type === 'touchcancel' || (event.type === 'touchend' && event.touches.length === 0)) {
       untrackTargets();
     }
-    applyZoomGestureEffects(api, event, step.effects, { warnConflict, onSelect: config.onSelect });
+    applyZoomGestureEffects(api, event, step, { owner, onSelect: config.onSelect });
+  };
+
+  const listenForUpdates = (target: EventTarget, signal: AbortSignal): void => {
+    for (const type of ['touchmove', 'touchend', 'touchcancel']) {
+      target.addEventListener(type, onCapture, { capture: true, passive: true, signal });
+      target.addEventListener(type, onEvent, { passive: false, signal });
+    }
   };
 
   /*
@@ -748,10 +772,7 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
       targetListeners = new AbortController();
     }
     trackedTargets.add(target);
-    const { signal } = targetListeners;
-    target.addEventListener('touchmove', onEvent, { passive: false, signal });
-    target.addEventListener('touchend', onEvent, { signal });
-    target.addEventListener('touchcancel', onEvent, { signal });
+    listenForUpdates(target, targetListeners.signal);
   };
 
   const onTouchStart = (event: TouchEvent): void => {
@@ -759,16 +780,14 @@ export const installTouchGesture: ZoomGestureInstaller<TouchGestureConfig> = (ap
     onEvent(event);
   };
 
-  api.element.addEventListener('touchstart', onTouchStart, { passive: false });
-  api.element.addEventListener('touchmove', onEvent, { passive: false });
-  api.element.addEventListener('touchend', onEvent);
-  api.element.addEventListener('touchcancel', onEvent);
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  api.element.addEventListener('touchstart', onCapture, { capture: true, passive: true, signal });
+  api.element.addEventListener('touchstart', onTouchStart, { passive: false, signal });
+  listenForUpdates(api.element, signal);
   return () => {
-    api.element.removeEventListener('touchstart', onTouchStart);
-    api.element.removeEventListener('touchmove', onEvent);
-    api.element.removeEventListener('touchend', onEvent);
-    api.element.removeEventListener('touchcancel', onEvent);
+    listeners.abort();
     untrackTargets();
-    applyZoomGestureEffects(api, new Event('touchcancel'), machine.end().effects, { warnConflict });
+    applyZoomGestureEffects(api, new Event('touchcancel'), machine.end(), { owner });
   };
 };

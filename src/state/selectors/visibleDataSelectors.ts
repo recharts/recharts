@@ -10,12 +10,14 @@ import {
   selectAxisRangeWithReverse,
   selectAxisScale,
   selectBaseAxis,
+  selectCartesianGraphicalItemsData,
   selectCategoricalViewport,
+  selectDuplicateDomain,
 } from './axisSelectors';
 import { selectChartDataArray } from './dataSelectors';
 import { getValueByDataKey } from '../../util/ChartUtils';
-import type { CategoricalDomain, NumberDomain } from '../../util/types';
-import { isNumber } from '../../util/DataUtils';
+import type { CategoricalDomain } from '../../util/types';
+import { isNumber, isNumOrStr } from '../../util/DataUtils';
 import { isFullViewport } from '../../util/zoom/viewport';
 import { MIN_VIEWPORT_WIDTH } from '../../util/zoom/viewportMath';
 import {
@@ -35,13 +37,25 @@ import type { RechartsScale } from '../../util/scale/RechartsScale';
  * this module.
  */
 
-/** The `ZoomAndPan` that the Brush follows, or `undefined` when the chart has none. The one mounted last wins. */
-export const selectActiveZoomControl = (state: RechartsRootState): ZoomControl | undefined =>
+/** The zoom gesture whose axes the Brush follows, or `undefined` when the chart has none. The one mounted last wins. */
+const selectActiveZoomControl = (state: RechartsRootState): ZoomControl | undefined =>
   Object.values(state.zoom.controls).pop();
 
 /**
+ * How far the zoom gestures of the chart can zoom in, or `undefined` when it has none. The gestures can have
+ * different limits, and the Brush can show every viewport that they reach, so the largest one counts.
+ * A `NaN` limit is skipped, because it would win over every valid one.
+ */
+export const selectGesturesMaxZoom = (state: RechartsRootState): number | undefined => {
+  const limits = Object.values(state.zoom.controls)
+    .map(control => control.maxZoom)
+    .filter(maxZoom => !Number.isNaN(maxZoom));
+  return limits.length === 0 ? undefined : Math.max(...limits);
+};
+
+/**
  * The categorical axis that the visible data is measured along, or `undefined` in a chart that cannot
- * zoom. A Brush does not name an axis, so this is the axis that `ZoomAndPan` names, then the axis with the
+ * zoom. A Brush does not name an axis, so this is the axis that a zoom gesture names, then the axis with the
  * default id, like the axes use, and then the first one.
  */
 type CategoricalZoomAxis = { axisType: 'xAxis' | 'yAxis'; axisId: AxisId };
@@ -73,9 +87,28 @@ const selectCategoricalZoomAxisSettings = (state: RechartsRootState): AllAxisSet
   return axis == null ? undefined : selectBaseAxis(state, axis.axisType, axis.axisId);
 };
 
-const selectCategoricalZoomAxisDomain = (state: RechartsRootState): NumberDomain | CategoricalDomain | undefined => {
+const selectCategoryDomainForPlacement = (state: RechartsRootState): CategoricalDomain | undefined => {
   const axis = selectCategoricalZoomAxis(state);
-  return axis == null ? undefined : selectAxisDomain(state, axis.axisType, axis.axisId, false);
+  if (axis == null) {
+    return undefined;
+  }
+  const { axisType, axisId } = axis;
+  const settings = selectBaseAxis(state, axisType, axisId);
+  if (settings?.type !== 'category' || settings.dataKey == null) {
+    return undefined;
+  }
+  const domain = selectAxisDomain(state, axisType, axisId, false);
+  if (domain == null || !settings.allowDuplicatedCategory) {
+    return domain;
+  }
+  if (selectCartesianGraphicalItemsData(state, axisType, axisId).length === 0) {
+    // A domain shorter than the chart data has the categories without the missing ones.
+    return domain.length < selectChartDataArray(state).length ? domain : undefined;
+  }
+  // A series can have a different number of rows. Only a serial domain has one index for every
+  // duplicated-domain entry, including the missing ones. Real categories can also be 0, 1, 2, ...
+  const duplicates = selectDuplicateDomain(state, axisType, axisId, false);
+  return duplicates?.length === domain.length ? undefined : domain;
 };
 
 const selectCategoricalZoomAxisScale = (state: RechartsRootState): RechartsScale | undefined => {
@@ -139,13 +172,9 @@ const toCategoryKey = (value: unknown): unknown => (value instanceof Date ? valu
 const selectCategoryPlaces: (
   state: RechartsRootState,
 ) => { count: number; categoryOfIndex: ReadonlyArray<number> } | undefined = /* @__PURE__ */ createSelector(
-  [selectChartDataArray, selectCategoricalZoomAxisSettings, selectCategoricalZoomAxisDomain],
+  [selectChartDataArray, selectCategoricalZoomAxisSettings, selectCategoryDomainForPlacement],
   (data, axis, domain) => {
-    if (axis?.type !== 'category' || axis.dataKey == null || domain == null) {
-      return undefined;
-    }
-    // A domain shorter than the data has the categories without the missing ones. Otherwise nothing is missing.
-    if (axis.allowDuplicatedCategory && domain.length >= data.length) {
+    if (axis == null || domain == null || data.length === 0) {
       return undefined;
     }
     const places = new Map<unknown, number>();
@@ -155,10 +184,35 @@ const selectCategoryPlaces: (
         places.set(key, places.size);
       }
     });
-    return {
-      count: places.size,
-      categoryOfIndex: data.map(entry => places.get(toCategoryKey(getValueByDataKey(entry, axis.dataKey))) ?? NaN),
-    };
+    const categoryOfIndex: number[] = [];
+    let useChartOrder = false;
+    for (const entry of data) {
+      const key = toCategoryKey(getValueByDataKey(entry, axis.dataKey));
+      const place = places.get(key);
+      // A category omitted by a series still needs a place, unlike a row without a category.
+      if (axis.allowDuplicatedCategory && place == null && isNumOrStr(key)) {
+        useChartOrder = true;
+        categoryOfIndex.push(-1);
+      } else {
+        categoryOfIndex.push(place ?? NaN);
+      }
+    }
+    if (useChartOrder) {
+      // The series domain cannot place all chart rows. Number the valid ones in chart order instead.
+      let count = 0;
+      for (let index = 0; index < categoryOfIndex.length; index++) {
+        if (!Number.isNaN(categoryOfIndex[index])) {
+          categoryOfIndex[index] = count;
+          count += 1;
+        }
+      }
+      return count === data.length ? undefined : { count, categoryOfIndex };
+    }
+    // The axis key may exist only on the series, not on any of the chart rows the Brush selects.
+    if (axis.allowDuplicatedCategory && places.size > 0 && categoryOfIndex.every(Number.isNaN)) {
+      return undefined;
+    }
+    return { count: places.size, categoryOfIndex };
   },
 );
 
@@ -220,10 +274,10 @@ const selectNarrowestDataWidth: (state: RechartsRootState) => number = /* @__PUR
   placement => (placement == null ? 1 : narrowestDataWidth(placement)),
 );
 
-/** How narrow the user can make the viewport with a Brush: up to `maxZoom` of `ZoomAndPan`, or else one data point. */
+/** How narrow the user can make the viewport with a Brush: up to `maxZoom` of the zoom gestures, or else one data point. */
 export const selectNarrowestBrushWidth = (state: RechartsRootState): number => {
-  const control = selectActiveZoomControl(state);
-  return Math.max(control == null ? selectNarrowestDataWidth(state) : 1 / control.maxZoom, MIN_VIEWPORT_WIDTH);
+  const maxZoom = selectGesturesMaxZoom(state);
+  return Math.max(maxZoom == null ? selectNarrowestDataWidth(state) : 1 / maxZoom, MIN_VIEWPORT_WIDTH);
 };
 
 const selectFullDataIndexes: (state: RechartsRootState) => DataIndexRange = /* @__PURE__ */ createSelector(

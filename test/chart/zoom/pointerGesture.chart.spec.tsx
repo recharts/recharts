@@ -163,6 +163,28 @@ describe('clicks on a bar with ZoomAndPan (#8863)', () => {
     expect(onChartClick).toHaveBeenCalledOnce();
   });
 
+  it('suppresses only the drag click when a second pointer gesture loses the drag', () => {
+    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { bar, onBarClick, onChartClick } = renderBars(
+      true,
+      <>
+        <ZoomAndPan />
+        <ZoomAndPan />
+      </>,
+    );
+    pressAndRelease(bar, bar, 50);
+
+    expect(consoleWarn).toHaveBeenCalledOnce();
+    expect(consoleWarn.mock.calls[0]?.[0]).toContain('pointer.pan');
+    consoleWarn.mockRestore();
+    expect.soft(onBarClick).not.toHaveBeenCalled();
+    expect.soft(onChartClick).not.toHaveBeenCalled();
+
+    pressAndRelease(bar, bar, 0);
+    expect(onBarClick).toHaveBeenCalledOnce();
+    expect(onChartClick).toHaveBeenCalledOnce();
+  });
+
   it.each([0, 3])('clicks the bar and chart and opens the tooltip after %i px of movement', distance => {
     const { container, bar, onBarClick, onChartClick } = renderBars();
     pressAndRelease(bar, bar, distance);

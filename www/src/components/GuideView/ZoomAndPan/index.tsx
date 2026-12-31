@@ -59,7 +59,8 @@ export function ZoomAndPanGuide() {
         resetting. Focus the chart above and try <code>+</code>, <code>Shift</code> + right arrow and <code>0</code>.
         The formatter receives both axes as fractions of their full domains, like <code>useZoom().viewport</code>.
         Return a message in your users’ language. A polite live region announces it once the viewport stops changing, so
-        holding down a key produces a single update. Omit <code>announce</code> to leave it off.
+        holding down a key produces a single update. Omit <code>announce</code> to leave it off. Without{' '}
+        <code>ZoomAndPan</code>, render <code>&lt;ZoomAnnouncements announce={'{…}'} /&gt;</code> next to your gestures.
       </p>
 
       <h2>Gestures</h2>
@@ -125,8 +126,22 @@ export function ZoomAndPanGuide() {
             </td>
           </tr>
           <tr>
+            <td>
+              Wheel over a <code>Brush</code>
+            </td>
+            <td>
+              Off by default. With <code>{`'brush'`}</code> in <code>regions</code>, as over the axis of the Brush.
+            </td>
+            <td>
+              <code>regions</code>
+            </td>
+          </tr>
+          <tr>
             <td>Double-click, double-tap</td>
-            <td>Resets the view. Over an axis, resets only that axis.</td>
+            <td>
+              Resets the view. Over an axis, or a Brush with <code>{`'brush'`}</code> in <code>regions</code>, resets
+              only that axis.
+            </td>
             <td>
               <code>pointer</code>, <code>touch</code>
             </td>
@@ -310,9 +325,9 @@ export function ZoomAndPanGuide() {
       </p>
       <p>
         The <code>regions</code> say where wheel, pointer and touch gestures may start: over the <code>{`'plot'`}</code>
-        , the <code>{`'xAxis'`}</code> or the <code>{`'yAxis'`}</code>, by default all three. Elsewhere the input is
-        left to the page. The keyboard has no region. To use different inputs in different regions, render a component
-        for each:
+        , the <code>{`'xAxis'`}</code> or the <code>{`'yAxis'`}</code>, by default all three, or over a{' '}
+        <code>{`'brush'`}</code>. Elsewhere the input is left to the page. The keyboard has no region. To use different
+        inputs in different regions, render a component for each:
       </p>
       <pre>{`import { defaultZoomWheelBindings, ZoomWheel } from 'recharts';
 
@@ -380,6 +395,11 @@ export function ZoomAndPanGuide() {
         <code>{`<ZoomWheel bindings={zoomBindingsX.wheel} />`}</code>. Touch is the largest gesture, so a chart for
         desktop only saves the most by leaving it out.
       </p>
+      <p>
+        <code>ZoomAndPan</code> is only a shortcut: it renders these four components, and{' '}
+        <code>&lt;ZoomAnnouncements /&gt;</code> when you pass <code>announce</code>. A chart works the same whether you
+        use <code>ZoomAndPan</code> or the components it renders.
+      </p>
       <CodeEditorWithPreview
         Component={SingleGesturesExample}
         sourceCode={singleGesturesExampleSource}
@@ -414,9 +434,18 @@ export function ZoomAndPanGuide() {
         <code>useZoom()</code>.
       </p>
       <p>
-        Two things depend on <code>ZoomAndPan</code>. With it, the value axis keeps the domain of all the data, and the
-        Brush zooms in up to its <code>maxZoom</code>. With only a Brush, the value axis fits the visible data, and the
+        Two things depend on the zoom gestures. With <code>ZoomAndPan</code>, or any single gesture such as{' '}
+        <code>ZoomWheel</code>, the value axis keeps the domain of all the data, and the Brush zooms in up to the
+        largest <code>maxZoom</code> of the gestures. With only a Brush, the value axis fits the visible data, and the
         Brush zooms in up to one data point.
+      </p>
+      <p>
+        By default the wheel over a Brush is left to the page, also when the Brush is placed over the plot. Add{' '}
+        <code>{`'brush'`}</code> to the <code>regions</code> of <code>ZoomAndPan</code>, as in this example, to zoom and
+        pan there too, with the same keys as over the plot. The wheel then changes only the axis of the Brush, around
+        the position under the pointer, or around the nearest edge of the window when the pointer is outside it. A
+        double-click or double-tap resets that axis. Dragging always moves the Brush itself, and a touch pinch over it
+        is not supported. A separate gesture component must use the same axis as the Brush.
       </p>
       <CodeEditorWithPreview
         Component={BrushOverviewExample}
