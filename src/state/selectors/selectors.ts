@@ -186,6 +186,7 @@ export const selectTooltipPayload: (
     selectActiveLabel,
     selectTooltipPayloadSearcher,
     pickTooltipEventType,
+    selectTooltipAxisTicks,
   ],
   combineTooltipPayload,
 );

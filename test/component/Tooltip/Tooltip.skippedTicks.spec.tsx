@@ -4,7 +4,7 @@ import { act, fireEvent, render } from '@testing-library/react';
 import { Bar, BarChart, Line, LineChart, Tooltip, XAxis, YAxis } from '../../../src';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
 import { assertNotNull } from '../../helper/assertNotNull';
-import { expectTooltipPayload, showTooltipOnCoordinate } from './tooltipTestHelpers';
+import { expectTooltipNotVisible, expectTooltipPayload, showTooltipOnCoordinate } from './tooltipTestHelpers';
 import { lineChartMouseHoverTooltipSelector } from './tooltipMouseHoverSelectors';
 
 function getSurface(container: Element): SVGElement {
@@ -142,6 +142,34 @@ describe('Tooltip when a point has no position on the axis', () => {
     );
     expectTooltipPayload(container, '3', ['v : 40']);
     expect(container.querySelector('.recharts-tooltip-cursor')).toHaveAttribute('d', 'M300,0L300,270');
+  });
+
+  it.each([
+    { name: 'null', row: { x: null, v: 30 } },
+    { name: 'missing', row: { v: 30 } },
+  ])('should not show a tooltip when defaultIndex points at the row where x is $name', ({ row }) => {
+    const data = [{ x: 0, v: 10 }, row, { x: 3, v: 40 }];
+    const { container } = render(
+      <LineChart width={400} height={300} data={data} margin={margin}>
+        <XAxis dataKey="x" type="number" />
+        <Tooltip defaultIndex={1} />
+        <Line dataKey="v" isAnimationActive={false} />
+      </LineChart>,
+    );
+    expectTooltipNotVisible(container);
+  });
+
+  it('should show the row with a missing category on a category axis, because it has a tick', () => {
+    // with a repeated category, every row has its own tick
+    const data = [{ x: 'a', v: 10 }, { v: 30 }, { x: 'a', v: 40 }];
+    const { container } = render(
+      <LineChart width={400} height={300} data={data} margin={margin}>
+        <XAxis dataKey="x" />
+        <Tooltip defaultIndex={1} />
+        <Line dataKey="v" isAnimationActive={false} />
+      </LineChart>,
+    );
+    expectTooltipPayload(container, '', ['v : 30']);
   });
 
   it('should visit every drawn point with the arrow keys, and skip the one without a position', () => {

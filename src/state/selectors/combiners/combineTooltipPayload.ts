@@ -8,8 +8,9 @@ import {
   TooltipPayloadSearcher,
 } from '../../tooltipSlice';
 import { ChartData, ChartDataState } from '../../chartDataSlice';
-import { DataKey, TooltipEventType } from '../../../util/types';
+import { DataKey, TickItem, TooltipEventType } from '../../../util/types';
 import { findActiveRowIndex } from '../../../util/DataUtils';
+import { findTickByIndex } from '../../../util/TickUtils';
 import { getTooltipEntry, getValueByDataKey } from '../../../util/ChartUtils';
 import { ActiveLabel } from '../../../synchronisation/types';
 
@@ -110,11 +111,18 @@ export const combineTooltipPayload = (
   activeLabel: ActiveLabel,
   tooltipPayloadSearcher: TooltipPayloadSearcher | undefined,
   tooltipEventType: TooltipEventType | undefined,
+  tooltipTicks?: ReadonlyArray<TickItem>,
 ): TooltipPayload | undefined => {
   if (activeIndex == null || tooltipPayloadSearcher == null) {
     return undefined;
   }
   const { chartData, computedData } = chartDataState;
+  /*
+   * A row without a position on the axis has no tick, and so no category either. Its label is undefined,
+   * and searching for that would find a row where the category is missing.
+   */
+  const hasNoTick =
+    tooltipTicks != null && tooltipTicks.length > 0 && findTickByIndex(tooltipTicks, Number(activeIndex)) == null;
 
   const init: Array<TooltipPayloadEntry> = [];
 
@@ -146,7 +154,9 @@ export const combineTooltipPayload = (
       tooltipEventType === 'axis'
     ) {
       const getCategory = (entry: unknown): unknown => getValueByDataKey(getDataRow(entry), tooltipAxisDataKey);
-      tooltipPayload = sliced[findActiveRowIndex(sliced, Number(activeIndex), getCategory, activeLabel)];
+      tooltipPayload = hasNoTick
+        ? undefined
+        : sliced[findActiveRowIndex(sliced, Number(activeIndex), getCategory, activeLabel)];
     } else {
       /*
        * This is a problem because it assumes that the index is pointing to the displayed data

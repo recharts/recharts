@@ -617,6 +617,7 @@ export const selectActiveTooltipPayload: (state: RechartsRootState) => TooltipPa
     selectActiveLabel,
     selectTooltipPayloadSearcher,
     selectTooltipEventType,
+    selectTooltipAxisTicks,
   ],
   combineTooltipPayload,
 );
