@@ -1,45 +1,45 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1017866,
-    "totalSizeLabel": "994.01 KB",
+    "totalSize": 1018314,
+    "totalSizeLabel": "994.45 KB",
     "moduleCount": 373,
-    "generatedAt": "2026-12-31T20:56:41.403Z",
+    "generatedAt": "2026-12-31T21:45:10.336Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1864750,
+        "bytes": 1868488,
         "humanReadableSize": "1.78 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1020779,
-        "humanReadableSize": "996.85 KB",
+        "bytes": 1021227,
+        "humanReadableSize": "997.29 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 321699,
-        "humanReadableSize": "314.16 KB",
-        "reductionFromBaselinePercent": 68.48
+        "bytes": 321688,
+        "humanReadableSize": "314.15 KB",
+        "reductionFromBaselinePercent": 68.5
       },
       {
         "stage": "minified+gzip",
-        "bytes": 106126,
-        "humanReadableSize": "103.64 KB",
-        "reductionFromBaselinePercent": 89.6
+        "bytes": 106119,
+        "humanReadableSize": "103.63 KB",
+        "reductionFromBaselinePercent": 89.61
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1017866,
+      "value": 1018314,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 670219,
+          "value": 670667,
           "children": [
             {
               "name": "state",
@@ -462,7 +462,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 130423,
+              "value": 130803,
               "children": [
                 {
                   "name": "scale",
@@ -651,6 +651,11 @@
                   "value": 1014
                 },
                 {
+                  "name": "Constants.ts",
+                  "fullPath": "src/util/Constants.ts",
+                  "value": 1013
+                },
+                {
                   "name": "usePrefersReducedMotion.ts",
                   "fullPath": "src/util/usePrefersReducedMotion.ts",
                   "value": 1007
@@ -679,11 +684,6 @@
                   "name": "LogUtils.ts",
                   "fullPath": "src/util/LogUtils.ts",
                   "value": 647
-                },
-                {
-                  "name": "Constants.ts",
-                  "fullPath": "src/util/Constants.ts",
-                  "value": 633
                 },
                 {
                   "name": "payload",
@@ -1002,12 +1002,12 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 19149,
+              "value": 19247,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
                   "fullPath": "src/chart/RechartsWrapper.tsx",
-                  "value": 14393
+                  "value": 14491
                 },
                 {
                   "name": "CartesianChart.tsx",
@@ -1068,7 +1068,7 @@
             {
               "name": "zIndex",
               "fullPath": "src/zIndex",
-              "value": 12602,
+              "value": 12572,
               "children": [
                 {
                   "name": "ZIndexLayer.tsx",
@@ -1093,7 +1093,7 @@
                 {
                   "name": "zIndexSelectors.ts",
                   "fullPath": "src/zIndex/zIndexSelectors.ts",
-                  "value": 1064
+                  "value": 1034
                 }
               ]
             },
@@ -2564,45 +2564,45 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1017866,
-    "totalSizeLabel": "994.01 KB",
+    "totalSize": 1018314,
+    "totalSizeLabel": "994.45 KB",
     "moduleCount": 373,
-    "generatedAt": "2026-12-31T20:56:43.074Z",
+    "generatedAt": "2026-12-31T21:45:12.133Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1864750,
+        "bytes": 1868488,
         "humanReadableSize": "1.78 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1020779,
-        "humanReadableSize": "996.85 KB",
+        "bytes": 1021227,
+        "humanReadableSize": "997.29 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 321699,
-        "humanReadableSize": "314.16 KB",
-        "reductionFromBaselinePercent": 68.48
+        "bytes": 321688,
+        "humanReadableSize": "314.15 KB",
+        "reductionFromBaselinePercent": 68.5
       },
       {
         "stage": "minified+gzip",
-        "bytes": 106126,
-        "humanReadableSize": "103.64 KB",
-        "reductionFromBaselinePercent": 89.6
+        "bytes": 106119,
+        "humanReadableSize": "103.63 KB",
+        "reductionFromBaselinePercent": 89.61
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1017866,
+      "value": 1018314,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 670219,
+          "value": 670667,
           "children": [
             {
               "name": "state",
@@ -3025,7 +3025,7 @@
             {
               "name": "util",
               "fullPath": "src/util",
-              "value": 130423,
+              "value": 130803,
               "children": [
                 {
                   "name": "scale",
@@ -3214,6 +3214,11 @@
                   "value": 1014
                 },
                 {
+                  "name": "Constants.ts",
+                  "fullPath": "src/util/Constants.ts",
+                  "value": 1013
+                },
+                {
                   "name": "usePrefersReducedMotion.ts",
                   "fullPath": "src/util/usePrefersReducedMotion.ts",
                   "value": 1007
@@ -3242,11 +3247,6 @@
                   "name": "LogUtils.ts",
                   "fullPath": "src/util/LogUtils.ts",
                   "value": 647
-                },
-                {
-                  "name": "Constants.ts",
-                  "fullPath": "src/util/Constants.ts",
-                  "value": 633
                 },
                 {
                   "name": "payload",
@@ -3565,12 +3565,12 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 19149,
+              "value": 19247,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
                   "fullPath": "src/chart/RechartsWrapper.tsx",
-                  "value": 14393
+                  "value": 14491
                 },
                 {
                   "name": "CartesianChart.tsx",
@@ -3631,7 +3631,7 @@
             {
               "name": "zIndex",
               "fullPath": "src/zIndex",
-              "value": 12602,
+              "value": 12572,
               "children": [
                 {
                   "name": "ZIndexLayer.tsx",
@@ -3656,7 +3656,7 @@
                 {
                   "name": "zIndexSelectors.ts",
                   "fullPath": "src/zIndex/zIndexSelectors.ts",
-                  "value": 1064
+                  "value": 1034
                 }
               ]
             },

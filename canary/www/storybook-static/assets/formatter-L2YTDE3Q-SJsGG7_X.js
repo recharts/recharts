@@ -1,1 +1,0 @@
-import{r as m}from"./blocks-6jG38Jku.js";import{d as o,b as t}from"./iframe-Dw8bzkSQ.js";import"./preload-helper-Dp1pzeXC.js";import"./index-BXVUeLCq.js";import"./index-uuIs1xZ4.js";import"./index-Ca1cbkwW.js";import"./index-DXokI6Tq.js";var e=t(m(),1),l=(0,e.default)(2)(async(i,r)=>i===!1?r:o(r));export{l as formatter};
