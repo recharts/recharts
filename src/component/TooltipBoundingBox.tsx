@@ -23,6 +23,7 @@ export type TooltipBoundingBoxProps = {
   coordinate: Coordinate | PolarCoordinate | undefined;
   hasPayload: boolean;
   isAnimationActive: boolean | 'auto';
+  isFollowingMouse: boolean;
   offset: number | Coordinate;
   position: Partial<Coordinate> | undefined;
   reverseDirection: AllowInDimension;
@@ -50,6 +51,15 @@ function resolveTransitionProperty(args: {
   }
   return undefined;
 }
+
+type LastSide = {
+  isOnOtherSide: AllowInDimension;
+  reverseDirection: AllowInDimension;
+  tooltipBox: Size | null;
+  viewBox: CartesianViewBox;
+};
+
+const NO_SIDE: LastSide = { isOnOtherSide: {}, reverseDirection: {}, tooltipBox: null, viewBox: {} };
 
 /**
  * The wrapper can measure 0x0 while its content renders nothing,
@@ -106,9 +116,18 @@ function TooltipBoundingBoxImpl(props: TooltipBoundingBoxProps) {
   }
   const tooltipBox: Size | null = hasSize(props.lastBoundingBox) ? props.lastBoundingBox : lastBoxWithSize;
 
-  const { cssClasses, cssProperties } = getTooltipTranslate({
+  const [lastSide, setLastSide] = React.useState(NO_SIDE);
+  const isFollowing = props.isFollowingMouse && props.active && props.hasPayload;
+  const canStay =
+    isFollowing &&
+    lastSide.tooltipBox === tooltipBox &&
+    lastSide.viewBox === props.viewBox &&
+    lastSide.reverseDirection.x === props.reverseDirection.x &&
+    lastSide.reverseDirection.y === props.reverseDirection.y;
+  const { cssClasses, cssProperties, isOnOtherSide } = getTooltipTranslate({
     allowEscapeViewBox: props.allowEscapeViewBox,
     coordinate: props.coordinate,
+    isOnOtherSide: canStay ? lastSide.isOnOtherSide : undefined,
     offsetLeft: typeof props.offset === 'number' ? props.offset : props.offset.x,
     offsetTop: typeof props.offset === 'number' ? props.offset : props.offset.y,
     position: props.position,
@@ -117,6 +136,12 @@ function TooltipBoundingBoxImpl(props: TooltipBoundingBoxProps) {
     useTranslate3d: props.useTranslate3d,
     viewBox: props.viewBox,
   });
+  const isSameSide = lastSide.isOnOtherSide.x === isOnOtherSide.x && lastSide.isOnOtherSide.y === isOnOtherSide.y;
+  if (isFollowing && !(canStay && isSameSide)) {
+    setLastSide({ isOnOtherSide, reverseDirection: props.reverseDirection, tooltipBox, viewBox: props.viewBox });
+  } else if (!isFollowing && lastSide !== NO_SIDE) {
+    setLastSide(NO_SIDE);
+  }
   const positionStyle: CSSProperties = props.hasPortalFromProps
     ? {}
     : {

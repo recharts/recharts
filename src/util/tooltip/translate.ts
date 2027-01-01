@@ -8,6 +8,7 @@ export type Dimension2D = 'x' | 'y';
 const CSS_CLASS_PREFIX = 'recharts-tooltip-wrapper';
 
 const TOOLTIP_HIDDEN: CSSProperties = { visibility: 'hidden' };
+const EXTRA_ROOM_TO_GO_BACK = 20;
 
 export function getTooltipCSSClassName({
   coordinate,
@@ -58,6 +59,7 @@ function clampToViewBox(
 export function getTooltipTranslateXY({
   allowEscapeViewBox,
   coordinate,
+  isOnOtherSide = false,
   key,
   offset,
   position,
@@ -68,6 +70,7 @@ export function getTooltipTranslateXY({
 }: {
   allowEscapeViewBox: AllowInDimension;
   coordinate: Coordinate;
+  isOnOtherSide?: boolean;
   key: Dimension2D;
   offset: number;
   position: Partial<Coordinate> | undefined;
@@ -75,37 +78,47 @@ export function getTooltipTranslateXY({
   tooltipDimension: number;
   viewBox: CartesianViewBox;
   viewBoxDimension: number | undefined;
-}): number {
+}): { translate: number; isOnOtherSide: boolean } {
   if (position && isNumber(position[key])) {
-    return position[key];
+    return { translate: position[key], isOnOtherSide: false };
   }
 
   const negative = coordinate[key] - tooltipDimension - (offset > 0 ? offset : 0);
   const positive = coordinate[key] + offset;
 
   if (allowEscapeViewBox[key]) {
-    return reverseDirection[key] ? negative : positive;
+    return { translate: reverseDirection[key] ? negative : positive, isOnOtherSide: false };
   }
 
   const viewBoxKey = viewBox[key];
   if (viewBoxKey == null) {
-    return 0;
+    return { translate: 0, isOnOtherSide: false };
   }
 
+  const extraRoom = isOnOtherSide ? EXTRA_ROOM_TO_GO_BACK : 0;
+
   if (reverseDirection[key]) {
-    const tooltipBoundary = negative;
+    const tooltipBoundary = negative - extraRoom;
     const viewBoxBoundary = viewBoxKey;
-    const translate = tooltipBoundary < viewBoxBoundary ? positive : negative;
-    return clampToViewBox(translate, viewBoxKey, viewBoxDimension, tooltipDimension);
+    const goesToOtherSide = tooltipBoundary < viewBoxBoundary;
+    const translate = goesToOtherSide ? positive : negative;
+    return {
+      translate: clampToViewBox(translate, viewBoxKey, viewBoxDimension, tooltipDimension),
+      isOnOtherSide: goesToOtherSide,
+    };
   }
 
   if (viewBoxDimension == null) {
-    return 0;
+    return { translate: 0, isOnOtherSide: false };
   }
-  const tooltipBoundary = positive + tooltipDimension;
+  const tooltipBoundary = positive + tooltipDimension + extraRoom;
   const viewBoxBoundary = viewBoxKey + viewBoxDimension;
-  const translate = tooltipBoundary > viewBoxBoundary ? negative : positive;
-  return clampToViewBox(translate, viewBoxKey, viewBoxDimension, tooltipDimension);
+  const goesToOtherSide = tooltipBoundary > viewBoxBoundary;
+  const translate = goesToOtherSide ? negative : positive;
+  return {
+    translate: clampToViewBox(translate, viewBoxKey, viewBoxDimension, tooltipDimension),
+    isOnOtherSide: goesToOtherSide,
+  };
 }
 
 export function getTransformStyle({
@@ -127,6 +140,7 @@ export function getTransformStyle({
 export function getTooltipTranslate({
   allowEscapeViewBox,
   coordinate,
+  isOnOtherSide = {},
   offsetTop,
   offsetLeft,
   position,
@@ -137,6 +151,7 @@ export function getTooltipTranslate({
 }: {
   allowEscapeViewBox: AllowInDimension;
   coordinate: Coordinate | undefined;
+  isOnOtherSide?: AllowInDimension;
   offsetTop: number;
   offsetLeft: number;
   position: Partial<Coordinate> | undefined;
@@ -144,12 +159,14 @@ export function getTooltipTranslate({
   tooltipBox: { width: number; height: number } | null;
   useTranslate3d: boolean;
   viewBox: CartesianViewBox;
-}): { cssProperties: CSSProperties; cssClasses: string } {
+}): { cssProperties: CSSProperties; cssClasses: string; isOnOtherSide: AllowInDimension } {
   let cssProperties: CSSProperties, translateX: number | undefined, translateY: number | undefined;
+  let nextIsOnOtherSide = isOnOtherSide;
   if (tooltipBox && tooltipBox.height > 0 && tooltipBox.width > 0 && coordinate) {
-    translateX = getTooltipTranslateXY({
+    const x = getTooltipTranslateXY({
       allowEscapeViewBox,
       coordinate,
+      isOnOtherSide: isOnOtherSide.x,
       key: 'x',
       offset: offsetLeft,
       position,
@@ -159,9 +176,10 @@ export function getTooltipTranslate({
       viewBoxDimension: viewBox.width,
     });
 
-    translateY = getTooltipTranslateXY({
+    const y = getTooltipTranslateXY({
       allowEscapeViewBox,
       coordinate,
+      isOnOtherSide: isOnOtherSide.y,
       key: 'y',
       offset: offsetTop,
       position,
@@ -170,6 +188,9 @@ export function getTooltipTranslate({
       viewBox,
       viewBoxDimension: viewBox.height,
     });
+    translateX = x.translate;
+    translateY = y.translate;
+    nextIsOnOtherSide = { x: x.isOnOtherSide, y: y.isOnOtherSide };
     cssProperties = getTransformStyle({
       translateX,
       translateY,
@@ -185,5 +206,6 @@ export function getTooltipTranslate({
       translateY,
       coordinate,
     }),
+    isOnOtherSide: nextIsOnOtherSide,
   };
 }

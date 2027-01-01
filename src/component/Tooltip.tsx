@@ -363,6 +363,10 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
   const coordinate: Coordinate | undefined = useAppSelector(state =>
     selectActiveCoordinate(state, tooltipEventType, trigger, defaultIndexAsString),
   );
+  const isMouseOverChart =
+    useAppSelector(state => state.tooltip.axisInteraction.hover.active || state.tooltip.syncInteraction.active) ??
+    false;
+  const isFollowingMouse = tooltipEventType === 'axis' && trigger === 'hover' && isMouseOverChart;
   const payload: TooltipPayload | undefined = payloadFromRedux;
   const tooltipPortalFromContext = useTooltipPortal();
   /*
@@ -427,6 +431,7 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
       active={finalIsActive}
       coordinate={coordinate}
       hasPayload={hasPayload}
+      isFollowingMouse={isFollowingMouse}
       offset={offset}
       position={position}
       reverseDirection={reverseDirection}

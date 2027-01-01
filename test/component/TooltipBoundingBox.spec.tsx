@@ -22,6 +22,7 @@ describe('TooltipBoundingBox', () => {
     animationDuration: 0,
     animationEasing: 'ease',
     isAnimationActive: false,
+    isFollowingMouse: true,
     offset: 0,
     position: {},
     reverseDirection: {
@@ -177,6 +178,136 @@ describe('TooltipBoundingBox', () => {
         />,
       );
       expect(getWrapper().style.transform).toBe('translate(55px, 60px)');
+    });
+
+    it('should stay above the coordinate when the mouse moves back by a few pixels', () => {
+      const { rerender } = render(
+        <TooltipBoundingBox
+          {...defaultProps}
+          viewBox={viewBox}
+          lastBoundingBox={boxWithSize}
+          coordinate={{ x: 1, y: 92 }}
+        />,
+      );
+      expect(getWrapper().style.transform).toBe('translate(1px, 82px)');
+
+      rerender(
+        <TooltipBoundingBox
+          {...defaultProps}
+          viewBox={viewBox}
+          lastBoundingBox={boxWithSize}
+          coordinate={{ x: 1, y: 88 }}
+        />,
+      );
+      expect(getWrapper().style.transform).toBe('translate(1px, 78px)');
+    });
+
+    it('should go back below the coordinate when there is clearly room again', () => {
+      const { rerender } = render(
+        <TooltipBoundingBox
+          {...defaultProps}
+          viewBox={viewBox}
+          lastBoundingBox={boxWithSize}
+          coordinate={{ x: 1, y: 92 }}
+        />,
+      );
+      expect(getWrapper().style.transform).toBe('translate(1px, 82px)');
+
+      rerender(
+        <TooltipBoundingBox
+          {...defaultProps}
+          viewBox={viewBox}
+          lastBoundingBox={boxWithSize}
+          coordinate={{ x: 1, y: 60 }}
+        />,
+      );
+      expect(getWrapper().style.transform).toBe('translate(1px, 60px)');
+    });
+
+    it('should stay on the other side when the tooltip covers the coordinate there', () => {
+      const wideBox = { width: 60, height: 10, left: 0, top: 0 };
+      const { rerender } = render(
+        <TooltipBoundingBox
+          {...defaultProps}
+          viewBox={viewBox}
+          lastBoundingBox={wideBox}
+          offset={10}
+          coordinate={{ x: 31, y: 2 }}
+        />,
+      );
+      expect(getWrapper().style.transform).toBe('translate(0px, 12px)');
+
+      rerender(
+        <TooltipBoundingBox
+          {...defaultProps}
+          viewBox={viewBox}
+          lastBoundingBox={wideBox}
+          offset={10}
+          coordinate={{ x: 29, y: 2 }}
+        />,
+      );
+      expect(getWrapper().style.transform).toBe('translate(0px, 12px)');
+    });
+
+    it('should not move when a negative offset places the tooltip before the coordinate', () => {
+      render(
+        <TooltipBoundingBox
+          {...defaultProps}
+          viewBox={viewBox}
+          lastBoundingBox={boxWithSize}
+          offset={-15}
+          coordinate={{ x: 90, y: 90 }}
+        />,
+      );
+      expect(getWrapper().style.transform).toBe('translate(75px, 75px)');
+    });
+
+    it('should choose the side again when the chart or the tooltip changes its size', () => {
+      const props = { ...defaultProps, coordinate: { x: 1, y: 92 } };
+      const { rerender } = render(<TooltipBoundingBox {...props} viewBox={viewBox} lastBoundingBox={boxWithSize} />);
+      expect(getWrapper().style.transform).toBe('translate(1px, 82px)');
+
+      rerender(<TooltipBoundingBox {...props} viewBox={{ ...viewBox, height: 105 }} lastBoundingBox={boxWithSize} />);
+      expect(getWrapper().style.transform).toBe('translate(1px, 92px)');
+
+      rerender(<TooltipBoundingBox {...props} viewBox={viewBox} lastBoundingBox={boxWithSize} />);
+      expect(getWrapper().style.transform).toBe('translate(1px, 82px)');
+
+      rerender(<TooltipBoundingBox {...props} viewBox={viewBox} lastBoundingBox={{ width: 10, height: 5 }} />);
+      expect(getWrapper().style.transform).toBe('translate(1px, 92px)');
+    });
+
+    it('should choose the side again when the tooltip was hidden in between', () => {
+      const props = { ...defaultProps, viewBox, lastBoundingBox: boxWithSize };
+      const { rerender } = render(<TooltipBoundingBox {...props} coordinate={{ x: 1, y: 92 }} />);
+      expect(getWrapper().style.transform).toBe('translate(1px, 82px)');
+
+      rerender(<TooltipBoundingBox {...props} coordinate={{ x: 1, y: 92 }} active={false} />);
+      rerender(<TooltipBoundingBox {...props} coordinate={{ x: 1, y: 88 }} />);
+      expect(getWrapper().style.transform).toBe('translate(1px, 88px)');
+    });
+
+    it('should not move when reverseDirection makes the current side the normal side', () => {
+      const props = {
+        ...defaultProps,
+        viewBox: { ...viewBox, height: 30 },
+        lastBoundingBox: boxWithSize,
+        coordinate: { x: 1, y: 22 },
+      };
+      const { rerender } = render(<TooltipBoundingBox {...props} />);
+      expect(getWrapper().style.transform).toBe('translate(1px, 12px)');
+
+      rerender(<TooltipBoundingBox {...props} reverseDirection={{ x: false, y: true }} />);
+      expect(getWrapper().style.transform).toBe('translate(1px, 12px)');
+    });
+
+    it('should choose the side again for every coordinate when the tooltip does not follow the mouse', () => {
+      const props = { ...defaultProps, viewBox, lastBoundingBox: boxWithSize, isFollowingMouse: false };
+      const { rerender } = render(<TooltipBoundingBox {...props} coordinate={{ x: 1, y: 92 }} />);
+      expect(getWrapper().style.transform).toBe('translate(1px, 82px)');
+
+      rerender(<TooltipBoundingBox {...props} coordinate={{ x: 1, y: 88 }} />);
+      expect(getWrapper().style.transform).toBe('translate(1px, 88px)');
     });
   });
 });
