@@ -257,7 +257,10 @@ describe.each(charts)('regions in a $name chart', ({ layout, reversed }) => {
         <YAxis type={layout === 'horizontal' ? 'number' : 'category'} reversed={reversed} />
         <Line dataKey="uv" isAnimationActive={false} />
         <ZoomViewportProbe initialViewport={zoomedIn} onViewportChange={onViewportChange} />
-        <ZoomAndPan regions={regions} touch={{ ...defaultZoomTouchBindings, oneFingerDrag: [{ action: 'pan' }] }} />
+        <ZoomAndPan
+          regions={regions}
+          touch={{ ...defaultZoomTouchBindings, pan: [{ kind: 'twoFingers' }, { kind: 'oneFingerDrag' }] }}
+        />
       </LineChart>,
     );
     flushRaf();

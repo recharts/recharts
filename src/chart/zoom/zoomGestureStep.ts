@@ -18,7 +18,7 @@ export type ZoomGestureGeometry = Pick<
 
 /**
  * A `ZoomAndPan` binding an input event matched, named by its input and action: for example
- * `'wheel.zoom'` for Ctrl + wheel, or `'touch.doubleTap.reset'`. A match does not necessarily change
+ * `'wheel.zoom'` for Ctrl + wheel, or `'touch.reset'`. A match does not necessarily change
  * the viewport: a zoom may already be at its limit, for example.
  *
  * @experimental
@@ -28,10 +28,7 @@ export type ZoomGestureMatch =
   | `pointer.${'pan' | 'select' | 'reset' | 'zoomIn' | 'zoomOut'}`
   | `wheel.${'pan' | 'zoom'}`
   | `keyboard.${'panLeft' | 'panRight' | 'panUp' | 'panDown' | 'reset' | 'zoomIn' | 'zoomOut'}`
-  | `touch.twoFingers.${'pan' | 'zoom'}`
-  | 'touch.oneFingerDrag.pan'
-  | `touch.doubleTap.${'reset' | 'zoomIn' | 'zoomOut'}`
-  | `touch.doubleTapDrag.${'pan' | 'zoom' | 'select'}`;
+  | `touch.${'pan' | 'zoom' | 'select' | 'reset' | 'zoomIn' | 'zoomOut'}`;
 
 /** One change a step decided on. Applied in order. */
 export type ZoomGestureEffect =

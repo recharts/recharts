@@ -157,7 +157,7 @@ describe('zoom gesture steps', () => {
       stepAt(state, 'touchend', 1050, []);
       stepAt(state, 'touchstart', 1200, [{ clientX: 52, clientY: 50 }]);
 
-      expect(stepAt(state, 'touchend', 1250, []).matches).toEqual(['touch.doubleTap.reset']);
+      expect(stepAt(state, 'touchend', 1250, []).matches).toEqual(['touch.reset']);
       expectChartUntouched(api);
     });
 
@@ -176,13 +176,13 @@ describe('zoom gesture steps', () => {
         { clientX: 40, clientY: 50 },
         { clientX: 60, clientY: 50 },
       ]);
-      expect(start.matches).toEqual(['touch.twoFingers.zoom', 'touch.twoFingers.pan']);
+      expect(start.matches).toEqual(['touch.zoom', 'touch.pan']);
 
       const move = stepAt(state, 'touchmove', 10, [
         { clientX: 30, clientY: 50 },
         { clientX: 70, clientY: 50 },
       ]);
-      expect(move.matches).toEqual(['touch.twoFingers.zoom', 'touch.twoFingers.pan']);
+      expect(move.matches).toEqual(['touch.zoom', 'touch.pan']);
       expect(move.effects).toContainEqual({ type: 'zoom', dimension: 'x', factor: 2, at: 0.5 });
       expectChartUntouched(api);
     });
@@ -210,8 +210,8 @@ describe('zoom gesture steps', () => {
       ]);
 
       expect(stepAt(state, 'touchend', 10, [{ clientX: 60, clientY: 50 }]).matches).toEqual([
-        'touch.twoFingers.zoom',
-        'touch.twoFingers.pan',
+        'touch.zoom',
+        'touch.pan',
       ]);
     });
 

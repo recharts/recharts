@@ -183,7 +183,7 @@ describe.each(charts)("the 'brush' region in a $name chart", ({ layout, reversed
   });
 
   it('zooms around the position of a double-tap bound to zoom', () => {
-    const touch = { ...defaultZoomTouchBindings, doubleTap: [{ action: 'zoomIn' as const }] };
+    const touch = { ...defaultZoomTouchBindings, reset: [], zoomIn: [{ kind: 'doubleTap' as const }] };
     const { find, onViewportChange } = renderChart(chart, { regions: ['brush'], touch });
     const focus = axisPosition(0.45);
     doubleTap(find('.recharts-brush-slide'), at(0.45));
@@ -211,7 +211,7 @@ describe.each(charts)("the 'brush' region in a $name chart", ({ layout, reversed
 
 describe('drags and pinches over a Brush', () => {
   const allRegions: ReadonlyArray<ChartRegion> = ['plot', 'xAxis', 'yAxis', 'brush'];
-  const touch = { ...defaultZoomTouchBindings, oneFingerDrag: [{ action: 'pan' as const }] };
+  const touch = { ...defaultZoomTouchBindings, pan: [{ kind: 'oneFingerDrag' as const }] };
 
   it.each(brushParts)('are not handled on %s, also with every region', part => {
     const { container, find, onViewportChange } = renderChart(horizontal, { regions: allRegions, touch });

@@ -118,7 +118,11 @@ describe('useZoomGestureMatcher', () => {
     expect(matched).toEqual(['keyboard.zoomIn']);
   });
 
-  const touchSelect = { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'select' }] } as const;
+  const touchSelect = {
+    ...defaultZoomTouchBindings,
+    zoom: [{ kind: 'twoFingers' }],
+    select: [{ kind: 'doubleTapDrag' }],
+  } as const;
 
   function startTouchSelection(wrapper: HTMLElement, start = 1000) {
     const finger = [{ clientX: 120, clientY: 80 }];
@@ -149,12 +153,12 @@ describe('useZoomGestureMatcher', () => {
     expect(hiddenSelections).toBe(0);
     expect(release).toEqual([]);
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(matched.at(-1)).toEqual(['touch.doubleTapDrag.select']);
+    expect(matched.at(-1)).toEqual(['touch.select']);
   });
 
   it('clears the selection when a different touch gesture wins the pinch', () => {
     const { wrapper, cleanup } = renderChart(
-      { touch: { ...defaultZoomTouchBindings, doubleTapDrag: [] } },
+      { touch: { ...defaultZoomTouchBindings, zoom: [{ kind: 'twoFingers' }] } },
       { touch: touchSelect },
     );
     startTouchSelection(wrapper);
@@ -398,7 +402,7 @@ describe('useZoomGestureMatcher', () => {
     dispatchOn(wrapper, touchEvent('touchend', []), 2550);
     cleanup();
 
-    expect(matched[3]).toEqual(['touch.doubleTap.reset']);
+    expect(matched[3]).toEqual(['touch.reset']);
     expect(matched[7]).toEqual([]);
   });
 
@@ -442,7 +446,7 @@ describe('useZoomGestureMatcher', () => {
     );
     cleanup();
 
-    expect(matched).toEqual([['touch.twoFingers.zoom', 'touch.twoFingers.pan'], []]);
+    expect(matched).toEqual([['touch.zoom', 'touch.pan'], []]);
   });
 
   it('changes nothing on the chart', () => {
