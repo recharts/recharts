@@ -828,6 +828,53 @@ describe('<Scatter />', () => {
     });
   });
 
+  describe('names in the tooltip', () => {
+    type Datum = { x: number; y: number };
+
+    const getX = (entry: Datum) => entry.x;
+    const getY = (entry: Datum) => entry.y;
+    const datum: Datum = { x: 1, y: 2 };
+
+    it('should not show the source code of a function dataKey', () => {
+      const { container } = render(
+        <ScatterChart width={400} height={400}>
+          <XAxis dataKey={getX} type="number" />
+          <YAxis dataKey={getY} type="number" />
+          <Tooltip />
+          <Scatter data={[datum]} isAnimationActive={false} />
+        </ScatterChart>,
+      );
+      showTooltip(container, scatterChartMouseHoverTooltipSelector);
+      expectTooltipPayload(container, '', ['1', '2']);
+    });
+
+    it('should show the axis name together with a function dataKey', () => {
+      const { container } = render(
+        <ScatterChart width={400} height={400}>
+          <XAxis dataKey={getX} type="number" name="weight" />
+          <YAxis dataKey={getY} type="number" name="height" />
+          <Tooltip />
+          <Scatter data={[datum]} isAnimationActive={false} />
+        </ScatterChart>,
+      );
+      showTooltip(container, scatterChartMouseHoverTooltipSelector);
+      expectTooltipPayload(container, '', ['height : 2', 'weight : 1']);
+    });
+
+    it('should show a numeric dataKey', () => {
+      const { container } = render(
+        <ScatterChart width={400} height={400}>
+          <XAxis dataKey={0} type="number" />
+          <YAxis dataKey={1} type="number" />
+          <Tooltip />
+          <Scatter data={[[1, 2]]} isAnimationActive={false} />
+        </ScatterChart>,
+      );
+      showTooltip(container, scatterChartMouseHoverTooltipSelector);
+      expectTooltipPayload(container, '', ['0 : 1', '1 : 2']);
+    });
+  });
+
   describe('with lineType="fitting"', () => {
     type LineDatum = { x: number | null; y: number | null };
 

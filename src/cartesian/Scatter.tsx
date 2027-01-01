@@ -1053,6 +1053,21 @@ function SymbolsWithAnimation({
   );
 }
 
+function getAxisTooltipName(
+  axis: BaseAxisWithScale,
+  dataKey: DataKey<unknown> | undefined,
+  scatterName: ScatterSettings['name'],
+): string | number | undefined {
+  if (isNullish(axis.dataKey)) {
+    return scatterName;
+  }
+  if (axis.name) {
+    return axis.name;
+  }
+  // A function has no readable name. Converted to a string, it would show its source code in the tooltip.
+  return typeof dataKey === 'function' ? undefined : String(dataKey);
+}
+
 export function computeScatterPoints({
   displayedData,
   xAxis,
@@ -1101,7 +1116,7 @@ export function computeScatterPoints({
     const pointColor = getScatterEntryColor(entry, seriesFill, seriesStroke, unthemedColors);
     const tooltipPayload: Array<TooltipPayloadEntry> = [
       {
-        name: isNullish(xAxis.dataKey) ? scatterSettings.name : xAxis.name || String(xAxisDataKey),
+        name: getAxisTooltipName(xAxis, xAxisDataKey, scatterSettings.name),
         unit: xAxis.unit || '',
         // @ts-expect-error getValueByDataKey does not validate the output type
         value: x,
@@ -1113,7 +1128,7 @@ export function computeScatterPoints({
         fill: pointColor,
       },
       {
-        name: isNullish(yAxis.dataKey) ? scatterSettings.name : yAxis.name || String(yAxisDataKey),
+        name: getAxisTooltipName(yAxis, yAxisDataKey, scatterSettings.name),
         unit: yAxis.unit || '',
         // @ts-expect-error getValueByDataKey does not validate the output type
         value: y,
