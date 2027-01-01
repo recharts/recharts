@@ -114,6 +114,7 @@ describe.each(['Line', 'Area'] as const)('%s lazy label entries', series => {
       payload,
       parentViewBox: undefined,
       fill: undefined,
+      originalDataIndex: 0,
     });
     expect(entry.payload).toBe(payload);
     expect(valueAccessor.mock.calls.filter(([, index]) => index === 0).every(([received]) => received === entry)).toBe(

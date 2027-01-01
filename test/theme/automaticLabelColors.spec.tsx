@@ -424,6 +424,22 @@ describe('automatic data label colors', () => {
       );
       expect(getLabelFills(container)).toEqual(['purple', 'green', 'purple']);
     });
+
+    it('Scatter labels after a point without a value keep the color of their own point', () => {
+      const dataWithGap = [{ name: 'Z', value: null, x: 0 }, ...data];
+      const { container } = rechartsTestRender(
+        <RechartsThemeProvider value={theme}>
+          <ScatterChart width={300} height={300}>
+            <XAxis dataKey="x" />
+            <YAxis dataKey="value" />
+            <Scatter data={dataWithGap} dataKey="value" isAnimationActive={false}>
+              <LabelList dataKey="name" />
+            </Scatter>
+          </ScatterChart>
+        </RechartsThemeProvider>,
+      );
+      expect(getLabelFills(container)).toEqual(['purple', 'green', 'purple']);
+    });
   });
 
   describe('Funnel', () => {
