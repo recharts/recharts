@@ -171,6 +171,12 @@ export type Props = Omit<DefaultLegendContentProps, 'payload' | 'ref' | 'vertica
   layout?: CartesianLayout | 'auto';
   /**
    * CSS styles to be applied to the wrapper `div` element.
+   *
+   * Its `color`, when set, is also used for the legend labels, unless
+   * `labelStyle` sets its own color. Label color precedence is:
+   * `inactiveColor` for inactive items, then `labelStyle` color, then
+   * `wrapperStyle` color, then the graphical item's color, then the
+   * theme typography color.
    */
   wrapperStyle?: CSSProperties;
   /**

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { describe, expect, it } from 'vitest';
-import { Legend, Line, LineChart, RechartsThemeProvider } from '../../../src';
+import { DefaultLegendContent, Legend, Line, LineChart, RechartsThemeProvider } from '../../../src';
 import { rechartsTestRender } from '../../helper/createSelectorTestCase';
 import { assertNotNull } from '../../helper/assertNotNull';
 
@@ -143,5 +143,61 @@ describe('Legend theme', () => {
     expect(labelStyle).toContain('font-family: cursive;');
     expect(labelStyle).toContain('font-size: 12px;');
     expect(labelStyle).toContain('font-weight: bold;');
+  });
+
+  it('preserves the theme wrapper color for labels when direct DefaultLegendContent wrapperStyle sets only padding', () => {
+    const { container } = rechartsTestRender(
+      <RechartsThemeProvider
+        value={{
+          graphicalItems: [],
+          legend: {
+            wrapperStyle: { color: 'green' },
+          },
+        }}
+      >
+        <DefaultLegendContent
+          payload={[
+            { value: 'desktop', color: 'red', type: 'line' },
+            { value: 'mobile', color: 'blue', type: 'line' },
+          ]}
+          wrapperStyle={{ padding: 12 }}
+        />
+      </RechartsThemeProvider>,
+    );
+
+    const legendLabels = getLegendLabels(container);
+    legendLabels.forEach(label => {
+      const labelStyle = label.getAttribute('style');
+      assertNotNull(labelStyle);
+      expect(labelStyle).toContain('color: green;');
+    });
+  });
+
+  it('prefers the wrapperStyle prop color over the theme wrapper color for labels in direct DefaultLegendContent', () => {
+    const { container } = rechartsTestRender(
+      <RechartsThemeProvider
+        value={{
+          graphicalItems: [],
+          legend: {
+            wrapperStyle: { color: 'green', padding: 12 },
+          },
+        }}
+      >
+        <DefaultLegendContent
+          payload={[
+            { value: 'desktop', color: 'red', type: 'line' },
+            { value: 'mobile', color: 'blue', type: 'line' },
+          ]}
+          wrapperStyle={{ color: 'purple' }}
+        />
+      </RechartsThemeProvider>,
+    );
+
+    const legendLabels = getLegendLabels(container);
+    legendLabels.forEach(label => {
+      const labelStyle = label.getAttribute('style');
+      assertNotNull(labelStyle);
+      expect(labelStyle).toContain('color: purple;');
+    });
   });
 });

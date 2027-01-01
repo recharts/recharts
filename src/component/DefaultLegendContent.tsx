@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ReactNode, MouseEvent, ReactElement, CSSProperties } from 'react';
+import { ReactNode, MouseEvent, ReactElement, CSSProperties, useMemo } from 'react';
 
 import { clsx } from '../util/clsx';
 import { Surface } from '../container/Surface';
@@ -508,6 +508,12 @@ export const DefaultLegendContent = (outsideProps: Props) => {
   const props = resolveDefaultProps(outsideProps, defaultLegendContentDefaultProps);
   const { payload, layout, align } = props;
   const { color: typographyColor, ...typographyStyle } = theme?.typography ?? {};
+  const themeWrapperStyle = theme?.legend?.wrapperStyle;
+  const propsWrapperStyle = props.wrapperStyle;
+  const wrapperStyle = useMemo(
+    () => ({ ...themeWrapperStyle, ...propsWrapperStyle }),
+    [themeWrapperStyle, propsWrapperStyle],
+  );
 
   if (!payload || !payload.length) {
     return null;
@@ -524,7 +530,7 @@ export const DefaultLegendContent = (outsideProps: Props) => {
       <Items
         {...props}
         labelStyle={{ ...typographyStyle, ...theme?.legend?.labelStyle, ...props.labelStyle }}
-        wrapperStyle={props.wrapperStyle ?? theme?.legend?.wrapperStyle}
+        wrapperStyle={wrapperStyle}
         payload={payload}
         typographyColor={typographyColor}
       />
