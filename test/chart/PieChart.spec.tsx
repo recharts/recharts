@@ -904,7 +904,7 @@ describe('<PieChart />', () => {
     it('should provide clipPathId', () => {
       const { spy } = renderTestCase(useClipPathId);
 
-      expectLastCalledWith(spy, expect.stringMatching(/recharts\d+-clip/));
+      expectLastCalledWith(spy, expect.stringMatching(/^recharts-.+-clip$/));
       expect(spy).toHaveBeenCalledTimes(1);
     });
 

@@ -877,7 +877,7 @@ describe('<LineChart />', () => {
         </LineChart>,
       );
 
-      expect(spy).toHaveBeenCalledWith(expect.stringMatching(/recharts\d+-clip/));
+      expect(spy).toHaveBeenCalledWith(expect.stringMatching(/^recharts-.+-clip$/));
       expect(spy).toHaveBeenCalledTimes(1);
     });
 

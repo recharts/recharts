@@ -636,7 +636,7 @@ describe('<RadialBarChart />', () => {
         </RadialBarChart>,
       );
 
-      expectLastCalledWith(spy, expect.stringMatching(/recharts\d+-clip/));
+      expectLastCalledWith(spy, expect.stringMatching(/^recharts-.+-clip$/));
       expect(spy).toHaveBeenCalledTimes(1);
     });
 

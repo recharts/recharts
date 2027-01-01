@@ -1172,7 +1172,7 @@ describe('ScatterChart of two dimension data', () => {
       );
 
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy).toHaveBeenCalledWith(expect.stringMatching(/recharts\d+-clip/));
+      expect(spy).toHaveBeenCalledWith(expect.stringMatching(/^recharts-.+-clip$/));
     });
 
     it('should provide width', () => {

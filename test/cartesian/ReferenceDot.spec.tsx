@@ -148,7 +148,7 @@ describe('<ReferenceDot />', () => {
       </BarChart>,
     );
     expect(container.querySelectorAll('.recharts-reference-dot-dot')[0].getAttribute('clip-path')).toMatch(
-      /url\(#recharts(\d+)-clip\)/,
+      /url\(#recharts-.+-clip\)/,
     );
   });
 
