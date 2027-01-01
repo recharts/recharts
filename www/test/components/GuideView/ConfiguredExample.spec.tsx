@@ -19,7 +19,7 @@ const controlState = {
   wheel: wheelBindings,
   pointer: { select: [] },
   keyboard: { reset: [] },
-  touch: { doubleTap: [] },
+  touch: { reset: [] },
 };
 
 vi.mock('recharts', () => {

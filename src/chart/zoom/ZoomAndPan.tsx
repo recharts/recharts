@@ -78,7 +78,7 @@ export type ZoomAndPanProps = {
   /**
    * Touch gestures: pinch to zoom, two-finger drag to pan, double-tap to reset, and double-tap then
    * drag to zoom. `true` uses `defaultZoomTouchBindings`. Pass an object to replace them: it lists
-   * the bindings of every input, and an empty list disables that input. @defaultValue true
+   * the bindings of every action, and an empty list disables that action. @defaultValue true
    */
   touch?: boolean | ZoomTouchBindings;
   /**
@@ -101,14 +101,16 @@ export type ZoomAndPanProps = {
   selectionStyle?: CSSProperties;
   /**
    * The id of the XAxis whose direction these gestures follow: on a reversed axis, panning to the
-   * right moves toward the start of the data. A `Brush` in a horizontal chart follows this axis too. Pass it
+   * right moves toward the start of the data. A `Brush` in a horizontal chart follows this axis too, when every
+   * zoom gesture names the same one. When they name different axes, the Brush follows the default axis. Pass it
    * whenever that XAxis has an `xAxisId` other than the default, even if it is the only one.
    * @defaultValue 0
    */
   xAxisId?: AxisId;
   /**
    * The id of the YAxis whose direction these gestures follow. Pass it whenever that YAxis
-   * has a `yAxisId` other than the default, even if it is the only one. A `Brush` in a vertical chart follows it too.
+   * has a `yAxisId` other than the default, even if it is the only one. A `Brush` in a vertical chart follows it too,
+   * when every zoom gesture names the same one. When they name different axes, the Brush follows the default axis.
    * @defaultValue 0
    */
   yAxisId?: AxisId;

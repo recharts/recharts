@@ -544,25 +544,28 @@ const SetScatterTooltipEntrySettings = React.memo(
     tooltipType,
     id,
   }: InputRequiredToComputeTooltipEntrySettings) => {
-    const tooltipEntrySettings: TooltipPayloadConfiguration = {
-      // Frozen, because the store freezes what it is given: it would walk through the payload of every point.
-      dataDefinedOnItem: points && Object.freeze(points.map((p: ScatterPointItem) => p.tooltipPayload)),
-      getPosition: index => points?.[Number(index)]?.tooltipPosition,
-      settings: {
-        stroke,
-        strokeWidth,
-        fill,
-        nameKey: undefined,
-        dataKey,
-        name: getTooltipNameProp(name, dataKey),
-        hide,
-        type: tooltipType,
-        color: fill,
-        unit: '', // why doesn't Scatter support unit?
-        formatter,
-        graphicalItemId: id,
-      },
-    };
+    const tooltipEntrySettings: TooltipPayloadConfiguration = useMemo(
+      () => ({
+        // Frozen, because the store freezes what it is given: it would walk through the payload of every point.
+        dataDefinedOnItem: points && Object.freeze(points.map((p: ScatterPointItem) => p.tooltipPayload)),
+        getPosition: index => points?.[Number(index)]?.tooltipPosition,
+        settings: {
+          stroke,
+          strokeWidth,
+          fill,
+          nameKey: undefined,
+          dataKey,
+          name: getTooltipNameProp(name, dataKey),
+          hide,
+          type: tooltipType,
+          color: fill,
+          unit: '', // why doesn't Scatter support unit?
+          formatter,
+          graphicalItemId: id,
+        },
+      }),
+      [points, stroke, strokeWidth, fill, dataKey, name, hide, tooltipType, formatter, id],
+    );
     return <SetTooltipEntrySettings tooltipEntrySettings={tooltipEntrySettings} />;
   },
 );

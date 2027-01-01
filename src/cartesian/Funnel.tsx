@@ -371,39 +371,42 @@ const SetFunnelTooltipEntrySettings = React.memo(
   > & {
     trapezoids: ReadonlyArray<FunnelTrapezoidItem>;
   }) => {
-    const tooltipEntrySettings: TooltipPayloadConfiguration = {
-      /*
-       * Per-item tooltip payloads, like Pie: each trapezoid carries its resolved color so
-       * the tooltip item matches the chart. An explicit `name` prop still overrides the
-       * per-entry names, as it did before.
-       */
-      dataDefinedOnItem: trapezoids.map(trapezoid =>
+    const tooltipEntrySettings: TooltipPayloadConfiguration = useMemo(
+      () => ({
         /*
-         * An explicit `name` prop overrides per-entry names, but only for entries whose
-         * datum does not provide a name through nameKey - datum names always win.
+         * Per-item tooltip payloads, like Pie: each trapezoid carries its resolved color so
+         * the tooltip item matches the chart. An explicit `name` prop still overrides the
+         * per-entry names, as it did before.
          */
-        name == null
-          ? trapezoid.tooltipPayload
-          : trapezoid.tooltipPayload.map(item =>
-              getValueByDataKey(item.payload, nameKey) != null ? item : { ...item, name },
-            ),
-      ),
-      getPosition: index => trapezoids[Number(index)]?.tooltipPosition,
-      settings: {
-        stroke,
-        strokeWidth,
-        fill,
-        dataKey,
-        name,
-        nameKey,
-        hide,
-        type: tooltipType,
-        color: fill,
-        unit: '', // Funnel does not have unit, why?
-        formatter,
-        graphicalItemId: id,
-      },
-    };
+        dataDefinedOnItem: trapezoids.map(trapezoid =>
+          /*
+           * An explicit `name` prop overrides per-entry names, but only for entries whose
+           * datum does not provide a name through nameKey - datum names always win.
+           */
+          name == null
+            ? trapezoid.tooltipPayload
+            : trapezoid.tooltipPayload.map(item =>
+                getValueByDataKey(item.payload, nameKey) != null ? item : { ...item, name },
+              ),
+        ),
+        getPosition: index => trapezoids[Number(index)]?.tooltipPosition,
+        settings: {
+          stroke,
+          strokeWidth,
+          fill,
+          dataKey,
+          name,
+          nameKey,
+          hide,
+          type: tooltipType,
+          color: fill,
+          unit: '', // Funnel does not have unit, why?
+          formatter,
+          graphicalItemId: id,
+        },
+      }),
+      [trapezoids, name, nameKey, stroke, strokeWidth, fill, dataKey, hide, tooltipType, formatter, id],
+    );
     return <SetTooltipEntrySettings tooltipEntrySettings={tooltipEntrySettings} />;
   },
 );

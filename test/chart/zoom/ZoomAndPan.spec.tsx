@@ -325,7 +325,7 @@ describe('<ZoomAndPan /> keyboard focus', () => {
       const { wrapper, state } = renderChart({
         ...zoomBindingsX,
         zoomFactor: 2,
-        touch: { ...zoomBindingsX.touch, doubleTap: [{ action: 'zoomIn' }] },
+        touch: { ...zoomBindingsX.touch, reset: [], zoomIn: [{ kind: 'doubleTap' }] },
       });
       for (let i = 0; i < 2; i++) {
         fireEvent.touchStart(wrapper, { touches: [{ clientX: 230, clientY: 135 }] });
