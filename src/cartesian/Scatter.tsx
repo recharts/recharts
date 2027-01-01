@@ -59,6 +59,7 @@ import { RechartsRootState } from '../state/store';
 import { BaseAxisWithScale, implicitZAxis, ZAxisWithScale } from '../state/selectors/axisSelectors';
 import { usePanoramaId } from '../context/PanoramaContext';
 import { selectActiveRowIndex } from '../state/selectors/activeRowSelectors';
+import { selectActiveTooltipGraphicalItemId } from '../state/selectors/tooltipSelectors';
 import { SetLegendPayload } from '../state/SetLegendPayload';
 import { DATA_ITEM_GRAPHICAL_ITEM_ID_ATTRIBUTE_NAME } from '../util/Constants';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
@@ -790,7 +791,14 @@ function ScatterPoint({
   const hasActiveShape = activeShape != null && activeShape !== false;
   const selectIsActive = useMemo(() => {
     const strIndex = String(index);
-    return (state: RechartsRootState): boolean => hasActiveShape && selectActiveRowIndex(state, id) === strIndex;
+    return (state: RechartsRootState): boolean => {
+      if (!hasActiveShape) {
+        return false;
+      }
+      const activeGraphicalItemId = selectActiveTooltipGraphicalItemId(state);
+      const graphicalItemMatches = activeGraphicalItemId == null || activeGraphicalItemId === id;
+      return graphicalItemMatches && selectActiveRowIndex(state, id) === strIndex;
+    };
   }, [hasActiveShape, id, index]);
   const isActive: boolean = useAppSelector(selectIsActive) ?? false;
 

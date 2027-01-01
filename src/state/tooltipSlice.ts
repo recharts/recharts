@@ -354,9 +354,9 @@ export type AxisTooltipActionPayload = {
 };
 
 /**
- * Keyboard interaction payload has no graphical item ID,
- * and no dataKey, because keyboard interaction is always
- * with the whole chart, not with a specific graphical item.
+ * Keyboard interaction payload carries no dataKey because keyboard navigation
+ * steps across the chart's points; in item-interaction mode it records the
+ * active graphical item's ID alongside its local index.
  */
 export type KeyboardTooltipActionPayload = {
   /**
@@ -378,6 +378,7 @@ export type KeyboardTooltipActionPayload = {
    * based on the activeIndex and domain and range.
    */
   activeCoordinate: Coordinate | undefined;
+  activeGraphicalItemId?: GraphicalItemId | undefined;
 };
 
 const tooltipSlice = createSlice({
@@ -471,6 +472,7 @@ const tooltipSlice = createSlice({
       state.keyboardInteraction.active = action.payload.active;
       state.keyboardInteraction.index = action.payload.activeIndex;
       state.keyboardInteraction.coordinate = action.payload.activeCoordinate;
+      state.keyboardInteraction.graphicalItemId = action.payload.activeGraphicalItemId;
     },
   },
 });

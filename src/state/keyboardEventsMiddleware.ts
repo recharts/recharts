@@ -26,8 +26,14 @@ import { combineActiveTooltipIndex } from './selectors/combiners/combineActiveTo
 import { selectTooltipEventType } from './selectors/selectTooltipEventType';
 import { setAxisViewport, setZoom } from './zoomSlice';
 import {
+  findCurrentItemTargetIndex,
   findNearestVisibleIndex,
+  findNearestVisibleItemTarget,
   findNextVisibleIndex,
+  findNextVisibleItemTarget,
+  getItemKeyboardTargets,
+  selectItemTargetCoordinate,
+  selectVisibleItemKeyboardTarget,
   selectVisibleKeyboardIndex,
   VisibleKeyboardIndex,
 } from './keyboardTooltipVisibility';
@@ -85,6 +91,56 @@ keyboardEventsMiddleware.startListening({
           return;
         }
 
+        const tooltipEventType = selectTooltipEventType(currentState, currentState.tooltip.settings.shared);
+
+        if (tooltipEventType === 'item') {
+          const targets = getItemKeyboardTargets(currentState);
+          const currentPos = findCurrentItemTargetIndex(targets, keyboardInteraction);
+          if (key === 'Enter') {
+            const target = currentPos >= 0 ? targets[currentPos] : undefined;
+            if (target == null) {
+              return;
+            }
+            listenerApi.dispatch(
+              setKeyboardInteraction({
+                active: !keyboardInteraction.active,
+                activeIndex: String(target.index),
+                activeCoordinate: selectItemTargetCoordinate(currentState, target),
+                activeGraphicalItemId: target.graphicalItemId,
+              }),
+            );
+            return;
+          }
+
+          const direction = selectChartDirection(currentState);
+          const directionMultiplier = direction === 'left-to-right' ? 1 : -1;
+          const movement = key === 'ArrowRight' ? 1 : -1;
+          const step = movement * directionMultiplier > 0 ? 1 : -1;
+
+          let next: VisibleKeyboardIndex | undefined;
+          if (currentPos < 0) {
+            next = findNextVisibleItemTarget(currentState, targets, step > 0 ? -1 : targets.length, step);
+          } else {
+            const currentTarget = targets[currentPos];
+            next =
+              currentTarget == null || selectVisibleItemKeyboardTarget(currentState, currentTarget) == null
+                ? findNearestVisibleItemTarget(currentState, targets, currentPos)
+                : findNextVisibleItemTarget(currentState, targets, currentPos, step);
+          }
+          if (next == null) {
+            return;
+          }
+          listenerApi.dispatch(
+            setKeyboardInteraction({
+              active: true,
+              activeIndex: next.index.toString(),
+              activeCoordinate: next.coordinate,
+              activeGraphicalItemId: next.graphicalItemId,
+            }),
+          );
+          return;
+        }
+
         // TODO this is lacking index for charts that do not support numeric indexes
         const resolvedIndex = combineActiveTooltipIndex(
           keyboardInteraction,
@@ -96,7 +152,6 @@ keyboardEventsMiddleware.startListening({
         const isOutsideDomain = !Number.isFinite(currentIndex) || currentIndex < 0;
         const tooltipTicks = selectTooltipAxisTicks(currentState);
         const displayedData = selectTooltipDisplayedData(currentState);
-        const tooltipEventType = selectTooltipEventType(currentState, currentState.tooltip.settings.shared);
         if (key === 'Enter') {
           if (isOutsideDomain) {
             return;
@@ -214,6 +269,22 @@ keyboardEventsMiddleware.startListening({
     }
     if (keyboardInteraction.index == null) {
       const tooltipEventType = selectTooltipEventType(state, state.tooltip.settings.shared);
+      if (tooltipEventType === 'item') {
+        const targets = getItemKeyboardTargets(state);
+        const firstTarget = targets[0];
+        if (firstTarget != null) {
+          const first = findNearestVisibleItemTarget(state, targets, 0);
+          listenerApi.dispatch(
+            setKeyboardInteraction({
+              active: true,
+              activeIndex: String(first?.index ?? firstTarget.index),
+              activeCoordinate: first?.coordinate ?? selectItemTargetCoordinate(state, firstTarget),
+              activeGraphicalItemId: first ? first.graphicalItemId : firstTarget.graphicalItemId,
+            }),
+          );
+          return;
+        }
+      }
       const dataLength = selectTooltipAxisTicks(state)?.length || selectTooltipDisplayedData(state).length;
       // Start at the first visible point. While every point is zoomed out of view, start at the first
       // point anyway: the tooltip stays hidden until that point comes back into view.
@@ -244,6 +315,7 @@ keyboardEventsMiddleware.startListening({
           active: false,
           activeIndex: keyboardInteraction.index,
           activeCoordinate: keyboardInteraction.coordinate,
+          activeGraphicalItemId: keyboardInteraction.graphicalItemId,
         }),
       );
     }
@@ -267,11 +339,39 @@ keyboardEventsMiddleware.startListening({
     if (!accessibilityLayerIsActive || !keyboardInteraction.active || keyboardInteraction.index == null) {
       return;
     }
+    const tooltipEventType = selectTooltipEventType(state, state.tooltip.settings.shared);
+    if (tooltipEventType === 'item') {
+      const targets = getItemKeyboardTargets(state);
+      const currentPos = findCurrentItemTargetIndex(targets, keyboardInteraction);
+      const currentTarget = currentPos >= 0 ? targets[currentPos] : undefined;
+      if (currentTarget == null) {
+        return;
+      }
+      const nearest = findNearestVisibleItemTarget(state, targets, currentPos);
+      const index = nearest?.index ?? currentTarget.index;
+      const graphicalItemId = nearest ? nearest.graphicalItemId : currentTarget.graphicalItemId;
+      const coordinate = nearest?.coordinate ?? selectItemTargetCoordinate(state, currentTarget);
+      if (
+        String(index) === keyboardInteraction.index &&
+        graphicalItemId === keyboardInteraction.graphicalItemId &&
+        coordinatesEqual(coordinate, keyboardInteraction.coordinate)
+      ) {
+        return;
+      }
+      listenerApi.dispatch(
+        setKeyboardInteraction({
+          active: true,
+          activeIndex: String(index),
+          activeCoordinate: coordinate,
+          activeGraphicalItemId: graphicalItemId,
+        }),
+      );
+      return;
+    }
     const currentIndex = Number(keyboardInteraction.index);
     if (!Number.isInteger(currentIndex) || currentIndex < 0) {
       return;
     }
-    const tooltipEventType = selectTooltipEventType(state, state.tooltip.settings.shared);
     const dataLength = selectTooltipAxisTicks(state)?.length || selectTooltipDisplayedData(state).length;
     const nearest = findNearestVisibleIndex(state, tooltipEventType, currentIndex, dataLength);
     const index = nearest?.index ?? currentIndex;
