@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { describe, expect, test } from 'vitest';
 import { createSelectorTestCase } from '../../helper/createSelectorTestCase';
-import { Bar, BarChart, BarStack, BarRectangleItem } from '../../../src';
+import { Bar, BarChart, BarStack, BarRectangleItem, YAxis } from '../../../src';
 import { PageData } from '../../_data';
 import {
   BarStackItem,
@@ -907,6 +907,43 @@ describe('BarStack Selectors', () => {
        * Total height: 25 -> 100 = 75
        */
       expect(result).toEqual({ x: 10, y: 25, width: 90, height: 75 });
+    });
+  });
+
+  describe('with allowDataOverflow on numeric axis', () => {
+    const overflowData = [
+      { name: 'A', uv: 50, pv: 1e10 },
+      { name: 'B', uv: 50, pv: 1e300 },
+    ];
+    const renderOverflowCase = createSelectorTestCase(({ children }) => (
+      <BarChart width={200} height={200} data={overflowData}>
+        <YAxis domain={[0, 100]} allowDataOverflow />
+        <BarStack stackId="overflow-stack">
+          <Bar dataKey="uv" id="base" />
+          <Bar dataKey="pv" id="huge" />
+        </BarStack>
+        {children}
+      </BarChart>
+    ));
+
+    test('selectStackRects clamps overflowing segments to the clipped axis range', () => {
+      const { spy } = renderOverflowCase(state => selectStackRects(state, 'overflow-stack', false));
+      const result = spy.mock.calls[spy.mock.calls.length - 1][0];
+      assertNotNull(result);
+
+      const firstRect = result[0];
+      assertNotNull(firstRect);
+      expect(firstRect.y).toBe(5);
+      expect(firstRect.y + firstRect.height).toBe(195);
+
+      const secondRect = result[1];
+      assertNotNull(secondRect);
+      expect(Number.isFinite(secondRect.x)).toBe(true);
+      expect(Number.isFinite(secondRect.y)).toBe(true);
+      expect(Number.isFinite(secondRect.width)).toBe(true);
+      expect(Number.isFinite(secondRect.height)).toBe(true);
+      expect(secondRect.y).toBe(5);
+      expect(secondRect.y + secondRect.height).toBe(195);
     });
   });
 });
