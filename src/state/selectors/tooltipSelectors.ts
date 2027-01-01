@@ -55,7 +55,13 @@ import { selectChartName, selectReverseStackOrder, selectStackOffsetType } from 
 import { isNotNil } from '../../util/DataUtils';
 import { combineAxisRangeWithReverse } from './combiners/combineAxisRangeWithReverse';
 import { applyViewportToRange, FULL_VIEWPORT, isFullViewport } from '../../util/zoom/viewport';
-import { TooltipIndex, TooltipInteractionState, TooltipPayload, TooltipSettingsState } from '../tooltipSlice';
+import {
+  TooltipIndex,
+  TooltipInteractionState,
+  TooltipPayload,
+  TooltipSettingsState,
+  TooltipState,
+} from '../tooltipSlice';
 
 import {
   combineTooltipEventType,
@@ -523,20 +529,6 @@ export const selectActiveTooltipGraphicalItemId: (state: RechartsRootState) => s
   },
 );
 
-const selectTooltipCoordinateForDefaultIndex: (state: RechartsRootState) => Coordinate | undefined = createSelector(
-  [
-    selectChartWidth,
-    selectChartHeight,
-    selectChartLayout,
-    selectChartOffsetInternal,
-    selectTooltipAxisTicks,
-    selectDefaultIndex,
-    selectTooltipPayloadConfigurations,
-    selectPolarViewBox,
-  ],
-  combineCoordinateForDefaultIndex,
-);
-
 /**
  * The active tooltip's coordinate recomputed from its index against the current (zoomed) ticks, so it
  * tracks the data point as the chart zooms/pans, independent of where the pointer is.
@@ -568,17 +560,17 @@ const selectActiveTooltipCoordinateFromIndex: (state: RechartsRootState) => Coor
 export const selectActiveTooltipCoordinate: (state: RechartsRootState) => Coordinate | undefined = createSelector(
   [
     selectTooltipInteractionState,
-    selectTooltipCoordinateForDefaultIndex,
     selectActiveTooltipCoordinateFromIndex,
     selectChartLayout,
     selectIsZoomed,
+    selectTooltipState,
   ],
   (
     tooltipInteractionState: TooltipInteractionState | undefined,
-    defaultIndexCoordinate: Coordinate | undefined,
     activeIndexCoordinate: Coordinate | undefined,
     layout: LayoutType,
     isZoomed: boolean,
+    { keyboardInteraction }: TooltipState,
   ): Coordinate | undefined => {
     const stored = tooltipInteractionState?.coordinate;
     /*
@@ -596,10 +588,11 @@ export const selectActiveTooltipCoordinate: (state: RechartsRootState) => Coordi
       }
       return activeIndexCoordinate;
     }
-    if (stored) {
-      return stored;
+    // The keyboard has no pointer to stay at, so its tooltip follows the point when the chart changes.
+    if (tooltipInteractionState === keyboardInteraction) {
+      return activeIndexCoordinate;
     }
-    return defaultIndexCoordinate;
+    return stored ?? activeIndexCoordinate;
   },
 );
 

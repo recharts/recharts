@@ -8,6 +8,7 @@ import {
   TooltipInteractionState,
   TooltipPayload,
   TooltipPayloadConfiguration,
+  TooltipState,
 } from '../tooltipSlice';
 import { calculateCartesianTooltipPos, calculatePolarTooltipPos } from '../../util/ChartUtils';
 import {
@@ -148,18 +149,42 @@ export const selectCoordinateForDefaultIndex: (
   combineCoordinateForDefaultIndex,
 );
 
+const selectCoordinateForActiveIndex: (
+  state: RechartsRootState,
+  tooltipEventType: TooltipEventType | undefined,
+  trigger: TooltipTrigger,
+  defaultIndex: TooltipIndex | undefined,
+) => Coordinate | PolarCoordinate | undefined = createSelector(
+  [
+    selectChartWidth,
+    selectChartHeight,
+    selectChartLayout,
+    selectChartOffsetInternal,
+    selectTooltipAxisTicks,
+    selectActiveIndex,
+    selectTooltipPayloadConfigurations,
+    selectPolarViewBox,
+  ],
+  combineCoordinateForDefaultIndex,
+);
+
 export const selectActiveCoordinate: (
   state: RechartsRootState,
   tooltipEventType: TooltipEventType | undefined,
   trigger: TooltipTrigger,
   defaultIndex: TooltipIndex | undefined,
 ) => Coordinate | PolarCoordinate | undefined = createSelector(
-  [selectTooltipInteractionState, selectCoordinateForDefaultIndex],
+  [selectTooltipInteractionState, selectCoordinateForActiveIndex, selectTooltipState],
   (
     tooltipInteractionState: TooltipInteractionState,
-    defaultIndexCoordinate: Coordinate | PolarCoordinate | undefined,
+    activeIndexCoordinate: Coordinate | PolarCoordinate | undefined,
+    { keyboardInteraction }: TooltipState,
   ): Coordinate | PolarCoordinate | undefined => {
-    return tooltipInteractionState.coordinate ?? defaultIndexCoordinate;
+    // The keyboard has no pointer to stay at, so its tooltip follows the point when the chart changes.
+    if (tooltipInteractionState === keyboardInteraction) {
+      return activeIndexCoordinate;
+    }
+    return tooltipInteractionState.coordinate ?? activeIndexCoordinate;
   },
 );
 

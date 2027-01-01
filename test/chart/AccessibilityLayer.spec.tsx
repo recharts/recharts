@@ -19,6 +19,7 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  useActiveTooltipCoordinate,
 } from '../../src';
 import { assertNotNull } from '../helper/assertNotNull';
 import { expectTooltipNotVisible, expectTooltipPayload, getTooltip } from '../component/Tooltip/tooltipTestHelpers';
@@ -598,6 +599,50 @@ describe.each([true, undefined])('AccessibilityLayer with accessibilityLayer=%s'
           key: 'ArrowRight',
         });
       }).not.toThrowError();
+    });
+
+    describe('when the chart changes while the keyboard tooltip is open', () => {
+      const ActiveCoordinate = () => <text className="active-x">{useActiveTooltipCoordinate()?.x}</text>;
+      const ChangingChart = ({ width, dataLength }: { width: number; dataLength: number }) => (
+        <LineChart
+          width={width}
+          height={300}
+          margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+          data={PageData.slice(0, dataLength)}
+          accessibilityLayer={accessibilityLayer}
+        >
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Tooltip />
+          <ActiveCoordinate />
+        </LineChart>
+      );
+
+      const expectActiveX = (container: Element, x: number) => {
+        expect(container.querySelector('.recharts-active-dot circle')).toHaveAttribute('cx', String(x));
+        expect(container.querySelector('.recharts-tooltip-cursor')).toHaveAttribute('d', `M${x},0L${x},300`);
+        expect(container.querySelector('.active-x')).toHaveTextContent(String(x));
+      };
+
+      test.each([
+        { change: 'size', width: 300, dataLength: 5, expectedX: 150 },
+        { change: 'data', width: 400, dataLength: 6, expectedX: 160 },
+      ])('the cursor stays at the active point after a change of $change', ({ width, dataLength, expectedX }) => {
+        const { container, rerender } = render(<ChangingChart width={400} dataLength={5} />);
+        const svg = getMainSurface(container);
+
+        act(() => svg.focus());
+        arrowRight(svg);
+        arrowRight(svg);
+        expectActiveX(container, 200);
+
+        rerender(<ChangingChart width={width} dataLength={dataLength} />);
+        act(() => {
+          vi.runOnlyPendingTimers();
+        });
+
+        expectTooltipPayload(container, '2', ['uv : 300']);
+        expectActiveX(container, expectedX);
+      });
     });
 
     const DirectionSwitcher = () => {
