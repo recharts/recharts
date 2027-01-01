@@ -40,6 +40,7 @@ import { useAxisInverseDataSnapScaleApiExamples } from './useAxisInverseDataSnap
 import { useAxisInverseTickSnapScaleApiExamples } from './useAxisInverseTickSnapScale';
 import { useXAxisTicksApiExamples } from './useXAxisTicks';
 import { useYAxisTicksApiExamples } from './useYAxisTicks';
+import { useAxisIdsApiExamples } from './useAxisIds';
 import useChartLayoutExamples from './useChartLayoutExamples.ts';
 import useCartesianChartLayoutExamples from './useCartesianChartLayoutExamples.ts';
 import usePolarChartLayoutExamples from './usePolarChartLayoutExamples.ts';
@@ -95,4 +96,6 @@ export const allApiExamples: Record<string, ReadonlyArray<ChartExample>> = {
   useYAxisInverseTickSnapScale: useAxisInverseTickSnapScaleApiExamples,
   useXAxisTicks: useXAxisTicksApiExamples,
   useYAxisTicks: useYAxisTicksApiExamples,
+  useXAxisIds: useAxisIdsApiExamples,
+  useYAxisIds: useAxisIdsApiExamples,
 };
