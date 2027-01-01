@@ -2391,6 +2391,54 @@ describe('<ErrorBar />', () => {
     });
   });
 
+  describe('function dataKey', () => {
+    it('should read y from the data object in Scatter', () => {
+      const data = [
+        { x: 10, y: 100 },
+        { x: 20, y: 200 },
+      ];
+      const { container } = createSelectorTestCase(() => (
+        <ScatterChart width={390} height={296}>
+          <XAxis type="number" dataKey="x" domain={[0, 32]} />
+          <YAxis type="number" dataKey="y" domain={[0, 256]} />
+          <Scatter data={data} isAnimationActive={false}>
+            <ErrorBar direction="y" dataKey={(d: { y: number }) => d.y * 0.1} isAnimationActive={false} />
+          </Scatter>
+        </ScatterChart>
+      ))();
+
+      // The YAxis maps y to 261 - y. The errors are 10 around 100 and 20 around 200.
+      expectErrorBars(container, [
+        { x1: '160', x2: '170', y1: '151', y2: '151' },
+        { x1: '165', x2: '165', y1: '171', y2: '151' },
+        { x1: '160', x2: '170', y1: '171', y2: '171' },
+        { x1: '260', x2: '270', y1: '41', y2: '41' },
+        { x1: '265', x2: '265', y1: '81', y2: '41' },
+        { x1: '260', x2: '270', y1: '81', y2: '81' },
+      ]);
+    });
+
+    it('should read value from the data object in a stacked Bar', () => {
+      const { container } = createSelectorTestCase(() => (
+        <BarChart width={390} height={296} data={[{ base: 50, value: 100 }]}>
+          <XAxis />
+          <YAxis domain={[0, 256]} />
+          <Bar dataKey="base" stackId="s" isAnimationActive={false} />
+          <Bar dataKey="value" stackId="s" isAnimationActive={false}>
+            <ErrorBar dataKey={(d: { value: number }) => d.value * 0.1} isAnimationActive={false} />
+          </Bar>
+        </BarChart>
+      ))();
+
+      // The error is 10% of the segment value (100), centered on the stack end (150).
+      expectErrorBars(container, [
+        { x1: '220', x2: '230', y1: '101', y2: '101' },
+        { x1: '225', x2: '225', y1: '121', y2: '101' },
+        { x1: '220', x2: '230', y1: '121', y2: '121' },
+      ]);
+    });
+  });
+
   describe('with numeric strings in the data', () => {
     type Row = { name: string; uv: number | string; err: number | string | ReadonlyArray<number | string> };
     const numbers: ReadonlyArray<Row> = [
