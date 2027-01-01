@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { CSSProperties, ReactElement, ReactNode, useLayoutEffect } from 'react';
+import { CSSProperties, ReactElement, ReactNode, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   DefaultTooltipContent,
@@ -333,7 +333,7 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
   const defaultIndexAsString: string | null | undefined =
     typeof defaultIndex === 'number' ? String(defaultIndex) : defaultIndex;
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     dispatch(
       setTooltipSettingsState({
         shared,
