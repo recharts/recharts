@@ -12,7 +12,7 @@ import {
 } from './axisSelectors';
 import { isNullish, mathSign } from '../../util/DataUtils';
 import { BarPositionPosition, getBandSizeOfAxis, StackId } from '../../util/ChartUtils';
-import { minPointSizeCallback } from '../../util/BarUtils';
+import { getMinPointSizeOfStackedBar } from '../../util/BarUtils';
 import {
   CartesianViewBoxRequired,
   ChartOffsetInternal,
@@ -261,6 +261,12 @@ export const selectStackedDataOfItem: (
 );
 
 /**
+ * A Bar without data of its own draws the data of the chart.
+ */
+const getDataOfBar = (barSettings: BarSettings, chartData: ChartData | undefined): ChartData | undefined =>
+  barSettings.data != null && barSettings.data.length > 0 ? barSettings.data : chartData;
+
+/**
  * When a stacked segment is shorter than its `minPointSize`, it gets inflated to that minimum size.
  * That inflation always keeps the segment's base-ward edge (the edge touching the previous segment in
  * the stack) fixed and only extends the far edge - so a segment stacked on top of an inflated one would
@@ -289,6 +295,7 @@ export const selectStackedMinPointSizeShift: (
     selectXAxisWithScale,
     selectYAxisWithScale,
     selectStackOffsetType,
+    selectChartDataState,
   ],
   (
     stackGroups: AllStackGroups | undefined,
@@ -297,6 +304,7 @@ export const selectStackedMinPointSizeShift: (
     xAxis: BaseAxisWithScale | undefined,
     yAxis: BaseAxisWithScale | undefined,
     stackOffset: StackOffsetType,
+    { chartData },
   ): ReadonlyArray<number> | undefined => {
     if (stackGroups == null || barSettings?.stackId == null) {
       return undefined;
@@ -324,7 +332,8 @@ export const selectStackedMinPointSizeShift: (
       if (series == null || item == null || item.type !== 'bar') {
         continue;
       }
-      const minPointSizeProp = item.minPointSize;
+      const { minPointSize: minPointSizeProp, dataKey } = item;
+      const data = getDataOfBar(item, chartData);
       series.forEach((point, dataIndex) => {
         if (point == null) {
           return;
@@ -335,7 +344,7 @@ export const selectStackedMinPointSizeShift: (
           return;
         }
         const naturalSize = layout === 'horizontal' ? start - end : end - start;
-        const minPointSize = minPointSizeCallback(minPointSizeProp)(point[1], dataIndex);
+        const minPointSize = getMinPointSizeOfStackedBar(minPointSizeProp, data?.[dataIndex], dataKey, dataIndex);
         if (Math.abs(minPointSize) > 0 && Math.abs(naturalSize) < Math.abs(minPointSize)) {
           const delta = mathSign(naturalSize || minPointSize) * (Math.abs(minPointSize) - Math.abs(naturalSize));
           const shifts = getShifts(point);
@@ -398,14 +407,7 @@ export const selectBarRectangles: (
     ) {
       return undefined;
     }
-    const { data } = barSettings;
-
-    let displayedData: ChartData | undefined;
-    if (data != null && data.length > 0) {
-      displayedData = data;
-    } else {
-      displayedData = chartData;
-    }
+    const displayedData = getDataOfBar(barSettings, chartData);
 
     if (displayedData == null) {
       return undefined;

@@ -52,7 +52,14 @@ import {
   TooltipType,
   TrapezoidViewBox,
 } from '../util/types';
-import { BarRectangle, BarRectangleProps, defaultBarShape, MinPointSize, minPointSizeCallback } from '../util/BarUtils';
+import {
+  BarRectangle,
+  BarRectangleProps,
+  defaultBarShape,
+  getMinPointSizeOfStackedBar,
+  MinPointSize,
+  minPointSizeCallback,
+} from '../util/BarUtils';
 import type { LegendPayload } from '../component/DefaultLegendContent';
 import { Formatter } from '../component/DefaultTooltipContent';
 import {
@@ -250,6 +257,7 @@ export interface BarProps<DataPointType, ValueAxisType>
    *
    * By default, 0 values are not shown.
    * To visualize a 0 (or close to zero) point, set the minimal point size to a pixel value like 3.
+   * Missing values (null or undefined) are not enlarged.
    *
    * In stacked bar charts, a segment inflated by minPointSize pushes the segments stacked
    * on top of it outward by the same amount, so segments never overlap. This does mean that
@@ -257,6 +265,9 @@ export interface BarProps<DataPointType, ValueAxisType>
    * would otherwise imply.
    *
    * You may provide a function to conditionally change this prop based on Bar value.
+   * It receives the value of the Bar, or the end of the range if the value is a range.
+   * In stacked bar charts, that is the value of one segment, not the total of the stack,
+   * and the function is not called for missing values.
    *
    * @defaultValue 0
    *
@@ -1499,7 +1510,9 @@ export function computeBarRectangles({
         }
       }
 
-      const minPointSize = minPointSizeCallback(minPointSizeProp)(value[1], index);
+      const minPointSize = stackedData
+        ? getMinPointSizeOfStackedBar(minPointSizeProp, entry, dataKey, index)
+        : minPointSizeCallback(minPointSizeProp)(value[1], index);
 
       if (layout === 'horizontal') {
         const baseValueScale = yAxis.scale.map(value[0]);
