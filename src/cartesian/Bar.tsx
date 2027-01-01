@@ -738,7 +738,7 @@ function BarBackground(props: BarBackgroundProps) {
           onMouseLeave,
           onClick,
           dataKey,
-          index: i,
+          index: entry.originalDataIndex,
           className: 'recharts-bar-background-rectangle',
         };
 
@@ -835,7 +835,7 @@ function BarRectangleWithActiveState(
    *
    * With shared Tooltip, the activeDataKey is undefined.
    *
-   * We use entry.originalDataIndex to match against activeIndex because the render index parameter
+   * We use entry.originalDataIndex to match against activeIndex because the position of the entry
    * is based on the filtered array, while activeIndex is based on all the data of this Bar.
    * When entries are filtered out (for example null/zero-dimension bars), these indices can differ.
    */
@@ -1035,7 +1035,7 @@ function BarRectangles({
                 entryStyleOverrides={getEntryStyleOverrides(entry, unthemedColors)}
                 themedActiveStyles={themedActiveStyles}
                 entry={paintedEntry}
-                index={i}
+                index={entry.originalDataIndex}
                 dataKey={dataKey}
                 id={id}
                 animationElapsedTime={animationElapsedTime}
@@ -1057,7 +1057,7 @@ function BarRectangles({
                 baseProps={baseProps}
                 entryStyleOverrides={getEntryStyleOverrides(entry, unthemedColors)}
                 entry={paintedEntry}
-                index={i}
+                index={entry.originalDataIndex}
                 dataKey={dataKey}
                 animationElapsedTime={animationElapsedTime}
                 isAnimating={isAnimating}
