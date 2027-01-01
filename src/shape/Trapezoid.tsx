@@ -2,18 +2,19 @@
  * @fileOverview Rectangle
  */
 import * as React from 'react';
-import { SVGProps, useEffect, useRef, useState } from 'react';
+import { SVGProps, useCallback, useEffect, useRef, useState } from 'react';
 import { clsx } from '../util/clsx';
 import { RechartsFill } from '../fill/RechartsFill';
 import { FillObjectPaint, getShapeBounds } from '../fill/fillDefinitions';
 import { AnimationDuration, EasingInput } from '../util/types';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
 import { JavascriptAnimate } from '../animation/JavascriptAnimate';
-import { useAnimationId } from '../util/useAnimationId';
-import { interpolate } from '../util/DataUtils';
+import { AnimationController } from '../animation/AnimationController';
+import { useAnimationController } from '../animation/useAnimationController';
+import { interpolate, uniqueId } from '../util/DataUtils';
 import { getTransitionVal } from '../animation/util';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
-import { roundTemplateLiteral } from '../util/round';
+import { round, roundTemplateLiteral } from '../util/round';
 
 const getTrapezoidPath = (x: number, y: number, upperWidth: number, lowerWidth: number, height: number): string => {
   const widthGap = upperWidth - lowerWidth;
@@ -128,51 +129,210 @@ export const defaultTrapezoidProps = {
   animationEasing: 'ease',
 } as const satisfies Partial<Props>;
 
+type TrapezoidGeometry = {
+  x: number;
+  y: number;
+  upperWidth: number;
+  lowerWidth: number;
+  height: number;
+};
+
+type TrapezoidTimeline = {
+  animationId: string;
+  animationController: AnimationController;
+  duration: AnimationDuration;
+  begin: number;
+  easing: EasingInput;
+  canBegin: boolean;
+};
+
+type TimelineSnapshot = {
+  timeline: TrapezoidTimeline;
+  startGeometry: TrapezoidGeometry;
+  version: number;
+};
+
+function isSameTimeline(a: TrapezoidTimeline, b: TrapezoidTimeline): boolean {
+  return (
+    a.animationId === b.animationId &&
+    a.animationController === b.animationController &&
+    Object.is(a.duration, b.duration) &&
+    Object.is(a.begin, b.begin) &&
+    a.easing === b.easing &&
+    a.canBegin === b.canBegin
+  );
+}
+
+type TrapezoidAnimatedPathProps = Omit<SVGProps<SVGPathElement>, 'style'> & {
+  currX: number;
+  currY: number;
+  currUpperWidth: number;
+  currLowerWidth: number;
+  currHeight: number;
+  onCommitGeometry: (geometry: TrapezoidGeometry) => void;
+  pathRef: React.MutableRefObject<SVGPathElement | null>;
+  animationStyle: React.CSSProperties;
+  customStyle: React.CSSProperties | undefined;
+};
+
+const TrapezoidAnimatedPath: React.FC<TrapezoidAnimatedPathProps> = ({
+  currX,
+  currY,
+  currUpperWidth,
+  currLowerWidth,
+  currHeight,
+  onCommitGeometry,
+  pathRef,
+  animationStyle,
+  customStyle,
+  ...pathProps
+}) => {
+  useEffect(() => {
+    onCommitGeometry({
+      x: currX,
+      y: currY,
+      upperWidth: currUpperWidth,
+      lowerWidth: currLowerWidth,
+      height: currHeight,
+    });
+  }, [onCommitGeometry, currX, currY, currUpperWidth, currLowerWidth, currHeight]);
+
+  return (
+    <path
+      {...pathProps}
+      ref={pathRef}
+      style={{
+        ...animationStyle,
+        ...customStyle,
+      }}
+    />
+  );
+};
+
 const TrapezoidImpl: React.FC<StringFillProps> = outsideProps => {
   const trapezoidProps = resolveDefaultProps(outsideProps, defaultTrapezoidProps);
 
   const { x, y, upperWidth, lowerWidth, height, className } = trapezoidProps;
   const { animationEasing, animationDuration, animationBegin, isUpdateAnimationActive } = trapezoidProps;
 
+  const hasInvalidGeometry =
+    x !== +x || y !== +y || upperWidth !== +upperWidth || lowerWidth !== +lowerWidth || height !== +height;
+  const hasZeroDimension = (upperWidth === 0 && lowerWidth === 0) || height === 0;
+
+  const roundedX = round(x);
+  const roundedY = round(y);
+  const roundedUpperWidth = round(upperWidth);
+  const roundedLowerWidth = round(lowerWidth);
+  const roundedHeight = round(height);
+
+  const animationController = useAnimationController(undefined);
+
   const pathRef = useRef<SVGPathElement | null>(null);
   const [totalLength, setTotalLength] = useState(-1);
 
-  const prevUpperWidthRef = useRef<number>(upperWidth);
-  const prevLowerWidthRef = useRef<number>(lowerWidth);
-  const prevHeightRef = useRef<number>(height);
-  const prevXRef = useRef<number>(x);
-  const prevYRef = useRef<number>(y);
-  const animationId = useAnimationId(outsideProps, 'trapezoid-');
+  const committedGeometryRef = useRef<TrapezoidGeometry | null>(
+    hasInvalidGeometry
+      ? null
+      : {
+          x: roundedX,
+          y: roundedY,
+          upperWidth: roundedUpperWidth,
+          lowerWidth: roundedLowerWidth,
+          height: roundedHeight,
+        },
+  );
 
-  useEffect(() => {
-    if (pathRef.current && pathRef.current.getTotalLength) {
-      try {
-        const pathTotalLength = pathRef.current.getTotalLength();
-
-        if (pathTotalLength) {
-          setTotalLength(pathTotalLength);
-        }
-      } catch {
-        // calculate total length error
-      }
-    }
+  const handleCommitGeometry = useCallback((geometry: TrapezoidGeometry) => {
+    committedGeometryRef.current = geometry;
   }, []);
 
-  if (
-    x !== +x ||
-    y !== +y ||
-    upperWidth !== +upperWidth ||
-    lowerWidth !== +lowerWidth ||
-    height !== +height ||
-    (upperWidth === 0 && lowerWidth === 0) ||
-    height === 0
-  ) {
+  /*
+   * Derive animationId from a stable per-instance prefix and the rounded geometry values rather
+   * than render-mutated refs or the raw props object so unrelated re-renders, sub-precision
+   * changes, and discarded speculative renders cannot restart or corrupt the committed timeline.
+   */
+  const [instanceId] = useState(() => uniqueId('trapezoid-'));
+  const animationId = `${instanceId}-${roundedX},${roundedY},${roundedUpperWidth},${roundedLowerWidth},${roundedHeight}`;
+
+  /*
+   * Keep the timeline start snapshot in React state rather than a shared ref so speculative
+   * concurrent renders (e.g. suspended transitions) roll back cleanly without corrupting the
+   * committed animation. Incrementing `version` remounts JavascriptAnimate whenever the timeline
+   * rebases so animation progress resets to 0 alongside the rebased start geometry.
+   */
+  const [timelineSnapshot, setTimelineSnapshot] = useState<TimelineSnapshot | null>(null);
+
+  useEffect(() => {
+    if (!hasInvalidGeometry && (hasZeroDimension || !isUpdateAnimationActive)) {
+      committedGeometryRef.current = {
+        x: roundedX,
+        y: roundedY,
+        upperWidth: roundedUpperWidth,
+        lowerWidth: roundedLowerWidth,
+        height: roundedHeight,
+      };
+    }
+  }, [
+    hasInvalidGeometry,
+    hasZeroDimension,
+    isUpdateAnimationActive,
+    roundedX,
+    roundedY,
+    roundedUpperWidth,
+    roundedLowerWidth,
+    roundedHeight,
+  ]);
+
+  useEffect(() => {
+    const pathElement = pathRef.current;
+    if (hasInvalidGeometry || hasZeroDimension || !pathElement || !pathElement.getTotalLength) {
+      return;
+    }
+
+    try {
+      let pathTotalLength = 0;
+      const targetPathElement = pathElement.ownerDocument?.createElementNS('http://www.w3.org/2000/svg', 'path');
+      if (targetPathElement && targetPathElement.getTotalLength) {
+        targetPathElement.setAttribute(
+          'd',
+          getTrapezoidPath(roundedX, roundedY, roundedUpperWidth, roundedLowerWidth, roundedHeight),
+        );
+        pathTotalLength = targetPathElement.getTotalLength();
+      }
+      if (!pathTotalLength) {
+        pathTotalLength = pathElement.getTotalLength();
+      }
+
+      if (pathTotalLength) {
+        setTotalLength(pathTotalLength);
+      }
+    } catch {
+      // calculate total length error
+    }
+  }, [
+    hasInvalidGeometry,
+    hasZeroDimension,
+    isUpdateAnimationActive,
+    roundedX,
+    roundedY,
+    roundedUpperWidth,
+    roundedLowerWidth,
+    roundedHeight,
+  ]);
+
+  if (hasInvalidGeometry || hasZeroDimension) {
+    if (timelineSnapshot !== null) {
+      setTimelineSnapshot(null);
+    }
     return null;
   }
 
   const layerClass = clsx('recharts-trapezoid', className);
 
   if (!isUpdateAnimationActive) {
+    if (timelineSnapshot !== null) {
+      setTimelineSnapshot(null);
+    }
     return (
       <g>
         <path
@@ -184,11 +344,38 @@ const TrapezoidImpl: React.FC<StringFillProps> = outsideProps => {
     );
   }
 
-  const prevUpperWidth = prevUpperWidthRef.current;
-  const prevLowerWidth = prevLowerWidthRef.current;
-  const prevHeight = prevHeightRef.current;
-  const prevX = prevXRef.current;
-  const prevY = prevYRef.current;
+  const canBegin = totalLength > 0;
+  const timeline: TrapezoidTimeline = {
+    animationId,
+    animationController,
+    duration: animationDuration,
+    begin: animationBegin,
+    easing: animationEasing,
+    canBegin,
+  };
+  let activeSnapshot = timelineSnapshot;
+  if (activeSnapshot == null || !isSameTimeline(activeSnapshot.timeline, timeline)) {
+    const startGeometry = committedGeometryRef.current ?? {
+      x: roundedX,
+      y: roundedY,
+      upperWidth: roundedUpperWidth,
+      lowerWidth: roundedLowerWidth,
+      height: roundedHeight,
+    };
+    activeSnapshot = {
+      timeline,
+      startGeometry,
+      version: (timelineSnapshot?.version ?? 0) + 1,
+    };
+    setTimelineSnapshot(activeSnapshot);
+  }
+  const {
+    x: prevX,
+    y: prevY,
+    upperWidth: prevUpperWidth,
+    lowerWidth: prevLowerWidth,
+    height: prevHeight,
+  } = activeSnapshot.startGeometry;
 
   const from = `0px ${totalLength === -1 ? 1 : totalLength}px`;
   const to = `${totalLength}px ${totalLength}px`;
@@ -201,39 +388,36 @@ const TrapezoidImpl: React.FC<StringFillProps> = outsideProps => {
   return (
     <JavascriptAnimate
       animationId={animationId}
-      key={animationId}
-      canBegin={totalLength > 0}
+      key={`${animationId}-${activeSnapshot.version}`}
+      canBegin={canBegin}
       duration={animationDuration}
       easing={animationEasing}
       isActive={isUpdateAnimationActive}
       begin={animationBegin}
     >
       {(animationElapsedTime: number) => {
-        const currUpperWidth = interpolate(prevUpperWidth, upperWidth, animationElapsedTime);
-        const currLowerWidth = interpolate(prevLowerWidth, lowerWidth, animationElapsedTime);
-        const currHeight = interpolate(prevHeight, height, animationElapsedTime);
-        const currX = interpolate(prevX, x, animationElapsedTime);
-        const currY = interpolate(prevY, y, animationElapsedTime);
+        const currUpperWidth = interpolate(prevUpperWidth, roundedUpperWidth, animationElapsedTime);
+        const currLowerWidth = interpolate(prevLowerWidth, roundedLowerWidth, animationElapsedTime);
+        const currHeight = interpolate(prevHeight, roundedHeight, animationElapsedTime);
+        const currX = interpolate(prevX, roundedX, animationElapsedTime);
+        const currY = interpolate(prevY, roundedY, animationElapsedTime);
 
-        if (pathRef.current) {
-          prevUpperWidthRef.current = currUpperWidth;
-          prevLowerWidthRef.current = currLowerWidth;
-          prevHeightRef.current = currHeight;
-          prevXRef.current = currX;
-          prevYRef.current = currY;
-        }
         const animationStyle =
           animationElapsedTime > 0 ? { transition, strokeDasharray: to } : { strokeDasharray: from };
         return (
-          <path
+          <TrapezoidAnimatedPath
             {...svgPropertiesAndEvents(trapezoidProps)}
+            animationStyle={animationStyle}
             className={layerClass}
+            currHeight={currHeight}
+            currLowerWidth={currLowerWidth}
+            currUpperWidth={currUpperWidth}
+            currX={currX}
+            currY={currY}
+            customStyle={trapezoidProps.style}
             d={getTrapezoidPath(currX, currY, currUpperWidth, currLowerWidth, currHeight)}
-            ref={pathRef}
-            style={{
-              ...animationStyle,
-              ...trapezoidProps.style,
-            }}
+            onCommitGeometry={handleCommitGeometry}
+            pathRef={pathRef}
           />
         );
       }}
