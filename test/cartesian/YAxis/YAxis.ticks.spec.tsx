@@ -1,9 +1,11 @@
 import React from 'react';
 import { describe, it, expect } from 'vitest';
+import { render } from '@testing-library/react';
 import { createSelectorTestCase } from '../../helper/createSelectorTestCase';
 import { PageData } from '../../_data';
 import { Line, LineChart, XAxis, YAxis } from '../../../src';
 import { expectYAxisTicks } from '../../helper/expectAxisTicks';
+import { expectLines } from '../../helper/expectLine';
 import {
   RenderableAxisSettings,
   selectAxisScale,
@@ -108,6 +110,21 @@ describe('YAxis ticks', () => {
       ]);
     });
   });
+
+  it.each([{ ticks: [] }, { ticks: [NaN] }])(
+    'should render the line without Y ticks when ticks=$ticks',
+    ({ ticks }) => {
+      const { container } = render(
+        <LineChart width={500} height={300} data={[{ pv: 10 }, { pv: 20 }]}>
+          <YAxis ticks={ticks} />
+          <Line dataKey="pv" isAnimationActive={false} />
+        </LineChart>,
+      );
+
+      expectYAxisTicks(container, []);
+      expectLines(container, [{ d: 'M65,150L495,5' }]);
+    },
+  );
 
   describe('with domain=[dataMin, dataMax]', () => {
     const renderTestCase = createSelectorTestCase(({ children }) => (

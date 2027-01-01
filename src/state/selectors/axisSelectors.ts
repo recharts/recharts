@@ -917,6 +917,9 @@ export const getDomainDefinition = (axisSettings: AllAxisSettings): AxisDomain =
   if ('ticks' in axisSettings && axisSettings.ticks != null) {
     if (axisSettings.type === 'number') {
       const allValues = onlyAllowNumbers(axisSettings.ticks);
+      if (allValues.length === 0) {
+        return defaultNumericDomain;
+      }
       return [Math.min(...allValues), Math.max(...allValues)];
     }
     if (axisSettings.type === 'category') {
