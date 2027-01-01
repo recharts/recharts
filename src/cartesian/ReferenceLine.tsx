@@ -295,7 +295,12 @@ export const getEndPoints = (
 
 function ReportReferenceLine(props: ReferenceLineSettings): null {
   const dispatch = useAppDispatch();
+  // The Brush panorama shares the store with the main chart, so a reference element in there must not register.
+  const isPanorama = useIsPanorama();
   useEffect(() => {
+    if (isPanorama) {
+      return undefined;
+    }
     dispatch(addLine(props));
     return () => {
       dispatch(removeLine(props));

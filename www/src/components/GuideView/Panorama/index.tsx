@@ -164,6 +164,11 @@ export function PanoramaGuide() {
           and the <LinkToApi>Legend</LinkToApi>.
         </li>
         <li>
+          Reference elements (<LinkToApi>ReferenceLine</LinkToApi>, <LinkToApi>ReferenceArea</LinkToApi>,{' '}
+          <LinkToApi>ReferenceDot</LinkToApi>) inside the Brush use the preview&apos;s axes and do not extend any axis
+          domain, even with <code>ifOverflow=&quot;extendDomain&quot;</code>.
+        </li>
+        <li>
           The Brush selects a range of the <code>data</code> prop of the main chart. If only the graphical items have
           data, the Brush does not render at all.
         </li>

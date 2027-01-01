@@ -198,7 +198,12 @@ const useCoordinate = (
 
 function ReportReferenceDot(props: ReferenceDotSettings): null {
   const dispatch = useAppDispatch();
+  // The Brush panorama shares the store with the main chart, so a reference element in there must not register.
+  const isPanorama = useIsPanorama();
   useEffect(() => {
+    if (isPanorama) {
+      return undefined;
+    }
     dispatch(addDot(props));
     return () => {
       dispatch(removeDot(props));
