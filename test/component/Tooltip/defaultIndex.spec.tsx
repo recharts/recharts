@@ -226,30 +226,28 @@ describe('defaultIndex', () => {
   describe.each([
     {
       chartName: 'LineChart',
-      renderChart: (tooltip: ReactNode) =>
-        render(
-          <LineChart width={400} height={400} data={PageData}>
-            <XAxis dataKey="name" />
-            <Line dataKey="uv" isAnimationActive={false} />
-            {tooltip}
-          </LineChart>,
-        ),
+      renderChart: (tooltip: ReactNode) => (
+        <LineChart width={400} height={400} data={PageData}>
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" isAnimationActive={false} />
+          {tooltip}
+        </LineChart>
+      ),
     },
     {
       chartName: 'RadarChart',
-      renderChart: (tooltip: ReactNode) =>
-        render(
-          <RadarChart width={400} height={400} data={PageData}>
-            <PolarAngleAxis dataKey="name" />
-            <Radar dataKey="uv" isAnimationActive={false} />
-            {tooltip}
-          </RadarChart>,
-        ),
+      renderChart: (tooltip: ReactNode) => (
+        <RadarChart width={400} height={400} data={PageData}>
+          <PolarAngleAxis dataKey="name" />
+          <Radar dataKey="uv" isAnimationActive={false} />
+          {tooltip}
+        </RadarChart>
+      ),
     },
-  ])('when $chartName mounts', ({ renderChart }) => {
+  ])('in $chartName with labelFormatter or content', ({ renderChart }) => {
     it('should call labelFormatter only with the label of the axis', () => {
       const labelFormatter = vi.fn((label: ReactNode) => `label: ${label}`);
-      const { container } = renderChart(<Tooltip defaultIndex={3} labelFormatter={labelFormatter} />);
+      const { container } = render(renderChart(<Tooltip defaultIndex={3} labelFormatter={labelFormatter} />));
 
       expect(new Set(labelFormatter.mock.calls.map(([label]) => label))).toEqual(new Set(['Page D']));
       expectTooltipPayload(container, 'label: Page D', ['uv : 200']);
@@ -257,7 +255,7 @@ describe('defaultIndex', () => {
 
     it('should tell content that it is active only together with the label and the payload', () => {
       const content = vi.fn((_props: TooltipContentProps) => null);
-      renderChart(<Tooltip defaultIndex={3} content={content} />);
+      render(renderChart(<Tooltip defaultIndex={3} content={content} />));
 
       const activeCalls = content.mock.calls.map(([props]) => props).filter(({ active }) => active);
       expect(activeCalls).not.toHaveLength(0);
@@ -265,6 +263,17 @@ describe('defaultIndex', () => {
         expect(label).toBe('Page D');
         expect(payload).toHaveLength(1);
       });
+    });
+
+    it('should not call labelFormatter with the previous label when defaultIndex changes', () => {
+      const labelFormatter = vi.fn((label: ReactNode) => `label: ${label}`);
+      const { container, rerender } = render(renderChart(<Tooltip defaultIndex={0} labelFormatter={labelFormatter} />));
+      expectTooltipPayload(container, 'label: Page A', ['uv : 400']);
+      labelFormatter.mockClear();
+
+      rerender(renderChart(<Tooltip defaultIndex={3} labelFormatter={labelFormatter} />));
+      expect(new Set(labelFormatter.mock.calls.map(([label]) => label))).toEqual(new Set(['Page D']));
+      expectTooltipPayload(container, 'label: Page D', ['uv : 200']);
     });
   });
 });
