@@ -46,7 +46,9 @@ describe.each([
     expect(ticks).toHaveLength(3);
 
     rerender(renderChart(renderAxis()));
-    getTicks(container).forEach((tick, i) => expect(tick).toBe(ticks[i]));
+    const ticksAfterRerender = getTicks(container);
+    expect(ticksAfterRerender).toHaveLength(3);
+    ticksAfterRerender.forEach((tick, i) => expect(tick).toBe(ticks[i]));
   });
 
   it('should format only its own ticks when it is added later', () => {
