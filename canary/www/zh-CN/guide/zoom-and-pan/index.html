@@ -29,7 +29,7 @@
       rel="stylesheet"
       type="text/css"
     />
-    <script type="module" crossorigin src="/recharts/canary/www/assets/index-DukgoCIx.js"></script>
+    <script type="module" crossorigin src="/recharts/canary/www/assets/index-DyrhTOa2.js"></script>
     <link rel="stylesheet" crossorigin href="/recharts/canary/www/assets/index-IyvW6Fh5.css">
     <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
   </head>
@@ -115,16 +115,19 @@ export default function QuickStartExample() {
   }}
   touch={{
     ...defaultZoomTouchBindings,
-    twoFingers: [{ scale: &#x27;zoom&#x27; }], // pinch without panning
-    doubleTap: [{ action: &#x27;zoomIn&#x27; }],
-    doubleTapDrag: [{ action: &#x27;select&#x27; }],
+    zoom: [{ kind: &#x27;twoFingers&#x27; }],
+    pan: [], // pinch without panning
+    select: [{ kind: &#x27;doubleTapDrag&#x27; }],
+    zoomIn: [{ kind: &#x27;doubleTap&#x27; }],
+    reset: [],
   }}
 /&gt;</pre><p>Modifiers are <code>Shift</code>, <code>Control</code>, <code>Alt</code>, <code>Meta</code> and<!-- --> <code>AltGraph</code>. They match exactly, in any order: leaving them out means no modifiers. When an event reports AltGraph, the Control and Alt flags some browsers generate for it are treated as part of AltGraph. Touch events do not reliably expose AltGraph separately, so other modifiers are more portable for touch bindings. When an input matches the bindings of two actions, including one you spread from the defaults, it does nothing and warns in development; to move an input to another action, also remove it from the action that had it. Avoid mounting multiple instances with overlapping gestures, since conflicts between instances are not arbitrated.</p><p>Wheel bindings have <code>zoom</code> and <code>pan</code> lists. Both accept <code>reverse</code> to reverse the direction. By default, a negative browser wheel delta zooms in; reversing a Ctrl + wheel binding also reverses trackpad pinch, because browsers report them as the same input. A pan binding with<!-- --> <code>axis: &#x27;xy&#x27;</code> pans x by the horizontal delta and y by the vertical one, as a trackpad reports them. With <code>&#x27;x&#x27;</code> or <code>&#x27;y&#x27;</code> and modifiers, it pans that dimension by the larger delta, whichever its direction, so a one-dimensional mouse wheel can pan either dimension: by default Shift + wheel pans x and Ctrl or Cmd + Shift + wheel pans y. Without modifiers, it pans only by the matching delta, so a scroll in the other direction still scrolls the page.</p><p>Keyboard actions are <code>zoomIn</code>, <code>zoomOut</code>, <code>reset</code>, <code>panLeft</code>,<!-- --> <code>panRight</code>, <code>panUp</code> and <code>panDown</code>. Bindings match <code>event.key</code>, including case. The chart advertises effective bindings with <code>aria-keyshortcuts</code>. For printable keys with Shift, Alt or AltGraph, provide the physical non-modifier key as <code>ariaKey</code> when you know it; for example, on a US layout <code>{ key: &#x27;+&#x27;, modifiers: [&#x27;Shift&#x27;], ariaKey: &#x27;=&#x27; }</code> advertises<!-- --> <code>Shift+=</code>. If it is unknown, omit <code>ariaKey</code> or set it to <code>null</code> and the shortcut will not be advertised rather than guessed. A plain-arrow binding takes precedence over tooltip keyboard navigation. Avoid browser or assistive-technology shortcuts, and provide accessible controls for zoom and pan.</p><p>Pointer actions <code>pan</code> and <code>select</code> accept primary-button <code>drag</code> bindings;<!-- --> <code>zoomIn</code>, <code>zoomOut</code> and <code>reset</code> accept <code>click</code> and native<!-- --> <code>dblclick</code> bindings. Each can be restricted to <code>mouse</code> or <code>pen</code>. Pointer zoom actions ignore a click if the pointer moved more than 4 CSS pixels from its press, even when no drag binding matches. Browsers send two clicks before a double-click, so matching both runs the click action twice before the double-click action. Some browsers do not report the pointer type on a double-click; a type-specific binding only runs when the preceding pointer event identifies it reliably.</p><pre>// Select with a plain drag instead of panning.
-&lt;ZoomAndPan pointer={{ ...defaultZoomPointerBindings, pan: [], select: [{ kind: &#x27;drag&#x27; }] }} /&gt;</pre><p>Touch bindings configure <code>oneFingerDrag</code>, <code>twoFingers</code>, <code>doubleTap</code> and<!-- --> <code>doubleTapDrag</code>. Scale and translation can be enabled separately for two fingers, but handling either claims the whole touch gesture from page scrolling. A one-finger pan can be limited to the plot or axis bands. Double-tap can <code>reset</code>, <code>zoomIn</code> or <code>zoomOut</code>; double-tap-drag can<!-- --> <code>zoom</code>, <code>pan</code> or <code>select</code>. Tooltip input is configured separately.</p><pre>// Pan with one finger and select with double-tap-drag.
+&lt;ZoomAndPan pointer={{ ...defaultZoomPointerBindings, pan: [], select: [{ kind: &#x27;drag&#x27; }] }} /&gt;</pre><p>Touch actions <code>zoom</code> and <code>pan</code> accept <code>twoFingers</code> and<!-- --> <code>doubleTapDrag</code> bindings, and <code>pan</code> also accepts <code>oneFingerDrag</code>.<!-- --> <code>select</code> accepts <code>doubleTapDrag</code>; <code>zoomIn</code>, <code>zoomOut</code> and<!-- --> <code>reset</code> accept <code>doubleTap</code>. Two fingers can zoom and pan at the same time, and binding either claims the whole touch gesture from page scrolling. Limit a <code>oneFingerDrag</code> to some of the<!-- --> <code>&#x27;plot&#x27;</code>, <code>&#x27;xAxis&#x27;</code> and <code>&#x27;yAxis&#x27;</code> with its <code>regions</code>. Tooltip input is configured separately.</p><pre>// Pan with one finger and select with double-tap-drag.
 &lt;ZoomAndPan touch={{
   ...defaultZoomTouchBindings,
-  oneFingerDrag: [{ action: &#x27;pan&#x27; }],
-  doubleTapDrag: [{ action: &#x27;select&#x27; }],
+  zoom: [{ kind: &#x27;twoFingers&#x27; }],
+  pan: [{ kind: &#x27;twoFingers&#x27; }, { kind: &#x27;oneFingerDrag&#x27; }],
+  select: [{ kind: &#x27;doubleTapDrag&#x27; }],
 }} /&gt;</pre><h2>Configuration</h2><p>Gestures are configured on <code>&lt;ZoomAndPan /&gt;</code>. Every binding has an optional <code>axis</code>,<!-- --> <code>&#x27;x&#x27;</code>, <code>&#x27;y&#x27;</code> or <code>&#x27;xy&#x27;</code> (default): the dimensions of the viewport it changes. Over an axis band a binding changes only that axis, and does nothing when its <code>axis</code> leaves it out. The keyboard pan actions name their dimension, so they take no <code>axis</code>.</p><p>The <code>regions</code> say where wheel, pointer and touch gestures may start: over the <code>&#x27;plot&#x27;</code>, the <code>&#x27;xAxis&#x27;</code> or the <code>&#x27;yAxis&#x27;</code>, by default all three, or over a<!-- --> <code>&#x27;brush&#x27;</code>. Elsewhere the input is left to the page. The keyboard has no region. To use different inputs in different regions, render a component for each:</p><pre>import { defaultZoomWheelBindings, ZoomWheel } from &#x27;recharts&#x27;;
 
 // Over the y axis the wheel zooms with or without Ctrl or Cmd. Over the plot it needs one of them, as usual.
@@ -614,6 +617,6 @@ type ZoomViewport = { x?: AxisViewport; y?: AxisViewport };
   dataKey=&quot;uv&quot;
   dot={{ clipDot: false }}
   activeDot={{ clipDot: false }}
-/&gt;</pre><p>Set it in the object form of <code>dot</code> and <code>activeDot</code>. The same option applies when an axis has <code>allowDataOverflow</code>.</p></article></div></div></main><footer><p><span>Released under the </span><a href="https://opensource.org/licenses/MIT" target="_blank" rel="noreferrer">MIT License</a></p><p>Copyright (c) 2016-<!-- -->2027<!-- --> Recharts Group</p><p>Commit: <code title="adc1030810a19c6fbb32108449b161209480e5cf">adc10308</code></p></footer></div></div>
+/&gt;</pre><p>Set it in the object form of <code>dot</code> and <code>activeDot</code>. The same option applies when an axis has <code>allowDataOverflow</code>.</p></article></div></div></main><footer><p><span>Released under the </span><a href="https://opensource.org/licenses/MIT" target="_blank" rel="noreferrer">MIT License</a></p><p>Copyright (c) 2016-<!-- -->2027<!-- --> Recharts Group</p><p>Commit: <code title="946a6bc1119dd143d7b00b8fe27ce28780dd52a2">946a6bc1</code></p></footer></div></div>
   </body>
 </html>

@@ -1,0 +1,1 @@
+import{r as t}from"./entry-DPxKDNYv.js";import{V as e}from"./RechartsWrapper-COJK1uEr.js";import{C as o}from"./CartesianChart-r9wpTbjb.js";const p=["item"],s=t.forwardRef((r,a)=>t.createElement(o,{chartName:"ScatterChart",defaultTooltipEventType:"item",validateTooltipEventTypes:p,tooltipPayloadSearcher:e,categoricalChartProps:r,ref:a}));export{s as S};
