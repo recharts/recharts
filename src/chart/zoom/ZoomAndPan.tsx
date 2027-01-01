@@ -78,7 +78,7 @@ export type ZoomAndPanProps = {
   /**
    * Touch gestures: pinch to zoom, two-finger drag to pan, double-tap to reset, and double-tap then
    * drag to zoom. `true` uses `defaultZoomTouchBindings`. Pass an object to replace them: it lists
-   * the bindings of every input, and an empty list disables that input. @defaultValue true
+   * the bindings of every action, and an empty list disables that action. @defaultValue true
    */
   touch?: boolean | ZoomTouchBindings;
   /**

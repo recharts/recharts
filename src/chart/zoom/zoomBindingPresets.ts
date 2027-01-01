@@ -74,10 +74,18 @@ export const zoomBindingsX = {
     panDown: [],
   },
   touch: {
-    twoFingers: [{ scale: 'zoom', translate: 'pan', axis: 'x' }],
-    oneFingerDrag: [{ action: 'pan', region: 'axis', axis: 'x' }],
-    doubleTap: [{ action: 'reset', axis: 'x' }],
-    doubleTapDrag: [{ action: 'zoom', axis: 'x' }],
+    zoom: [
+      { kind: 'twoFingers', axis: 'x' },
+      { kind: 'doubleTapDrag', axis: 'x' },
+    ],
+    pan: [
+      { kind: 'twoFingers', axis: 'x' },
+      { kind: 'oneFingerDrag', regions: ['xAxis', 'yAxis'], axis: 'x' },
+    ],
+    select: [],
+    zoomIn: [],
+    zoomOut: [],
+    reset: [{ kind: 'doubleTap', axis: 'x' }],
   },
 } as const satisfies ZoomBindingPreset;
 
@@ -127,9 +135,17 @@ export const zoomBindingsY = {
     panDown: [{ key: 'ArrowDown', modifiers: ['Shift'] }],
   },
   touch: {
-    twoFingers: [{ scale: 'zoom', translate: 'pan', axis: 'y' }],
-    oneFingerDrag: [{ action: 'pan', region: 'axis', axis: 'y' }],
-    doubleTap: [{ action: 'reset', axis: 'y' }],
-    doubleTapDrag: [{ action: 'zoom', axis: 'y' }],
+    zoom: [
+      { kind: 'twoFingers', axis: 'y' },
+      { kind: 'doubleTapDrag', axis: 'y' },
+    ],
+    pan: [
+      { kind: 'twoFingers', axis: 'y' },
+      { kind: 'oneFingerDrag', regions: ['xAxis', 'yAxis'], axis: 'y' },
+    ],
+    select: [],
+    zoomIn: [],
+    zoomOut: [],
+    reset: [{ kind: 'doubleTap', axis: 'y' }],
   },
 } as const satisfies ZoomBindingPreset;

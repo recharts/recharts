@@ -344,7 +344,7 @@ describe('two gestures that handle the same input', () => {
     // The pinch zoomed once, by the spread of the fingers, not twice.
     expect(zoomed).toBeGreaterThan(0.4);
     expect(consoleWarn).toHaveBeenCalledTimes(1);
-    expect(consoleWarn.mock.calls[0][0]).toContain('touch.twoFingers');
+    expect(consoleWarn.mock.calls[0][0]).toContain('touch.zoom, touch.pan');
   });
 
   it('zooms once with two keyboard gestures', () => {

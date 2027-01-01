@@ -117,10 +117,10 @@ export type { ZoomPointerBindings, ZoomPointerClickBinding, ZoomPointerDragBindi
 export { defaultZoomTouchBindings } from './chart/zoom/touchGesture';
 export type {
   ZoomTouchBindings,
-  ZoomTouchTwoFingerBinding,
-  ZoomTouchOneFingerBinding,
-  ZoomTouchDoubleTapBinding,
-  ZoomTouchDoubleTapDragBinding,
+  ZoomTouchPanBinding,
+  ZoomTouchSelectBinding,
+  ZoomTouchTapBinding,
+  ZoomTouchZoomBinding,
 } from './chart/zoom/touchGesture';
 export type { ZoomAxisBinding, ZoomGestureModifier, ZoomModifierBinding } from './chart/zoom/ZoomGestureApi';
 export { zoomBindingsX, zoomBindingsXY, zoomBindingsY } from './chart/zoom/zoomBindingPresets';
