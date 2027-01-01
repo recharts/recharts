@@ -46,6 +46,8 @@ import { ResolvedFunnelSettings, selectFunnelLegend, selectFunnelTrapezoids } fr
 import { clsx } from '../util/clsx';
 import { findAllByType } from '../util/ReactUtils';
 import { Cell } from '../component/Cell';
+import { useCells } from '../util/useCells';
+import { propsAreEqual } from '../util/propsAreEqual';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
 import { usePlotArea } from '../hooks';
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
@@ -422,14 +424,18 @@ function SetFunnelPayloadLegend({
   fillObjects: ReadonlyArray<RechartsFill | undefined>;
 }) {
   const legendPayload = useAppSelector(state => selectFunnelLegend(state, funnelSettings));
-  if (legendPayload == null) {
+  const legendPayloadWithFills = useMemo(
+    () =>
+      legendPayload?.map((entry, index) => {
+        const fill = fillObjects[index];
+        const withInactive = { ...entry, inactive: hide };
+        return fill == null ? withInactive : { ...withInactive, fill };
+      }),
+    [legendPayload, fillObjects, hide],
+  );
+  if (legendPayloadWithFills == null) {
     return null;
   }
-  const legendPayloadWithFills = legendPayload.map((entry, index) => {
-    const fill = fillObjects[index];
-    const withInactive = { ...entry, inactive: hide };
-    return fill == null ? withInactive : { ...withInactive, fill };
-  });
   return <SetLegendPayload legendPayload={legendPayloadWithFills} />;
 }
 
@@ -691,16 +697,31 @@ export const defaultFunnelProps = {
   stroke: '#fff',
 } as const satisfies Partial<Props>;
 
-function FunnelImpl(
-  props: WithIdRequired<RequiresDefaultProps<StringFillProps, typeof defaultFunnelProps>> & {
-    indexedStyles: ReadonlyArray<Record<string, unknown>>;
-    unthemedColors: UnthemedColors | undefined;
-    indexedActiveStyles: ReadonlyArray<ColorStyles2D | undefined>;
-    funnelFillObject: RechartsFill | undefined;
-    themeFillObjects: ReadonlyArray<RechartsFill | undefined>;
-    hasExplicitColors: boolean;
-  },
-) {
+type FunnelImplProps = WithIdRequired<RequiresDefaultProps<StringFillProps, typeof defaultFunnelProps>> & {
+  indexedStyles: ReadonlyArray<Record<string, unknown>>;
+  unthemedColors: UnthemedColors | undefined;
+  indexedActiveStyles: ReadonlyArray<ColorStyles2D | undefined>;
+  funnelFillObject: RechartsFill | undefined;
+  themeFillObjects: ReadonlyArray<RechartsFill | undefined>;
+  hasExplicitColors: boolean;
+};
+
+/**
+ * Picks the presentation props, and returns the same reference for as long as their values stay the same.
+ *
+ * `props` is a new object on every render, so `useMemo` cannot do this. The trapezoids are computed from the result,
+ * and new trapezoids start a new animation, which hides the labels until it ends.
+ */
+function usePresentationProps(props: FunnelImplProps) {
+  const next = svgPropertiesNoEvents(props);
+  const previousRef = useRef(next);
+  if (!propsAreEqual(previousRef.current, next)) {
+    previousRef.current = next;
+  }
+  return previousRef.current;
+}
+
+function FunnelImpl(props: FunnelImplProps) {
   const plotArea = usePlotArea();
 
   const {
@@ -723,8 +744,8 @@ function FunnelImpl(
     ...everythingElse
   } = props;
 
-  const presentationProps = svgPropertiesNoEvents(props);
-  const cells = findAllByType(props.children, Cell);
+  const presentationProps = usePresentationProps(props);
+  const cells = useCells(props.children);
 
   const funnelSettings: ResolvedFunnelSettings = useMemo(
     () => ({
@@ -760,14 +781,18 @@ function FunnelImpl(
   );
 
   const trapezoids = useAppSelector(state => selectFunnelTrapezoids(state, funnelSettings));
-  const trapezoidFillObjects = (trapezoids ?? []).map((trapezoid, index) =>
-    getIndexedEntryFillObject(
-      getFunnelDataEntry(trapezoid),
-      index,
-      funnelFillObject,
-      themeFillObjects,
-      hasExplicitColors,
-    ),
+  const trapezoidFillObjects = useMemo(
+    () =>
+      (trapezoids ?? []).map((trapezoid, index) =>
+        getIndexedEntryFillObject(
+          getFunnelDataEntry(trapezoid),
+          index,
+          funnelFillObject,
+          themeFillObjects,
+          hasExplicitColors,
+        ),
+      ),
+    [trapezoids, funnelFillObject, themeFillObjects, hasExplicitColors],
   );
 
   const legend = (
@@ -1015,30 +1040,30 @@ function FunnelFn(propsWithFillObject: Props) {
    * Other explicit style props merge with the theme field by field.
    */
   const hasExplicitColors = hasOwnColors(outsideProps);
+  const themeGraphicalItems = getColorGraphicalItems(theme?.graphicalItems);
+  const { fill, fillOpacity, stroke, strokeOpacity, strokeWidth, strokeDasharray } = outsideProps;
   const indexedStyles: ReadonlyArray<Record<string, unknown>> = useMemo(() => {
-    const graphicalItems = getColorGraphicalItems(theme?.graphicalItems);
-    if (graphicalItems == null || graphicalItems.length === 0) {
+    if (themeGraphicalItems == null || themeGraphicalItems.length === 0) {
       return [];
     }
-    return graphicalItems.map(style => ({
+    return themeGraphicalItems.map(style => ({
       // Start without any styles, so that legacy defaults never fill in what the theme leaves out.
       ...NO_STYLES,
       ...getOwnStyles(hasExplicitColors ? withoutColors(style) : style),
-      ...getOwnStyles(outsideProps),
+      ...getOwnStyles({ fill, fillOpacity, stroke, strokeOpacity, strokeWidth, strokeDasharray }),
     }));
-  }, [outsideProps, theme, hasExplicitColors]);
+  }, [themeGraphicalItems, hasExplicitColors, fill, fillOpacity, stroke, strokeOpacity, strokeWidth, strokeDasharray]);
   const unthemedColors = useUnthemedColors(outsideProps);
   /*
    * The active styles are per-index too, same as `indexedStyles`.
    * The theme active colors go with the theme colors, so a Funnel with its own colors drops them too.
    */
-  const themeGraphicalItems = getColorGraphicalItems(theme?.graphicalItems);
   const indexedActiveStyles: ReadonlyArray<ColorStyles2D | undefined> = useMemo(
     () => (themeGraphicalItems ?? []).map(style => (hasExplicitColors ? withoutColors(style.active) : style.active)),
     [themeGraphicalItems, hasExplicitColors],
   );
 
-  const resolveLabelTheme = useIndexedLabelThemeResolver(getColorGraphicalItems(theme?.graphicalItems));
+  const resolveLabelTheme = useIndexedLabelThemeResolver(themeGraphicalItems);
   const themeFillObjects = useThemeFillObjects();
   const { id: externalId, ...resolvedProps } = resolveDefaultProps(outsideProps, defaultFunnelProps);
   return (
