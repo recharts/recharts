@@ -118,6 +118,21 @@ export const LargeBar = ({ points }: LargeDataProps) => <BarSeries points={point
 
 export const LargeBarWithActiveBar = ({ points }: LargeDataProps) => <BarSeries points={points} activeBar />;
 
+const UNUSED_COLUMNS = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`column${i}`, i]));
+
+/** Every row has many more columns than the chart shows, like the rows of a spreadsheet or a database. */
+export const LargeBarWithWideRows = ({ points = DEFAULT_POINTS }: LargeDataProps) => {
+  const data = React.useMemo(() => makeData(points).map(row => ({ ...row, ...UNUSED_COLUMNS })), [points]);
+  return (
+    <BarChart {...size} data={data}>
+      <XAxis dataKey="name" />
+      <YAxis />
+      <Tooltip />
+      <Bar dataKey="value" isAnimationActive={false} />
+    </BarChart>
+  );
+};
+
 export const LargeScatter = ({ points }: LargeDataProps) => <ScatterSeries points={points} />;
 
 /** Unlike ScatterChart, the tooltip here follows the axis. Each category has two rows. */

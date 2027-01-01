@@ -164,10 +164,8 @@ const EventKeys = [
 
 export type EventKeysType = (typeof EventKeys)[number];
 
+const EventKeySet: ReadonlySet<PropertyKey> = new Set(EventKeys);
+
 export function isEventKey(key: PropertyKey): key is EventKeysType {
-  if (typeof key !== 'string') {
-    return false;
-  }
-  const allowedEventKeys: ReadonlyArray<string> = EventKeys;
-  return allowedEventKeys.includes(key);
+  return EventKeySet.has(key);
 }
