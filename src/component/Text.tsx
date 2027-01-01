@@ -919,6 +919,13 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
 
   const textElement = (
     <text
+      /*
+       * Without this, a page with dir="rtl" swaps the meaning of textAnchor "start" and "end",
+       * and axis labels are drawn on top of the chart. With "plaintext", the order of the letters
+       * still follows the text itself, so Arabic or Hebrew labels with numbers or punctuation read correctly.
+       */
+      direction="ltr"
+      unicodeBidi="plaintext"
       transform={transform}
       {...svgPropertiesAndEvents(textElementProps)}
       /*
