@@ -7,6 +7,7 @@ import { ReportMainChartProps } from '../state/ReportMainChartProps';
 import { ReportChartProps } from '../state/ReportChartProps';
 import { ReportEventSettings } from '../state/ReportEventSettings';
 import { ReportPolarOptions } from '../state/ReportPolarOptions';
+import { combineActivePolarProps } from '../state/selectors/selectors';
 import { Margin, PolarChartProps, TooltipEventType } from '../util/types';
 import { TooltipPayloadSearcher } from '../state/tooltipSlice';
 import { CategoricalChart } from './CategoricalChart';
@@ -80,6 +81,7 @@ export const PolarChart = forwardRef<SVGSVGElement, PolarChartOptions>(function 
     defaultTooltipEventType,
     validateTooltipEventTypes,
     tooltipPayloadSearcher,
+    combineActivePolarProps,
     eventEmitter: undefined,
   };
 

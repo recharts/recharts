@@ -46,6 +46,7 @@ import { selectTooltipPayloadSearcher } from './selectTooltipPayloadSearcher';
 import { selectTooltipState } from './selectTooltipState';
 import { combineTooltipPayload } from './combiners/combineTooltipPayload';
 import {
+  calculateActiveLinearTickIndex,
   calculateActiveTickIndex,
   getActiveCartesianCoordinate,
   getActivePolarCoordinate,
@@ -201,45 +202,34 @@ export const selectIsTooltipActive: (
 );
 
 const combineActiveCartesianProps = (
-  chartEvent: RelativePointer | undefined,
+  chartEvent: RelativePointer,
   layout: CartesianLayout,
-  tooltipAxisType: AxisType | undefined,
-  tooltipAxisRange: AxisRange | undefined,
-  tooltipTicks: ReadonlyArray<TickItem> | undefined,
+  tooltipTicks: ReadonlyArray<TickItem>,
   orderedTooltipTicks: ReadonlyArray<TickItem> | undefined,
   offset: ChartOffsetInternal,
 ): ActiveTooltipProps | undefined => {
-  if (!chartEvent || !tooltipAxisType || !tooltipAxisRange || !tooltipTicks) {
-    return undefined;
-  }
   if (!isInCartesianRange(chartEvent, offset)) {
     return undefined;
   }
   const pos: number | undefined = calculateCartesianTooltipPos(chartEvent, layout);
 
-  const activeIndex = calculateActiveTickIndex(
-    pos,
-    orderedTooltipTicks,
-    tooltipTicks,
-    tooltipAxisType,
-    tooltipAxisRange,
-  );
+  const activeIndex = calculateActiveLinearTickIndex(pos, orderedTooltipTicks);
 
   const activeCoordinate = getActiveCartesianCoordinate(layout, tooltipTicks, activeIndex, chartEvent);
 
   return { activeIndex: String(activeIndex), activeCoordinate };
 };
 
-const combineActivePolarProps = (
-  chartEvent: RelativePointer | undefined,
+export const combineActivePolarProps = (
+  chartEvent: RelativePointer,
   layout: PolarLayout,
   polarViewBox: PolarViewBoxRequired | undefined,
-  tooltipAxisType: AxisType | undefined,
-  tooltipAxisRange: AxisRange | undefined,
-  tooltipTicks: ReadonlyArray<TickItem> | undefined,
+  tooltipAxisType: AxisType,
+  tooltipAxisRange: AxisRange,
+  tooltipTicks: ReadonlyArray<TickItem>,
   orderedTooltipTicks: ReadonlyArray<TickItem> | undefined,
 ): ActiveTooltipProps | undefined => {
-  if (!chartEvent || !tooltipAxisType || !tooltipAxisRange || !tooltipTicks || !polarViewBox) {
+  if (!polarViewBox) {
     return undefined;
   }
   const rangeObj = inRangeOfSector(chartEvent, polarViewBox);
@@ -270,22 +260,15 @@ export const combineActiveProps = (
   tooltipTicks: ReadonlyArray<TickItem> | undefined,
   orderedTooltipTicks: ReadonlyArray<TickItem> | undefined,
   offset: ChartOffsetInternal,
+  combinePolarProps: typeof combineActivePolarProps | undefined,
 ): ActiveTooltipProps | undefined => {
   if (!chartEvent || !layout || !tooltipAxisType || !tooltipAxisRange || !tooltipTicks) {
     return undefined;
   }
   if (layout === 'horizontal' || layout === 'vertical') {
-    return combineActiveCartesianProps(
-      chartEvent,
-      layout,
-      tooltipAxisType,
-      tooltipAxisRange,
-      tooltipTicks,
-      orderedTooltipTicks,
-      offset,
-    );
+    return combineActiveCartesianProps(chartEvent, layout, tooltipTicks, orderedTooltipTicks, offset);
   }
-  return combineActivePolarProps(
+  return combinePolarProps?.(
     chartEvent,
     layout,
     polarViewBox,

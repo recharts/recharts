@@ -97,6 +97,47 @@ export function isInCartesianRange(pointer: RelativePointer, offset: ChartOffset
   return x >= offset.left && x <= offset.left + offset.width && y >= offset.top && y <= offset.top + offset.height;
 }
 
+export const calculateActiveLinearTickIndex = (
+  coordinate: number | undefined,
+  ticks: ReadonlyArray<TickItem> | undefined,
+): number | undefined => {
+  if (ticks == null || ticks.length <= 1 || coordinate == null) {
+    return 0;
+  }
+
+  const len = ticks.length;
+  // ticks are distributed in a single direction
+  for (let i = 0; i < len; i++) {
+    const curr = ticks[i];
+    if (curr == null) {
+      continue;
+    }
+    const next = ticks[i + 1];
+    const prev = ticks[i - 1];
+
+    if (i === 0 && next != null && coordinate <= (curr.coordinate + next.coordinate) / 2) {
+      return curr.index;
+    }
+
+    if (i === len - 1 && prev != null && coordinate > (curr.coordinate + prev.coordinate) / 2) {
+      return curr.index;
+    }
+
+    if (
+      i > 0 &&
+      i < len - 1 &&
+      prev != null &&
+      next != null &&
+      coordinate > (curr.coordinate + prev.coordinate) / 2 &&
+      coordinate <= (curr.coordinate + next.coordinate) / 2
+    ) {
+      return curr.index;
+    }
+  }
+
+  return -1;
+};
+
 export const calculateActiveTickIndex = (
   /**
    * For different layouts, `coordinate` is different:
@@ -113,12 +154,9 @@ export const calculateActiveTickIndex = (
 ): number | undefined => {
   const len = ticks?.length ?? 0;
 
-  // if there are 1 or fewer ticks or if there is no coordinate then the active tick is at index 0
-  if (len <= 1 || coordinate == null) {
-    return 0;
-  }
-
-  if (axisType === 'angleAxis' && range != null && Math.abs(Math.abs(range[1] - range[0]) - 360) <= 1e-6) {
+  const isFullCircle =
+    axisType === 'angleAxis' && range != null && Math.abs(Math.abs(range[1] - range[0]) - 360) <= 1e-6;
+  if (isFullCircle && len > 1 && coordinate != null) {
     // ticks are distributed in a circle
     const span = range[1] - range[0];
     /*
@@ -175,36 +213,8 @@ export const calculateActiveTickIndex = (
         }
       }
     }
-  } else if (ticks) {
-    // ticks are distributed in a single direction
-    for (let i = 0; i < len; i++) {
-      const curr = ticks[i];
-      if (curr == null) {
-        continue;
-      }
-      const next = ticks[i + 1];
-      const prev = ticks[i - 1];
-
-      if (i === 0 && next != null && coordinate <= (curr.coordinate + next.coordinate) / 2) {
-        return curr.index;
-      }
-
-      if (i === len - 1 && prev != null && coordinate > (curr.coordinate + prev.coordinate) / 2) {
-        return curr.index;
-      }
-
-      if (
-        i > 0 &&
-        i < len - 1 &&
-        prev != null &&
-        next != null &&
-        coordinate > (curr.coordinate + prev.coordinate) / 2 &&
-        coordinate <= (curr.coordinate + next.coordinate) / 2
-      ) {
-        return curr.index;
-      }
-    }
+    return -1;
   }
 
-  return -1;
+  return calculateActiveLinearTickIndex(coordinate, ticks);
 };
