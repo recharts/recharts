@@ -217,8 +217,8 @@ export interface RadarProps<DataPointType = any, DataValueType = any>
    * The customized event handler of animation start
    */
   onAnimationStart?: () => void;
-  onMouseEnter?: (props: InternalRadarProps, e: MouseEvent<SVGPolygonElement>) => void;
-  onMouseLeave?: (props: InternalRadarProps, e: MouseEvent<SVGPolygonElement>) => void;
+  onMouseEnter?: (props: InternalRadarProps, e: MouseEvent<SVGPathElement>) => void;
+  onMouseLeave?: (props: InternalRadarProps, e: MouseEvent<SVGPathElement>) => void;
   /**
    * @defaultValue 0
    */
@@ -511,7 +511,7 @@ function StaticPolygon({
   const { shape, isRange, connectNulls, dotFill: _, fillObject, ...propsWithoutDotFill } = props;
   const paintFill = fillObject == null ? props.fill : getFillUrl(getSeriesFillId(props.id));
 
-  const handleMouseEnter = (e: MouseEvent<SVGPolygonElement>) => {
+  const handleMouseEnter = (e: MouseEvent<SVGPathElement>) => {
     const { onMouseEnter } = props;
 
     if (onMouseEnter) {
@@ -519,7 +519,7 @@ function StaticPolygon({
     }
   };
 
-  const handleMouseLeave = (e: MouseEvent<SVGPolygonElement>) => {
+  const handleMouseLeave = (e: MouseEvent<SVGPathElement>) => {
     const { onMouseLeave } = props;
 
     if (onMouseLeave) {

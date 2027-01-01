@@ -113,41 +113,41 @@ interface PolygonProps {
   /**
    * The customized event handler of click on the polygon
    */
-  onClick?: (e: React.MouseEvent<SVGPolygonElement, MouseEvent>) => void;
+  onClick?: (e: React.MouseEvent<SVGPathElement, MouseEvent>) => void;
   /**
    * The customized event handler of mousedown on the polygon
    */
-  onMouseDown?: (e: React.MouseEvent<SVGPolygonElement, MouseEvent>) => void;
+  onMouseDown?: (e: React.MouseEvent<SVGPathElement, MouseEvent>) => void;
   /**
    * The customized event handler of mouseup on the polygon
    */
-  onMouseUp?: (e: React.MouseEvent<SVGPolygonElement, MouseEvent>) => void;
+  onMouseUp?: (e: React.MouseEvent<SVGPathElement, MouseEvent>) => void;
   /**
    * The customized event handler of mousemove on the polygon
    */
-  onMouseMove?: (e: React.MouseEvent<SVGPolygonElement, MouseEvent>) => void;
+  onMouseMove?: (e: React.MouseEvent<SVGPathElement, MouseEvent>) => void;
   /**
    * The customized event handler of mouseover on the polygon
    */
-  onMouseOver?: (e: React.MouseEvent<SVGPolygonElement, MouseEvent>) => void;
+  onMouseOver?: (e: React.MouseEvent<SVGPathElement, MouseEvent>) => void;
   /**
    * The customized event handler of mouseout on the polygon
    */
-  onMouseOut?: (e: React.MouseEvent<SVGPolygonElement, MouseEvent>) => void;
+  onMouseOut?: (e: React.MouseEvent<SVGPathElement, MouseEvent>) => void;
   /**
    * The customized event handler of mouseenter on the polygon
    */
-  onMouseEnter?: (e: React.MouseEvent<SVGPolygonElement, MouseEvent>) => void;
+  onMouseEnter?: (e: React.MouseEvent<SVGPathElement, MouseEvent>) => void;
   /**
    * The customized event handler of mouseleave on the polygon
    */
-  onMouseLeave?: (e: React.MouseEvent<SVGPolygonElement, MouseEvent>) => void;
+  onMouseLeave?: (e: React.MouseEvent<SVGPathElement, MouseEvent>) => void;
 }
 
 /**
  * @public
  */
-export type Props = Omit<SVGProps<SVGPolygonElement>, 'points' | 'fill'> & PolygonProps;
+export type Props = Omit<SVGProps<SVGPathElement>, 'points' | 'fill'> & PolygonProps;
 
 /**
  * The props of the inner renderer, which gets the `fill` as a color or a `url(#…)` reference.

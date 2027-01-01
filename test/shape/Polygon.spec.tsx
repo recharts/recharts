@@ -1,10 +1,29 @@
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react';
-import { Surface, Polygon } from '../../src';
+import { expectTypeOf } from 'vitest';
+import { Surface, Polygon, PolygonProps } from '../../src';
 import { Coordinate } from '../../src/util/types';
 import { assertNotNull } from '../helper/assertNotNull';
 
 describe('<Polygon />', () => {
+  test('should type mouse and pointer events for the rendered path', () => {
+    type MouseHandler = NonNullable<
+      PolygonProps[
+        | 'onClick'
+        | 'onMouseDown'
+        | 'onMouseUp'
+        | 'onMouseMove'
+        | 'onMouseOver'
+        | 'onMouseOut'
+        | 'onMouseEnter'
+        | 'onMouseLeave']
+    >;
+    expectTypeOf<Parameters<MouseHandler>[0]>().toEqualTypeOf<React.MouseEvent<SVGPathElement>>();
+    expectTypeOf<Parameters<NonNullable<PolygonProps['onPointerDown']>>[0]>().toEqualTypeOf<
+      React.PointerEvent<SVGPathElement>
+    >();
+  });
+
   test('Render 1 path in simple Polygon', () => {
     const points = [
       { x: 100, y: 300 },
