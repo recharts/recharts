@@ -190,10 +190,13 @@ export const DefaultTooltipContent = (props: Props) => {
           ...itemStyle,
         };
 
+        // The `formatter` can return the name as a React element too
+        const hasName = isNumOrStr(finalName) || React.isValidElement(finalName);
+
         return (
           <li className="recharts-tooltip-item" key={`tooltip-item-${i}`} style={finalItemStyle}>
-            {isNumOrStr(finalName) ? <span className="recharts-tooltip-item-name">{finalName}</span> : null}
-            {isNumOrStr(finalName) ? <span className="recharts-tooltip-item-separator">{separator}</span> : null}
+            {hasName ? <span className="recharts-tooltip-item-name">{finalName}</span> : null}
+            {hasName ? <span className="recharts-tooltip-item-separator">{separator}</span> : null}
             <span className="recharts-tooltip-item-value">{finalValue}</span>
             <span className="recharts-tooltip-item-unit">{entry.unit || ''}</span>
           </li>
