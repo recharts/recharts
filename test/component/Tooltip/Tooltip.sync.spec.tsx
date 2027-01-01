@@ -965,6 +965,7 @@ describe('Tooltip synchronization', () => {
       // chart B is now receiving synchronisation
       expect(spyB).toHaveBeenLastCalledWith({
         active: true,
+        activationCount: 1,
         coordinate: {
           x: 161,
           y: 200,
@@ -992,6 +993,7 @@ describe('Tooltip synchronization', () => {
       // thanks to the active=true prop, the synchronised state remains on the chart B even though the active is on chart A
       expect(spyB).toHaveBeenLastCalledWith({
         active: true,
+        activationCount: 1,
         coordinate: {
           x: 161,
           y: 200,
@@ -1008,6 +1010,7 @@ describe('Tooltip synchronization', () => {
       // chart A has now received new synchronisation state from mouse events on chart B
       expect(spyA).toHaveBeenLastCalledWith({
         active: true,
+        activationCount: 2,
         coordinate: {
           x: 83,
           y: 100,
@@ -1023,6 +1026,7 @@ describe('Tooltip synchronization', () => {
         // Thanks to mouse events, synchronisation on this chart is now turned off so that it can start sending events to other charts
         // sourceViewBox is cleared by setMouseOverAxisIndex since Chart B is now doing its own interaction
         active: false,
+        activationCount: 1,
         coordinate: {
           x: 161,
           y: 200,

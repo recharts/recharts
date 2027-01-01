@@ -21,12 +21,19 @@ import {
   selectActiveCoordinate,
   selectActiveLabel,
   selectIsTooltipActive,
+  selectTooltipInteractionState,
   selectTooltipPayload,
 } from '../state/selectors/selectors';
 import { useTooltipPortal } from '../context/tooltipPortalContext';
 import { TooltipTrigger } from '../chart/types';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
-import { setTooltipSettingsState, TooltipIndex, TooltipPayload, TooltipPayloadEntry } from '../state/tooltipSlice';
+import {
+  getLatestActivationCount,
+  setTooltipSettingsState,
+  TooltipIndex,
+  TooltipPayload,
+  TooltipPayloadEntry,
+} from '../state/tooltipSlice';
 import { AxisId } from '../state/cartesianAxisSlice';
 import { useTooltipChartSynchronisation } from '../synchronisation/useChartSynchronisation';
 import { useTooltipEventType } from '../state/selectors/selectTooltipEventType';
@@ -363,6 +370,12 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
   const coordinate: Coordinate | undefined = useAppSelector(state =>
     selectActiveCoordinate(state, tooltipEventType, trigger, defaultIndexAsString),
   );
+  const activationCount: number | undefined = useAppSelector(state =>
+    getLatestActivationCount(
+      state.tooltip.syncInteraction,
+      selectTooltipInteractionState(state, tooltipEventType, trigger, defaultIndexAsString),
+    ),
+  );
   const payload: TooltipPayload | undefined = payloadFromRedux;
   const tooltipPortalFromContext = useTooltipPortal();
   /*
@@ -382,7 +395,15 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
   });
   const finalLabel = tooltipEventType === 'axis' ? labelFromRedux : undefined;
 
-  useTooltipChartSynchronisation(tooltipEventType, trigger, coordinate, finalLabel, activeIndex, finalIsActive);
+  useTooltipChartSynchronisation(
+    tooltipEventType,
+    trigger,
+    coordinate,
+    finalLabel,
+    activeIndex,
+    finalIsActive,
+    activationCount,
+  );
 
   const tooltipPortal = portalFromProps ?? tooltipPortalFromContext;
   if (tooltipPortal == null || viewBox == null || tooltipEventType == null) {
@@ -425,6 +446,7 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
       animationEasing={animationEasing}
       isAnimationActive={isAnimationActive}
       active={finalIsActive}
+      activationCount={activationCount}
       coordinate={coordinate}
       hasPayload={hasPayload}
       offset={offset}
