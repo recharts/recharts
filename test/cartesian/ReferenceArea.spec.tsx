@@ -963,6 +963,49 @@ describe('<ReferenceArea />', () => {
       expect.soft(area).toHaveAttribute('width', '59.0909');
     });
 
+    describe('with adjacent categories', () => {
+      it('should cover both categories when x1 comes before x2', () => {
+        const area = renderArea('201106', '201107');
+        expect.soft(area).toHaveAttribute('x', '112.2727');
+        expect.soft(area).toHaveAttribute('width', '23.6364');
+      });
+
+      it('should cover both categories when x1 comes after x2', () => {
+        const area = renderArea('201107', '201106');
+        expect.soft(area).toHaveAttribute('x', '112.2727');
+        expect.soft(area).toHaveAttribute('width', '23.6364');
+      });
+
+      it('should cover both categories when the axis is reversed', () => {
+        const area = renderArea('201106', '201107', true);
+        expect.soft(area).toHaveAttribute('x', '124.0909');
+        expect.soft(area).toHaveAttribute('width', '23.6364');
+      });
+
+      it('should cover both categories on a reversed category YAxis', () => {
+        const renderVerticalArea = (reversed: boolean) => {
+          const { container } = render(
+            <BarChart layout="vertical" width={200} height={200} data={data}>
+              <XAxis type="number" />
+              <YAxis type="category" dataKey="name" reversed={reversed} />
+              <Bar dataKey="uv" />
+              <ReferenceArea y1="201106" y2="201107" />
+            </BarChart>,
+          );
+          const area = container.querySelector('.recharts-reference-area-rect');
+          assertNotNull(area);
+          return area;
+        };
+        const height = renderVerticalArea(false).getAttribute('height');
+        expect(renderVerticalArea(true)).toHaveAttribute('height', height);
+      });
+    });
+
+    it('should cover one category when x1 and x2 are the same', () => {
+      const area = renderArea('201106', '201106');
+      expect.soft(area).toHaveAttribute('width', '11.8182');
+    });
+
     it('should cover both edge categories on a reversed category YAxis', () => {
       const renderVerticalArea = (reversed: boolean) => {
         const { container } = render(

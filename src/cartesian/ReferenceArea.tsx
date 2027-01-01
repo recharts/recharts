@@ -173,9 +173,14 @@ const mapEdges = (
 ): [number | undefined, number | undefined] => {
   const edge1 = has1 ? scale.map(value1, { position: 'start' }) : scale.rangeMin();
   const edge2 = has2 ? scale.map(value2, { position: 'end' }) : scale.rangeMax();
-  if (has1 && has2 && scale.bandwidth != null && edge1 != null && edge2 != null && edge1 > edge2) {
-    const bandwidth = scale.bandwidth();
-    return [edge1 + bandwidth, edge2 - bandwidth];
+  if (has1 && has2 && scale.bandwidth != null && edge1 != null && edge2 != null) {
+    // Compare where the two bands start. Comparing edge1 with edge2 misses adjacent bands,
+    // because the end of the first band is then equal to the start of the second one.
+    const start2 = scale.map(value2, { position: 'start' });
+    if (start2 != null && edge1 > start2) {
+      const bandwidth = scale.bandwidth();
+      return [edge1 + bandwidth, edge2 - bandwidth];
+    }
   }
   return [edge1, edge2];
 };
