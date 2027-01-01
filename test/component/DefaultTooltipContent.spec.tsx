@@ -67,6 +67,26 @@ describe('DefaultTooltipContent', () => {
     expect(tooltip[0]).toHaveTextContent('mock labelFormatterSOME NAME : SOME VALUE');
   });
 
+  it('renders the name when the formatter returns it as a React element', () => {
+    const { container } = render(
+      <DefaultTooltipContent
+        {...mockProps}
+        formatter={(value, name) => [`${value} kg`, <strong key="name">{name}</strong>]}
+      />,
+    );
+
+    const item = container.querySelector('li.recharts-tooltip-item');
+    expect(item).toHaveTextContent('uv : 200 kg');
+    expect(item?.querySelector('.recharts-tooltip-item-name strong')).toHaveTextContent('uv');
+  });
+
+  it.each([null, undefined, false])('renders only the value when the formatter returns %s as the name', name => {
+    const { container } = render(<DefaultTooltipContent {...mockProps} formatter={() => ['SOME VALUE', name]} />);
+
+    expect(container.querySelector('li.recharts-tooltip-item')).toHaveTextContent(/^SOME VALUE$/);
+    expect(container.querySelector('.recharts-tooltip-item-separator')).not.toBeInTheDocument();
+  });
+
   it('renders without crashing when payload contains null or undefined entries', () => {
     const mockPropsWithSparsePayload: DefaultTooltipContentProps = {
       ...mockProps,
