@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from '@testing-library/react';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
 import { mockSequenceOfGetBoundingClientRect } from '../helper/mockGetBoundingClientRect';
-import { BarChart, Bar } from '../../src';
+import { BarChart, Bar, RechartsFill, XAxis, YAxis } from '../../src';
 import { PageData } from '../_data';
 import { expectBars, getAllBarPaths } from '../helper/expectBars';
 import { assertNotNull } from '../helper/assertNotNull';
@@ -566,6 +566,144 @@ describe('Bar animation', () => {
         ['24.5715', '46.7574'],
         ['33.8675', '64.4471'],
         ['36', '68.505'],
+      ]);
+    });
+  });
+
+  /*
+   * Bar has no rectangle for an entry without a size, so the remaining rectangles have different positions
+   * in the array than their entries have in the data.
+   */
+  describe('when a value changes to zero and back', () => {
+    type Row = { name: string; value: number | null; fill?: RechartsFill };
+
+    async function renderAndChangeData(
+      layout: 'horizontal' | 'vertical',
+      before: ReadonlyArray<Row>,
+      after: ReadonlyArray<Row>,
+    ) {
+      const renderTestCase = createSelectorTestCase(({ children }) => {
+        const [data, setData] = useState(before);
+        return (
+          <div>
+            <button type="button" onClick={() => setData(after)}>
+              Change data
+            </button>
+            <BarChart width={300} height={300} margin={{}} layout={layout} data={data} barCategoryGap={0}>
+              <XAxis hide {...(layout === 'horizontal' ? { dataKey: 'name' } : { type: 'number', domain: [0, 100] })} />
+              <YAxis
+                hide
+                {...(layout === 'horizontal' ? { domain: [0, 100] } : { type: 'category', dataKey: 'name' })}
+              />
+              <Bar dataKey="value" isAnimationActive animationEasing="linear" />
+              {children}
+            </BarChart>
+          </div>
+        );
+      });
+      const { container, animationManager } = renderTestCase();
+      await animationManager.completeAnimation();
+      const button = container.querySelector('button');
+      assertNotNull(button);
+      act(() => {
+        button.click();
+      });
+      return { container, animationManager };
+    }
+
+    const getBars = (container: Element) =>
+      Array.from(getAllBarPaths(container)).map(bar =>
+        ['x', 'y', 'width', 'height'].map(name => Number(bar.getAttribute(name))),
+      );
+
+    const full: ReadonlyArray<Row> = [
+      { name: 'A', value: 40 },
+      { name: 'B', value: 80 },
+      { name: 'C', value: 100 },
+    ];
+    const withoutB = (value: number | null): ReadonlyArray<Row> => [full[0], { name: 'B', value }, full[2]];
+
+    it.each([0, null])('should shrink the bar whose value changes to %s, and leave the others alone', async value => {
+      const { container, animationManager } = await renderAndChangeData('horizontal', full, withoutB(value));
+
+      await animationManager.setAnimationProgress(0.5);
+      expect(getBars(container)).toEqual([
+        [0, 180, 100, 120],
+        [100, 180, 100, 120],
+        [200, 0, 100, 300],
+      ]);
+
+      await animationManager.completeAnimation();
+      expect(getBars(container)).toEqual([
+        [0, 180, 100, 120],
+        [200, 0, 100, 300],
+      ]);
+    });
+
+    it('should grow the bar whose value changes from zero, and leave the others alone', async () => {
+      const { container, animationManager } = await renderAndChangeData('horizontal', withoutB(0), full);
+
+      await animationManager.setAnimationProgress(0.5);
+      expect(getBars(container)).toEqual([
+        [0, 180, 100, 120],
+        [100, 180, 100, 120],
+        [200, 0, 100, 300],
+      ]);
+    });
+
+    it('should shrink the bar in vertical layout', async () => {
+      const { container, animationManager } = await renderAndChangeData('vertical', full, withoutB(0));
+
+      await animationManager.setAnimationProgress(0.5);
+      expect(getBars(container)).toEqual([
+        [0, 0, 120, 100],
+        [0, 100, 120, 100],
+        [0, 200, 300, 100],
+      ]);
+    });
+
+    it('should shrink all bars when all values change to zero', async () => {
+      const { container, animationManager } = await renderAndChangeData(
+        'horizontal',
+        full,
+        full.map(({ name }) => ({ name, value: 0 })),
+      );
+
+      await animationManager.setAnimationProgress(0.5);
+      expect(getBars(container)).toEqual([
+        [0, 240, 100, 60],
+        [100, 180, 100, 120],
+        [200, 150, 100, 150],
+      ]);
+
+      await animationManager.completeAnimation();
+      expect(getBars(container)).toEqual([]);
+    });
+
+    it('should keep the fill of an entry while its bar shrinks', async () => {
+      const definition = ({ id }: { id: string }) => <linearGradient id={id} />;
+      const [a, b] = full.map(row => ({ ...row, fill: { color: 'red', definition } }));
+      const { container, animationManager } = await renderAndChangeData('horizontal', [a, b], [a, { ...b, value: 0 }]);
+      const getFills = () => Array.from(getAllBarPaths(container)).map(bar => bar.getAttribute('fill'));
+      const getDefinitions = () =>
+        Array.from(container.querySelectorAll('linearGradient')).map(({ id }) => `url(#${id})`);
+
+      await animationManager.setAnimationProgress(0.5);
+      expect(getFills()).toHaveLength(2);
+      expect(getDefinitions()).toEqual(getFills());
+
+      await animationManager.completeAnimation();
+      expect(getFills()).toHaveLength(1);
+      expect(getDefinitions()).toEqual(getFills());
+    });
+
+    it('should remove a bar at once when its entry is not in the data anymore', async () => {
+      const { container, animationManager } = await renderAndChangeData('horizontal', full, full.slice(0, 2));
+
+      await animationManager.setAnimationProgress(0.5);
+      expect(getBars(container)).toEqual([
+        [0, 180, 125, 120],
+        [125, 60, 125, 240],
       ]);
     });
   });
