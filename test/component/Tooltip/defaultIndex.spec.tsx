@@ -1,7 +1,22 @@
-import { describe, it, expect } from 'vitest';
-import React from 'react';
+import { describe, it, expect, vi } from 'vitest';
+import React, { ReactNode } from 'react';
+import { render } from '@testing-library/react';
 import { createSelectorTestCase } from '../../helper/createSelectorTestCase';
-import { Bar, BarChart, Line, LineChart, Pie, PieChart, Tooltip, XAxis, YAxis } from '../../../src';
+import {
+  Bar,
+  BarChart,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
+  PolarAngleAxis,
+  Radar,
+  RadarChart,
+  Tooltip,
+  TooltipContentProps,
+  XAxis,
+  YAxis,
+} from '../../../src';
 import { PageData } from '../../_data';
 import { selectActiveIndex, selectActiveLabel, selectTooltipPayload } from '../../../src/state/selectors/selectors';
 import { expectTooltipPayload, showTooltip } from './tooltipTestHelpers';
@@ -205,6 +220,51 @@ describe('defaultIndex', () => {
           value: 2400,
         },
       ]);
+    });
+  });
+
+  describe.each([
+    {
+      chartName: 'LineChart',
+      renderChart: (tooltip: ReactNode) =>
+        render(
+          <LineChart width={400} height={400} data={PageData}>
+            <XAxis dataKey="name" />
+            <Line dataKey="uv" isAnimationActive={false} />
+            {tooltip}
+          </LineChart>,
+        ),
+    },
+    {
+      chartName: 'RadarChart',
+      renderChart: (tooltip: ReactNode) =>
+        render(
+          <RadarChart width={400} height={400} data={PageData}>
+            <PolarAngleAxis dataKey="name" />
+            <Radar dataKey="uv" isAnimationActive={false} />
+            {tooltip}
+          </RadarChart>,
+        ),
+    },
+  ])('when $chartName mounts', ({ renderChart }) => {
+    it('should call labelFormatter only with the label of the axis', () => {
+      const labelFormatter = vi.fn((label: ReactNode) => `label: ${label}`);
+      const { container } = renderChart(<Tooltip defaultIndex={3} labelFormatter={labelFormatter} />);
+
+      expect(new Set(labelFormatter.mock.calls.map(([label]) => label))).toEqual(new Set(['Page D']));
+      expectTooltipPayload(container, 'label: Page D', ['uv : 200']);
+    });
+
+    it('should tell content that it is active only together with the label and the payload', () => {
+      const content = vi.fn((_props: TooltipContentProps) => null);
+      renderChart(<Tooltip defaultIndex={3} content={content} />);
+
+      const activeCalls = content.mock.calls.map(([props]) => props).filter(({ active }) => active);
+      expect(activeCalls).not.toHaveLength(0);
+      activeCalls.forEach(({ label, payload }) => {
+        expect(label).toBe('Page D');
+        expect(payload).toHaveLength(1);
+      });
     });
   });
 });

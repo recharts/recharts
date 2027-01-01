@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { CSSProperties, ReactElement, ReactNode, useEffect } from 'react';
+import { CSSProperties, ReactElement, ReactNode, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   DefaultTooltipContent,
@@ -333,7 +333,7 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
   const defaultIndexAsString: string | null | undefined =
     typeof defaultIndex === 'number' ? String(defaultIndex) : defaultIndex;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     dispatch(
       setTooltipSettingsState({
         shared,
@@ -349,19 +349,26 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
   const accessibilityLayer = useAccessibilityLayer();
   const tooltipEventType = useTooltipEventType(shared);
 
+  /*
+   * On the first render, the axes and the graphical items are not in the store yet. The index from props would point
+   * to the implicit axis, which has no dataKey, so content and labelFormatter would receive the index as their label.
+   * The index from the store comes with the next render, and by then everything else is in the store too.
+   */
+  const defaultIndexFromRedux = useAppSelector(state => state.tooltip.settings.defaultIndex);
+
   const { activeIndex, isActive } =
-    useAppSelector(state => selectIsTooltipActive(state, tooltipEventType, trigger, defaultIndexAsString)) ?? {};
+    useAppSelector(state => selectIsTooltipActive(state, tooltipEventType, trigger, defaultIndexFromRedux)) ?? {};
 
   const payloadFromRedux = useAppSelector(state =>
-    selectTooltipPayload(state, tooltipEventType, trigger, defaultIndexAsString),
+    selectTooltipPayload(state, tooltipEventType, trigger, defaultIndexFromRedux),
   );
 
   const labelFromRedux = useAppSelector(state =>
-    selectActiveLabel(state, tooltipEventType, trigger, defaultIndexAsString),
+    selectActiveLabel(state, tooltipEventType, trigger, defaultIndexFromRedux),
   );
 
   const coordinate: Coordinate | undefined = useAppSelector(state =>
-    selectActiveCoordinate(state, tooltipEventType, trigger, defaultIndexAsString),
+    selectActiveCoordinate(state, tooltipEventType, trigger, defaultIndexFromRedux),
   );
   const payload: TooltipPayload | undefined = payloadFromRedux;
   const tooltipPortalFromContext = useTooltipPortal();
