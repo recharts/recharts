@@ -2,9 +2,10 @@ import { createSelector } from 'reselect';
 import type { RechartsRootState } from '../store';
 import type { NormalizedStackId } from '../../util/ChartUtils';
 import type { BarSettings } from '../types/BarSettings';
-import { selectUnfilteredCartesianItems } from './axisSelectors';
+import { selectDisplayedStackedData, selectUnfilteredCartesianItems } from './axisSelectors';
 import type { CartesianGraphicalItemSettings } from '../graphicalItemsSlice';
 import { selectBarRectangles } from './barSelectors';
+import { selectChartLayout } from '../../context/chartLayoutContext';
 import type { PanoramaId } from '../../context/PanoramaContext';
 
 const pickStackId = (state: RechartsRootState, stackId: NormalizedStackId): NormalizedStackId => stackId;
@@ -31,9 +32,18 @@ export const selectAllBarsInStack: (
   },
 );
 
-const selectAllBarIdsInStack = createSelector([selectAllBarsInStack], allBars => {
-  return allBars.map(bar => bar.id);
-});
+/** The same stack row can occur at different data indices in each Bar. */
+export const selectBarStackRowIndexes = (
+  state: RechartsRootState,
+  bar: Pick<BarSettings, 'id' | 'xAxisId' | 'yAxisId'>,
+  isPanorama: PanoramaId,
+): ReadonlyArray<number> | undefined => {
+  const stackedData =
+    selectChartLayout(state) === 'horizontal'
+      ? selectDisplayedStackedData(state, 'yAxis', bar.yAxisId, isPanorama)
+      : selectDisplayedStackedData(state, 'xAxis', bar.xAxisId, isPanorama);
+  return stackedData.rowIndexes[bar.id];
+};
 
 export type BarStackItem = {
   x: number;
@@ -73,12 +83,13 @@ const combineStackRects: (
   stackId: NormalizedStackId,
   isPanorama: PanoramaId,
 ) => ReadonlyArray<BarStackItem | undefined> = (state, stackId, isPanorama) => {
-  const allBarIds = selectAllBarIdsInStack(state, stackId, isPanorama);
+  const bars = selectAllBarsInStack(state, stackId, isPanorama);
   const stackRects: Array<BarStackItem | undefined> = [];
-  allBarIds.forEach(barId => {
-    const rectangles = selectBarRectangles(state, barId, isPanorama, undefined);
+  bars.forEach(bar => {
+    const rectangles = selectBarRectangles(state, bar.id, isPanorama, undefined);
+    const rowIndexes = selectBarStackRowIndexes(state, bar, isPanorama);
     rectangles?.forEach(rect => {
-      const rectIndex = rect.originalDataIndex;
+      const rectIndex = rowIndexes?.[rect.originalDataIndex] ?? rect.originalDataIndex;
       stackRects[rectIndex] = expandRectangle(stackRects[rectIndex], rect);
     });
   });

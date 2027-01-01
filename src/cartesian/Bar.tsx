@@ -66,6 +66,7 @@ import { SetErrorBarContext } from '../context/ErrorBarContext';
 import { GraphicalItemClipPath, useNeedsClip } from './GraphicalItemClipPath';
 import { useChartLayout } from '../context/chartLayoutContext';
 import { selectBarRectangles } from '../state/selectors/barSelectors';
+import { selectBarStackRowIndexes } from '../state/selectors/barStackSelectors';
 import { BaseAxisWithScale } from '../state/selectors/axisSelectors';
 import { useAppSelector } from '../state/hooks';
 import { usePanoramaId } from '../context/PanoramaContext';
@@ -812,6 +813,7 @@ function BarLabelListProvider({
 
 function BarRectangleWithActiveState(
   props: ShapeAnimationProps & {
+    clipIndex: number | undefined;
     shape: ActiveShape<BarShapeProps, SVGPathElement>;
     activeBar: ActiveShape<BarShapeProps, SVGPathElement>;
     baseProps: WithoutId<SVGPropsNoEvents<BarRectanglesProps>>;
@@ -929,7 +931,7 @@ function BarRectangleWithActiveState(
   if (shouldRenderInLayer) {
     return (
       <ZIndexLayer zIndex={DefaultZIndexes.activeBar}>
-        <BarStackClipLayer index={entry.originalDataIndex}>{content}</BarStackClipLayer>
+        <BarStackClipLayer index={props.clipIndex}>{content}</BarStackClipLayer>
       </ZIndexLayer>
     );
   }
@@ -964,6 +966,9 @@ function BarRectangleNeverActive(
   );
 }
 
+// Removed rectangles keep their old data index, which can now belong to a different stack row.
+const exitingBar = Symbol('exitingBar');
+
 function BarRectangles({
   data,
   props,
@@ -990,6 +995,11 @@ function BarRectangles({
   const onMouseLeaveFromContext = useMouseLeaveItemDispatch(onMouseLeaveFromProps);
   const onClickFromContext = useMouseClickItemDispatch(onItemClickFromProps, dataKey, id);
   const isBarOffScreen = useIsBarOffScreen(props);
+  const stackId = useStackId(undefined);
+  const isPanorama = usePanoramaId();
+  const rowIndexes = useAppSelector(state =>
+    stackId == null ? undefined : selectBarStackRowIndexes(state, props, isPanorama),
+  );
   const customShape = shape === defaultBarShape ? undefined : shape;
 
   if (!data) {
@@ -1013,9 +1023,11 @@ function BarRectangles({
           readEntryFill(entry.payload).fillObject == null
             ? entry
             : { ...entry, fill: getFillUrl(getEntryFillId(id, entry.originalDataIndex)) };
+        const clipIndex =
+          exitingBar in entry ? undefined : (rowIndexes?.[entry.originalDataIndex] ?? entry.originalDataIndex);
         return (
           <BarStackClipLayer
-            index={entry.originalDataIndex}
+            index={clipIndex}
             /*
              * Key by position only. x and y change on every animation frame, so a key built from
              * them remounts every rectangle on every frame (#8064). The index alone is unique (#5415).
@@ -1029,6 +1041,7 @@ function BarRectangles({
           >
             {activeBar ? (
               <BarRectangleWithActiveState
+                clipIndex={clipIndex}
                 shape={shape}
                 activeBar={activeBar}
                 baseProps={baseProps}
@@ -1087,12 +1100,13 @@ const defaultBarAnimateItems: AnimationInterpolateFn<BarRectangleItem, Cartesian
         return [
           {
             ...item.prev,
+            [exitingBar]: true,
             height: interpolate(item.prev.height, 0, animationElapsedTime),
             y: interpolate(item.prev.y, item.prev.y + item.prev.height, animationElapsedTime),
           },
         ];
       }
-      return [{ ...item.prev, width: interpolate(item.prev.width, 0, animationElapsedTime) }];
+      return [{ ...item.prev, [exitingBar]: true, width: interpolate(item.prev.width, 0, animationElapsedTime) }];
     }
     if (item.status === 'matched') {
       return [
@@ -1562,7 +1576,7 @@ export function computeBarRectangles({
 
       /*
        * Filter out 0-dimension rectangles early to avoid creating unnecessary component trees.
-       * BarStack clip-paths use originalDataIndex, so sparse filtered arrays remain index-stable.
+       * BarStack looks up the stack row using originalDataIndex, even after filtering.
        * Bars with a custom shape are not filtered out: the custom renderer may still draw something
        * visible at zero-dimension positions (e.g. horizontal lines in a BoxPlot).
        */

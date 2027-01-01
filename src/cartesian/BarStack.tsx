@@ -78,16 +78,16 @@ const getClipPathId = (stackId: NormalizedStackId, index: number): string => {
   return `recharts-bar-stack-clip-path-${stackId}-${index}`;
 };
 
-export const useBarStackClipPathUrl = (index: number): string | undefined => {
+export const useBarStackClipPathUrl = (index: number | undefined): string | undefined => {
   const barStackContext = useContext(BarStackContext);
-  if (barStackContext == null) {
+  if (barStackContext == null || index == null) {
     return undefined;
   }
   const { stackId } = barStackContext;
   return `url(#${getClipPathId(stackId, index)})`;
 };
 
-export const BarStackClipLayer = ({ index, ...rest }: LayerProps & { index: number }) => {
+export const BarStackClipLayer = ({ index, ...rest }: LayerProps & { index: number | undefined }) => {
   const clipPathUrl = useBarStackClipPathUrl(index);
   return <Layer className="recharts-bar-stack-layer" clipPath={clipPathUrl} {...rest} />;
 };
