@@ -392,6 +392,33 @@ export const WithMinPointSize = {
   },
 };
 
+// Only the three readings within the time window should appear, even with wide bars.
+export const NumericCategoryDomain = {
+  render: (args: Args) => (
+    <BarChart {...args}>
+      <XAxis dataKey="minute" type="number" domain={[10, 90]} allowDataOverflow />
+      <YAxis />
+      <Bar dataKey="count" fill="steelblue">
+        <LabelList dataKey="minute" position="top" />
+      </Bar>
+      <Tooltip />
+    </BarChart>
+  ),
+  args: {
+    ...getStoryArgsFromArgsTypesObject(BarChartArgs),
+    width: 500,
+    height: 300,
+    barSize: 40,
+    data: [
+      { minute: 9, count: 28 },
+      { minute: 25, count: 12 },
+      { minute: 50, count: 22 },
+      { minute: 75, count: 16 },
+      { minute: 91, count: 32 },
+    ],
+  },
+};
+
 export const OneDataPointPercentSize = {
   render: (args: Args) => {
     return (
