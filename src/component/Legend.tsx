@@ -365,8 +365,8 @@ function LegendImpl(outsideProps: Props) {
 
   const positionStyle: React.CSSProperties | undefined = positionResult
     ? {
-        width: 'max-content',
-        height: 'max-content',
+        width: widthFromProps ?? 'max-content',
+        height: heightFromProps ?? 'max-content',
         maxWidth: positionMaxWidth,
         maxHeight: positionMaxHeight,
         overflowY: 'auto',

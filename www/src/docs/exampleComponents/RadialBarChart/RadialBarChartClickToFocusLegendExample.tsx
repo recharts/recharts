@@ -131,7 +131,7 @@ export default function RadialBarChartClickToFocusLegendExample() {
     <SelectedLabelContext.Provider value={providerValue}>
       <RadialBarChart data={data} style={chartStyle} responsive>
         <RadialBar background dataKey="x" name="foo" shape={CustomSector} cornerRadius={10} stroke="none" />
-        <Legend width={120} height={140} position="right" content={LegendContent} />
+        <Legend position="right" content={LegendContent} />
         <RechartsDevtools />
       </RadialBarChart>
     </SelectedLabelContext.Provider>
