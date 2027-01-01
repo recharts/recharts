@@ -615,6 +615,73 @@ describe.each(chartsWithPointScale)('<Area /> as a child of $testName', ({ Chart
         expect.soft(curves[1]).toHaveAttribute('d', 'M5,5L127.5,5L250,5L372.5,5L495,5');
       });
     });
+
+    describe('range area with missing values', () => {
+      const rangeWithGap = [
+        { name: 'a', range: [20, 80] },
+        { name: 'b', range: [30, 90] },
+        { name: 'c', range: null },
+        { name: 'd', range: [30, 90] },
+        { name: 'e', range: [20, 80] },
+      ];
+
+      const getStrokePaths = (container: Element) =>
+        Array.from(container.querySelectorAll('.recharts-area-curve')).map(path => path.getAttribute('d'));
+
+      const getFillPaths = (container: Element) =>
+        Array.from(container.querySelectorAll('.recharts-area-area')).map(path => path.getAttribute('d'));
+
+      it('should leave a gap in both edges in horizontal layout', () => {
+        const { container } = render(
+          <ChartElement data={rangeWithGap}>
+            <Area dataKey="range" isAnimationActive={false} />
+            <XAxis dataKey="name" hide />
+            <YAxis hide domain={[0, 100]} />
+          </ChartElement>,
+        );
+        expect(getStrokePaths(container)).toEqual([
+          'M5,103L127.5,54M372.5,54L495,103',
+          'M5,397L127.5,348M372.5,348L495,397',
+        ]);
+        expect(getFillPaths(container)).toEqual([
+          'M5,103L127.5,54L127.5,348L5,397ZM372.5,54L495,103L495,397L372.5,348Z',
+        ]);
+      });
+
+      it('should leave a gap in both edges in vertical layout', () => {
+        const { container } = render(
+          <ChartElement layout="vertical" data={rangeWithGap}>
+            <Area dataKey="range" isAnimationActive={false} />
+            <XAxis type="number" hide domain={[0, 100]} />
+            <YAxis type="category" dataKey="name" hide />
+          </ChartElement>,
+        );
+        expect(getStrokePaths(container)).toEqual([
+          'M397,5L446,127.5M446,372.5L397,495',
+          'M103,5L152,127.5M152,372.5L103,495',
+        ]);
+        expect(getFillPaths(container)).toEqual([
+          'M397,5L446,127.5L152,127.5L103,5ZM446,372.5L397,495L103,495L152,372.5Z',
+        ]);
+      });
+
+      it('should connect the neighbours of the missing value in vertical layout with connectNulls', () => {
+        const { container } = render(
+          <ChartElement layout="vertical" data={rangeWithGap}>
+            <Area dataKey="range" connectNulls isAnimationActive={false} />
+            <XAxis type="number" hide domain={[0, 100]} />
+            <YAxis type="category" dataKey="name" hide />
+          </ChartElement>,
+        );
+        expect(getStrokePaths(container)).toEqual([
+          'M397,5L446,127.5L446,372.5L397,495',
+          'M103,5L152,127.5L152,372.5L103,495',
+        ]);
+        expect(getFillPaths(container)).toEqual([
+          'M397,5L446,127.5L446,372.5L397,495L103,495L152,372.5L152,127.5L103,5Z',
+        ]);
+      });
+    });
   });
   describe('with explicit ID prop', () => {
     const renderTestCase = createSelectorTestCase(({ children }) => (
