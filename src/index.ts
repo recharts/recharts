@@ -91,6 +91,8 @@ export type { RadialBarSectorProps } from './util/RadialBarUtils';
 
 export { Brush } from './cartesian/Brush';
 export type { Props as BrushProps, BrushTravellerType } from './cartesian/Brush';
+export { AlignZero } from './cartesian/AlignZero';
+export type { AlignZeroProps } from './cartesian/AlignZero';
 export { ZoomAndPan } from './chart/zoom/ZoomAndPan';
 export type { ZoomAndPanProps } from './chart/zoom/ZoomAndPan';
 export { ZoomWheel } from './chart/zoom/ZoomWheel';

@@ -97,7 +97,7 @@ describe('axes inside the Brush panorama', () => {
     );
 
     expect(axes).toEqual([
-      { xAxis: {}, yAxis: {}, zAxis: {} },
+      { xAxis: {}, yAxis: {}, zAxis: {}, tickAligners: [] },
       { angleAxis: {}, radiusAxis: {} },
     ]);
   });

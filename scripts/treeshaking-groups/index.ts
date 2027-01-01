@@ -10,6 +10,7 @@
  *   the imported component itself and any that are currently pulled in as side effects)
  */
 
+import { expectedInBundle as AlignZero } from './AlignZero';
 import { expectedInBundle as Area } from './Area';
 import { expectedInBundle as AreaChart } from './AreaChart';
 import { expectedInBundle as Bar } from './Bar';
@@ -48,6 +49,7 @@ import { expectedInBundle as YAxis } from './YAxis';
 import { expectedInBundle as ZAxis } from './ZAxis';
 
 export const treeshakingGroups: Record<string, ReadonlyArray<string>> = {
+  AlignZero,
   Area,
   AreaRevealShape: ['Curve', 'Layer', 'useChartLayout'],
   AreaChart,

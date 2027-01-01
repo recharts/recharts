@@ -1,3 +1,4 @@
+import { alignZeroApiExamples } from './AlignZero';
 import { areaChartApiExamples } from './AreaChart';
 import { barChartApiExamples } from './BarChart';
 import { cellApiExamples } from './Cell';
@@ -45,6 +46,7 @@ import useCartesianChartLayoutExamples from './useCartesianChartLayoutExamples.t
 import usePolarChartLayoutExamples from './usePolarChartLayoutExamples.ts';
 
 export const allApiExamples: Record<string, ReadonlyArray<ChartExample>> = {
+  AlignZero: alignZeroApiExamples,
   AreaChart: areaChartApiExamples,
   BarChart: barChartApiExamples,
   BarStack: barStackApiExamples,
