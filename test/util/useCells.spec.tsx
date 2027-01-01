@@ -86,6 +86,25 @@ describe('useCells', () => {
     expect(result.current[0]?.props.fill).toBe('orange');
   });
 
+  it('should return a new reference when an undefined Cell prop is removed', () => {
+    const { result, rerender } = renderUseCells(<Cell fill={undefined} />);
+    const first = result.current;
+
+    rerender({ children: <Cell /> });
+
+    expect(result.current).not.toBe(first);
+    expect(result.current[0]?.props).not.toHaveProperty('fill');
+  });
+
+  it('should return a new reference when an undefined Cell prop is replaced by another one', () => {
+    const { result, rerender } = renderUseCells(<Cell fill={undefined} />);
+    const first = result.current;
+
+    rerender({ children: <Cell stroke={undefined} /> });
+
+    expect(result.current).not.toBe(first);
+  });
+
   it('should return a new reference when a Cell is added', () => {
     const { result, rerender } = renderUseCells(<Cell fill="green" />);
     const first = result.current;

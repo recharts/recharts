@@ -9,6 +9,15 @@ import { propsAreEqual } from './propsAreEqual';
  */
 const noCells: ReadonlyArray<ReactElement> = [];
 
+/**
+ * Cell props are spread over the theme styles, so `<Cell fill={undefined} />` removes the theme fill and `<Cell />`
+ * keeps it. `propsAreEqual` reads both as undefined and calls them equal, so this looks at which props are there.
+ */
+function haveSameKeys(a: object, b: object): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every(key => key in b);
+}
+
 function cellsAreEqual(a: ReadonlyArray<ReactElement>, b: ReadonlyArray<ReactElement>): boolean {
   if (a === b) {
     return true;
@@ -18,7 +27,12 @@ function cellsAreEqual(a: ReadonlyArray<ReactElement>, b: ReadonlyArray<ReactEle
   }
   return a.every((cell, index) => {
     const other = b[index];
-    return other != null && cell.type === other.type && propsAreEqual(cell.props, other.props);
+    return (
+      other != null &&
+      cell.type === other.type &&
+      haveSameKeys(cell.props, other.props) &&
+      propsAreEqual(cell.props, other.props)
+    );
   });
 }
 

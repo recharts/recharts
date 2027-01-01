@@ -191,4 +191,39 @@ describe('Funnel Tooltip and Legend entry colors (issue #7975)', () => {
     expect(getTooltipItemColor(container)).toBe('rgb(255, 0, 0)');
     expect(getLegendIconColors(container)).toEqual(['#ff0000', 'purple', 'purple', 'purple', 'purple']);
   });
+
+  it('should prefer every explicit style prop over the theme', () => {
+    const explicitStyles = {
+      fill: 'red',
+      fillOpacity: 0.1,
+      stroke: 'black',
+      strokeOpacity: 0.2,
+      strokeWidth: 7,
+      strokeDasharray: '1 2',
+    };
+    const themeStyles = {
+      fill: 'blue',
+      fillOpacity: 0.8,
+      stroke: 'white',
+      strokeOpacity: 0.9,
+      strokeWidth: 3,
+      strokeDasharray: '5 5',
+    };
+    const { container } = rechartsTestRender(
+      <RechartsThemeProvider value={{ graphicalItems: [themeStyles] }}>
+        <MyChart funnelProps={explicitStyles} />
+      </RechartsThemeProvider>,
+    );
+
+    const trapezoids = container.querySelectorAll('.recharts-trapezoid');
+    expect(trapezoids).toHaveLength(data.length);
+    trapezoids.forEach(trapezoid => {
+      expect(trapezoid).toHaveAttribute('fill', 'red');
+      expect(trapezoid).toHaveAttribute('fill-opacity', '0.1');
+      expect(trapezoid).toHaveAttribute('stroke', 'black');
+      expect(trapezoid).toHaveAttribute('stroke-opacity', '0.2');
+      expect(trapezoid).toHaveAttribute('stroke-width', '7');
+      expect(trapezoid).toHaveAttribute('stroke-dasharray', '1 2');
+    });
+  });
 });
