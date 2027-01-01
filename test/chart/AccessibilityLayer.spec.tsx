@@ -537,6 +537,66 @@ describe.each([true, undefined])('AccessibilityLayer with accessibilityLayer=%s'
       });
     });
 
+    describe('points outside of the domain of a numeric XAxis', () => {
+      const ChartWithDomain = ({ data }: { data: ReadonlyArray<{ x: number; uv: number }> }) => (
+        <LineChart width={500} height={300} data={data} accessibilityLayer={accessibilityLayer}>
+          <Line dataKey="uv" />
+          <Tooltip />
+          <XAxis dataKey="x" type="number" domain={[15, 45]} allowDataOverflow />
+          <YAxis />
+        </LineChart>
+      );
+
+      test('starts at the first point inside the domain, and stays at the last one', () => {
+        const { container } = render(
+          <ChartWithDomain
+            data={[
+              { x: 10, uv: 1 },
+              { x: 20, uv: 2 },
+              { x: 30, uv: 3 },
+              { x: 50, uv: 5 },
+            ]}
+          />,
+        );
+        const svg = getMainSurface(container);
+
+        act(() => svg.focus());
+        expectTooltipPayload(container, '20', ['uv : 2']);
+
+        arrowRight(svg);
+        expectTooltipPayload(container, '30', ['uv : 3']);
+
+        arrowRight(svg);
+        expectTooltipPayload(container, '30', ['uv : 3']);
+
+        arrowLeft(svg);
+        arrowLeft(svg);
+        expectTooltipPayload(container, '20', ['uv : 2']);
+      });
+
+      test('passes over a point outside of the domain that is between two points inside', () => {
+        const { container } = render(
+          <ChartWithDomain
+            data={[
+              { x: 20, uv: 2 },
+              { x: 50, uv: 5 },
+              { x: 30, uv: 3 },
+            ]}
+          />,
+        );
+        const svg = getMainSurface(container);
+
+        act(() => svg.focus());
+        expectTooltipPayload(container, '20', ['uv : 2']);
+
+        arrowRight(svg);
+        expectTooltipPayload(container, '30', ['uv : 3']);
+
+        arrowLeft(svg);
+        expectTooltipPayload(container, '20', ['uv : 2']);
+      });
+    });
+
     const BugExample = () => {
       const [toggle, setToggle] = useState(true);
 

@@ -7,12 +7,7 @@ import {
   ListenerMiddlewareInstance,
   ThunkDispatch,
 } from '@reduxjs/toolkit';
-import {
-  addTooltipEntrySettings,
-  replaceTooltipEntrySettings,
-  setKeyboardInteraction,
-  TooltipInteractionState,
-} from './tooltipSlice';
+import { addTooltipEntrySettings, replaceTooltipEntrySettings, setKeyboardInteraction } from './tooltipSlice';
 import { Coordinate } from '../util/types';
 import { AppDispatch, RechartsRootState } from './store';
 import {
@@ -122,32 +117,13 @@ keyboardEventsMiddleware.startListening({
         const movement = key === 'ArrowRight' ? 1 : -1;
         let next: VisibleKeyboardIndex | undefined;
         if (isOutsideDomain) {
-          const axisDataKey = selectTooltipAxisDataKey(currentState);
-          const domain = selectTooltipAxisDomain(currentState);
-          const effectiveMovement = movement * directionMultiplier;
-
-          // Build a minimal TooltipInteractionState for the candidate-index check.
-          const mkInteraction = (i: number): TooltipInteractionState => ({
-            active: false,
-            index: String(i),
-            dataKey: undefined,
-            graphicalItemId: undefined,
-            coordinate: undefined,
-          });
-
-          const start = effectiveMovement > 0 ? 0 : displayedData.length - 1;
-          for (let i = start; i >= 0 && i < displayedData.length; i += effectiveMovement) {
-            if (combineActiveTooltipIndex(mkInteraction(i), displayedData, axisDataKey, domain) != null) {
-              next = selectVisibleKeyboardIndex(currentState, tooltipEventType, i);
-              if (next != null) {
-                break;
-              }
-            }
-          }
+          const step = movement * directionMultiplier > 0 ? 1 : -1;
+          const from = step > 0 ? -1 : displayedData.length;
+          next = findNextVisibleIndex(currentState, tooltipEventType, from, step, displayedData.length);
         } else {
           const dataLength = tooltipTicks?.length || displayedData.length;
-          // Skip the points zoomed out of view. From a point that is itself out of view, go to the
-          // nearest visible one first.
+          // Skip the points outside of the domain, or zoomed out of view. From a point that is itself
+          // out of view, go to the nearest visible one first.
           next =
             selectVisibleKeyboardIndex(currentState, tooltipEventType, currentIndex) == null
               ? findNearestVisibleIndex(currentState, tooltipEventType, currentIndex, dataLength)
