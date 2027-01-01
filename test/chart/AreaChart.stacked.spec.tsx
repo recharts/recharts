@@ -1299,6 +1299,37 @@ describe('AreaChart stacked', () => {
     });
   });
 
+  describe('with stackOffset="expand" and a domain on the stacked YAxis', () => {
+    const data = [
+      { name: 'a', uv: 90, pv: 10 },
+      { name: 'b', uv: 80, pv: 20 },
+    ];
+
+    it.each([
+      { domain: undefined, allowDataOverflow: false, expected: [0, 1] },
+      { domain: [0.5, 1], allowDataOverflow: true, expected: [0.5, 1] },
+      { domain: [0, 1.2], allowDataOverflow: false, expected: [0, 1.2] },
+      { domain: ['dataMin', 'dataMax + 0.5'], allowDataOverflow: false, expected: [0, 1.5] },
+      // without allowDataOverflow, the domain never gets smaller than the data
+      { domain: [0.5, 1], allowDataOverflow: false, expected: [0, 1] },
+    ] satisfies ReadonlyArray<{ domain: AxisDomain | undefined; allowDataOverflow: boolean; expected: unknown }>)(
+      'should use the domain $expected when domain=$domain and allowDataOverflow=$allowDataOverflow',
+      ({ domain, allowDataOverflow, expected }) => {
+        const renderTestCase = createSelectorTestCase(({ children }) => (
+          <AreaChart width={400} height={300} data={data} stackOffset="expand">
+            <XAxis dataKey="name" />
+            <YAxis domain={domain} allowDataOverflow={allowDataOverflow} />
+            <Area dataKey="uv" stackId="1" />
+            <Area dataKey="pv" stackId="1" />
+            {children}
+          </AreaChart>
+        ));
+        const { spy } = renderTestCase(state => selectAxisDomain(state, 'yAxis', defaultAxisId, false));
+        expectLastCalledWith(spy, expected);
+      },
+    );
+  });
+
   describe('with stackOffset="expand" and a second, unstacked YAxis', () => {
     const data = [
       { name: 'a', uv: 10, pv: 30, price: 120 },
