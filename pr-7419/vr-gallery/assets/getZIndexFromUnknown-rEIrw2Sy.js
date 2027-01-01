@@ -1,0 +1,1 @@
+import{bt as e}from"./Text-C3HiXlId.js";function t(t,n){return t&&typeof t==`object`&&`zIndex`in t&&typeof t.zIndex==`number`&&e(t.zIndex)?t.zIndex:n}export{t};

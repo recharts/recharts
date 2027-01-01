@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-Dxh6kD9_.js";import{Ot as t}from"./zIndexSlice-Bm3BSw0t.js";function e(n,e){return n&&typeof n==`object`&&`zIndex`in n&&typeof n.zIndex==`number`&&t(n.zIndex)?n.zIndex:e}function r(){return(r=n((()=>{})))()}export{r as n,e as t};
