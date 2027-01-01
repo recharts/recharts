@@ -32,7 +32,8 @@ export const combineCoordinateForDefaultIndex = (
   if (maybePosition != null) {
     return maybePosition;
   }
-  const tick = tooltipTicks?.[Number(defaultIndex)];
+  const indexAsNumber = Number(defaultIndex);
+  const tick = tooltipTicks?.find(item => item.index === indexAsNumber);
   if (!tick) {
     return undefined;
   }

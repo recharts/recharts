@@ -13,7 +13,7 @@ import {
   setKeyboardInteraction,
   TooltipInteractionState,
 } from './tooltipSlice';
-import { Coordinate } from '../util/types';
+import { Coordinate, TickItem } from '../util/types';
 import { AppDispatch, RechartsRootState } from './store';
 import {
   selectTooltipAxisDomain,
@@ -34,6 +34,27 @@ import {
 
 function coordinatesEqual(a: Coordinate | undefined, b: Coordinate | undefined): boolean {
   return a === b || (a != null && b != null && a.x === b.x && a.y === b.y);
+}
+
+/**
+ * Upper exclusive bound for keyboard tooltip indices. When some rows have no position on the axis,
+ * `tooltipTicks` omits them while preserving each remaining tick's original `index`, so the highest
+ * reachable index can exceed `tooltipTicks.length - 1`.
+ */
+function getKeyboardIndexCount(tooltipTicks: ReadonlyArray<TickItem> | undefined, displayedDataLength: number): number {
+  if (tooltipTicks != null && tooltipTicks.length > 0) {
+    let maxIndex = -1;
+    for (let i = 0; i < tooltipTicks.length; i++) {
+      const tickIndex = tooltipTicks[i]?.index;
+      if (tickIndex != null && tickIndex > maxIndex) {
+        maxIndex = tickIndex;
+      }
+    }
+    if (maxIndex >= 0) {
+      return maxIndex + 1;
+    }
+  }
+  return displayedDataLength;
 }
 
 export const keyDownAction = createAction<KeyboardEvent['key']>('keyDown');
@@ -145,7 +166,7 @@ keyboardEventsMiddleware.startListening({
             }
           }
         } else {
-          const dataLength = tooltipTicks?.length || displayedData.length;
+          const dataLength = getKeyboardIndexCount(tooltipTicks, displayedData.length);
           // Skip the points zoomed out of view. From a point that is itself out of view, go to the
           // nearest visible one first.
           next =
@@ -214,7 +235,7 @@ keyboardEventsMiddleware.startListening({
     }
     if (keyboardInteraction.index == null) {
       const tooltipEventType = selectTooltipEventType(state, state.tooltip.settings.shared);
-      const dataLength = selectTooltipAxisTicks(state)?.length || selectTooltipDisplayedData(state).length;
+      const dataLength = getKeyboardIndexCount(selectTooltipAxisTicks(state), selectTooltipDisplayedData(state).length);
       // Start at the first visible point. While every point is zoomed out of view, start at the first
       // point anyway: the tooltip stays hidden until that point comes back into view.
       const first = findNearestVisibleIndex(state, tooltipEventType, 0, Math.max(dataLength, 1));
