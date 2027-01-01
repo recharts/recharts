@@ -8,16 +8,14 @@ function chooseAppropriateMouseInteraction(
   tooltipEventType: TooltipEventType,
   trigger: TooltipTrigger,
 ): TooltipInteractionState | undefined {
+  let interaction = tooltipState.itemInteraction;
   if (tooltipEventType === 'axis') {
-    if (trigger === 'click') {
-      return tooltipState.axisInteraction.click;
-    }
-    return tooltipState.axisInteraction.hover;
+    interaction = tooltipState.axisInteraction;
   }
   if (trigger === 'click') {
-    return tooltipState.itemInteraction.click;
+    return interaction.click;
   }
-  return tooltipState.itemInteraction.hover;
+  return interaction.hover;
 }
 
 /**
