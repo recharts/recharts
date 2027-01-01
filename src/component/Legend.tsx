@@ -142,7 +142,7 @@ export type LegendItemSorter = 'value' | 'dataKey' | ((item: LegendPayload) => n
 /**
  * @public
  */
-export type Props = Omit<DefaultLegendContentProps, 'payload' | 'ref' | 'verticalAlign' | 'layout'> & {
+export type Props = Omit<DefaultLegendContentProps, 'payload' | 'ref' | 'verticalAlign' | 'layout' | 'wrapperStyle'> & {
   /**
    * Renders the content of the legend.
    *

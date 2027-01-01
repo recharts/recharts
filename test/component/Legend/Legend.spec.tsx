@@ -1145,6 +1145,36 @@ describe('<Legend />', () => {
       ]);
     });
 
+    it('should use wrapperStyle color for legend labels instead of the Line stroke', () => {
+      const { container } = rechartsTestRender(
+        <LineChart width={600} height={300} data={categoricalData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+          <Legend iconType="plainline" wrapperStyle={{ color: '#666' }} />
+          <Line type="monotone" dataKey="pv" stroke="#8884d8" activeDot={{ r: 8 }} strokeDasharray="5 5" />
+          <Line type="monotone" dataKey="uv" stroke="#82ca9d" />
+        </LineChart>,
+      );
+
+      expectLegendLabels(container, [
+        { fill: 'none', textContent: 'pv', textColor: 'rgb(102, 102, 102)' },
+        { fill: 'none', textContent: 'uv', textColor: 'rgb(102, 102, 102)' },
+      ]);
+    });
+
+    it('should prefer labelStyle color over wrapperStyle color for legend labels', () => {
+      const { container } = rechartsTestRender(
+        <LineChart width={600} height={300} data={categoricalData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+          <Legend iconType="plainline" wrapperStyle={{ color: '#666' }} labelStyle={{ color: '#333' }} />
+          <Line type="monotone" dataKey="pv" stroke="#8884d8" />
+          <Line type="monotone" dataKey="uv" stroke="#82ca9d" />
+        </LineChart>,
+      );
+
+      expectLegendLabels(container, [
+        { fill: 'none', textContent: 'pv', textColor: 'rgb(51, 51, 51)' },
+        { fill: 'none', textContent: 'uv', textColor: 'rgb(51, 51, 51)' },
+      ]);
+    });
+
     it('should not forward ID and className to the DOM', () => {
       // This is arguably a bug - so this test is just documenting the current behavior
       const { container } = rechartsTestRender(
