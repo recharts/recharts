@@ -12,7 +12,10 @@ export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)
 
 export function run(command: string, args: ReadonlyArray<string>, cwd: string, env?: NodeJS.ProcessEnv): void {
   console.log(`$ ${command} ${args.join(' ')}${cwd === repoRoot ? '' : `  (in ${cwd})`}`);
-  execFileSync(command, args, { cwd, stdio: 'inherit', env: env ?? process.env });
+  // npm is a .cmd file on Windows, and execFileSync can only start those through cmd.exe
+  const [file, fileArgs] =
+    command === 'npm' && process.platform === 'win32' ? ['cmd.exe', ['/c', command, ...args]] : [command, args];
+  execFileSync(file, fileArgs, { cwd, stdio: 'inherit', env: env ?? process.env });
 }
 
 export function git(args: ReadonlyArray<string>): string {
