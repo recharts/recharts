@@ -2,8 +2,8 @@ import React, { ReactNode, useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { act } from '@testing-library/react';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
-import { Area, AreaChart, CartesianLayout, Legend, XAxis, YAxis } from '../../src';
-import type { AnimationInterpolateFn, AreaPointItem } from '../../src';
+import { Area, AreaChart, AreaRevealShape, CartesianLayout, Legend, XAxis, YAxis } from '../../src';
+import type { AnimationInterpolateFn, AreaPointItem, AreaProps, AreaRevealShapeProps } from '../../src';
 import { PageData } from '../_data';
 import { mockSequenceOfGetBoundingClientRect } from '../helper/mockGetBoundingClientRect';
 import { expectAreaCurve, ExpectedArea } from '../helper/expectAreaCurve';
@@ -414,15 +414,25 @@ describe('Area animation', () => {
         });
       }
 
-      it.fails('should continue growing the clipPath rect where it left off', async () => {
-        /*
-         * There is a bug in Area where interrupting the initial animation
-         * will stop rendering the clipPath completely and as a result
-         * the animation will "jump" to be fully rendered in a single frame.
-         */
+      it('should continue growing the clipPath rect where it left off', async () => {
         const { container, animationManager } = renderTestCase();
         await prime(container, animationManager);
-        return horizontalClipPathAnimation(container, animationManager);
+        expect(getClipPathRect(container)).toHaveAttribute('width', '27');
+        expect(await horizontalClipPathAnimation(container, animationManager)).toEqual(['27', '36', '45', '90']);
+      });
+
+      it('should not hide the area again when the next data change comes after the entrance', async () => {
+        const { container, animationManager } = renderTestCase();
+        await prime(container, animationManager);
+        await animationManager.completeAnimation();
+        const button = container.querySelector('button');
+        assertNotNull(button);
+        act(() => {
+          button.click();
+        });
+        await animationManager.setAnimationProgress(0.1);
+        expect(animationManager.isAnimating()).toBe(true);
+        expect(container.querySelector('.recharts-area clipPath rect')).toBeNull();
       });
 
       it('should hide labels during the animation', async () => {
@@ -589,6 +599,134 @@ describe('Area animation', () => {
     });
   });
 
+  describe('when changing animationDuration after the entrance', () => {
+    const renderTestCase = createSelectorTestCase(({ children }) => {
+      const [duration, setDuration] = useState(1500);
+      return (
+        <div>
+          <button type="button" onClick={() => setDuration(500)}>
+            Change duration
+          </button>
+          <AreaChart data={PageData} width={100} height={100}>
+            <Area dataKey="uv" animationEasing="linear" animationDuration={duration} />
+            {children}
+          </AreaChart>
+        </div>
+      );
+    });
+
+    it('should keep the whole area visible', async () => {
+      const { container, animationManager } = renderTestCase();
+      await animationManager.completeAnimation();
+      const button = container.querySelector('button');
+      assertNotNull(button);
+      act(() => {
+        button.click();
+      });
+      await animationManager.setAnimationProgress(0.1);
+      expect(animationManager.isAnimating()).toBe(true);
+      expect(container.querySelector('.recharts-area clipPath rect')).toBeNull();
+    });
+  });
+
+  describe('reveal of the default shape', () => {
+    const renderTestCase = (
+      areaProps: Pick<AreaProps<unknown, number>, 'shape' | 'animationEasing'>,
+      datasets = [PageData, [...PageData]],
+    ) => {
+      const { container, animationManager } = createSelectorTestCase(({ children }) => {
+        const [step, setStep] = useState(0);
+        return (
+          <div>
+            <button type="button" onClick={() => setStep(step + 1)}>
+              Change data
+            </button>
+            <AreaChart data={datasets[step]} width={100} height={100}>
+              <Area dataKey="uv" animationEasing="linear" {...areaProps} />
+              {children}
+            </AreaChart>
+          </div>
+        );
+      })();
+      const changeData = () => {
+        const button = container.querySelector('button');
+        assertNotNull(button);
+        act(() => {
+          button.click();
+        });
+      };
+      const getRevealedWidth = () => {
+        const width = container.querySelector('.recharts-area clipPath rect')?.getAttribute('width');
+        return width == null ? null : Number(width);
+      };
+      return { animationManager, changeData, getRevealedWidth };
+    };
+
+    it.each([{ shape: undefined }, { shape: true }, { shape: { strokeWidth: 2 } }, { shape: AreaRevealShape }])(
+      'should continue when interrupted, with shape=$shape',
+      async ({ shape }) => {
+        const { animationManager, changeData, getRevealedWidth } = renderTestCase({ shape });
+        await animationManager.setAnimationProgress(0.3);
+        changeData();
+        await animationManager.setAnimationProgress(0.1);
+        expect(getRevealedWidth()).toBeCloseTo(36);
+      },
+    );
+
+    it('should not start when interrupted, if the shape turns isEntrance off', async () => {
+      const WithoutEntrance = (props: AreaRevealShapeProps) => <AreaRevealShape {...props} isEntrance={false} />;
+      const { animationManager, changeData, getRevealedWidth } = renderTestCase({ shape: WithoutEntrance });
+      await animationManager.setAnimationProgress(0.3);
+      changeData();
+      await animationManager.setAnimationProgress(0.1);
+      expect(getRevealedWidth()).toBeNull();
+    });
+
+    it('should follow the elapsed time on every update, if the shape turns isEntrance on', async () => {
+      const { animationManager, changeData, getRevealedWidth } = renderTestCase({
+        shape: <AreaRevealShape isEntrance />,
+      });
+      await animationManager.completeAnimation();
+      changeData();
+      await animationManager.setAnimationProgress(0.5);
+      expect(getRevealedWidth()).toBeCloseTo(45);
+    });
+
+    it('should follow an easing that goes above 1 and back', async () => {
+      const animationEasing = (t: number) => (t < 0.5 ? t * 3 : 0.9);
+      const { animationManager, getRevealedWidth } = renderTestCase({ animationEasing });
+      await animationManager.setAnimationProgress(0.4);
+      expect(getRevealedWidth()).toBeCloseTo(108);
+      await animationManager.setAnimationProgress(0.6);
+      expect(getRevealedWidth()).toBeCloseTo(81);
+    });
+
+    it('should not hide the area again when an easing goes above 1 and back after an interruption', async () => {
+      const animationEasing = (t: number) => (t < 0.5 ? t * 3 : 0.9);
+      const { animationManager, changeData, getRevealedWidth } = renderTestCase({ animationEasing });
+      await animationManager.setAnimationProgress(0.01);
+      changeData();
+      await animationManager.setAnimationProgress(0.1);
+      expect(getRevealedWidth()).toBeCloseTo(29.7);
+      await animationManager.setAnimationProgress(0.4);
+      expect(getRevealedWidth()).toBeCloseTo(90);
+      await animationManager.setAnimationProgress(0.6);
+      expect(getRevealedWidth()).toBeNull();
+    });
+
+    it('should not continue after an animation that ended without the shape', async () => {
+      // an Area with one point does not render its shape
+      const datasets = [PageData, PageData.slice(0, 1), PageData];
+      const { animationManager, changeData, getRevealedWidth } = renderTestCase({}, datasets);
+      await animationManager.setAnimationProgress(0.3);
+      changeData();
+      await animationManager.completeAnimation();
+      changeData();
+      await animationManager.setAnimationProgress(0.1);
+      expect(getRevealedWidth()).toBeNull();
+    });
+  });
+
   describe('with <Legend /> sibling', () => {
     const renderTestCase = createSelectorTestCase(({ children }) => (
       <AreaChart data={PageData} width={100} height={100}>
@@ -647,6 +785,35 @@ describe('Area animation', () => {
 
       const customShapes = container.querySelectorAll('.custom-area-shape');
       expect(customShapes.length).toBeGreaterThan(0);
+    });
+
+    it('should pass isEntrance=false to custom shape when new data interrupts the entrance', async () => {
+      const { container, animationManager } = createSelectorTestCase(({ children }) => {
+        const [data, setData] = useState(PageData);
+        return (
+          <div>
+            <button type="button" onClick={() => setData([...PageData])}>
+              Change data
+            </button>
+            <AreaChart width={100} height={100} data={data}>
+              {/* eslint-disable-next-line react/jsx-no-bind */}
+              <Area dataKey="uv" animationEasing="linear" shape={CustomShape} />
+              {children}
+            </AreaChart>
+          </div>
+        );
+      })();
+      await animationManager.setAnimationProgress(0.3);
+      const button = container.querySelector('button');
+      assertNotNull(button);
+      act(() => {
+        button.click();
+      });
+      await animationManager.setAnimationProgress(0.1);
+
+      const shape = container.querySelector('.custom-area-shape');
+      expect(shape).toHaveAttribute('data-is-animating', 'true');
+      expect(shape).toHaveAttribute('data-is-entrance', 'false');
     });
 
     it('should pass animationElapsedTime, isAnimating, isEntrance props to custom shape', async () => {

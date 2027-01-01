@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { createContext, MutableRefObject, useContext, useLayoutEffect, useRef } from 'react';
 import { isNumber } from '../util/DataUtils';
 import { Curve, BaseLineType, Props as CurveProps } from '../shape/Curve';
 import { CartesianLayout, LayoutType, ShapeAnimationProps } from '../util/types';
@@ -99,6 +100,38 @@ function RevealClipRect({ alpha, layout, points, baseLine, strokeWidth }: ClipRe
 }
 
 /**
+ * Remembers how much of the Area was revealed last, from 0 to 1.
+ * Every animation mounts a new shape, and when new data interrupts the entrance then the new shape continues from here.
+ */
+export const RevealedRatioContext = createContext<MutableRefObject<number> | null>(null);
+
+/**
+ * @returns how much of the area to reveal, or null if there is nothing to hide
+ */
+function useVisibleRatio(isAnimating: boolean, isEntrance: boolean, animationElapsedTime: number): number | null {
+  const revealedRatioRef = useContext(RevealedRatioContext);
+  const startingRatio = useRef(revealedRatioRef?.current ?? 0).current;
+  const isInterrupted = startingRatio > 0 && revealedRatioRef != null && revealedRatioRef.current < 1;
+
+  let visibleRatio: number | null = null;
+  if (isAnimating || animationElapsedTime < 1) {
+    if (isEntrance) {
+      visibleRatio = animationElapsedTime;
+    } else if (isInterrupted) {
+      visibleRatio = Math.min(startingRatio + animationElapsedTime, 1);
+    }
+  }
+
+  useLayoutEffect(() => {
+    if (revealedRatioRef != null) {
+      revealedRatioRef.current = visibleRatio ?? 1;
+    }
+  }, [revealedRatioRef, visibleRatio]);
+
+  return visibleRatio;
+}
+
+/**
  * @since 3.9
  * @public
  */
@@ -142,6 +175,7 @@ export function AreaRevealShape(props: AreaRevealShapeProps): React.ReactElement
   const layout: CartesianLayout = layoutProp === 'vertical' ? 'vertical' : 'horizontal';
   const finalConnectNulls = connectNulls ?? false;
   const clipId = useId();
+  const visibleRatio = useVisibleRatio(isAnimating, isEntrance, animationElapsedTime);
 
   const { id, baseLine, ...propsWithoutIdBaseline } = restProps;
   const strokeSvgProps = svgPropertiesNoEvents(propsWithoutIdBaseline);
@@ -184,13 +218,13 @@ export function AreaRevealShape(props: AreaRevealShapeProps): React.ReactElement
     />
   );
 
-  if (isEntrance && (isAnimating || animationElapsedTime < 1)) {
+  if (visibleRatio != null) {
     return (
       <Layer>
         <defs>
           <clipPath id={clipId}>
             <RevealClipRect
-              alpha={animationElapsedTime}
+              alpha={visibleRatio}
               points={restProps.points ?? EMPTY_POINTS}
               baseLine={baseLine}
               layout={layout}

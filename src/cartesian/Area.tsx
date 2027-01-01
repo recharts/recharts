@@ -69,7 +69,7 @@ import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
 import { propsAreEqual } from '../util/propsAreEqual';
 import { AxisId } from '../state/cartesianAxisSlice';
 import { StackDataPoint } from '../util/stacks/stackTypes';
-import { AreaRevealShape, AreaRevealShapeProps } from './AreaRevealShape';
+import { AreaRevealShape, AreaRevealShapeProps, RevealedRatioContext } from './AreaRevealShape';
 import { ColorGraphicalItemStyle, ColorStyles2D } from '../theme/themeFill';
 import { RechartsFill } from '../fill/RechartsFill';
 import {
@@ -845,6 +845,7 @@ function AreaWithAnimation({
   // Animate in un-zoomed positions; every frame is projected with the current zoom before rendering.
   const { points: animatedPoints, baseLine: animatedBaseLine } = zoomAware.geometry;
   const baseLineAnimationState = useAnimationStartSnapshot(animationInput, previousBaselineRef);
+  const revealedRatioRef = useRef(0);
 
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks(
     props.onAnimationStart,
@@ -867,53 +868,59 @@ function AreaWithAnimation({
   }
 
   return (
-    <AnimatedItems
-      animationInput={animationInput}
-      animationIdPrefix="recharts-area-"
-      items={animatedPoints}
-      previousItemsRef={previousPointsRef}
-      isAnimationActive={isAnimationActive}
-      animationBegin={animationBegin}
-      animationDuration={animationDuration}
-      animationEasing={animationEasing}
-      onAnimationStart={handleAnimationStart}
-      onAnimationEnd={handleAnimationEnd}
-      animationInterpolateFn={zoomAwareInterpolate}
-      isFinalFrameTarget={animationInterpolateFn === defaultAreaAnimateItems}
-      animationMatchBy={animationMatchBy}
-      layout={layout}
-    >
-      {(stepPoints, animationElapsedTime, isEntrance) => {
-        let stepBaseLine: number | ReadonlyArray<NullableCoordinate> | undefined;
-        if (animationElapsedTime === 1) {
-          stepBaseLine = animatedBaseLine;
-        } else if (Array.isArray(animatedBaseLine)) {
-          stepBaseLine = zoomAwareInterpolate(baseLineAnimationItems, animationElapsedTime, layout);
-        } else {
-          stepBaseLine = isEntrance
-            ? animatedBaseLine
-            : interpolateScalarBaseLine(animatedBaseLine, prevBaseLine, animationElapsedTime);
-        }
-        baseLineAnimationState.syncStepValue(stepBaseLine, animationElapsedTime);
-        const frame = zoomAware.toZoomed({ points: stepPoints, baseLine: stepBaseLine }, animationElapsedTime);
-        return (
-          <AreaLabelListProvider showLabels={!isAnimating} points={points}>
-            {props.children}
-            <StaticArea
-              points={frame.points}
-              baseLine={frame.baseLine}
-              needClip={needClip}
-              clipPathId={clipPathId}
-              props={props}
-              animationElapsedTime={animationElapsedTime}
-              isAnimating={isAnimating || animationElapsedTime < 1}
-              isEntrance={isEntrance}
-            />
-            <LabelListFromLabelProp label={props.label} />
-          </AreaLabelListProvider>
-        );
-      }}
-    </AnimatedItems>
+    <RevealedRatioContext.Provider value={revealedRatioRef}>
+      <AnimatedItems
+        animationInput={animationInput}
+        animationIdPrefix="recharts-area-"
+        items={animatedPoints}
+        previousItemsRef={previousPointsRef}
+        isAnimationActive={isAnimationActive}
+        animationBegin={animationBegin}
+        animationDuration={animationDuration}
+        animationEasing={animationEasing}
+        onAnimationStart={handleAnimationStart}
+        onAnimationEnd={handleAnimationEnd}
+        animationInterpolateFn={zoomAwareInterpolate}
+        isFinalFrameTarget={animationInterpolateFn === defaultAreaAnimateItems}
+        animationMatchBy={animationMatchBy}
+        layout={layout}
+      >
+        {(stepPoints, animationElapsedTime, isEntrance) => {
+          let stepBaseLine: number | ReadonlyArray<NullableCoordinate> | undefined;
+          if (animationElapsedTime === 1) {
+            stepBaseLine = animatedBaseLine;
+          } else if (Array.isArray(animatedBaseLine)) {
+            stepBaseLine = zoomAwareInterpolate(baseLineAnimationItems, animationElapsedTime, layout);
+          } else {
+            stepBaseLine = isEntrance
+              ? animatedBaseLine
+              : interpolateScalarBaseLine(animatedBaseLine, prevBaseLine, animationElapsedTime);
+          }
+          baseLineAnimationState.syncStepValue(stepBaseLine, animationElapsedTime);
+          if (animationElapsedTime === 1 && !isAnimating) {
+            // The shape can be missing when the animation ends, for example when there is only one point.
+            revealedRatioRef.current = 1;
+          }
+          const frame = zoomAware.toZoomed({ points: stepPoints, baseLine: stepBaseLine }, animationElapsedTime);
+          return (
+            <AreaLabelListProvider showLabels={!isAnimating} points={points}>
+              {props.children}
+              <StaticArea
+                points={frame.points}
+                baseLine={frame.baseLine}
+                needClip={needClip}
+                clipPathId={clipPathId}
+                props={props}
+                animationElapsedTime={animationElapsedTime}
+                isAnimating={isAnimating || animationElapsedTime < 1}
+                isEntrance={isEntrance}
+              />
+              <LabelListFromLabelProp label={props.label} />
+            </AreaLabelListProvider>
+          );
+        }}
+      </AnimatedItems>
+    </RevealedRatioContext.Provider>
   );
 }
 
