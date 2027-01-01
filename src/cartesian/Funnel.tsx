@@ -669,7 +669,8 @@ const getRealWidthHeight = (customWidth: number | string | undefined, offset: Ch
   return {
     realWidth,
     realHeight: height,
-    offsetX: left,
+    // a funnel that is narrower than the plot area stays in the middle of it
+    offsetX: left + (width - realWidth) / 2,
     offsetY: top,
   };
 };

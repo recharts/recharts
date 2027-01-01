@@ -245,6 +245,34 @@ describe('<Funnel />', () => {
     });
   });
 
+  it.each([
+    { customWidth: undefined, expectedWidth: 400 },
+    { customWidth: '50%', expectedWidth: 200 },
+    { customWidth: 100, expectedWidth: 100 },
+  ])('should center the funnel in the plot area when width=$customWidth', ({ customWidth, expectedWidth }) => {
+    const offset = { left: 10, top: 20, width: 400, height: 300, right: 30, bottom: 10, brushBottom: 0 };
+    const plotAreaCenter = offset.left + offset.width / 2;
+
+    const trapezoids = computeFunnelTrapezoids({
+      dataKey: 'value',
+      nameKey: 'name',
+      displayedData: [
+        { value: 100, name: 'A' },
+        { value: 50, name: 'B' },
+      ],
+      tooltipType: undefined,
+      lastShapeType: 'triangle',
+      reversed: false,
+      offset,
+      customWidth,
+      graphicalItemId: 'test-funnel',
+    });
+
+    expect(trapezoids.map(({ upperWidth }) => upperWidth)).toEqual([expectedWidth, expectedWidth / 2]);
+    expect(trapezoids.map(({ x, upperWidth }) => x + upperWidth / 2)).toEqual([plotAreaCenter, plotAreaCenter]);
+    expect(trapezoids.map(({ tooltipPosition }) => tooltipPosition.x)).toEqual([plotAreaCenter, plotAreaCenter]);
+  });
+
   it('should give the stage above a null value a lowerWidth of 0', () => {
     const offset = { left: 10, top: 20, width: 400, height: 300, right: 10, bottom: 10, brushBottom: 0 };
 
