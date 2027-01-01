@@ -202,6 +202,19 @@ export const selectIsTooltipActive: (
   },
 );
 
+/** Keeps a clamped pointer off the exact edge, where a visible band and a hidden one are equally close. */
+const EDGE_INSET = 1e-6;
+
+/**
+ * Axis padding is a part of the plot area where a zoomed chart clips its data. The points there are hidden,
+ * so a pointer over the padding counts as being at the nearest edge of the axis range.
+ */
+const clampToAxisRange = (pos: number | undefined, range: AxisRange): number | undefined => {
+  const min = Math.min(range[0], range[1]) + EDGE_INSET;
+  const max = Math.max(range[0], range[1]) - EDGE_INSET;
+  return pos == null || min > max ? pos : Math.min(Math.max(pos, min), max);
+};
+
 const combineActiveCartesianProps = (
   chartEvent: RelativePointer | undefined,
   layout: CartesianLayout,
@@ -217,7 +230,7 @@ const combineActiveCartesianProps = (
   if (!isInCartesianRange(chartEvent, offset)) {
     return undefined;
   }
-  const pos: number | undefined = calculateCartesianTooltipPos(chartEvent, layout);
+  const pos: number | undefined = clampToAxisRange(calculateCartesianTooltipPos(chartEvent, layout), tooltipAxisRange);
 
   const activeIndex = calculateActiveTickIndex(
     pos,
