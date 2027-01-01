@@ -1,8 +1,8 @@
 import React, { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Cell, Funnel, FunnelChart, LabelList, Legend, RechartsThemeProvider, Tooltip } from '../../../src';
+import { Cell, CellProps, Funnel, FunnelChart, LabelList, Legend, RechartsThemeProvider, Tooltip } from '../../../src';
 import { PageData } from '../../_data';
-import { createSelectorTestCase } from '../../helper/createSelectorTestCase';
+import { createSelectorTestCase, rechartsTestRender } from '../../helper/createSelectorTestCase';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
 import { RechartsRootState } from '../../../src/state/store';
 
@@ -126,19 +126,27 @@ describe('Funnel should not re-animate when the surrounding component re-renders
   describe('with props that change', () => {
     function FunnelChartWithCells({
       children,
-      fills,
+      cells,
       stroke,
+      isAnimationActive,
     }: {
-      children: ReactNode;
-      fills: ReadonlyArray<string>;
-      stroke: string;
+      children?: ReactNode;
+      cells: ReadonlyArray<CellProps>;
+      stroke?: string;
+      isAnimationActive?: boolean;
     }) {
       return (
         <FunnelChart width={400} height={400}>
-          <Funnel data={smallerData} dataKey="pv" stroke={stroke} onAnimationStart={onAnimationStart}>
+          <Funnel
+            data={smallerData}
+            dataKey="pv"
+            stroke={stroke}
+            isAnimationActive={isAnimationActive}
+            onAnimationStart={onAnimationStart}
+          >
             <LabelList dataKey="pv" />
-            {fills.map((fill, index) => (
-              <Cell key={index} fill={fill} />
+            {cells.map((cell, index) => (
+              <Cell key={index} {...cell} />
             ))}
           </Funnel>
           {children}
@@ -147,7 +155,7 @@ describe('Funnel should not re-animate when the surrounding component re-renders
     }
 
     const renderTestCase = createSelectorTestCase(({ children }) => (
-      <FunnelChartWithCells fills={['green', 'blue']} stroke="black">
+      <FunnelChartWithCells cells={[{ fill: 'green' }, { fill: 'blue' }]} stroke="black">
         {children}
       </FunnelChartWithCells>
     ));
@@ -163,33 +171,59 @@ describe('Funnel should not re-animate when the surrounding component re-renders
       expect(onAnimationStart).toHaveBeenCalledTimes(1);
     });
 
-    it('should still apply new Cell props', async () => {
-      const { container, animationManager, rerender } = renderTestCase();
-      await animationManager.completeAnimation();
+    /*
+     * These tests re-render the same component type, so that the new props reach the Funnel that is already mounted.
+     * The `rerender` of `createSelectorTestCase` takes a new component, which mounts a new chart.
+     */
+    it('should still apply new Cell props', () => {
+      const { container, rerender } = rechartsTestRender(
+        <FunnelChartWithCells cells={[{ fill: 'green' }, { fill: 'blue' }]} stroke="black" isAnimationActive={false} />,
+      );
+      const chart = container.querySelector('.recharts-wrapper');
+      expect(getTrapezoidAttributes(container, 'fill')).toEqual(['green', 'blue']);
 
-      rerender(({ children }) => (
-        <FunnelChartWithCells fills={['orange', 'purple']} stroke="black">
-          {children}
-        </FunnelChartWithCells>
-      ));
-      await animationManager.completeAnimation();
+      rerender(
+        <FunnelChartWithCells
+          cells={[{ fill: 'orange' }, { fill: 'purple' }]}
+          stroke="black"
+          isAnimationActive={false}
+        />,
+      );
 
+      expect(container.querySelector('.recharts-wrapper')).toBe(chart);
       expect(getTrapezoidAttributes(container, 'fill')).toEqual(['orange', 'purple']);
     });
 
-    it('should still apply new presentation props', async () => {
-      const { container, animationManager, rerender } = renderTestCase();
-      await animationManager.completeAnimation();
+    it('should still apply new presentation props', () => {
+      const cells = [{ fill: 'green' }, { fill: 'blue' }];
+      const { container, rerender } = rechartsTestRender(
+        <FunnelChartWithCells cells={cells} stroke="black" isAnimationActive={false} />,
+      );
+      const chart = container.querySelector('.recharts-wrapper');
       expect(getTrapezoidAttributes(container, 'stroke')).toEqual(['black', 'black']);
 
-      rerender(({ children }) => (
-        <FunnelChartWithCells fills={['green', 'blue']} stroke="red">
-          {children}
-        </FunnelChartWithCells>
-      ));
-      await animationManager.completeAnimation();
+      rerender(<FunnelChartWithCells cells={cells} stroke="red" isAnimationActive={false} />);
 
+      expect(container.querySelector('.recharts-wrapper')).toBe(chart);
       expect(getTrapezoidAttributes(container, 'stroke')).toEqual(['red', 'red']);
+    });
+
+    it('should apply the theme fill when a Cell stops passing an undefined fill', () => {
+      const theme = { graphicalItems: [{ fill: 'green' }] };
+      const { container, rerender } = rechartsTestRender(
+        <RechartsThemeProvider value={theme}>
+          <FunnelChartWithCells cells={[{ fill: undefined }, { fill: undefined }]} isAnimationActive={false} />
+        </RechartsThemeProvider>,
+      );
+      expect(getTrapezoidAttributes(container, 'fill')).not.toContain('green');
+
+      rerender(
+        <RechartsThemeProvider value={theme}>
+          <FunnelChartWithCells cells={[{}, {}]} isAnimationActive={false} />
+        </RechartsThemeProvider>,
+      );
+
+      expect(getTrapezoidAttributes(container, 'fill')).toEqual(['green', 'green']);
     });
   });
 });
