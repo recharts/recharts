@@ -133,6 +133,29 @@ describe('getTicks', () => {
     });
   });
 
+  describe('a unit does not make angled ticks taller', () => {
+    // The unit is drawn on the same line as the value, so it only adds to the width of each tick.
+    const ticks: ReadonlyArray<TickItem> = [
+      { value: '100_000_000_000_000', coordinate: 50, index: 0, offset: 0 },
+      { value: '200_000_000_000_000', coordinate: 70, index: 1, offset: 0 },
+      { value: '300_000_000_000_000', coordinate: 90, index: 2, offset: 0 },
+      { value: '400_000_000_000_000', coordinate: 110, index: 3, offset: 0 },
+      { value: '500_000_000_000_000', coordinate: 130, index: 4, offset: 0 },
+      { value: '600_000_000_000_000', coordinate: 150, index: 5, offset: 0 },
+    ];
+
+    test.each(['preserveEnd', 'preserveStart', 'preserveStartEnd', 'equidistantPreserveStart'] as const)(
+      '%s keeps every tick at an angle when the axis has a unit',
+      interval => {
+        const angledInput: GetTicksInput = { ...EXAMPLE_INPUT, ticks, interval, angle: 60 };
+        const withoutUnit = getTicks(angledInput);
+        expect(withoutUnit).toHaveLength(6);
+
+        expect(getTicks({ ...angledInput, unit: ' kg' })).toEqual(withoutUnit);
+      },
+    );
+  });
+
   describe('The interval is respected', () => {
     const viewBoxWithSmallWidth = { x: 0, y: 0, width: 30, height: 500 };
 

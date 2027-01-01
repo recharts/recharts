@@ -3,7 +3,11 @@ import { getEveryNth } from './getEveryNth';
 import { Size, CartesianTickItem, CartesianViewBoxRequired } from './types';
 
 export function getAngledTickWidth(contentSize: Size, unitSize: Size, angle: number | undefined) {
-  const size = { width: contentSize.width + unitSize.width, height: contentSize.height + unitSize.height };
+  /*
+   * The unit renders on the same line, right after the value,
+   * so it adds to the width of the tick but not to its height.
+   */
+  const size = { width: contentSize.width + unitSize.width, height: Math.max(contentSize.height, unitSize.height) };
 
   return getAngledRectangleWidth(size, angle);
 }
