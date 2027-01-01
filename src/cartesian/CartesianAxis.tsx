@@ -30,6 +30,7 @@ import { svgPropertiesNoEvents, svgPropertiesNoEventsFromUnknown } from '../util
 import { AxisId, XAxisOrientation, XAxisPadding, YAxisOrientation, YAxisPadding } from '../state/cartesianAxisSlice';
 import { getCalculatedYAxisWidth } from '../util/YAxisUtils';
 import { getCalculatedXAxisHeight } from '../util/XAxisUtils';
+import { getElementScale } from '../util/useElementSize';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
 import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
@@ -555,6 +556,7 @@ const CartesianAxisComponent = forwardRef<CartesianAxisRef, InternalProps>((prop
   const [fontSize, setFontSize] = useState('');
   const [letterSpacing, setLetterSpacing] = useState('');
   const tickRefs = useRef<HTMLCollectionOf<Element> | null>(null);
+  const chartRef = useRef<HTMLElement | null>(null);
 
   useImperativeHandle(ref, (): CartesianAxisRef => ({
     getCalculatedWidth: (): number => {
@@ -564,6 +566,7 @@ const CartesianAxisComponent = forwardRef<CartesianAxisRef, InternalProps>((prop
         labelGapWithTick: 5,
         tickSize: props.tickSize,
         tickMargin: props.tickMargin,
+        scale: chartRef.current ? getElementScale(chartRef.current).scaleX : 1,
       });
     },
     getCalculatedHeight: (): number => {
@@ -573,6 +576,7 @@ const CartesianAxisComponent = forwardRef<CartesianAxisRef, InternalProps>((prop
         labelGapWithTick: 5,
         tickSize: props.tickSize,
         tickMargin: props.tickMargin,
+        scale: chartRef.current ? getElementScale(chartRef.current).scaleY : 1,
       });
     },
   }));
@@ -582,6 +586,7 @@ const CartesianAxisComponent = forwardRef<CartesianAxisRef, InternalProps>((prop
       if (el) {
         const tickNodes = el.getElementsByClassName('recharts-cartesian-axis-tick-value');
         tickRefs.current = tickNodes;
+        chartRef.current = el.closest<HTMLElement>('.recharts-wrapper');
         const tick: Element | undefined = tickNodes[0];
 
         if (tick) {

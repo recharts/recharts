@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { getElementSize } from '../../src/util/useElementSize';
+import { getElementScale, getElementSize } from '../../src/util/useElementSize';
 import { getMockDomRect } from '../helper/mockGetBoundingClientRect';
 import { mockHTMLElementProperty } from '../helper/mockHTMLElementProperty';
 
@@ -115,5 +115,26 @@ describe('getElementSize with border-box', () => {
     const element = createElement({ display: 'none', width: '100px', height: '20px' });
     // jsdom reports no client rects, which is what a browser reports for display: none
     expect(getElementSize(element, 'border-box')).toEqual({ width: 0, height: 0 });
+  });
+});
+
+describe('getElementScale', () => {
+  it('compares the painted size with the computed size, including padding and border', () => {
+    // offsetWidth and offsetHeight are the fallback for when there is no layout box, so they should not be used here
+    mockHTMLElementProperty('offsetWidth', 1);
+    mockHTMLElementProperty('offsetHeight', 1);
+    const element = withLayoutBox(
+      createElement({ width: '94px', height: '44px', padding: '2px', borderStyle: 'solid', borderWidth: '1px' }),
+    );
+    vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(getMockDomRect({ width: 50, height: 100 }));
+    expect(getElementScale(element)).toEqual({ scaleX: 0.5, scaleY: 2 });
+  });
+
+  it('returns 1 when the element has no size', () => {
+    mockHTMLElementProperty('offsetWidth', 0);
+    mockHTMLElementProperty('offsetHeight', 0);
+    const element = createElement();
+    vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(getMockDomRect({ width: 0, height: 0 }));
+    expect(getElementScale(element)).toEqual({ scaleX: 1, scaleY: 1 });
   });
 });

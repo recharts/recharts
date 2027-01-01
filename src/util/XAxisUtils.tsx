@@ -8,6 +8,7 @@ type IGetBoundingClient = Pick<Element, 'getBoundingClientRect'>;
  * @param [params.labelGapWithTick=5] - The gap between the label and the tick.
  * @param [params.tickSize=0] - The length of the tick line.
  * @param [params.tickMargin=0] - The margin between the tick line and the tick text.
+ * @param [params.scale=1] - The vertical scale of the chart on the screen, from CSS transforms.
  * @returns The calculated height of the X-axis.
  */
 export const getCalculatedXAxisHeight = ({
@@ -16,12 +17,14 @@ export const getCalculatedXAxisHeight = ({
   labelGapWithTick = 5, // Default gap between label and tick
   tickSize = 0,
   tickMargin = 0,
+  scale = 1,
 }: {
   ticks: ArrayLike<IGetBoundingClient> | null;
   label: IGetBoundingClient | null | undefined;
   labelGapWithTick: number | undefined;
   tickSize: number | undefined;
   tickMargin: number | undefined;
+  scale?: number;
 }): number => {
   // find the max height of the tick labels
   let maxTickHeight = 0;
@@ -42,7 +45,8 @@ export const getCalculatedXAxisHeight = ({
     const tickHeight = tickSize + tickMargin;
 
     // calculate the updated height of the x-axis
-    const updatedXAxisHeight = maxTickHeight + tickHeight + labelHeight + (label ? labelGapWithTick : 0);
+    // getBoundingClientRect includes CSS transforms, the other sizes do not
+    const updatedXAxisHeight = (maxTickHeight + labelHeight) / scale + tickHeight + (label ? labelGapWithTick : 0);
 
     return Math.round(updatedXAxisHeight);
   }
