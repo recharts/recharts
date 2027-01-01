@@ -349,19 +349,27 @@ export function Tooltip(outsideProps: TooltipProps<ValueType, NameType>) {
   const accessibilityLayer = useAccessibilityLayer();
   const tooltipEventType = useTooltipEventType(shared);
 
+  /*
+   * On the first render, the axes and the graphical items are not in the store yet. The index from props would point
+   * to the implicit axis, which has no dataKey, so content and labelFormatter would receive the index as their label.
+   * So wait until the store has an index: by then everything else is in the store too.
+   */
+  const isStoreReady = useAppSelector(state => state.tooltip.settings.defaultIndex != null);
+  const currentDefaultIndex = isStoreReady ? defaultIndexAsString : undefined;
+
   const { activeIndex, isActive } =
-    useAppSelector(state => selectIsTooltipActive(state, tooltipEventType, trigger, defaultIndexAsString)) ?? {};
+    useAppSelector(state => selectIsTooltipActive(state, tooltipEventType, trigger, currentDefaultIndex)) ?? {};
 
   const payloadFromRedux = useAppSelector(state =>
-    selectTooltipPayload(state, tooltipEventType, trigger, defaultIndexAsString),
+    selectTooltipPayload(state, tooltipEventType, trigger, currentDefaultIndex),
   );
 
   const labelFromRedux = useAppSelector(state =>
-    selectActiveLabel(state, tooltipEventType, trigger, defaultIndexAsString),
+    selectActiveLabel(state, tooltipEventType, trigger, currentDefaultIndex),
   );
 
   const coordinate: Coordinate | undefined = useAppSelector(state =>
-    selectActiveCoordinate(state, tooltipEventType, trigger, defaultIndexAsString),
+    selectActiveCoordinate(state, tooltipEventType, trigger, currentDefaultIndex),
   );
   const payload: TooltipPayload | undefined = payloadFromRedux;
   const tooltipPortalFromContext = useTooltipPortal();
