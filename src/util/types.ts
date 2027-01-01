@@ -1195,7 +1195,29 @@ export type TrapezoidViewBox = {
  * @since 3.11
  * @public
  */
-export type ViewBox = CartesianViewBoxRequired | PolarViewBoxRequired;
+/*
+ * The other shape's fields are declared as `never` on each member so that
+ * the union can be read without narrowing first: in a custom Label or
+ * LabelList `content` function, `props.viewBox?.cx` is `number | undefined`
+ * instead of a type error, and `'cx' in viewBox` still narrows to polar.
+ * See https://github.com/recharts/recharts/issues/6569
+ */
+export type ViewBox =
+  | (CartesianViewBoxRequired & {
+      cx?: never;
+      cy?: never;
+      innerRadius?: never;
+      outerRadius?: never;
+      startAngle?: never;
+      endAngle?: never;
+      clockWise?: never;
+    })
+  | (PolarViewBoxRequired & {
+      x?: never;
+      y?: never;
+      width?: never;
+      height?: never;
+    });
 
 type RecordString<T> = Record<string, T>;
 

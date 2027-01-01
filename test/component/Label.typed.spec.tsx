@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it } from 'vitest';
-import { Label, getRelativeCoordinate } from '../../src';
+import { Label, LabelList, Pie, PieChart, getRelativeCoordinate } from '../../src';
 
 describe('Label types', () => {
   it('should allow calling getRelativeCoordinate with the type provided by Recharts event handler', () => {
@@ -40,6 +40,22 @@ describe('Label types', () => {
           getRelativeCoordinate(e);
         }}
       />
+    );
+  });
+
+  it('should allow reading cx and cy from the viewBox in LabelList content', () => {
+    return (
+      <PieChart width={200} height={200}>
+        <Pie data={[{ name: 'A', value: 1 }]} dataKey="value" isAnimationActive={false}>
+          <LabelList
+            content={props => (
+              <text x={props.viewBox?.cx} y={props.viewBox?.cy}>
+                {props.value}
+              </text>
+            )}
+          />
+        </Pie>
+      </PieChart>
     );
   });
 });
