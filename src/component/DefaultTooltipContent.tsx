@@ -226,7 +226,8 @@ export const DefaultTooltipContent = (props: Props) => {
   const labelCN = clsx('recharts-tooltip-label', labelClassName);
 
   if (hasLabel && labelFormatter && payload !== undefined && payload !== null) {
-    finalLabel = labelFormatter(label, payload);
+    const formattedLabel = labelFormatter(label, payload);
+    finalLabel = formattedLabel == null || typeof formattedLabel === 'boolean' ? '' : formattedLabel;
   }
 
   const accessibilityAttributes = accessibilityLayer

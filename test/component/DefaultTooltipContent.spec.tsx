@@ -43,6 +43,23 @@ describe('DefaultTooltipContent', () => {
     expect(tooltip[0]).toHaveTextContent('mock labelFormatter');
   });
 
+  it.each([null, undefined, false, true])('renders an empty label when labelFormatter returns %s', returnValue => {
+    const { container } = render(<DefaultTooltipContent {...mockProps} labelFormatter={() => returnValue} />);
+    const label = container.querySelector('p.recharts-tooltip-label');
+    expect(label).toBeInTheDocument();
+    expect(label).toBeEmptyDOMElement();
+  });
+
+  it('renders a boolean label as text when there is no labelFormatter', () => {
+    const { container } = render(<DefaultTooltipContent {...mockProps} label={false} labelFormatter={undefined} />);
+    expect(container.querySelector('p.recharts-tooltip-label')).toHaveTextContent(/^false$/);
+  });
+
+  it('renders the label returned by labelFormatter as text when it is a number', () => {
+    const { container } = render(<DefaultTooltipContent {...mockProps} labelFormatter={() => 0} />);
+    expect(container.querySelector('p.recharts-tooltip-label')).toHaveTextContent(/^0$/);
+  });
+
   it('renders the value returned by the formatter as a recharts tooltip item', () => {
     const mockPropsWithFormatter = {
       ...mockProps,
