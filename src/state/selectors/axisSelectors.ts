@@ -1369,13 +1369,13 @@ export const selectNumericalDomain: (
 
 /**
  * Expand by design maps everything between 0 and 1,
- * there is nothing to compute.
+ * so this is the data domain, and there is nothing to compute.
  * See https://d3js.org/d3-shape/stack#stack-offsets
  */
 const expandDomain: NumberDomain = [0, 1];
 
 export const combineAxisDomain = (
-  axisSettings: BaseCartesianAxis,
+  axisSettings: AllAxisSettings,
   layout: LayoutType,
   displayedData: ChartData | undefined,
   allAppliedValues: AppliedChartData,
@@ -1398,7 +1398,10 @@ export const combineAxisDomain = (
   }
 
   if (stackOffsetType === 'expand' && !isCategorical) {
-    return expandDomain;
+    return (
+      parseNumericalUserDomain(getDomainDefinition(axisSettings), expandDomain, axisSettings.allowDataOverflow) ??
+      expandDomain
+    );
   }
   return numericalDomain;
 };
