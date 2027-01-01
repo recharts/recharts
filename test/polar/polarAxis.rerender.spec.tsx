@@ -76,6 +76,20 @@ describe.each([
     expect(getTickLabels(container)).toEqual(['A', 'B', 'C']);
   });
 
+  it('should keep its own tick and tickFormatter when another axis has the same ID', () => {
+    const renderAxes = (suffix: string) => (
+      <>
+        <Axis dataKey="name" tickFormatter={name => `${name}${suffix}`} />
+        <Axis dataKey="name" tick={() => <text>second</text>} />
+      </>
+    );
+    const { container, rerender } = render(renderChart(renderAxes('1')));
+    expect(getTickLabels(container)).toEqual(['a1', 'b1', 'c1', 'second', 'second', 'second']);
+
+    rerender(renderChart(renderAxes('2')));
+    expect(getTickLabels(container)).toEqual(['a2', 'b2', 'c2', 'second', 'second', 'second']);
+  });
+
   it('should render both axes when they swap their IDs', () => {
     const renderAxes = (firstId: string, secondId: string) => (
       <>

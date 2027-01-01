@@ -23,6 +23,7 @@ import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { selectPolarAngleAxisTicks, selectPolarAxisScale } from '../state/selectors/polarScaleSelectors';
 import { selectAngleAxisNoDefaults, selectMaxRadius, selectPolarViewBox } from '../state/selectors/polarAxisSelectors';
 import { defaultPolarAngleAxisProps } from './defaultPolarAngleAxisProps';
+import { useTickSettings } from './useTickSettings';
 import { usePanoramaId } from '../context/PanoramaContext';
 import { svgPropertiesNoEvents, svgPropertiesNoEventsFromUnknown } from '../util/svgPropertiesNoEvents';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
@@ -476,18 +477,18 @@ export const PolarAngleAxisWrapper: FunctionComponent<PropsWithDefaults> = (defa
   const scale = useAppSelector(state => selectPolarAxisScale(state, 'angleAxis', angleAxisId));
   const isPanorama = usePanoramaId();
   const ticks = useAppSelector(state => selectPolarAngleAxisTicks(state, 'angleAxis', angleAxisId, isPanorama));
-  // The ticks belong to the settings in the store, which are one render behind the props. Same as in XAxis.
-  const synchronizedSettings = useAppSelector(state => selectAngleAxisNoDefaults(state, angleAxisId));
+  const settingsInStore = useAppSelector(state => selectAngleAxisNoDefaults(state, angleAxisId));
+  const tickSettings = useTickSettings(angleAxisId, defaultsAndInputs, settingsInStore);
   const theme = useRechartsTheme();
 
-  if (synchronizedSettings == null || viewBox == null || !ticks || !ticks.length || scale == null) {
+  if (tickSettings == null || viewBox == null || !ticks || !ticks.length || scale == null) {
     return null;
   }
 
   const props: InternalPolarAngleAxisProps = {
     ...defaultsAndInputs,
-    tick: synchronizedSettings.tick,
-    tickFormatter: synchronizedSettings.tickFormatter,
+    tick: tickSettings.tick,
+    tickFormatter: tickSettings.tickFormatter,
     scale,
     ...viewBox,
     // The radius prop places the axis line and ticks; without it they sit on the chart's outer radius.

@@ -27,6 +27,7 @@ import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { selectPolarAxisScale, selectPolarAxisTicks } from '../state/selectors/polarScaleSelectors';
 import { selectPolarViewBox, selectRadiusAxisNoDefaults } from '../state/selectors/polarAxisSelectors';
 import { defaultPolarRadiusAxisProps } from './defaultPolarRadiusAxisProps';
+import { useTickSettings } from './useTickSettings';
 import { svgPropertiesNoEvents, svgPropertiesNoEventsFromUnknown } from '../util/svgPropertiesNoEvents';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
 import { ZIndexable, ZIndexLayer } from '../zIndex/ZIndexLayer';
@@ -420,17 +421,17 @@ export const PolarRadiusAxisWrapper: FunctionComponent<PropsWithDefaults> = (def
   const viewBox = useAppSelector(selectPolarViewBox);
   const scale = useAppSelector(state => selectPolarAxisScale(state, 'radiusAxis', radiusAxisId));
   const ticks = useAppSelector(state => selectPolarAxisTicks(state, 'radiusAxis', radiusAxisId, false));
-  // The ticks belong to the settings in the store, which are one render behind the props. Same as in XAxis.
-  const synchronizedSettings = useAppSelector(state => selectRadiusAxisNoDefaults(state, radiusAxisId));
+  const settingsInStore = useAppSelector(state => selectRadiusAxisNoDefaults(state, radiusAxisId));
+  const tickSettings = useTickSettings(radiusAxisId, defaultsAndInputs, settingsInStore);
 
-  if (synchronizedSettings == null || viewBox == null || !ticks || !ticks.length || scale == null) {
+  if (tickSettings == null || viewBox == null || !ticks || !ticks.length || scale == null) {
     return null;
   }
 
   const props: InsideProps = {
     ...defaultsAndInputs,
-    tick: synchronizedSettings.tick,
-    tickFormatter: synchronizedSettings.tickFormatter,
+    tick: tickSettings.tick,
+    tickFormatter: tickSettings.tickFormatter,
     ...axisTheme,
     scale,
     ...viewBox,
