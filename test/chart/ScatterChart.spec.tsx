@@ -232,6 +232,30 @@ describe('ScatterChart of three dimension data', () => {
     expect(container.querySelectorAll('.recharts-symbol')).toHaveLength(0);
   });
 
+  it('shows the hovered chart row when a second Scatter has fewer rows', () => {
+    const rows = Array.from({ length: 11 }, (_, x) => ({ x, y: 100 + x }));
+    const other = [
+      { x: 0, y: 101 },
+      { x: 1, y: 108 },
+    ];
+    const { container } = render(
+      <ScatterChart width={350} height={240} data={rows}>
+        <XAxis dataKey="x" type="number" />
+        <YAxis dataKey="y" domain={[98, 112]} />
+        <Scatter isAnimationActive={false} />
+        <Scatter data={other} isAnimationActive={false} />
+        <Tooltip />
+      </ScatterChart>,
+    );
+
+    const symbols = container.querySelectorAll('.recharts-scatter-symbol .recharts-symbols');
+    fireEvent.mouseEnter(symbols[10]);
+    expectTooltipPayload(container, '', ['x : 10', 'y : 110']);
+
+    fireEvent.mouseEnter(symbols[12]);
+    expectTooltipPayload(container, '', ['x : 1', 'y : 108']);
+  });
+
   test('mouse enter on scatter symbol should call onMouseEnter from props', () => {
     const onMouseEnter = vi.fn();
     const { container } = render(

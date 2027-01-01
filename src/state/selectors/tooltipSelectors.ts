@@ -491,10 +491,34 @@ const selectTooltipInteractionState: (state: RechartsRootState) => TooltipIntera
   combineTooltipInteractionState,
 );
 
-export const selectActiveTooltipIndex: (state: RechartsRootState) => TooltipIndex | null = createSelector(
-  [selectTooltipInteractionState, selectTooltipDisplayedData, selectTooltipAxisDataKey, selectTooltipAxisDomain],
-  combineActiveTooltipIndex,
-);
+export function createActiveTooltipIndexSelector<Args extends unknown[]>(
+  selectInteraction: (state: RechartsRootState, ...args: Args) => TooltipInteractionState | undefined,
+) {
+  return createSelector(
+    [
+      selectInteraction,
+      selectTooltipDisplayedData,
+      selectTooltipAxisDataKey,
+      selectTooltipAxisDomain,
+      selectAllUnfilteredGraphicalItems,
+      selectChartDataArray,
+    ],
+    (interaction, displayedData, dataKey, domain, items, chartData) => {
+      // A Scatter item index belongs to the rows that produced its points. The axis data
+      // can contain only a sibling's rows when that sibling supplies its own data.
+      const id = interaction?.graphicalItemId;
+      const item = id == null ? undefined : items.find(entry => entry.id === id);
+      if (item?.type === 'scatter') {
+        const rows = item.data != null && item.data.length > 0 ? item.data : chartData;
+        return combineActiveTooltipIndex(interaction, rows, dataKey, domain);
+      }
+      return combineActiveTooltipIndex(interaction, displayedData, dataKey, domain);
+    },
+  );
+}
+
+export const selectActiveTooltipIndex: (state: RechartsRootState) => TooltipIndex | null =
+  createActiveTooltipIndexSelector(selectTooltipInteractionState);
 
 export const selectActiveLabel: (state: RechartsRootState) => ActiveLabel = createSelector(
   [selectTooltipAxisTicks, selectActiveTooltipIndex],
