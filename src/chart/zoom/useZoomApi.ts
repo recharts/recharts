@@ -24,6 +24,7 @@ import { selectBrushDimensions } from '../../state/selectors/brushSelectors';
 import { selectIsTooltipActive, selectActiveTooltipCoordinate } from '../../state/selectors/tooltipSelectors';
 import { selectAllXAxes, selectAllYAxes } from '../../state/selectors/selectAllAxes';
 import { mouseMoveAction } from '../../state/mouseEventsMiddleware';
+import { mouseLeaveChart } from '../../state/tooltipSlice';
 import { getHtmlElementScale } from '../../util/getRelativeCoordinate';
 import { useChartElementHost } from '../../context/chartElementContext';
 import { useId } from '../../util/useId';
@@ -283,6 +284,9 @@ function createZoomGestureApi(
           currentTarget: element,
         }),
       );
+    },
+    clearPointerTooltip: () => {
+      dispatch(mouseLeaveChart());
     },
     setSelection,
   };

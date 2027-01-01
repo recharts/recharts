@@ -235,6 +235,8 @@ export type ZoomGestureApi = {
    * tooltip's own position when called without one (e.g. after a pan with no pointer event).
    */
   refreshPointer: (clientX?: number, clientY?: number) => void;
+  /** Clear hover when a gesture takes ownership of the pointer. */
+  clearPointerTooltip: () => void;
   /** Show or clear the drag selection rectangle. */
   setSelection: (rect: SelectionRect | null) => void;
 };
