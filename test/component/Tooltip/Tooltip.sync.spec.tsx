@@ -1364,6 +1364,131 @@ describe('Cursor alignment between charts with different scales', () => {
   });
 });
 
+describe('Synchronisation between polar charts', () => {
+  beforeEach(() => {
+    mockGetBoundingClientRect({ width: 10, height: 10 });
+  });
+
+  const SyncedRadarChart = ({ size, syncMethod }: { size: number; syncMethod: 'index' | 'value' }) => (
+    <RadarChart width={size} height={size} data={PageData} syncId="polar" syncMethod={syncMethod}>
+      <PolarAngleAxis dataKey="name" />
+      <Radar dataKey="uv" />
+      <Tooltip isAnimationActive={false} />
+    </RadarChart>
+  );
+
+  const SyncedRadialBarChart = ({ size, syncMethod }: { size: number; syncMethod: 'index' | 'value' }) => (
+    <RadialBarChart width={size} height={size} data={PageData} syncId="polar" syncMethod={syncMethod}>
+      <PolarRadiusAxis type="category" dataKey="name" />
+      <RadialBar dataKey="uv" />
+      <Tooltip isAnimationActive={false} />
+    </RadialBarChart>
+  );
+
+  describe.each([
+    { name: 'RadarChart', Chart: SyncedRadarChart },
+    { name: 'RadialBarChart', Chart: SyncedRadialBarChart },
+  ])('$name', ({ Chart }) => {
+    it.each(['index', 'value'] as const)(
+      'should render the cursor in the same place when hovering directly and when synchronised by %s from a larger chart',
+      syncMethod => {
+        const { container } = render(
+          <>
+            <Chart size={400} syncMethod={syncMethod} />
+            <Chart size={200} syncMethod={syncMethod} />
+          </>,
+        );
+        const [large, small] = Array.from(container.querySelectorAll('.recharts-wrapper'));
+        assertNotNull(large);
+        assertNotNull(small);
+
+        showTooltipOnCoordinate(small, undefined, { clientX: 130, clientY: 90 });
+        const label = getTooltip(small).querySelector('.recharts-tooltip-label')?.textContent;
+        const directCursor = small.querySelector('.recharts-tooltip-cursor')?.getAttribute('d');
+        assertNotNull(directCursor);
+        fireEvent.mouseLeave(small);
+
+        showTooltipOnCoordinate(large, undefined, { clientX: 260, clientY: 180 });
+        expect(getTooltip(small).querySelector('.recharts-tooltip-label')?.textContent).toBe(label);
+        expect(small.querySelector('.recharts-tooltip-cursor')?.getAttribute('d')).toBe(directCursor);
+      },
+    );
+
+    it.each(['index', 'value'] as const)(
+      'should place the tooltip in the same place in two equal charts synchronised by %s',
+      syncMethod => {
+        const { container } = render(
+          <>
+            <Chart size={400} syncMethod={syncMethod} />
+            <Chart size={400} syncMethod={syncMethod} />
+          </>,
+        );
+        const [chartA, chartB] = Array.from(container.querySelectorAll('.recharts-wrapper'));
+        assertNotNull(chartA);
+        assertNotNull(chartB);
+
+        showTooltipOnCoordinate(chartA, undefined, { clientX: 260, clientY: 180 });
+        expect(getTooltip(chartA)).toBeVisible();
+        expect(getTooltip(chartB).style.transform).toBe(getTooltip(chartA).style.transform);
+      },
+    );
+  });
+
+  describe.each(['index', 'value'] as const)('RadarChart synchronised by %s', syncMethod => {
+    const chartProps = { width: 200, height: 200, data: PageData, syncId: 'polar', syncMethod };
+
+    it('should keep the tooltip out of the inner hole when the source chart has none', () => {
+      const spy = vi.fn();
+      const { container } = render(
+        <>
+          <RadarChart {...chartProps} outerRadius={80}>
+            <PolarAngleAxis dataKey="name" />
+            <Radar dataKey="uv" />
+            <Tooltip />
+          </RadarChart>
+          <RadarChart {...chartProps} innerRadius={40} outerRadius={80}>
+            <PolarAngleAxis dataKey="name" />
+            <Radar dataKey="uv" />
+            <Tooltip content={spy} />
+          </RadarChart>
+        </>,
+      );
+      const source = container.querySelector('.recharts-wrapper');
+      assertNotNull(source);
+
+      showTooltipOnCoordinate(source, undefined, { clientX: 120, clientY: 100 });
+      expectLastCalledWith(
+        spy,
+        expect.objectContaining({ active: true, coordinate: expect.objectContaining({ radius: 50 }) }),
+        {},
+      );
+    });
+
+    it('should have a finite tooltip position when the source chart has zero outer radius', () => {
+      const spy = vi.fn();
+      render(
+        <>
+          <RadarChart {...chartProps} outerRadius={80}>
+            <PolarAngleAxis dataKey="name" />
+            <Radar dataKey="uv" />
+            <Tooltip content={spy} />
+          </RadarChart>
+          <RadarChart {...chartProps} outerRadius={0}>
+            <PolarAngleAxis dataKey="name" />
+            <Radar dataKey="uv" />
+            <Tooltip defaultIndex={0} />
+          </RadarChart>
+        </>,
+      );
+      expectLastCalledWith(
+        spy,
+        expect.objectContaining({ active: true, coordinate: expect.objectContaining({ x: 100, y: 100, radius: 0 }) }),
+        {},
+      );
+    });
+  });
+});
+
 describe('Tooltip coordinate bounding in synchronization', () => {
   beforeEach(() => {
     mockGetBoundingClientRect({ width: 100, height: 100 });
