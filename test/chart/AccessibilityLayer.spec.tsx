@@ -1166,6 +1166,54 @@ describe('AreaChart vertical', () => {
 });
 
 describe('Multiple charts navigation', () => {
+  function renderThrottledChart(throttleDelay: number | 'raf') {
+    const { container } = render(
+      <AreaChart width={400} height={200} data={PageData} throttleDelay={throttleDelay} throttledEvents={['keydown']}>
+        <Area dataKey="uv" isAnimationActive={false} />
+        <XAxis dataKey="name" />
+        <Tooltip isAnimationActive={false} />
+      </AreaChart>,
+    );
+    return { svg: getMainSurface(container), tooltip: getTooltip(container) };
+  }
+
+  test.each([100, 'raf'] as const)('a queued key does not reopen the tooltip after blur (delay %s)', throttleDelay => {
+    vi.useFakeTimers();
+    const { svg, tooltip } = renderThrottledChart(throttleDelay);
+    act(() => svg.focus());
+    expect(tooltip).toHaveTextContent('Page A');
+    arrowRight(svg);
+    arrowRight(svg);
+    act(() => svg.blur());
+    expect(tooltip.textContent).toBe('');
+    act(() => {
+      vi.advanceTimersByTime(120);
+    });
+    expect(tooltip.textContent).toBe('');
+    vi.useRealTimers();
+  });
+
+  test('changing charts starts a fresh keyboard throttle interval', () => {
+    vi.useFakeTimers();
+    const first = renderThrottledChart(100);
+    const second = renderThrottledChart(100);
+    act(() => first.svg.focus());
+    arrowRight(first.svg);
+    expect(first.tooltip).toHaveTextContent('Page B');
+
+    act(() => second.svg.focus());
+    arrowRight(second.svg);
+    expect(second.tooltip).toHaveTextContent('Page B');
+    arrowRight(second.svg);
+    expect(second.tooltip).toHaveTextContent('Page B');
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(first.tooltip.textContent).toBe('');
+    expect(second.tooltip).toHaveTextContent('Page C');
+    vi.useRealTimers();
+  });
+
   test('Tooltip closes when tabbing away from one chart to another', () => {
     const { container } = render(
       <div>
