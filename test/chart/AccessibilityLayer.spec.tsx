@@ -4,6 +4,7 @@ import { describe, expect, test, vi } from 'vitest';
 import {
   Area,
   AreaChart,
+  Brush,
   CartesianGrid,
   DefaultTooltipContent,
   Funnel,
@@ -1057,6 +1058,55 @@ describe('Keyboard preventDefault while the accessibility layer consumes the key
     assertNotNull(button);
     expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true);
     expect(fireEvent.keyDown(button, { key: 'ArrowRight' })).toBe(true);
+  });
+
+  test('focusing a Brush traveller does not show the keyboard tooltip', () => {
+    const { container } = render(
+      <LineChart width={400} height={200} data={PageData}>
+        <Line dataKey="uv" isAnimationActive={false} />
+        <Tooltip />
+        <XAxis dataKey="name" />
+        <Brush />
+      </LineChart>,
+    );
+    const travellers = container.querySelectorAll('.recharts-brush-traveller');
+    expect(travellers).toHaveLength(2);
+
+    act(() => {
+      travellers[1].dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    });
+    expectTooltipNotVisible(container);
+
+    // Focusing the chart surface itself still shows the tooltip for the first point.
+    act(() => getMainSurface(container).focus());
+    expectTooltipPayload(container, 'Page A', ['uv : 400']);
+  });
+
+  test('moving focus between legend buttons clears the keyboard tooltip', () => {
+    const { container } = render(
+      <LineChart width={400} height={200} data={PageData}>
+        <Line dataKey="uv" isAnimationActive={false} />
+        <Tooltip />
+        <XAxis dataKey="name" />
+        <Legend
+          content={
+            <div>
+              <button type="button">First</button>
+              <button type="button">Second</button>
+            </div>
+          }
+        />
+      </LineChart>,
+    );
+    const [first, second] = container.querySelectorAll('button');
+    act(() => first.focus());
+    expectTooltipPayload(container, 'Page A', ['uv : 400']);
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expectTooltipPayload(container, 'Page B', ['uv : 300']);
+
+    act(() => second.focus());
+    expect(second).toHaveFocus();
+    expectTooltipNotVisible(container);
   });
 });
 

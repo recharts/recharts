@@ -359,9 +359,15 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
       [dispatch, onMouseMove],
     );
 
-    const onFocus = useCallback(() => {
-      dispatch(focusAction());
-    }, [dispatch]);
+    const onFocus = useCallback(
+      (event: React.FocusEvent<HTMLDivElement>) => {
+        // A Brush traveller is a slider with its own keyboard navigation.
+        if (!event.target.closest('.recharts-brush-traveller')) {
+          dispatch(focusAction());
+        }
+      },
+      [dispatch],
+    );
 
     const onBlur = useCallback(() => {
       dispatch(blurAction());
