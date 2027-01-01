@@ -188,7 +188,7 @@ interface TextProps {
    * - Requires `width` to be defined to have any effect. If width is undefined, scaleToFit does nothing.
    * - When enabled, `maxLines` restrictions are bypassed and ellipsis truncation is disabled.
    * - Uses the first line's width to calculate the scale factor.
-   * - The scaling transform is applied as `scale(width / lineWidth)`.
+   * - The text is scaled by `width / lineWidth` around its own `x` and `y`, so its position does not change.
    *
    * @defaultValue false
    */
