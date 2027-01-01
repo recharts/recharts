@@ -90,6 +90,23 @@ describe.each([
     expect(getTickLabels(container)).toEqual(['a2', 'b2', 'c2', 'second', 'second', 'second']);
   });
 
+  it('should not call tickFormatter with the default ticks after another axis with the same ID unmounts', () => {
+    const tickFormatter = vi.fn(name => String(name));
+    const axis = <Axis dataKey="name" tickFormatter={tickFormatter} />;
+    const { rerender } = render(
+      renderChart(
+        <>
+          {axis}
+          <Axis dataKey="name" />
+        </>,
+      ),
+    );
+    tickFormatter.mockClear();
+
+    rerender(renderChart(<>{axis}</>));
+    expect(tickFormatter.mock.calls.filter(([name]) => !data.some(entry => entry.name === name))).toEqual([]);
+  });
+
   it('should render both axes when they swap their IDs', () => {
     const renderAxes = (firstId: string, secondId: string) => (
       <>

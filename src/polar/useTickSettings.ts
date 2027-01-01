@@ -14,7 +14,8 @@ type TickSettings = Pick<AngleAxisSettings & RadiusAxisSettings, 'tick' | 'tickF
  * @param axisId ID of this axis
  * @param props tick and tickFormatter of this axis
  * @param settingsInStore settings that the store has for this ID
- * @returns tick and tickFormatter that fit the ticks in the store; undefined if the store does not have this axis yet
+ * @returns tick and tickFormatter that fit the ticks in the store; undefined if the store does not have this axis,
+ * because then it has only default ticks
  */
 export function useTickSettings(
   axisId: AxisId,
@@ -27,5 +28,8 @@ export function useTickSettings(
     previousRef.current = { axisId, tick, tickFormatter };
   });
 
+  if (settingsInStore == null) {
+    return undefined;
+  }
   return previousRef.current?.axisId === axisId ? previousRef.current : settingsInStore;
 }
