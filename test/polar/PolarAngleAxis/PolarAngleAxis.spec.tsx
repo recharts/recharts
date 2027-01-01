@@ -2756,7 +2756,6 @@ describe('<PolarAngleAxis />', () => {
             domain={[100, 200]}
             // why does AngleAxis not support unit?
             // unit="cm"
-            // @ts-expect-error the type does not match. Is PolarAxis really expecting what it says?
             ticks={exampleTicks}
             tick={false}
             allowDecimals
@@ -2866,6 +2865,22 @@ describe('<PolarAngleAxis />', () => {
 
       expect(angleAxisNiceTicksSpy).toHaveBeenLastCalledWith(undefined);
       expect(angleAxisNiceTicksSpy).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('with custom ticks', () => {
+    it('should render exactly the given numbers when type=number', () => {
+      const { container } = render(
+        <RadialBarChart width={500} height={500} data={[{ value: 40 }]} startAngle={180} endAngle={0}>
+          <RadialBar dataKey="value" />
+          <PolarAngleAxis type="number" domain={[0, 100]} ticks={[0, 50, 100]} />
+        </RadialBarChart>,
+      );
+      expectAngleAxisTickLabels(container, [
+        { textContext: '0', x: '46', y: '249.99999999999997' },
+        { textContext: '50', x: '250', y: '46' },
+        { textContext: '100', x: '454', y: '250' },
+      ]);
     });
   });
 

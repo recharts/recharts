@@ -324,11 +324,6 @@ export const commentSimilarityExceptions: ReadonlyArray<CommentSimilarityGroup> 
       'PolarRadiusAxis angle means rotation of the whole axis, unlike other components where it means rotation of text',
   },
   {
-    components: ['PolarAngleAxis'],
-    props: ['ticks'],
-    reason: 'PolarAngleAxis ticks are different type for some reason, unlike other axis components',
-  },
-  {
     components: ['PolarRadiusAxis', 'PolarAngleAxis', 'XAxis', 'YAxis', 'ZAxis'],
     props: ['label'],
     reason: 'Axis label renders one element, graphical items label render one per data point',
