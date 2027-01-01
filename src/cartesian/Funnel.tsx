@@ -52,6 +52,7 @@ import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
 import { AnimatedItems, AnimationInterpolateFn, useAnimationCallbacks } from '../animation/AnimatedItems';
 import { AnimationMatchByProp, matchAppend } from '../animation/matchBy';
 import { GraphicalItemId } from '../state/graphicalItemsSlice';
+import { makeNumber } from '../state/selectors/axisSelectors';
 import { RegisterGraphicalItemId } from '../context/RegisterGraphicalItemId';
 import { WithIdRequired } from '../util/useUniqueId';
 import { useCartesianChartLayout } from '../context/chartLayoutContext';
@@ -843,6 +844,14 @@ function FunnelImpl(
   );
 }
 
+/**
+ * Numeric strings count as numbers, same as in cartesian charts.
+ * Strings that are not numbers take no space, same as missing values.
+ */
+function parseStringValue<T>(value: T): T | number {
+  return typeof value === 'string' ? (makeNumber(value) ?? 0) : value;
+}
+
 export function computeFunnelTrapezoids({
   dataKey,
   nameKey,
@@ -866,7 +875,7 @@ export function computeFunnelTrapezoids({
 }): ReadonlyArray<FunnelTrapezoidItem> {
   const { realHeight, realWidth, offsetX, offsetY } = getRealWidthHeight(customWidth, offset);
   const values = displayedData.map((entry: unknown) => {
-    const val = getValueByDataKey(entry, dataKey, 0);
+    const val = parseStringValue(getValueByDataKey(entry, dataKey, 0));
     return typeof val === 'number' ? val : 0;
   });
   const maxValue = Math.max.apply(null, values);
@@ -879,11 +888,11 @@ export function computeFunnelTrapezoids({
       // getValueByDataKey does not validate the output type
       const rawVal: number | ReadonlyArray<number> = getValueByDataKey(entry, dataKey, 0);
       const name: string = String(getValueByDataKey(entry, nameKey, i));
-      let val = rawVal;
+      let val = parseStringValue(rawVal);
       let nextVal: number | ReadonlyArray<number> | undefined;
 
       if (i !== len - 1) {
-        const nextDataValue = getValueByDataKey(displayedData[i + 1], dataKey, 0);
+        const nextDataValue = parseStringValue(getValueByDataKey(displayedData[i + 1], dataKey, 0));
         if (typeof nextDataValue === 'number') {
           nextVal = nextDataValue;
         } else if (Array.isArray(nextDataValue)) {
@@ -919,11 +928,13 @@ export function computeFunnelTrapezoids({
       // @ts-expect-error nextVal could be an array
       const lowerWidth = maxValue === 0 ? 0 : (nextVal / maxValue) * realWidth;
 
+      // Custom shapes and event handlers get a string the way it is in the data.
+      const originalVal = typeof rawVal === 'string' ? rawVal : val;
       const trapezoidColor = getFunnelEntryColor(entry);
       const tooltipPayload: TooltipPayload = [
         {
           name,
-          value: val,
+          value: originalVal,
           payload: entry,
           dataKey,
           type: tooltipType,
@@ -951,7 +962,7 @@ export function computeFunnelTrapezoids({
       return {
         ...trapezoidViewBox,
         name,
-        val,
+        val: originalVal,
         tooltipPayload,
         tooltipPosition,
         ...(entryWithoutWidth != null && typeof entryWithoutWidth === 'object' ? entryWithoutWidth : {}),

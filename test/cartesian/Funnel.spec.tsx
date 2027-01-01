@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { ComponentProps } from 'react';
 import { render } from '@testing-library/react';
 import { Cell, Funnel, FunnelChart, FunnelProps, FunnelTrapezoidItem, LabelList, Legend, Tooltip } from '../../src';
 import { showTooltip } from '../component/Tooltip/tooltipTestHelpers';
@@ -287,6 +287,66 @@ describe('<Funnel />', () => {
     expect(paths).toHaveLength(3);
     paths.forEach(path => {
       expect(path.getAttribute('d')).not.toContain('NaN');
+    });
+  });
+
+  describe('with numeric strings in the data', () => {
+    const numbers = [
+      { name: 'Visits', value: 1200.5 },
+      { name: 'Carts', value: 960 },
+      { name: 'Orders', value: 240 },
+    ];
+    const strings = [
+      { name: 'Visits', value: '1200.50' },
+      { name: 'Carts', value: '960.00' },
+      { name: 'Orders', value: '240.00' },
+    ];
+
+    type FunnelData = ReadonlyArray<{ name: string; value: number | string | null }>;
+
+    const renderFunnel = (stages: FunnelData, props: Partial<ComponentProps<typeof Funnel>> = {}) =>
+      render(
+        <FunnelChart width={500} height={500}>
+          <Funnel dataKey="value" data={stages} isAnimationActive={false} {...props} />
+          <Tooltip defaultIndex={0} />
+        </FunnelChart>,
+      ).container;
+
+    const getPaths = (container: Element) =>
+      Array.from(container.querySelectorAll('.recharts-funnel-trapezoid path')).map(path => path.getAttribute('d'));
+
+    it.each([
+      { name: 'the default props', props: {} },
+      { name: 'reversed', props: { reversed: true } },
+      { name: 'lastShapeType="rectangle"', props: { lastShapeType: 'rectangle' } },
+    ] as const)('should draw the same stages as with numbers, with $name', ({ props }) => {
+      const paths = getPaths(renderFunnel(strings, props));
+      expect(paths).toHaveLength(3);
+      expect(paths).toEqual(getPaths(renderFunnel(numbers, props)));
+    });
+
+    it.each([0, 1, 2])('should draw the same stages when only the value at index %i is a string', index => {
+      const mixed = numbers.map((entry, i) => (i === index ? { ...entry, value: String(entry.value) } : entry));
+      expect(getPaths(renderFunnel(mixed))).toEqual(getPaths(renderFunnel(numbers)));
+    });
+
+    it('should pass the string from the data to a custom shape', () => {
+      const shape = vi.fn((_props: FunnelTrapezoidItem) => <path />);
+      renderFunnel(strings, { shape });
+      const item = shape.mock.calls[0]?.[0];
+      expect(item?.val).toBe('1200.50');
+      expect(item?.tooltipPayload[0]?.value).toBe('1200.50');
+    });
+
+    it('should draw a string that is not a number the same as a missing value', () => {
+      const withValue = (value: string | null) => [
+        { name: 'A', value: 100 },
+        { name: 'B', value },
+        { name: 'C', value: 50 },
+      ];
+      const paths = getPaths(renderFunnel(withValue('N/A')));
+      expect(paths).toHaveLength(3);
+      expect(paths).toEqual(getPaths(renderFunnel(withValue(null))));
     });
   });
 });
