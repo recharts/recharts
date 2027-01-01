@@ -1,7 +1,7 @@
 import * as React from 'react';
-import { createContext, ReactNode, useContext, useState } from 'react';
-import { uniqueId } from '../util/DataUtils';
+import { createContext, ReactNode, useContext } from 'react';
 import { usePlotArea } from '../hooks';
+import { useUniqueId } from '../util/useUniqueId';
 
 const ClipPathIdContext = createContext<string | undefined>(undefined);
 
@@ -16,7 +16,7 @@ const ClipPathIdContext = createContext<string | undefined>(undefined);
  * @returns React Context Provider
  */
 export const ClipPathProvider = ({ children }: { children: ReactNode }) => {
-  const [clipPathId] = useState<string>(`${uniqueId('recharts')}-clip`);
+  const clipPathId = `${useUniqueId('recharts')}-clip`;
 
   const plotArea = usePlotArea();
 

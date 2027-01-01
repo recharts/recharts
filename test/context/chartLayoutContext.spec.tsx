@@ -23,7 +23,7 @@ describe('ClipPathIdContext', () => {
     expect.assertions(1);
     const MockConsumer: ComponentType = () => {
       const clipPathId = useClipPathId();
-      expect(clipPathId).toMatch(/^recharts\d+-clip$/);
+      expect(clipPathId).toMatch(/^recharts-.+-clip$/);
       return null;
     };
     render(

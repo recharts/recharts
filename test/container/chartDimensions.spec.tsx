@@ -56,7 +56,7 @@ describe('Chart dimensions', () => {
 
     it('should return clipPath ID', () => {
       const { spy } = renderTestCase(useClipPathId);
-      expect(spy).toHaveBeenCalledWith(expect.stringMatching(/^recharts\d+-clip$/));
+      expect(spy).toHaveBeenCalledWith(expect.stringMatching(/^recharts-.+-clip$/));
     });
 
     it('should render 1 clipPath', () => {
@@ -65,7 +65,7 @@ describe('Chart dimensions', () => {
       expect(clipPaths.length).toBe(1);
       const clipPath = clipPaths[0];
       expect(clipPath).toBeInTheDocument();
-      expect(clipPath).toHaveAttribute('id', expect.stringMatching(/^recharts\d+-clip$/));
+      expect(clipPath).toHaveAttribute('id', expect.stringMatching(/^recharts-.+-clip$/));
 
       const rect = clipPath.querySelector('rect');
       expect(rect).toBeInTheDocument();
@@ -181,7 +181,7 @@ describe('Chart dimensions', () => {
 
       it('should return clipPath ID', () => {
         const { spy } = renderTestCase(useClipPathId);
-        expect(spy).toHaveBeenCalledWith(expect.stringMatching(/^recharts\d+-clip$/));
+        expect(spy).toHaveBeenCalledWith(expect.stringMatching(/^recharts-.+-clip$/));
       });
 
       it('should render 1 clipPath', () => {
@@ -190,7 +190,7 @@ describe('Chart dimensions', () => {
         expect(clipPaths.length).toBe(1);
         const clipPath1 = clipPaths[0];
         expect(clipPath1).toBeInTheDocument();
-        expect(clipPath1).toHaveAttribute('id', expect.stringMatching(/^recharts\d+-clip$/));
+        expect(clipPath1).toHaveAttribute('id', expect.stringMatching(/^recharts-.+-clip$/));
 
         const rect1 = clipPath1.querySelector('rect');
         expect(rect1).toBeInTheDocument();
@@ -202,7 +202,7 @@ describe('Chart dimensions', () => {
 
       it('should select clipPath ID of the main chart', () => {
         const { container, spy } = renderTestCase(useClipPathId);
-        expect(spy).toHaveBeenCalledWith(expect.stringMatching(/^recharts\d+-clip$/));
+        expect(spy).toHaveBeenCalledWith(expect.stringMatching(/^recharts-.+-clip$/));
         const clipPathId = spy.mock.calls[spy.mock.calls.length - 1][0];
 
         const clipPaths = container.querySelectorAll(`clipPath`);
@@ -300,12 +300,12 @@ describe('Chart dimensions', () => {
 
       it('should return clipPath ID from the main chart', () => {
         const { spy } = renderTestCase(useClipPathId);
-        expect(spy).toHaveBeenCalledWith(expect.stringMatching(/^recharts\d+-clip$/));
+        expect(spy).toHaveBeenCalledWith(expect.stringMatching(/^recharts-.+-clip$/));
       });
 
       it('should select clipPath ID of the main chart', () => {
         const { container, spy } = renderTestCase(useClipPathId);
-        expect(spy).toHaveBeenCalledWith(expect.stringMatching(/^recharts\d+-clip$/));
+        expect(spy).toHaveBeenCalledWith(expect.stringMatching(/^recharts-.+-clip$/));
         const clipPathId = spy.mock.calls[spy.mock.calls.length - 1][0];
 
         const clipPaths = container.querySelectorAll(`clipPath`);

@@ -520,7 +520,7 @@ describe('<ReferenceArea />', () => {
       expect(allAreas).toHaveLength(1);
       const area = allAreas[0];
       expect(area).toHaveAttribute('clip-path');
-      expect(area.getAttribute('clip-path')).toMatch(/url\(#recharts(\d+)-clip\)/);
+      expect(area.getAttribute('clip-path')).toMatch(/url\(#recharts-.+-clip\)/);
     });
 
     test.each(['discard', 'extendDomain', 'visible'] satisfies ReadonlyArray<IfOverflow>)(
