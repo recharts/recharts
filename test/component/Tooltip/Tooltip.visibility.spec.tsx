@@ -375,7 +375,7 @@ const SunburstChartTestCase: TooltipVisibilityTestCase = {
     </SunburstChart>
   ),
   mouseHoverSelector: sunburstChartMouseHoverTooltipSelector,
-  expectedTransform: 'transform: translate(285px, 210px);',
+  expectedTransform: 'transform: translate(254.084px, 149.324px);',
   tooltipIndex: '0',
 };
 

@@ -5,7 +5,7 @@ import get from 'es-toolkit/compat/get';
 import { clsx } from '../util/clsx';
 import { Surface } from '../container/Surface';
 import { Layer } from '../container/Layer';
-import { Sector } from '../shape/Sector';
+import { getDeltaAngle, Sector } from '../shape/Sector';
 import { Text, Props as TextProps } from '../component/Text';
 import { Props as LabelProps } from '../component/Label';
 import {
@@ -733,7 +733,9 @@ const SunburstChartContent = ({
         });
         labelThemes.push(branchStyle?.label);
 
-        const { x: tooltipX, y: tooltipY } = polarToCartesian(cx, cy, innerR + radius / 2, start);
+        // Sector draws one full circle at most, so the middle has to be the middle of what it draws.
+        const midAngle = start + getDeltaAngle(start, start + arcLength) / 2;
+        const { x: tooltipX, y: tooltipY } = polarToCartesian(cx, cy, innerR + radius / 2, midAngle);
         positions.set(currentTooltipIndex, { x: tooltipX, y: tooltipY });
 
         const renderedChildren = drawArcs(
