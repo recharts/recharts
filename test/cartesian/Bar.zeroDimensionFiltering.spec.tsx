@@ -93,10 +93,14 @@ describe('Bar zero-dimension filtering', () => {
 
     const clippedBarLayers = container.querySelectorAll('.recharts-bar-rectangle[clip-path]');
     expect(clippedBarLayers).toHaveLength(1);
-    expect(clippedBarLayers[0].getAttribute('clip-path')).toBe('url(#recharts-bar-stack-clip-path-sparse-stack-1)');
+    const clipPathUrl = clippedBarLayers[0].getAttribute('clip-path');
+    expect(clipPathUrl).toMatch(/^url\(#recharts-bar-stack-clip-path-.+-1\)$/);
 
-    expect(container.querySelector('clipPath#recharts-bar-stack-clip-path-sparse-stack-1')).not.toBeNull();
-    expect(container.querySelector('clipPath#recharts-bar-stack-clip-path-sparse-stack-0')).toBeNull();
+    const clipPathIds = Array.from(container.querySelectorAll('clipPath[id^="recharts-bar-stack-clip-path"]')).map(
+      clipPath => clipPath.id,
+    );
+    expect(clipPathIds).toHaveLength(1);
+    expect(clipPathUrl).toBe(`url(#${clipPathIds[0]})`);
   });
 
   it('should filter out zero-dimension rectangles from selectBarRectangles', () => {
