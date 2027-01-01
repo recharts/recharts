@@ -176,11 +176,15 @@ export type Props = Omit<DefaultLegendContentProps, 'payload' | 'ref' | 'vertica
   /**
    * Width of the legend.
    * Accept CSS style string values like `100%` or `fit-content`, or number values like `400`.
+   * With `position`, it is at most the available width, or half of it in a vertical `layout`.
+   * Set `wrapperStyle.maxWidth` to change this limit.
    */
   width?: number | string;
   /**
    * Height of the legend.
    * Accept CSS style string values like `100%` or `fit-content`, or number values like `400`.
+   * With `position`, it is at most the available height, or half of it in a horizontal `layout`.
+   * Set `wrapperStyle.maxHeight` to change this limit.
    */
   height?: number | string;
   payloadUniqBy?: UniqueOption<LegendPayload>;
@@ -365,8 +369,8 @@ function LegendImpl(outsideProps: Props) {
 
   const positionStyle: React.CSSProperties | undefined = positionResult
     ? {
-        width: 'max-content',
-        height: 'max-content',
+        width: widthFromProps ?? 'max-content',
+        height: heightFromProps ?? 'max-content',
         maxWidth: positionMaxWidth,
         maxHeight: positionMaxHeight,
         overflowY: 'auto',

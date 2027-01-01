@@ -689,6 +689,30 @@ describe('<Legend />', () => {
       });
     });
 
+    it('should use width and height together with position', () => {
+      const { container } = rechartsTestRender(
+        <LineChart width={500} height={500} data={numericalData}>
+          <Legend position="top" width={300} height={60} />
+          <Line dataKey="value" />
+        </LineChart>,
+      );
+
+      const legendWrapper = container.getElementsByClassName('recharts-legend-wrapper')[0];
+      expect(legendWrapper).toHaveStyle({ width: '300px', height: '60px' });
+    });
+
+    it('should fit the content when position is set without width and height', () => {
+      const { container } = rechartsTestRender(
+        <LineChart width={500} height={500} data={numericalData}>
+          <Legend position="top" />
+          <Line dataKey="value" />
+        </LineChart>,
+      );
+
+      const legendWrapper = container.getElementsByClassName('recharts-legend-wrapper')[0];
+      expect(legendWrapper).toHaveStyle({ width: 'max-content', height: 'max-content' });
+    });
+
     it('should allow coordinate object position', () => {
       const { container } = rechartsTestRender(
         <LineChart width={500} height={500} data={numericalData}>
