@@ -445,7 +445,8 @@ export function ZoomAndPanGuide() {
         pan there too, with the same keys as over the plot. The wheel then changes only the axis of the Brush, around
         the position under the pointer, or around the nearest edge of the window when the pointer is outside it. A
         double-click or double-tap resets that axis. Dragging always moves the Brush itself, and a touch pinch over it
-        is not supported. A separate gesture component must use the same axis as the Brush.
+        is not supported. The Brush follows the axis that the zoom gestures name. When they name different axes, it
+        follows the default axis, in either JSX order.
       </p>
       <CodeEditorWithPreview
         Component={BrushOverviewExample}
