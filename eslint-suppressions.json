@@ -416,7 +416,7 @@
       "count": 1
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 17
+      "count": 16
     },
     "react-perf/jsx-no-new-object-as-prop": {
       "count": 2
