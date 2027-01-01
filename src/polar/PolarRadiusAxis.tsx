@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { FunctionComponent, ReactElement, ReactNode, SVGProps, useEffect, useMemo } from 'react';
+import { FunctionComponent, ReactElement, ReactNode, SVGProps, useLayoutEffect, useMemo } from 'react';
 import { maxBy, minBy } from 'es-toolkit';
 
 import { Text } from '../component/Text';
@@ -25,7 +25,7 @@ import { addRadiusAxis, RadiusAxisSettings, removeRadiusAxis } from '../state/po
 import { NiceTicksAlgorithm } from '../state/cartesianAxisSlice';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { selectPolarAxisScale, selectPolarAxisTicks } from '../state/selectors/polarScaleSelectors';
-import { selectPolarViewBox } from '../state/selectors/polarAxisSelectors';
+import { selectPolarViewBox, selectRadiusAxisNoDefaults } from '../state/selectors/polarAxisSelectors';
 import { defaultPolarRadiusAxisProps } from './defaultPolarRadiusAxisProps';
 import { svgPropertiesNoEvents, svgPropertiesNoEventsFromUnknown } from '../util/svgPropertiesNoEvents';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
@@ -260,15 +260,24 @@ function SetRadiusAxisSettings(props: Omit<RadiusAxisSettings, 'type'> & { type:
     }
     return { ...rest, type: evaluatedType };
   }, [props, layout]);
-  useEffect(() => {
-    if (settings == null) {
+  const settingsId = settings?.id;
+
+  useLayoutEffect(() => {
+    if (settings != null) {
+      dispatch(addRadiusAxis(settings));
+    }
+  }, [dispatch, settings]);
+
+  // New settings replace the old ones, so that the axis does not disappear from the chart in the meantime.
+  useLayoutEffect(() => {
+    if (settingsId == null) {
       return noop;
     }
-    dispatch(addRadiusAxis(settings));
     return () => {
-      dispatch(removeRadiusAxis(settings));
+      dispatch(removeRadiusAxis(settingsId));
     };
-  }, [dispatch, settings]);
+  }, [dispatch, settingsId]);
+
   return null;
 }
 
@@ -411,13 +420,17 @@ export const PolarRadiusAxisWrapper: FunctionComponent<PropsWithDefaults> = (def
   const viewBox = useAppSelector(selectPolarViewBox);
   const scale = useAppSelector(state => selectPolarAxisScale(state, 'radiusAxis', radiusAxisId));
   const ticks = useAppSelector(state => selectPolarAxisTicks(state, 'radiusAxis', radiusAxisId, false));
+  // The ticks belong to the settings in the store, which are one render behind the props. Same as in XAxis.
+  const synchronizedSettings = useAppSelector(state => selectRadiusAxisNoDefaults(state, radiusAxisId));
 
-  if (viewBox == null || !ticks || !ticks.length || scale == null) {
+  if (synchronizedSettings == null || viewBox == null || !ticks || !ticks.length || scale == null) {
     return null;
   }
 
   const props: InsideProps = {
     ...defaultsAndInputs,
+    tick: synchronizedSettings.tick,
+    tickFormatter: synchronizedSettings.tickFormatter,
     ...axisTheme,
     scale,
     ...viewBox,
@@ -473,6 +486,7 @@ export function PolarRadiusAxis<DataPointType = any, DataValueType = any>(
         niceTicks={props.niceTicks ?? 'auto'}
         ticks={props.ticks}
         tickCount={props.tickCount}
+        tickFormatter={props.tickFormatter}
         tick={props.tick}
       />
       {/* A hidden axis still sets up the scale of the chart, it only renders nothing */}

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { FunctionComponent, ReactNode, SVGProps, useEffect, useMemo } from 'react';
+import { FunctionComponent, ReactNode, SVGProps, useLayoutEffect, useMemo } from 'react';
 import { Layer } from '../container/Layer';
 import { Dot } from '../shape/Dot';
 import { Polygon } from '../shape/Polygon';
@@ -21,7 +21,7 @@ import { addAngleAxis, AngleAxisSettings, removeAngleAxis } from '../state/polar
 import { NiceTicksAlgorithm } from '../state/cartesianAxisSlice';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { selectPolarAngleAxisTicks, selectPolarAxisScale } from '../state/selectors/polarScaleSelectors';
-import { selectAngleAxis, selectMaxRadius, selectPolarViewBox } from '../state/selectors/polarAxisSelectors';
+import { selectAngleAxisNoDefaults, selectMaxRadius, selectPolarViewBox } from '../state/selectors/polarAxisSelectors';
 import { defaultPolarAngleAxisProps } from './defaultPolarAngleAxisProps';
 import { usePanoramaId } from '../context/PanoramaContext';
 import { svgPropertiesNoEvents, svgPropertiesNoEventsFromUnknown } from '../util/svgPropertiesNoEvents';
@@ -278,16 +278,11 @@ type InternalPolarAngleAxisProps = Omit<PropsWithDefaults, 'scale'> & {
 
 const AXIS_TYPE = 'angleAxis';
 
-type AngleAxisSettingsReporter = Omit<AngleAxisSettings, 'type'> & {
-  children: ReactNode;
-  type: AxisDomainTypeInput;
-};
-
-function SetAngleAxisSettings(props: AngleAxisSettingsReporter): ReactNode {
+function SetAngleAxisSettings(props: Omit<AngleAxisSettings, 'type'> & { type: AxisDomainTypeInput }): null {
   const dispatch = useAppDispatch();
   const layout = usePolarChartLayout();
   const settings: AngleAxisSettings | undefined = useMemo(() => {
-    const { children, type: typeFromProps, ...rest } = props;
+    const { type: typeFromProps, ...rest } = props;
     const evaluatedType: EvaluatedAxisDomainType | undefined = getAxisTypeBasedOnLayout(
       layout,
       'angleAxis',
@@ -298,21 +293,24 @@ function SetAngleAxisSettings(props: AngleAxisSettingsReporter): ReactNode {
     }
     return { ...rest, type: evaluatedType };
   }, [props, layout]);
-  const synchronizedSettings = useAppSelector(state => selectAngleAxis(state, settings?.id));
-  const settingsAreSynchronized = settings === synchronizedSettings;
-  useEffect(() => {
-    if (settings == null) {
-      return noop;
+  const settingsId = settings?.id;
+
+  useLayoutEffect(() => {
+    if (settings != null) {
+      dispatch(addAngleAxis(settings));
     }
-    dispatch(addAngleAxis(settings));
-    return () => {
-      dispatch(removeAngleAxis(settings));
-    };
   }, [dispatch, settings]);
 
-  if (settingsAreSynchronized) {
-    return props.children;
-  }
+  // New settings replace the old ones, so that the axis does not disappear from the chart in the meantime.
+  useLayoutEffect(() => {
+    if (settingsId == null) {
+      return noop;
+    }
+    return () => {
+      dispatch(removeAngleAxis(settingsId));
+    };
+  }, [dispatch, settingsId]);
+
   return null;
 }
 
@@ -478,14 +476,18 @@ export const PolarAngleAxisWrapper: FunctionComponent<PropsWithDefaults> = (defa
   const scale = useAppSelector(state => selectPolarAxisScale(state, 'angleAxis', angleAxisId));
   const isPanorama = usePanoramaId();
   const ticks = useAppSelector(state => selectPolarAngleAxisTicks(state, 'angleAxis', angleAxisId, isPanorama));
+  // The ticks belong to the settings in the store, which are one render behind the props. Same as in XAxis.
+  const synchronizedSettings = useAppSelector(state => selectAngleAxisNoDefaults(state, angleAxisId));
   const theme = useRechartsTheme();
 
-  if (viewBox == null || !ticks || !ticks.length || scale == null) {
+  if (synchronizedSettings == null || viewBox == null || !ticks || !ticks.length || scale == null) {
     return null;
   }
 
   const props: InternalPolarAngleAxisProps = {
     ...defaultsAndInputs,
+    tick: synchronizedSettings.tick,
+    tickFormatter: synchronizedSettings.tickFormatter,
     scale,
     ...viewBox,
     // The radius prop places the axis line and ticks; without it they sit on the chart's outer radius.
@@ -521,28 +523,30 @@ export function PolarAngleAxis<DataPointType = any, DataValueType = any>(
   }
 
   return (
-    <SetAngleAxisSettings
-      id={props.angleAxisId}
-      scale={props.scale}
-      type={props.type}
-      dataKey={props.dataKey}
-      unit={undefined}
-      name={props.name}
-      allowDuplicatedCategory={false} // Ignoring the prop on purpose because axis calculation behaves as if it was false and Tooltip requires it to be true.
-      allowDataOverflow={false}
-      reversed={props.reversed}
-      includeHidden={false}
-      allowDecimals={props.allowDecimals}
-      tickCount={props.tickCount}
-      niceTicks={props.niceTicks ?? 'auto'}
-      // @ts-expect-error the type does not match. Is RadiusAxis really expecting what it says?
-      ticks={props.ticks}
-      tick={props.tick}
-      domain={props.domain}
-    >
+    <>
+      <SetAngleAxisSettings
+        id={props.angleAxisId}
+        scale={props.scale}
+        type={props.type}
+        dataKey={props.dataKey}
+        unit={undefined}
+        name={props.name}
+        allowDuplicatedCategory={false} // Ignoring the prop on purpose because axis calculation behaves as if it was false and Tooltip requires it to be true.
+        allowDataOverflow={false}
+        reversed={props.reversed}
+        includeHidden={false}
+        allowDecimals={props.allowDecimals}
+        tickCount={props.tickCount}
+        tickFormatter={props.tickFormatter}
+        niceTicks={props.niceTicks ?? 'auto'}
+        // @ts-expect-error the type does not match. Is RadiusAxis really expecting what it says?
+        ticks={props.ticks}
+        tick={props.tick}
+        domain={props.domain}
+      />
       {/* A hidden axis still sets up the scale of the chart, it only renders nothing */}
       {props.hide ? null : <PolarAngleAxisWrapper {...props} />}
-    </SetAngleAxisSettings>
+    </>
   );
 }
 

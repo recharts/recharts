@@ -1,10 +1,19 @@
 import { createSlice, PayloadAction, Reducer } from '@reduxjs/toolkit';
 import { castDraft } from './castDraft';
 import { AxisId, BaseCartesianAxis, TicksSettings } from './cartesianAxisSlice';
+import { TickFormatter } from '../cartesian/CartesianAxis';
 
-export type RadiusAxisSettings = BaseCartesianAxis & TicksSettings;
+/**
+ * Properties shared between angle and radius axes
+ */
+type PolarAxisSettings = BaseCartesianAxis &
+  TicksSettings & {
+    tickFormatter?: TickFormatter;
+  };
 
-export type AngleAxisSettings = BaseCartesianAxis & TicksSettings;
+export type RadiusAxisSettings = PolarAxisSettings;
+
+export type AngleAxisSettings = PolarAxisSettings;
 
 type PolarAxisState = {
   radiusAxis: Record<AxisId, RadiusAxisSettings>;
@@ -20,17 +29,19 @@ const polarAxisSlice = createSlice({
   name: 'polarAxis',
   initialState,
   reducers: {
+    /** Also replaces the settings if there already is an axis with the same ID. */
     addRadiusAxis(state, action: PayloadAction<RadiusAxisSettings>) {
       state.radiusAxis[action.payload.id] = castDraft(action.payload);
     },
-    removeRadiusAxis(state, action: PayloadAction<RadiusAxisSettings>) {
-      delete state.radiusAxis[action.payload.id];
+    removeRadiusAxis(state, action: PayloadAction<AxisId>) {
+      delete state.radiusAxis[action.payload];
     },
+    /** Also replaces the settings if there already is an axis with the same ID. */
     addAngleAxis(state, action: PayloadAction<AngleAxisSettings>) {
       state.angleAxis[action.payload.id] = castDraft(action.payload);
     },
-    removeAngleAxis(state, action: PayloadAction<AngleAxisSettings>) {
-      delete state.angleAxis[action.payload.id];
+    removeAngleAxis(state, action: PayloadAction<AxisId>) {
+      delete state.angleAxis[action.payload];
     },
   },
 });
