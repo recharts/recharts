@@ -233,7 +233,7 @@ function RadialBarSectors({
 
         const radialBarSectorProps: React.ComponentProps<typeof RadialBarSector> = {
           ...baseProps,
-          cornerRadius: parseCornerRadius(cornerRadius),
+          cornerRadius: parseCornerRadius(cornerRadius, entry),
           ...getEntryStyleOverrides(entry, unthemedColors),
           ...entry,
           // a data entry with its own fill object paints with its own definition
@@ -734,7 +734,7 @@ function RadialBarBackgroundSectors({
 
         // @ts-expect-error backgroundProps is contributing unknown props
         const props: React.ComponentProps<typeof RadialBarSector> = {
-          cornerRadius: parseCornerRadius(cornerRadius),
+          cornerRadius: parseCornerRadius(cornerRadius, entry),
           ...omitEntrySvgProps(rest),
           ...backgroundThemeProps,
           ...background,
