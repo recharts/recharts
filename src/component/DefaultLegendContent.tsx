@@ -435,6 +435,11 @@ function Icon({
 
 function Items(props: InternalProps) {
   const { payload, iconSize, layout, formatter, inactiveColor, iconType, labelStyle, typographyColor } = props;
+  // Only make items keyboard targets when focusing them can trigger a legend interaction.
+  const tabIndex =
+    props.onFocus != null || props.onBlur != null || props.onFocusCapture != null || props.onBlurCapture != null
+      ? 0
+      : undefined;
   const viewBox = { x: 0, y: 0, width: SIZE, height: SIZE };
   const itemStyle: CSSProperties = {
     display: layout === 'horizontal' ? 'inline-block' : 'block',
@@ -462,7 +467,13 @@ function Items(props: InternalProps) {
     const finalValue = finalFormatter ? finalFormatter(entry.value, entry, i) : entry.value;
 
     return (
-      <li className={className} style={itemStyle} key={`legend-item-${i}`} {...adaptEventsOfChild(props, entry, i)}>
+      <li
+        className={className}
+        style={itemStyle}
+        key={`legend-item-${i}`}
+        tabIndex={tabIndex}
+        {...adaptEventsOfChild(props, entry, i)}
+      >
         <Surface
           width={iconSize}
           height={iconSize}
@@ -482,6 +493,9 @@ function Items(props: InternalProps) {
 
 /**
  * This component is by default rendered inside the {@link Legend} component. You would not use it directly.
+ *
+ * Passing `onFocus` or `onBlur` (including their capture variants) adds each legend item to the tab order.
+ * The handler receives the legend entry, its index and the focus event.
  *
  * You can use this component to customize the content of the legend,
  * or you can provide your own completely independent content.

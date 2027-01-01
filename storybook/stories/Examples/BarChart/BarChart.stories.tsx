@@ -35,13 +35,13 @@ export const StackedAndDynamic = {
     const [focusedDataKey, setFocusedDataKey] = useState<string | null>(null);
     const [locked, setLocked] = useState<boolean>(false);
 
-    const onLegendMouseEnter = (payload: LegendPayload) => {
+    const highlightSeries = (payload: LegendPayload) => {
       if (!locked) {
         setFocusedDataKey(String(payload.dataKey));
       }
     };
 
-    const onLegendMouseOut = () => {
+    const clearHighlight = () => {
       if (!locked) {
         setFocusedDataKey(null);
       }
@@ -67,7 +67,13 @@ export const StackedAndDynamic = {
           <CartesianGrid strokeDasharray="3 3" />
           <XAxis dataKey="name" />
           <YAxis />
-          <Legend onMouseEnter={onLegendMouseEnter} onMouseOut={onLegendMouseOut} onClick={onLegendClick} />
+          <Legend
+            onMouseEnter={highlightSeries}
+            onMouseOut={clearHighlight}
+            onFocus={highlightSeries}
+            onBlur={clearHighlight}
+            onClick={onLegendClick}
+          />
           <Bar
             hide={focusedDataKey != null && focusedDataKey !== 'pv'}
             dataKey="pv"
