@@ -656,7 +656,38 @@ describe('scaleToFit=true', () => {
     const text = container.querySelector('text');
     assertNotNull(text);
     expect(text).toBeInTheDocument();
-    expect(text).toHaveAttribute('transform', 'scale(0.5714285714285714)');
+    expect(text).toHaveAttribute('transform', 'translate(0, 0) scale(0.5714285714285714) translate(0, 0)');
+  });
+
+  it('scales the text around its own position, so that it stays where x and y put it', () => {
+    const { container } = render(
+      <Surface width={300} height={300}>
+        <Text x={100} y={50} width={200} scaleToFit>
+          This is really long text
+        </Text>
+      </Surface>,
+    );
+
+    const text = container.querySelector('text');
+    assertNotNull(text);
+    expect(text).toHaveAttribute('transform', 'translate(100, 50) scale(0.5714285714285714) translate(-100, -50)');
+  });
+
+  it('scales and rotates the text around the same point', () => {
+    const { container } = render(
+      <Surface width={300} height={300}>
+        <Text x={100} y={50} width={200} scaleToFit angle={30}>
+          This is really long text
+        </Text>
+      </Surface>,
+    );
+
+    const text = container.querySelector('text');
+    assertNotNull(text);
+    expect(text).toHaveAttribute(
+      'transform',
+      'translate(100, 50) scale(0.5714285714285714) translate(-100, -50) rotate(30, 100, 50)',
+    );
   });
 
   it('does not scale text to fit if width is not provided', () => {
@@ -669,7 +700,7 @@ describe('scaleToFit=true', () => {
     const text = container.querySelector('text');
     assertNotNull(text);
     expect(text).toBeInTheDocument();
-    expect(text).toHaveAttribute('transform', 'scale(1)');
+    expect(text).toHaveAttribute('transform', 'translate(0, 0) scale(1) translate(0, 0)');
   });
 
   it('should not throw errors if no children are provided', () => {

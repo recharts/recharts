@@ -768,7 +768,9 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
     const firstLine = wordsByLines[0];
     if (scaleToFit && firstLine != null) {
       const lineWidth = firstLine.width;
-      transformsMemo.push(`scale(${isNumber(width) && isNumber(lineWidth) ? width / lineWidth : 1})`);
+      const scale = isNumber(width) && isNumber(lineWidth) ? width / lineWidth : 1;
+      // SVG scales around the origin of the coordinate system, which would move the text away from its x and y
+      transformsMemo.push(`translate(${x}, ${y}) scale(${scale}) translate(${-x}, ${-y})`);
     }
     if (angle && textPath == null) {
       /*
