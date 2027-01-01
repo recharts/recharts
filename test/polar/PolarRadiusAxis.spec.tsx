@@ -1025,6 +1025,26 @@ describe('<PolarRadiusAxis />', () => {
       });
     });
 
+    describe('with allowDataOverflow, and a domain smaller than the data', () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <RadialBarChart width={500} height={500} data={PageData}>
+          <RadialBar dataKey="uv" isAnimationActive={false} />
+          <PolarRadiusAxis dataKey="pv" type="number" scale="time" domain={[2400, 4800]} allowDataOverflow />
+          {children}
+        </RadialBarChart>
+      ));
+
+      it('should render ticks only for the data inside of the domain', () => {
+        const { container } = renderTestCase();
+        expectRadiusAxisTicks(container, [
+          { textContent: '2400', transform: 'rotate(90, 250, 250)', x: '250', y: '250' },
+          { textContent: '4567', transform: 'rotate(90, 426.9716666666667, 250)', x: '426.9716666666667', y: '250' },
+          { textContent: '3908', transform: 'rotate(90, 373.1533333333333, 250)', x: '373.1533333333333', y: '250' },
+          { textContent: '4800', transform: 'rotate(90, 446, 250)', x: '446', y: '250' },
+        ]);
+      });
+    });
+
     describe('axis alone without RadialBar sibling', () => {
       const renderTestCase = createSelectorTestCase(({ children }) => (
         <RadialBarChart width={500} height={500} data={PageData}>
