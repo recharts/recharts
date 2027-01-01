@@ -116,7 +116,7 @@ export const selectPolarAngleAxisTicks: (
 
   const uniqueTicksMap = new Map<number, CartesianTickItem>();
   ticks.forEach(tick => {
-    const normalizedCoordinate = (tick.coordinate + 360) % 360;
+    const normalizedCoordinate = ((tick.coordinate % 360) + 360) % 360;
     if (!uniqueTicksMap.has(normalizedCoordinate)) {
       uniqueTicksMap.set(normalizedCoordinate, tick);
     }

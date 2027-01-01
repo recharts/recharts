@@ -3,6 +3,7 @@ import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, Mock, test, vi } from 'vitest';
 import {
   PolarAngleAxis,
+  PolarGrid,
   PolarRadiusAxis,
   Radar,
   RadarChart,
@@ -21,7 +22,11 @@ import {
   selectPolarOptions,
 } from '../../../src/state/selectors/polarAxisSelectors';
 import { selectNiceTicks, selectRealScaleType } from '../../../src/state/selectors/axisSelectors';
-import { selectPolarAxisScale, selectPolarAxisTicks } from '../../../src/state/selectors/polarScaleSelectors';
+import {
+  selectPolarAngleAxisTicks,
+  selectPolarAxisScale,
+  selectPolarAxisTicks,
+} from '../../../src/state/selectors/polarScaleSelectors';
 import {
   selectPolarAppliedValues,
   selectPolarAxisDomain,
@@ -3097,6 +3102,58 @@ describe('<PolarAngleAxis />', () => {
         domain: [0, 1000],
         range: [0, 360],
       });
+    });
+  });
+
+  describe('negative full-circle angle wraparound', () => {
+    it.each([
+      { startAngle: -90, endAngle: -450 },
+      { startAngle: -180, endAngle: -540 },
+    ])(
+      'should deduplicate overlapping wraparound tick and grid line when startAngle=$startAngle and endAngle=$endAngle',
+      ({ startAngle, endAngle }) => {
+        const renderTestCase = createSelectorTestCase(({ children }) => (
+          <RadialBarChart width={320} height={320} data={ringsData} startAngle={startAngle} endAngle={endAngle}>
+            <PolarGrid />
+            <PolarAngleAxis type="number" domain={[0, 100]} />
+            <RadialBar dataKey="rings" isAnimationActive={false} />
+            {children}
+          </RadialBarChart>
+        ));
+
+        const { container, spy } = renderTestCase(state => selectPolarAngleAxisTicks(state, 'angleAxis', 0, false));
+        const ticks = spy.mock.lastCall?.[0];
+        assertNotNull(ticks);
+
+        expect(ticks.map(t => t.value)).toEqual([0, 10, 20, 30, 40, 50, 60, 70, 80, 90]);
+
+        const labelTexts = Array.from(container.querySelectorAll('.recharts-polar-angle-axis-tick-value')).map(
+          el => el.textContent,
+        );
+        expect(labelTexts).toEqual(['0', '10', '20', '30', '40', '50', '60', '70', '80', '90']);
+
+        const gridEndpoints = Array.from(
+          container.querySelectorAll<SVGLineElement>('.recharts-polar-grid-angle line'),
+        ).map(line => `${Math.round(Number(line.getAttribute('x2')))},${Math.round(Number(line.getAttribute('y2')))}`);
+        expect(gridEndpoints).toHaveLength(10);
+        expect(new Set(gridEndpoints).size).toBe(10);
+      },
+    );
+
+    it('should keep distinct ticks on a partial negative arc', () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <RadialBarChart width={320} height={320} data={ringsData} startAngle={-90} endAngle={-360}>
+          <PolarAngleAxis type="number" domain={[0, 100]} />
+          <RadialBar dataKey="rings" isAnimationActive={false} />
+          {children}
+        </RadialBarChart>
+      ));
+
+      const { spy } = renderTestCase(state => selectPolarAngleAxisTicks(state, 'angleAxis', 0, false));
+      const ticks = spy.mock.lastCall?.[0];
+      assertNotNull(ticks);
+
+      expect(ticks.map(t => t.value)).toEqual([0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]);
     });
   });
 });
