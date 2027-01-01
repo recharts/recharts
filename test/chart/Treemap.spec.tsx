@@ -565,6 +565,172 @@ describe('<Treemap />', () => {
     expect(container.querySelectorAll('.recharts-rectangle').length).toBe(nestedNodeCount);
   });
 
+  test('clicking the breadcrumb of the opened node does not draw a grandchild with the same name as a child', () => {
+    const data = [
+      {
+        name: 'Group',
+        children: [
+          { name: 'Subgroup', children: [{ name: 'Same name', value: 1 }] },
+          { name: 'Same name', value: 1 },
+        ],
+      },
+    ];
+    const { container, getByText } = render(
+      <Treemap
+        width={500}
+        height={250}
+        data={data}
+        isAnimationActive={false}
+        nameKey="name"
+        dataKey="value"
+        type="nest"
+      />,
+    );
+    fireEvent.click(getByText('Group'));
+    expect(container.querySelectorAll('.recharts-treemap-depth-1')).toHaveLength(2);
+    expect(container.querySelectorAll('.recharts-treemap-depth-2')).toHaveLength(0);
+
+    const openedBreadcrumb = container.querySelectorAll('.recharts-treemap-nest-index-box')[1];
+    assertNotNull(openedBreadcrumb);
+    fireEvent.click(openedBreadcrumb);
+
+    expect(container.querySelectorAll('.recharts-treemap-depth-1')).toHaveLength(2);
+    expect(container.querySelectorAll('.recharts-treemap-depth-2')).toHaveLength(0);
+  });
+
+  describe('opened node in nest mode when props change', () => {
+    const nestedData = [
+      {
+        name: 'Group',
+        children: [
+          {
+            name: 'Subgroup',
+            children: [
+              { name: 'Leaf 1', value: 3, weight: 1 },
+              { name: 'Leaf 2', value: 2, weight: 1 },
+            ],
+          },
+          { name: 'Group leaf', value: 1, weight: 1 },
+        ],
+      },
+      { name: 'Top leaf', value: 4, weight: 1 },
+    ];
+
+    const nestProps = {
+      width: 500,
+      height: 300,
+      data: nestedData,
+      dataKey: 'value',
+      nameKey: 'name',
+      type: 'nest' as const,
+      isAnimationActive: false,
+    };
+
+    const getBreadcrumbs = (container: HTMLElement) =>
+      Array.from(container.querySelectorAll('.recharts-treemap-nest-index-box'));
+
+    const getBreadcrumbNames = (container: HTMLElement) => getBreadcrumbs(container).map(box => box.textContent);
+
+    const getRootTileWidth = (container: HTMLElement) =>
+      container.querySelector('.recharts-treemap-depth-0 .recharts-rectangle')?.getAttribute('width');
+
+    it.each([
+      { prop: 'width', change: { width: 640 } },
+      { prop: 'height', change: { height: 420 } },
+      { prop: 'aspectRatio', change: { aspectRatio: 2 } },
+      { prop: 'nodeGap', change: { nodeGap: 4 } },
+      { prop: 'nodeInset', change: { nodeInset: 4 } },
+    ])('stays open when $prop changes', ({ change }) => {
+      const { container, getByText, queryByText, rerender } = render(<Treemap {...nestProps} />);
+      fireEvent.click(getByText('Group'));
+      fireEvent.click(getByText('Subgroup'));
+      expect(getBreadcrumbNames(container)).toEqual(['', 'Group', 'Subgroup']);
+
+      rerender(<Treemap {...nestProps} {...change} />);
+
+      expect(getBreadcrumbNames(container)).toEqual(['', 'Group', 'Subgroup']);
+      expect(getByText('Leaf 1')).toBeInTheDocument();
+      expect(getByText('Leaf 2')).toBeInTheDocument();
+      expect(queryByText('Top leaf')).not.toBeInTheDocument();
+    });
+
+    it('is drawn at the new size, and so are the levels above it', () => {
+      const { container, getByText, rerender } = render(<Treemap {...nestProps} />);
+      fireEvent.click(getByText('Group'));
+      expect(getRootTileWidth(container)).toBe('500');
+
+      rerender(<Treemap {...nestProps} width={640} />);
+      expect(getBreadcrumbNames(container)).toEqual(['', 'Group']);
+      expect(getRootTileWidth(container)).toBe('640');
+
+      const [rootBreadcrumb] = getBreadcrumbs(container);
+      assertNotNull(rootBreadcrumb);
+      fireEvent.click(rootBreadcrumb);
+
+      expect(getBreadcrumbNames(container)).toEqual(['']);
+      expect(getRootTileWidth(container)).toBe('640');
+      expect(getByText('Top leaf')).toBeInTheDocument();
+    });
+
+    it('can open a deeper node after a resize', () => {
+      const { container, getByText, rerender } = render(<Treemap {...nestProps} />);
+      fireEvent.click(getByText('Group'));
+      rerender(<Treemap {...nestProps} width={640} />);
+      fireEvent.click(getByText('Subgroup'));
+
+      expect(getBreadcrumbNames(container)).toEqual(['', 'Group', 'Subgroup']);
+      expect(getByText('Leaf 1')).toBeInTheDocument();
+    });
+
+    it('shows the new names when nameKey changes together with the size', () => {
+      const data = [
+        { name: 'group', label: 'Group label', children: [{ name: 'leaf', label: 'Leaf label', value: 1 }] },
+        { name: 'other', label: 'Other label', value: 1 },
+      ];
+      const { container, getByText, rerender } = render(<Treemap {...nestProps} data={data} nameKey="label" />);
+      fireEvent.click(getByText('Group label'));
+
+      rerender(<Treemap {...nestProps} data={data} nameKey="name" width={640} />);
+
+      expect(getBreadcrumbNames(container)).toEqual(['', 'group']);
+      // search the container only: the hidden element that measures text is outside of it, and keeps the old label
+      expect(within(container).getByText('leaf')).toBeInTheDocument();
+      expect(within(container).queryByText('Leaf label')).not.toBeInTheDocument();
+    });
+
+    it('passes its new size to nestIndexContent', () => {
+      const nestIndexContent = vi.fn((node: TreemapNode) => <span>{`${node.name} breadcrumb`}</span>);
+      const { getByText, rerender } = render(<Treemap {...nestProps} nestIndexContent={nestIndexContent} />);
+      fireEvent.click(getByText('Group'));
+      const widthBefore = nestIndexContent.mock.lastCall?.[0].width;
+      assertNotNull(widthBefore);
+
+      rerender(<Treemap {...nestProps} width={1000} nestIndexContent={nestIndexContent} />);
+
+      expect(nestIndexContent.mock.lastCall?.[0].name).toBe('Group');
+      expect(nestIndexContent.mock.lastCall?.[0].width).toBeGreaterThan(widthBefore);
+    });
+
+    it('closes when data changes, because the new data may not have it', () => {
+      const { container, getByText, rerender } = render(<Treemap {...nestProps} />);
+      fireEvent.click(getByText('Group'));
+
+      rerender(<Treemap {...nestProps} data={[{ name: 'New leaf', value: 1 }]} />);
+
+      expect(getBreadcrumbNames(container)).toEqual(['']);
+      expect(getByText('New leaf')).toBeInTheDocument();
+    });
+
+    it('closes when dataKey changes', () => {
+      const { container, getByText, rerender } = render(<Treemap {...nestProps} />);
+      fireEvent.click(getByText('Group'));
+
+      rerender(<Treemap {...nestProps} dataKey="weight" />);
+
+      expect(getBreadcrumbNames(container)).toEqual(['']);
+    });
+  });
+
   describe('with Tooltip trigger=hover', () => {
     it('should display Tooltip on mouse enter on a Node and hide it on mouse leave', () => {
       const { container } = render(

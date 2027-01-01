@@ -1355,13 +1355,43 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
         dataKey: nextProps.dataKey,
         nameKey: nextProps.nameKey,
       });
-      const formatRoot: TreemapNode = squarify(root, nextProps.aspectRatio, nextProps.nodeInset, nextProps.nodeGap);
+
+      let currentRoot: TreemapNode = root;
+      let formatRoot: TreemapNode = squarify(root, nextProps.aspectRatio, nextProps.nodeInset, nextProps.nodeGap);
+      const nestIndex: Array<TreemapNode> = [root];
+
+      /*
+       * A change of size or spacing leaves the hierarchy as it was, so the nodes that the user has opened stay open.
+       * They are looked up in the new tree, so that their names and sizes are up to date.
+       * Other data may not have these nodes, so there we start from the root.
+       */
+      const isSameHierarchy =
+        nextProps.data === prevState.prevData &&
+        nextProps.type === prevState.prevType &&
+        nextProps.dataKey === prevState.prevDataKey;
+      const openedNodes = isSameHierarchy ? prevState.nestIndex.slice(1) : [];
+      for (const { index } of openedNodes) {
+        const openedNode = formatRoot.children?.[index];
+        if (openedNode == null) {
+          break;
+        }
+        nestIndex.push(openedNode);
+        currentRoot = computeNode({
+          depth: 0,
+          node: { ...openedNode, x: 0, y: 0, width: root.width, height: root.height },
+          index: 0,
+          dataKey: nextProps.dataKey,
+          nameKey: nextProps.nameKey,
+          nestedActiveTooltipIndex: openedNode.tooltipIndex,
+        });
+        formatRoot = squarify(currentRoot, nextProps.aspectRatio, nextProps.nodeInset, nextProps.nodeGap);
+      }
 
       return {
         ...prevState,
         formatRoot,
-        currentRoot: root,
-        nestIndex: [root],
+        currentRoot,
+        nestIndex,
         prevAspectRatio: nextProps.aspectRatio,
         prevData: nextProps.data,
         prevWidth: nextProps.width,
@@ -1424,7 +1454,7 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
     nestIndex = nestIndex.slice(0, i + 1);
     this.setState({
       formatRoot,
-      currentRoot: node,
+      currentRoot: root,
       nestIndex,
     });
   }
