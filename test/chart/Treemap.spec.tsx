@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, test, expect, it, vi } from 'vitest';
-import { render, fireEvent, within } from '@testing-library/react';
+import { act, render, fireEvent, within } from '@testing-library/react';
 import { LabelList, RechartsThemeProvider, Tooltip, Treemap, XAxis, YAxis } from '../../src';
 import { exampleTreemapData } from '../_data';
 import {
@@ -14,6 +14,7 @@ import { useChartHeight, useChartWidth, useMargin, useViewBox } from '../../src/
 import { getTooltip, showTooltip } from '../component/Tooltip/tooltipTestHelpers';
 import { treemapNodeChartMouseHoverTooltipSelector } from '../component/Tooltip/tooltipMouseHoverSelectors';
 import { assertNotNull } from '../helper/assertNotNull';
+import { mockHTMLElementGetter, restoreHTMLElementProperties } from '../helper/mockHTMLElementProperty';
 import { mockTouchingElement } from '../helper/mockTouchingElement';
 import { Props as LabelProps } from '../../src/component/Label';
 
@@ -1672,5 +1673,121 @@ describe('<Treemap /> labels without extra contexts', () => {
 
     expect(container.querySelector('.recharts-polygon')).toBeInTheDocument();
     expect(readLabelTexts(container)).toEqual(['Group']);
+  });
+});
+
+describe('<Treemap type="nest" /> breadcrumb height', () => {
+  const BREADCRUMB_LINE_HEIGHT = 19;
+  const BREADCRUMB_MARGIN = 8;
+  const chartHeight = 250;
+  const data = [
+    {
+      name: 'Group',
+      children: [
+        { name: 'Subgroup', children: [{ name: 'A', value: 2 }] },
+        { name: 'B', value: 1 },
+      ],
+    },
+    { name: 'Other', value: 3 },
+  ];
+  const chart = <Treemap width={400} height={chartHeight} type="nest" data={data} isAnimationActive={false} />;
+
+  let notifyResizeObservers: () => void;
+
+  beforeEach(() => {
+    const callbacks: Array<() => void> = [];
+    notifyResizeObservers = () => act(() => callbacks.forEach(callback => callback()));
+    vi.stubGlobal(
+      'ResizeObserver',
+      vi.fn(function ResizeObserverMock(callback: () => void) {
+        callbacks.push(callback);
+        return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
+      }),
+    );
+    // every breadcrumb wraps to its own line
+    mockHTMLElementGetter(
+      'offsetHeight',
+      () => document.querySelectorAll('.recharts-treemap-nest-index-box').length * BREADCRUMB_LINE_HEIGHT,
+    );
+  });
+
+  afterEach(() => {
+    restoreHTMLElementProperties();
+    vi.unstubAllGlobals();
+  });
+
+  const readSurfaceHeight = (container: Element) => {
+    const surface = container.querySelector('.recharts-surface');
+    assertNotNull(surface);
+    return Number(surface.getAttribute('height'));
+  };
+
+  const readTiles = (container: Element) =>
+    Array.from(container.querySelectorAll('.recharts-treemap-depth-1 .recharts-rectangle')).map(tile => ({
+      y: Number(tile.getAttribute('y')),
+      height: Number(tile.getAttribute('height')),
+    }));
+
+  test('makes the tiles shorter when the breadcrumbs need more than one line, and keeps the group open', () => {
+    const { container } = render(chart);
+    // Treemap measures labels in a hidden element outside of the container
+    const { getByText, queryByText } = within(container);
+    expect(readSurfaceHeight(container)).toBe(chartHeight - 30);
+
+    fireEvent.click(getByText('Group'));
+    notifyResizeObservers();
+    fireEvent.click(getByText('Subgroup'));
+    notifyResizeObservers();
+
+    const expectedHeight = chartHeight - 3 * BREADCRUMB_LINE_HEIGHT - BREADCRUMB_MARGIN;
+    expect(readSurfaceHeight(container)).toBe(expectedHeight);
+    expect(readTiles(container)).toEqual([{ y: 0, height: expectedHeight }]);
+    expect(getByText('A')).toBeInTheDocument();
+    expect(queryByText('Other')).not.toBeInTheDocument();
+    expect(container.querySelectorAll('.recharts-treemap-nest-index-box')).toHaveLength(3);
+  });
+
+  test('gives the height back to the tiles when navigating up', () => {
+    const { container, getByText } = render(chart);
+    const initialTiles = readTiles(container);
+    expect(initialTiles).toHaveLength(2);
+
+    fireEvent.click(getByText('Group'));
+    notifyResizeObservers();
+    expect(readSurfaceHeight(container)).toBe(chartHeight - 2 * BREADCRUMB_LINE_HEIGHT - BREADCRUMB_MARGIN);
+
+    const rootBreadcrumb = container.querySelector('.recharts-treemap-nest-index-box');
+    assertNotNull(rootBreadcrumb);
+    fireEvent.click(rootBreadcrumb);
+    notifyResizeObservers();
+
+    expect(readSurfaceHeight(container)).toBe(chartHeight - 30);
+    expect(readTiles(container)).toEqual(initialTiles);
+  });
+
+  test('passes the current height of the chart to nestIndexContent when the breadcrumbs grow', () => {
+    const nestIndexContent = vi.fn((_item: unknown, i: number) => `Level ${i}`);
+    const { container } = render(
+      <Treemap
+        width={400}
+        height={chartHeight}
+        type="nest"
+        data={data}
+        isAnimationActive={false}
+        nestIndexContent={nestIndexContent}
+      />,
+    );
+
+    fireEvent.click(within(container).getByText('Group'));
+    notifyResizeObservers();
+
+    const rootCall = nestIndexContent.mock.calls.findLast(([, i]) => i === 0);
+    expect(rootCall?.[0]).toEqual(expect.objectContaining({ height: readSurfaceHeight(container) }));
+    expect(readSurfaceHeight(container)).toBeLessThan(chartHeight - 30);
+  });
+
+  test('does not make a negative height when the breadcrumbs are taller than the chart', () => {
+    const { container } = render(<Treemap width={400} height={20} type="nest" data={data} isAnimationActive={false} />);
+    expect(readSurfaceHeight(container)).toBe(0);
   });
 });

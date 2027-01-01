@@ -87,3 +87,27 @@ export const CustomTreemapContent = () => {
     />
   );
 };
+
+const deepTreemapData = [
+  {
+    name: 'Quarterly report',
+    children: [
+      {
+        name: 'Regional departments',
+        children: [
+          {
+            name: 'Customer support teams',
+            children: [
+              { name: 'North', value: 3 },
+              { name: 'South', value: 2 },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+];
+
+export const NestedTreemapWithWrappedBreadcrumbs = () => {
+  return <Treemap width={300} height={250} data={deepTreemapData} isAnimationActive={false} type="nest" />;
+};

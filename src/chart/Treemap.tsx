@@ -40,6 +40,7 @@ import { ReportEventSettings } from '../state/ReportEventSettings';
 import { useAppDispatch } from '../state/hooks';
 import { AppDispatch } from '../state/store';
 import { isPositiveNumber } from '../util/isWellBehavedNumber';
+import { SetMeasuredElement, useElementSize } from '../util/useElementSize';
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
 import { CSSTransitionAnimate, extractCssEasing } from '../animation/CSSTransitionAnimate';
 import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaultProps';
@@ -135,11 +136,20 @@ const options: ChartOptions = {
   eventEmitter: undefined,
 };
 
-const NEST_INDEX_HEIGHT = 30;
+const NEST_INDEX_MIN_HEIGHT = 30;
+const NEST_INDEX_MARGIN_TOP = 8;
 
-const getTreemapRenderHeight = (height: number, type: Props['type']) => {
+// An inline svg leaves a gap for text descenders below it, which would push the breadcrumbs out of the chart.
+const nestSurfaceStyle: React.CSSProperties = { display: 'block' };
+
+/**
+ * The breadcrumbs of a nest Treemap are drawn below the tiles, inside of the chart height.
+ * They can wrap to more lines, or render tall custom content, and then they need more than the minimum.
+ */
+const getTreemapRenderHeight = (height: number, type: Props['type'], nestIndexHeight: number): number => {
   if (type === 'nest') {
-    return height - NEST_INDEX_HEIGHT;
+    const reservedHeight = Math.max(NEST_INDEX_MIN_HEIGHT, Math.ceil(nestIndexHeight + NEST_INDEX_MARGIN_TOP));
+    return Math.max(height - reservedHeight, 0);
   }
 
   return height;
@@ -630,6 +640,7 @@ interface State {
   prevType?: 'flat' | 'nest';
   prevWidth?: number;
   prevHeight?: number;
+  prevNestIndexHeight: number;
   prevDataKey: DataKey<any>;
   prevAspectRatio: number;
   prevNodeInset: number;
@@ -656,6 +667,7 @@ const defaultState: State = {
   formatRoot: null,
   currentRoot: undefined,
   nestIndex: [],
+  prevNestIndexHeight: 0,
   prevAspectRatio: defaultTreeMapProps.aspectRatio,
   prevNodeInset: defaultTreeMapProps.nodeInset,
   prevNodeGap: defaultTreeMapProps.nodeGap,
@@ -1316,6 +1328,11 @@ function TreemapItem({
 type InternalTreemapProps = RequiresDefaultProps<Props, typeof defaultTreeMapProps> & {
   width: number;
   height: number;
+  /**
+   * Measured height of the breadcrumbs, without margin. 0 before the first measurement.
+   */
+  nestIndexHeight: number;
+  nestIndexRef: SetMeasuredElement;
   dispatch: AppDispatch;
   id: GraphicalItemId;
   themeGraphicalItems: ReadonlyArray<GraphicalItemStyle> | undefined;
@@ -1349,7 +1366,7 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
           x: 0,
           y: 0,
           width: nextProps.width,
-          height: getTreemapRenderHeight(nextProps.height, nextProps.type),
+          height: getTreemapRenderHeight(nextProps.height, nextProps.type, nextProps.nestIndexHeight),
         },
         index: 0,
         dataKey: nextProps.dataKey,
@@ -1366,10 +1383,27 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
         prevData: nextProps.data,
         prevWidth: nextProps.width,
         prevHeight: nextProps.height,
+        prevNestIndexHeight: nextProps.nestIndexHeight,
         prevDataKey: nextProps.dataKey,
         prevType: nextProps.type,
         prevNodeInset: nextProps.nodeInset,
         prevNodeGap: nextProps.nodeGap,
+      };
+    }
+
+    if (nextProps.nestIndexHeight !== prevState.prevNestIndexHeight) {
+      // Opening a group can make the breadcrumbs taller, so this must not go back to the top level.
+      const { formatRoot, nestIndex } = prevState;
+      const height = getTreemapRenderHeight(nextProps.height, nextProps.type, nextProps.nestIndexHeight);
+      return {
+        ...prevState,
+        // The first breadcrumb is the whole chart. The others keep the size of the tile that was clicked.
+        nestIndex: nestIndex.map((node, i) => (i === 0 ? { ...node, height } : node)),
+        formatRoot:
+          formatRoot == null || formatRoot.height === height
+            ? formatRoot
+            : squarify({ ...formatRoot, height }, nextProps.aspectRatio, nextProps.nodeInset, nextProps.nodeGap),
+        prevNestIndexHeight: nextProps.nestIndexHeight,
       };
     }
 
@@ -1379,10 +1413,10 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
   handleClick = (node: TreemapNode) => {
     const { onClick, type } = this.props;
     if (type === 'nest' && node.children) {
-      const { width, height, dataKey, nameKey, aspectRatio, nodeInset, nodeGap } = this.props;
+      const { width, height, nestIndexHeight, dataKey, nameKey, aspectRatio, nodeInset, nodeGap } = this.props;
       const root = computeNode({
         depth: 0,
-        node: { ...node, x: 0, y: 0, width, height: getTreemapRenderHeight(height, type) },
+        node: { ...node, x: 0, y: 0, width, height: getTreemapRenderHeight(height, type, nestIndexHeight) },
         index: 0,
         dataKey,
         nameKey,
@@ -1408,10 +1442,10 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
 
   handleNestIndex(node: TreemapNode, i: number) {
     let { nestIndex } = this.state;
-    const { width, height, dataKey, nameKey, aspectRatio, nodeInset, nodeGap, type } = this.props;
+    const { width, height, nestIndexHeight, dataKey, nameKey, aspectRatio, nodeInset, nodeGap, type } = this.props;
     const root = computeNode({
       depth: 0,
-      node: { ...node, x: 0, y: 0, width, height: getTreemapRenderHeight(height, type) },
+      node: { ...node, x: 0, y: 0, width, height: getTreemapRenderHeight(height, type, nestIndexHeight) },
       index: 0,
       dataKey,
       nameKey,
@@ -1542,11 +1576,15 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
 
   // render nest treemap
   renderNestIndex(): React.ReactElement {
-    const { nameKey, nestIndexContent } = this.props;
+    const { nameKey, nestIndexContent, nestIndexRef } = this.props;
     const { nestIndex } = this.state;
 
     return (
-      <div className="recharts-treemap-nest-index-wrapper" style={{ marginTop: '8px', textAlign: 'center' }}>
+      <div
+        ref={nestIndexRef}
+        className="recharts-treemap-nest-index-wrapper"
+        style={{ marginTop: `${NEST_INDEX_MARGIN_TOP}px`, textAlign: 'center' }}
+      >
         {nestIndex.map((item: TreemapNode, i: number) => {
           // TODO need to verify nameKey type
           const rawName = typeof nameKey === 'function' ? item.name : get(item, nameKey as string, 'root');
@@ -1620,7 +1658,7 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
   };
 
   render() {
-    const { width, height, className, style, children, type, fill, ...others } = this.props;
+    const { width, height, nestIndexHeight, className, style, children, type, fill, ...others } = this.props;
     // the surface keeps the plain color, which elements without a fill of their own inherit
     const attrs = svgPropertiesNoEvents({ ...others, fill: splitFill(fill).color });
     const { label, content, themeGraphicalItems } = this.props;
@@ -1650,7 +1688,8 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
         <Surface
           {...attrs}
           width={width}
-          height={getTreemapRenderHeight(height, type)}
+          height={getTreemapRenderHeight(height, type, nestIndexHeight)}
+          style={type === 'nest' ? nestSurfaceStyle : undefined}
           onTouchMove={this.handleTouchMove}
         >
           <AllZIndexPortals isPanorama={false}>
@@ -1674,13 +1713,28 @@ function TreemapDispatchInject(
   const dispatch = useAppDispatch();
   const width = useChartWidth();
   const height = useChartHeight();
+  const [nestIndexSize, nestIndexRef] = useElementSize({
+    box: 'border-box',
+    initialSize: { width: 0, height: 0 },
+    observe: true,
+  });
   if (!isPositiveNumber(width) || !isPositiveNumber(height)) {
     return null;
   }
   const { id: externalId } = props;
   return (
     <RegisterGraphicalItemId id={externalId} type="treemap">
-      {id => <TreemapWithState {...props} id={id} width={width} height={height} dispatch={dispatch} />}
+      {id => (
+        <TreemapWithState
+          {...props}
+          id={id}
+          width={width}
+          height={height}
+          nestIndexHeight={nestIndexSize.height}
+          nestIndexRef={nestIndexRef}
+          dispatch={dispatch}
+        />
+      )}
     </RegisterGraphicalItemId>
   );
 }
