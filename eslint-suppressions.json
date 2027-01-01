@@ -224,11 +224,6 @@
       "count": 1
     }
   },
-  "src/chart/PolarChart.tsx": {
-    "react-perf/jsx-no-new-object-as-prop": {
-      "count": 1
-    }
-  },
   "src/chart/RadarChart.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
