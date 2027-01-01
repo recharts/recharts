@@ -99,6 +99,31 @@ describe('<Pie />', () => {
       expectPieSectors(container, pageDataSectorPaths);
     });
 
+    test.each([
+      { percent: '10%', pixels: 5 },
+      { percent: '25%', pixels: 12.5 },
+    ])('cornerRadius=$percent is relative to the thickness of the sectors', ({ percent, pixels }) => {
+      const getPaths = (cornerRadius: number | string) => {
+        const { container } = render(
+          <PieChart width={500} height={500}>
+            <Pie
+              isAnimationActive={false}
+              innerRadius={50}
+              outerRadius={100}
+              data={PageData}
+              dataKey="uv"
+              cornerRadius={cornerRadius}
+            />
+          </PieChart>,
+        );
+        return Array.from(container.querySelectorAll('.recharts-sector')).map(sector => sector.getAttribute('d'));
+      };
+
+      expect(getPaths(percent)).toHaveLength(PageData.length);
+      expect(getPaths(percent)).toEqual(getPaths(pixels));
+      expect(getPaths(percent)).not.toEqual(getPaths(parseFloat(percent)));
+    });
+
     test('Render Pie in a custom component', () => {
       const CustomPie = (props: PieProps): React.ReactElement => {
         return <Pie {...props} />;

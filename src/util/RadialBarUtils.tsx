@@ -2,11 +2,23 @@ import * as React from 'react';
 import { RadialBarDataItem, RadialBarProps } from '../polar/RadialBar';
 import { Sector } from '../shape/Sector';
 import { ShapeAnimationProps } from './types';
+import { getPercentValue, isPercent } from './DataUtils';
 import { Shape } from './ActiveShapeUtils';
 
 export const defaultRadialBarShape = Sector;
 
-export function parseCornerRadius(cornerRadius: string | number | undefined): number | undefined {
+/**
+ * @param cornerRadius number of pixels, or a percentage of the sector thickness
+ * @param sector its thickness is the difference between the outer and the inner radius
+ * @returns number of pixels
+ */
+export function parseCornerRadius(
+  cornerRadius: string | number | undefined,
+  sector: { innerRadius: number; outerRadius: number },
+): number | undefined {
+  if (isPercent(cornerRadius)) {
+    return getPercentValue(cornerRadius, sector.outerRadius - sector.innerRadius);
+  }
   if (typeof cornerRadius === 'string') {
     return parseFloat(cornerRadius);
   }

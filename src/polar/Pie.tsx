@@ -13,6 +13,7 @@ import { clsx } from '../util/clsx';
 import { findAllByType } from '../util/ReactUtils';
 import { getMaxRadius, polarToCartesian } from '../util/PolarUtils';
 import { getPercentValue, interpolate, isNumber, mathSign } from '../util/DataUtils';
+import { parseCornerRadius } from '../util/RadialBarUtils';
 import { getTooltipNameProp, getValueByDataKey } from '../util/ChartUtils';
 import {
   ActiveShape,
@@ -1170,7 +1171,7 @@ export function computePieSectors({
       prev = {
         ...pieSettings.presentationProps,
         percent,
-        cornerRadius: typeof cornerRadius === 'string' ? parseFloat(cornerRadius) : cornerRadius,
+        cornerRadius: parseCornerRadius(cornerRadius, coordinate),
         name,
         tooltipPayload,
         midAngle,

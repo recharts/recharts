@@ -442,6 +442,23 @@ describe('<RadialBar />', () => {
     });
   });
 
+  describe('cornerRadius', () => {
+    it('should be relative to the thickness of the bar when it is a percentage', () => {
+      const getPaths = (cornerRadius: number | string) => {
+        const { container } = rechartsTestRender(
+          <RadialBarChart width={500} height={500} data={PageData}>
+            <RadialBar isAnimationActive={false} dataKey="uv" barSize={20} background cornerRadius={cornerRadius} />
+          </RadialBarChart>,
+        );
+        return Array.from(container.querySelectorAll('.recharts-sector')).map(sector => sector.getAttribute('d'));
+      };
+
+      expect(getPaths('25%')).toHaveLength(PageData.length * 2);
+      expect(getPaths('25%')).toEqual(getPaths(5));
+      expect(getPaths('25%')).not.toEqual(getPaths(0));
+    });
+  });
+
   describe('minAngle', () => {
     // https://github.com/recharts/recharts/issues/2986
     const data = [
