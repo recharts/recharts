@@ -115,6 +115,24 @@ describe('<ResponsiveContainer />', () => {
     expect(screen.getByTestId('inside')).toBeInTheDocument();
   });
 
+  it('should derive width from percentage height and aspect when width is omitted', () => {
+    render(
+      <ResponsiveContainer height="100%" aspect={2}>
+        <DimensionSpy />
+      </ResponsiveContainer>,
+    );
+
+    act(() => {
+      notifyResizeObserverChange([{ contentRect: { width: 800, height: 150 } }]);
+    });
+    expect(screen.getByTestId('inside')).toHaveStyle({ width: '300px', height: '150px' });
+
+    act(() => {
+      notifyResizeObserverChange([{ contentRect: { width: 800, height: 100 } }]);
+    });
+    expect(screen.getByTestId('inside')).toHaveStyle({ width: '200px', height: '100px' });
+  });
+
   it('should ignore height completely if aspect+width are defined', () => {
     render(
       <ResponsiveContainer height={Math.random() * 1000} aspect={2} width={300}>
@@ -482,6 +500,18 @@ describe('<ResponsiveContainer />', () => {
       </ResponsiveContainer>,
     );
     expect(consoleWarnSpy).toHaveBeenCalledWith('The aspect(-1) must be greater than zero.');
+  });
+
+  it('should apply maxHeight before deriving width from the initial height without ResizeObserver', () => {
+    Reflect.deleteProperty(window, 'ResizeObserver');
+
+    render(
+      <ResponsiveContainer height="100%" aspect={2} maxHeight={150} initialDimension={{ width: 300, height: 300 }}>
+        <DimensionSpy />
+      </ResponsiveContainer>,
+    );
+
+    expect(screen.getByTestId('inside')).toHaveStyle({ width: '300px', height: '150px' });
   });
 
   it('should respect maxHeight when aspect ratio is used', () => {

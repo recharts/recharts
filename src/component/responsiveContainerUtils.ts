@@ -40,18 +40,18 @@ export const calculateChartDimensions = (
   let calculatedHeight: number | undefined = isPercent(height) ? containerHeight : Number(height);
 
   if (aspect && aspect > 0) {
-    // Preserve the desired aspect ratio
-    if (calculatedWidth) {
-      // Will default to using width for aspect ratio
-      calculatedHeight = calculatedWidth / aspect;
-    } else if (calculatedHeight) {
-      // But we should also take height into consideration
-      calculatedWidth = calculatedHeight * aspect;
+    // When only height is specified, the measured width is just the available space.
+    const widthForAspect = props.width === undefined ? undefined : calculatedWidth;
+    if (widthForAspect) {
+      calculatedHeight = widthForAspect / aspect;
     }
 
-    // if maxHeight is set, overwrite if calculatedHeight is greater than maxHeight
     if (maxHeight && calculatedHeight != null && calculatedHeight > maxHeight) {
       calculatedHeight = maxHeight;
+    }
+
+    if (!widthForAspect && calculatedHeight) {
+      calculatedWidth = calculatedHeight * aspect;
     }
   }
 
