@@ -15,7 +15,7 @@ import { clsx } from '../util/clsx';
 import { isNullish, isNumber, isNumOrStr } from '../util/DataUtils';
 import { Global } from '../util/Global';
 import { getStringSize } from '../util/DOMUtils';
-import { reduceCSSCalc } from '../util/ReduceCSSCalc';
+import { getFirstLineOffset } from '../util/getFirstLineOffset';
 import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
 import { isWellBehavedNumber } from '../util/isWellBehavedNumber';
 import { useId } from '../util/useId';
@@ -902,18 +902,7 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
     return null;
   }
 
-  let startDy: string;
-  switch (verticalAnchor) {
-    case 'start':
-      startDy = reduceCSSCalc(`calc(${capHeight})`);
-      break;
-    case 'middle':
-      startDy = reduceCSSCalc(`calc(${(wordsByLines.length - 1) / 2} * -${lineHeight} + (${capHeight} / 2))`);
-      break;
-    default:
-      startDy = reduceCSSCalc(`calc(${wordsByLines.length - 1} * -${lineHeight})`);
-      break;
-  }
+  const firstLine = getFirstLineOffset(verticalAnchor, wordsByLines.length, lineHeight, capHeight);
 
   const transform = svgTransforms.length > 0 ? svgTransforms.join(' ') : undefined;
 
@@ -938,7 +927,12 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
           const words = line.words.join(breakAll ? '' : ' ');
           return (
             // duplicate words will cause duplicate keys which is why we add the array index here
-            <tspan x={x} dy={index === 0 ? startDy : lineHeight} key={`${words}-${index}`}>
+            <tspan
+              x={x}
+              y={index === 0 && firstLine.y !== 0 ? y + firstLine.y : undefined}
+              dy={index === 0 ? firstLine.dy : lineHeight}
+              key={`${words}-${index}`}
+            >
               {words}
             </tspan>
           );

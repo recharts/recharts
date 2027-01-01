@@ -135,7 +135,7 @@ describe('<Text />', () => {
     expect(tspan).toHaveAttribute('dy', '0.25em');
   });
 
-  test.each([20, '20px'])('centers a single line vertically when lineHeight is %s', lineHeight => {
+  test.each([20, '20px', '20PX'])('centers a single line vertically when lineHeight is %s', lineHeight => {
     const { container } = render(
       <Surface width={300} height={300}>
         <Text x={10} y={10} verticalAnchor="middle" lineHeight={lineHeight}>
@@ -148,6 +148,29 @@ describe('<Text />', () => {
     assertNotNull(tspan);
     expect(tspan).toHaveAttribute('dy', '0.355em');
   });
+
+  // https://github.com/recharts/recharts/issues/8782
+  test.each([
+    { lineHeight: 20, capHeight: '0.71em', y: '45', dy: '0.355em' },
+    { lineHeight: '20px', capHeight: '0.71em', y: '45', dy: '0.355em' },
+    { lineHeight: '1em', capHeight: '10px', y: '70', dy: '-1em' },
+    { lineHeight: '1em', capHeight: '0.71em', y: null, dy: '-0.645em' },
+  ])(
+    'centers three lines vertically when lineHeight is $lineHeight and capHeight is $capHeight',
+    ({ lineHeight, capHeight, y, dy }) => {
+      const { container } = render(
+        <Surface width={300} height={300}>
+          <Text x={10} y={65} width={30} verticalAnchor="middle" lineHeight={lineHeight} capHeight={capHeight}>
+            aaaa bbbb cccc
+          </Text>
+        </Surface>,
+      );
+
+      const tspans = Array.from(container.querySelectorAll('tspan'));
+      expect(tspans.map(tspan => tspan.getAttribute('y'))).toEqual([y, null, null]);
+      expect(tspans.map(tspan => tspan.getAttribute('dy'))).toEqual([dy, String(lineHeight), String(lineHeight)]);
+    },
+  );
 
   describe('textPath interactions', () => {
     const pathData = 'M0,0 A10,10,0,1,0,20,0';
