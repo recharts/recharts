@@ -6,6 +6,7 @@
 [![Flakiness VR tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fflakiness.io%2Fapi%2Fbadge%3Finput%3D%257B%2522badgeToken%2522%253A%2522badge-5fn66uzUBAciS5rtQZ2XyQ%2522%257D)](https://flakiness.io/recharts/recharts)
 [![npm version](https://badge.fury.io/js/recharts.svg)](http://badge.fury.io/js/recharts)
 [![npm downloads](https://img.shields.io/npm/dm/recharts.svg?style=flat-square)](https://www.npmjs.com/package/recharts)
+[![Socket Badge](https://badge.socket.dev/npm/package/recharts)](https://socket.dev/npm/package/recharts)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat)](/LICENSE)
 
 ## Introduction
