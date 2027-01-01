@@ -2020,7 +2020,10 @@ export const selectAllXAxesOffsetSteps: (
       }
       const needSpace = (orientation === 'top' && !mirror) || (orientation === 'bottom' && mirror);
       steps[axis.id] = position - Number(needSpace) * axisSize.height;
-      position += (needSpace ? -1 : 1) * axisSize.height;
+      if (!axis.hide) {
+        // hidden axes do not take up any space in the chart offset either
+        position += (needSpace ? -1 : 1) * axisSize.height;
+      }
     });
     return steps;
   },
@@ -2046,7 +2049,10 @@ export const selectAllYAxesOffsetSteps: (
       }
       const needSpace = (orientation === 'left' && !mirror) || (orientation === 'right' && mirror);
       steps[axis.id] = position - Number(needSpace) * axisSize.width;
-      position += (needSpace ? -1 : 1) * axisSize.width;
+      if (!axis.hide) {
+        // hidden axes do not take up any space in the chart offset either
+        position += (needSpace ? -1 : 1) * axisSize.width;
+      }
     });
     return steps;
   },

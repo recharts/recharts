@@ -150,4 +150,21 @@ describe('XAxis hide', () => {
       y: -65,
     });
   });
+
+  it.each(['top', 'bottom'] as const)(
+    'should draw the visible axis at the edge of the plot area when the %s axis before it is hidden',
+    orientation => {
+      const { container } = render(
+        <LineChart width={500} height={300} data={pageData}>
+          <XAxis xAxisId="a" orientation={orientation} hide />
+          <XAxis xAxisId="b" orientation={orientation} />
+          <Line dataKey="uv" xAxisId="a" />
+          <Line dataKey="pv" xAxisId="b" />
+        </LineChart>,
+      );
+
+      const axisLine = container.querySelector('.recharts-xAxis .recharts-cartesian-axis-line');
+      expect(axisLine?.getAttribute('y1')).toBe(orientation === 'top' ? '35' : '265');
+    },
+  );
 });
