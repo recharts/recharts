@@ -1,50 +1,50 @@
 {
   "treemap": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1018504,
-    "totalSizeLabel": "994.63 KB",
+    "totalSize": 1018837,
+    "totalSizeLabel": "994.96 KB",
     "moduleCount": 373,
-    "generatedAt": "2027-01-01T09:07:34.441Z",
+    "generatedAt": "2027-01-01T10:56:42.483Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1884071,
+        "bytes": 1890115,
         "humanReadableSize": "1.80 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1021417,
-        "humanReadableSize": "997.48 KB",
+        "bytes": 1021750,
+        "humanReadableSize": "997.80 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 321785,
-        "humanReadableSize": "314.24 KB",
+        "bytes": 321856,
+        "humanReadableSize": "314.31 KB",
         "reductionFromBaselinePercent": 68.5
       },
       {
         "stage": "minified+gzip",
-        "bytes": 106149,
-        "humanReadableSize": "103.66 KB",
+        "bytes": 106177,
+        "humanReadableSize": "103.69 KB",
         "reductionFromBaselinePercent": 89.61
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1018504,
+      "value": 1018837,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 670857,
+          "value": 671190,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 210615,
+              "value": 210807,
               "children": [
                 {
                   "name": "selectors",
@@ -293,7 +293,7 @@
                 {
                   "name": "touchEventsMiddleware.ts",
                   "fullPath": "src/state/touchEventsMiddleware.ts",
-                  "value": 5971
+                  "value": 6163
                 },
                 {
                   "name": "mouseEventsMiddleware.ts",
@@ -1002,12 +1002,12 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 19247,
+              "value": 19388,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
                   "fullPath": "src/chart/RechartsWrapper.tsx",
-                  "value": 14491
+                  "value": 14632
                 },
                 {
                   "name": "CartesianChart.tsx",
@@ -2564,50 +2564,50 @@
   },
   "sunburst": {
     "examplePath": "www/src/views/IndexView/IndexLineChart.tsx",
-    "totalSize": 1018504,
-    "totalSizeLabel": "994.63 KB",
+    "totalSize": 1018837,
+    "totalSizeLabel": "994.96 KB",
     "moduleCount": 373,
-    "generatedAt": "2027-01-01T09:07:32.051Z",
+    "generatedAt": "2027-01-01T10:56:44.052Z",
     "stages": [
       {
         "stage": "es6-folder",
-        "bytes": 1884071,
+        "bytes": 1890115,
         "humanReadableSize": "1.80 MB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "tree-shaken",
-        "bytes": 1021417,
-        "humanReadableSize": "997.48 KB",
+        "bytes": 1021750,
+        "humanReadableSize": "997.80 KB",
         "reductionFromBaselinePercent": 0
       },
       {
         "stage": "minified",
-        "bytes": 321785,
-        "humanReadableSize": "314.24 KB",
+        "bytes": 321856,
+        "humanReadableSize": "314.31 KB",
         "reductionFromBaselinePercent": 68.5
       },
       {
         "stage": "minified+gzip",
-        "bytes": 106149,
-        "humanReadableSize": "103.66 KB",
+        "bytes": 106177,
+        "humanReadableSize": "103.69 KB",
         "reductionFromBaselinePercent": 89.61
       }
     ],
     "tree": {
       "name": "bundle",
       "fullPath": "bundle",
-      "value": 1018504,
+      "value": 1018837,
       "children": [
         {
           "name": "src",
           "fullPath": "src",
-          "value": 670857,
+          "value": 671190,
           "children": [
             {
               "name": "state",
               "fullPath": "src/state",
-              "value": 210615,
+              "value": 210807,
               "children": [
                 {
                   "name": "selectors",
@@ -2856,7 +2856,7 @@
                 {
                   "name": "touchEventsMiddleware.ts",
                   "fullPath": "src/state/touchEventsMiddleware.ts",
-                  "value": 5971
+                  "value": 6163
                 },
                 {
                   "name": "mouseEventsMiddleware.ts",
@@ -3565,12 +3565,12 @@
             {
               "name": "chart",
               "fullPath": "src/chart",
-              "value": 19247,
+              "value": 19388,
               "children": [
                 {
                   "name": "RechartsWrapper.tsx",
                   "fullPath": "src/chart/RechartsWrapper.tsx",
-                  "value": 14491
+                  "value": 14632
                 },
                 {
                   "name": "CartesianChart.tsx",
