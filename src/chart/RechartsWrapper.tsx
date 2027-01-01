@@ -261,10 +261,14 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
         selectTooltipEventType(state, state.tooltip.settings.shared) === 'axis',
     );
     const touchTap = useRef<AbortController | null>(null);
+    const mouseOverChart = useRef<AbortController | null>(null);
+    const lastPointerOver = useRef<PointerEvent | null>(null);
     useEffect(() => {
       return () => {
         touchTap.current?.abort();
         touchTap.current = null;
+        mouseOverChart.current?.abort();
+        mouseOverChart.current = null;
       };
     }, []);
     const accessibilityLayerIsEnabled = useAppSelector(state => state.rootProps.accessibilityLayer !== false);
@@ -346,6 +350,44 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
       },
       [dispatch, onMouseLeave],
     );
+
+    /*
+     * onMouseLeave is not enough to hide the tooltip. When the shape under the mouse is removed from the DOM,
+     * which is what activeBar and activeShape do when they replace it, browsers do not send its `mouseout`,
+     * and then React does not call onMouseLeave. They do send `pointerover` to the next element under the mouse,
+     * or `pointerleave` to the root element if the mouse left the page.
+     */
+    const onPointerEnter = useCallback(
+      (e: React.PointerEvent<HTMLDivElement>) => {
+        if (e.pointerType !== 'mouse') {
+          return;
+        }
+        mouseOverChart.current?.abort();
+        const controller = new AbortController();
+        mouseOverChart.current = controller;
+        const hideTooltipOutside = (event: PointerEvent) => {
+          if (event.pointerType !== 'mouse' || event === lastPointerOver.current) {
+            return;
+          }
+          controller.abort();
+          mouseOverChart.current = null;
+          dispatch(mouseLeaveChart());
+        };
+        const { signal } = controller;
+        const { ownerDocument } = e.currentTarget;
+        ownerDocument.addEventListener('pointerover', hideTooltipOutside, { signal });
+        ownerDocument.documentElement.addEventListener('pointerleave', hideTooltipOutside, { signal });
+      },
+      [dispatch],
+    );
+
+    /*
+     * React events bubble through portals, so this also marks events from a Tooltip or Legend
+     * that renders in a portal outside of the wrapper element.
+     */
+    const onPointerOver = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+      lastPointerOver.current = e.nativeEvent;
+    }, []);
 
     const myOnMouseMove = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
@@ -501,6 +543,8 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
             onMouseLeave={myOnMouseLeave}
             onMouseMove={myOnMouseMove}
             onMouseUp={myOnMouseUp}
+            onPointerEnter={onPointerEnter}
+            onPointerOver={onPointerOver}
             onTouchEnd={myOnTouchEnd}
             onTouchMove={myOnTouchMove}
             onTouchStart={myOnTouchStart}
