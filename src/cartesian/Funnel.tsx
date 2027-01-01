@@ -887,12 +887,9 @@ export function computeFunnelTrapezoids({
         if (typeof nextDataValue === 'number') {
           nextVal = nextDataValue;
         } else if (Array.isArray(nextDataValue)) {
-          const [first, second] = nextDataValue;
+          const [first] = nextDataValue;
           if (typeof first === 'number') {
-            val = first;
-          }
-          if (typeof second === 'number') {
-            nextVal = second;
+            nextVal = first;
           }
         } else if (nextDataValue === null) {
           nextVal = 0;

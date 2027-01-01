@@ -211,6 +211,24 @@ describe('<Funnel />', () => {
     expect(firstTrapezoidReversed.getAttribute('y')).toEqual('237');
   });
 
+  it('joins the preceding stage to the top of a final stage with an explicit bottom width', () => {
+    const stages = [
+      { name: 'Visits', value: 100 },
+      { name: 'Carts', value: 80 },
+      { name: 'Orders', value: [60, 40] },
+    ];
+    const { container } = render(
+      <FunnelChart width={510} height={310}>
+        <Funnel dataKey="value" data={stages} isAnimationActive={false} />
+      </FunnelChart>,
+    );
+
+    const paths = container.querySelectorAll('.recharts-funnel-trapezoid path');
+    // With 500px available, Carts narrows from 400px to 300px and Orders from 300px to 200px.
+    expect(paths[1]).toHaveAttribute('d', 'M 55,105L 455,105L 405,205L 105,205L 55,105 Z');
+    expect(paths[2]).toHaveAttribute('d', 'M 105,205L 405,205L 355,305L 155,305L 105,205 Z');
+  });
+
   it('should not produce NaN when all data values are 0', () => {
     const zeroData = [
       { value: 0, name: 'A' },
