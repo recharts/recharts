@@ -738,7 +738,7 @@ function BarBackground(props: BarBackgroundProps) {
           onMouseLeave,
           onClick,
           dataKey,
-          index: i,
+          index: entry.originalDataIndex,
           className: 'recharts-bar-background-rectangle',
         };
 
@@ -818,12 +818,11 @@ function BarRectangleWithActiveState(
     entryStyleOverrides: UnthemedColors | undefined;
     themedActiveStyles: ColorStyles2D | undefined;
     entry: BarRectangleItem;
-    index: number;
     dataKey: Props['dataKey'];
     id: GraphicalItemId;
   },
 ) {
-  const { shape, activeBar, baseProps, entryStyleOverrides, themedActiveStyles, entry, index, dataKey, id } = props;
+  const { shape, activeBar, baseProps, entryStyleOverrides, themedActiveStyles, entry, dataKey, id } = props;
   const activeIndex = useAppSelector(state => selectActiveRowIndex(state, id));
   const activeDataKey = useAppSelector(selectActiveTooltipDataKey);
   /*
@@ -835,9 +834,7 @@ function BarRectangleWithActiveState(
    *
    * With shared Tooltip, the activeDataKey is undefined.
    *
-   * We use entry.originalDataIndex to match against activeIndex because the render index parameter
-   * is based on the filtered array, while activeIndex is based on all the data of this Bar.
-   * When entries are filtered out (for example null/zero-dimension bars), these indices can differ.
+   * Both activeIndex and originalDataIndex refer to the data before bars without a size are filtered out.
    */
   const isActive: boolean =
     activeBar &&
@@ -917,7 +914,7 @@ function BarRectangleWithActiveState(
       {...activeStyleOverrides}
       isActive={isVisuallyActive}
       option={option}
-      index={index}
+      index={entry.originalDataIndex}
       dataKey={dataKey}
       animationElapsedTime={props.animationElapsedTime}
       isAnimating={props.isAnimating}
@@ -942,11 +939,10 @@ function BarRectangleNeverActive(
     baseProps: WithoutId<SVGPropsNoEvents<BarRectanglesProps>>;
     entryStyleOverrides: UnthemedColors | undefined;
     entry: BarRectangleItem;
-    index: number;
     dataKey: Props['dataKey'];
   },
 ) {
-  const { shape, baseProps, entryStyleOverrides, entry, index, dataKey } = props;
+  const { shape, baseProps, entryStyleOverrides, entry, dataKey } = props;
   return (
     <BarRectangle
       {...baseProps}
@@ -955,7 +951,7 @@ function BarRectangleNeverActive(
       {...entry}
       isActive={false}
       option={shape}
-      index={index}
+      index={entry.originalDataIndex}
       dataKey={dataKey}
       animationElapsedTime={props.animationElapsedTime}
       isAnimating={props.isAnimating}
@@ -1035,7 +1031,6 @@ function BarRectangles({
                 entryStyleOverrides={getEntryStyleOverrides(entry, unthemedColors)}
                 themedActiveStyles={themedActiveStyles}
                 entry={paintedEntry}
-                index={i}
                 dataKey={dataKey}
                 id={id}
                 animationElapsedTime={animationElapsedTime}
@@ -1057,7 +1052,6 @@ function BarRectangles({
                 baseProps={baseProps}
                 entryStyleOverrides={getEntryStyleOverrides(entry, unthemedColors)}
                 entry={paintedEntry}
-                index={i}
                 dataKey={dataKey}
                 animationElapsedTime={animationElapsedTime}
                 isAnimating={isAnimating}
