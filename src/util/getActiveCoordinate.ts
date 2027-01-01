@@ -113,9 +113,14 @@ export const calculateActiveTickIndex = (
 ): number | undefined => {
   const len = ticks?.length ?? 0;
 
-  // if there are 1 or fewer ticks or if there is no coordinate then the active tick is at index 0
-  if (len <= 1 || coordinate == null) {
+  // if there are no ticks or if there is no coordinate then the active tick is at index 0
+  if (len === 0 || coordinate == null) {
     return 0;
+  }
+
+  // the only tick is always active, and its index is not 0 if the ticks before it are outside of the domain
+  if (len === 1) {
+    return ticks?.[0]?.index ?? 0;
   }
 
   if (axisType === 'angleAxis' && range != null && Math.abs(Math.abs(range[1] - range[0]) - 360) <= 1e-6) {
@@ -133,10 +138,11 @@ export const calculateActiveTickIndex = (
       [coordinate, coordinate + span, coordinate - span].some(
         c => (inclusiveLower ? c >= lowerLimit : c > lowerLimit) && c <= upperLimit,
       );
-    for (let i = 0; i < len; i++) {
-      const before = i > 0 ? unsortedTicks[i - 1]?.coordinate : unsortedTicks[len - 1]?.coordinate;
+    const unsortedLen = unsortedTicks.length;
+    for (let i = 0; i < unsortedLen; i++) {
+      const before = i > 0 ? unsortedTicks[i - 1]?.coordinate : unsortedTicks[unsortedLen - 1]?.coordinate;
       const cur = unsortedTicks[i]?.coordinate;
-      const after = i >= len - 1 ? unsortedTicks[0]?.coordinate : unsortedTicks[i + 1]?.coordinate;
+      const after = i >= unsortedLen - 1 ? unsortedTicks[0]?.coordinate : unsortedTicks[i + 1]?.coordinate;
       let sameDirectionCoord;
 
       if (before == null || cur == null || after == null) {

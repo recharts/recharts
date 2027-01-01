@@ -302,6 +302,10 @@ describe('calculateActiveTickIndex', () => {
     expect(calculateActiveTickIndex(16, ticks, [], 'radiusAxis', [0, 100])).toBe(3);
   });
 
+  it('should return the index of the only tick', () => {
+    expect(calculateActiveTickIndex(16, ticks.slice(2, 3), ticks, 'xAxis', [0, 100])).toBe(2);
+  });
+
   describe('on a full-circle angle axis with offset-shifted ticks', () => {
     /*
      * The tick coordinates the tooltip selector produces for a 4-sector PieChart:
@@ -321,6 +325,10 @@ describe('calculateActiveTickIndex', () => {
         expect(calculateActiveTickIndex(coordinate, angleTicks, angleTicks, 'angleAxis', [0, 360])).toBe(0);
       },
     );
+
+    it('should find the last sector when there are fewer ordered ticks than unsorted ticks', () => {
+      expect(calculateActiveTickIndex(300, angleTicks.slice(0, 3), angleTicks, 'angleAxis', [0, 360])).toBe(3);
+    });
 
     it.each([
       { coordinate: 20, expected: 0 },

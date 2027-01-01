@@ -38,7 +38,7 @@ import { selectChartOffsetInternal } from './selectChartOffsetInternal';
 import { selectChartHeight, selectChartWidth } from './containerSelectors';
 import { combineActiveLabel } from './combiners/combineActiveLabel';
 import { combineTooltipInteractionState } from './combiners/combineTooltipInteractionState';
-import { combineActiveTooltipIndex } from './combiners/combineActiveTooltipIndex';
+import { combineActiveTooltipIndex, isValueWithinDomain } from './combiners/combineActiveTooltipIndex';
 import { selectPolarViewBox } from './polarAxisSelectors';
 import { combineCoordinateForDefaultIndex } from './combiners/combineCoordinateForDefaultIndex';
 import { combineTooltipPayloadConfigurations } from './combiners/combineTooltipPayloadConfigurations';
@@ -75,9 +75,20 @@ const pickDefaultIndex = (
   defaultIndex?: TooltipIndex | undefined,
 ): TooltipIndex | undefined => defaultIndex;
 
-export const selectOrderedTooltipTicks = createSelector(
-  selectTooltipAxisTicks,
-  (ticks: ReadonlyArray<TickItem> | undefined) => sortBy(ticks, o => o.coordinate),
+/**
+ * The ticks that a pointer can activate, in the order of their coordinates.
+ * The tooltip never shows a point outside of the axis domain, so the pointer skips those, unless there are no others.
+ */
+export const selectOrderedTooltipTicks: (state: RechartsRootState) => ReadonlyArray<TickItem> = createSelector(
+  [selectTooltipAxisTicks, selectTooltipAxisDataKey, selectTooltipAxisDomain],
+  (ticks, axisDataKey, domain) => {
+    const orderedTicks = sortBy(ticks, o => o.coordinate);
+    if (axisDataKey == null) {
+      return orderedTicks;
+    }
+    const ticksInDomain = orderedTicks.filter(tick => isValueWithinDomain(tick.value, domain));
+    return ticksInDomain.length > 0 ? ticksInDomain : orderedTicks;
+  },
 );
 
 export const selectTooltipInteractionState: (

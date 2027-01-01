@@ -31,17 +31,8 @@ function isValueWithinNumberDomain(value: unknown, domain: NumberDomain): boolea
   return numericValue >= min && numericValue <= max;
 }
 
-function isValueWithinDomain(
-  entry: unknown,
-  axisDataKey: DataKey<unknown> | undefined,
-  domain: NumberDomain | CategoricalDomain | undefined,
-): boolean {
-  if (domain == null || axisDataKey == null) {
-    return true;
-  }
-
-  const value = getValueByDataKey(entry, axisDataKey);
-  if (value == null) {
+export function isValueWithinDomain(value: unknown, domain: NumberDomain | CategoricalDomain | undefined): boolean {
+  if (domain == null || value == null) {
     return true;
   }
 
@@ -83,12 +74,13 @@ export const combineActiveTooltipIndex = (
   // now let's clamp the desiredIndex between the limits
   const clampedIndex = Math.max(lowerLimit, Math.min(indexAsNumber, upperLimit));
   const entry = chartData[clampedIndex];
+  const value = getValueByDataKey(entry, axisDataKey);
 
   if (entry == null) {
     return String(clampedIndex);
   }
 
-  if (!isValueWithinDomain(entry, axisDataKey, domain)) {
+  if (!isValueWithinDomain(value, domain)) {
     return null;
   }
 
