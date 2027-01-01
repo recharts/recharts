@@ -53,7 +53,7 @@ export const implicitRadiusAxis: Omit<RadiusAxisSettings, 'type'> & { type: Axis
   niceTicks: 'auto',
 };
 
-const selectAngleAxisNoDefaults = (
+export const selectAngleAxisNoDefaults = (
   state: RechartsRootState,
   angleAxisId: AxisId | undefined,
 ): AngleAxisSettings | undefined => {
@@ -78,7 +78,10 @@ export const selectAngleAxis: (state: RechartsRootState, angleAxisId: AxisId | u
     },
   );
 
-const selectRadiusAxisNoDefaults = (state: RechartsRootState, radiusAxisId: AxisId): RadiusAxisSettings | undefined => {
+export const selectRadiusAxisNoDefaults = (
+  state: RechartsRootState,
+  radiusAxisId: AxisId,
+): RadiusAxisSettings | undefined => {
   return state.polarAxis.radiusAxis[radiusAxisId];
 };
 

@@ -1051,6 +1051,7 @@ describe('<PolarGrid />', () => {
           scale: 'auto',
           tick: true,
           tickCount: undefined,
+          tickFormatter: expect.any(Function),
           ticks: undefined,
           type: 'number',
           unit: undefined,
