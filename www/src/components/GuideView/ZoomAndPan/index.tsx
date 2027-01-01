@@ -59,7 +59,8 @@ export function ZoomAndPanGuide() {
         resetting. Focus the chart above and try <code>+</code>, <code>Shift</code> + right arrow and <code>0</code>.
         The formatter receives both axes as fractions of their full domains, like <code>useZoom().viewport</code>.
         Return a message in your users’ language. A polite live region announces it once the viewport stops changing, so
-        holding down a key produces a single update. Omit <code>announce</code> to leave it off.
+        holding down a key produces a single update. Omit <code>announce</code> to leave it off. Without{' '}
+        <code>ZoomAndPan</code>, render <code>&lt;ZoomAnnouncements announce={'{…}'} /&gt;</code> next to your gestures.
       </p>
 
       <h2>Gestures</h2>
@@ -394,6 +395,11 @@ export function ZoomAndPanGuide() {
         <code>{`<ZoomWheel bindings={zoomBindingsX.wheel} />`}</code>. Touch is the largest gesture, so a chart for
         desktop only saves the most by leaving it out.
       </p>
+      <p>
+        <code>ZoomAndPan</code> is only a shortcut: it renders these four components, and{' '}
+        <code>&lt;ZoomAnnouncements /&gt;</code> when you pass <code>announce</code>. A chart works the same whether you
+        use <code>ZoomAndPan</code> or the components it renders.
+      </p>
       <CodeEditorWithPreview
         Component={SingleGesturesExample}
         sourceCode={singleGesturesExampleSource}
@@ -428,8 +434,9 @@ export function ZoomAndPanGuide() {
         <code>useZoom()</code>.
       </p>
       <p>
-        Two things depend on <code>ZoomAndPan</code>. With it, the value axis keeps the domain of all the data, and the
-        Brush zooms in up to its <code>maxZoom</code>. With only a Brush, the value axis fits the visible data, and the
+        Two things depend on the zoom gestures. With <code>ZoomAndPan</code>, or any single gesture such as{' '}
+        <code>ZoomWheel</code>, the value axis keeps the domain of all the data, and the Brush zooms in up to the
+        largest <code>maxZoom</code> of the gestures. With only a Brush, the value axis fits the visible data, and the
         Brush zooms in up to one data point.
       </p>
       <p>

@@ -6,7 +6,7 @@ import { useZoomGesture, useZoomGestureRegistration, ZoomAxisIds } from './useZo
 import type { AxisId } from '../../state/cartesianAxisSlice';
 import { defaultZoomWheelBindings, installWheelGesture, ZoomWheelBindings } from './wheelGesture';
 import type { ChartRegion, ZoomWheelGestureSettings } from './zoomGestureSettings';
-import { defaultZoomRegions, useZoomGestureEnabled } from './zoomGestureComponent';
+import { defaultZoomRegions, useZoomGestureComponent } from './zoomGestureComponent';
 
 /**
  * Props for {@link ZoomWheel}.
@@ -71,8 +71,9 @@ export const zoomWheelDefaultProps = {
 } as const satisfies Partial<ZoomWheelProps>;
 
 function WheelGesture({ settings, xAxisId, yAxisId }: { settings: ZoomWheelGestureSettings } & ZoomAxisIds): null {
-  useZoomGesture(installWheelGesture, settings, { xAxisId, yAxisId });
-  useZoomGestureRegistration('wheel', settings);
+  const axisIds = { xAxisId, yAxisId };
+  useZoomGesture(installWheelGesture, settings, axisIds);
+  useZoomGestureRegistration('wheel', settings, axisIds);
   return null;
 }
 
@@ -88,7 +89,8 @@ function WheelGesture({ settings, xAxisId, yAxisId }: { settings: ZoomWheelGestu
  * over the chart, also at a zoom limit. Without those keys the page scrolls where the viewport
  * cannot change, for example when panning past an edge.
  *
- * Unlike `ZoomAndPan`, it does not turn a `Brush` into an overview of the zoom viewport.
+ * A `Brush` in the same chart shows and changes the same viewport, and zooms in up to `maxZoom`. The
+ * value axis then keeps the domain of all the data while zoomed, as with `ZoomAndPan`.
  *
  * @experimental
  * @public
@@ -98,7 +100,7 @@ export function ZoomWheel(outsideProps: ZoomWheelProps) {
     outsideProps,
     zoomWheelDefaultProps,
   );
-  const enabled = useZoomGestureEnabled();
+  const enabled = useZoomGestureComponent({ maxZoom, xAxisId, yAxisId });
   const settings = useMemo(
     (): ZoomWheelGestureSettings => ({
       maxZoom,

@@ -24,6 +24,7 @@ import { selectBrushDimensions } from '../../state/selectors/brushSelectors';
 import { selectIsTooltipActive, selectActiveTooltipCoordinate } from '../../state/selectors/tooltipSelectors';
 import { selectAllXAxes, selectAllYAxes } from '../../state/selectors/selectAllAxes';
 import { mouseMoveAction } from '../../state/mouseEventsMiddleware';
+import { mouseLeaveChart } from '../../state/tooltipSlice';
 import { getHtmlElementScale } from '../../util/getRelativeCoordinate';
 import { useChartElementHost } from '../../context/chartElementContext';
 import { useId } from '../../util/useId';
@@ -284,6 +285,9 @@ function createZoomGestureApi(
         }),
       );
     },
+    clearPointerTooltip: () => {
+      dispatch(mouseLeaveChart());
+    },
     setSelection,
   };
 }
@@ -387,8 +391,10 @@ export function useZoomGesture<Config extends { maxZoom: number }>(
 export function useZoomGestureRegistration<Kind extends ZoomGestureKind>(
   kind: Kind,
   settings: NonNullable<ZoomGestureSettings[Kind]>,
+  { xAxisId, yAxisId }: ZoomAxisIds,
 ): void {
-  const id = useId();
+  // A new axis pair reinstalls the listeners, so the registration moves to the end and starts with a fresh matcher.
+  const id = JSON.stringify([useId(), xAxisId, yAxisId]);
   const dispatch = useAppDispatch();
   const readState = useAppStateReader();
   const isPanorama = useIsPanorama();
@@ -407,7 +413,7 @@ export function useZoomGestureRegistration<Kind extends ZoomGestureKind>(
     }
   }, [dispatch, id, isPanorama, kind, readState, settings]);
 
-  // Removes the registration on unmount only, not on every change of `settings`.
+  // Remove the old installation on unmount or axis change, never on a settings update.
   useEffect(() => {
     if (isPanorama) {
       return undefined;

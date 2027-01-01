@@ -90,7 +90,7 @@ describe('zoom selectors', () => {
     expect(selectZoomGestureSettings(store.getState()).wheel).toEqual(wheel);
   });
 
-  it('selectZoomGestureSettings merges the registrations of every component, the latest winning', () => {
+  it('selectZoomGestureSettings merges the registrations of every component, the first winning', () => {
     const store = createRechartsStore();
     const wheel = {
       maxZoom: 25,
@@ -119,12 +119,12 @@ describe('zoom selectors', () => {
     store.dispatch(setZoomGestureRegistration({ id: 'c', kind: 'keyboard', settings: keyboard }));
     const merged = selectZoomGestureSettings(store.getState());
 
-    expect(merged).toEqual({ wheel: otherWheel, pointer: null, keyboard, touch: null });
+    expect(merged).toEqual({ wheel, pointer: null, keyboard, touch: null });
     expect(selectZoomGestureSettings(store.getState())).toBe(merged);
 
-    store.dispatch(removeZoomGestureRegistration('b'));
+    store.dispatch(removeZoomGestureRegistration('a'));
 
-    expect(selectZoomGestureSettings(store.getState()).wheel).toEqual(wheel);
+    expect(selectZoomGestureSettings(store.getState()).wheel).toEqual(otherWheel);
   });
 
   describe('selectIsZoomed', () => {

@@ -8,14 +8,21 @@ import { useAppDispatch, useAppSelector, useAppStateReader } from '../state/hook
 import { selectCategoricalDimension, selectCategoricalViewport } from '../state/selectors/axisSelectors';
 import {
   isSamePlacement,
-  selectActiveZoomControl,
+  selectGesturesMaxZoom,
   selectDataPlacement,
   selectIsBrushFlipped,
   selectNarrowestBrushWidth,
   selectVisibleDataIndexes,
 } from '../state/selectors/visibleDataSelectors';
 import type { RechartsRootState } from '../state/store';
-import { setAxisViewport } from '../state/zoomSlice';
+import type { ZoomKeyBinding } from '../chart/zoom/keyboardGesture';
+import type { ZoomAxisBinding } from '../chart/zoom/ZoomGestureApi';
+import { setAxisViewport, setZoom } from '../state/zoomSlice';
+import type { ZoomDimension, ZoomGestureRegistration, ZoomState } from '../state/zoomSlice';
+import {
+  isSelectionInSynchronisedChart,
+  sendZoomToSynchronisedCharts,
+} from '../synchronisation/useChartSynchronisation';
 import {
   dataIndexesInViewport,
   dataIndexExtent,
@@ -25,7 +32,7 @@ import {
   nextDataEdge,
   viewportOfDataIndexes,
 } from '../util/zoom/dataIndexViewport';
-import { AxisViewport, FULL_VIEWPORT, getViewportWidth, viewportsEqual } from '../util/zoom/viewport';
+import { AxisViewport, FULL_VIEWPORT, getViewportWidth, isFullViewport, viewportsEqual } from '../util/zoom/viewport';
 import { panViewport } from '../util/zoom/viewportMath';
 import { axisViewportToPixelWindow } from '../util/zoom/viewportWindow';
 import { clampDimensionToMaxZoom } from '../util/zoom/zoomActions';
@@ -41,17 +48,111 @@ export type BrushTravellerId = 'startX' | 'endX';
 
 export type BrushPointerEvent = ReactMouseEvent<SVGGElement> | ReactTouchEvent<SVGGElement>;
 
+/**
+ * The viewports that a Brush wrote, to tell them from the zoom of `useZoom` and the gestures. By reference: the store
+ * and the `syncId` synchronisation keep the object, so this also knows the selection of a Brush in another chart.
+ */
+const brushSelections = new WeakSet<AxisViewport>();
+
 function useWriteViewport(): (state: RechartsRootState, viewport: AxisViewport) => void {
   const dispatch = useAppDispatch();
   return useCallback(
     (state, viewport) => {
       const dimension = selectCategoricalDimension(state);
       if (dimension != null && !viewportsEqual(state.zoom.viewport[dimension], viewport)) {
+        brushSelections.add(viewport);
         dispatch(setAxisViewport({ dimension, viewport }));
       }
     },
     [dispatch],
   );
+}
+
+/** The keyboard pan actions name their direction. All other bindings have an `axis`, which is both when omitted. */
+const dimensionOfAction: Record<string, ZoomDimension | undefined> = {
+  panLeft: 'x',
+  panRight: 'x',
+  panUp: 'y',
+  panDown: 'y',
+};
+
+/** Whether the user can change the viewport along this axis with the gesture. */
+function isGestureAlong({ settings }: ZoomGestureRegistration, dimension: ZoomDimension): boolean {
+  // The band of an axis changes only that axis. The 'brush' region is gone together with the Brush.
+  if (
+    'regions' in settings &&
+    !settings.regions.some(region => region === 'plot' || region === (dimension === 'x' ? 'xAxis' : 'yAxis'))
+  ) {
+    return false;
+  }
+  return Object.entries<ReadonlyArray<ZoomAxisBinding & Partial<ZoomKeyBinding>>>(settings.bindings).some(
+    ([action, bindings]) =>
+      bindings.some(binding => {
+        const axis = dimensionOfAction[action] ?? binding.axis ?? 'xy';
+        return axis === 'xy' || axis === dimension;
+      }),
+  );
+}
+
+/**
+ * Whether a Brush made the selection along this axis, and nothing is left in the chart, or in the ones synchronised
+ * with it, to change it.
+ */
+function isSelectionAbandoned(state: RechartsRootState, dimension: ZoomDimension): boolean {
+  const viewport = state.zoom.viewport[dimension];
+  return (
+    !isFullViewport(viewport) &&
+    brushSelections.has(viewport) &&
+    state.brush.length === 0 &&
+    !Object.values(state.zoom.gestures).some(gesture => isGestureAlong(gesture, dimension)) &&
+    !isSelectionInSynchronisedChart(state, dimension)
+  );
+}
+
+/**
+ * Shows all the data again when the Brush unmounts, because its selection would otherwise stay with no way to change it.
+ *
+ * Returns a ref to the selection that was taken back. React can also clean up the effects of a Brush that it keeps, to
+ * hide it in an `Activity`. The ref has a value until the effects run again, and then the selection returns.
+ */
+function useReleaseSelection(): { readonly current: ZoomState | null } {
+  const readState = useAppStateReader();
+  const dispatch = useAppDispatch();
+  const released = useRef<ZoomState | null>(null);
+  useEffect(() => {
+    const current = readState()?.zoom.viewport;
+    if (released.current != null && current != null) {
+      // Zoom that something else set in the meantime is newer than the selection, and stays.
+      const { x, y } = released.current;
+      dispatch(setZoom({ x: isFullViewport(current.x) ? x : current.x, y: isFullViewport(current.y) ? y : current.y }));
+    }
+    released.current = null;
+    return () => {
+      /*
+       * Only after all effects of this commit: what replaces the Brush registers later than this cleanup, and what
+       * unmounts with it can still be registered. `StrictMode` has also run the effects of the Brush again by then.
+       */
+      queueMicrotask(() => {
+        const state = readState();
+        if (state == null) {
+          return;
+        }
+        // Both axes: the layout can have changed in the same update, and a synchronised Brush can select along the other.
+        const isXAbandoned = isSelectionAbandoned(state, 'x');
+        const isYAbandoned = isSelectionAbandoned(state, 'y');
+        if (!isXAbandoned && !isYAbandoned) {
+          return;
+        }
+        const { x, y } = state.zoom.viewport;
+        released.current = { x: isXAbandoned ? x : FULL_VIEWPORT, y: isYAbandoned ? y : FULL_VIEWPORT };
+        const next = { x: isXAbandoned ? FULL_VIEWPORT : x, y: isYAbandoned ? FULL_VIEWPORT : y };
+        dispatch(setZoom(next));
+        // The chart sends its viewport by itself, but not when it unmounted together with the Brush.
+        sendZoomToSynchronisedCharts(state, next);
+      });
+    };
+  }, [readState, dispatch]);
+  return released;
 }
 
 /**
@@ -66,6 +167,7 @@ function useWriteViewport(): (state: RechartsRootState, viewport: AxisViewport) 
  *   its points in the same places moves nothing, so data written inline is fine.
  * - `onChange` reports the indexes whenever they change, whatever moved the viewport: the Brush, a
  *   gesture, `useZoom` or a chart with the same `syncId`. Indexes that the props ask for are not reported.
+ * - When the Brush unmounts, its selection goes with it, unless something else can still change it.
  */
 export function useBrushIndexes({
   startIndex,
@@ -81,6 +183,8 @@ export function useBrushIndexes({
   const visibleDataIndexes = useAppSelector(selectVisibleDataIndexes);
   const currentPlacement = useAppSelector(selectDataPlacement);
   const chartData = useChartData();
+  // Before the effects below: they need the selection back when React runs all effects again.
+  const releasedSelection = useReleaseSelection();
 
   /** The indexes last told to the app through `onChange`, or that its own props asked for. */
   const reported = useRef<BrushStartEndIndex | null>(null);
@@ -134,9 +238,9 @@ export function useBrushIndexes({
         reported.current = requestedIndexes;
       }
       if (!isSameDataIndexes(visible, requestedIndexes)) {
-        const control = selectActiveZoomControl(state);
+        const maxZoom = selectGesturesMaxZoom(state);
         // `maxZoom` can widen the range, and then the Brush shows other indexes than requested, and reports them.
-        const next = control == null ? requested : clampDimensionToMaxZoom(requested, control.maxZoom);
+        const next = maxZoom == null ? requested : clampDimensionToMaxZoom(requested, maxZoom);
         writeViewport(state, next);
         visible = dataIndexesInViewport(placement, next);
       }
@@ -148,22 +252,22 @@ export function useBrushIndexes({
   }, [startIndex, endIndex, onChange, readState, writeViewport]);
 
   /*
-   * The axes, the series and `ZoomAndPan` get into the store in layout effects, and the data in an effect of a
+   * The axes, the series and the zoom gestures get into the store in layout effects, and the data in an effect of a
    * component that comes before the chart's children. React runs all effects of a commit before it renders again,
    * so here the store has everything that the next render draws. Moving the viewport now makes that render draw only
    * the selection. Without this, a chart that mounts or gets its data draws all of the data first, only for the
    * layout effect below to replace it. It runs after every render, to not miss new data.
-   * It is also always the first to apply the indexes: the layout effects of a `ZoomAndPan` that comes after the
+   * It is also always the first to apply the indexes: the layout effects of a zoom gesture that comes after the
    * Brush run later than those of the Brush, which would not know its `maxZoom` yet.
    */
   useEffect(showAndReport);
 
   useLayoutEffect(() => {
-    if (applied.current != null) {
+    if (applied.current != null && releasedSelection.current == null) {
       showAndReport();
     }
     // The selected values are not read: they run the effect again when the viewport or the data changes.
-  }, [visibleDataIndexes, currentPlacement, chartData, showAndReport]);
+  }, [visibleDataIndexes, currentPlacement, chartData, showAndReport, releasedSelection]);
 }
 
 /** Moves one edge of the viewport, up to `minWidth` from the other edge, which keeps its exact value. */
@@ -189,6 +293,27 @@ function edgeOfTraveller(id: BrushTravellerId, isFlipped: boolean): keyof AxisVi
 
 function pageXOf(event: MouseEvent | TouchEvent | BrushPointerEvent): number | undefined {
   return 'changedTouches' in event ? event.changedTouches[0]?.pageX : event.pageX;
+}
+
+function isNonPrimaryMouseButton(event: MouseEvent | TouchEvent | BrushPointerEvent): boolean {
+  return 'button' in event && event.button !== 0;
+}
+
+/**
+ * The events of a touch go to the element where it started, also after that is removed from the document,
+ * and then they never reach the window. Moving to another zIndex layer removes it in the middle of a drag.
+ */
+function listenToTouch(element: EventTarget, onMove: (event: TouchEvent) => void, onEnd: () => void): () => void {
+  // An object, because an `EventTarget` does not know that a touchmove listener gets a `TouchEvent`.
+  const moveListener = { handleEvent: onMove };
+  element.addEventListener('touchmove', moveListener);
+  element.addEventListener('touchend', onEnd);
+  element.addEventListener('touchcancel', onEnd);
+  return () => {
+    element.removeEventListener('touchmove', moveListener);
+    element.removeEventListener('touchend', onEnd);
+    element.removeEventListener('touchcancel', onEnd);
+  };
 }
 
 type Drag = {
@@ -256,6 +381,7 @@ export function useBrushWindow({
   const visible = useAppSelector(selectVisibleDataIndexes) ?? noDataIndexes;
 
   const dragRef = useRef<Drag | null>(null);
+  const stopTouchRef = useRef<(() => void) | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   // Read at event time, so the window listeners need not be attached again when these change.
   const latest = useRef({ width, gap, onDragEnd });
@@ -289,20 +415,28 @@ export function useBrushWindow({
     [readState, writeViewport, getChartScaleX],
   );
 
-  const onEnd = useCallback(() => {
-    const wasDragging = dragRef.current != null;
-    dragRef.current = null;
-    setIsDragging(false);
-    window.removeEventListener('mousemove', onMove, true);
-    window.removeEventListener('touchmove', onMove, true);
-    window.removeEventListener('mouseup', onEnd, true);
-    window.removeEventListener('touchend', onEnd, true);
-    window.removeEventListener('touchcancel', onEnd, true);
-    const state = readState();
-    if (wasDragging && state != null) {
-      latest.current.onDragEnd?.(selectVisibleDataIndexes(state));
-    }
-  }, [onMove, readState]);
+  const onEnd = useCallback(
+    (event?: MouseEvent | TouchEvent) => {
+      if (event != null && isNonPrimaryMouseButton(event)) {
+        return;
+      }
+      const wasDragging = dragRef.current != null;
+      dragRef.current = null;
+      setIsDragging(false);
+      window.removeEventListener('mousemove', onMove, true);
+      window.removeEventListener('touchmove', onMove, true);
+      window.removeEventListener('mouseup', onEnd, true);
+      window.removeEventListener('touchend', onEnd, true);
+      window.removeEventListener('touchcancel', onEnd, true);
+      stopTouchRef.current?.();
+      stopTouchRef.current = null;
+      const state = readState();
+      if (wasDragging && state != null) {
+        latest.current.onDragEnd?.(selectVisibleDataIndexes(state));
+      }
+    },
+    [onMove, readState],
+  );
 
   // Stop listening when the Brush unmounts in the middle of a drag. The drag did not end, so `onDragEnd` is not called.
   useEffect(
@@ -315,6 +449,9 @@ export function useBrushWindow({
 
   const startDrag = useCallback(
     (target: Drag['target'], event: BrushPointerEvent) => {
+      if (isNonPrimaryMouseButton(event)) {
+        return;
+      }
       const pageX = pageXOf(event);
       const state = readState();
       if (pageX == null || state == null) {
@@ -327,6 +464,10 @@ export function useBrushWindow({
       window.addEventListener('mouseup', onEnd, true);
       window.addEventListener('touchend', onEnd, true);
       window.addEventListener('touchcancel', onEnd, true);
+      // A second finger can start another drag before the first one ends.
+      stopTouchRef.current?.();
+      // Not `currentTarget`: a custom traveller can render in a portal, and then its events do not pass through that.
+      stopTouchRef.current = 'changedTouches' in event ? listenToTouch(event.target, onMove, onEnd) : null;
     },
     [readState, onMove, onEnd],
   );

@@ -16,7 +16,7 @@ import { DoubleClickGestureConfig, installDoubleClickGesture } from './doubleCli
 import { doubleClickGestureConfig, pointerGestureConfig } from './zoomGestureConfigs';
 import type { ChartRegion, ZoomPointerGestureSettings } from './zoomGestureSettings';
 import { SelectionOverlay } from './SelectionOverlay';
-import { defaultZoomRegions, useZoomGestureEnabled } from './zoomGestureComponent';
+import { defaultZoomRegions, useZoomGestureComponent } from './zoomGestureComponent';
 
 /**
  * Props for {@link ZoomPointer}.
@@ -104,7 +104,7 @@ function PointerGesture({
 } & ZoomAxisIds) {
   const axisIds = { xAxisId, yAxisId };
   const selection = useZoomGesture(installPointerGesture, config, axisIds);
-  useZoomGestureRegistration('pointer', settings);
+  useZoomGestureRegistration('pointer', settings, axisIds);
   useZoomGesture(installDoubleClickGesture, doubleClickConfig, axisIds);
   return <SelectionOverlay selection={selection} className={className} style={style} />;
 }
@@ -117,7 +117,8 @@ function PointerGesture({
  *
  * By default a drag pans, Shift + drag zooms into the dragged rectangle, and a double-click resets.
  *
- * Unlike `ZoomAndPan`, it does not turn a `Brush` into an overview of the zoom viewport.
+ * A `Brush` in the same chart shows and changes the same viewport, and zooms in up to `maxZoom`. The
+ * value axis then keeps the domain of all the data while zoomed, as with `ZoomAndPan`.
  *
  * @experimental
  * @public
@@ -125,7 +126,7 @@ function PointerGesture({
 export function ZoomPointer(outsideProps: ZoomPointerProps) {
   const props = resolveDefaultProps(outsideProps, zoomPointerDefaultProps);
   const { maxZoom, zoomFactor, regions, bindings, onSelect, xAxisId, yAxisId } = props;
-  const enabled = useZoomGestureEnabled();
+  const enabled = useZoomGestureComponent({ maxZoom, xAxisId, yAxisId });
   // shared by the drag and the double-click, which must tell a double-click from the end of a drag
   const pointerState = useRef<PointerGestureState>({ lastPointer: null, dragged: false }).current;
   const settings = useMemo(

@@ -34,9 +34,7 @@ export const selectZIndexPortalElement: (
 export const selectAllRegisteredZIndexes = createSelector(
   (state: RechartsRootState) => state.zIndex.zIndexMap,
   zIndexMap => {
-    const allNumbers = Object.keys(zIndexMap)
-      .map(zIndexStr => parseInt(zIndexStr, 10))
-      .concat(Object.values(DefaultZIndexes));
+    const allNumbers = Object.keys(zIndexMap).map(Number).concat(Object.values(DefaultZIndexes));
     const uniqueNumbers = Array.from(new Set(allNumbers));
     return uniqueNumbers.sort((a, b) => a - b);
   },

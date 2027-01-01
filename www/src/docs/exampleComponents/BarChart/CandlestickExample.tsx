@@ -34,6 +34,8 @@ const timestampToMinutes = (timestamp: number) => {
 
 const formatDollars = (value: number) => `$${value.toFixed(2)}`;
 
+const yAxisDomain = ['dataMin - 1', 'dataMax + 1'];
+
 const Candlestick = (props: BarShapeProps) => {
   // @ts-expect-error Recharts does spread MarketCandle on the props but the types don't reflect that
   const color = props.open < props.close ? 'green' : 'red';
@@ -76,7 +78,7 @@ export default function CandlestickExample({ defaultIndex }: { defaultIndex?: To
       responsive
     >
       <XAxis dataKey="time" tickFormatter={timestampToMinutes} />
-      <YAxis domain={['dataMin - 1', 'dataMax + 1']} tickFormatter={formatDollars} />
+      <YAxis domain={yAxisDomain} tickFormatter={formatDollars} />
       <CartesianGrid vertical={false} />
       <Bar dataKey={barDataKey} shape={Candlestick}>
         <ErrorBar dataKey={whiskerDataKey} width={0} zIndex={DefaultZIndexes.bar - 1} />

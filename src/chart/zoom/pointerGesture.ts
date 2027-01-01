@@ -1,8 +1,9 @@
+import { consumePenPanTouch } from '../../state/touchEventsMiddleware';
 import { ZoomDimension } from '../../state/zoomSlice';
 import {
   bindingAxis,
   chooseZoomBinding,
-  createZoomConflictWarner,
+  createZoomGestureOwner,
   isInteractiveZoomTarget,
   matchesZoomModifiers,
   sameBindingAxis,
@@ -111,8 +112,11 @@ export type PointerGestureConfig = {
   bindings: ZoomPointerBindings;
 };
 
+type DragInput = Pick<PointerEvent, 'clientX' | 'clientY' | 'target' | 'pointerType'> &
+  Parameters<typeof matchesZoomModifiers>[0];
+
 function dragAction(
-  event: PointerEvent,
+  event: DragInput,
   config: PointerGestureConfig,
 ): ZoomBindingMatch<'pan' | 'select', ZoomPointerDragBinding> | 'conflict' | null {
   const { bindings } = config;
@@ -130,13 +134,42 @@ function dragAction(
   return chooseZoomBinding(candidates, sameBindingAxis);
 }
 
-type Drag = {
-  pointerId: number;
+type DragStart = {
   action: 'pan' | 'select';
   dimensions: ReadonlyArray<ZoomDimension>;
+  startPixels: { x: number; y: number };
+};
+
+function getDragStart(
+  event: DragInput,
+  config: PointerGestureConfig,
+  geometry: PointerGeometry,
+): DragStart | 'conflict' | null {
+  if (event.pointerType === 'touch' || isInteractiveZoomTarget(event.target)) {
+    return null;
+  }
+  const region = geometry.pointerRegion(event.clientX, event.clientY, event.target);
+  if (!isDragRegion(region) || !config.regions.includes(region)) {
+    return null;
+  }
+  const selected = dragAction(event, config);
+  if (selected == null || selected === 'conflict') {
+    return selected;
+  }
+  const dimensions = regionDimensions(region, bindingAxis(selected.binding));
+  if (dimensions.length === 0) {
+    return null;
+  }
+  const startPixels = geometry.plotPixels(event.clientX, event.clientY);
+  return startPixels == null ? null : { action: selected.action, dimensions, startPixels };
+}
+
+type Drag = DragStart & {
+  pointerId: number;
+  /** Whether a pen pans, so its touch and mouse events must not move the tooltip or the page. */
+  penPan: boolean;
   lastX: number;
   lastY: number;
-  startPixels: { x: number; y: number };
 };
 
 type PointerPress = {
@@ -155,6 +188,15 @@ type PointerGestureStep = ZoomGestureStep & {
   suppressClickFor?: number;
 };
 
+/** Only WebKit reports `touchType`, which is also where a pen sends touch events that need claiming. */
+function isStylusTouch(touch: Touch): boolean {
+  return 'touchType' in touch && touch.touchType === 'stylus';
+}
+
+function isTouchEvent(event: Event): event is TouchEvent {
+  return 'touches' in event;
+}
+
 function isPointerEvent(event: Event): event is PointerEvent {
   return 'pointerId' in event;
 }
@@ -170,12 +212,14 @@ export type PointerGestureMachine = {
    * and updates the pointer state shared with the click gesture. Touch is left to the touch gesture.
    */
   step: (event: Event, config: PointerGestureConfig, geometry: PointerGeometry) => PointerGestureStep;
+  /** Drop a rejected drag while tracking the press for the click gesture. */
+  rejectDrag: () => void;
   /** Ends every press, as when the gesture is uninstalled, and forgets the shared pointer state. */
   end: (config: PointerGestureConfig) => ZoomGestureStep;
   /** Whether a press is tracked, so pointer events off the chart matter. */
   isPressed: () => boolean;
   /** The drag in progress, or `null`. */
-  activeDrag: () => { action: 'pan' | 'select' } | null;
+  activeDrag: () => Pick<Drag, 'action' | 'penPan'> | null;
 };
 
 export function createPointerGestureMachine(): PointerGestureMachine {
@@ -250,33 +294,18 @@ export function createPointerGestureMachine(): PointerGestureMachine {
       updatePointerState(press);
       presses.set(press.pointerId, press);
     }
-    if (event.pointerType === 'touch' || isInteractiveZoomTarget(event.target)) {
-      return;
-    }
-    const { regions } = config;
-    const region = geometry.pointerRegion(event.clientX, event.clientY, event.target);
-    if (!isDragRegion(region) || !regions.includes(region)) {
-      return;
-    }
-    const selected = dragAction(event, config);
-    if (selected === 'conflict') {
+    const start = getDragStart(event, config, geometry);
+    if (start === 'conflict') {
       step.effects.push({ type: 'conflict', input: 'pointer drag' });
       return;
     }
-    if (selected == null) {
+    if (start == null) {
       return;
     }
-    const { action } = selected;
-    const dimensions = regionDimensions(region, bindingAxis(selected.binding));
-    if (dimensions.length === 0) {
-      return;
-    }
-    const startPixels = geometry.plotPixels(event.clientX, event.clientY);
-    if (startPixels == null) {
-      return;
-    }
+    const { action, dimensions, startPixels } = start;
+    const penPan = action === 'pan' && event.pointerType === 'pen';
     presses.set(press.pointerId, press);
-    drag = { pointerId: event.pointerId, action, dimensions, lastX: event.clientX, lastY: event.clientY, startPixels };
+    drag = { ...start, pointerId: event.pointerId, penPan, lastX: event.clientX, lastY: event.clientY };
     step.matches.push(`pointer.${action}`);
     if (action === 'select') {
       step.effects.push({ type: 'selection', rect: getSelectionRect(geometry, dimensions, startPixels, startPixels) });
@@ -284,7 +313,8 @@ export function createPointerGestureMachine(): PointerGestureMachine {
   };
 
   const onPointerMove = (event: PointerEvent, geometry: PointerGeometry): void => {
-    if (!presses.has(event.pointerId)) {
+    const press = presses.get(event.pointerId);
+    if (press == null) {
       return;
     }
     /*
@@ -296,6 +326,7 @@ export function createPointerGestureMachine(): PointerGestureMachine {
       endPress(event.pointerId);
       return;
     }
+    const wasDragged = press.dragged;
     recordMovement(event);
     if (drag == null || drag.pointerId !== event.pointerId) {
       return;
@@ -305,8 +336,13 @@ export function createPointerGestureMachine(): PointerGestureMachine {
       step.effects.push(...panWithDrag(geometry, drag.dimensions, { clientX: drag.lastX, clientY: drag.lastY }, event));
       drag.lastX = event.clientX;
       drag.lastY = event.clientY;
-      // A pan only moves the view: keep the active tooltip on its data point, not under the pointer.
-      step.effects.push({ type: 'refreshPointer' });
+      if (!drag.penPan || !press.dragged) {
+        // A pan only moves the view: keep the active tooltip on its data point, not under the pointer.
+        step.effects.push({ type: 'refreshPointer' });
+      } else if (!wasDragged) {
+        // Hide the tooltip once the pen drags, and not on its press: a tap leaves the tooltip alone.
+        step.effects.push({ type: 'clearPointerTooltip' });
+      }
       return;
     }
     const pixels = geometry.plotPixels(event.clientX, event.clientY);
@@ -384,6 +420,9 @@ export function createPointerGestureMachine(): PointerGestureMachine {
       }
       return step;
     },
+    rejectDrag: () => {
+      drag = null;
+    },
     end: nextConfig => {
       step = emptyZoomGestureStep();
       config = nextConfig;
@@ -412,7 +451,7 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
   let tracking: AbortController | null = null;
   let dragTracking: { drag: object; controller: AbortController } | null = null;
   let clearClickSuppression: (() => void) | undefined;
-  const warnConflict = createZoomConflictWarner();
+  const owner = createZoomGestureOwner(api.element);
 
   /*
    * The browser can send a click after a drag. Catch it on the wrapper in capture, before it
@@ -458,13 +497,28 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     event.preventDefault();
   };
 
+  /*
+   * A pen that leaves the chart and returns while it pans would show the tooltip again. React derives
+   * mouseenter from the mouseover of the chart, or from the mouseout of the element the pen came from.
+   */
+  const onPenMouseBoundary = (event: MouseEvent) => {
+    const entered = event.type === 'mouseover' ? event.target : event.relatedTarget;
+    if (entered instanceof Node && api.element.contains(entered)) {
+      event.preventDefault();
+    }
+  };
+
   const onEvent = (event: Event) => {
     const config = getConfig();
     const step = machine.step(event, config, api);
-    if (step.suppressClickFor != null) {
+    const rejected = step.matches.length > 0 && owner.isClaimedByAnother(event);
+    if (!rejected && step.suppressClickFor != null) {
       suppressClick(step.suppressClickFor);
     }
-    applyZoomGestureEffects(api, event, step.effects, { warnConflict, onSelect: config.onSelect });
+    applyZoomGestureEffects(api, event, step, { owner, onSelect: config.onSelect });
+    if (rejected) {
+      machine.rejectDrag();
+    }
     // eslint-disable-next-line @typescript-eslint/no-use-before-define
     syncListeners();
   };
@@ -482,10 +536,10 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
     } else if (machine.isPressed() && tracking == null) {
       tracking = new AbortController();
       const { signal } = tracking;
-      window.addEventListener('pointermove', onEvent, { signal });
-      window.addEventListener('pointerup', onEvent, { signal });
-      window.addEventListener('pointercancel', onEvent, { signal });
-      window.addEventListener('blur', onEvent, { signal });
+      for (const type of ['pointermove', 'pointerup', 'pointercancel', 'blur']) {
+        window.addEventListener(type, owner.resetClaim, { capture: true, signal });
+        window.addEventListener(type, onEvent, { signal });
+      }
     }
     if (drag != null && dragTracking == null) {
       dragTracking = { drag, controller: new AbortController() };
@@ -494,14 +548,91 @@ export const installPointerGesture: ZoomGestureInstaller<PointerGestureConfig> =
       if (drag.action === 'pan') {
         api.element.addEventListener('mousemove', onPanMouseMove, { signal });
       }
+      if (drag.penPan) {
+        window.addEventListener('mouseover', onPenMouseBoundary, { capture: true, signal });
+        window.addEventListener('mouseout', onPenMouseBoundary, { capture: true, signal });
+      }
     }
   };
 
+  const stylusTouchOptions = { capture: true, passive: false };
+  let stylusTargets = new AbortController();
+
+  /*
+   * Panning re-renders the axis ticks, and the moves of a touch that started on a removed tick label no
+   * longer pass through the chart element. Listen on the target too. The touch gesture does the same,
+   * but only as the touchstart bubbles, so this listener runs first.
+   */
+  const trackStylusTarget = (event: TouchEvent): void => {
+    if (event.touches.length === 1) {
+      stylusTargets.abort();
+      stylusTargets = new AbortController();
+    }
+    if (event.target !== api.element) {
+      const { signal } = stylusTargets;
+      // eslint-disable-next-line @typescript-eslint/no-use-before-define
+      event.target?.addEventListener('touchmove', onStylusTouch, { ...stylusTouchOptions, signal });
+    }
+  };
+
+  /*
+   * iPadOS reports an Apple Pencil stroke through both Pointer Events and Touch Events. While the pen
+   * pans, claim its touch moves, so that neither the page, the touch gesture nor the tooltip follows
+   * them. The press of a lone pen is not claimed: it can still become a tap or a double-tap.
+   */
+  const onStylusTouch = (event: Event): void => {
+    if (!isTouchEvent(event) || !Array.from(event.touches).some(isStylusTouch)) {
+      return;
+    }
+    const isStart = event.type === 'touchstart';
+    if (isStart) {
+      trackStylusTarget(event);
+    }
+    if (isStart && event.touches.length === 1) {
+      return;
+    }
+    const drag = machine.activeDrag();
+    if (drag?.penPan) {
+      consumePenPanTouch(event);
+      return;
+    }
+    // A pen next to a resting finger would start a pinch, and touchstart can arrive before pointerdown.
+    const stylus = isStart && drag == null ? Array.from(event.changedTouches).find(isStylusTouch) : undefined;
+    if (stylus == null) {
+      return;
+    }
+    const start = getDragStart(
+      {
+        clientX: stylus.clientX,
+        clientY: stylus.clientY,
+        pointerType: 'pen',
+        target: event.target,
+        ctrlKey: event.ctrlKey,
+        altKey: event.altKey,
+        metaKey: event.metaKey,
+        shiftKey: event.shiftKey,
+      },
+      getConfig(),
+      api,
+    );
+    if (start != null && start !== 'conflict' && start.action === 'pan') {
+      consumePenPanTouch(event);
+    }
+  };
+
+  // Claim the stylus touch before the touch gesture and React's tooltip handler receive it.
+  api.element.addEventListener('touchstart', onStylusTouch, stylusTouchOptions);
+  api.element.addEventListener('touchmove', onStylusTouch, stylusTouchOptions);
+  api.element.addEventListener('pointerdown', owner.resetClaim, true);
   api.element.addEventListener('pointerdown', onEvent);
   return () => {
+    api.element.removeEventListener('touchstart', onStylusTouch, stylusTouchOptions);
+    api.element.removeEventListener('touchmove', onStylusTouch, stylusTouchOptions);
+    stylusTargets.abort();
+    api.element.removeEventListener('pointerdown', owner.resetClaim, true);
     api.element.removeEventListener('pointerdown', onEvent);
     // Only clears a selection in progress; the event is not read.
-    applyZoomGestureEffects(api, new Event('pointercancel'), machine.end(getConfig()).effects, { warnConflict });
+    applyZoomGestureEffects(api, new Event('pointercancel'), machine.end(getConfig()), { owner });
     syncListeners();
   };
 };

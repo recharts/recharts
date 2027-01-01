@@ -110,15 +110,54 @@ export function chooseZoomBinding<Action extends string, Binding>(
   return first;
 }
 
-/** Warn once per input for the lifetime of an installed gesture. */
-export function createZoomConflictWarner(): (input: string) => void {
+/**
+ * One installed gesture, as the effects it applies know it: input events are claimed in its name,
+ * and it warns once per input for its lifetime.
+ */
+export type ZoomGestureOwner = {
+  claim: (event: Event) => void;
+  isClaimedByAnother: (event: Event) => boolean;
+  /** Run in capture before the gesture listeners compete during bubbling, including on redispatch. */
+  resetClaim: (event: Event) => void;
+  /** Its own bindings disagree for this input. */
+  warnConflict: (input: string) => void;
+  /** Another gesture already handled this input. */
+  warnDuplicate: (input: string) => void;
+};
+
+// A bubbling event can reach multiple charts. Only gestures on the same wrapper compete.
+const ownersByChart = new WeakMap<HTMLElement, WeakMap<Event, ZoomGestureOwner>>();
+
+export function createZoomGestureOwner(element: HTMLElement): ZoomGestureOwner {
+  let claims = ownersByChart.get(element);
+  if (claims == null) {
+    claims = new WeakMap();
+    ownersByChart.set(element, claims);
+  }
   const warned = new Set<string>();
-  return input => {
-    if (!warned.has(input)) {
-      warned.add(input);
-      warn(false, 'Conflicting zoom gesture bindings for %s; no action was performed.', input);
+  const warnOnce = (key: string, format: string, input: string): void => {
+    if (!warned.has(key)) {
+      warned.add(key);
+      warn(false, format, input);
     }
   };
+  const owner: ZoomGestureOwner = {
+    claim: event => claims.set(event, owner),
+    isClaimedByAnother: event => {
+      const claimedBy = claims.get(event);
+      return claimedBy != null && claimedBy !== owner;
+    },
+    resetClaim: event => claims.delete(event),
+    warnConflict: input =>
+      warnOnce(`conflict ${input}`, 'Conflicting zoom gesture bindings for %s; no action was performed.', input),
+    warnDuplicate: input =>
+      warnOnce(
+        `duplicate ${input}`,
+        'Two zoom gestures handle %s; only the one installed first acts on it. Switch it off on the other.',
+        input,
+      ),
+  };
+  return owner;
 }
 
 /**
@@ -196,6 +235,8 @@ export type ZoomGestureApi = {
    * tooltip's own position when called without one (e.g. after a pan with no pointer event).
    */
   refreshPointer: (clientX?: number, clientY?: number) => void;
+  /** Clear hover when a gesture takes ownership of the pointer. */
+  clearPointerTooltip: () => void;
   /** Show or clear the drag selection rectangle. */
   setSelection: (rect: SelectionRect | null) => void;
 };
@@ -235,7 +276,9 @@ const INTERACTIVE_ZOOM_TARGET_SELECTOR = [
 
 /**
  * Whether an event target is (inside) an interactive element that keeps its native pointer and wheel
- * behavior, such as a button rendered in the chart. In the `brush` region the Brush itself and its
+ * behavior, such as a button rendered in the chart. The data attribute is a public behavior hook for custom
+ * interactive elements; it is experimental while zoom and pan is experimental.
+ * In the `brush` region the Brush itself and its
  * travellers, which are sliders, do not count: they are that region. What surrounds the Brush still does.
  */
 export function isInteractiveZoomTarget(target: EventTarget | null, region?: PointerRegion): boolean {

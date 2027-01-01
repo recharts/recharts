@@ -21,7 +21,7 @@ import { focusAction, keyDownAction, blurAction } from '../state/keyboardEventsM
 import { useReportScale } from '../util/useReportScale';
 import { ExternalMouseEvents } from './types';
 import { externalEventAction } from '../state/externalEventsMiddleware';
-import { touchEventAction, touchStartAction } from '../state/touchEventsMiddleware';
+import { isPenPanTouch, touchEventAction, touchStartAction } from '../state/touchEventsMiddleware';
 import { ChartElementContext, createChartElementHost, MutableChartElementHost } from '../context/chartElementContext';
 import { TooltipPortalContext } from '../context/tooltipPortalContext';
 import { LegendPortalContext } from '../context/legendPortalContext';
@@ -57,6 +57,7 @@ export type RechartsWrapperProps = ExternalMouseEvents & {
 /**
  * Chart elements such as a Brush or axis labels can be placed over the plot area. The pointer is then not pointing
  * at the data behind them, so it should not show the tooltip there. Any element with this attribute is treated so.
+ * This attribute is a public behavior hook: custom elements may use it to ask for this behavior.
  */
 function isOnPlotOverlay(target: EventTarget | null | undefined): boolean {
   return target instanceof Element && target.closest('[data-recharts-plot-overlay]') != null;
@@ -327,7 +328,10 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnMouseEnter = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
-        dispatch(isOnPlotOverlay(e.target) ? mouseLeaveChart() : mouseMoveAction(e));
+        // Prevented while a pen pans the chart, as for mousemove below.
+        if (!e.defaultPrevented) {
+          dispatch(isOnPlotOverlay(e.target) ? mouseLeaveChart() : mouseMoveAction(e));
+        }
         dispatch(externalEventAction({ handler: onMouseEnter, reactEvent: e }));
       },
       [dispatch, onMouseEnter],
@@ -443,7 +447,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
      */
     const myOnTouchMove = useCallback(
       (e: React.TouchEvent<HTMLDivElement>) => {
-        if (dispatchTouchEvents) {
+        if (dispatchTouchEvents && !isPenPanTouch(e.nativeEvent)) {
           const onOverlay = isTouchOnPlotOverlay(e);
           // The middleware shows no tooltip for two fingers, but it must know about them even over an overlay.
           if (!onOverlay || e.touches?.length > 1) {

@@ -24,6 +24,27 @@ describe('viewportOfDataIndexes', () => {
     expect(viewportOfDataIndexes(bands, { startIndex: 2, endIndex: 4 })).toEqual({ start: 0.2, end: 0.5 });
   });
 
+  it('selects a large range of bands after a row without a category', () => {
+    const count = 200_000;
+    const bandOfIndex = Array.from({ length: count + 1 }, (_, index) => (index === 0 ? NaN : index - 1));
+    const placement: DataPlacement = { kind: 'bands', count, bandOfIndex };
+
+    expect(viewportOfDataIndexes(placement, { startIndex: 1, endIndex: count })).toEqual(FULL_VIEWPORT);
+    expect(viewportOfDataIndexes(placement, { startIndex: 2, endIndex: count - 1 })).toEqual({
+      start: 1 / count,
+      end: (count - 1) / count,
+    });
+  });
+
+  it('keeps the bounds of a large selection of points', () => {
+    const last = 200_000;
+    const positions = Array.from({ length: last + 1 }, (_, index) => index / last);
+    expect(viewportOfDataIndexes({ kind: 'points', positions }, { startIndex: 1, endIndex: last })).toEqual({
+      start: 1 / last,
+      end: 1,
+    });
+  });
+
   it('puts the first and the last selected point at the edges of the plot', () => {
     expect(viewportOfDataIndexes(evenPoints, { startIndex: 1, endIndex: 3 })).toEqual({ start: 0.25, end: 0.75 });
   });
