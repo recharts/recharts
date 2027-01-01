@@ -12,7 +12,10 @@ export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)
 
 export function run(command: string, args: ReadonlyArray<string>, cwd: string, env?: NodeJS.ProcessEnv): void {
   console.log(`$ ${command} ${args.join(' ')}${cwd === repoRoot ? '' : `  (in ${cwd})`}`);
-  execFileSync(command, args, { cwd, stdio: 'inherit', env: env ?? process.env });
+  // npm is a .cmd file on Windows, and execFileSync can only start those through cmd.exe
+  const [file, fileArgs] =
+    command === 'npm' && process.platform === 'win32' ? ['cmd.exe', ['/c', command, ...args]] : [command, args];
+  execFileSync(file, fileArgs, { cwd, stdio: 'inherit', env: env ?? process.env });
 }
 
 export function git(args: ReadonlyArray<string>): string {
@@ -72,7 +75,8 @@ export async function withBuiltCommit<T>(
     const ownPackageLock = fs.readFileSync(path.join(repoRoot, 'package-lock.json'), 'utf-8').trim();
     if (commitPackageLock === ownPackageLock) {
       console.log(`${label} has the same package-lock.json; sharing node_modules.`);
-      fs.symlinkSync(path.join(repoRoot, 'node_modules'), path.join(worktree, 'node_modules'), 'dir');
+      // A junction because Windows needs extra rights for a symlink. Other systems ignore the type.
+      fs.symlinkSync(path.join(repoRoot, 'node_modules'), path.join(worktree, 'node_modules'), 'junction');
     } else {
       console.log(`${label} has a different package-lock.json; installing its dependencies.`);
       // --include=dev because npm leaves them out when NODE_ENV is production, which building with Vite sets.
