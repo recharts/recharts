@@ -188,7 +188,7 @@ interface TextProps {
    * - Requires `width` to be defined to have any effect. If width is undefined, scaleToFit does nothing.
    * - When enabled, `maxLines` restrictions are bypassed and ellipsis truncation is disabled.
    * - Uses the first line's width to calculate the scale factor.
-   * - The scaling transform is applied as `scale(width / lineWidth)`.
+   * - The text is scaled by `width / lineWidth` around its own `x` and `y`, so its position does not change.
    *
    * @defaultValue false
    */
@@ -768,7 +768,9 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
     const firstLine = wordsByLines[0];
     if (scaleToFit && firstLine != null) {
       const lineWidth = firstLine.width;
-      transformsMemo.push(`scale(${isNumber(width) && isNumber(lineWidth) ? width / lineWidth : 1})`);
+      const scale = isNumber(width) && isNumber(lineWidth) ? width / lineWidth : 1;
+      // SVG scales around the origin of the coordinate system, which would move the text away from its x and y
+      transformsMemo.push(`translate(${x}, ${y}) scale(${scale}) translate(${-x}, ${-y})`);
     }
     if (angle && textPath == null) {
       /*
