@@ -132,14 +132,25 @@ function calculateArithmetic(expr: string | undefined): string {
 
   let newExpr = expr;
   while (newExpr.includes('*') || newExpr.includes('/')) {
-    const [, leftOperand, operator, rightOperand] = MULTIPLY_OR_DIVIDE_REGEX.exec(newExpr) ?? [];
+    const match = MULTIPLY_OR_DIVIDE_REGEX.exec(newExpr);
+    const [, leftOperand, operator, rightOperand] = match ?? [];
     const lTs = DecimalCSS.parse(leftOperand ?? '');
     const rTs = DecimalCSS.parse(rightOperand ?? '');
     const result = operator === '*' ? lTs.multiply(rTs) : lTs.divide(rTs);
     if (result.isNaN()) {
       return STR_NAN;
     }
-    newExpr = newExpr.replace(MULTIPLY_OR_DIVIDE_REGEX, result.toString());
+    /*
+     * The left operand includes the `-` in front of it, so `10px-2*-3px` multiplies `-2` by `-3px`.
+     * If that `-` was a subtraction and the result has no sign of its own, then it needs a `+`.
+     * Without it the result joins the previous operand: `10px6px`.
+     */
+    const isSubtraction = leftOperand?.startsWith('-') && /[^+\-*/]$/.test(newExpr.slice(0, match?.index));
+    const replacement = result.toString();
+    newExpr = newExpr.replace(
+      MULTIPLY_OR_DIVIDE_REGEX,
+      isSubtraction && !replacement.startsWith('-') ? `+${replacement}` : replacement,
+    );
   }
 
   while (newExpr.includes('+') || /.-\.?\d/.test(newExpr)) {
