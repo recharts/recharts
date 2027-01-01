@@ -128,7 +128,7 @@ const selectSynchronisedScatterSettings: (
 ) => ScatterSettings | undefined = createSelector(
   [selectUnfilteredCartesianItems, pickScatterId],
   (graphicalItems, id) => {
-    return graphicalItems.filter(item => item.type === 'scatter').find(item => item.id === id);
+    return graphicalItems.find((item): item is ScatterSettings => item.type === 'scatter' && item.id === id);
   },
 );
 
