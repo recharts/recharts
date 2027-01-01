@@ -776,7 +776,66 @@ describe('Brush in a chart with ZoomAndPan', () => {
     expect(zoomApi.viewport.x.start).toBeCloseTo(0.03);
   });
 
-  it('keeps following the axis of the gesture that mounted last when the settings of another one change', () => {
+  it.each(['wheel first', 'keyboard first'] as const)(
+    'follows the default axis when gestures name different axes, with the %s',
+    order => {
+      render(
+        <LineChart width={400} height={300} data={[0, 1, 2, 3, 100].map(x => ({ x, uv: x }))}>
+          <XAxis dataKey="uv" />
+          <XAxis xAxisId="value" dataKey="x" type="number" domain={[0, 100]} />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Line xAxisId="value" dataKey="uv" isAnimationActive={false} />
+          {order === 'wheel first' ? (
+            <>
+              <ZoomWheel />
+              <ZoomKeyboard xAxisId="value" />
+            </>
+          ) : (
+            <>
+              <ZoomKeyboard xAxisId="value" />
+              <ZoomWheel />
+            </>
+          )}
+          <Brush startIndex={3} />
+          <Probe />
+        </LineChart>,
+      );
+
+      // The default category axis has five points, so index 3 is at 3/4 of the axis.
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.75);
+    },
+  );
+
+  it.each(['wheel first', 'keyboard first'] as const)(
+    'follows a named axis when every gesture names it, with the %s',
+    order => {
+      render(
+        <LineChart width={400} height={300} data={[0, 1, 2, 3, 100].map(x => ({ x, uv: x }))}>
+          <XAxis dataKey="uv" />
+          <XAxis xAxisId="value" dataKey="x" type="number" domain={[0, 100]} />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Line xAxisId="value" dataKey="uv" isAnimationActive={false} />
+          {order === 'wheel first' ? (
+            <>
+              <ZoomWheel xAxisId="value" />
+              <ZoomKeyboard xAxisId="value" />
+            </>
+          ) : (
+            <>
+              <ZoomKeyboard xAxisId="value" />
+              <ZoomWheel xAxisId="value" />
+            </>
+          )}
+          <Brush startIndex={3} />
+          <Probe />
+        </LineChart>,
+      );
+
+      expect(zoomApi.viewport.x.start).toBeCloseTo(0.03);
+    },
+  );
+
+  it('keeps following the default axis when the settings of one disagreeing gesture change', () => {
     const chart = (maxZoom: number, startIndex: number) => (
       <LineChart width={400} height={300} data={[0, 1, 2, 3, 100].map(x => ({ x, uv: x }))}>
         <XAxis dataKey="uv" />
@@ -793,8 +852,38 @@ describe('Brush in a chart with ZoomAndPan', () => {
 
     rerender(chart(20, 3));
 
-    expect(zoomApi.viewport.x.start).toBeCloseTo(0.03);
+    expect(zoomApi.viewport.x.start).toBeCloseTo(0.75);
   });
+
+  it.each(['wheel first', 'keyboard first'] as const)(
+    'follows the default y axis of a vertical chart when gestures name different axes, with the %s',
+    order => {
+      render(
+        <LineChart width={400} height={300} data={[0, 1, 2, 3, 100].map(y => ({ y, uv: y }))} layout="vertical">
+          <XAxis type="number" />
+          <YAxis dataKey="uv" type="category" />
+          <YAxis yAxisId="value" dataKey="y" type="number" domain={[0, 100]} />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Line yAxisId="value" dataKey="uv" isAnimationActive={false} />
+          {order === 'wheel first' ? (
+            <>
+              <ZoomWheel />
+              <ZoomKeyboard yAxisId="value" />
+            </>
+          ) : (
+            <>
+              <ZoomKeyboard yAxisId="value" />
+              <ZoomWheel />
+            </>
+          )}
+          <Brush startIndex={3} />
+          <Probe />
+        </LineChart>,
+      );
+
+      expect(zoomApi.viewport.y.start).toBeCloseTo(0.75);
+    },
+  );
 
   it('keeps the window over the same part of the axis when the chart resizes', () => {
     const { container, rerender } = render(<ZoomedChart />);
