@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ReactNode, MouseEvent, ReactElement, CSSProperties } from 'react';
+import { ReactNode, MouseEvent, ReactElement, CSSProperties, useMemo } from 'react';
 
 import { clsx } from '../util/clsx';
 import { Surface } from '../container/Surface';
@@ -196,6 +196,12 @@ interface DefaultLegendContentProps {
    * @defaultValue {}
    */
   labelStyle?: CSSProperties;
+  /**
+   * CSS styles of the Legend wrapper element, passed through from {@link Legend}.
+   * Its `color`, when set, is used for the legend labels unless `labelStyle`
+   * sets its own color, so labels do not take the graphical item's stroke color.
+   */
+  wrapperStyle?: CSSProperties;
 }
 
 /**
@@ -434,7 +440,8 @@ function Icon({
 }
 
 function Items(props: InternalProps) {
-  const { payload, iconSize, layout, formatter, inactiveColor, iconType, labelStyle, typographyColor } = props;
+  const { payload, iconSize, layout, formatter, inactiveColor, iconType, labelStyle, typographyColor, wrapperStyle } =
+    props;
   const viewBox = { x: 0, y: 0, width: SIZE, height: SIZE };
   const itemStyle: CSSProperties = {
     display: layout === 'horizontal' ? 'inline-block' : 'block',
@@ -455,7 +462,9 @@ function Items(props: InternalProps) {
     }
 
     const finalLabelStyle = typeof labelStyle === 'object' ? { ...labelStyle } : {};
-    finalLabelStyle.color = entry.inactive ? inactiveColor : (finalLabelStyle.color ?? entry.color ?? typographyColor);
+    finalLabelStyle.color = entry.inactive
+      ? inactiveColor
+      : (finalLabelStyle.color ?? wrapperStyle?.color ?? entry.color ?? typographyColor);
     finalLabelStyle.whiteSpace ??= 'normal';
     finalLabelStyle.overflowWrap ??= 'break-word';
 
@@ -499,6 +508,12 @@ export const DefaultLegendContent = (outsideProps: Props) => {
   const props = resolveDefaultProps(outsideProps, defaultLegendContentDefaultProps);
   const { payload, layout, align } = props;
   const { color: typographyColor, ...typographyStyle } = theme?.typography ?? {};
+  const themeWrapperStyle = theme?.legend?.wrapperStyle;
+  const propsWrapperStyle = props.wrapperStyle;
+  const wrapperStyle = useMemo(
+    () => ({ ...themeWrapperStyle, ...propsWrapperStyle }),
+    [themeWrapperStyle, propsWrapperStyle],
+  );
 
   if (!payload || !payload.length) {
     return null;
@@ -515,6 +530,7 @@ export const DefaultLegendContent = (outsideProps: Props) => {
       <Items
         {...props}
         labelStyle={{ ...typographyStyle, ...theme?.legend?.labelStyle, ...props.labelStyle }}
+        wrapperStyle={wrapperStyle}
         payload={payload}
         typographyColor={typographyColor}
       />
