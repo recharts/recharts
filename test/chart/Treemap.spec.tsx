@@ -2,6 +2,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, test, expect, it, vi } from 'vitest';
 import { render, fireEvent, within } from '@testing-library/react';
 import { LabelList, RechartsThemeProvider, Tooltip, Treemap, XAxis, YAxis } from '../../src';
+import type { TreemapProps } from '../../src';
 import { exampleTreemapData } from '../_data';
 import {
   TreemapDataType,
@@ -1672,5 +1673,62 @@ describe('<Treemap /> labels without extra contexts', () => {
 
     expect(container.querySelector('.recharts-polygon')).toBeInTheDocument();
     expect(readLabelTexts(container)).toEqual(['Group']);
+  });
+});
+
+describe('<Treemap /> nameKey changes', () => {
+  const data = [
+    {
+      de: 'Obst',
+      en: 'Fruit',
+      children: [
+        { de: 'Apfel', en: 'Apple', value: 2 },
+        { de: 'Birne', en: 'Pear', value: 1 },
+      ],
+    },
+    { de: 'Brot', en: 'Bread', value: 3 },
+  ];
+  const chart = (nameKey: TreemapProps['nameKey'], type: TreemapProps['type'] = 'flat') => (
+    <Treemap width={500} height={250} type={type} data={data} nameKey={nameKey} isAnimationActive={false}>
+      <Tooltip />
+    </Treemap>
+  );
+  const readLabels = (container: Element) =>
+    Array.from(container.querySelectorAll('.recharts-surface text'), label => label.textContent);
+
+  it.each<{ name: string; de: TreemapProps['nameKey']; en: TreemapProps['nameKey'] }>([
+    { name: 'a string', de: 'de', en: 'en' },
+    { name: 'a function', de: entry => entry.de, en: entry => entry.en },
+  ])('should show the new names in the labels when nameKey is $name', ({ de, en }) => {
+    const { container, rerender } = render(chart(de));
+    expect(readLabels(container)).toEqual(['Obst', 'Apfel', 'Birne', 'Brot']);
+
+    rerender(chart(en));
+    expect(readLabels(container)).toEqual(['Fruit', 'Apple', 'Pear', 'Bread']);
+  });
+
+  it('should show the new name in the tooltip', () => {
+    const { container, rerender } = render(chart('de'));
+    rerender(chart('en'));
+
+    showTooltip(container, treemapNodeChartMouseHoverTooltipSelector);
+    expect(getTooltip(container)).toHaveTextContent('Apple : 2');
+  });
+
+  it('should show the new names in a nest Treemap', () => {
+    const { container, rerender } = render(chart('de', 'nest'));
+    expect(readLabels(container)).toEqual(['Obst', 'Brot']);
+
+    rerender(chart('en', 'nest'));
+    expect(readLabels(container)).toEqual(['Fruit', 'Bread']);
+  });
+
+  it('should keep the opened group of a nest Treemap when an inline nameKey function is a new one in every render', () => {
+    const { container, getByText, rerender } = render(chart(entry => entry.de, 'nest'));
+    fireEvent.click(getByText('Obst'));
+    expect(readLabels(container)).toEqual(['Apfel', 'Birne']);
+
+    rerender(chart(entry => entry.de, 'nest'));
+    expect(readLabels(container)).toEqual(['Apfel', 'Birne']);
   });
 });

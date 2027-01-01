@@ -631,6 +631,7 @@ interface State {
   prevWidth?: number;
   prevHeight?: number;
   prevDataKey: DataKey<any>;
+  prevNameKey: InternalTreemapProps['nameKey'];
   prevAspectRatio: number;
   prevNodeInset: number;
   prevNodeGap: number;
@@ -660,6 +661,7 @@ const defaultState: State = {
   prevNodeInset: defaultTreeMapProps.nodeInset,
   prevNodeGap: defaultTreeMapProps.nodeGap,
   prevDataKey: defaultTreeMapProps.dataKey,
+  prevNameKey: defaultTreeMapProps.nameKey,
 };
 
 type ContentItemProps = {
@@ -1323,6 +1325,16 @@ type InternalTreemapProps = RequiresDefaultProps<Props, typeof defaultTreeMapPro
   typography?: React.CSSProperties;
 };
 
+/**
+ * The names of the nodes are part of the computed tree, so a new `nameKey` needs a new tree.
+ * A new tree closes the group that is open in a nest Treemap. An inline function is new in every render,
+ * and it must not close the group, so there the names stay until something else changes the tree.
+ */
+function isNameKeyChanged({ nameKey, type }: InternalTreemapProps, { prevNameKey }: State): boolean {
+  const isInlineFunction = typeof nameKey === 'function' && typeof prevNameKey === 'function';
+  return nameKey !== prevNameKey && !(type === 'nest' && isInlineFunction);
+}
+
 class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
   static displayName = 'Treemap';
 
@@ -1337,6 +1349,7 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
       nextProps.width !== prevState.prevWidth ||
       nextProps.height !== prevState.prevHeight ||
       nextProps.dataKey !== prevState.prevDataKey ||
+      isNameKeyChanged(nextProps, prevState) ||
       nextProps.aspectRatio !== prevState.prevAspectRatio ||
       nextProps.nodeInset !== prevState.prevNodeInset ||
       nextProps.nodeGap !== prevState.prevNodeGap
@@ -1367,6 +1380,7 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
         prevWidth: nextProps.width,
         prevHeight: nextProps.height,
         prevDataKey: nextProps.dataKey,
+        prevNameKey: nextProps.nameKey,
         prevType: nextProps.type,
         prevNodeInset: nextProps.nodeInset,
         prevNodeGap: nextProps.nodeGap,
