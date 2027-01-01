@@ -15,11 +15,7 @@ import {
 } from './tooltipSlice';
 import { Coordinate } from '../util/types';
 import { AppDispatch, RechartsRootState } from './store';
-import {
-  selectTooltipAxisDomain,
-  selectTooltipAxisTicks,
-  selectTooltipDisplayedData,
-} from './selectors/tooltipSelectors';
+import { selectTooltipAxisDomain, selectTooltipDisplayedData } from './selectors/tooltipSelectors';
 import { selectCoordinateForDefaultIndex } from './selectors/selectors';
 import { selectChartDirection, selectTooltipAxisDataKey } from './selectors/axisSelectors';
 import { combineActiveTooltipIndex } from './selectors/combiners/combineActiveTooltipIndex';
@@ -28,6 +24,7 @@ import { setAxisViewport, setZoom } from './zoomSlice';
 import {
   findNearestVisibleIndex,
   findNextVisibleIndex,
+  selectKeyboardIndexCount,
   selectVisibleKeyboardIndex,
   VisibleKeyboardIndex,
 } from './keyboardTooltipVisibility';
@@ -94,7 +91,6 @@ keyboardEventsMiddleware.startListening({
         );
         const currentIndex = resolvedIndex == null ? -1 : Number(resolvedIndex);
         const isOutsideDomain = !Number.isFinite(currentIndex) || currentIndex < 0;
-        const tooltipTicks = selectTooltipAxisTicks(currentState);
         const displayedData = selectTooltipDisplayedData(currentState);
         const tooltipEventType = selectTooltipEventType(currentState, currentState.tooltip.settings.shared);
         if (key === 'Enter') {
@@ -145,7 +141,7 @@ keyboardEventsMiddleware.startListening({
             }
           }
         } else {
-          const dataLength = tooltipTicks?.length || displayedData.length;
+          const dataLength = selectKeyboardIndexCount(currentState);
           // Skip the points zoomed out of view. From a point that is itself out of view, go to the
           // nearest visible one first.
           next =
@@ -214,7 +210,7 @@ keyboardEventsMiddleware.startListening({
     }
     if (keyboardInteraction.index == null) {
       const tooltipEventType = selectTooltipEventType(state, state.tooltip.settings.shared);
-      const dataLength = selectTooltipAxisTicks(state)?.length || selectTooltipDisplayedData(state).length;
+      const dataLength = selectKeyboardIndexCount(state);
       // Start at the first visible point. While every point is zoomed out of view, start at the first
       // point anyway: the tooltip stays hidden until that point comes back into view.
       const first = findNearestVisibleIndex(state, tooltipEventType, 0, Math.max(dataLength, 1));
@@ -272,7 +268,7 @@ keyboardEventsMiddleware.startListening({
       return;
     }
     const tooltipEventType = selectTooltipEventType(state, state.tooltip.settings.shared);
-    const dataLength = selectTooltipAxisTicks(state)?.length || selectTooltipDisplayedData(state).length;
+    const dataLength = selectKeyboardIndexCount(state);
     const nearest = findNearestVisibleIndex(state, tooltipEventType, currentIndex, dataLength);
     const index = nearest?.index ?? currentIndex;
     // refresh the stored coordinate too, which the tooltip uses again once the chart is not zoomed

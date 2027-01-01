@@ -11,7 +11,7 @@ import {
 } from '../../../src/state/selectors/selectors';
 import { createRechartsStore, RechartsRootState } from '../../../src/state/store';
 import { RechartsStoreProvider } from '../../../src/state/RechartsStoreProvider';
-import { RelativePointer, Coordinate, PolarCoordinate, TooltipEventType } from '../../../src/util/types';
+import { RelativePointer, Coordinate, PolarCoordinate, TickItem, TooltipEventType } from '../../../src/util/types';
 import { useAppSelector } from '../../../src/state/hooks';
 import {
   addTooltipEntrySettings,
@@ -596,6 +596,47 @@ describe('selectTooltipPayload', () => {
       value: undefined,
     };
     expect(actual).toEqual([expected]);
+  });
+
+  describe('when the active label is undefined, and one row has no category', () => {
+    const chartDataState: ChartDataState = {
+      ...initialChartDataState,
+      chartData: [{ x: 0, v: 10 }, { v: 30 }, { x: 3, v: 40 }],
+    };
+    const tooltipPayloadConfiguration: TooltipPayloadConfiguration = {
+      settings: { dataKey: 'v', nameKey: undefined, graphicalItemId: 'line-1' },
+      dataDefinedOnItem: undefined,
+      getPosition: noop,
+    };
+    const selectPayload = (tooltipTicks: ReadonlyArray<TickItem> | undefined) =>
+      combineTooltipPayload(
+        [tooltipPayloadConfiguration],
+        '1',
+        chartDataState,
+        'x',
+        undefined,
+        arrayTooltipSearcher,
+        'axis',
+        tooltipTicks,
+      );
+    const selectValue = (tooltipTicks: ReadonlyArray<TickItem> | undefined) => selectPayload(tooltipTicks)?.[0]?.value;
+    const firstTick: TickItem = { coordinate: 0, index: 0, value: 0 };
+    const lastTick: TickItem = { coordinate: 400, index: 2, value: 3 };
+
+    it('should return no entries if the row has no tick', () => {
+      expect(selectPayload([firstTick, lastTick])).toEqual([]);
+    });
+
+    it('should return the row if its tick has an undefined value', () => {
+      expect(selectValue([firstTick, { coordinate: 200, index: 1, value: undefined }, lastTick])).toBe(30);
+    });
+
+    it.each([{ ticks: undefined }, { ticks: [] }])(
+      'should return the row if the chart ticks are $ticks',
+      ({ ticks }) => {
+        expect(selectValue(ticks)).toBe(30);
+      },
+    );
   });
 });
 

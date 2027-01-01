@@ -24,7 +24,7 @@ const polarViewBox: PolarViewBoxRequired = {
 
 const radialTick: TickItem = {
   coordinate: 55,
-  index: 1,
+  index: 0,
   value: 55,
 };
 

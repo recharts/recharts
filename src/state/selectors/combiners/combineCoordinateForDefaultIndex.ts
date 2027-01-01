@@ -7,6 +7,7 @@ import {
   TickItem,
 } from '../../../util/types';
 import { polarToCartesian } from '../../../util/PolarUtils';
+import { findTickByIndex } from '../../../util/TickUtils';
 import { TooltipIndex, TooltipPayloadConfiguration } from '../../tooltipSlice';
 
 export const combineCoordinateForDefaultIndex = (
@@ -32,7 +33,7 @@ export const combineCoordinateForDefaultIndex = (
   if (maybePosition != null) {
     return maybePosition;
   }
-  const tick = tooltipTicks?.[Number(defaultIndex)];
+  const tick = findTickByIndex(tooltipTicks, Number(defaultIndex));
   if (!tick) {
     return undefined;
   }

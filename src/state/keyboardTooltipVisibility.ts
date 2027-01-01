@@ -1,7 +1,12 @@
 import { RechartsRootState } from './store';
 import { Coordinate, PolarCoordinate, TooltipEventType } from '../util/types';
-import { selectCoordinateForDefaultIndex } from './selectors/selectors';
-import { selectPlaceTooltipIndex } from './selectors/tooltipSelectors';
+import { selectCoordinateForDefaultIndex, selectTooltipPayloadConfigurations } from './selectors/selectors';
+import {
+  selectPlaceTooltipIndex,
+  selectTooltipAxisTicks,
+  selectTooltipDisplayedData,
+} from './selectors/tooltipSelectors';
+import { findTickByIndex } from '../util/TickUtils';
 
 export type VisibleKeyboardIndex = {
   index: number;
@@ -10,8 +15,36 @@ export type VisibleKeyboardIndex = {
 };
 
 /**
+ * How many indexes the keyboard can walk through. Points without a position on the axis have no tick,
+ * so this is not the number of ticks.
+ */
+export function selectKeyboardIndexCount(state: RechartsRootState): number {
+  const ticks = selectTooltipAxisTicks(state);
+  const lastTick = ticks?.[ticks.length - 1];
+  return lastTick == null ? selectTooltipDisplayedData(state).length : lastTick.index + 1;
+}
+
+/**
+ * Whether the point at `index` has a tick, or a position of its own. A chart without ticks has nothing to tell
+ * its points apart by, so there every point counts.
+ *
+ * The search for a visible point asks this for every point it skips. `selectCoordinateForDefaultIndex` has the same
+ * answer, but it runs all of its input selectors again for each new index, and that is slow when it skips thousands.
+ */
+function hasPosition(state: RechartsRootState, tooltipEventType: TooltipEventType | undefined, index: number): boolean {
+  const ticks = selectTooltipAxisTicks(state);
+  if (!ticks?.length || findTickByIndex(ticks, index) != null) {
+    return true;
+  }
+  const tooltipIndex = String(index);
+  const configurations = selectTooltipPayloadConfigurations(state, tooltipEventType, 'hover', tooltipIndex);
+  return configurations[0]?.getPosition(tooltipIndex) != null;
+}
+
+/**
  * The keyboard tooltip target for `index`, or `undefined` when that point has been zoomed or panned
- * out of view. The rendered tooltip uses the same rule, see `selectPlaceTooltipIndex`.
+ * out of view, or when it has no position on the axis. The rendered tooltip uses the same rule for the
+ * view, see `selectPlaceTooltipIndex`.
  */
 export function selectVisibleKeyboardIndex(
   state: RechartsRootState,
@@ -20,6 +53,9 @@ export function selectVisibleKeyboardIndex(
 ): VisibleKeyboardIndex | undefined {
   const placement = selectPlaceTooltipIndex(state)(String(index));
   if (placement != null && !placement.inView) {
+    return undefined;
+  }
+  if (!hasPosition(state, tooltipEventType, index)) {
     return undefined;
   }
   return { index, coordinate: selectCoordinateForDefaultIndex(state, tooltipEventType, 'hover', String(index)) };
