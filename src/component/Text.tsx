@@ -29,6 +29,7 @@ import { getLabelBackgroundZIndex, useLabelZIndex } from '../zIndex/labelBackgro
 import { ZIndexLayer } from '../zIndex/ZIndexLayer';
 
 const BREAKING_SPACES = /[ \f\n\r\t\v\u2028\u2029]+/;
+const UNITLESS_FONT_SIZE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 
 interface Words {
   words: Array<string>;
@@ -233,6 +234,7 @@ interface TextProps {
    * CSS styles to apply to the text element.
    * These styles are used for text measurement calculations when width constraints or scaleToFit are used.
    * Font-related properties (fontSize, fontFamily, fontWeight, etc.) are particularly important for accurate measurements.
+   * The SVG fontSize attribute is used for measurement if neither font nor fontSize is set in CSS.
    * When `textPath` is set, styles still apply to the rendered text, but only `scaleToFit` uses them for measurement.
    */
   style?: CSSProperties;
@@ -740,7 +742,7 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
   // Here it is important to actually remove these three props, and not put them to DOM
   const { angle, dx, dy, className, breakAll, ...textProps } = props;
   const { startOffset, ...textElementProps } = textProps;
-  const { width } = textProps;
+  const { width, fontSize } = textProps;
 
   const x = Number(propsX) + (isNumber(dx) ? dx : 0);
   const y = Number(propsY) + (isNumber(dy) ? dy : 0);
@@ -752,16 +754,27 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
     });
   }, [propsStyle, typography]);
 
+  const cssFontSize = styleTemp.fontSize === '' ? undefined : styleTemp.fontSize;
+  const svgFontSize = cssFontSize == null && !styleTemp.font ? fontSize : undefined;
+  const resolvedFontSize = cssFontSize ?? svgFontSize;
+  const initialFontSize =
+    typeof resolvedFontSize === 'number' ||
+    (typeof svgFontSize === 'string' && UNITLESS_FONT_SIZE.test(svgFontSize.trim()))
+      ? `${Number(resolvedFontSize)}px`
+      : resolvedFontSize;
+  const [fontSizeOverride, setFontSizeOverride] = useState<string>();
+  const measurementFontSize = svgFontSize != null ? (fontSizeOverride ?? initialFontSize) : initialFontSize;
+
   const wordsByLines: ReadonlyArray<Words> = useMemo(() => {
     return getWordsByLines({
       breakAll: props.breakAll,
       children: props.children,
       maxLines: props.maxLines,
       scaleToFit,
-      style: styleTemp,
+      style: measurementFontSize === styleTemp.fontSize ? styleTemp : { ...styleTemp, fontSize: measurementFontSize },
       width: props.width,
     });
-  }, [props.breakAll, props.children, props.maxLines, scaleToFit, styleTemp, props.width]);
+  }, [props.breakAll, props.children, props.maxLines, scaleToFit, styleTemp, props.width, measurementFontSize]);
 
   const svgTransforms: string[] = useMemo(() => {
     const transformsMemo = [];
@@ -847,13 +860,21 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
   const hasBackground = backgroundSettings != null;
 
   /*
-   * The background is sized from the rendered text, so that it follows the actual font, line breaks and anchors.
-   * This runs after every render because any prop or style can change the size of the text.
-   * The state update is skipped when the box stays the same, so this does not loop.
+   * Both the label and background depend on the rendered text. Any prop or
+   * ancestor can affect the computed font, and the node may have just appeared.
+   * Only update state when a measurement changes.
    */
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const node = textRef.current;
+    if (node != null && svgFontSize != null && (width || scaleToFit)) {
+      const size = window.getComputedStyle(node).fontSize;
+      const override = size && size !== initialFontSize ? size : undefined;
+      if (override !== fontSizeOverride) {
+        setFontSizeOverride(override);
+      }
+    }
+
     if (!hasBackground || node == null || typeof node.getBBox !== 'function') {
       return;
     }

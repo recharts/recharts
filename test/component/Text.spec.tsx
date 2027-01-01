@@ -403,6 +403,84 @@ describe('<Text />', () => {
     expect(text?.children).toHaveLength(2);
   });
 
+  test.each([
+    { name: 'a numeric fontSize attribute', fontSize: 32, style: undefined, expected: ['ABCDE', 'FGHIJ'] },
+    { name: 'a unitless fontSize attribute', fontSize: '32', style: undefined, expected: ['ABCDE', 'FGHIJ'] },
+    { name: 'a fontSize attribute with units', fontSize: '32px', style: undefined, expected: ['ABCDE', 'FGHIJ'] },
+    {
+      name: 'inline fontSize over the SVG attribute',
+      fontSize: 32,
+      style: { fontSize: '16px' },
+      expected: ['ABCDE FGHIJ'],
+    },
+    { name: 'numeric inline fontSize', fontSize: 16, style: { fontSize: 32 }, expected: ['ABCDE', 'FGHIJ'] },
+    { name: 'inline font shorthand', fontSize: 32, style: { font: '16px serif' }, expected: ['ABCDE FGHIJ'] },
+  ])('uses $name when measuring text', ({ fontSize, style, expected }) => {
+    // jsdom reports its default 16px for SVG font-size attributes. Exercise the pre-layout measurement here.
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue(document.createElement('span').style);
+    vi.spyOn(DOMUtils, 'getStringSize').mockImplementation((text, measurementStyle) => ({
+      width: String(text).length * (measurementStyle?.fontSize === '32px' ? 20 : 10),
+      height: 17,
+    }));
+    const { container } = render(
+      <Surface width={300} height={200}>
+        <Text width={120} fontSize={fontSize} style={style}>
+          ABCDE FGHIJ
+        </Text>
+      </Surface>,
+    );
+
+    expect(Array.from(container.querySelectorAll('text > tspan'), line => line.textContent)).toEqual(expected);
+  });
+
+  test('measures the rendered font size when a stylesheet overrides the SVG attribute', () => {
+    vi.spyOn(DOMUtils, 'getStringSize').mockImplementation((text, style) => ({
+      width: String(text).length * (style?.fontSize === '32px' ? 20 : 10),
+      height: 17,
+    }));
+    const label = (className: string) => (
+      <>
+        <style>{'.small-label { font-size: 16px } .large-label { font-size: 32px }'}</style>
+        <Surface width={300} height={200}>
+          <Text width={120} className={className} fontSize={32}>
+            ABCDE FGHIJ
+          </Text>
+        </Surface>
+      </>
+    );
+    const { container, rerender } = render(label('small-label'));
+    const lines = () => Array.from(container.querySelectorAll('text > tspan'), line => line.textContent);
+
+    expect(lines()).toEqual(['ABCDE FGHIJ']);
+    rerender(label('large-label'));
+    expect(lines()).toEqual(['ABCDE', 'FGHIJ']);
+  });
+
+  test('remeasures a newly visible label and a label whose id changes', () => {
+    vi.spyOn(DOMUtils, 'getStringSize').mockImplementation((text, style) => ({
+      width: String(text).length * (style?.fontSize === '32px' ? 20 : 10),
+      height: 17,
+    }));
+    const label = (id: string, x: number) => (
+      <>
+        <style>{'#small-tick { font-size: 16px } #large-tick { font-size: 32px }'}</style>
+        <Surface width={300} height={200}>
+          <Text width={120} id={id} x={x} fontSize={32}>
+            ABCDE FGHIJ
+          </Text>
+        </Surface>
+      </>
+    );
+    const { container, rerender } = render(label('small-tick', NaN));
+    const lines = () => Array.from(container.querySelectorAll('text > tspan'), line => line.textContent);
+
+    expect(lines()).toEqual([]);
+    rerender(label('small-tick', 0));
+    expect(lines()).toEqual(['ABCDE FGHIJ']);
+    rerender(label('large-tick', 0));
+    expect(lines()).toEqual(['ABCDE', 'FGHIJ']);
+  });
+
   test('Does not perform word length calculation if width or scaleToFit props not set', () => {
     render(
       <Surface width={300} height={200}>

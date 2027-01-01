@@ -31,6 +31,7 @@ const MEASUREMENT_SPAN_ID = 'recharts_measurement_span';
 
 function createCacheKey(text: string | number, style: CSSProperties): string {
   // Simple string concatenation for better performance than JSON.stringify
+  const font = style.font || '';
   const fontSize = style.fontSize || '';
   const fontFamily = style.fontFamily || '';
   const fontWeight = style.fontWeight || '';
@@ -38,7 +39,7 @@ function createCacheKey(text: string | number, style: CSSProperties): string {
   const letterSpacing = style.letterSpacing || '';
   const textTransform = style.textTransform || '';
 
-  return `${text}|${fontSize}|${fontFamily}|${fontWeight}|${fontStyle}|${letterSpacing}|${textTransform}`;
+  return `${text}|${font}|${fontSize}|${fontFamily}|${fontWeight}|${fontStyle}|${letterSpacing}|${textTransform}`;
 }
 
 /**
@@ -57,7 +58,8 @@ const measureTextWithDOM = (text: string | number, style: CSSProperties): Size =
       document.body.appendChild(measurementSpan);
     }
 
-    // Apply styles directly without unnecessary object creation
+    // The shared span must not retain font styles omitted by the next label.
+    measurementSpan.style.cssText = '';
     Object.assign(measurementSpan.style, SPAN_STYLE, style);
     measurementSpan.textContent = `${text}`;
 
