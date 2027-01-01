@@ -473,6 +473,16 @@ function getTickFontStyle(tick: unknown): TickFontStyle {
   return { fontSize, letterSpacing };
 }
 
+/**
+ * `horizontalValues` and `verticalValues` say where to draw the lines, so none of them is left out because of the labels
+ * of the axis: the lines do not depend on whether the axis shows ticks, or whether their labels would overlap.
+ * Only the lines outside of the chart are left out, same as the ticks.
+ */
+const chooseAllTicksInChart: ChooseTicks = ({ ticks, viewBox, orientation }) => {
+  const size = orientation === 'top' || orientation === 'bottom' ? viewBox.width : viewBox.height;
+  return ticks?.filter(({ coordinate }) => coordinate >= 0 && coordinate <= size) ?? [];
+};
+
 const createDefaultVerticalCoordinatesGenerator =
   (chooseTicks: ChooseTicks, axisTicks: ReadonlyArray<CartesianTickItem> | undefined): VerticalCoordinatesGenerator =>
   ({ xAxis, width, height, offset }, syncWithTicks) => {
@@ -709,14 +719,14 @@ export function CartesianGrid(propsWithFillObjects: Props) {
   const verticalCoordinatesGenerator =
     propsIncludingDefaults.verticalCoordinatesGenerator ||
     createDefaultVerticalCoordinatesGenerator(
-      xTickChoosers?.chooseGridTicks ?? getTicks,
+      verticalValues?.length ? chooseAllTicksInChart : (xTickChoosers?.chooseGridTicks ?? getTicks),
       verticalValues?.length ? undefined : zoomedXAxisTicks,
     );
 
   const horizontalCoordinatesGenerator =
     propsIncludingDefaults.horizontalCoordinatesGenerator ||
     createDefaultHorizontalCoordinatesGenerator(
-      yTickChoosers?.chooseGridTicks ?? getTicks,
+      horizontalValues?.length ? chooseAllTicksInChart : (yTickChoosers?.chooseGridTicks ?? getTicks),
       horizontalValues?.length ? undefined : zoomedYAxisTicks,
     );
 
