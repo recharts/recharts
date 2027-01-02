@@ -29,6 +29,7 @@ import { getLabelBackgroundZIndex, useLabelZIndex } from '../zIndex/labelBackgro
 import { ZIndexLayer } from '../zIndex/ZIndexLayer';
 
 const BREAKING_SPACES = /[ \f\n\r\t\v\u2028\u2029]+/;
+const BREAKING_SPACE_GRAPHEME = new RegExp(`^${BREAKING_SPACES.source}$`);
 
 interface Words {
   words: Array<string>;
@@ -433,36 +434,42 @@ const calculateWordsByLines = (
   }
 
   const text = splitIntoGraphemes(String(children));
-  let start = 0;
-  let end = text.length - 1;
+  const tryPrefix = (index: number) =>
+    checkOverflow(text, index, breakAll, style, maxLines, lineWidth, spaceWidth, scaleToFit);
 
-  // Keep the last fitting prefix, including the final candidate in the search range.
-  let trimmedResult;
+  const findFittingPrefix = (startIndex: number, endIndex: number): ReadonlyArray<Words> | undefined => {
+    let start = startIndex;
+    let end = endIndex;
+    let trimmedResult: ReadonlyArray<Words> | undefined;
 
-  while (start <= end) {
-    const middle = Math.floor((start + end) / 2);
-    const [doesOverflow, result] = checkOverflow(
-      text,
-      middle,
-      breakAll,
-      style,
-      maxLines,
-      lineWidth,
-      spaceWidth,
-      scaleToFit,
-    );
+    while (start <= end) {
+      const middle = Math.floor((start + end) / 2);
+      let prefixEnd = middle;
+      while (prefixEnd > 0 && BREAKING_SPACE_GRAPHEME.test(text[prefixEnd - 1] ?? '')) {
+        prefixEnd -= 1;
+      }
 
-    if (doesOverflow) {
-      end = middle - 1;
-    } else {
-      trimmedResult = result;
-      start = middle + 1;
+      const [doesOverflow, result] = tryPrefix(prefixEnd);
+      if (!doesOverflow) {
+        trimmedResult = result;
+        start = middle + 1;
+      } else if (!breakAll && prefixEnd < middle && !tryPrefix(middle)[0]) {
+        // Attaching the ellipsis can overflow this word even when the next word can wrap onto another line.
+        // Try prefixes in the next word first, then look for a shorter fit if none of those work.
+        let nextWordPrefix = middle + 1;
+        while (nextWordPrefix <= end && BREAKING_SPACE_GRAPHEME.test(text[nextWordPrefix - 1] ?? '')) {
+          nextWordPrefix += 1;
+        }
+        return findFittingPrefix(nextWordPrefix, end) ?? findFittingPrefix(start, prefixEnd - 1) ?? trimmedResult;
+      } else {
+        end = middle - 1;
+      }
     }
-  }
 
-  // Fallback to originalResult (result without trimming) if we cannot find the
-  // where to trim.  This should not happen :tm:
-  return trimmedResult || originalResult;
+    return trimmedResult;
+  };
+
+  return findFittingPrefix(0, text.length - 1) ?? originalResult;
 };
 
 const getWordsWithoutCalculate = (children: React.ReactNode): Array<Words> => {

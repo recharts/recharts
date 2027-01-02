@@ -639,6 +639,88 @@ describe('getWordsByLines', () => {
   });
 });
 
+describe('getWordsByLines truncation between words', () => {
+  beforeEach(() => {
+    // Every character, the ellipsis and the space included, is one unit wide.
+    vi.spyOn(DOMUtils, 'getStringSize').mockImplementation(text => ({
+      width: Array.from(String(text)).length,
+      height: 0,
+    }));
+  });
+
+  it.each([false, true])('does not put a space before the ellipsis with breakAll=%s', breakAll => {
+    const wordsByLines = getWordsByLines({
+      width: 5,
+      scaleToFit: false,
+      children: 'ab cd ef',
+      maxLines: 1,
+      breakAll,
+    });
+
+    expect(wordsByLines.map(line => line.words.join(breakAll ? '' : ' '))).toEqual(['ab…']);
+  });
+
+  it('does not put a space before the ellipsis on the last of several lines', () => {
+    const wordsByLines = getWordsByLines({
+      width: 5,
+      scaleToFit: false,
+      children: 'abcd ef gh',
+      maxLines: 2,
+      breakAll: false,
+    });
+
+    expect(wordsByLines.map(line => line.words.join(' '))).toEqual(['abcd', 'ef…']);
+  });
+
+  it('can wrap onto a new line when the ellipsis does not fit at the end of a word', () => {
+    const wordsByLines = getWordsByLines({
+      width: 3,
+      scaleToFit: false,
+      children: 'abc def gh',
+      maxLines: 2,
+      breakAll: false,
+    });
+
+    expect(wordsByLines.map(line => line.words.join(' '))).toEqual(['abc', 'de…']);
+  });
+
+  it('finds a shorter prefix when no longer prefix can fit', () => {
+    const wordsByLines = getWordsByLines({
+      width: 1,
+      scaleToFit: false,
+      children: 'a b c',
+      maxLines: 2,
+      breakAll: false,
+    });
+
+    expect(wordsByLines.map(line => line.words.join(' '))).toEqual(['…']);
+  });
+
+  it('removes a trailing CRLF without splitting the grapheme', () => {
+    const wordsByLines = getWordsByLines({
+      width: 5,
+      scaleToFit: false,
+      children: 'ab\r\ncd ef',
+      maxLines: 1,
+      breakAll: true,
+    });
+
+    expect(wordsByLines.map(line => line.words.join(''))).toEqual(['ab…']);
+  });
+
+  it('preserves a non-breaking space before the ellipsis', () => {
+    const wordsByLines = getWordsByLines({
+      width: 4,
+      scaleToFit: false,
+      children: 'ab\u00A0cd ef',
+      maxLines: 1,
+      breakAll: false,
+    });
+
+    expect(wordsByLines.map(line => line.words.join(' '))).toEqual(['ab\u00A0…']);
+  });
+});
+
 describe('scaleToFit=true', () => {
   beforeEach(() => {
     mockGetBoundingClientRect({ width: 50, height: 20 });
