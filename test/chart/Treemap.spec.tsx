@@ -1267,6 +1267,61 @@ describe('<Treemap /> mouse events', () => {
     fireEvent.touchMove(firstNode, { touches: [{ clientX: 200, clientY: 200 }] });
     expect(onTouchMove).toHaveBeenCalledTimes(0);
   });
+
+  describe('Tooltip on touch', () => {
+    const CustomTile = ({ x, y, width, height, name }: Partial<TreemapNode>) => (
+      <g>
+        <rect x={x} y={y} width={width} height={height} data-testid={`custom-${name}`} />
+      </g>
+    );
+
+    const touch = (chart: Element, touchedElement: Element) => {
+      document.elementFromPoint = () => touchedElement;
+      fireEvent.touchMove(chart, { touches: [{ clientX: 200, clientY: 200 }] });
+    };
+
+    it.each([
+      { description: 'a React element', content: <CustomTile /> },
+      { description: 'a function', content: (node: TreemapNode) => <CustomTile {...node} /> },
+    ])('should follow the finger when content is $description', ({ content }) => {
+      const { container, getByTestId } = render(
+        <Treemap width={400} height={250} data={siblingGapData} isAnimationActive={false} content={content}>
+          <Tooltip />
+        </Treemap>,
+      );
+      const tooltip = getTooltip(container);
+      expect(tooltip).not.toBeVisible();
+
+      touch(getByTestId('custom-Left'), getByTestId('custom-Left'));
+      expect(tooltip).toBeVisible();
+      expect(tooltip).toHaveTextContent('Left');
+
+      touch(getByTestId('custom-Left'), getByTestId('custom-Right'));
+      expect(tooltip).toHaveTextContent('Right');
+    });
+
+    it('should show the touched child, not its parent, with custom content', () => {
+      const { container, getByTestId } = render(
+        <Treemap width={400} height={250} data={multiLevelInsetData} isAnimationActive={false} content={<CustomTile />}>
+          <Tooltip />
+        </Treemap>,
+      );
+
+      touch(getByTestId('custom-A1a'), getByTestId('custom-A1a'));
+      expect(getTooltip(container)).toHaveTextContent('A1a');
+    });
+
+    it('should not show when the touched element is outside of the tiles', () => {
+      const { container, getByTestId } = render(
+        <Treemap width={400} height={250} data={siblingGapData} isAnimationActive={false} content={<CustomTile />}>
+          <Tooltip />
+        </Treemap>,
+      );
+
+      touch(getByTestId('custom-Left'), container);
+      expect(getTooltip(container)).not.toBeVisible();
+    });
+  });
 });
 
 describe('<Treemap /> shared labels', () => {

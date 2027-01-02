@@ -892,14 +892,24 @@ function ContentItem({
 }: ContentItemProps): React.ReactElement {
   if (React.isValidElement(content)) {
     return (
-      <Layer onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} onClick={onClick}>
+      <Layer
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
+        onClick={onClick}
+        data-recharts-item-index={nodeProps.tooltipIndex}
+      >
         {React.cloneElement(content, nodeProps)}
       </Layer>
     );
   }
   if (typeof content === 'function') {
     return (
-      <Layer onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} onClick={onClick}>
+      <Layer
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
+        onClick={onClick}
+        data-recharts-item-index={nodeProps.tooltipIndex}
+      >
         {content(nodeProps)}
       </Layer>
     );
@@ -1591,10 +1601,11 @@ class TreemapWithState extends PureComponent<InternalTreemapProps, State> {
       return;
     }
     const target = e.currentTarget.ownerDocument.elementFromPoint?.(touchEvent.clientX, touchEvent.clientY);
-    if (!target || !target.getAttribute || this.state.formatRoot == null) {
+    if (!target || !target.closest || this.state.formatRoot == null) {
       return;
     }
-    const itemIndex = target.getAttribute('data-recharts-item-index');
+    // With custom content, the touched element is inside of the tile layer that has the index.
+    const itemIndex = target.closest('[data-recharts-item-index]')?.getAttribute('data-recharts-item-index') ?? null;
     const activeNode: unknown = treemapPayloadSearcher(this.state.formatRoot, itemIndex);
     if (!isTreemapNode(activeNode)) {
       return;
