@@ -33,7 +33,7 @@ import { getCalculatedYAxisWidth } from '../../../src/util/YAxisUtils';
 import { pageData, rangeData } from '../../../storybook/stories/data';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { createSelectorTestCase, rechartsTestRender } from '../../helper/createSelectorTestCase';
-import { expectYAxisTicks } from '../../helper/expectAxisTicks';
+import { ExpectAxisDomain, expectYAxisTicks } from '../../helper/expectAxisTicks';
 import { expectLastCalledWith } from '../../helper/expectLastCalledWith';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
 
@@ -647,6 +647,46 @@ describe('<YAxis />', () => {
     expect(tickValueMin).toBe(domainStart);
     expect(tickValueMax).toBe(domainEnd);
   });
+
+  it('keeps an explicit upper domain bound when the lower bound is auto', () => {
+    const { container } = render(
+      <LineChart
+        width={600}
+        height={400}
+        data={[
+          { name: 'A', value: 6 },
+          { name: 'B', value: 95 },
+        ]}
+      >
+        <XAxis dataKey="name" />
+        <YAxis type="number" domain={['auto', 75]} allowDataOverflow />
+        <Line dataKey="value" isAnimationActive={false} />
+        <ReferenceDot x="B" y={75} />
+      </LineChart>,
+    );
+
+    expect(container.querySelector('.recharts-reference-dot circle')).toHaveAttribute('cy', '5');
+  });
+
+  it.each([
+    { domain: [95, 'auto'] as const, values: [75, 80], allowDecimals: true, expectedDomain: [95, 80] },
+    { domain: ['auto', 77] as const, values: [95, 100], allowDecimals: true, expectedDomain: [95, 77] },
+    { domain: [95, 80.4] as const, values: [75, 90], allowDecimals: false, expectedDomain: [95, 80.4] },
+  ])(
+    'keeps the fixed endpoint of a descending Y-axis domain $domain',
+    ({ domain, values, allowDecimals, expectedDomain }) => {
+      const assertDomain = vi.fn();
+      render(
+        <LineChart width={600} height={400} data={values.map(value => ({ value }))}>
+          <YAxis type="number" domain={domain} allowDataOverflow allowDecimals={allowDecimals} />
+          <Line dataKey="value" isAnimationActive={false} />
+          <ExpectAxisDomain axisType="yAxis" assert={assertDomain} />
+        </LineChart>,
+      );
+
+      expectLastCalledWith(assertDomain, expectedDomain);
+    },
+  );
 
   it('Render ticks reversed', () => {
     const { container } = render(

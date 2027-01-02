@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { Line, LineChart, XAxis, YAxis } from 'recharts';
+import { RechartsDevtools } from '@recharts/devtools';
+import { Line, LineChart, ReferenceDot, XAxis, YAxis } from 'recharts';
 import { pageData } from '../../storybook/stories/data';
 
 export const YAxisWithWidthAutoTwoLineTicks = () => (
@@ -134,3 +135,24 @@ export const YAxisWithWidthAutoAndAngledTicks = () => {
     </LineChart>
   );
 };
+
+/**
+ * The reference dot at 75 marks a clipped value and must sit at the top of the plot.
+ * https://github.com/recharts/recharts/issues/2777
+ */
+export const YAxisWithAutoLowerBoundAndNumericUpperBound = () => (
+  <LineChart
+    width={300}
+    height={300}
+    data={[
+      { name: 'A', value: 6 },
+      { name: 'B', value: 95 },
+    ]}
+  >
+    <XAxis dataKey="name" />
+    <YAxis domain={['auto', 75]} allowDataOverflow />
+    <Line dataKey="value" isAnimationActive={false} />
+    <ReferenceDot x="B" y={75} r={5} />
+    <RechartsDevtools />
+  </LineChart>
+);
