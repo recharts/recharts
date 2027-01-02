@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { RechartsDevtools } from '@recharts/devtools';
 import { Line, LineChart, ReferenceDot, XAxis, YAxis } from 'recharts';
 import { pageData } from '../../storybook/stories/data';
 
@@ -152,5 +153,6 @@ export const YAxisWithAutoLowerBoundAndNumericUpperBound = () => (
     <YAxis domain={['auto', 75]} allowDataOverflow />
     <Line dataKey="value" isAnimationActive={false} />
     <ReferenceDot x="B" y={75} r={5} />
+    <RechartsDevtools />
   </LineChart>
 );
