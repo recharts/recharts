@@ -85,6 +85,31 @@ describe('<Text />', () => {
     expect(lines).toEqual([expected]);
   });
 
+  test('wraps a numeric style fontSize the same as the same size in px', () => {
+    // jsdom has no layout: make the measured width follow the font size the span really got
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function mock(this: Element) {
+      const fontSize = this instanceof HTMLElement ? this.style.fontSize : '';
+      const px = fontSize.endsWith('px') ? parseFloat(fontSize) : 12;
+      return new DOMRect(0, 0, (this.textContent ?? '').length * px * 0.6, px);
+    });
+    const renderLines = (style: React.CSSProperties, words: string) => {
+      const { container, unmount } = render(
+        <Surface width={500} height={500}>
+          <Text width={100} style={style}>
+            {words}
+          </Text>
+        </Surface>,
+      );
+      const lines = Array.from(container.querySelectorAll('text > tspan'), line => line.textContent);
+      unmount();
+      return lines;
+    };
+
+    // different words in each render, so neither reuses the other's cached measurement
+    expect(renderLines({ fontSize: 30 }, 'Numone Numtwo Numthree')).toEqual(['Numone', 'Numtwo', 'Numthree']);
+    expect(renderLines({ fontSize: '30px' }, 'Pixone Pixtwo Pixthree')).toEqual(['Pixone', 'Pixtwo', 'Pixthree']);
+  });
+
   test('renders number children', () => {
     const { container } = render(
       <Surface width={300} height={300}>
