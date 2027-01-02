@@ -21,6 +21,16 @@ import { useChartHeight, useChartWidth, useViewBox } from '../../src/context/cha
 import { expectLastCalledWith } from '../helper/expectLastCalledWith';
 
 describe('<RadarChart />', () => {
+  it('should not draw outside of the chart when the margins are larger than the chart', () => {
+    const { container } = render(
+      <RadarChart width={40} height={400} margin={{ left: 60, right: 60 }} data={[{ v: 1 }, { v: 2 }, { v: 3 }]}>
+        <Radar dataKey="v" fill="red" isAnimationActive={false} />
+      </RadarChart>,
+    );
+
+    expectRadarPolygons(container, [{ d: 'M20,200L20,200L20,200L20,200Z', fill: 'red', fillOpacity: null }]);
+  });
+
   describe('with implicit axes', () => {
     const renderTestCase = createSelectorTestCase(({ children }) => (
       <RadarChart cx={100} cy={150} outerRadius={150} width={600} height={500} data={exampleRadarData}>

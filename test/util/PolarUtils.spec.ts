@@ -38,8 +38,8 @@ describe('getMaxRadius', () => {
     [10, 10, 5],
     [4, 10, 2],
     [10, 6, 3],
-    [-10, 10, 5],
-    [-10, -10, 5],
+    [-10, 10, 0],
+    [-10, -10, 0],
   ])('w: %d h: %d => %d', (w, h, r) => {
     expect(getMaxRadius(w, h)).toEqual(r);
   });
@@ -48,5 +48,13 @@ describe('getMaxRadius', () => {
     expect(getMaxRadius(10, 8, { top: 2, right: 2, bottom: 2, left: 2, width: 0, height: 0, brushBottom: 0 })).toEqual(
       2,
     );
+  });
+
+  test.each([
+    ['width', 100, 400],
+    ['height', 400, 100],
+  ])('should return 0 when the offset is larger than the %s', (_, w, h) => {
+    const offset = { top: 60, right: 60, bottom: 60, left: 60, width: 0, height: 0, brushBottom: 0 };
+    expect(getMaxRadius(w, h, offset)).toEqual(0);
   });
 });

@@ -345,6 +345,16 @@ describe('<RadialBarChart />', () => {
     expect(container.querySelectorAll('.recharts-radial-bar-sector')).toHaveLength(0);
   });
 
+  test('does not render sectors when the margins are larger than the chart', () => {
+    const { container } = render(
+      <RadialBarChart width={40} height={400} margin={{ left: 60, right: 60 }} data={data}>
+        <RadialBar dataKey="uv" isAnimationActive={false} />
+      </RadialBarChart>,
+    );
+
+    expectRadialBars(container, []);
+  });
+
   test("Don't renders any sectors when height is 0", () => {
     const { container } = render(
       <RadialBarChart
