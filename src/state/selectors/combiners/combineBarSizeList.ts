@@ -2,6 +2,7 @@ import { DefinitelyStackedGraphicalItem, isStacked, MaybeStackedGraphicalItem } 
 import { StackId } from '../../../util/ChartUtils';
 import { SizeList } from '../barSelectors';
 import { getPercentValue, isNullish } from '../../../util/DataUtils';
+import { isWellBehavedNumber } from '../../../util/isWellBehavedNumber';
 import { DataKey } from '../../../util/types';
 
 const getBarSize = (
@@ -18,7 +19,7 @@ const getBarSize = (
 };
 
 export const combineBarSizeList = (
-  allBars: ReadonlyArray<MaybeStackedGraphicalItem>,
+  allBars: ReadonlyArray<MaybeStackedGraphicalItem & { maxBarSize?: number }>,
   globalSize: string | number | undefined,
   totalSize: number | undefined,
 ): SizeList => {
@@ -40,13 +41,19 @@ export const combineBarSizeList = (
   const stackedSizeList: SizeList = Object.entries(groupByStack).map(([stackId, bars]): BarCategory => {
     const dataKeys = bars.map(b => b.dataKey);
     const barSize: number | undefined = getBarSize(globalSize, totalSize, bars[0]?.barSize);
-    return { stackId, dataKeys, barSize };
+    // the whole stack has one width, so the smallest limit applies
+    const limits = allBars
+      .filter(b => b.stackId === stackId)
+      .map(b => b.maxBarSize)
+      .filter(isWellBehavedNumber);
+    const maxBarSize = limits.length > 0 ? Math.min(...limits) : undefined;
+    return { stackId, dataKeys, barSize, maxBarSize };
   });
 
   const unstackedSizeList: SizeList = unstackedBars.map((b): BarCategory => {
     const dataKeys = [b.dataKey].filter(dk => dk != null);
     const barSize: number | undefined = getBarSize(globalSize, totalSize, b.barSize);
-    return { stackId: undefined, dataKeys, barSize };
+    return { stackId: undefined, dataKeys, barSize, maxBarSize: b.maxBarSize };
   });
 
   return [...stackedSizeList, ...unstackedSizeList];
@@ -66,4 +73,8 @@ export type BarCategory = {
    * Width (in horizontal chart) or height (in vertical chart) of this stack of items
    */
   barSize: number | undefined;
+  /**
+   * Limit of this stack of items, if it has its own. Applies when `barSize` is not set.
+   */
+  maxBarSize?: number;
 };
