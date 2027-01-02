@@ -191,3 +191,33 @@ export const ResponsiveContainerInScaledParent = () => (
     </ResponsiveContainer>
   </SizeMeasurementCase>
 );
+
+/**
+ * A responsive chart in a flex item that takes the rest of the height, as in a card with a title.
+ * The buttons resize the card, and the chart is supposed to fill it every time, also after the card was closed.
+ * See https://github.com/recharts/recharts/issues/6496
+ */
+export const ResponsiveInFlexItem = () => {
+  const [cardSize, setCardSize] = useState({ width: 200, height: 200 });
+  const [sizes, observe] = useRecordedSurfaceSizes();
+  return (
+    <div style={{ width: 440, padding: 10 }}>
+      <button type="button" onClick={() => setCardSize({ width: 400, height: 200 })}>
+        Make the card wider
+      </button>
+      <button type="button" onClick={() => setCardSize({ width: 0, height: 200 })}>
+        Close the card
+      </button>
+      <button type="button" onClick={() => setCardSize({ width: 400, height: 100 })}>
+        Make the card shorter
+      </button>
+      <p>Expected: 200x200, then 400x200, and then 400x100.</p>
+      <p data-testid="rendered-sizes">Rendered sizes: {sizes.join(', ')}</p>
+      <div style={{ ...frameStyle, ...cardSize, display: 'flex', flexDirection: 'column' }} ref={observe}>
+        <div style={{ flex: 1 }}>
+          <SimpleLineChart responsive style={{ width: '100%', height: '100%' }} />
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -8,6 +8,8 @@ import {
   Ref,
   useCallback,
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -27,9 +29,9 @@ import { TooltipPortalContext } from '../context/tooltipPortalContext';
 import { LegendPortalContext } from '../context/legendPortalContext';
 import { ReportChartSize } from '../context/chartLayoutContext';
 import { useResponsiveContainerContext } from '../component/ResponsiveContainer';
-import { Percent } from '../util/types';
+import { Percent, Size } from '../util/types';
 import { useRechartsTheme } from '../theme/RechartsThemeContext';
-import { useElementSize } from '../util/useElementSize';
+import { getElementSize, useElementSize } from '../util/useElementSize';
 
 export type RechartsWrapperProps = ExternalMouseEvents & {
   children: ReactNode;
@@ -118,19 +120,24 @@ type MeasuredDivProps = WrapperDivProps & {
    * The height to report before the first measurement.
    */
   initialHeight: number;
+  /**
+   * Called with the measured size every time the div resizes. Only if `observe` is true.
+   */
+  onMeasure?: (size: Size) => void;
 };
 
 /**
  * Renders the wrapper div, measures its content box, and reports that as the chart size.
  */
 const MeasuredDiv = forwardRef<HTMLDivElement, MeasuredDivProps>(
-  ({ observe, initialWidth, initialHeight, ...props }: MeasuredDivProps, ref): ReactNode => {
+  ({ observe, initialWidth, initialHeight, onMeasure, ...props }: MeasuredDivProps, ref): ReactNode => {
     const [size, setMeasuredElement] = useElementSize({
       box: 'content-box',
       initialSize: { width: initialWidth, height: initialHeight },
       observe,
       // Without ResizeObserver (for example in jsdom) keep the size from props instead of measuring zero
       measureWithoutResizeObserver: false,
+      onResize: onMeasure,
     });
 
     const innerRef = useCallback(
@@ -152,15 +159,63 @@ const MeasuredDiv = forwardRef<HTMLDivElement, MeasuredDivProps>(
   },
 );
 
-const ResponsiveDiv = forwardRef<HTMLDivElement, WrapperDivProps>((props: WrapperDivProps, ref): ReactNode => (
-  <MeasuredDiv
-    {...props}
-    ref={ref}
-    observe
-    initialWidth={getNumberOrZero(props.style?.width)}
-    initialHeight={getNumberOrZero(props.style?.height)}
-  />
-));
+function hasOnlyOneSide({ width, height }: Size): boolean {
+  return width > 0 !== height > 0;
+}
+
+const ResponsiveDiv = forwardRef<HTMLDivElement, WrapperDivProps>((props: WrapperDivProps, ref): ReactNode => {
+  /*
+   * A responsive chart takes its size from the wrapper, so the wrapper must not get its size from the chart.
+   * Otherwise a flex or grid parent makes room for the SVG that is already there: it gets taller when
+   * the chart gets wider, because the SVG keeps its aspect ratio, and it never gets shorter again.
+   *
+   * A wrapper that is left without a width or a height that way has nothing else to get it from, for example
+   * `height: 100%` in a parent without a height. There the SVG has to keep the space.
+   * Both are zero if the chart is hidden, and that says nothing about the layout.
+   */
+  const [isContained, setIsContained] = useState(true);
+  const onMeasure = useCallback((size: Size) => {
+    if (hasOnlyOneSide(size)) {
+      setIsContained(false);
+    }
+  }, []);
+  const elementRef = useRef<HTMLDivElement | null>(null);
+  const innerRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (typeof ref === 'function') {
+        ref(node);
+      }
+      elementRef.current = node;
+    },
+    [ref],
+  );
+  useLayoutEffect(() => {
+    // The SVG doesn't keep the space either if the parent is closed, for example a sidebar without a width.
+    if (
+      !isContained &&
+      elementRef.current != null &&
+      hasOnlyOneSide(getElementSize(elementRef.current, 'content-box'))
+    ) {
+      setIsContained(true);
+    }
+  }, [isContained]);
+  const style = useMemo<CSSProperties>(
+    () => ({ contain: isContained ? 'size' : undefined, ...props.style }),
+    [isContained, props.style],
+  );
+
+  return (
+    <MeasuredDiv
+      {...props}
+      ref={innerRef}
+      style={style}
+      observe
+      initialWidth={getNumberOrZero(props.style?.width)}
+      initialHeight={getNumberOrZero(props.style?.height)}
+      onMeasure={onMeasure}
+    />
+  );
+});
 
 const ReadSizeOnceDiv = forwardRef<HTMLDivElement, WrapperDivProps>((props: WrapperDivProps, ref): ReactNode => (
   <MeasuredDiv
