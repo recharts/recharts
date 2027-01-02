@@ -77,17 +77,37 @@ import {
 } from '../theme/labelTheme';
 
 /**
+ * The `payload` of a funnel trapezoid. It is not the data point itself, but a copy prepared for rendering:
+ * - the fields of the data point, with the presentation props and theme colors of the trapezoid;
+ * - `fill` is a color: a fill object in the data point is replaced by its color, or removed if it has none;
+ * - `payload` is the original data point.
+ *
+ * When the data point type is `any`, so is this.
+ *
+ * @inline
+ */
+export type FunnelTrapezoidPayload<DataPointType> = 0 extends 1 & DataPointType
+  ? DataPointType
+  : Omit<DataPointType, 'fill' | 'payload'> & {
+      fill?: string;
+      payload: DataPointType;
+    };
+
+/**
  * @since 3.4
  * @public
  */
-export type FunnelTrapezoidItem = Omit<TrapezoidProps, 'fill'> &
+export type FunnelTrapezoidItem<DataPointType = any> = Omit<TrapezoidProps, 'fill'> &
   TrapezoidViewBox & {
     /**
      * The color of the entry. A fill object in the props paints the entry with its definition.
      */
     fill?: string;
     value?: number | string;
-    payload?: any;
+    /**
+     * The data point that this item represents, prepared for rendering: see {@link FunnelTrapezoidPayload}.
+     */
+    payload?: FunnelTrapezoidPayload<DataPointType>;
     tooltipPosition: Coordinate;
     name: string;
     labelViewBox: TrapezoidViewBox;
@@ -169,7 +189,7 @@ export interface FunnelProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<FunnelTrapezoidItem, CartesianLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<FunnelTrapezoidItem<DataPointType>, CartesianLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -188,7 +208,7 @@ export interface FunnelProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationMatchBy?: AnimationMatchByProp<FunnelTrapezoidItem>;
+  animationMatchBy?: AnimationMatchByProp<FunnelTrapezoidItem<DataPointType>>;
   className?: string;
   /**
    * Hides the whole graphical element when true.
@@ -356,39 +376,42 @@ const SetFunnelTooltipEntrySettings = React.memo(
   > & {
     trapezoids: ReadonlyArray<FunnelTrapezoidItem>;
   }) => {
-    const tooltipEntrySettings: TooltipPayloadConfiguration = {
-      /*
-       * Per-item tooltip payloads, like Pie: each trapezoid carries its resolved color so
-       * the tooltip item matches the chart. An explicit `name` prop still overrides the
-       * per-entry names, as it did before.
-       */
-      dataDefinedOnItem: trapezoids.map(trapezoid =>
+    const tooltipEntrySettings: TooltipPayloadConfiguration = useMemo(
+      () => ({
         /*
-         * An explicit `name` prop overrides per-entry names, but only for entries whose
-         * datum does not provide a name through nameKey - datum names always win.
+         * Per-item tooltip payloads, like Pie: each trapezoid carries its resolved color so
+         * the tooltip item matches the chart. An explicit `name` prop still overrides the
+         * per-entry names, as it did before.
          */
-        name == null
-          ? trapezoid.tooltipPayload
-          : trapezoid.tooltipPayload.map(item =>
-              getValueByDataKey(item.payload, nameKey) != null ? item : { ...item, name },
-            ),
-      ),
-      getPosition: index => trapezoids[Number(index)]?.tooltipPosition,
-      settings: {
-        stroke,
-        strokeWidth,
-        fill,
-        dataKey,
-        name,
-        nameKey,
-        hide,
-        type: tooltipType,
-        color: fill,
-        unit: '', // Funnel does not have unit, why?
-        formatter,
-        graphicalItemId: id,
-      },
-    };
+        dataDefinedOnItem: trapezoids.map(trapezoid =>
+          /*
+           * An explicit `name` prop overrides per-entry names, but only for entries whose
+           * datum does not provide a name through nameKey - datum names always win.
+           */
+          name == null
+            ? trapezoid.tooltipPayload
+            : trapezoid.tooltipPayload.map(item =>
+                getValueByDataKey(item.payload, nameKey) != null ? item : { ...item, name },
+              ),
+        ),
+        getPosition: index => trapezoids[Number(index)]?.tooltipPosition,
+        settings: {
+          stroke,
+          strokeWidth,
+          fill,
+          dataKey,
+          name,
+          nameKey,
+          hide,
+          type: tooltipType,
+          color: fill,
+          unit: '', // Funnel does not have unit, why?
+          formatter,
+          graphicalItemId: id,
+        },
+      }),
+      [trapezoids, name, nameKey, stroke, strokeWidth, fill, dataKey, hide, tooltipType, formatter, id],
+    );
     return <SetTooltipEntrySettings tooltipEntrySettings={tooltipEntrySettings} />;
   },
 );
@@ -549,7 +572,7 @@ const defaultFunnelAnimateItems: AnimationInterpolateFn<FunnelTrapezoidItem, Car
   }
   return items.flatMap(item => {
     if (item.status === 'removed') return [];
-    if (item.status === 'matched') {
+    if (item.status === 'matched' && item.prev.taperDirection === item.next.taperDirection) {
       return [
         {
           ...item.next,
@@ -564,7 +587,8 @@ const defaultFunnelAnimateItems: AnimationInterpolateFn<FunnelTrapezoidItem, Car
         },
       ];
     }
-    // added
+
+    // The widths span a different axis after a direction change. Grow the stage from its new center.
     const { next } = item;
     const horizontal = next.taperDirection === 'horizontal';
     return [
@@ -595,6 +619,7 @@ function TrapezoidsWithAnimation({
   const { isAnimating, handleAnimationStart, handleAnimationEnd } = useAnimationCallbacks(
     props.onAnimationStart,
     props.onAnimationEnd,
+    isAnimationActive !== false,
   );
 
   if (layout == null) return null;
@@ -716,8 +741,8 @@ function FunnelImpl(
     ...everythingElse
   } = props;
 
-  const presentationProps = svgPropertiesNoEvents(props);
-  const cells = findAllByType(props.children, Cell);
+  const presentationProps = useMemo(() => svgPropertiesNoEvents(props), [props]);
+  const cells = useMemo(() => findAllByType(props.children, Cell), [props.children]);
 
   const funnelSettings: ResolvedFunnelSettings = useMemo(
     () => ({
@@ -1102,9 +1127,9 @@ function FunnelFn(propsWithFillObject: Props) {
 /**
  * @public
  */
-export const Funnel = FunnelFn as {
+export const Funnel: {
   <DataPointType = any, DataValueType = any>(outsideProps: Props<DataPointType, DataValueType>): ReactElement;
   (outsideProps: Props<any, any>): ReactElement;
-};
+} = FunnelFn;
 // @ts-expect-error we need to set the displayName for debugging purposes
 Funnel.displayName = 'Funnel';

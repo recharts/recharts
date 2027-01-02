@@ -3,7 +3,7 @@ import { ReactElement } from 'react';
 import { computeScatterPoints, ScatterPointItem } from '../../cartesian/Scatter';
 import { RechartsRootState } from '../store';
 import { AxisId } from '../cartesianAxisSlice';
-import { selectChartDataWithIndexesIfNotInPanoramaPosition4 } from './dataSelectors';
+import { selectChartDataState } from './dataSelectors';
 import { ChartData, ChartDataState } from '../chartDataSlice';
 import {
   BaseAxisWithScale,
@@ -18,6 +18,7 @@ import { GraphicalItemId } from '../graphicalItemsSlice';
 import { TickItem } from '../../util/types';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import { UnthemedColors } from '../../theme/dataEntryStyles';
+import type { PanoramaId } from '../../context/PanoramaContext';
 
 const selectXAxisWithScale = (
   state: RechartsRootState,
@@ -26,7 +27,7 @@ const selectXAxisWithScale = (
   _zAxisId: AxisId,
   _id: GraphicalItemId,
   _cells: ReadonlyArray<ReactElement> | undefined,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => selectAxisWithScale(state, 'xAxis', xAxisId, isPanorama);
 
 const selectXAxisTicks = (
@@ -36,7 +37,7 @@ const selectXAxisTicks = (
   _zAxisId: AxisId,
   _id: GraphicalItemId,
   _cells: ReadonlyArray<ReactElement> | undefined,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => selectTicksOfGraphicalItem(state, 'xAxis', xAxisId, isPanorama);
 
 const selectYAxisWithScale = (
@@ -46,7 +47,7 @@ const selectYAxisWithScale = (
   _zAxisId: AxisId,
   _id: GraphicalItemId,
   _cells: ReadonlyArray<ReactElement> | undefined,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => selectAxisWithScale(state, 'yAxis', yAxisId, isPanorama);
 
 const selectYAxisTicks = (
@@ -56,7 +57,7 @@ const selectYAxisTicks = (
   _zAxisId: AxisId,
   _id: GraphicalItemId,
   _cells: ReadonlyArray<ReactElement> | undefined,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => selectTicksOfGraphicalItem(state, 'yAxis', yAxisId, isPanorama);
 
 const selectZAxis = (
@@ -90,7 +91,7 @@ const pickSeriesFill = (
   _z: AxisId,
   _id: GraphicalItemId,
   _cells: ReadonlyArray<ReactElement> | undefined,
-  _isPanorama: boolean,
+  _isPanorama: PanoramaId,
   seriesFill: string | undefined,
 ): string | undefined => seriesFill;
 const pickSeriesStroke = (
@@ -100,7 +101,7 @@ const pickSeriesStroke = (
   _z: AxisId,
   _id: GraphicalItemId,
   _cells: ReadonlyArray<ReactElement> | undefined,
-  _isPanorama: boolean,
+  _isPanorama: PanoramaId,
   _seriesFill: string | undefined,
   seriesStroke: string | undefined,
 ): string | undefined => seriesStroke;
@@ -112,21 +113,11 @@ const pickUnthemedColors = (
   _z: AxisId,
   _id: GraphicalItemId,
   _cells: ReadonlyArray<ReactElement> | undefined,
-  _isPanorama: boolean,
+  _isPanorama: PanoramaId,
   _seriesFill: string | undefined,
   _seriesStroke: string | undefined,
   unthemedColors: UnthemedColors | undefined,
 ): UnthemedColors | undefined => unthemedColors;
-
-const scatterChartDataSelector = (
-  state: RechartsRootState,
-  _xAxisId: AxisId,
-  _yAxisId: AxisId,
-  _zAxisId: AxisId,
-  _id: GraphicalItemId,
-  _cells: ReadonlyArray<ReactElement> | undefined,
-  isPanorama: boolean,
-): ChartDataState => selectChartDataWithIndexesIfNotInPanoramaPosition4(state, undefined, undefined, isPanorama);
 
 const selectSynchronisedScatterSettings: (
   state: RechartsRootState,
@@ -148,13 +139,13 @@ export const selectScatterPoints: (
   zAxisId: AxisId,
   id: GraphicalItemId,
   cells: ReadonlyArray<ReactElement> | undefined,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
   seriesFill?: string,
   seriesStroke?: string,
   unthemedColors?: UnthemedColors,
 ) => ReadonlyArray<ScatterPointItem> | undefined = createSelector(
   [
-    scatterChartDataSelector,
+    selectChartDataState,
     selectXAxisWithScale,
     selectXAxisTicks,
     selectYAxisWithScale,
@@ -168,7 +159,7 @@ export const selectScatterPoints: (
     pickUnthemedColors,
   ],
   (
-    { chartData, dataStartIndex, dataEndIndex }: ChartDataState,
+    { chartData }: ChartDataState,
     xAxis: BaseAxisWithScale | undefined,
     xAxisTicks: ReadonlyArray<TickItem> | undefined,
     yAxis: BaseAxisWithScale | undefined,
@@ -188,7 +179,7 @@ export const selectScatterPoints: (
     if (scatterSettings?.data != null && scatterSettings.data.length > 0) {
       displayedData = scatterSettings.data;
     } else {
-      displayedData = chartData?.slice(dataStartIndex, dataEndIndex + 1);
+      displayedData = chartData;
     }
     if (
       displayedData == null ||

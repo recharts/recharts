@@ -15,7 +15,7 @@ import { defaultZoomPointerBindings } from '../../../src/chart/zoom/pointerGestu
 import { defaultZoomKeyboardBindings } from '../../../src/chart/zoom/keyboardGesture';
 import { useAppStateReader } from '../../../src/state/hooks';
 import { RechartsRootState } from '../../../src/state/store';
-import { selectZoomGestureSettings } from '../../../src/state/selectors/zoomSelectors';
+import { selectZoomGestureSettings } from '../../../src/chart/zoom/zoomGestureSelectors';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { splitZoomProps, ZoomTestProps } from '../../helper/splitZoomProps';
 import { userEventSetup } from '../../helper/userEventSetup';
@@ -211,15 +211,15 @@ describe('<ZoomAndPan /> keyboard focus', () => {
   });
 
   it('keeps aria-keyshortcuts while another ZoomAndPan still installs the keyboard gesture', () => {
-    const chart = (second: boolean) => (
+    const chart = (first: boolean) => (
       <LineChart width={400} height={300} data={data}>
         <Line dataKey="value" isAnimationActive={false} />
-        <ZoomAndPan />
-        {second && (
+        {first && (
           <ZoomAndPan
             keyboard={{ ...defaultZoomKeyboardBindings, zoomIn: [{ key: 'z', modifiers: ['Alt'], ariaKey: 'z' }] }}
           />
         )}
+        <ZoomAndPan />
       </LineChart>
     );
     const { container, rerender } = render(chart(true));
@@ -325,7 +325,7 @@ describe('<ZoomAndPan /> keyboard focus', () => {
       const { wrapper, state } = renderChart({
         ...zoomBindingsX,
         zoomFactor: 2,
-        touch: { ...zoomBindingsX.touch, doubleTap: [{ action: 'zoomIn' }] },
+        touch: { ...zoomBindingsX.touch, reset: [], zoomIn: [{ kind: 'doubleTap' }] },
       });
       for (let i = 0; i < 2; i++) {
         fireEvent.touchStart(wrapper, { touches: [{ clientX: 230, clientY: 135 }] });
@@ -446,11 +446,11 @@ describe('<ZoomAndPan /> settings', () => {
 
   it('keeps the settings of a gesture that another ZoomAndPan still installs', () => {
     let readState: () => RechartsRootState | undefined = () => undefined;
-    const chart = (second: boolean) => (
+    const chart = (first: boolean) => (
       <LineChart width={400} height={300} data={data}>
         <Line dataKey="value" isAnimationActive={false} />
+        {first && <ZoomAndPan zoomFactor={3} />}
         <ZoomAndPan zoomFactor={2} />
-        {second && <ZoomAndPan zoomFactor={3} />}
         <StateReader
           onState={read => {
             readState = read;

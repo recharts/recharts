@@ -11,7 +11,7 @@
  *
  * The actual implementation is more complex to allow for better type inference and autocomplete.
  */
-export type TypedDataKey<DataPointType = any, DataValueType = unknown> =
+export type TypedDataKey<DataPointType = unknown, DataValueType = unknown> =
   /*
    * If T is any or unknown, we allow loose typing.
    * Either an arbitrary string|number key or a function that takes T and returns R.

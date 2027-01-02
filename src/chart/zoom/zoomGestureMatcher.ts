@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAppSelector } from '../../state/hooks';
-import { selectZoomGestureSettings } from '../../state/selectors/zoomSelectors';
+import { selectInstalledZoomGestures } from './zoomGestureSelectors';
 import { useZoomApi } from './useZoomApi';
+import type { AxisId } from '../../state/cartesianAxisSlice';
 import { DEFAULT_MAX_ZOOM } from '../../util/zoom/zoomActions';
 import { ZoomGestureSettings } from './zoomGestureSettings';
 import { ZoomGestureGeometry, ZoomGestureMatch } from './zoomGestureStep';
@@ -33,6 +34,7 @@ type ZoomGestureMatcher = {
     event: Event,
     gestures: ZoomGestureSettings,
     geometry: ZoomGestureGeometry,
+    claimed?: boolean,
   ) => ReadonlyArray<ZoomGestureMatch>;
   /**
    * Forgets the gestures in progress of every gesture that is not installed, as uninstalling it
@@ -65,6 +67,7 @@ export function createZoomGestureMatcher(): ZoomGestureMatcher {
     event: Event,
     gestures: ZoomGestureSettings,
     geometry: ZoomGestureGeometry,
+    claimed = false,
   ): ReadonlyArray<ZoomGestureMatch> => {
     forgetUninstalled(gestures);
     const matches: ZoomGestureMatch[] = [];
@@ -73,7 +76,11 @@ export function createZoomGestureMatcher(): ZoomGestureMatcher {
     }
     if (gestures.pointer != null) {
       const config = pointerGestureConfig(gestures.pointer, pointerState);
-      matches.push(...pointer.step(event, config, geometry).matches);
+      const step = pointer.step(event, config, geometry);
+      if (claimed && step.matches.length > 0) {
+        pointer.rejectDrag();
+      }
+      matches.push(...step.matches);
       if (isMouseEvent(event)) {
         const clickConfig = doubleClickGestureConfig(gestures.pointer, pointerState);
         matches.push(...doubleClickGestureStep(event, clickConfig, geometry).matches);
@@ -83,7 +90,7 @@ export function createZoomGestureMatcher(): ZoomGestureMatcher {
       matches.push(...keyboardGestureStep(event, gestures.keyboard, geometry).matches);
     }
     if (gestures.touch != null) {
-      matches.push(...touch.step(event, gestures.touch, geometry).matches);
+      matches.push(...touch.step(event, gestures.touch, geometry, claimed).matches);
     }
     return matches;
   };
@@ -96,7 +103,7 @@ const defaultMaxZoom = () => DEFAULT_MAX_ZOOM;
 
 /**
  * Returns a function that tells which `ZoomAndPan` bindings an input event matches, such as
- * `'wheel.zoom'` for Ctrl + wheel or `'touch.twoFingers.zoom'` for a pinch. It runs the same
+ * `'wheel.zoom'` for Ctrl + wheel or `'touch.zoom'` for a pinch. It runs the same
  * decisions as the installed gestures, with the chart's current gesture settings and geometry, and
  * changes nothing on the chart. Use it in developer tools to explain what an input does.
  *
@@ -114,28 +121,49 @@ const defaultMaxZoom = () => DEFAULT_MAX_ZOOM;
  * The returned function changes when the gesture settings do. The state it keeps survives that,
  * except that switching a gesture off forgets its gestures in progress, as the chart does.
  *
+ * @param options.xAxisId The id of the XAxis the gestures follow, as passed to `ZoomAndPan`. Defaults to `0`.
+ * @param options.yAxisId The id of the YAxis the gestures follow, as passed to `ZoomAndPan`. Defaults to `0`.
  * @returns A function from an input event to the bindings it matched.
  * @experimental
  * @public
  */
-export function useZoomGestureMatcher(): (event: Event) => ReadonlyArray<ZoomGestureMatch> {
+export function useZoomGestureMatcher({ xAxisId = 0, yAxisId = 0 }: { xAxisId?: AxisId; yAxisId?: AxisId } = {}): (
+  event: Event,
+) => ReadonlyArray<ZoomGestureMatch> {
   // The matcher only reads the geometry of the api and never zooms, so the limit is unused.
-  const api = useZoomApi(noSelection, defaultMaxZoom);
-  const gestures = useAppSelector(selectZoomGestureSettings);
-  // One matcher for the lifetime of the component, so a gesture in progress survives re-renders.
-  const [matcher] = useState(createZoomGestureMatcher);
+  const api = useZoomApi(noSelection, defaultMaxZoom, { xAxisId, yAxisId });
+  const registrations = useAppSelector(selectInstalledZoomGestures);
+  const [matchers] = useState(() => new Map<string, ZoomGestureMatcher>());
 
-  // A gesture can be switched off and on again with no event in between: notice it here, so the
-  // reinstalled gesture starts fresh in the matcher too.
   useEffect(() => {
-    if (gestures != null) {
-      matcher.forgetUninstalled(gestures);
-    }
-  }, [gestures, matcher]);
+    const installed = new Set(registrations?.map(({ id }) => id));
+    matchers.forEach((_, id) => {
+      if (!installed.has(id)) {
+        matchers.delete(id);
+      }
+    });
+  }, [registrations, matchers]);
 
   return useCallback(
-    (event: Event): ReadonlyArray<ZoomGestureMatch> =>
-      api == null || gestures == null ? [] : matcher.match(event, gestures, api),
-    [api, gestures, matcher],
+    (event: Event): ReadonlyArray<ZoomGestureMatch> => {
+      if (api == null || registrations == null) {
+        return [];
+      }
+      let first: ReadonlyArray<ZoomGestureMatch> = [];
+      // Even a rejected drag must track the press so the following click is ignored.
+      for (const { id, gestures } of registrations) {
+        let matcher = matchers.get(id);
+        if (matcher == null) {
+          matcher = createZoomGestureMatcher();
+          matchers.set(id, matcher);
+        }
+        const matches = matcher.match(event, gestures, api, first.length > 0);
+        if (first.length === 0) {
+          first = matches;
+        }
+      }
+      return first;
+    },
+    [api, registrations, matchers],
   );
 }

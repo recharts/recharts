@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { defaultZoomWheelBindings, wheelGestureStep } from '../../../src/chart/zoom/wheelGesture';
 import { defaultZoomKeyboardBindings, keyboardGestureStep } from '../../../src/chart/zoom/keyboardGesture';
 import { applyZoomGestureEffects } from '../../../src/chart/zoom/zoomGestureStep';
+import { createZoomGestureOwner } from '../../../src/chart/zoom/ZoomGestureApi';
 import { createPointerGestureMachine } from '../../../src/chart/zoom/pointerGesture';
 import { doubleClickGestureStep } from '../../../src/chart/zoom/doubleClickGesture';
 import { createTouchGestureMachine, defaultZoomTouchBindings } from '../../../src/chart/zoom/touchGesture';
@@ -89,7 +90,7 @@ describe('zoom gesture steps', () => {
       api,
     );
 
-    expect(step).toEqual({ matches: [], effects: [], capture: false });
+    expect(step).toEqual({ matches: [], effects: [], capture: false, overBrush: false });
   });
 
   it('pointer: follows a drag from press to release through its own state', () => {
@@ -111,6 +112,7 @@ describe('zoom gesture steps', () => {
     expect(state.step(pointerEvent('pointerup', { clientX: 20, clientY: 10, buttons: 0 }), config, api)).toEqual({
       matches: ['pointer.pan'],
       effects: [],
+      suppressClickFor: 1,
     });
     expect(state.activeDrag()).toBeNull();
     expectChartUntouched(api);
@@ -118,7 +120,7 @@ describe('zoom gesture steps', () => {
 
   it('double-click: matches the default reset binding', () => {
     const event = new MouseEvent('dblclick', { clientX: 10, clientY: 10 });
-    const config = { maxZoom: 25, zoomFactor: 2, bindings: pointerBindings() } as const;
+    const config = { maxZoom: 25, regions: ['plot'], zoomFactor: 2, bindings: pointerBindings() } as const;
 
     expect(doubleClickGestureStep(event, config, api)).toEqual({
       matches: ['pointer.reset'],
@@ -155,7 +157,7 @@ describe('zoom gesture steps', () => {
       stepAt(state, 'touchend', 1050, []);
       stepAt(state, 'touchstart', 1200, [{ clientX: 52, clientY: 50 }]);
 
-      expect(stepAt(state, 'touchend', 1250, []).matches).toEqual(['touch.doubleTap.reset']);
+      expect(stepAt(state, 'touchend', 1250, []).matches).toEqual(['touch.reset']);
       expectChartUntouched(api);
     });
 
@@ -174,13 +176,13 @@ describe('zoom gesture steps', () => {
         { clientX: 40, clientY: 50 },
         { clientX: 60, clientY: 50 },
       ]);
-      expect(start.matches).toEqual(['touch.twoFingers.zoom', 'touch.twoFingers.pan']);
+      expect(start.matches).toEqual(['touch.zoom', 'touch.pan']);
 
       const move = stepAt(state, 'touchmove', 10, [
         { clientX: 30, clientY: 50 },
         { clientX: 70, clientY: 50 },
       ]);
-      expect(move.matches).toEqual(['touch.twoFingers.zoom', 'touch.twoFingers.pan']);
+      expect(move.matches).toEqual(['touch.zoom', 'touch.pan']);
       expect(move.effects).toContainEqual({ type: 'zoom', dimension: 'x', factor: 2, at: 0.5 });
       expectChartUntouched(api);
     });
@@ -208,8 +210,8 @@ describe('zoom gesture steps', () => {
       ]);
 
       expect(stepAt(state, 'touchend', 10, [{ clientX: 60, clientY: 50 }]).matches).toEqual([
-        'touch.twoFingers.zoom',
-        'touch.twoFingers.pan',
+        'touch.zoom',
+        'touch.pan',
       ]);
     });
 
@@ -226,15 +228,18 @@ describe('zoom gesture steps', () => {
 
   describe('applyZoomGestureEffects', () => {
     it('applies an ifChanged pan only after an earlier change', () => {
-      const options = { warnConflict: () => {} };
+      const options = { owner: createZoomGestureOwner(api.element) };
       api.panBy.mockReturnValueOnce(false);
       const changed = applyZoomGestureEffects(
         api,
         new Event('wheel'),
-        [
-          { type: 'pan', dimension: 'y', delta: 0.1 },
-          { type: 'pan', dimension: 'x', delta: 0.1, ifChanged: true },
-        ],
+        {
+          matches: [],
+          effects: [
+            { type: 'pan', dimension: 'y', delta: 0.1 },
+            { type: 'pan', dimension: 'x', delta: 0.1, ifChanged: true },
+          ],
+        },
         options,
       );
 
@@ -243,11 +248,11 @@ describe('zoom gesture steps', () => {
     });
 
     it('prevents the default of a cancelable event only', () => {
-      const options = { warnConflict: () => {} };
+      const options = { owner: createZoomGestureOwner(api.element) };
       const cancelable = new Event('touchmove', { cancelable: true });
       const notCancelable = new Event('touchmove');
-      applyZoomGestureEffects(api, cancelable, [{ type: 'preventDefault' }], options);
-      applyZoomGestureEffects(api, notCancelable, [{ type: 'preventDefault' }], options);
+      applyZoomGestureEffects(api, cancelable, { matches: [], effects: [{ type: 'preventDefault' }] }, options);
+      applyZoomGestureEffects(api, notCancelable, { matches: [], effects: [{ type: 'preventDefault' }] }, options);
 
       expect(cancelable.defaultPrevented).toBe(true);
       expect(notCancelable.defaultPrevented).toBe(false);

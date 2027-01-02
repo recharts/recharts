@@ -1,5 +1,5 @@
 import { createSlice, current, PayloadAction, prepareAutoBatched, Reducer } from '@reduxjs/toolkit';
-import { castDraft } from 'immer';
+import { castDraft } from './castDraft';
 import { LayoutType, Size } from '../util/types';
 import { HorizontalAlignmentType, LegendPayload, VerticalAlignmentType } from '../component/DefaultLegendContent';
 import type { LegendItemSorter } from '../component/Legend';

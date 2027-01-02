@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { getSelectionRect, panWithDrag } from '../../../src/chart/zoom/dragGesture';
+import { dimensionsToAxis, getSelectionRect, panWithDrag } from '../../../src/chart/zoom/dragGesture';
 import { cleanupMockZoomApi, createMockZoomApi, MockZoomApi } from './zoomGestureTestHelpers';
 
 describe('dragGesture', () => {
@@ -11,6 +11,16 @@ describe('dragGesture', () => {
 
   afterEach(() => {
     cleanupMockZoomApi(api);
+  });
+
+  describe('dimensionsToAxis', () => {
+    it('maps selected dimensions to the matching ZoomAxis or null when empty', () => {
+      expect(dimensionsToAxis([])).toBeNull();
+      expect(dimensionsToAxis(['x'])).toBe('x');
+      expect(dimensionsToAxis(['y'])).toBe('y');
+      expect(dimensionsToAxis(['x', 'y'])).toBe('xy');
+      expect(dimensionsToAxis(['y', 'x'])).toBe('xy');
+    });
   });
 
   describe('panWithDrag', () => {
@@ -30,6 +40,16 @@ describe('dragGesture', () => {
         { type: 'pan', dimension: 'y', delta: -0.2 },
       ]);
       expect(panWithDrag(api, ['y'], { clientX: 10, clientY: 10 }, { clientX: 20, clientY: 30 })).toEqual([
+        { type: 'pan', dimension: 'y', delta: -0.2 },
+      ]);
+    });
+
+    it('measures the drag in chart pixels, so the content follows the pointer on a scaled chart', () => {
+      // `transform: scale(2)`: each chart pixel covers two client pixels.
+      api.chartPixels.mockImplementation((clientX, clientY) => ({ x: clientX / 2, y: clientY / 2 }));
+
+      expect(panWithDrag(api, ['x', 'y'], { clientX: 10, clientY: 10 }, { clientX: 30, clientY: 50 })).toEqual([
+        { type: 'pan', dimension: 'x', delta: -0.1 },
         { type: 'pan', dimension: 'y', delta: -0.2 },
       ]);
     });

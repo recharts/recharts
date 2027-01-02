@@ -41,14 +41,17 @@ describe('hidden guides', () => {
     });
   });
 
-  it('render the zoom and pan guide by URL', () => {
-    const router = createMemoryRouter(routes, { initialEntries: ['/en-US/guide/zoom-and-pan/'] });
+  it.each([
+    ['zoom-and-pan', 'Zoom & Pan'],
+    ['panorama', 'Brush panorama (minimap)'],
+  ])('render the %s guide by URL', (guide, title) => {
+    const router = createMemoryRouter(routes, { initialEntries: [`/en-US/guide/${guide}/`] });
     const screen = render(
       <ColorModeProvider>
         <RouterProvider router={router} />
       </ColorModeProvider>,
     );
-    expect(screen.getByRole('heading', { name: 'Zoom & Pan', level: 1 })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Zoom & Pan' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: title, level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: title })).not.toBeInTheDocument();
   });
 });

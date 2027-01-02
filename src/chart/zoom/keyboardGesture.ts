@@ -4,7 +4,7 @@ import {
   axisIncludes,
   bindingAxis,
   chooseZoomBinding,
-  createZoomConflictWarner,
+  createZoomGestureOwner,
   isInteractiveZoomTarget,
   matchesZoomModifiers,
   sameBindingAxis,
@@ -16,7 +16,7 @@ import {
   ZoomGestureModifier,
   ZoomModifierBinding,
 } from './ZoomGestureApi';
-import { useZoomGesture, useZoomGestureRegistration } from './useZoomApi';
+import { useZoomGesture, useZoomGestureRegistration, ZoomAxisIds } from './useZoomApi';
 import type { ZoomKeyboardGestureSettings } from './zoomGestureSettings';
 import { applyZoomGestureEffects, emptyZoomGestureStep, ZoomGestureGeometry, ZoomGestureStep } from './zoomGestureStep';
 
@@ -186,6 +186,16 @@ export function getKeyboardGestureAriaKeyShortcuts(bindings: ZoomKeyboardBinding
   return [...shortcuts].join(' ');
 }
 
+function keyboardBinding(
+  event: KeyboardEvent,
+  bindings: ZoomKeyboardBindings,
+): ZoomBindingMatch<ZoomKeyboardAction, ZoomKeyAxisBinding> | 'conflict' | null {
+  const matching = keyboardCandidates(bindings).filter(
+    candidate => candidate.binding.key === event.key && matchesZoomModifiers(event, candidate.binding.modifiers),
+  );
+  return chooseZoomBinding(matching, sameBindingAxis);
+}
+
 /**
  * Decides what a keydown does: the binding it matches and the zoom or pan that follows. A handled
  * key has its default prevented, which also tells the accessibility layer to leave it alone. Keys
@@ -213,10 +223,7 @@ export function keyboardGestureStep(
     return step;
   }
   const { zoomFactor, panStep, bindings } = config;
-  const matching = keyboardCandidates(bindings).filter(
-    candidate => candidate.binding.key === event.key && matchesZoomModifiers(event, candidate.binding.modifiers),
-  );
-  const selected = chooseZoomBinding(matching, sameBindingAxis);
+  const selected = keyboardBinding(event, bindings);
   if (selected === 'conflict') {
     step.effects.push({ type: 'conflict', input: `keyboard ${event.key}` });
     return step;
@@ -249,14 +256,29 @@ export function keyboardGestureStep(
  * shortcuts are left alone by default.
  */
 export const installKeyboardGesture: ZoomGestureInstaller<KeyboardGestureConfig> = (api, getConfig) => {
-  const warnConflict = createZoomConflictWarner();
+  const owner = createZoomGestureOwner(api.element);
   const onKeyDown = (event: KeyboardEvent) => {
-    const { effects } = keyboardGestureStep(event, getConfig(), api);
-    applyZoomGestureEffects(api, event, effects, { warnConflict });
+    const config = getConfig();
+    /*
+     * The step leaves keys whose default is already prevented alone, so a key that another zoom
+     * gesture handled never reaches the claim in `applyZoomGestureEffects`. Warn about it here.
+     */
+    if (owner.isClaimedByAnother(event)) {
+      const selected = keyboardBinding(event, config.bindings);
+      if (selected != null && selected !== 'conflict') {
+        owner.warnDuplicate(`keyboard.${selected.action}`);
+      }
+      return;
+    }
+    applyZoomGestureEffects(api, event, keyboardGestureStep(event, config, api), { owner });
   };
 
+  api.element.addEventListener('keydown', owner.resetClaim, true);
   api.element.addEventListener('keydown', onKeyDown);
-  return () => api.element.removeEventListener('keydown', onKeyDown);
+  return () => {
+    api.element.removeEventListener('keydown', owner.resetClaim, true);
+    api.element.removeEventListener('keydown', onKeyDown);
+  };
 };
 
 /**
@@ -270,11 +292,11 @@ export const installKeyboardGesture: ZoomGestureInstaller<KeyboardGestureConfig>
  * bundle the keyboard binding logic.
  *
  * This is the install site consumers should use instead of calling
- * `useZoomGesture(installKeyboardGesture, config)` directly: the bare installer attaches the
+ * `useZoomGesture(installKeyboardGesture, config, axisIds)` directly: the bare installer attaches the
  * listeners but leaves the shortcuts undiscoverable. `config` should be memoized.
  */
-export function useKeyboardGesture(config: KeyboardGestureConfig): SelectionRect | null {
-  const selection = useZoomGesture(installKeyboardGesture, config);
+export function useKeyboardGesture(config: KeyboardGestureConfig, axisIds: ZoomAxisIds): SelectionRect | null {
+  const selection = useZoomGesture(installKeyboardGesture, config, axisIds);
   const settings = useMemo(
     (): ZoomKeyboardGestureSettings => ({
       ...config,
@@ -282,6 +304,6 @@ export function useKeyboardGesture(config: KeyboardGestureConfig): SelectionRect
     }),
     [config],
   );
-  useZoomGestureRegistration('keyboard', settings);
+  useZoomGestureRegistration('keyboard', settings, axisIds);
   return selection;
 }

@@ -1,5 +1,5 @@
 import { createSlice, current, PayloadAction, prepareAutoBatched, Reducer } from '@reduxjs/toolkit';
-import { castDraft } from 'immer';
+import { castDraft } from './castDraft';
 import { ChartData } from './chartDataSlice';
 import { AxisId } from './cartesianAxisSlice';
 import { DataKey } from '../util/types';
@@ -10,6 +10,7 @@ import { BarSettings } from './types/BarSettings';
 import { RadialBarSettings } from './types/RadialBarSettings';
 import { PieSettings } from './types/PieSettings';
 import { RadarSettings } from './types/RadarSettings';
+import type { PanoramaId } from '../context/PanoramaContext';
 
 /**
  * Unique ID of the graphical item.
@@ -30,7 +31,7 @@ export interface GraphicalItemSettings {
    * If this is undefined, the data will be taken from the chart root prop.
    */
   data: ChartData | undefined;
-  dataKey: DataKey<any> | undefined;
+  dataKey: DataKey<unknown> | undefined;
   /**
    * Why not just stop pushing the graphical items to state when they are hidden?
    * Well some components decide to continue showing them anyway.
@@ -53,7 +54,7 @@ export interface BaseCartesianGraphicalItemSettings extends GraphicalItemSetting
    * Graphical items that are inside Brush panorama should not interact with the main area graphical items
    * and vice versa.
    */
-  isPanorama: boolean;
+  isPanorama: PanoramaId;
 }
 
 export type CartesianGraphicalItemSettings = AreaSettings | BarSettings | LineSettings | ScatterSettings;

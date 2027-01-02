@@ -24,6 +24,12 @@ const editedSourceCode = `export default function Example() {
   return <p>Edited example from react-runner</p>;
 }`;
 
+const portalSourceCode = `import { createPortal } from 'react-dom';
+
+export default function Example() {
+  return createPortal(<p>Example from a portal</p>, document.body);
+}`;
+
 function Example() {
   return <p>Example from the component</p>;
 }
@@ -75,6 +81,34 @@ test('switches to edit mode and runs the code with react-runner', async () => {
 
   expect(await screen.findByText('Example from react-runner')).toBeInTheDocument();
   expect(screen.queryByText('Example from the component')).not.toBeInTheDocument();
+});
+
+test('runs edited code which renders a portal', async () => {
+  const user = userEvent.setup();
+  const { container } = renderEditor();
+
+  await user.click(screen.getByRole('button', { name: 'Edit' }));
+  const view = await waitFor(() => getEditorView(container));
+  act(() => {
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: portalSourceCode } });
+  });
+
+  await user.click(screen.getByRole('button', { name: 'Run' }));
+  expect(await screen.findByText('Example from a portal')).toBeInTheDocument();
+});
+
+test('runs edited code which renders a portal', async () => {
+  const user = userEvent.setup();
+  const { container } = renderEditor();
+
+  await user.click(screen.getByRole('button', { name: 'Edit' }));
+  const view = await waitFor(() => getEditorView(container));
+  act(() => {
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: portalSourceCode } });
+  });
+
+  await user.click(screen.getByRole('button', { name: 'Run' }));
+  expect(await screen.findByText('Example from a portal')).toBeInTheDocument();
 });
 
 test('copies and runs the edited code', async () => {

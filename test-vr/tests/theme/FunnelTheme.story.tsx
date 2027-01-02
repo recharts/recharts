@@ -63,3 +63,13 @@ export function FunnelFillStrokeVariants() {
     />
   );
 }
+
+export function HorizontalFunnel() {
+  return (
+    <FunnelChart width={480} height={200} margin={{ top: 30 }}>
+      <Funnel dataKey="value" data={data} taperDirection="horizontal" isAnimationActive={false}>
+        <LabelList dataKey="name" position="top" />
+      </Funnel>
+    </FunnelChart>
+  );
+}

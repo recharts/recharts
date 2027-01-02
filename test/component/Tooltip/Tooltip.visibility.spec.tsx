@@ -70,7 +70,7 @@ import {
   selectTooltipAxisTicks,
   selectTooltipCategoricalDomain,
 } from '../../../src/state/selectors/tooltipSelectors';
-import { selectChartDataWithIndexes } from '../../../src/state/selectors/dataSelectors';
+import { selectChartDataState } from '../../../src/state/selectors/dataSelectors';
 import {
   selectActiveCoordinate,
   selectActiveLabel,
@@ -897,8 +897,8 @@ describe('Tooltip visibility', () => {
       expectLastCalledWith(spy, 0);
     });
 
-    it('should select dataStartIndex and dataEndIndex', () => {
-      const { spy } = renderTestCase(selectChartDataWithIndexes);
+    it('should select the chart data', () => {
+      const { spy } = renderTestCase(selectChartDataState);
       expectLastCalledWith(spy, {
         chartData: [
           {
@@ -939,8 +939,6 @@ describe('Tooltip visibility', () => {
           },
         ],
         computedData: undefined,
-        dataEndIndex: 5,
-        dataStartIndex: 0,
       });
     });
 

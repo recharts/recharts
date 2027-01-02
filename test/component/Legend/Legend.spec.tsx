@@ -807,6 +807,24 @@ describe('<Legend />', () => {
       expect(surface.getAttribute('aria-label')).toBe('UV legend icon');
     });
 
+    test('applies formatter when Legend is mounted conditionally', () => {
+      const formatter = vi.fn((value: unknown) => `Formatted ${String(value)}`);
+      const chart = (showLegend: boolean) => (
+        <LineChart width={500} height={500} data={numericalData}>
+          {showLegend && <Legend formatter={formatter} />}
+          <Line dataKey="value" name="UV" />
+        </LineChart>
+      );
+      const { queryByText, getByText, rerender } = rechartsTestRender(chart(false));
+
+      expect(queryByText('Formatted UV')).not.toBeInTheDocument();
+
+      rerender(chart(true));
+
+      expect(getByText('Formatted UV')).toBeInTheDocument();
+      expect(formatter).toHaveBeenCalled();
+    });
+
     test('aria-label drops the value when the legend entry has no name or string dataKey', () => {
       const { container } = rechartsTestRender(
         <LineChart width={500} height={500} data={numericalData}>
@@ -1334,8 +1352,10 @@ describe('<Legend />', () => {
 
       expect(container.querySelectorAll('.recharts-default-legend')).toHaveLength(0);
 
+      // The rerender first renders with the previous range, then again once the Legend size is removed from the store.
+      expect(yAxisRangeSpy).toHaveBeenNthCalledWith(3, [485, 5]);
       expect(yAxisRangeSpy).toHaveBeenLastCalledWith([495, 5]);
-      expect(yAxisRangeSpy).toHaveBeenCalledTimes(3);
+      expect(yAxisRangeSpy).toHaveBeenCalledTimes(4);
 
       expectBars(container, [
         {
@@ -3506,8 +3526,10 @@ describe('<Legend />', () => {
         height: 0,
         width: 0,
       };
+      // The rerender first renders with the previous size, then again once the Legend size is removed from the store.
+      expect(legendSpy).toHaveBeenNthCalledWith(3, expectedAfterFirstRender);
       expect(legendSpy).toHaveBeenLastCalledWith(expectedAfterSecondRender);
-      expect(legendSpy).toHaveBeenCalledTimes(3);
+      expect(legendSpy).toHaveBeenCalledTimes(4);
     });
   });
 });

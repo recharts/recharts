@@ -64,10 +64,10 @@ describe('touch zoom gestures', () => {
     }
   });
 
-  it('leaves touch axis pan and pinch disabled when axisInteractions is false', async () => {
+  it('leaves touch axis pan and pinch disabled when the axes are not in regions', async () => {
     const onViewportChange = vi.fn();
     const { wrapper } = renderChart({
-      axisInteractions: false,
+      regions: ['plot'],
       initialViewport: { x: { start: 0.2, end: 0.6 } },
       onViewportChange,
     });
@@ -127,7 +127,7 @@ describe('touch zoom gestures', () => {
   it('double-tap then drag selects a region and zooms into it', async () => {
     const onViewportChange = vi.fn();
     const { wrapper } = renderChart({
-      touch: { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'select' }] },
+      touch: { ...defaultZoomTouchBindings, zoom: [{ kind: 'twoFingers' }], select: [{ kind: 'doubleTapDrag' }] },
       onViewportChange,
     });
     fireEvent.touchStart(wrapper, { touches: [{ clientX: 150, clientY: 150 }] });
@@ -147,7 +147,7 @@ describe('touch zoom gestures', () => {
     const onViewportChange = vi.fn();
     const onSelect = vi.fn();
     const { wrapper } = renderChart({
-      touch: { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'select' }] },
+      touch: { ...defaultZoomTouchBindings, zoom: [{ kind: 'twoFingers' }], select: [{ kind: 'doubleTapDrag' }] },
       onSelect,
       onViewportChange,
     });
@@ -207,7 +207,7 @@ describe('touch zoom gestures', () => {
     const onViewportChange = vi.fn();
     const { wrapper } = renderChart({
       ...zoomBindingsX,
-      touch: { ...zoomBindingsX.touch, oneFingerDrag: [{ action: 'pan' }] },
+      touch: { ...zoomBindingsX.touch, pan: [{ kind: 'twoFingers', axis: 'x' }, { kind: 'oneFingerDrag' }] },
       initialViewport: { x: { start: 0.2, end: 0.6 } },
       onViewportChange,
     });
@@ -351,7 +351,7 @@ describe('touch zoom gestures', () => {
     const onViewportChange = vi.fn();
     const onSelect = vi.fn();
     const { wrapper } = renderChart({
-      touch: { ...defaultZoomTouchBindings, doubleTapDrag: [{ action: 'select' }] },
+      touch: { ...defaultZoomTouchBindings, zoom: [{ kind: 'twoFingers' }], select: [{ kind: 'doubleTapDrag' }] },
       onSelect,
       onViewportChange,
     });

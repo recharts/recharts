@@ -12,6 +12,7 @@ import {
   getModuleChanges,
   getSize,
   getStatus,
+  getWebUrl,
   shortSha,
   type BundleComparison,
   type BundleReport,
@@ -566,7 +567,8 @@ function versionNote(snapshot: BundleSnapshot): string {
 
 function CommitLink({ report }: { readonly report: BundleReport }) {
   const sha = <code>{shortSha(report.head.sha)}</code>;
-  return report.sourceUrl == null ? sha : <a href={report.sourceUrl}>{sha}</a>;
+  const url = getWebUrl(report.sourceUrl);
+  return url == null ? sha : <a href={url}>{sha}</a>;
 }
 
 function Header({ report }: { readonly report: BundleReport }) {
@@ -602,7 +604,7 @@ function Header({ report }: { readonly report: BundleReport }) {
               <dt>After</dt>
               <dd>
                 {report.head.label}
-                {report.sourceUrl == null && report.head.label.includes(shortSha(report.head.sha)) ? null : (
+                {getWebUrl(report.sourceUrl) == null && report.head.label.includes(shortSha(report.head.sha)) ? null : (
                   <>
                     {' '}
                     <CommitLink report={report} />

@@ -1,5 +1,5 @@
 import { createSlice, PayloadAction, prepareAutoBatched, Reducer } from '@reduxjs/toolkit';
-import { castDraft } from 'immer';
+import { castDraft } from './castDraft';
 import {
   AxisDomain,
   AxisInterval,

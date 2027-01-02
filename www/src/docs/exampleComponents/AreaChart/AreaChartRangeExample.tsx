@@ -15,18 +15,16 @@ const rangeData = [
 ];
 
 // #endregion
+const chartStyle = { width: '100%', maxWidth: '700px', maxHeight: '70vh', aspectRatio: 1.618 };
+const chartMargin = {
+  top: 20,
+  right: 0,
+  bottom: 20,
+  left: 0,
+};
+
 const AreaChartRangeExample = ({ isAnimationActive = true }) => (
-  <AreaChart
-    style={{ width: '100%', maxWidth: '700px', maxHeight: '70vh', aspectRatio: 1.618 }}
-    responsive
-    data={rangeData}
-    margin={{
-      top: 20,
-      right: 0,
-      bottom: 20,
-      left: 0,
-    }}
-  >
+  <AreaChart style={chartStyle} responsive data={rangeData} margin={chartMargin}>
     <XAxis dataKey="day" />
     <YAxis width="auto" />
     <Area dataKey="temperature" isAnimationActive={isAnimationActive} />

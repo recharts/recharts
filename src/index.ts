@@ -93,6 +93,16 @@ export { Brush } from './cartesian/Brush';
 export type { Props as BrushProps, BrushTravellerType } from './cartesian/Brush';
 export { ZoomAndPan } from './chart/zoom/ZoomAndPan';
 export type { ZoomAndPanProps } from './chart/zoom/ZoomAndPan';
+export { ZoomWheel } from './chart/zoom/ZoomWheel';
+export type { ZoomWheelProps } from './chart/zoom/ZoomWheel';
+export { ZoomPointer } from './chart/zoom/ZoomPointer';
+export type { ZoomPointerProps } from './chart/zoom/ZoomPointer';
+export { ZoomKeyboard } from './chart/zoom/ZoomKeyboard';
+export type { ZoomKeyboardProps } from './chart/zoom/ZoomKeyboard';
+export { ZoomTouch } from './chart/zoom/ZoomTouch';
+export type { ZoomTouchProps } from './chart/zoom/ZoomTouch';
+export { ZoomAnnouncements } from './chart/zoom/ZoomAnnouncements';
+export type { ZoomAnnouncementsProps } from './chart/zoom/ZoomAnnouncements';
 export { defaultZoomKeyboardBindings } from './chart/zoom/keyboardGesture';
 export type {
   ZoomKeyAxisBinding,
@@ -107,15 +117,15 @@ export type { ZoomPointerBindings, ZoomPointerClickBinding, ZoomPointerDragBindi
 export { defaultZoomTouchBindings } from './chart/zoom/touchGesture';
 export type {
   ZoomTouchBindings,
-  ZoomTouchTwoFingerBinding,
-  ZoomTouchOneFingerBinding,
-  ZoomTouchDoubleTapBinding,
-  ZoomTouchDoubleTapDragBinding,
+  ZoomTouchPanBinding,
+  ZoomTouchSelectBinding,
+  ZoomTouchTapBinding,
+  ZoomTouchZoomBinding,
 } from './chart/zoom/touchGesture';
 export type { ZoomAxisBinding, ZoomGestureModifier, ZoomModifierBinding } from './chart/zoom/ZoomGestureApi';
 export { zoomBindingsX, zoomBindingsXY, zoomBindingsY } from './chart/zoom/zoomBindingPresets';
 export type {
-  ZoomGestureRegion,
+  ChartRegion,
   ZoomGestureSettings,
   ZoomKeyboardGestureSettings,
   ZoomPointerGestureSettings,
@@ -211,6 +221,8 @@ export type {
   Coordinate,
   PolarCoordinate,
   NumberDomain,
+  CategoricalDomain,
+  CategoricalDomainItem,
   Margin,
   AxisDomainItem,
   Padding,
@@ -272,8 +284,10 @@ export {
   useCartesianScale,
   useZoom,
   useZoomGestures,
+  useVisibleDataRange,
 } from './hooks';
 export type { UseZoomOptions, UseZoomResult } from './hooks';
+export type { DataIndexRange } from './util/zoom/dataIndexViewport';
 
 export type { CartesianDataPoint, ScaleFunction, InverseScaleFunction } from './hooks';
 

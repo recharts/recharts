@@ -23,6 +23,11 @@ import { eventSettingsReducer } from './eventSettingsSlice';
 import { renderedTicksReducer } from './renderedTicksSlice';
 import { zoomReducer } from './zoomSlice';
 
+/**
+ * The shape of the whole chart state. Exposing it would stop us from ever changing it.
+ *
+ * @internal
+ */
 export type RechartsRootState = {
   brush: ReturnType<typeof brushReducer>;
   cartesianAxis: ReturnType<typeof cartesianAxisReducer>;

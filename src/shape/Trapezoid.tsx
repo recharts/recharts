@@ -84,7 +84,7 @@ interface TrapezoidProps {
   height?: number;
 
   /**
-   * If set to true, trapezoid will update and render with a gradual fade-in animation from left to right.
+   * Animates changes to the position, widths and height of the trapezoid.
    * @default false
    */
   isUpdateAnimationActive?: boolean;
@@ -268,6 +268,19 @@ const TrapezoidImpl: React.FC<StringFillProps> = outsideProps => {
 };
 
 /**
+ * Draws the default shape of a {@link Funnel} segment as an SVG path.
+ * Use `fill` for the interior and `stroke` for the outline.
+ *
+ * By default, the upper edge starts at `(x, y)` and extends `upperWidth` pixels to the right.
+ * The lower edge is centered beneath it at `y + height`. For example, with
+ * `x={10}`, `upperWidth={80}` and `lowerWidth={40}`, the lower edge runs from x=30 to x=70.
+ *
+ * With `taperDirection="horizontal"`, `upperWidth` and `lowerWidth` measure the left and right
+ * edges, and `width` sets the distance between them.
+ *
+ * Set either edge length to zero to draw a triangle. If both are zero or the distance
+ * between them is zero, the component renders nothing.
+ *
  * @public
  */
 export const Trapezoid = (props: Props) => {

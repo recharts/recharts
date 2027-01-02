@@ -19,7 +19,7 @@ import {
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
 import { selectPolarAxisScale } from '../../src/state/selectors/polarScaleSelectors';
 import { expectLastCalledWithScale } from '../helper/expectScale';
-import { useIsPanorama } from '../../src/context/PanoramaContext';
+import { usePanoramaId } from '../../src/context/PanoramaContext';
 import { expectLastCalledWith } from '../helper/expectLastCalledWith';
 
 type ExpectedRadiusAxisTick = {
@@ -1235,7 +1235,7 @@ describe('<PolarRadiusAxis />', () => {
       const radiusAxisRangeSpy = vi.fn();
       const radiusAxisDomainSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         radiusAxisSpy(useAppSelector(state => selectRadiusAxis(state, 'radius-id')));
         radiusAxisRangeSpy(useAppSelector(state => selectRadiusAxisRangeWithReversed(state, 'radius-id')));
         radiusAxisDomainSpy(useAppSelector(state => selectAxisDomain(state, 'radiusAxis', 'radius-id', isPanorama)));
@@ -1295,7 +1295,7 @@ describe('<PolarRadiusAxis />', () => {
       const radiusAxisDomainSpy = vi.fn();
       const realScaleTypeSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         radiusAxisDomainSpy(useAppSelector(state => selectAxisDomain(state, 'radiusAxis', 'radius-id', isPanorama)));
         realScaleTypeSpy(useAppSelector(state => selectRealScaleType(state, 'radiusAxis', 'radius-id')));
         return null;
@@ -1399,6 +1399,31 @@ describe('<PolarRadiusAxis />', () => {
       expect(formatter).toHaveBeenNthCalledWith(6, 'iPhone 6', 5);
       expect(formatter).toHaveBeenNthCalledWith(7, 'iPhone 6s', 6);
       expect(formatter).toHaveBeenNthCalledWith(8, 'iPhone 5se', 7);
+    });
+  });
+
+  describe('with hide', () => {
+    const renderTestCase = createSelectorTestCase(({ children }) => (
+      <RadarChart width={500} height={500} data={exampleRadarData}>
+        <Radar dataKey="value" isAnimationActive={false} />
+        <PolarRadiusAxis dataKey="value" domain={[0, 2000]} label="test" hide />
+        {children}
+      </RadarChart>
+    ));
+
+    it('should not render the axis line, ticks or label', () => {
+      const { container } = renderTestCase();
+      expect(container.querySelector('.recharts-polar-radius-axis')).toBeNull();
+      expectRadiusAxisTicks(container, []);
+      expectRadiusAxisLabel(container, null);
+    });
+
+    it('should still apply its domain to the chart', () => {
+      const { spy } = renderTestCase(state => selectPolarAxisScale(state, 'radiusAxis', 0));
+      expectLastCalledWithScale(spy, {
+        domain: [0, 2000],
+        range: [0, 196],
+      });
     });
   });
 });

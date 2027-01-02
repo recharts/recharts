@@ -1,5 +1,6 @@
-import React from 'react';
-import { render } from '@testing-library/react';
+import React, { useState } from 'react';
+import { act, render } from '@testing-library/react';
+import { vi } from 'vitest';
 import {
   Cell,
   Funnel,
@@ -14,6 +15,7 @@ import {
 import { showTooltip } from '../component/Tooltip/tooltipTestHelpers';
 import { funnelChartMouseHoverTooltipSelector } from '../component/Tooltip/tooltipMouseHoverSelectors';
 import { computeFunnelTrapezoids } from '../../src/cartesian/Funnel';
+import { mockGetBoundingClientRect } from '../helper/mockGetBoundingClientRect';
 
 const data = [
   { value: 100, name: '展现' },
@@ -60,6 +62,34 @@ describe('<Funnel />', () => {
     );
 
     expect(container.getElementsByClassName('recharts-funnel-trapezoid')).toHaveLength(data.length);
+  });
+
+  it('should compute the trapezoids only once when the plot area changes', () => {
+    mockGetBoundingClientRect({ width: 100, height: 50 });
+    const dataKey = vi.fn((entry: (typeof data)[number]) => entry.value);
+    let showLegend = () => {};
+    // has its own state, so that Funnel does not get new props when the Legend appears
+    const LateLegend = () => {
+      const [visible, setVisible] = useState(false);
+      showLegend = () => setVisible(true);
+      return visible ? <Legend /> : null;
+    };
+    const { container } = render(
+      <FunnelChart width={500} height={500}>
+        <Funnel dataKey={dataKey} data={data} isAnimationActive={false}>
+          <Cell fill="red" />
+        </Funnel>
+        <LateLegend />
+      </FunnelChart>,
+    );
+    const callsPerCompute = dataKey.mock.calls.length;
+    const pathBefore = container.querySelector('.recharts-trapezoid')?.getAttribute('d');
+    dataKey.mockClear();
+
+    act(() => showLegend());
+
+    expect(container.querySelector('.recharts-trapezoid')?.getAttribute('d')).not.toBe(pathBefore);
+    expect(dataKey).toHaveBeenCalledTimes(callsPerCompute);
   });
 
   it("Don't render any Trapezoid when data is empty", () => {

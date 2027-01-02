@@ -1,7 +1,16 @@
 import React from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { rechartsTestRender } from '../helper/createSelectorTestCase';
-import { Funnel, FunnelChart, FunnelTrapezoidItem, getRelativeCoordinate } from '../../src';
+import {
+  Funnel,
+  FunnelChart,
+  FunnelTrapezoidItem,
+  getRelativeCoordinate,
+  matchByDataKey,
+  AnimationItem,
+  RechartsFill,
+} from '../../src';
+import { FunnelTrapezoidPayload } from '../../src/cartesian/Funnel';
 
 type ExampleDataPoint = {
   value: number;
@@ -186,6 +195,108 @@ describe('Funnel event handlers', () => {
           }}
           onTouchEnd={(_data: FunnelTrapezoidItem, _i: number, e) => {
             getRelativeCoordinate(e);
+          }}
+        />
+      </FunnelChart>
+    );
+  });
+});
+
+describe('Funnel animationMatchBy item type', () => {
+  it('should default the item payload to any', () => {
+    expectTypeOf<FunnelTrapezoidItem['payload']>().toBeAny();
+    return (
+      <FunnelChart>
+        <Funnel dataKey="value" animationMatchBy={item => item.payload.anything} />
+        <Funnel dataKey="value" animationMatchBy={(item: FunnelTrapezoidItem) => item.payload.anything} />
+      </FunnelChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    expectTypeOf<FunnelTrapezoidItem<ExampleDataPoint>['payload']>().toEqualTypeOf<
+      FunnelTrapezoidPayload<ExampleDataPoint> | undefined
+    >();
+    return (
+      <FunnelChart>
+        <Funnel<ExampleDataPoint, number>
+          dataKey="value"
+          animationMatchBy={item => {
+            // the fields of the data point are on the payload, and the original data point is one level deeper
+            expectTypeOf(item.payload?.name).toEqualTypeOf<string | undefined>();
+            expectTypeOf(item.payload?.value).toEqualTypeOf<number | undefined>();
+            expectTypeOf(item.payload?.payload).toEqualTypeOf<ExampleDataPoint | undefined>();
+            return item.payload?.name ?? null;
+          }}
+        />
+        <Funnel<ExampleDataPoint, number>
+          dataKey="value"
+          // @ts-expect-error the payload has no such property
+          animationMatchBy={item => item.payload?.nonexistent}
+        />
+        <Funnel<ExampleDataPoint, number> dataKey="value" animationMatchBy={matchByDataKey('name')} />
+        <Funnel data={data} dataKey="value" animationMatchBy={item => item.payload?.name ?? null} />
+      </FunnelChart>
+    );
+  });
+});
+
+describe('FunnelTrapezoidPayload', () => {
+  type DataPointWithFill = { name: string; value: number; fill?: string | RechartsFill };
+
+  it('should type fill as the color, because a fill object is replaced by its color', () => {
+    expectTypeOf<FunnelTrapezoidPayload<DataPointWithFill>['fill']>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<FunnelTrapezoidPayload<DataPointWithFill>['payload']>().toEqualTypeOf<DataPointWithFill>();
+    return (
+      <FunnelChart>
+        <Funnel<DataPointWithFill, number>
+          dataKey="value"
+          animationMatchBy={item => item.payload?.fill?.toLowerCase() ?? null}
+        />
+        <Funnel<DataPointWithFill, number>
+          dataKey="value"
+          // @ts-expect-error fill is a color string, not a fill object
+          animationMatchBy={item => item.payload?.fill?.color ?? null}
+        />
+      </FunnelChart>
+    );
+  });
+});
+
+describe('Funnel animationInterpolateFn item type', () => {
+  it('should default the item payload to any', () => {
+    return (
+      <FunnelChart>
+        <Funnel
+          dataKey="value"
+          animationInterpolateFn={items => {
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toBeAny();
+            }
+            return [];
+          }}
+        />
+      </FunnelChart>
+    );
+  });
+
+  it('should carry the data point type to the item payload', () => {
+    return (
+      <FunnelChart>
+        <Funnel<ExampleDataPoint, number>
+          dataKey="value"
+          animationInterpolateFn={(items, animationElapsedTime) => {
+            expectTypeOf(items).toEqualTypeOf<ReadonlyArray<
+              AnimationItem<FunnelTrapezoidItem<ExampleDataPoint>>
+            > | null>();
+            const first = items?.[0];
+            if (first?.status === 'added') {
+              expectTypeOf(first.next.payload).toEqualTypeOf<FunnelTrapezoidPayload<ExampleDataPoint> | undefined>();
+            }
+            return (items ?? []).flatMap(item =>
+              item.status === 'removed' || animationElapsedTime < 1 ? [] : [item.next],
+            );
           }}
         />
       </FunnelChart>

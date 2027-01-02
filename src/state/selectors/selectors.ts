@@ -24,7 +24,7 @@ import {
   TooltipEventType,
 } from '../../util/types';
 import { TooltipTrigger } from '../../chart/types';
-import { selectChartDataWithIndexes } from './dataSelectors';
+import { selectChartDataState } from './dataSelectors';
 import {
   selectPlaceTooltipIndex,
   selectTooltipAxisDomain,
@@ -104,21 +104,19 @@ export const selectTooltipDataKey = (
   state: RechartsRootState,
   tooltipEventType: TooltipEventType | undefined,
   trigger: TooltipTrigger,
-): DataKey<any> | undefined => {
+): DataKey<unknown> | undefined => {
   if (tooltipEventType == null) {
     return undefined;
   }
   const tooltipState = selectTooltipState(state);
+  let interaction = tooltipState.itemInteraction;
   if (tooltipEventType === 'axis') {
-    if (trigger === 'hover') {
-      return tooltipState.axisInteraction.hover.dataKey;
-    }
-    return tooltipState.axisInteraction.click.dataKey;
+    interaction = tooltipState.axisInteraction;
   }
   if (trigger === 'hover') {
-    return tooltipState.itemInteraction.hover.dataKey;
+    return interaction.hover.dataKey;
   }
-  return tooltipState.itemInteraction.click.dataKey;
+  return interaction.click.dataKey;
 };
 
 export const selectTooltipPayloadConfigurations: (
@@ -181,7 +179,7 @@ export const selectTooltipPayload: (
   [
     selectTooltipPayloadConfigurations,
     selectActiveIndex,
-    selectChartDataWithIndexes,
+    selectChartDataState,
     selectTooltipAxisDataKey,
     selectActiveLabel,
     selectTooltipPayloadSearcher,

@@ -9,7 +9,9 @@ const ADD_OR_SUBTRACT_REGEX = /(-?(?:\d+(?:\.\d+)?|\.\d+)[a-zA-Z%]*)([+-])(-?(?:
 const CSS_LENGTH_UNIT_REGEX = /^(px|cm|vh|vw|em|rem|%|mm|in|pt|pc|ex|ch|vmin|vmax|Q)$/;
 const NUM_SPLIT_REGEX = /(-?(?:\d+(?:\.\d+)?|\.\d+))([a-zA-Z%]+)?/;
 
-type SupportedUnits = 'cm' | 'mm' | 'pt' | 'pc' | 'in' | 'Q' | 'px';
+const FIXED_CSS_LENGTH_UNITS = ['cm', 'mm', 'pt', 'pc', 'in', 'Q', 'px'] as const;
+
+type SupportedUnits = (typeof FIXED_CSS_LENGTH_UNITS)[number];
 
 const CONVERSION_RATES: Record<SupportedUnits, number> = {
   cm: 96 / 2.54,
@@ -21,10 +23,8 @@ const CONVERSION_RATES: Record<SupportedUnits, number> = {
   px: 1,
 };
 
-const FIXED_CSS_LENGTH_UNITS: ReadonlyArray<SupportedUnits> = ['cm', 'mm', 'pt', 'pc', 'in', 'Q', 'px'];
-
 function isSupportedUnit(unit: string): unit is SupportedUnits {
-  return FIXED_CSS_LENGTH_UNITS.includes(unit as SupportedUnits);
+  return FIXED_CSS_LENGTH_UNITS.some(supportedUnit => supportedUnit === unit);
 }
 
 const STR_NAN = 'NaN';

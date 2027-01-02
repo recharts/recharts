@@ -27,9 +27,18 @@ interface DotProps {
    */
   cy?: number;
   /**
-   * The radius of dot.
+   * The radius in pixels. A number and its numeric string representation, such as `5` and `"5"`,
+   * give the same radius. Strings with units, such as `"5px"`, are not supported.
    */
   r?: number | string;
+  /**
+   * Applies to the dots of a Line or an Area that is clipped: when the chart is zoomed, or when an axis
+   * has `allowDataOverflow`.
+   *
+   * By default, the dots are clipped exactly at the plot area, like the line or area itself, so a dot on
+   * a data point at the edge is cut in half. Set `clipDot` to `false` to draw such dots whole: they reach
+   * past the plot area by half a dot, along the clipped dimensions only.
+   */
   clipDot?: boolean;
 }
 
@@ -37,6 +46,21 @@ interface DotProps {
  * @public
  */
 export type Props = Omit<PresentationAttributesWithProps<DotProps, SVGCircleElement>, 'fill'> & DotProps;
+
+/**
+ * Reads `clipDot` from a `dot` or `activeDot` option. Only an object of dot props can set it: a
+ * component, a render function or an element draws its dot as it likes and keeps the default.
+ * @param option the `dot` or `activeDot` option of a graphical item
+ * @returns false if the option is an object that sets `clipDot: false`, otherwise true
+ */
+export function readClipDot(option: unknown): boolean {
+  return !(
+    typeof option === 'object' &&
+    option != null &&
+    !React.isValidElement(option) &&
+    Reflect.get(option, 'clipDot') === false
+  );
+}
 
 /**
  * The props of the inner renderer, which gets the `fill` as a color or a `url(#…)` reference.
@@ -71,11 +95,11 @@ const DotImpl: React.FC<StringFillProps> = props => {
 };
 
 /**
- * Renders a dot in the chart.
+ * Draws an SVG circle centered at `(cx, cy)` with radius `r`. All three values are required
+ * to draw the circle. For example, `<Dot cx={100} cy={50} r={5} />` draws a circle
+ * 10 pixels across, centered 100 pixels from the left and 50 pixels from the top of the SVG.
  *
- * This component accepts X and Y coordinates in pixels.
- * If you need to position the rectangle based on your chart's data,
- * consider using the {@link ReferenceDot} component instead.
+ * Use {@link ReferenceDot} to position a dot using data values on the chart axes.
  *
  * @param props
  * @constructor

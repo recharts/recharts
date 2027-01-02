@@ -2,7 +2,7 @@ import * as React from 'react';
 import { forwardRef, ReactNode } from 'react';
 import { useChartHeight, useChartWidth } from '../context/chartLayoutContext';
 import { useAccessibilityLayer } from '../context/accessibilityContext';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { useIsPanorama, usePanoramaId } from '../context/PanoramaContext';
 import { Surface } from './Surface';
 import { useAppSelector } from '../state/hooks';
 import { selectBrushDimensions } from '../state/selectors/brushSelectors';
@@ -84,18 +84,23 @@ const MainChartSurface = forwardRef<SVGSVGElement, RootSurfaceProps>((props: Roo
   );
 });
 
-const BrushPanoramaSurface = ({ children }: { children: ReactNode }) => {
-  const brushDimensions = useAppSelector(selectBrushDimensions);
+/**
+ * @param y overrides the y position from the store, for a Brush that is moved by its `dy` prop
+ */
+export const BrushPanoramaSurface = ({ children, y: yOverride }: { children: ReactNode; y?: number }) => {
+  const panoramaId = usePanoramaId();
+  const brushDimensions = useAppSelector(state => selectBrushDimensions(state, panoramaId));
 
   if (!brushDimensions) {
     return null;
   }
 
-  const { width, height, y, x } = brushDimensions;
+  const { width, height, x } = brushDimensions;
+  const y = yOverride ?? brushDimensions.y;
 
   return (
     <Surface width={width} height={height} x={x} y={y}>
-      {children}
+      <AllZIndexPortals isPanorama={panoramaId}>{children}</AllZIndexPortals>
     </Surface>
   );
 };
@@ -105,11 +110,8 @@ export const RootSurface = forwardRef<SVGSVGElement, RootSurfaceProps>(
     const isPanorama = useIsPanorama();
 
     if (isPanorama) {
-      return (
-        <BrushPanoramaSurface>
-          <AllZIndexPortals isPanorama>{children}</AllZIndexPortals>
-        </BrushPanoramaSurface>
-      );
+      // The Brush already provides the surface for everything in its panorama.
+      return children;
     }
     return (
       <MainChartSurface ref={ref} {...rest}>

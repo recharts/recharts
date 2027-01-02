@@ -35,7 +35,7 @@ import { SetTooltipEntrySettings } from '../state/SetTooltipEntrySettings';
 import { selectRadarPoints } from '../state/selectors/radarSelectors';
 import type { AxisRange } from '../state/selectors/axisSelectors';
 import { useAppSelector } from '../state/hooks';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
 import { SetPolarLegendPayload } from '../state/SetLegendPayload';
 import { RegisterGraphicalItemId } from '../context/RegisterGraphicalItemId';
 import { SetPolarGraphicalItem } from '../state/SetGraphicalItem';
@@ -70,7 +70,7 @@ import {
  * @since 3.8
  * @public
  */
-export interface RadarPoint {
+export interface RadarPoint<DataPointType = any> {
   x: number;
   y: number;
   cx?: number;
@@ -78,7 +78,10 @@ export interface RadarPoint {
   angle: number;
   radius?: number;
   value?: number;
-  payload?: any;
+  /**
+   * The data point that this item represents.
+   */
+  payload?: DataPointType;
   name?: string | number;
 }
 
@@ -136,7 +139,7 @@ export interface RadarProps<DataPointType = any, DataValueType = any>
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<RadarPoint, PolarLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<RadarPoint<DataPointType>, PolarLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -152,7 +155,7 @@ export interface RadarProps<DataPointType = any, DataValueType = any>
    * @see matchByDataKey
    * @see matchAppend
    */
-  animationMatchBy?: AnimationMatchByProp<RadarPoint>;
+  animationMatchBy?: AnimationMatchByProp<RadarPoint<DataPointType>>;
   baseLinePoints?: RadarPoint[];
   className?: string;
   connectNulls?: boolean;
@@ -376,7 +379,7 @@ export function computeRadarPoints({
 }: {
   radiusAxis: RadiusAxisForRadar;
   angleAxis: AngleAxisForRadar;
-  displayedData: any[];
+  displayedData: ReadonlyArray<unknown>;
   dataKey: RadarProps['dataKey'];
   bandSize: number;
 }): RadarComposedData {
@@ -713,7 +716,7 @@ function RadarWithState(props: InternalRadarProps) {
 }
 
 function RadarImpl(props: RadarPropsWithDotFill) {
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   const radarPoints = useAppSelector(state =>
     selectRadarPoints(state, props.radiusAxisId, props.angleAxisId, isPanorama, props.id),
   );

@@ -25,6 +25,8 @@ const animationOptions = {
 
 type AnimationStyle = keyof typeof animationOptions;
 
+const yAxisDomain = [0, 5200];
+
 type ControlsType = {
   animationStyle: AnimationStyle;
   animationDuration: number;
@@ -148,7 +150,7 @@ export default function RangeAreaChartCustomAnimation(props: Partial<ControlsTyp
       </defs>
       <CartesianGrid />
       <XAxis dataKey="name" />
-      <YAxis width="auto" domain={[0, 5200]} />
+      <YAxis width="auto" domain={yAxisDomain} />
       <Tooltip />
       <CustomAnimationArea
         type="linear"

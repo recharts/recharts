@@ -367,13 +367,23 @@ describe('getDomainOfStackGroups', () => {
   });
 
   it('correctly calculates the highest and lowest values in a stack of many values', () => {
-    expect(getDomainOfStackGroups(stackData, 0, 1)).toEqual([8, 34]);
+    expect(getDomainOfStackGroups(stackData)).toEqual([8, 34]);
+  });
+
+  it('includes only the data points at the given indexes', () => {
+    const series = [
+      [0, 1],
+      [0, 100],
+      [0, 3],
+    ];
+    stackData = { a: { stackedData: [series] } };
+    expect(getDomainOfStackGroups(stackData, [0, 2])).toEqual([0, 3]);
   });
 
   it('deals with a null value without assuming it should be === 0', () => {
     stackData.a.stackedData[0][0][0] = null;
 
-    expect(getDomainOfStackGroups(stackData, 0, 1)).toEqual([8, 34]);
+    expect(getDomainOfStackGroups(stackData)).toEqual([8, 34]);
   });
 
   it('domain of all nulls should return [0, 0]', () => {
@@ -381,12 +391,12 @@ describe('getDomainOfStackGroups', () => {
       a: { stackedData: [[[null, null]]] },
     };
 
-    expect(getDomainOfStackGroups(stackData, 0, 1)).toEqual([0, 0]);
+    expect(getDomainOfStackGroups(stackData)).toEqual([0, 0]);
   });
 
   // https://github.com/recharts/recharts/issues/6235
   it('returns undefined for empty stack groups', () => {
-    expect(getDomainOfStackGroups({}, 0, 1)).toBeUndefined();
+    expect(getDomainOfStackGroups({})).toBeUndefined();
   });
 
   // https://github.com/recharts/recharts/issues/6235
@@ -402,7 +412,7 @@ describe('getDomainOfStackGroups', () => {
       },
     };
 
-    expect(getDomainOfStackGroups(stackData, 0, 1)).toEqual([0, 0]);
+    expect(getDomainOfStackGroups(stackData)).toEqual([0, 0]);
   });
 
   it('does not overflow the call stack for a series with many points', () => {
@@ -412,7 +422,7 @@ describe('getDomainOfStackGroups', () => {
       a: { stackedData: [series] },
     };
 
-    expect(getDomainOfStackGroups(stackData, 0, pointCount - 1)).toEqual([0, pointCount]);
+    expect(getDomainOfStackGroups(stackData)).toEqual([0, pointCount]);
   });
 });
 

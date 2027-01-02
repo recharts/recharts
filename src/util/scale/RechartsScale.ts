@@ -37,7 +37,7 @@ export interface RechartsScale<Domain extends CategoricalDomainItem = Categorica
   rangeMax(): number;
 
   /**
-   * Returns true if the given value is within the scale's range.
+   * Returns true if the given value is within the scale's range: the part of it that is visible when the axis is zoomed.
    * @param value
    */
   isInRange(value: number): boolean;
@@ -79,14 +79,22 @@ export interface RechartsScale<Domain extends CategoricalDomainItem = Categorica
  */
 export type BandPosition = 'start' | 'middle' | 'end';
 
+/**
+ * @param d3Scale the scale to wrap
+ * @param visibleRange the part of the range that is visible, when the scale is zoomed: its range is
+ * then stretched past the plot area. `isInRange` tests against it. Defaults to the whole range.
+ */
 export function rechartsScaleFactory<Domain extends CategoricalDomainItem = CategoricalDomainItem>(
   d3Scale: CustomScaleDefinition<Domain>,
+  visibleRange?: ReadonlyArray<number>,
 ): RechartsScale<Domain>;
 export function rechartsScaleFactory<Domain extends CategoricalDomainItem = CategoricalDomainItem>(
   d3Scale: CustomScaleDefinition<Domain> | undefined,
+  visibleRange?: ReadonlyArray<number>,
 ): RechartsScale<Domain> | undefined;
 export function rechartsScaleFactory<Domain extends CategoricalDomainItem = CategoricalDomainItem>(
   d3Scale: CustomScaleDefinition<Domain> | undefined,
+  visibleRange?: ReadonlyArray<number>,
 ): RechartsScale<Domain> | undefined {
   if (d3Scale == null) {
     return undefined;
@@ -95,15 +103,15 @@ export function rechartsScaleFactory<Domain extends CategoricalDomainItem = Cate
   const bandwidthFn = d3Scale.bandwidth;
   const d3Range: ReadonlyArray<number> = d3Scale.range();
   const range: [number, number] = [Math.min(...d3Range), Math.max(...d3Range)];
+  const inRange: [number, number] =
+    visibleRange != null && visibleRange.length >= 2 ? [Math.min(...visibleRange), Math.max(...visibleRange)] : range;
   return {
     domain: () => d3Scale.domain(),
     range: () => range,
     rangeMin: () => range[0],
     rangeMax: () => range[1],
     isInRange(value: number): boolean {
-      const first = range[0];
-      const last = range[1];
-      return first <= last ? value >= first && value <= last : value >= last && value <= first;
+      return value >= inRange[0] && value <= inRange[1];
     },
     bandwidth: bandwidthFn ? () => bandwidthFn.call(d3Scale) : undefined,
     ticks: ticksFn ? (count: number | undefined) => ticksFn.call(d3Scale, count) : undefined,

@@ -11,7 +11,7 @@ import {
   selectZAxisWithScale,
 } from '../../src/state/selectors/axisSelectors';
 import { ZAxisSettings } from '../../src/state/cartesianAxisSlice';
-import { useIsPanorama } from '../../src/context/PanoramaContext';
+import { usePanoramaId } from '../../src/context/PanoramaContext';
 import { expectTooltipPayload } from '../component/Tooltip/tooltipTestHelpers';
 import { createSelectorTestCase, rechartsTestRender } from '../helper/createSelectorTestCase';
 import { userEventSetup } from '../helper/userEventSetup';
@@ -180,7 +180,7 @@ describe('<ZAxis />', () => {
       const axisDomainSpy = vi.fn();
       const axisScaleSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         axisSettingsSpy(useAppSelector(state => selectZAxisSettings(state, 'zaxis id')));
         axisDomainSpy(useAppSelector(state => selectAxisDomain(state, 'zAxis', 'zaxis id', isPanorama)));
         const axis = useAppSelector(state => selectZAxisWithScale(state, 'zAxis', 'zaxis id', false));

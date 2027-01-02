@@ -4,7 +4,7 @@
  *
  * This module has no imports, so that build scripts can read it outside of Vite.
  */
-export const hiddenGuidePages: ReadonlyArray<string> = ['zoom-and-pan'];
+export const hiddenGuidePages: ReadonlyArray<string> = ['zoom-and-pan', 'panorama'];
 
 /**
  * Routes of the hidden guides, without a locale prefix.

@@ -58,7 +58,7 @@ import { BaseAxisWithScale } from '../state/selectors/axisSelectors';
 import { ChartData } from '../state/chartDataSlice';
 import { selectRadialBarLegendPayload, selectRadialBarSectors } from '../state/selectors/radialBarSelectors';
 import { useAppSelector } from '../state/hooks';
-import { selectActiveTooltipIndex } from '../state/selectors/tooltipSelectors';
+import { selectActiveRowIndex } from '../state/selectors/activeRowSelectors';
 import { SetPolarLegendPayload } from '../state/SetLegendPayload';
 import type { LegendPayload } from '../component/DefaultLegendContent';
 import { AnimatedItems, AnimationInterpolateFn, useAnimationCallbacks } from '../animation/AnimatedItems';
@@ -115,7 +115,7 @@ const noLegendPayload: ReadonlyArray<LegendPayload> = [];
  * @since 3.8
  * @public
  */
-export type RadialBarDataItem = Omit<SectorProps, 'fill'> &
+export type RadialBarDataItem<DataPointType = any> = Omit<SectorProps, 'fill'> &
   PolarViewBoxRequired &
   TooltipTriggerInfo & {
     /**
@@ -123,7 +123,10 @@ export type RadialBarDataItem = Omit<SectorProps, 'fill'> &
      */
     fill?: string;
     value?: any;
-    payload?: any;
+    /**
+     * The data point that this item represents.
+     */
+    payload?: DataPointType;
     background?: Omit<SectorProps, 'fill'> & { fill?: string };
   };
 
@@ -198,7 +201,7 @@ function RadialBarSectors({
   // `fill` stays the base color for labels; the shapes paint with the definition
   const baseProps = fillObject == null ? svgProps : { ...svgProps, fill: getFillUrl(getSeriesFillId(id)) };
 
-  const activeIndex = useAppSelector(selectActiveTooltipIndex);
+  const activeIndex = useAppSelector(state => selectActiveRowIndex(state, id));
   const {
     onMouseEnter: onMouseEnterFromProps,
     onClick: onItemClickFromProps,
@@ -413,7 +416,7 @@ export interface InternalRadialBarProps<DataPointType = any, DataValueType = any
    * @since 3.9
    * @see {@link https://recharts.github.io/en-US/guide/animations/ Animations guide}
    */
-  animationInterpolateFn?: AnimationInterpolateFn<RadialBarDataItem, PolarLayout>;
+  animationInterpolateFn?: AnimationInterpolateFn<RadialBarDataItem<DataPointType>, PolarLayout>;
   /**
    * Strategy for matching previous items to next items during animation.
    * Determines how Recharts pairs old data points with new data points
@@ -429,7 +432,7 @@ export interface InternalRadialBarProps<DataPointType = any, DataValueType = any
    * @see matchByDataKey
    * @see matchAppend
    */
-  animationMatchBy?: AnimationMatchByProp<RadialBarDataItem>;
+  animationMatchBy?: AnimationMatchByProp<RadialBarDataItem<DataPointType>>;
   /**
    * Renders a background for each bar. Options:
    *  - `false`: no background;
@@ -647,6 +650,15 @@ function SetRadialBarPayloadLegend({
   return <SetPolarLegendPayload legendPayload={coloredLegendPayload} />;
 }
 
+/**
+ * Sectors do not have the `id` of their data entry, because it would render as a DOM id.
+ * The tooltip needs it: the category axis, or the RadialBar itself, can have `dataKey="id"`.
+ */
+function addEntryId(sector: RadialBarDataItem): unknown {
+  const entry: unknown = sector.payload;
+  return entry != null && typeof entry === 'object' && 'id' in entry ? { ...sector, id: entry.id } : sector;
+}
+
 const SetRadialBarTooltipEntrySettings = React.memo(
   ({
     dataKey,
@@ -665,7 +677,7 @@ const SetRadialBarTooltipEntrySettings = React.memo(
     'dataKey' | 'sectors' | 'stroke' | 'strokeWidth' | 'name' | 'hide' | 'fill' | 'tooltipType' | 'formatter' | 'id'
   > & { unthemedColors: UnthemedColors | undefined }) => {
     const tooltipEntrySettings: TooltipPayloadConfiguration = {
-      dataDefinedOnItem: sectors,
+      dataDefinedOnItem: sectors.map(addEntryId),
       getPosition: noop,
       // The tooltip data are the sectors, so the entry here already includes the props of its Cell.
       getEntryColor: sector => getEntryColor(sector, fill, stroke, unthemedColors),
@@ -881,7 +893,6 @@ type PropsWithDefaults<DataPointType = any, DataValueType = any> = RequiresDefau
 export function computeRadialBarDataItems({
   displayedData,
   stackedData,
-  dataStartIndex,
   stackedDomain,
   dataKey,
   baseValue,
@@ -902,7 +913,6 @@ export function computeRadialBarDataItems({
 }: {
   displayedData: ChartData;
   stackedData: Series<Record<number, number>, DataKey<any>> | undefined;
-  dataStartIndex: number;
   stackedDomain: ReadonlyArray<unknown> | null;
   dataKey: DataKey<any> | undefined;
   baseValue: number | unknown;
@@ -940,7 +950,7 @@ export function computeRadialBarDataItems({
 
     if (stackedData) {
       // @ts-expect-error truncateByDomain expects only numerical domain, but it can received categorical domain too
-      value = truncateByDomain(stackedData[dataStartIndex + index], stackedDomain);
+      value = truncateByDomain(stackedData[index], stackedDomain);
     } else {
       value = getValueByDataKey(entry, dataKey);
       if (!Array.isArray(value)) {
