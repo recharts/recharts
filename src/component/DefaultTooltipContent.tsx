@@ -13,7 +13,10 @@ import { RechartsTheme } from '../theme/RechartsTheme';
 import { useBackwardsCompatibleTheme } from '../theme/useBackwardsCompatibleTheme';
 
 function defaultFormatter(value: ValueType | undefined): React.ReactNode {
-  return Array.isArray(value) && isNumOrStr(value[0]) && isNumOrStr(value[1]) ? value.join(' ~ ') : value;
+  if (Array.isArray(value)) {
+    return value.some(isNumOrStr) ? value.join(' ~ ') : null;
+  }
+  return value;
 }
 
 export type TooltipType = 'none';
