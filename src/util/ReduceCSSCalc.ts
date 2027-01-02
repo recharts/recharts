@@ -4,10 +4,12 @@ import { isNan } from './DataUtils';
  * The number part of each regex accepts `5`, `0.5` and `.5`. CSS allows a number without the integer part,
  * see https://www.w3.org/TR/css-syntax-3/#number-token-diagram
  */
-const MULTIPLY_OR_DIVIDE_REGEX = /(-?(?:\d+(?:\.\d+)?|\.\d+)[a-zA-Z%]*)([*/])(-?(?:\d+(?:\.\d+)?|\.\d+)[a-zA-Z%]*)/;
-const ADD_OR_SUBTRACT_REGEX = /(-?(?:\d+(?:\.\d+)?|\.\d+)[a-zA-Z%]*)([+-])(-?(?:\d+(?:\.\d+)?|\.\d+)[a-zA-Z%]*)/;
+const MULTIPLY_OR_DIVIDE_REGEX =
+  /(^|[+\-*/])(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[a-zA-Z%]*)([*/])(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[a-zA-Z%]*)/;
+const ADD_OR_SUBTRACT_REGEX =
+  /(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[a-zA-Z%]*)([+-])(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[a-zA-Z%]*)/;
 const CSS_LENGTH_UNIT_REGEX = /^(px|cm|vh|vw|em|rem|%|mm|in|pt|pc|ex|ch|vmin|vmax|Q)$/;
-const NUM_SPLIT_REGEX = /(-?(?:\d+(?:\.\d+)?|\.\d+))([a-zA-Z%]+)?/;
+const NUM_SPLIT_REGEX = /(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?)([a-zA-Z%]+)?/;
 
 const FIXED_CSS_LENGTH_UNITS = ['cm', 'mm', 'pt', 'pc', 'in', 'Q', 'px'] as const;
 
@@ -132,17 +134,17 @@ function calculateArithmetic(expr: string | undefined): string {
 
   let newExpr = expr;
   while (newExpr.includes('*') || newExpr.includes('/')) {
-    const [, leftOperand, operator, rightOperand] = MULTIPLY_OR_DIVIDE_REGEX.exec(newExpr) ?? [];
+    const [, prefix = '', leftOperand, operator, rightOperand] = MULTIPLY_OR_DIVIDE_REGEX.exec(newExpr) ?? [];
     const lTs = DecimalCSS.parse(leftOperand ?? '');
     const rTs = DecimalCSS.parse(rightOperand ?? '');
     const result = operator === '*' ? lTs.multiply(rTs) : lTs.divide(rTs);
     if (result.isNaN()) {
       return STR_NAN;
     }
-    newExpr = newExpr.replace(MULTIPLY_OR_DIVIDE_REGEX, result.toString());
+    newExpr = newExpr.replace(MULTIPLY_OR_DIVIDE_REGEX, () => `${prefix}${result.toString()}`);
   }
 
-  while (newExpr.includes('+') || /.-\.?\d/.test(newExpr)) {
+  while (/(?:^|[^eE])\+/.test(newExpr) || /[^eE]-\.?\d/.test(newExpr)) {
     const [, leftOperand, operator, rightOperand] = ADD_OR_SUBTRACT_REGEX.exec(newExpr) ?? [];
     const lTs = DecimalCSS.parse(leftOperand ?? '');
     const rTs = DecimalCSS.parse(rightOperand ?? '');

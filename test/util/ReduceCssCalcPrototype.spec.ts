@@ -174,6 +174,26 @@ describe('reduceCSSCalc', () => {
     expect(reduceCSSCalc(input)).toEqual(expected);
   });
 
+  it.each([
+    ['calc(1px / 10000000)', '1e-7px'],
+    ['calc(0.0001px * 0.001)', '1.0000000000000001e-7px'],
+    ['calc(1e-7px + 2e-7px)', '3e-7px'],
+    ['calc(1e2px + 50px)', '150px'],
+    ['calc(10px + 5e-1px)', '10.5px'],
+    ['calc(10ex + 5ex)', '15ex'],
+    ['calc(1000000000000px * 1000000000000)', '1e+24px'],
+    ['calc(1e-7px)', '1e-7px'],
+    ['calc(1 - 1e-7 * 0)', '1'],
+    ['calc(1 - 1e-7 / -1)', '1.0000001'],
+    ['calc(1 - 2 * 0)', '1'],
+    ['calc(1 - 2 / -1)', '3'],
+    ['calc(1 - 2 / -1 * 3)', '7'],
+    ['calc(1 - 2 / -1 * -3)', '-5'],
+    ['calc(-1e-7 * 2)', '-2e-7'],
+  ])('should handle scientific notation in CSS calc: %s -> %s', (input, expected) => {
+    expect(reduceCSSCalc(input)).toEqual(expected);
+  });
+
   // https://github.com/recharts/recharts/issues/7609
   it.each(['$&', '$`', "$'", '$1', '$$'])(
     'should terminate when the expression contains the replacement pattern %s',
