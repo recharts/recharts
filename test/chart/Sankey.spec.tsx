@@ -1,8 +1,8 @@
 import React from 'react';
 import { describe, expect, it, Mock, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
-import { Sankey, SankeyLinkProps, SankeyNodeProps, Tooltip, XAxis, YAxis, LabelList } from '../../src';
-import { computeData } from '../../src/chart/Sankey';
+import { Sankey, SankeyLinkProps, SankeyNode, SankeyNodeProps, Tooltip, XAxis, YAxis, LabelList } from '../../src';
+import { computeData, resolveNodeLinkCollisions } from '../../src/chart/Sankey';
 import { exampleSankeyData } from '../_data';
 import { useChartHeight, useChartWidth, useViewBox } from '../../src/context/chartLayoutContext';
 import { useAppSelector } from '../../src/state/hooks';
@@ -977,6 +977,56 @@ describe('<Sankey />', () => {
       const { nodes } = computeData({ data, ...computeOptions });
 
       expect(nodes.map(node => node.depth)).toEqual([0, 1, 2]);
+    });
+
+    it('keeps every intermediate column clear of a link spanning several depths', () => {
+      const data = {
+        nodes: ['source', 'start', 'a', 'b', 'c', 'end'].map(name => ({ name })),
+        links: [
+          { source: 0, target: 5, value: 100 },
+          { source: 1, target: 2, value: 5 },
+          { source: 2, target: 3, value: 5 },
+          { source: 3, target: 4, value: 5 },
+          { source: 4, target: 5, value: 5 },
+        ],
+      };
+
+      const { nodes, links } = computeData({ data, ...computeOptions });
+      const wideLink = links[0];
+      assertNotNull(wideLink);
+
+      // The wide link runs horizontally along the top. The small flow must stay below it
+      // in all three columns, and the shared endpoint can still start at the top.
+      for (const node of nodes.slice(2, 5)) {
+        expect(node.y).toBeGreaterThanOrEqual(wideLink.dy);
+      }
+      expect(nodes[5]?.y).toBeCloseTo(0);
+    });
+
+    it('visits adjacent link endpoints only once across all columns', () => {
+      const { nodes, links } = computeData({ data: makeBranchingChainData(), ...computeOptions });
+      const depthTree: SankeyNode[][] = [];
+      for (const node of nodes) {
+        (depthTree[node.depth] ??= []).push(node);
+      }
+
+      let endpointReads = 0;
+      const countedLinks = links.map(link => ({
+        ...link,
+        get source() {
+          endpointReads++;
+          return link.source;
+        },
+        get target() {
+          endpointReads++;
+          return link.target;
+        },
+      }));
+
+      resolveNodeLinkCollisions([...nodes], depthTree, countedLinks, computeOptions.height, computeOptions.nodePadding);
+
+      // All links are adjacent. A full scan would read both endpoints for each of the 57 columns.
+      expect(endpointReads).toBe(2 * links.length);
     });
 
     it('computes the layout in linear time for a heavily branching graph', () => {
