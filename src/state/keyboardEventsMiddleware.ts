@@ -118,7 +118,8 @@ keyboardEventsMiddleware.startListening({
         }
 
         const direction = selectChartDirection(currentState);
-        const directionMultiplier = direction === 'left-to-right' ? 1 : -1;
+        // The right arrow moves to the next point on screen: to the right, or down in a vertical layout
+        const directionMultiplier = direction === 'right-to-left' || direction === 'bottom-to-top' ? -1 : 1;
         const movement = key === 'ArrowRight' ? 1 : -1;
         let next: VisibleKeyboardIndex | undefined;
         if (isOutsideDomain) {
