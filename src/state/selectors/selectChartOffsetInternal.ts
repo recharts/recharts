@@ -45,7 +45,7 @@ export function selectTopAxesOffset(state: RechartsRootState): number {
   return xAxes.reduce((result: number, entry: XAxisSettings): number => {
     if (entry.orientation === 'top' && !entry.mirror && !entry.hide) {
       const height = typeof entry.height === 'number' ? entry.height : DEFAULT_X_AXIS_HEIGHT;
-      return result + height;
+      return result + height + (entry.outsideLabelSpace ?? 0);
     }
     return result;
   }, 0);
@@ -56,7 +56,7 @@ export function selectBottomAxesOffset(state: RechartsRootState): number {
   return xAxes.reduce((result: number, entry: XAxisSettings): number => {
     if (entry.orientation === 'bottom' && !entry.mirror && !entry.hide) {
       const height = typeof entry.height === 'number' ? entry.height : DEFAULT_X_AXIS_HEIGHT;
-      return result + height;
+      return result + height + (entry.outsideLabelSpace ?? 0);
     }
     return result;
   }, 0);

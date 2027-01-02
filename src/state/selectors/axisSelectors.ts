@@ -2020,7 +2020,7 @@ export const selectAllXAxesOffsetSteps: (
       }
       const needSpace = (orientation === 'top' && !mirror) || (orientation === 'bottom' && mirror);
       steps[axis.id] = position - Number(needSpace) * axisSize.height;
-      position += (needSpace ? -1 : 1) * axisSize.height;
+      position += (needSpace ? -1 : 1) * (axisSize.height + (axis.outsideLabelSpace ?? 0));
     });
     return steps;
   },
