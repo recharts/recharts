@@ -81,3 +81,8 @@ testWithThemes(
     await expect(component).toHaveScreenshot(WIDTH_AUTO_LONG_TICKS_MAX_LINES_1_IS_NOOP_AT_THIS_SIZE);
   },
 );
+
+testWithThemes('YAxis keeps the numeric upper bound when the lower bound is auto', async ({ mountStory }) => {
+  const component = await mountStory('YAxis/YAxisWithAutoLowerBoundAndNumericUpperBound');
+  await expect(component).toHaveScreenshot();
+});
