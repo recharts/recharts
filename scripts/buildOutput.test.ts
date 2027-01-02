@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'fs';
 import { describe, it, expect } from 'vitest';
 import { globSync } from 'glob';
+import { Project, ts } from 'ts-morph';
 
 import packageJson from '../package.json';
 
@@ -57,6 +58,37 @@ describe('expected folder structure', () => {
   describe('types folder output', () => {
     it('should have expected files and no more', async () => {
       await checkFolderOutput('types/**/*', 'typesFiles');
+    });
+
+    it('accepts optional data and dataKey forwarded with exactOptionalPropertyTypes', () => {
+      const project = new Project({
+        compilerOptions: {
+          strict: true,
+          exactOptionalPropertyTypes: true,
+          skipLibCheck: true,
+          module: ts.ModuleKind.NodeNext,
+        },
+      });
+      const consumer = project.createSourceFile(
+        'consumer.ts',
+        `
+          import type { AreaProps, FunnelProps, LineProps } from './types/index';
+
+          type Point = { value: number };
+          declare const props: { data?: Point[]; dataKey?: 'value' };
+          const line: LineProps<Point, number> = { data: props.data, dataKey: props.dataKey };
+          const area: AreaProps<Point, number> = { data: props.data, dataKey: props.dataKey };
+
+          const funnel: FunnelProps<Point, number> = { dataKey: 'value' };
+          // @ts-expect-error Funnel requires a defined dataKey.
+          const invalidFunnel: FunnelProps<Point, number> = { dataKey: undefined };
+
+          // @ts-expect-error dataKey must still select a property of Point.
+          const invalid: LineProps<Point, number> = { dataKey: 'missing' };
+        `,
+      );
+
+      expect(consumer.getPreEmitDiagnostics().map(diagnostic => diagnostic.getMessageText())).toEqual([]);
     });
 
     it('should not import undeclared redux, redux-thunk, or immer packages in declaration files', () => {

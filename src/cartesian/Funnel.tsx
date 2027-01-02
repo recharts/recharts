@@ -142,7 +142,9 @@ type InternalFunnelProps = RequiresDefaultProps<StringFillFunnelProps, typeof de
  * @internal
  */
 export interface FunnelProps<DataPointType = any, DataValueType = any>
-  extends DataProvider<DataPointType>, Required<DataConsumer<DataPointType, DataValueType>> {
+  extends DataProvider<DataPointType>, DataConsumer<DataPointType, DataValueType> {
+  dataKey: NonNullable<DataConsumer<DataPointType, DataValueType>['dataKey']>;
+
   /**
    * The fill of the trapezoids. Either a color string, or a {@link RechartsFill} object with an SVG definition,
    * such as a pattern or a gradient.
