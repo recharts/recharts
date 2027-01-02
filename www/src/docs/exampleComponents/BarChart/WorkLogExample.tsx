@@ -1,4 +1,4 @@
-import { Bar, BarChart, Legend, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CenterBarsInCategory, Legend, Tooltip, XAxis, YAxis } from 'recharts';
 import { RechartsDevtools } from '@recharts/devtools';
 
 const hours = [
@@ -11,19 +11,13 @@ const hours = [
 export default function WorkLogExample() {
   return (
     <>
-      {[false, true].map(centerBarsInCategory => (
-        <figure key={String(centerBarsInCategory)} style={{ margin: 0 }}>
+      {[false, true].map(centered => (
+        <figure key={String(centered)} style={{ margin: 0 }}>
           <figcaption>
-            {centerBarsInCategory ? 'Center the projects with recorded hours' : 'Reserve a slot for each project'}
+            {centered ? 'Center the projects with recorded hours' : 'Reserve a slot for each project'}
           </figcaption>
-          <BarChart
-            responsive
-            width="100%"
-            height={180}
-            data={hours}
-            barSize={24}
-            centerBarsInCategory={centerBarsInCategory}
-          >
+          <BarChart responsive width="100%" height={180} data={hours} barSize={24}>
+            {centered && <CenterBarsInCategory />}
             <XAxis dataKey="day" />
             <YAxis width={30} unit="h" />
             <Legend />

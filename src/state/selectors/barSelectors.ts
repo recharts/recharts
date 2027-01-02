@@ -41,7 +41,7 @@ import { combineAllBarPositions } from './combiners/combineAllBarPositions';
 import { combineStackedData } from './combiners/combineStackedData';
 import { selectXAxisIdFromGraphicalItemId, selectYAxisIdFromGraphicalItemId } from './graphicalItemSelectors';
 import { combineBarPosition } from './combiners/combineBarPosition';
-import { type CategoryBarPosition, combineCategoryBarOffsets } from './combiners/combineCategoryBarOffsets';
+import type { CategoryBarPosition } from './combiners/combineCategoryBarOffsets';
 import type { PanoramaId } from '../../context/PanoramaContext';
 
 const pickIsPanorama = (_state: RechartsRootState, _id: GraphicalItemId, isPanorama: PanoramaId): PanoramaId =>
@@ -243,30 +243,25 @@ const selectYAxisTicks = (state: RechartsRootState, id: GraphicalItemId, isPanor
   return selectTicksOfGraphicalItem(state, 'yAxis', yAxisId, isPanorama);
 };
 
-const selectCategoryBarOffsets = createSelector(
-  [
-    selectBarSizeList,
-    selectRootMaxBarSize,
-    selectBarGap,
-    selectBarCategoryGap,
-    selectBarBandSize,
-    selectAxisBandSize,
-    selectAllVisibleBars,
-    selectChartDataState,
-    (state: RechartsRootState, id: GraphicalItemId, isPanorama: PanoramaId) =>
-      selectChartLayout(state) === 'horizontal'
-        ? selectXAxisWithScale(state, id, isPanorama)
-        : selectYAxisWithScale(state, id, isPanorama),
-    (state: RechartsRootState, id: GraphicalItemId, isPanorama: PanoramaId) =>
-      selectChartLayout(state) === 'horizontal'
-        ? selectXAxisTicks(state, id, isPanorama)
-        : selectYAxisTicks(state, id, isPanorama),
-  ],
-  combineCategoryBarOffsets,
-);
+const selectCategoryBarPositions = (state: RechartsRootState, id: GraphicalItemId, isPanorama: PanoramaId) => {
+  const layout = state.graphicalItems.categoryBarLayout;
+  if (!layout) {
+    return undefined;
+  }
 
-const selectCategoryBarPositions = (state: RechartsRootState, id: GraphicalItemId, isPanorama: PanoramaId) =>
-  state.rootProps.centerBarsInCategory ? selectCategoryBarOffsets(state, id, isPanorama) : undefined;
+  const horizontal = selectChartLayout(state) === 'horizontal';
+  return layout.combine(
+    selectBarSizeList(state, id, isPanorama),
+    selectRootMaxBarSize(state),
+    selectBarGap(state),
+    selectBarCategoryGap(state),
+    selectAxisBandSize(state, id, isPanorama),
+    selectAllVisibleBars(state, id, isPanorama),
+    selectChartDataState(state),
+    horizontal ? selectXAxisWithScale(state, id, isPanorama) : selectYAxisWithScale(state, id, isPanorama),
+    horizontal ? selectXAxisTicks(state, id, isPanorama) : selectYAxisTicks(state, id, isPanorama),
+  );
+};
 
 export const selectBarPosition: (
   state: RechartsRootState,

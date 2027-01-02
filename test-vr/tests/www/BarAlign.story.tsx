@@ -1,6 +1,6 @@
 import * as React from 'react';
 import CustomBandScaleExampleComponent from '../../../www/src/components/GuideView/BarAlign/CustomBandScaleExample';
-import WorkLogExampleComponent from '../../../www/src/components/GuideView/BarAlign/WorkLogExample';
+import WorkLogExampleComponent from '../../../www/src/docs/exampleComponents/BarChart/WorkLogExample';
 
 export const CustomBandScaleExample = CustomBandScaleExampleComponent;
 

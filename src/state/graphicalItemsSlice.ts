@@ -10,6 +10,7 @@ import { BarSettings } from './types/BarSettings';
 import { RadialBarSettings } from './types/RadialBarSettings';
 import { PieSettings } from './types/PieSettings';
 import { RadarSettings } from './types/RadarSettings';
+import type { combineCategoryBarOffsets } from './selectors/combiners/combineCategoryBarOffsets';
 import type { PanoramaId } from '../context/PanoramaContext';
 
 /**
@@ -83,6 +84,9 @@ export type GraphicalItemsState = {
    * The order is arbitrary; do not expect that indexes here will be the same as indexes elsewhere.
    */
   polarItems: ReadonlyArray<PolarGraphicalItemSettings>;
+
+  /** Shared by the chart and its Brush previews while at least one CenterBarsInCategory is mounted. */
+  categoryBarLayout?: { combine: typeof combineCategoryBarOffsets; count: number };
 };
 
 const initialState: GraphicalItemsState = {
@@ -99,6 +103,18 @@ const graphicalItemsSlice = createSlice({
   name: 'graphicalItems',
   initialState,
   reducers: {
+    addCategoryBarLayout(state, action: PayloadAction<typeof combineCategoryBarOffsets>) {
+      if (state.categoryBarLayout) {
+        state.categoryBarLayout.count++;
+      } else {
+        state.categoryBarLayout = { combine: action.payload, count: 1 };
+      }
+    },
+    removeCategoryBarLayout(state) {
+      if (state.categoryBarLayout && --state.categoryBarLayout.count === 0) {
+        delete state.categoryBarLayout;
+      }
+    },
     addCartesianGraphicalItem: {
       reducer(state, action: PayloadAction<CartesianGraphicalItemSettings>) {
         state.cartesianItems.push(castDraft(action.payload));
@@ -153,6 +169,8 @@ const graphicalItemsSlice = createSlice({
 });
 
 export const {
+  addCategoryBarLayout,
+  removeCategoryBarLayout,
   addCartesianGraphicalItem,
   replaceCartesianGraphicalItem,
   removeCartesianGraphicalItem,

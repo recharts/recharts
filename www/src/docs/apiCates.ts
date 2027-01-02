@@ -54,6 +54,7 @@ export const apiCates = [
       'Area',
       'Bar',
       'BarStack',
+      'CenterBarsInCategory',
       'Line',
       'Scatter',
       'XAxis',

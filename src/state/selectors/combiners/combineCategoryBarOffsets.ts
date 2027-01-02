@@ -1,4 +1,4 @@
-import { getCateCoordinateOfBar, getValueByDataKey } from '../../../util/ChartUtils';
+import { getBandSizeOfAxis, getCateCoordinateOfBar, getValueByDataKey } from '../../../util/ChartUtils';
 import type { ChartDataState } from '../../chartDataSlice';
 import type { GraphicalItemId } from '../../graphicalItemsSlice';
 import type { BarSettings } from '../../types/BarSettings';
@@ -19,28 +19,30 @@ export function combineCategoryBarOffsets(
   maxBarSize: number | undefined,
   barGap: number | string,
   barCategoryGap: number | string,
-  barBandSize: number,
   bandSize: number | undefined,
   bars: ReadonlyArray<BarSettings>,
   { chartData }: ChartDataState,
   axis: BaseAxisWithScale | undefined,
   ticks: ReadonlyArray<TickItem> | undefined,
 ): ReadonlyMap<GraphicalItemId, CategoryBarPosition> | undefined {
-  // Resolve the shared gaps first. Each slot's own width limit is applied below.
-  const positions = combineAllBarPositions(
-    sizeList,
-    undefined,
-    barGap,
-    barCategoryGap,
-    barBandSize,
-    bandSize,
-    undefined,
-  );
-  const fixedSize = isWellBehavedNumber(sizeList[0]?.barSize);
-  const first = positions?.[0]?.position;
-  if (!positions || !first || !axis || !ticks || bandSize == null) {
+  if (!axis || !ticks || bandSize == null) {
     return undefined;
   }
+
+  // At the edge of a numeric axis a single tick has no measurable band.
+  // Use the widest fallback for the shared gap, but keep each bar's own fallback width.
+  const measuredBand = getBandSizeOfAxis(axis, ticks, true);
+  const sharedBand =
+    measuredBand ?? bars.reduce((widest, bar) => Math.max(widest, bar.maxBarSize ?? maxBarSize ?? 0), 0);
+  const positionsForBand = (band: number) =>
+    combineAllBarPositions(sizeList, undefined, barGap, barCategoryGap, band, bandSize, undefined);
+  const positions = positionsForBand(sharedBand);
+  const first = positions?.[0]?.position;
+  if (!positions || !first) {
+    return undefined;
+  }
+
+  const fixedSize = isWellBehavedNumber(sizeList[0]?.barSize);
   const positionById = new Map<GraphicalItemId, CategoryBarPosition>();
   const slotsByCategory = new Map<number, Array<OccupiedSlot>>();
 
@@ -50,13 +52,15 @@ export function combineCategoryBarOffsets(
     .filter(bar => bar.stackId == null)
     .map(bar => [bar])
     .values();
-  for (const { position, stackId } of positions) {
+  for (const [slotIndex, { position, stackId }] of positions.entries()) {
     const stackSlots = new Map<number, OccupiedSlot>();
     const members =
       stackId == null ? (unstackedGroups.next().value ?? []) : bars.filter(bar => bar.stackId === stackId);
     for (const bar of members) {
       const limit = bar.maxBarSize ?? maxBarSize;
-      const size = !fixedSize && isWellBehavedNumber(limit) ? Math.min(position.size, limit) : position.size;
+      const band = measuredBand ?? limit ?? 0;
+      const width = band === sharedBand ? position.size : (positionsForBand(band)?.[slotIndex]?.position.size ?? 0);
+      const size = !fixedSize && isWellBehavedNumber(limit) ? Math.min(width, limit) : width;
       const offsets: Array<number | undefined> = [];
       positionById.set(bar.id, { size, offsets });
       const data = bar.data?.length ? bar.data : chartData;
