@@ -236,6 +236,49 @@ describe('chart wrapper event data', () => {
     );
   });
 
+  it('should keep onMouseMove in sync across a click outside the plot with a numeric throttle delay', ({
+    onTestFinished,
+  }) => {
+    // The shared setup fakes animation frames. A numeric throttle also uses setTimeout.
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+      vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+    });
+
+    const { container } = render(
+      <BarChart width={400} height={400} data={PageData} {...spies} throttleDelay={50} throttledEvents={['mousemove']}>
+        <Bar dataKey="uv" isAnimationActive={false} />
+        <XAxis dataKey="name" />
+      </BarChart>,
+    );
+    const surface = getSurface(container);
+
+    fireEvent.mouseMove(surface, { clientX: 0, clientY: 0 });
+    act(() => {
+      vi.advanceTimersByTime(10);
+    });
+    fireEvent.click(surface, { clientX: 0, clientY: 0 });
+    act(() => {
+      vi.advanceTimersByTime(10);
+    });
+    fireEvent.mouseMove(surface, { clientX: 390, clientY: 10 });
+    expect(spies.onMouseMove).toHaveBeenCalledTimes(1);
+    act(() => {
+      vi.advanceTimersByTime(30);
+    });
+
+    expect(spies.onMouseMove).toHaveBeenCalledTimes(2);
+    expect(spies.onMouseMove).toHaveBeenLastCalledWith(
+      expect.objectContaining({ activeLabel: 'Page F', isTooltipActive: true }),
+      expect.objectContaining({ clientX: 390 }),
+    );
+    expect(spies.onClick).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ isTooltipActive: false }),
+      expect.objectContaining({ clientX: 0 }),
+    );
+  });
+
   describe('when Tooltip has trigger=click', () => {
     const renderTestCase = createSelectorTestCase(({ children }) => (
       <BarChart width={400} height={400} data={PageData} {...spies}>

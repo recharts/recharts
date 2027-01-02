@@ -73,12 +73,12 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
    */
   mouseMoveMiddleware.startListening({
     actionCreator: mouseLeaveChart,
-    effect: () => {
+    effect: action => {
       if (rafId !== null) {
         cancelAnimationFrame(rafId);
         rafId = null;
       }
-      if (timeoutId !== null) {
+      if (timeoutId !== null && !action.payload?.preserveMoveCooldown) {
         clearTimeout(timeoutId);
         timeoutId = null;
       }
@@ -153,7 +153,8 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
             );
           } else {
             // this is needed to clear tooltip state when the mouse moves out of the inRange (svg - offset) function, but not yet out of the svg
-            listenerApi.dispatch(mouseLeaveChart());
+            // A click-flushed move outside the plot must keep the pending numeric deadline.
+            listenerApi.dispatch(mouseLeaveChart(isClick ? { preserveMoveCooldown: true } : undefined));
           }
         }
       };
