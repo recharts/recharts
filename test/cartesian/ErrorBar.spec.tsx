@@ -1,5 +1,6 @@
 import React from 'react';
 import { describe, expect, test, it } from 'vitest';
+import { scaleLog } from 'victory-vendor/d3-scale';
 import { Bar, BarChart, Brush, ErrorBar, Line, LineChart, Scatter, ScatterChart, XAxis, YAxis } from '../../src';
 import { expectXAxisTicks, expectYAxisTicks } from '../helper/expectAxisTicks';
 import {
@@ -7,10 +8,10 @@ import {
   selectAxisDomainIncludingNiceTicks,
   selectNumericalDomain,
 } from '../../src/state/selectors/axisSelectors';
-import { expectBars } from '../helper/expectBars';
+import { expectBars, getAllBarPaths } from '../helper/expectBars';
 import { expectScatterPoints } from '../helper/expectScatterPoints';
 import { usePanoramaId } from '../../src/context/PanoramaContext';
-import { createSelectorTestCase } from '../helper/createSelectorTestCase';
+import { createSelectorTestCase, rechartsTestRender } from '../helper/createSelectorTestCase';
 import { expectLastCalledWith } from '../helper/expectLastCalledWith';
 import { assertNotNull } from '../helper/assertNotNull';
 
@@ -2700,6 +2701,160 @@ describe('<ErrorBar />', () => {
       const { container } = renderTestCase();
       expect(container.querySelectorAll('.recharts-errorBar')).toHaveLength(0);
       expectErrorBars(container, []);
+    });
+  });
+
+  describe('log scale axis', () => {
+    // 10 - 12 is below zero, which a log axis cannot show; 100 - 5 fits
+    const data = [
+      { x: 10, y: 1, uv: 10, err: 12 },
+      { x: 100, y: 2, uv: 100, err: 5 },
+    ];
+
+    it('should render a Line and draw only the error bar that fits', () => {
+      const { container } = rechartsTestRender(
+        <LineChart width={400} height={300} data={data}>
+          <YAxis scale="log" domain={['auto', 'auto']} />
+          <Line dataKey="uv" isAnimationActive={false}>
+            <ErrorBar dataKey="err" isAnimationActive={false} />
+          </Line>
+        </LineChart>,
+      );
+
+      expect(container.querySelector('.recharts-line-curve')?.getAttribute('d')).toBeTruthy();
+      expect(container.querySelectorAll('.recharts-errorBar')).toHaveLength(1);
+    });
+
+    it('should render a Scatter and draw only the error bar that fits', () => {
+      const { container } = rechartsTestRender(
+        <ScatterChart width={400} height={300}>
+          <XAxis type="number" dataKey="x" />
+          <YAxis type="number" dataKey="uv" scale="log" domain={['auto', 'auto']} />
+          <Scatter data={data} isAnimationActive={false}>
+            <ErrorBar dataKey="err" direction="y" isAnimationActive={false} />
+          </Scatter>
+        </ScatterChart>,
+      );
+
+      expect(container.querySelectorAll('.recharts-scatter-symbol')).toHaveLength(2);
+      expect(container.querySelectorAll('.recharts-errorBar')).toHaveLength(1);
+    });
+
+    it('should render a Scatter with horizontal error bars on a log XAxis', () => {
+      const { container } = rechartsTestRender(
+        <ScatterChart width={400} height={300}>
+          <XAxis type="number" dataKey="uv" scale="log" domain={['auto', 'auto']} />
+          <YAxis type="number" dataKey="y" />
+          <Scatter data={data} isAnimationActive={false}>
+            <ErrorBar dataKey="err" direction="x" isAnimationActive={false} />
+          </Scatter>
+        </ScatterChart>,
+      );
+
+      expect(container.querySelectorAll('.recharts-scatter-symbol')).toHaveLength(2);
+      expect(container.querySelectorAll('.recharts-errorBar')).toHaveLength(1);
+    });
+
+    it('should render a Bar and draw only the error bar that fits', () => {
+      const { container } = rechartsTestRender(
+        <BarChart width={400} height={300} data={data}>
+          <YAxis scale="log" domain={['auto', 'auto']} />
+          <Bar dataKey="uv" isAnimationActive={false}>
+            <ErrorBar dataKey="err" isAnimationActive={false} />
+          </Bar>
+        </BarChart>,
+      );
+
+      expect(getAllBarPaths(container).length).toBeGreaterThan(0);
+      expect(container.querySelectorAll('.recharts-errorBar')).toHaveLength(1);
+    });
+
+    it('should render when the low end of an error bar is exactly zero', () => {
+      const { container } = rechartsTestRender(
+        <LineChart
+          width={400}
+          height={300}
+          data={[
+            { uv: 10, err: 10 },
+            { uv: 100, err: 5 },
+          ]}
+        >
+          <YAxis scale="log" domain={['auto', 'auto']} />
+          <Line dataKey="uv" isAnimationActive={false}>
+            <ErrorBar dataKey="err" isAnimationActive={false} />
+          </Line>
+        </LineChart>,
+      );
+
+      expect(container.querySelector('.recharts-line-curve')?.getAttribute('d')).toBeTruthy();
+      expect(container.querySelectorAll('.recharts-errorBar')).toHaveLength(1);
+    });
+
+    it('should render when the log scale is passed as a d3 function', () => {
+      const { container } = rechartsTestRender(
+        <LineChart width={400} height={300} data={data}>
+          <YAxis scale={scaleLog()} domain={['auto', 'auto']} />
+          <Line dataKey="uv" isAnimationActive={false}>
+            <ErrorBar dataKey="err" isAnimationActive={false} />
+          </Line>
+        </LineChart>,
+      );
+
+      expect(container.querySelector('.recharts-line-curve')?.getAttribute('d')).toBeTruthy();
+      expect(container.querySelectorAll('.recharts-errorBar')).toHaveLength(1);
+    });
+
+    describe.each<{ name: string; errors: [number, number]; domain: [number, number] }>([
+      { name: 'the low end of one error bar is below zero', errors: [12, 5], domain: [10, 105] },
+      { name: 'the low end is below zero and the high end is the largest', errors: [5, 120], domain: [5, 220] },
+    ])('when $name', ({ errors, domain }) => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <LineChart
+          width={400}
+          height={300}
+          data={[
+            { uv: 10, err: errors[0] },
+            { uv: 100, err: errors[1] },
+          ]}
+        >
+          <YAxis scale="log" domain={['auto', 'auto']} />
+          <Line dataKey="uv" isAnimationActive={false}>
+            <ErrorBar dataKey="err" isAnimationActive={false} />
+          </Line>
+          {children}
+        </LineChart>
+      ));
+
+      it('should extend the domain only by the ends a log axis can show', () => {
+        const { spy } = renderTestCase(state => selectNumericalDomain(state, 'yAxis', 0, false));
+
+        expectLastCalledWith(spy, domain);
+      });
+    });
+
+    describe('when both ends of every error bar are positive', () => {
+      const renderTestCase = createSelectorTestCase(({ children }) => (
+        <LineChart
+          width={400}
+          height={300}
+          data={[
+            { uv: 10, err: 5 },
+            { uv: 100, err: 50 },
+          ]}
+        >
+          <YAxis scale="log" domain={['auto', 'auto']} />
+          <Line dataKey="uv" isAnimationActive={false}>
+            <ErrorBar dataKey="err" isAnimationActive={false} />
+          </Line>
+          {children}
+        </LineChart>
+      ));
+
+      it('should still extend the domain to include them', () => {
+        const { spy } = renderTestCase(state => selectNumericalDomain(state, 'yAxis', 0, false));
+
+        expectLastCalledWith(spy, [5, 150]);
+      });
     });
   });
 });

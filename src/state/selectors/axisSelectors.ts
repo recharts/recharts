@@ -693,16 +693,23 @@ export type AppliedChartDataWithErrorDomain = {
   errorDomain: ReadonlyArray<number> | undefined;
 };
 
+// Among d3 scales, only the log scale has a `base` method
+function isLogScale(scale: BaseCartesianAxis['scale'] | undefined): boolean {
+  return scale === 'log' || (typeof scale === 'function' && 'base' in scale);
+}
+
 /**
  * @param entry One item in the 'data' array. Could be anything really - this is defined externally. This is the raw, before dataKey application
  * @param appliedValue This is the result of applying the 'main' dataKey on the `entry`.
  * @param relevantErrorBars Error bars that are relevant for the current axis and layout and all that.
+ * @param scale Scale of the current axis. On a log scale, an end that the axis cannot show is replaced by the value.
  * @return either undefined or an array of ErrorValue
  */
 export function getErrorDomainByDataKey<DataPointType>(
   entry: DataPointType,
   appliedValue: unknown,
   relevantErrorBars: ReadonlyArray<ErrorBarsSettings<DataPointType>> | undefined,
+  scale?: BaseCartesianAxis['scale'],
 ): ReadonlyArray<number> {
   if (!relevantErrorBars) {
     return [];
@@ -739,7 +746,13 @@ export function getErrorDomainByDataKey<DataPointType>(
       if (low == null || high == null) {
         return undefined;
       }
-      return [appliedNumericValue - low, appliedNumericValue + high];
+      const ends = [appliedNumericValue - low, appliedNumericValue + high];
+      if (!isLogScale(scale)) {
+        return ends;
+      }
+      // log(0) and logs of the other sign do not exist: such an end would invalidate the whole axis, which removes
+      // the item together with its ErrorBar, and then both come back in an endless loop
+      return ends.map(end => (Math.sign(end) === Math.sign(appliedNumericValue) ? end : appliedNumericValue));
     }),
   );
 }
@@ -1033,7 +1046,7 @@ export const combineDomainOfAllAppliedNumericalValuesIncludingErrorValues = (
       );
       itemData.forEach(entry => {
         const valueByDataKey = getValueByDataKey(entry, dataKey);
-        const errorDomain = getErrorDomainByDataKey(entry, valueByDataKey, relevantErrorBars);
+        const errorDomain = getErrorDomainByDataKey(entry, valueByDataKey, relevantErrorBars, axisSettings?.scale);
         if (errorDomain.length >= 2) {
           const localLower = Math.min(...errorDomain);
           const localUpper = Math.max(...errorDomain);

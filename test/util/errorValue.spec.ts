@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { scaleLinear, scaleLog, scalePow, scaleSymlog } from 'victory-vendor/d3-scale';
 import { getErrorDomainByDataKey } from '../../src/state/selectors/axisSelectors';
 import { ErrorBarsSettings } from '../../src/state/errorBarSlice';
 
@@ -82,5 +83,41 @@ describe('getErrorDomainByDataKey', () => {
     };
     const errorBars: ReadonlyArray<ErrorBarsSettings> | undefined = undefined;
     expect(getErrorDomainByDataKey(entry, 2, errorBars)).toEqual([]);
+  });
+
+  describe('on a log scale', () => {
+    const errorBars: ReadonlyArray<ErrorBarsSettings> = [
+      { dataKey: 'small', direction: 'y' },
+      { dataKey: 'big', direction: 'y' },
+    ];
+    const entry = { small: 5, big: 12 };
+
+    it('should replace an end that reaches zero or below with the value', () => {
+      expect(getErrorDomainByDataKey(entry, 10, errorBars, 'log')).toEqual([5, 15, 10, 22]);
+      expect(getErrorDomainByDataKey(entry, 12, errorBars, 'log')).toEqual([7, 17, 12, 24]);
+      expect(getErrorDomainByDataKey(entry, 10, errorBars, scaleLog())).toEqual([5, 15, 10, 22]);
+    });
+
+    it('should keep the other end of an asymmetric error bar', () => {
+      const asymmetric: ReadonlyArray<ErrorBarsSettings> = [{ dataKey: 'err', direction: 'y' }];
+      expect(getErrorDomainByDataKey({ err: [12, 5] }, 10, asymmetric, 'log')).toEqual([10, 15]);
+    });
+
+    it('should keep the ends of very small values', () => {
+      const [low, high] = getErrorDomainByDataKey({ small: 5e-201 }, 1e-200, [errorBars[0]], 'log');
+      expect(low).toBeLessThan(1e-200);
+      expect(high).toBeGreaterThan(1e-200);
+    });
+
+    it('should apply the same rule to negative values', () => {
+      expect(getErrorDomainByDataKey(entry, -10, errorBars, 'log')).toEqual([-15, -5, -22, -10]);
+    });
+
+    it.each([undefined, 'auto', 'linear', 'symlog', scaleLinear(), scaleSymlog(), scalePow()] as const)(
+      'should keep every error bar on scale %s',
+      scale => {
+        expect(getErrorDomainByDataKey(entry, 10, errorBars, scale)).toEqual([5, 15, -2, 22]);
+      },
+    );
   });
 });
