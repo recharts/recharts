@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Bar, BarChart, LabelList, XAxis, YAxis } from '../../../src';
 
 describe('Bar labels keep the index of their data entry when some bars are not rendered', () => {
-  // 'b' has no value and 'c' is zero: neither draws a rectangle, so Bar filters both out.
+  // Neither 'b' nor 'c' draws a rectangle, but only 'b' lacks a value and therefore a label.
   const data = [
     { name: 'a', value: 5 },
     { name: 'b', value: null },
@@ -24,18 +24,18 @@ describe('Bar labels keep the index of their data entry when some bars are not r
     );
   }
 
-  it('should render labels only for the bars that are drawn', () => {
+  it('should label zero values and skip missing values', () => {
     const { container } = renderChart(<LabelList dataKey="name" />);
     const texts = Array.from(container.querySelectorAll('.recharts-label-list .recharts-label')).map(
       label => label.textContent,
     );
-    expect(texts).toEqual(['a', 'd']);
+    expect(texts).toEqual(['a', 'c', 'd']);
   });
 
   it('should use the data index in label ids', () => {
     const { container } = renderChart(<LabelList dataKey="name" id="bar-label" />);
     const ids = Array.from(container.querySelectorAll('.recharts-label')).map(label => label.getAttribute('id'));
-    expect(ids).toEqual(['bar-label-0', 'bar-label-3']);
+    expect(ids).toEqual(['bar-label-0', 'bar-label-2', 'bar-label-3']);
   });
 
   it('should pass the data index to custom label content', () => {
@@ -45,7 +45,7 @@ describe('Bar labels keep the index of their data entry when some bars are not r
     const indices = Array.from(container.querySelectorAll('.custom-label')).map(label =>
       label.getAttribute('data-index'),
     );
-    expect(indices).toEqual(['0', '3']);
+    expect(indices).toEqual(['0', '2', '3']);
   });
 
   it('should clip labels by their own bar when bars before them are skipped', () => {
@@ -83,6 +83,6 @@ describe('Bar labels keep the index of their data entry when some bars are not r
     const texts = Array.from(container.querySelectorAll('.recharts-label-list .recharts-label')).map(
       label => label.textContent,
     );
-    expect(texts).toEqual(['a', 'd']);
+    expect(texts).toEqual(['a', 'c', 'd']);
   });
 });

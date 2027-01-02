@@ -1000,6 +1000,7 @@ function BarRectangles({
     <>
       {data.map((entry: BarRectangleItem, i: number) => {
         if (
+          (customShape == null && (entry.width === 0 || entry.height === 0)) ||
           isBarOffScreen?.(
             { x: entry.x, y: entry.y, width: entry.width, height: entry.height, styles: [props, entry] },
             customShape,
@@ -1440,7 +1441,7 @@ function BarImpl(props: BarImplProps) {
 
 export function computeBarRectangles({
   layout,
-  barSettings: { dataKey, minPointSize: minPointSizeProp, hasCustomShape },
+  barSettings: { dataKey, minPointSize: minPointSizeProp, hasCustomShape, needsZeroSizeData },
   pos,
   bandSize,
   xAxis,
@@ -1561,7 +1562,7 @@ export function computeBarRectangles({
       }
 
       /*
-       * Filter out 0-dimension rectangles early to avoid creating unnecessary component trees.
+       * Keep zero-size rows for backgrounds, labels and error bars. BarRectangles skips their empty shapes.
        * BarStack clip-paths use originalDataIndex, so sparse filtered arrays remain index-stable.
        * Bars with a custom shape are not filtered out: the custom renderer may still draw something
        * visible at zero-dimension positions (e.g. horizontal lines in a BoxPlot).
@@ -1571,7 +1572,9 @@ export function computeBarRectangles({
         y == null ||
         width == null ||
         height == null ||
-        (!hasCustomShape && (width === 0 || height === 0))
+        (!hasCustomShape &&
+          (width === 0 || height === 0) &&
+          (!needsZeroSizeData || (stackedData != null && getValueByDataKey(entry, dataKey) == null)))
       ) {
         return null;
       }
@@ -1680,6 +1683,9 @@ function BarFn(propsWithFillObject: Props) {
             minPointSize={props.minPointSize}
             maxBarSize={props.maxBarSize}
             isPanorama={isPanorama}
+            {...(props.background || props.label || (props.children != null && typeof props.children !== 'boolean')
+              ? { needsZeroSizeData: true }
+              : {})}
             hasCustomShape={props.shape != null && props.shape !== defaultBarShape}
             strokeWidth={themedProps.strokeWidth ?? props.strokeWidth}
           />

@@ -7,7 +7,7 @@
  */
 import React from 'react';
 import { describe, expect, it } from 'vitest';
-import { Bar, BarChart, BarStack, XAxis, YAxis } from '../../src';
+import { Bar, BarChart, BarStack, ErrorBar, LabelList, XAxis, YAxis } from '../../src';
 import { createSelectorTestCase, rechartsTestRender } from '../helper/createSelectorTestCase';
 import { selectBarRectangles } from '../../src/state/selectors/barSelectors';
 import { getAllBars } from '../helper/expectBars';
@@ -42,6 +42,52 @@ function generateSparseStackedData(totalCategories: number, nonZeroCount: number
 }
 
 describe('Bar zero-dimension filtering', () => {
+  it.each([undefined, 's'])('keeps annotations for zero but not missing values with stackId %s', stackId => {
+    const data = [{ v: 10, err: 1 }, { v: 0, err: 1 }, { v: 5, err: 1 }, { v: null, err: 1 }, { err: 1 }];
+    const { container } = rechartsTestRender(
+      <BarChart width={320} height={200} data={data}>
+        <Bar dataKey="v" stackId={stackId} label background isAnimationActive={false}>
+          <ErrorBar dataKey="err" />
+        </Bar>
+      </BarChart>,
+    );
+
+    expect(Array.from(container.querySelectorAll('.recharts-label'), label => label.textContent)).toEqual([
+      '10',
+      '0',
+      '5',
+    ]);
+    expect(container.querySelectorAll('.recharts-bar-background-rectangle')).toHaveLength(3);
+    expect(container.querySelectorAll('.recharts-errorBar')).toHaveLength(3);
+    expect(container.querySelectorAll('.recharts-bar-rectangle')).toHaveLength(2);
+  });
+
+  it('keeps sparse filtering when a conditional child is disabled', () => {
+    const renderTestCase = createSelectorTestCase(({ children }) => (
+      <BarChart width={300} height={200} data={[{ v: 0 }, { v: 10 }]}>
+        <Bar id="sparse" dataKey="v" isAnimationActive={false}>
+          {false}
+        </Bar>
+        {children}
+      </BarChart>
+    ));
+    const { spy } = renderTestCase(state => selectBarRectangles(state, 'sparse', false, undefined));
+    expect(spy.mock.lastCall?.[0]?.map(entry => entry.originalDataIndex)).toEqual([1]);
+  });
+
+  it('shows the stack total when the top segment is zero', () => {
+    const { container } = rechartsTestRender(
+      <BarChart width={320} height={200} data={[{ a: 10, b: 0, total: 10 }]}>
+        <Bar dataKey="a" stackId="s" isAnimationActive={false} />
+        <Bar dataKey="b" stackId="s" isAnimationActive={false}>
+          <LabelList dataKey="total" />
+        </Bar>
+      </BarChart>,
+    );
+
+    expect(container.querySelector('.recharts-label')?.textContent).toBe('10');
+  });
+
   it('should filter zero-dimension rectangles inside BarStack and preserve originalDataIndex', () => {
     const data = [
       { category: 'A', stackA: -100, stackB: 60, stackC: 40 },
