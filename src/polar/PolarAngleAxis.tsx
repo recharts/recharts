@@ -529,9 +529,9 @@ export function PolarAngleAxis<DataPointType = any, DataValueType = any>(
       unit={undefined}
       name={props.name}
       allowDuplicatedCategory={false} // Ignoring the prop on purpose because axis calculation behaves as if it was false and Tooltip requires it to be true.
-      allowDataOverflow={false}
+      allowDataOverflow={props.allowDataOverflow}
       reversed={props.reversed}
-      includeHidden={false}
+      includeHidden={props.includeHidden}
       allowDecimals={props.allowDecimals}
       tickCount={props.tickCount}
       niceTicks={props.niceTicks ?? 'auto'}
