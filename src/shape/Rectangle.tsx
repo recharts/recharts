@@ -2,7 +2,7 @@
  * @fileOverview Rectangle
  */
 import * as React from 'react';
-import { SVGProps, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SVGProps, useCallback, useEffect, useRef, useState } from 'react';
 import { clsx } from '../util/clsx';
 import { RechartsFill } from '../fill/RechartsFill';
 import { FillObjectPaint, getShapeBounds } from '../fill/fillDefinitions';
@@ -201,6 +201,33 @@ export const defaultRectangleProps = {
   animationEasing: 'ease',
 } as const satisfies Partial<Props>;
 
+/**
+ * Everything that makes JavascriptAnimate restart its controller, except the controller itself and
+ * the callbacks - which Rectangle never changes. A timeline is only retained while this is unchanged.
+ */
+type RectangleTimeline = {
+  animationId: string;
+  duration: number;
+  begin: number;
+  easing: EasingInput;
+  isActive: boolean;
+  canBegin: boolean;
+  hasZeroDimension: boolean;
+};
+
+function isSameTimeline(a: RectangleTimeline | null, b: RectangleTimeline): boolean {
+  return (
+    a != null &&
+    a.animationId === b.animationId &&
+    a.duration === b.duration &&
+    a.begin === b.begin &&
+    a.easing === b.easing &&
+    a.isActive === b.isActive &&
+    a.canBegin === b.canBegin &&
+    a.hasZeroDimension === b.hasZeroDimension
+  );
+}
+
 const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
   const props = resolveDefaultProps(rectangleProps, defaultRectangleProps);
   const pathRef = useRef<SVGPathElement>(null);
@@ -223,12 +250,44 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
   const { x, y, width, height, radius, className } = props;
   const { animationEasing, animationDuration, animationBegin, isAnimationActive, isUpdateAnimationActive } = props;
 
-  const prevWidthRef = useRef<number>(width);
-  const prevHeightRef = useRef<number>(height);
-  const prevXRef = useRef<number>(x);
-  const prevYRef = useRef<number>(y);
-  const animationIdInput = useMemo(() => ({ x, y, width, height, radius }), [x, y, width, height, radius]);
-  const animationId = useAnimationId(animationIdInput, 'rectangle-');
+  const roundedX = round(x);
+  const roundedY = round(y);
+  const roundedWidth = round(width);
+  const roundedHeight = round(height);
+  const roundedRadius = Array.isArray(radius) ? radius.map(r => round(r ?? 0)) : round(radius);
+
+  /*
+   * These refs track the last rendered frame. The props are rounded to the same four decimals that
+   * the animation render prop interpolates and the path renders, so fractional geometry (e.g.
+   * width={80.123456}, stored as 80.1235) does not look like a geometry change on every unrelated
+   * render and does not start a no-op animation.
+   */
+  const prevWidthRef = useRef<number>(roundedWidth);
+  const prevHeightRef = useRef<number>(roundedHeight);
+  const prevXRef = useRef<number>(roundedX);
+  const prevYRef = useRef<number>(roundedY);
+
+  /*
+   * The animation id decides when the timeline restarts, so derive it from the rounded values too:
+   * a change smaller than the rendered precision must not restart an animation. Serializing the
+   * values, including the radius tuple, makes the id compare by value.
+   */
+  const animationId = useAnimationId(
+    `${roundedX},${roundedY},${roundedWidth},${roundedHeight},${roundedRadius}`,
+    'rectangle-',
+  );
+
+  /*
+   * The geometry the current timeline started from. The render prop below writes every painted frame
+   * into the prev*Ref trackers, so a parent render in the middle of a retained timeline would
+   * otherwise rebase the interpolation start to that painted frame while JavascriptAnimate keeps its
+   * progress - and the rectangle would jump forward. Capture the start once per timeline instead,
+   * and let it go whenever the controller restarts (a new duration, easing, begin, active flag or
+   * end handler), because then progress starts over from zero and has to begin at the painted frame.
+   */
+  const timelineStartRef = useRef<(RectangleTimeline & { x: number; y: number; width: number; height: number }) | null>(
+    null,
+  );
 
   /*
    * Re-render once the shrink-to-zero animation is over. By then the tracked previous size is zero
@@ -240,7 +299,62 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
     setAnimationEndTick(tick => tick + 1);
   }, []);
 
-  if (x !== +x || y !== +y || width !== +width || height !== +height) {
+  const hasInvalidGeometry = x !== +x || y !== +y || width !== +width || height !== +height;
+  const hasZeroDimension = width === 0 || height === 0;
+  const wasVisibleBefore = prevWidthRef.current !== 0 && prevHeightRef.current !== 0;
+  /*
+   * The tracked frame is behind the target while a transition is in flight, so comparing the rounded
+   * props against it both starts the animation on a geometry change and keeps it running across
+   * unrelated re-renders until the last frame reaches the target.
+   */
+  const hasGeometryChanged =
+    !hasInvalidGeometry &&
+    (prevWidthRef.current !== roundedWidth ||
+      prevHeightRef.current !== roundedHeight ||
+      prevXRef.current !== roundedX ||
+      prevYRef.current !== roundedY);
+  const canBegin = totalLength > 0;
+  const isActive = isAnimationActive || (hasGeometryChanged && canBegin);
+  const timeline: RectangleTimeline = {
+    animationId,
+    duration: animationDuration,
+    begin: animationBegin,
+    easing: animationEasing,
+    isActive,
+    canBegin,
+    hasZeroDimension,
+  };
+  /*
+   * Renders that do not reach the animation render prop do not update the tracked frame, and an
+   * interrupted animation never reports its end. Sync the refs to what is painted instead, so that
+   * animations coming back on a later render do not resume from a stale frame. Invalid geometry is
+   * excluded so that a NaN can never poison the tracked frame.
+   */
+  const syncTrackedFrame =
+    !hasInvalidGeometry &&
+    (!isUpdateAnimationActive || !canBegin || (hasZeroDimension && !(isUpdateAnimationActive && wasVisibleBefore)));
+
+  useEffect(() => {
+    if (syncTrackedFrame) {
+      prevWidthRef.current = roundedWidth;
+      prevHeightRef.current = roundedHeight;
+      prevXRef.current = roundedX;
+      prevYRef.current = roundedY;
+      // This render painted the props, so the next timeline has to start from them too.
+      timelineStartRef.current = null;
+    }
+    if (!isSameTimeline(timelineStartRef.current, timeline)) {
+      timelineStartRef.current = {
+        ...timeline,
+        x: prevXRef.current,
+        y: prevYRef.current,
+        width: prevWidthRef.current,
+        height: prevHeightRef.current,
+      };
+    }
+  });
+
+  if (hasInvalidGeometry) {
     return null;
   }
 
@@ -250,8 +364,6 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
    * immediately and the shrinking animation would never run - which is why rectangles used to animate
    * away from zero but not towards it.
    */
-  const hasZeroDimension = width === 0 || height === 0;
-  const wasVisibleBefore = prevWidthRef.current !== 0 && prevHeightRef.current !== 0;
   if (hasZeroDimension && !(isUpdateAnimationActive && wasVisibleBefore)) {
     return null;
   }
@@ -273,11 +385,6 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
     );
   }
 
-  const prevWidth = prevWidthRef.current;
-  const prevHeight = prevHeightRef.current;
-  const prevX = prevXRef.current;
-  const prevY = prevYRef.current;
-
   const from = `0px ${totalLength === -1 ? 1 : totalLength}px`;
   const to = `${totalLength}px ${totalLength}px`;
   const transition = getTransitionVal(
@@ -290,18 +397,31 @@ const RectangleImpl: React.FC<StringFillProps> = rectangleProps => {
     <JavascriptAnimate
       animationId={animationId}
       key={animationId}
-      canBegin={totalLength > 0}
+      canBegin={canBegin}
       duration={animationDuration}
       easing={animationEasing}
-      isActive={isUpdateAnimationActive}
+      isActive={isActive}
       begin={animationBegin}
       onAnimationEnd={hasZeroDimension ? handleAnimationEnd : undefined}
     >
       {(animationElapsedTime: number) => {
-        const currWidth = interpolate(prevWidth, width, animationElapsedTime);
-        const currHeight = interpolate(prevHeight, height, animationElapsedTime);
-        const currX = interpolate(prevX, x, animationElapsedTime);
-        const currY = interpolate(prevY, y, animationElapsedTime);
+        /*
+         * Read the start here rather than in RectangleImpl's render: when the controller restarts,
+         * JavascriptAnimate re-renders itself at progress 0 without re-rendering RectangleImpl, and
+         * has to see the start refreshed by the effect above. A new animation id remounts
+         * JavascriptAnimate and paints progress 0 immediately, so it starts from the last painted
+         * frame instead. A retained timeline keeps its original start so that a parent render cannot
+         * rebase it mid-flight.
+         */
+        const timelineStart = timelineStartRef.current?.animationId === animationId ? timelineStartRef.current : null;
+        const startWidth = timelineStart?.width ?? prevWidthRef.current;
+        const startHeight = timelineStart?.height ?? prevHeightRef.current;
+        const startX = timelineStart?.x ?? prevXRef.current;
+        const startY = timelineStart?.y ?? prevYRef.current;
+        const currWidth = interpolate(startWidth, width, animationElapsedTime);
+        const currHeight = interpolate(startHeight, height, animationElapsedTime);
+        const currX = interpolate(startX, x, animationElapsedTime);
+        const currY = interpolate(startY, y, animationElapsedTime);
         if (pathRef.current) {
           prevWidthRef.current = currWidth;
           prevHeightRef.current = currHeight;
