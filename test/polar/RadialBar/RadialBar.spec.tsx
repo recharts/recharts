@@ -69,7 +69,7 @@ describe('<RadialBar />', () => {
 
     const renderTestCase = createSelectorTestCase(({ children }) => (
       <RadialBarChart width={500} height={500} data={PageData}>
-        <RadialBar isAnimationActive={false} label dataKey="pv" />
+        <RadialBar id="radial-bar-uv" isAnimationActive={false} label dataKey="pv" />
         {children}
       </RadialBarChart>
     ));
@@ -78,7 +78,7 @@ describe('<RadialBar />', () => {
       const { spy } = renderTestCase(state => selectPolarItemsSettings(state, 'angleAxis', 0));
       expectLastCalledWith(spy, [
         {
-          id: expect.stringMatching('radialBar-'),
+          id: 'radial-bar-uv',
           maxBarSize: undefined,
           minAngle: 0,
           minPointSize: 0,
@@ -467,7 +467,7 @@ describe('<RadialBar />', () => {
 
     const renderTestCase = createSelectorTestCase(({ children }) => (
       <RadialBarChart width={500} height={500} data={data}>
-        <RadialBar isAnimationActive={false} dataKey="pv" minAngle={30} />
+        <RadialBar id="radial-bar-min-angle" isAnimationActive={false} dataKey="pv" minAngle={30} />
         {children}
       </RadialBarChart>
     ));
@@ -476,7 +476,7 @@ describe('<RadialBar />', () => {
       const { spy } = renderTestCase(state => selectPolarItemsSettings(state, 'angleAxis', 0));
       expectLastCalledWith(spy, [
         {
-          id: expect.stringMatching('radialBar-'),
+          id: 'radial-bar-min-angle',
           maxBarSize: undefined,
           minAngle: 30,
           minPointSize: 0,
@@ -511,7 +511,7 @@ describe('<RadialBar />', () => {
       const negativeSettings: RadialBarSettings = { ...radialBarSettings, minAngle: -30 };
       const negativeRenderTestCase = createSelectorTestCase(({ children }) => (
         <RadialBarChart width={500} height={500} data={data}>
-          <RadialBar isAnimationActive={false} dataKey="pv" minAngle={-30} />
+          <RadialBar id="radial-bar-min-angle" isAnimationActive={false} dataKey="pv" minAngle={-30} />
           {children}
         </RadialBarChart>
       ));
@@ -618,7 +618,7 @@ describe('<RadialBar />', () => {
       <RadialBarChart width={500} height={500} data={PageData}>
         <PolarAngleAxis dataKey="pv" type="number" axisLineType="circle" />
         <PolarRadiusAxis dataKey="name" orientation="middle" type="category" angle={90} />
-        <RadialBar isAnimationActive={false} dataKey="pv" />
+        <RadialBar id="my-radial-bar" isAnimationActive={false} dataKey="pv" />
         {children}
       </RadialBarChart>
     ));
@@ -627,7 +627,7 @@ describe('<RadialBar />', () => {
       const { spy } = renderTestCase(state => selectPolarItemsSettings(state, 'angleAxis', 0));
       expectLastCalledWith(spy, [
         {
-          id: expect.stringMatching('radialBar-'),
+          id: 'my-radial-bar',
           angleAxisId: 0,
           barSize: undefined,
           data: undefined,
@@ -1004,7 +1004,7 @@ describe('<RadialBar />', () => {
 
     const renderTestCase = createSelectorTestCase(({ children }) => (
       <RadialBarChart width={500} height={500} data={ringsData}>
-        <RadialBar isAnimationActive={false} dataKey="rings" />
+        <RadialBar id="my-radial-bar" isAnimationActive={false} dataKey="rings" />
         <PolarGrid gridType="circle" />
         <PolarAngleAxis type="number" />
         <PolarRadiusAxis type="category" stroke="black" />
@@ -1016,7 +1016,7 @@ describe('<RadialBar />', () => {
       const { spy } = renderTestCase(state => selectPolarItemsSettings(state, 'angleAxis', 0));
       expectLastCalledWith(spy, [
         {
-          id: expect.stringMatching('radialBar-'),
+          id: 'my-radial-bar',
           angleAxisId: 0,
           barSize: undefined,
           data: undefined,
@@ -1477,7 +1477,7 @@ describe('<RadialBar />', () => {
       createSelectorTestCase(({ children }) => (
         <RadialBarChart width={400} height={400} data={dataWithNull} innerRadius={20} outerRadius={180}>
           <PolarAngleAxis type="number" domain={[0, 100]} />
-          <RadialBar isAnimationActive={false} dataKey="value" minPointSize={minPointSize} />
+          <RadialBar id="radial-bar-value" isAnimationActive={false} dataKey="value" minPointSize={minPointSize} />
           {children}
         </RadialBarChart>
       ));
