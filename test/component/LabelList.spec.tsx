@@ -329,4 +329,33 @@ describe('<LabelList />', () => {
       );
     });
   });
+
+  describe('bars with negative values in a vertical BarChart', () => {
+    const data = [
+      { name: 'gain', value: 50, label: 'net change' },
+      { name: 'loss', value: -50, label: 'net change' },
+    ];
+
+    // In jsdom every word measures 0 px wide, so a label wraps only when its width is not positive
+    it.each(['top', 'bottom', 'center', 'insideLeft', 'insideRight'] as const)(
+      'keeps a label on one line at position "%s" like the label of a positive bar',
+      position => {
+        const { container } = render(
+          <BarChart width={500} height={300} data={data} layout="vertical">
+            <XAxis type="number" />
+            <YAxis type="category" dataKey="name" />
+            <Bar dataKey="value" isAnimationActive={false}>
+              <LabelList dataKey="label" position={position} />
+            </Bar>
+          </BarChart>,
+        );
+        const labels = container.querySelectorAll('.recharts-label-list text');
+        expect(labels).toHaveLength(2);
+        labels.forEach(label => {
+          expect(label.querySelectorAll('tspan')).toHaveLength(1);
+          expect(Number(label.getAttribute('width'))).toBeGreaterThan(0);
+        });
+      },
+    );
+  });
 });
