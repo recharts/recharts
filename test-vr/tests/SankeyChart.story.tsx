@@ -74,3 +74,19 @@ export const SankeyKeepIntermediateNodesOutOfSkippedDepthLinks = () => {
     </Sankey>
   );
 };
+
+export const SankeyDefaultIndexNode = () => {
+  return (
+    <Sankey width={1000} height={500} data={data}>
+      <Tooltip defaultIndex="node-2" />
+    </Sankey>
+  );
+};
+
+export const SankeyDefaultIndexLink = () => {
+  return (
+    <Sankey width={1000} height={500} data={data}>
+      <Tooltip defaultIndex="link-1" />
+    </Sankey>
+  );
+};

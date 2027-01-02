@@ -24,3 +24,13 @@ testWithThemes('Sankey should keep intermediate nodes out of skipped-depth links
   const component = await mountStory('SankeyChart/SankeyKeepIntermediateNodesOutOfSkippedDepthLinks');
   await expect(component).toHaveScreenshot();
 });
+
+testWithThemes('Sankey shows the tooltip at the default node index', async ({ mountStory }) => {
+  const component = await mountStory('SankeyChart/SankeyDefaultIndexNode');
+  await expect(component).toHaveScreenshot();
+});
+
+testWithThemes('Sankey shows the tooltip at the default link index', async ({ mountStory }) => {
+  const component = await mountStory('SankeyChart/SankeyDefaultIndexLink');
+  await expect(component).toHaveScreenshot();
+});
