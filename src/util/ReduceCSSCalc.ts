@@ -6,10 +6,10 @@ import { isNan } from './DataUtils';
  */
 const MULTIPLY_OR_DIVIDE_REGEX = /(-?(?:\d+(?:\.\d+)?|\.\d+)[a-zA-Z%]*)([*/])(-?(?:\d+(?:\.\d+)?|\.\d+)[a-zA-Z%]*)/;
 const ADD_OR_SUBTRACT_REGEX = /(-?(?:\d+(?:\.\d+)?|\.\d+)[a-zA-Z%]*)([+-])(-?(?:\d+(?:\.\d+)?|\.\d+)[a-zA-Z%]*)/;
-const CSS_LENGTH_UNIT_REGEX = /^(px|cm|vh|vw|em|rem|%|mm|in|pt|pc|ex|ch|vmin|vmax|Q)$/;
+const CSS_LENGTH_UNIT_REGEX = /^(px|cm|vh|vw|em|rem|%|mm|in|pt|pc|ex|ch|vmin|vmax|q)$/;
 const NUM_SPLIT_REGEX = /(-?(?:\d+(?:\.\d+)?|\.\d+))([a-zA-Z%]+)?/;
 
-const FIXED_CSS_LENGTH_UNITS = ['cm', 'mm', 'pt', 'pc', 'in', 'Q', 'px'] as const;
+const FIXED_CSS_LENGTH_UNITS = ['cm', 'mm', 'pt', 'pc', 'in', 'q', 'px'] as const;
 
 type SupportedUnits = (typeof FIXED_CSS_LENGTH_UNITS)[number];
 
@@ -19,7 +19,7 @@ const CONVERSION_RATES: Record<SupportedUnits, number> = {
   pt: 96 / 72,
   pc: 96 / 6,
   in: 96,
-  Q: 96 / (2.54 * 40),
+  q: 96 / (2.54 * 40),
   px: 1,
 };
 
@@ -41,7 +41,7 @@ class DecimalCSS {
       return DecimalCSS.NaN;
     }
 
-    return new DecimalCSS(parseFloat(numStr), unit ?? '');
+    return new DecimalCSS(parseFloat(numStr), unit?.toLowerCase() ?? '');
   }
 
   static NaN = new DecimalCSS(NaN, '');

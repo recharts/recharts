@@ -135,7 +135,7 @@ describe('<Text />', () => {
     expect(tspan).toHaveAttribute('dy', '0.25em');
   });
 
-  test.each([20, '20px'])('centers a single line vertically when lineHeight is %s', lineHeight => {
+  test.each([20, '20px', '20PX'])('centers a single line vertically when lineHeight is %s', lineHeight => {
     const { container } = render(
       <Surface width={300} height={300}>
         <Text x={10} y={10} verticalAnchor="middle" lineHeight={lineHeight}>
