@@ -333,9 +333,8 @@ const getTickLineCoord = (
   y2: number;
 } => {
   const { cx, cy, radius, orientation, tickSize } = props;
-  const tickLineSize = tickSize || 8;
   const p1 = polarToCartesian(cx, cy, radius, data.coordinate);
-  const p2 = polarToCartesian(cx, cy, radius + (orientation === 'inner' ? -1 : 1) * tickLineSize, data.coordinate);
+  const p2 = polarToCartesian(cx, cy, radius + (orientation === 'inner' ? -1 : 1) * tickSize, data.coordinate);
 
   return { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y };
 };

@@ -1434,6 +1434,41 @@ describe('<PolarAngleAxis />', () => {
       expect(Number(tickLine.getAttribute('y1'))).toBeCloseTo(150 - Number(expected));
     });
 
+    test('renders zero-length tick lines when tickSize=0', () => {
+      const { container } = render(
+        <RadarChart width={500} height={500} data={exampleRadarData}>
+          <Radar dataKey="value" />
+          <PolarAngleAxis dataKey="value" tickSize={0} />
+        </RadarChart>,
+      );
+
+      const tickLines = container.querySelectorAll('.recharts-polar-angle-axis-tick-line');
+      expect(tickLines).toHaveLength(exampleRadarData.length);
+      tickLines.forEach(tickLine => {
+        expect(tickLine.getAttribute('x2')).toBe(tickLine.getAttribute('x1'));
+        expect(tickLine.getAttribute('y2')).toBe(tickLine.getAttribute('y1'));
+      });
+    });
+
+    test('renders tick lines as long as tickSize', () => {
+      const { container } = render(
+        <RadarChart width={500} height={500} data={exampleRadarData}>
+          <Radar dataKey="value" />
+          <PolarAngleAxis dataKey="value" tickSize={4} />
+        </RadarChart>,
+      );
+
+      const tickLines = container.querySelectorAll('.recharts-polar-angle-axis-tick-line');
+      expect(tickLines).toHaveLength(exampleRadarData.length);
+      tickLines.forEach(tickLine => {
+        const length = Math.hypot(
+          Number(tickLine.getAttribute('x2')) - Number(tickLine.getAttribute('x1')),
+          Number(tickLine.getAttribute('y2')) - Number(tickLine.getAttribute('y1')),
+        );
+        expect(length).toBeCloseTo(4);
+      });
+    });
+
     test('renders labels in reverse if reversed=true', () => {
       const { container } = render(
         <RadarChart width={500} height={500} data={exampleRadarData}>
