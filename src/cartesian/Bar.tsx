@@ -118,6 +118,7 @@ import {
   useZoomProjection,
 } from '../animation/zoomAnimationRegistry';
 import { projectLength, projectNullablePosition, projectPosition, ZoomProjection } from '../util/zoom/projection';
+import { omitKeyAndRef } from '../util/omitKeyAndRef';
 import { ZoomDimension } from '../state/zoomSlice';
 import { RechartsFill } from '../fill/RechartsFill';
 import {
@@ -913,7 +914,7 @@ function BarRectangleWithActiveState(
       {...baseProps}
       name={baseProps.name == null ? undefined : String(baseProps.name)}
       {...entryStyleOverrides}
-      {...entry}
+      {...omitKeyAndRef(entry)}
       {...activeStyleOverrides}
       isActive={isVisuallyActive}
       option={option}
@@ -952,7 +953,7 @@ function BarRectangleNeverActive(
       {...baseProps}
       name={baseProps.name == null ? undefined : String(baseProps.name)}
       {...entryStyleOverrides}
-      {...entry}
+      {...omitKeyAndRef(entry)}
       isActive={false}
       option={shape}
       index={index}

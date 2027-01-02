@@ -54,6 +54,7 @@ import { AnimationMatchByProp, matchAppend } from '../animation/matchBy';
 import { GraphicalItemId } from '../state/graphicalItemsSlice';
 import { RegisterGraphicalItemId } from '../context/RegisterGraphicalItemId';
 import { WithIdRequired } from '../util/useUniqueId';
+import { omitKeyAndRef } from '../util/omitKeyAndRef';
 import { useCartesianChartLayout } from '../context/chartLayoutContext';
 import { RechartsTheme } from '../theme/RechartsTheme';
 import { ColorStyles2D, getColorGraphicalItems } from '../theme/themeFill';
@@ -527,7 +528,7 @@ function FunnelTrapezoids(props: FunnelTrapezoidsProps) {
               )
             : undefined;
         const { id, ...trapezoidProps }: FunnelTrapezoidProps = {
-          ...entry,
+          ...omitKeyAndRef(entry),
           fill: allOtherFunnelProps.trapezoidPaintFills?.[i] ?? entry.fill,
           ...activeStyleOverrides,
           option: trapezoidOptions,

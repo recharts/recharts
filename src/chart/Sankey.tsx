@@ -1557,12 +1557,13 @@ type ResolvedNodeStyles = ResolvedStyles & {
  * Reads the SVG props that a node or link data entry applies to its shape.
  *
  * - `id` is removed, because ids must be unique on the page and the data entry is not the only place they could come from.
+ * - `key` and `ref` are removed, because React reserves them, and throws if `ref` is a string.
  * - `target` is removed, because in a link it is the index of the target node, not the SVG `target` attribute.
  * - `d` is removed, because Sankey computes the link path. Node position and size are set after these props for the same reason.
  * @param entry entry from `data.nodes` or `data.links`
  */
 function getEntrySvgProps(entry: unknown): EntrySvgProps {
-  const { id, target, d, ...svgProps } = svgPropertiesNoEventsFromUnknown(entry) ?? {};
+  const { id, key: _key, ref, target, d, ...svgProps } = svgPropertiesNoEventsFromUnknown(entry) ?? {};
   const result: EntrySvgProps = {};
   // Skip null and undefined, so that `{ stroke: undefined }` keeps the stroke from props, the theme or the defaults.
   for (const key in svgProps) {

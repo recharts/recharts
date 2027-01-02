@@ -75,6 +75,7 @@ import { DefaultZIndexes } from '../zIndex/DefaultZIndexes';
 import { ChartData } from '../state/chartDataSlice';
 import { getClassNameFromUnknown } from '../util/getClassNameFromUnknown';
 import { WithIdRequired } from '../util/useUniqueId';
+import { omitKeyAndRef } from '../util/omitKeyAndRef';
 import { usePolarChartLayout } from '../context/chartLayoutContext';
 import {
   DataLabelColorsContextProvider,
@@ -1017,7 +1018,7 @@ function PieSectors(props: PieSectorsProps) {
           option = shape;
         }
         const sectorProps: PieSectorShapeProps = {
-          ...entry,
+          ...omitKeyAndRef(entry),
           fill: allOtherPieProps.sectorPaintFills?.[i] ?? entry.fill,
           stroke: entry.stroke,
           tabIndex: -1,
