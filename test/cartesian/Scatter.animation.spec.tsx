@@ -428,7 +428,7 @@ describe('Scatter Animation', () => {
           result.push({ ...item.prev, opacity: 1 - animationElapsedTime });
         }
       }
-      return result as ScatterPointItem[];
+      return result;
     };
 
     const MyTestCase = ({ children }: { children: ReactNode }) => {
