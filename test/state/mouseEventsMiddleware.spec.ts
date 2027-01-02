@@ -5,6 +5,7 @@ import { mouseClickAction, mouseMoveAction } from '../../src/state/mouseEventsMi
 import { HTMLMousePointer } from '../../src';
 import { getMockDomRect } from '../helper/mockGetBoundingClientRect';
 import { mouseLeaveChart } from '../../src/state/tooltipSlice';
+import { touchStartAction } from '../../src/state/touchEventsMiddleware';
 import { setEventSettings } from '../../src/state/eventSettingsSlice';
 
 function createMockMousePointer(x: number, y: number): HTMLMousePointer {
@@ -101,6 +102,31 @@ describe('mouseMoveMiddleware', () => {
 
     store.dispatch(mouseLeaveChart());
 
+    expect(clearTimeoutSpy).toHaveBeenCalledWith(timeoutId);
+  });
+
+  it('should cancel the pending requestAnimationFrame when a finger touches the chart', () => {
+    store.dispatch(mouseMoveAction(createMockMousePointer(100, 100)));
+    expect(vi.getTimerCount()).toBe(1);
+
+    store.dispatch(touchStartAction(1));
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('should cancel a preserved mousemove cooldown when a finger touches the chart', () => {
+    store.dispatch(setEventSettings({ throttleDelay: 50, throttledEvents: 'all' }));
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
+
+    store.dispatch(mouseMoveAction(createMockMousePointer(100, 100)));
+    const timeoutId = setTimeoutSpy.mock.results[0]?.value;
+    expect(timeoutId).toBeDefined();
+
+    store.dispatch(mouseLeaveChart({ preserveMoveCooldown: true }));
+    expect(clearTimeoutSpy).not.toHaveBeenCalledWith(timeoutId);
+
+    store.dispatch(touchStartAction(1));
     expect(clearTimeoutSpy).toHaveBeenCalledWith(timeoutId);
   });
 });

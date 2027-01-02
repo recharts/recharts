@@ -21,7 +21,7 @@ import { focusAction, keyDownAction, blurAction } from '../state/keyboardEventsM
 import { useReportScale } from '../util/useReportScale';
 import { ExternalMouseEvents } from './types';
 import { externalEventAction } from '../state/externalEventsMiddleware';
-import { touchEventAction, touchStartAction } from '../state/touchEventsMiddleware';
+import { isPenPanTouch, touchEventAction, touchStartAction } from '../state/touchEventsMiddleware';
 import { ChartElementContext, createChartElementHost, MutableChartElementHost } from '../context/chartElementContext';
 import { TooltipPortalContext } from '../context/tooltipPortalContext';
 import { LegendPortalContext } from '../context/legendPortalContext';
@@ -53,6 +53,34 @@ export type RechartsWrapperProps = ExternalMouseEvents & {
    */
   dispatchTouchEvents?: boolean;
 };
+
+/**
+ * Chart elements such as a Brush or axis labels can be placed over the plot area. The pointer is then not pointing
+ * at the data behind them, so it should not show the tooltip there. Any element with this attribute is treated so.
+ * This attribute is a public behavior hook: custom elements may use it to ask for this behavior.
+ */
+function isOnPlotOverlay(target: EventTarget | null | undefined): boolean {
+  return target instanceof Element && target.closest('[data-recharts-plot-overlay]') != null;
+}
+
+/**
+ * The target of a touch is the element where it started, even after the finger moves away from it.
+ * A finger that started on a draggable overlay, such as the Brush, is dragging it wherever it moves.
+ * Otherwise only the element that is under the finger now matters.
+ */
+function isTouchOnPlotOverlay(e: React.TouchEvent<HTMLDivElement>): boolean {
+  if (
+    isOnPlotOverlay(e.target) &&
+    e.target instanceof Element &&
+    e.target.closest('[data-recharts-zoom-interaction-island]') != null
+  ) {
+    return true;
+  }
+  const touch = e.touches?.[0];
+  return (
+    touch != null && isOnPlotOverlay(e.currentTarget.ownerDocument.elementFromPoint?.(touch.clientX, touch.clientY))
+  );
+}
 
 const EventSynchronizer = (): ReactNode => {
   useSynchronisedEventsFromOtherCharts();
@@ -269,6 +297,10 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnClick = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
+        if (isOnPlotOverlay(e.target)) {
+          dispatch(externalEventAction({ handler: onClick, reactEvent: e }));
+          return;
+        }
         if (usesAxisHover && 'pointerType' in e.nativeEvent && e.nativeEvent.pointerType === 'touch') {
           // A tap can generate a mouseleave as the browser restores the mouse cursor's hover target.
           // Keep the tapped value until a pointer interaction outside the chart.
@@ -296,7 +328,10 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnMouseEnter = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
-        dispatch(mouseMoveAction(e));
+        // Prevented while a pen pans the chart, as for mousemove below.
+        if (!e.defaultPrevented) {
+          dispatch(isOnPlotOverlay(e.target) ? mouseLeaveChart() : mouseMoveAction(e));
+        }
         dispatch(externalEventAction({ handler: onMouseEnter, reactEvent: e }));
       },
       [dispatch, onMouseEnter],
@@ -317,7 +352,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
         // A move whose default is already prevented was handled closer to the target, such as by the
         // zoom pointer gesture while it pans, so it is not a tooltip move.
         if (!e.defaultPrevented) {
-          dispatch(mouseMoveAction(e));
+          dispatch(isOnPlotOverlay(e.target) ? mouseLeaveChart() : mouseMoveAction(e));
         }
         dispatch(externalEventAction({ handler: onMouseMove, reactEvent: e }));
       },
@@ -412,8 +447,15 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
      */
     const myOnTouchMove = useCallback(
       (e: React.TouchEvent<HTMLDivElement>) => {
-        if (dispatchTouchEvents) {
-          dispatch(touchEventAction(e));
+        if (dispatchTouchEvents && !isPenPanTouch(e.nativeEvent)) {
+          const onOverlay = isTouchOnPlotOverlay(e);
+          // The middleware shows no tooltip for two fingers, but it must know about them even over an overlay.
+          if (!onOverlay || e.touches?.length > 1) {
+            dispatch(touchEventAction(e));
+          }
+          if (onOverlay) {
+            dispatch(mouseLeaveChart());
+          }
         }
         dispatch(externalEventAction({ handler: onTouchMove, reactEvent: e }));
       },

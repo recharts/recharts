@@ -234,9 +234,29 @@ describe('tree-shaking: zoom is opt-in', () => {
     }, 60_000);
   }
 
+  it('ZoomAnnouncements bundles no gestures', async () => {
+    const bundledZoomModules = await getBundledZoomModules([
+      'LineChart',
+      'Line',
+      'XAxis',
+      'YAxis',
+      'ZoomAnnouncements',
+    ]);
+    expect(bundledZoomModules).toContain('chart/zoom/ZoomAnnouncements.tsx');
+    expect(bundledZoomModules.filter(module => gestureModules.includes(module))).toEqual([]);
+  });
+
   it('bundles the merged gesture settings only when a zoom hook reads them', async () => {
     const bundledZoomModules = await getBundledZoomModules(['LineChart', 'Line', 'XAxis', 'YAxis', 'useZoomGestures']);
     expect(bundledZoomModules).toContain('chart/zoom/zoomGestureSelectors.ts');
+  }, 60_000);
+
+  it('bundles the visible data range only with the hook or the Brush that reads it', async () => {
+    const chart = ['LineChart', 'Line', 'XAxis', 'YAxis'];
+    const visibleDataModule = 'util/zoom/dataIndexViewport.ts';
+    expect(await getBundledZoomModules([...chart, 'useVisibleDataRange'])).toContain(visibleDataModule);
+    expect(await getBundledZoomModules([...chart, 'Brush'])).toContain(visibleDataModule);
+    expect(await getBundledZoomModules([...chart, 'useZoom', 'ZoomAndPan'])).not.toContain(visibleDataModule);
   }, 60_000);
 
   it('bundles the zoom-aware animation when useZoom is imported', async () => {

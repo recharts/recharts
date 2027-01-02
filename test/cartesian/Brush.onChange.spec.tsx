@@ -159,6 +159,34 @@ describe('onChange of a Brush without ZoomAndPan', () => {
     expect(viewport().x).toEqual({ start: 0.18, end: 0.62 });
   });
 
+  it('keeps the selected end when the app passes back only the start index', () => {
+    const onChange = vi.fn();
+    function ControlledStart() {
+      const [start, setStart] = useState(0);
+      return (
+        <Chart>
+          <Brush
+            startIndex={start}
+            gap={2}
+            onChange={next => {
+              onChange(next);
+              setStart(next.startIndex);
+            }}
+          />
+        </Chart>
+      );
+    }
+    const { getAllByRole } = render(<ControlledStart />);
+    const [left, right] = getAllByRole('slider');
+    assertNotNull(left);
+    assertNotNull(right);
+    fireEvent.keyDown(right, { key: 'ArrowLeft' });
+    fireEvent.keyDown(left, { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenLastCalledWith({ startIndex: 2, endIndex: 8 });
+    expect(right).toHaveAttribute('aria-valuenow', '8');
+    expect(viewport().x).toEqual({ start: 0.2, end: 0.8 });
+  });
+
   it('moves an end on the last data point to the new last one when data is added', () => {
     const onChange = vi.fn();
     const chart = (data: ReadonlyArray<Point>) => (
@@ -269,4 +297,73 @@ describe('startIndex and endIndex on a number axis', () => {
     expect(viewport().x.start).toBeCloseTo(0.2);
     expect(viewport().x.end).toBe(1);
   });
+});
+
+// https://github.com/recharts/recharts/issues/4635
+describe('number of selected data points when the whole Brush window is dragged', () => {
+  const months: ReadonlyArray<{ name: string; uv: number }> = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ].map((name, index) => ({ name, uv: index + 1 }));
+  const chartWidth = 610;
+
+  function drag(element: Element | null | undefined, distance: number, steps: number) {
+    assertNotNull(element);
+    fireEvent.mouseDown(element, { clientX: 0 });
+    for (let step = 1; step <= steps; step++) {
+      fireEvent.mouseMove(window, { clientX: (distance * step) / steps });
+    }
+    fireEvent.mouseUp(window);
+  }
+
+  // The right traveller is released between two data points, not exactly on one
+  it.each([
+    { travellerDistance: -45, selected: ['Jan', 'Nov'], selectedAtTheEnd: ['Feb', 'Dec'], count: 11 },
+    { travellerDistance: -426, selected: ['Jan', 'Apr'], selectedAtTheEnd: ['Sep', 'Dec'], count: 4 },
+  ])(
+    'selects $count points at the end of the chart, and the original ones after dragging back',
+    ({ travellerDistance, selected, selectedAtTheEnd, count }) => {
+      const onChange = vi.fn();
+      const { container } = render(
+        <LineChart width={chartWidth} height={300} data={months} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+          <XAxis dataKey="name" />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Brush onChange={onChange} />
+          <Probe />
+        </LineChart>,
+      );
+      const selections = () =>
+        onChange.mock.calls.map(([{ startIndex, endIndex }]) => ({
+          names: [months[startIndex]?.name, months[endIndex]?.name],
+          count: endIndex - startIndex + 1,
+        }));
+
+      drag(container.querySelectorAll('.recharts-brush-traveller')[1], travellerDistance, 1);
+      expect(selections()).toEqual([{ names: selected, count }]);
+      const widthBefore = viewport().x.end - viewport().x.start;
+
+      onChange.mockClear();
+      drag(container.querySelector('.recharts-brush-slide'), chartWidth, 61);
+
+      expect(selections().at(-1)).toEqual({ names: selectedAtTheEnd, count });
+      expect(viewport().x.end - viewport().x.start).toBeCloseTo(widthBefore);
+      // While the window moves smoothly between data points it can have one point less inside, but never more.
+      const counts = selections().map(selection => selection.count);
+      expect(Math.max(...counts)).toBe(count);
+      expect(Math.min(...counts)).toBeGreaterThanOrEqual(count - 1);
+
+      drag(container.querySelector('.recharts-brush-slide'), -chartWidth, 61);
+      expect(selections().at(-1)).toEqual({ names: selected, count });
+    },
+  );
 });

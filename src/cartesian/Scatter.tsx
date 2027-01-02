@@ -57,7 +57,7 @@ import { selectScatterPoints } from '../state/selectors/scatterSelectors';
 import { useAppSelector } from '../state/hooks';
 import { RechartsRootState } from '../state/store';
 import { BaseAxisWithScale, implicitZAxis, ZAxisWithScale } from '../state/selectors/axisSelectors';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
 import { selectActiveRowIndex } from '../state/selectors/activeRowSelectors';
 import { SetLegendPayload } from '../state/SetLegendPayload';
 import { DATA_ITEM_GRAPHICAL_ITEM_ID_ATTRIBUTE_NAME } from '../util/Constants';
@@ -544,25 +544,28 @@ const SetScatterTooltipEntrySettings = React.memo(
     tooltipType,
     id,
   }: InputRequiredToComputeTooltipEntrySettings) => {
-    const tooltipEntrySettings: TooltipPayloadConfiguration = {
-      // Frozen, because the store freezes what it is given: it would walk through the payload of every point.
-      dataDefinedOnItem: points && Object.freeze(points.map((p: ScatterPointItem) => p.tooltipPayload)),
-      getPosition: index => points?.[Number(index)]?.tooltipPosition,
-      settings: {
-        stroke,
-        strokeWidth,
-        fill,
-        nameKey: undefined,
-        dataKey,
-        name: getTooltipNameProp(name, dataKey),
-        hide,
-        type: tooltipType,
-        color: fill,
-        unit: '', // why doesn't Scatter support unit?
-        formatter,
-        graphicalItemId: id,
-      },
-    };
+    const tooltipEntrySettings: TooltipPayloadConfiguration = useMemo(
+      () => ({
+        // Frozen, because the store freezes what it is given: it would walk through the payload of every point.
+        dataDefinedOnItem: points && Object.freeze(points.map((p: ScatterPointItem) => p.tooltipPayload)),
+        getPosition: index => points?.[Number(index)]?.tooltipPosition,
+        settings: {
+          stroke,
+          strokeWidth,
+          fill,
+          nameKey: undefined,
+          dataKey,
+          name: getTooltipNameProp(name, dataKey),
+          hide,
+          type: tooltipType,
+          color: fill,
+          unit: '', // why doesn't Scatter support unit?
+          formatter,
+          graphicalItemId: id,
+        },
+      }),
+      [points, stroke, strokeWidth, fill, dataKey, name, hide, tooltipType, formatter, id],
+    );
     return <SetTooltipEntrySettings tooltipEntrySettings={tooltipEntrySettings} />;
   },
 );
@@ -1297,7 +1300,7 @@ function ScatterImpl(
 
   const { needClip } = useNeedsClip(xAxisId, yAxisId);
   const cells = useMemo(() => findAllByType(props.children, Cell), [props.children]);
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
 
   const points = useAppSelector(state => {
     return selectScatterPoints(
@@ -1392,7 +1395,7 @@ function ScatterFn(propsWithFillObject: Props) {
     },
     defaultScatterProps,
   );
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   return (
     <RegisterGraphicalItemId id={props.id} type="scatter">
       {id => (

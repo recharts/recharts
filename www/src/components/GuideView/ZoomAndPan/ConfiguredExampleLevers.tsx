@@ -1,4 +1,4 @@
-import type { ZoomAxis } from 'recharts';
+import type { ZoomAxis, ChartRegion } from 'recharts';
 import type { Lever } from '../../Shared/levers/Levers.tsx';
 import { createCheckboxLever, createRangeLever, createSelectLever } from '../../Shared/levers/Levers.tsx';
 import { configuredExampleDefaultState, type ConfiguredExampleProps } from './ConfiguredExample.tsx';
@@ -14,6 +14,8 @@ type LegacyConfiguredExampleState = ConfiguredExampleProps & {
   minZoom?: number;
   /** Renamed to `keyboardPanStep`. */
   panStep?: number;
+  /** Replaced by `regions`. */
+  axisInteractions?: boolean;
 };
 
 export function migrateConfiguredExampleState(legacy: LegacyConfiguredExampleState): ConfiguredExampleProps {
@@ -22,11 +24,12 @@ export function migrateConfiguredExampleState(legacy: LegacyConfiguredExampleSta
     'axis' in legacy ||
     'zoomLimits' in legacy ||
     'minZoom' in legacy ||
-    'panStep' in legacy
+    'panStep' in legacy ||
+    'axisInteractions' in legacy
   )) {
     return legacy;
   }
-  const { zoomAxis, axis, zoomLimits, minZoom, panStep, ...current } = legacy;
+  const { zoomAxis, axis, zoomLimits, minZoom, panStep, axisInteractions, ...current } = legacy;
   const maxZoom = zoomLimits?.maxZoom ?? current.maxZoom;
   const preset = current.preset ?? axis ?? zoomAxis;
   return {
@@ -34,7 +37,33 @@ export function migrateConfiguredExampleState(legacy: LegacyConfiguredExampleSta
     ...(preset != null ? { preset } : {}),
     ...(typeof maxZoom === 'number' ? { maxZoom } : {}),
     ...(typeof panStep === 'number' && current.keyboardPanStep == null ? { keyboardPanStep: panStep } : {}),
+    ...(axisInteractions === false && current.regions == null ? { regions: ['plot'] } : {}),
   };
+}
+
+/** The example has no Brush, so it has no control for the `'brush'` region. */
+type ExampleRegion = Exclude<ChartRegion, 'brush'>;
+
+const regionDescriptions: Record<ExampleRegion, string> = {
+  plot: 'Wheel, drag, click and touch over the plot.',
+  xAxis: 'The same over the x axis, changing only x.',
+  yAxis: 'The same over the y axis, changing only y.',
+};
+
+function createRegionLever(region: ExampleRegion): Lever<ConfiguredExampleProps> {
+  return createCheckboxLever<ConfiguredExampleProps>({
+    key: `regions-${region}`,
+    label: `regions: ${region}`,
+    description: regionDescriptions[region],
+    getValue: state => (state.regions ?? configuredExampleDefaultState.regions).includes(region),
+    onChange: (checked, state) => {
+      const current = state.regions ?? configuredExampleDefaultState.regions;
+      return {
+        ...state,
+        regions: configuredExampleDefaultState.regions.filter(r => (r === region ? checked : current.includes(r))),
+      };
+    },
+  });
 }
 
 const configuredExampleLevers = [
@@ -64,13 +93,9 @@ const configuredExampleLevers = [
     getValue: state => state.pointer !== false,
     onChange: (pointer, state) => ({ ...state, pointer }),
   }),
-  createCheckboxLever<ConfiguredExampleProps>({
-    key: 'axisInteractions',
-    label: 'axisInteractions',
-    description: 'Wheel, drag and pinch over the axis bands change only that axis.',
-    getValue: state => state.axisInteractions ?? configuredExampleDefaultState.axisInteractions,
-    onChange: (axisInteractions, state) => ({ ...state, axisInteractions }),
-  }),
+  createRegionLever('plot'),
+  createRegionLever('xAxis'),
+  createRegionLever('yAxis'),
   createCheckboxLever<ConfiguredExampleProps>({
     key: 'keyboard',
     label: 'keyboard',

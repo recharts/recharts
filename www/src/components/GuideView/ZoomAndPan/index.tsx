@@ -53,6 +53,16 @@ export function ZoomAndPanGuide() {
         stackBlitzTitle="Recharts zoom and pan quick start"
       />
 
+      <h2>Screen reader announcements</h2>
+      <p>
+        Pass <code>announce</code> to <code>ZoomAndPan</code> to describe the visible window after zooming, panning or
+        resetting. Focus the chart above and try <code>+</code>, <code>Shift</code> + right arrow and <code>0</code>.
+        The formatter receives both axes as fractions of their full domains, like <code>useZoom().viewport</code>.
+        Return a message in your users’ language. A polite live region announces it once the viewport stops changing, so
+        holding down a key produces a single update. Omit <code>announce</code> to leave it off. Without{' '}
+        <code>ZoomAndPan</code>, render <code>&lt;ZoomAnnouncements announce={'{…}'} /&gt;</code> next to your gestures.
+      </p>
+
       <h2>Gestures</h2>
       <p>
         The table lists each input, what it does by default, and the props that control it. None of this behavior is
@@ -102,8 +112,8 @@ export function ZoomAndPanGuide() {
             </td>
           </tr>
           <tr>
-            <td>Shift + drag the plot</td>
-            <td>Draws a rectangle and zooms into it.</td>
+            <td>Shift + drag the plot or an axis</td>
+            <td>Draws a rectangle and zooms into it. Over an axis, selects a range of only that axis.</td>
             <td>
               <code>pointer</code>, <code>onSelect</code>, <code>selectionClassName</code>, <code>selectionStyle</code>
             </td>
@@ -112,12 +122,26 @@ export function ZoomAndPanGuide() {
             <td>Wheel or drag over an axis</td>
             <td>As over the plot, but only for that axis.</td>
             <td>
-              <code>axisInteractions</code>
+              <code>regions</code>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              Wheel over a <code>Brush</code>
+            </td>
+            <td>
+              Off by default. With <code>{`'brush'`}</code> in <code>regions</code>, as over the axis of the Brush.
+            </td>
+            <td>
+              <code>regions</code>
             </td>
           </tr>
           <tr>
             <td>Double-click, double-tap</td>
-            <td>Resets the view. Over an axis, resets only that axis.</td>
+            <td>
+              Resets the view. Over an axis, or a Brush with <code>{`'brush'`}</code> in <code>regions</code>, resets
+              only that axis.
+            </td>
             <td>
               <code>pointer</code>, <code>touch</code>
             </td>
@@ -182,10 +206,10 @@ export function ZoomAndPanGuide() {
       </p>
       <p>
         With a matching <code>Ctrl</code> or <code>Cmd</code> binding, including the default trackpad pinch binding, the
-        page neither scrolls nor zooms while the pointer is over the plot or, with <code>axisInteractions</code>, an
-        axis, also when the chart is at a zoom limit. Without those keys, the page scrolls where the viewport cannot
-        change, for example when panning past an edge. A continuous scroll that reaches such a limit stays with the
-        chart, so the page does not jump; scroll again after a short pause to move the page.
+        page neither scrolls nor zooms while the pointer is over one of the <code>regions</code>, by default the plot
+        and the axes, also when the chart is at a zoom limit. Without those keys, the page scrolls where the viewport
+        cannot change, for example when panning past an edge. A continuous scroll that reaches such a limit stays with
+        the chart, so the page does not jump; scroll again after a short pause to move the page.
       </p>
       <p>
         The zoom is proportional to the size of the scroll. <code>zoomFactor</code> is the factor of one notch of a
@@ -232,9 +256,11 @@ export function ZoomAndPanGuide() {
   }}
   touch={{
     ...defaultZoomTouchBindings,
-    twoFingers: [{ scale: 'zoom' }], // pinch without panning
-    doubleTap: [{ action: 'zoomIn' }],
-    doubleTapDrag: [{ action: 'select' }],
+    zoom: [{ kind: 'twoFingers' }],
+    pan: [], // pinch without panning
+    select: [{ kind: 'doubleTapDrag' }],
+    zoomIn: [{ kind: 'doubleTap' }],
+    reset: [],
   }}
 />`}</pre>
       <p>
@@ -279,17 +305,20 @@ export function ZoomAndPanGuide() {
       <pre>{`// Select with a plain drag instead of panning.
 <ZoomAndPan pointer={{ ...defaultZoomPointerBindings, pan: [], select: [{ kind: 'drag' }] }} />`}</pre>
       <p>
-        Touch bindings configure <code>oneFingerDrag</code>, <code>twoFingers</code>, <code>doubleTap</code> and{' '}
-        <code>doubleTapDrag</code>. Scale and translation can be enabled separately for two fingers, but handling either
-        claims the whole touch gesture from page scrolling. A one-finger pan can be limited to the plot or axis bands.
-        Double-tap can <code>reset</code>, <code>zoomIn</code> or <code>zoomOut</code>; double-tap-drag can{' '}
-        <code>zoom</code>, <code>pan</code> or <code>select</code>. Tooltip input is configured separately.
+        Touch actions <code>zoom</code> and <code>pan</code> accept <code>twoFingers</code> and{' '}
+        <code>doubleTapDrag</code> bindings, and <code>pan</code> also accepts <code>oneFingerDrag</code>.{' '}
+        <code>select</code> accepts <code>doubleTapDrag</code>; <code>zoomIn</code>, <code>zoomOut</code> and{' '}
+        <code>reset</code> accept <code>doubleTap</code>. Two fingers can zoom and pan at the same time, and binding
+        either claims the whole touch gesture from page scrolling. Limit a <code>oneFingerDrag</code> to some of the{' '}
+        <code>{`'plot'`}</code>, <code>{`'xAxis'`}</code> and <code>{`'yAxis'`}</code> with its <code>regions</code>.
+        Tooltip input is configured separately.
       </p>
       <pre>{`// Pan with one finger and select with double-tap-drag.
 <ZoomAndPan touch={{
   ...defaultZoomTouchBindings,
-  oneFingerDrag: [{ action: 'pan' }],
-  doubleTapDrag: [{ action: 'select' }],
+  zoom: [{ kind: 'twoFingers' }],
+  pan: [{ kind: 'twoFingers' }, { kind: 'oneFingerDrag' }],
+  select: [{ kind: 'doubleTapDrag' }],
 }} />`}</pre>
 
       <h2>Configuration</h2>
@@ -299,6 +328,20 @@ export function ZoomAndPanGuide() {
         changes. Over an axis band a binding changes only that axis, and does nothing when its <code>axis</code> leaves
         it out. The keyboard pan actions name their dimension, so they take no <code>axis</code>.
       </p>
+      <p>
+        The <code>regions</code> say where wheel, pointer and touch gestures may start: over the <code>{`'plot'`}</code>
+        , the <code>{`'xAxis'`}</code> or the <code>{`'yAxis'`}</code>, by default all three, or over a{' '}
+        <code>{`'brush'`}</code>. Elsewhere the input is left to the page. The keyboard has no region. To use different
+        inputs in different regions, render a component for each:
+      </p>
+      <pre>{`import { defaultZoomWheelBindings, ZoomWheel } from 'recharts';
+
+// Over the y axis the wheel zooms with or without Ctrl or Cmd. Over the plot it needs one of them, as usual.
+<ZoomWheel
+  regions={['yAxis']}
+  bindings={{ ...defaultZoomWheelBindings, zoom: [{}, ...defaultZoomWheelBindings.zoom] }}
+/>
+<ZoomWheel regions={['plot']} />`}</pre>
       <p>
         To zoom and pan only one dimension, spread one of the exported presets. Each has the bindings of every gesture:{' '}
         <code>zoomBindingsXY</code> is the defaults, and <code>zoomBindingsX</code> and <code>zoomBindingsY</code> are
@@ -357,6 +400,11 @@ export function ZoomAndPanGuide() {
         <code>{`<ZoomWheel bindings={zoomBindingsX.wheel} />`}</code>. Touch is the largest gesture, so a chart for
         desktop only saves the most by leaving it out.
       </p>
+      <p>
+        <code>ZoomAndPan</code> is only a shortcut: it renders these four components, and{' '}
+        <code>&lt;ZoomAnnouncements /&gt;</code> when you pass <code>announce</code>. A chart works the same whether you
+        use <code>ZoomAndPan</code> or the components it renders.
+      </p>
       <CodeEditorWithPreview
         Component={SingleGesturesExample}
         sourceCode={singleGesturesExampleSource}
@@ -391,9 +439,19 @@ export function ZoomAndPanGuide() {
         <code>useZoom()</code>.
       </p>
       <p>
-        Two things depend on <code>ZoomAndPan</code>. With it, the value axis keeps the domain of all the data, and the
-        Brush zooms in up to its <code>maxZoom</code>. With only a Brush, the value axis fits the visible data, and the
+        Two things depend on the zoom gestures. With <code>ZoomAndPan</code>, or any single gesture such as{' '}
+        <code>ZoomWheel</code>, the value axis keeps the domain of all the data, and the Brush zooms in up to the
+        largest <code>maxZoom</code> of the gestures. With only a Brush, the value axis fits the visible data, and the
         Brush zooms in up to one data point.
+      </p>
+      <p>
+        By default the wheel over a Brush is left to the page, also when the Brush is placed over the plot. Add{' '}
+        <code>{`'brush'`}</code> to the <code>regions</code> of <code>ZoomAndPan</code>, as in this example, to zoom and
+        pan there too, with the same keys as over the plot. The wheel then changes only the axis of the Brush, around
+        the position under the pointer, or around the nearest edge of the window when the pointer is outside it. A
+        double-click or double-tap resets that axis. Dragging always moves the Brush itself, and a touch pinch over it
+        is not supported. The Brush follows the axis that the zoom gestures name. When they name different axes, it
+        follows the default axis, in either JSX order.
       </p>
       <CodeEditorWithPreview
         Component={BrushOverviewExample}
@@ -428,6 +486,28 @@ export function ZoomAndPanGuide() {
   }, []);
   return null;
 }`}</pre>
+
+      <h2>The visible rows</h2>
+      <p>
+        <code>useVisibleDataRange()</code> returns which rows of the chart <code>data</code> are visible, as{' '}
+        <code>{`{ startIndex, endIndex }`}</code>, both included. Use it to load more detail for the visible range. It
+        works with gestures, <code>&lt;Brush /&gt;</code> and <code>useZoom()</code>, and on both band and point axes.
+        The component renders again only when the indexes change, not with every step of a pan:
+      </p>
+      <pre>{`function LoadVisibleRows({ onRangeChange }) {
+  const range = useVisibleDataRange();
+  useEffect(() => {
+    if (range != null) {
+      onRangeChange(range.startIndex, range.endIndex);
+    }
+  }, [range, onRangeChange]);
+  return null;
+}`}</pre>
+      <p>
+        The indexes point to the <code>data</code> of the chart. The hook returns <code>undefined</code> when the chart
+        has none, for example when each <code>&lt;Line data /&gt;</code> brings its own. If the data is not sorted along
+        the axis, some rows between the two indexes can be off-screen.
+      </p>
 
       <h2>The viewport in your own state</h2>
       <p>

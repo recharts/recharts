@@ -6,9 +6,9 @@ import type { ZoomViewport } from '../../util/zoom/viewport';
 import { useZoomGesture, useZoomGestureRegistration, ZoomAxisIds } from './useZoomApi';
 import type { AxisId } from '../../state/cartesianAxisSlice';
 import { defaultZoomTouchBindings, installTouchGesture, TouchGestureConfig, ZoomTouchBindings } from './touchGesture';
-import type { ZoomTouchGestureSettings } from './zoomGestureSettings';
+import type { ChartRegion, ZoomTouchGestureSettings } from './zoomGestureSettings';
 import { SelectionOverlay } from './SelectionOverlay';
-import { gestureRegions, useZoomGestureEnabled } from './zoomGestureComponent';
+import { defaultZoomRegions, useZoomGestureComponent } from './zoomGestureComponent';
 
 /**
  * Props for {@link ZoomTouch}.
@@ -30,10 +30,13 @@ export type ZoomTouchProps = {
    */
   zoomFactor?: number;
   /**
-   * Gestures on the axis bands around the plot: wheel over an axis zooms only that axis, and a drag
-   * on an axis pans only that axis. @defaultValue true
+   * Where these gestures may start: over the plot, or over the band of the x or y axis around it.
+   * Over an axis they change only that axis; the `axis` of a binding can limit them further.
+   * Add `'brush'` for a double-tap over a `Brush`, which then changes only the axis of the Brush.
+   * Drags there always move the Brush itself, and a pinch there is not supported.
+   * Elsewhere the input is left to the page. @defaultValue ["plot","xAxis","yAxis"]
    */
-  axisInteractions?: boolean;
+  regions?: ReadonlyArray<ChartRegion>;
   /** Finger spread (px) before a pinch starts zooming, so small two-finger moves stay a pure pan. @defaultValue 12 */
   pinchThreshold?: number;
   /**
@@ -53,14 +56,16 @@ export type ZoomTouchProps = {
   selectionStyle?: CSSProperties;
   /**
    * The id of the XAxis whose direction these gestures follow: on a reversed axis, panning to the
-   * right moves toward the start of the data. Pass it whenever that XAxis has an `xAxisId`
-   * other than the default, even if it is the only one.
+   * right moves toward the start of the data. A `Brush` in a horizontal chart follows this axis too, when every
+   * zoom gesture names the same one. When they name different axes, the Brush follows the default axis. Pass it
+   * whenever that XAxis has an `xAxisId` other than the default, even if it is the only one.
    * @defaultValue 0
    */
   xAxisId?: AxisId;
   /**
    * The id of the YAxis whose direction these gestures follow. Pass it whenever that YAxis
-   * has a `yAxisId` other than the default, even if it is the only one.
+   * has a `yAxisId` other than the default, even if it is the only one. A `Brush` in a vertical chart follows it too,
+   * when every zoom gesture names the same one. When they name different axes, the Brush follows the default axis.
    * @defaultValue 0
    */
   yAxisId?: AxisId;
@@ -72,7 +77,7 @@ export type ZoomTouchProps = {
 export const zoomTouchDefaultProps = {
   maxZoom: DEFAULT_MAX_ZOOM,
   zoomFactor: DEFAULT_ZOOM_FACTOR,
-  axisInteractions: true,
+  regions: defaultZoomRegions,
   pinchThreshold: 12,
   bindings: defaultZoomTouchBindings,
   xAxisId: 0,
@@ -92,8 +97,9 @@ function TouchGesture({
   className: string | undefined;
   style: CSSProperties | undefined;
 } & ZoomAxisIds) {
-  const selection = useZoomGesture(installTouchGesture, config, { xAxisId, yAxisId });
-  useZoomGestureRegistration('touch', settings);
+  const axisIds = { xAxisId, yAxisId };
+  const selection = useZoomGesture(installTouchGesture, config, axisIds);
+  useZoomGestureRegistration('touch', settings, axisIds);
   return <SelectionOverlay selection={selection} className={className} style={style} />;
 }
 
@@ -106,24 +112,25 @@ function TouchGesture({
  * By default a pinch zooms, a two-finger drag pans, a double-tap resets, and a double-tap then drag
  * zooms. One finger on the plot stays with the tooltip and page scrolling.
  *
- * Unlike `ZoomAndPan`, it does not turn a `Brush` into an overview of the zoom viewport.
+ * A `Brush` in the same chart shows and changes the same viewport, and zooms in up to `maxZoom`. The
+ * value axis then keeps the domain of all the data while zoomed, as with `ZoomAndPan`.
  *
  * @experimental
  * @public
  */
 export function ZoomTouch(outsideProps: ZoomTouchProps) {
   const props = resolveDefaultProps(outsideProps, zoomTouchDefaultProps);
-  const { maxZoom, zoomFactor, axisInteractions, pinchThreshold, bindings, onSelect, xAxisId, yAxisId } = props;
-  const enabled = useZoomGestureEnabled();
+  const { maxZoom, zoomFactor, regions, pinchThreshold, bindings, onSelect, xAxisId, yAxisId } = props;
+  const enabled = useZoomGestureComponent({ maxZoom, xAxisId, yAxisId });
   const settings = useMemo(
     (): ZoomTouchGestureSettings => ({
       maxZoom,
-      regions: gestureRegions(axisInteractions),
+      regions,
       pinchThreshold,
       zoomFactor,
       bindings,
     }),
-    [maxZoom, axisInteractions, pinchThreshold, zoomFactor, bindings],
+    [maxZoom, regions, pinchThreshold, zoomFactor, bindings],
   );
   const config = useMemo((): TouchGestureConfig => ({ ...settings, onSelect }), [settings, onSelect]);
   if (!enabled) {

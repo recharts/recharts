@@ -7,7 +7,7 @@ import {
 } from '@reduxjs/toolkit';
 import * as React from 'react';
 import { AppDispatch, RechartsRootState } from './store';
-import { setActiveMouseOverItemIndex, setMouseOverAxisIndex } from './tooltipSlice';
+import { mouseLeaveChart, setActiveMouseOverItemIndex, setMouseOverAxisIndex } from './tooltipSlice';
 import { selectActivePropsFromChartPointer } from './selectors/selectActivePropsFromChartPointer';
 
 import { getRelativeCoordinate } from '../util/getRelativeCoordinate';
@@ -22,6 +22,20 @@ export const touchEventAction = createAction<React.TouchEvent<HTMLDivElement>>('
 
 /** A finger touched the chart. The payload is how many fingers are touching it now. */
 export const touchStartAction = createAction<number>('touchStart');
+
+// The native zoom listener and the chart's React handlers see the same touch event.
+const penPanTouches = new WeakSet<TouchEvent>();
+
+export function consumePenPanTouch(event: TouchEvent): void {
+  penPanTouches.add(event);
+  if (event.cancelable) {
+    event.preventDefault();
+  }
+}
+
+export function isPenPanTouch(event: TouchEvent): boolean {
+  return penPanTouches.has(event);
+}
 
 /**
  * Creates the middleware that throttles touchmove events and turns them into tooltip updates.
@@ -56,6 +70,15 @@ export function createTouchEventMiddleware(): ListenerMiddlewareInstance<Rechart
     }
     latestTouchEvent = null;
   };
+
+  /*
+   * A touchmove that is still waiting for its frame or timeout must not run after the tooltip was hidden,
+   * otherwise it would show the tooltip again.
+   */
+  touchEventMiddleware.startListening({
+    actionCreator: mouseLeaveChart,
+    effect: cancelPending,
+  });
 
   touchEventMiddleware.startListening({
     actionCreator: touchStartAction,

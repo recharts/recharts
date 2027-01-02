@@ -203,9 +203,9 @@ describe('combineNiceTicksInViewport', () => {
     expect(combineNiceTicksInViewport(niceTicks, axisSettings, [0, 1000], FULL_VIEWPORT, false, 'linear')).toBe(
       niceTicks,
     );
-    expect(combineNiceTicksInViewport(niceTicks, axisSettings, [0, 1000], { start: 0, end: 0.1 }, true, 'linear')).toBe(
-      niceTicks,
-    );
+    expect(
+      combineNiceTicksInViewport(niceTicks, axisSettings, [0, 1000], { start: 0, end: 0.1 }, 'brush', 'linear'),
+    ).toBe(niceTicks);
   });
 
   it('keeps an axis without nice ticks without them', () => {

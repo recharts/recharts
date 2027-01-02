@@ -3,6 +3,7 @@ import { RechartsRootState } from '../state/store';
 import { arrayContentsAreEqualCheck } from '../state/selectors/arrayEqualityCheck';
 
 import { DefaultZIndexes } from './DefaultZIndexes';
+import type { PanoramaId } from '../context/PanoramaContext';
 
 /**
  * Given a zIndex, returns the corresponding portal element reference.
@@ -13,11 +14,11 @@ import { DefaultZIndexes } from './DefaultZIndexes';
 export const selectZIndexPortalElement: (
   state: RechartsRootState,
   zIndex: number | undefined,
-  isPanorama: boolean,
+  isPanorama: PanoramaId,
 ) => Element | undefined = createSelector(
   (state: RechartsRootState) => state.zIndex.zIndexMap,
   (_: RechartsRootState, zIndex: number | undefined) => zIndex,
-  (_: RechartsRootState, _zIndex: number | undefined, isPanorama: boolean) => isPanorama,
+  (_: RechartsRootState, _zIndex: number | undefined, isPanorama: PanoramaId) => isPanorama,
   (zIndexMap, zIndex, isPanorama) => {
     if (zIndex == null) {
       return undefined;
@@ -26,19 +27,14 @@ export const selectZIndexPortalElement: (
     if (entry == null) {
       return undefined;
     }
-    if (isPanorama) {
-      return entry.panoramaElement;
-    }
-    return entry.element;
+    return isPanorama === false ? entry.element : entry.panoramaElements[isPanorama];
   },
 );
 
 export const selectAllRegisteredZIndexes = createSelector(
   (state: RechartsRootState) => state.zIndex.zIndexMap,
   zIndexMap => {
-    const allNumbers = Object.keys(zIndexMap)
-      .map(zIndexStr => parseInt(zIndexStr, 10))
-      .concat(Object.values(DefaultZIndexes));
+    const allNumbers = Object.keys(zIndexMap).map(Number).concat(Object.values(DefaultZIndexes));
     const uniqueNumbers = Array.from(new Set(allNumbers));
     return uniqueNumbers.sort((a, b) => a - b);
   },

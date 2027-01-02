@@ -4,7 +4,7 @@ import { FULL_VIEWPORT, isFullViewport } from './viewport';
 /*
  * A Brush selects data by index, and the chart zooms by viewport. These functions translate between
  * the two, so that the viewport is the only zoom state while `startIndex`, `endIndex` and `onChange`
- * keep working with indexes. Only the Brush imports this module.
+ * keep working with indexes. Only the Brush and `useVisibleDataRange` import this module.
  */
 
 /** Absorbs rounding errors, so that a viewport edge on a data point counts as exactly there. */
@@ -32,7 +32,22 @@ export type DataPlacement =
   | { readonly kind: 'bands'; readonly count: number; readonly bandOfIndex?: ReadonlyArray<number> }
   | { readonly kind: 'points'; readonly positions: ReadonlyArray<number> };
 
-export type DataIndexRange = { startIndex: number; endIndex: number };
+/**
+ * A range of rows in the chart `data`, as returned by `useVisibleDataRange`.
+ *
+ * @experimental
+ * @public
+ */
+export type DataIndexRange = {
+  /** Index of the first row in the range. */
+  readonly startIndex: number;
+  /** Index of the last row in the range, included. */
+  readonly endIndex: number;
+};
+
+export function isSameDataIndexes(a: DataIndexRange | undefined, b: DataIndexRange | undefined): boolean {
+  return a === b || (a != null && b != null && a.startIndex === b.startIndex && a.endIndex === b.endIndex);
+}
 
 /**
  * Where a Brush without an `endIndex` prop ends after the data changed. An end on the last data point follows
@@ -100,6 +115,14 @@ export function isDataIndexInViewport(placement: DataPlacement, index: number, v
   }
   const position = placement.positions[index] ?? NaN;
   return position >= viewport.start - TOLERANCE && position <= viewport.end + TOLERANCE;
+}
+
+/** Whether at least one data point has a place on the axis. */
+export function hasDataOnAxis(placement: DataPlacement): boolean {
+  if (placement.kind === 'bands') {
+    return placement.bandOfIndex == null ? placement.count > 0 : placement.bandOfIndex.some(Number.isFinite);
+  }
+  return placement.positions.some(Number.isFinite);
 }
 
 /** The middle of a data point, or `NaN` when it is not on the axis. */
@@ -181,19 +204,27 @@ export function viewportOfDataIndexes(placement: DataPlacement, range: DataIndex
   if (first === 0 && last === length - 1) {
     return FULL_VIEWPORT;
   }
+  const positions = placement.kind === 'bands' ? placement.bandOfIndex : placement.positions;
+  let start = first;
+  let end = last;
+  if (positions != null) {
+    // A selection can contain more positions than Math.min and Math.max accept as arguments.
+    start = Infinity;
+    end = -Infinity;
+    for (let index = first; index <= last; index++) {
+      const position = positions[index] ?? NaN;
+      if (Number.isFinite(position)) {
+        start = Math.min(start, position);
+        end = Math.max(end, position);
+      }
+    }
+    if (start === Infinity) {
+      return FULL_VIEWPORT;
+    }
+  }
   if (placement.kind === 'bands') {
-    const { count, bandOfIndex } = placement;
-    const bands = bandOfIndex?.slice(first, last + 1).filter(Number.isFinite) ?? [first, last];
-    return bands.length === 0
-      ? FULL_VIEWPORT
-      : { start: Math.min(...bands) / count, end: (Math.max(...bands) + 1) / count };
+    return { start: start / placement.count, end: (end + 1) / placement.count };
   }
-  const selected = placement.positions.slice(first, last + 1).filter(Number.isFinite);
-  if (selected.length === 0) {
-    return FULL_VIEWPORT;
-  }
-  let start = Math.min(...selected);
-  let end = Math.max(...selected);
   if (end - start <= TOLERANCE) {
     const halfWidth = singlePointHalfWidth(placement.positions, start);
     start -= halfWidth;

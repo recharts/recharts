@@ -15,7 +15,7 @@ import {
   shouldReturnUndefinedOutOfContext,
   useAppSelectorWithStableTest,
 } from '../../helper/selectorTestHelpers';
-import { useIsPanorama } from '../../../src/context/PanoramaContext';
+import { usePanoramaId } from '../../../src/context/PanoramaContext';
 import { BarChart, Brush, Line, LineChart, XAxis, ZoomAndPan } from '../../../src';
 import { expectLastCalledWith } from '../../helper/expectLastCalledWith';
 import { setLegendSize } from '../../../src/state/legendSlice';
@@ -229,7 +229,7 @@ describe('selectDisplayedData', () => {
   it('should return data defined in all graphical items based on the input dataKey, and default axis ID', () => {
     const spy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       const result = useAppSelectorWithStableTest(state =>
         selectAllAppliedValues(state, 'xAxis', defaultAxisId, isPanorama),
       );
@@ -265,7 +265,7 @@ describe('selectDisplayedData', () => {
     const axisDomainSpy1 = vi.fn();
     const axisDomainSpy2 = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       displayedDataSpy1(
         useAppSelectorWithStableTest(state => selectDisplayedData(state, 'xAxis', 'my axis id', isPanorama)),
       );
@@ -423,7 +423,7 @@ describe('selectDisplayedData', () => {
   it('should return data defined in the chart root regardless of the axis ID match', () => {
     const displayedDataSpy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       const result = useAppSelectorWithStableTest(state =>
         selectDisplayedData(state, 'xAxis', 'axis with this ID is not present', isPanorama),
       );

@@ -44,12 +44,14 @@ export function createMockZoomApi(): MockZoomApi {
       y: clampToPlot(clientY),
     })),
     pointerRegion: vi.fn((): PointerRegion => 'plot'),
+    brushAxis: vi.fn((): ReturnType<ZoomGestureApi['brushAxis']> => ({ region: 'xAxis', panRight: 1 })),
     zoomBy: vi.fn(() => true),
     panBy: vi.fn(() => true),
     selectionToViewport: vi.fn(() => ({ start: 0.25, end: 0.75 })),
     setAxisViewport: vi.fn(),
     reset: vi.fn(),
     refreshPointer: vi.fn(),
+    clearPointerTooltip: vi.fn(),
     setSelection: vi.fn(),
   };
 }
@@ -74,16 +76,20 @@ export function wheelEvent(init: WheelEventInit = {}): WheelEvent {
   return new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init });
 }
 
+type TouchPoint = { clientX: number; clientY: number; touchType?: 'stylus' };
+
 /**
- * A touch event carrying the given fingers in `touches`. jsdom has no `Touch` constructor, so the
+ * A touch event carrying the given fingers in `touches`, all of them changed by default. jsdom has no `Touch` constructor, so the
  * fingers are plain points, which is all the touch gesture reads from them.
  */
 export function touchEvent(
   type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel',
-  touches: ReadonlyArray<{ clientX: number; clientY: number }>,
+  touches: ReadonlyArray<TouchPoint>,
+  changedTouches: ReadonlyArray<TouchPoint> = touches,
 ): TouchEvent {
   const event = new Event(type, { bubbles: true, cancelable: true });
   Object.defineProperty(event, 'touches', { value: touches });
+  Object.defineProperty(event, 'changedTouches', { value: changedTouches });
   // @ts-expect-error the gesture reads only the TouchEvent fields defined above
   return event;
 }

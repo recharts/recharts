@@ -4,12 +4,13 @@ import type { ZoomKeyboardBindings } from './keyboardGesture';
 import type { ZoomTouchBindings } from './touchGesture';
 
 /**
- * Where a zoom gesture may start: on the plot area, or on the band of the x or y axis around it.
+ * Where a zoom gesture may start: on the plot area, on the band of the x or y axis around it, or on a
+ * `Brush`. A Brush is not a part of the plot, also when it is placed over it.
  *
  * @experimental
  * @public
  */
-export type ZoomGestureRegion = 'plot' | 'xAxis' | 'yAxis';
+export type ChartRegion = 'plot' | 'xAxis' | 'yAxis' | 'brush';
 
 /**
  * The settings of the installed wheel and trackpad gesture.
@@ -21,7 +22,7 @@ export type ZoomWheelGestureSettings = {
   /** Deepest zoom-in, as a zoom factor: `25` shows a 25th of the axis. */
   maxZoom: number;
   /** Where the wheel is handled. Elsewhere the page scrolls as usual. */
-  regions: ReadonlyArray<ZoomGestureRegion>;
+  regions: ReadonlyArray<ChartRegion>;
   /** Zoom factor per wheel notch. */
   zoomFactor: number;
   /** Fraction of the visible window panned per pixel of wheel delta. */
@@ -41,8 +42,8 @@ export type ZoomWheelGestureSettings = {
 export type ZoomPointerGestureSettings = {
   /** Deepest zoom-in, as a zoom factor: `25` shows a 25th of the axis. */
   maxZoom: number;
-  /** Where a drag may start. */
-  regions: ReadonlyArray<ZoomGestureRegion>;
+  /** Where a drag may start, and where clicks and double-clicks are handled. */
+  regions: ReadonlyArray<ChartRegion>;
   /** Zoom factor of a click or double-click zoom. */
   zoomFactor: number;
   /**
@@ -85,7 +86,7 @@ export type ZoomTouchGestureSettings = {
   /** Deepest zoom-in, as a zoom factor: `25` shows a 25th of the axis. */
   maxZoom: number;
   /** Where a touch gesture may start. */
-  regions: ReadonlyArray<ZoomGestureRegion>;
+  regions: ReadonlyArray<ChartRegion>;
   /** Finger spread (px) before a pinch starts zooming. */
   pinchThreshold: number;
   /** Zoom factor of a double-tap zoom. */

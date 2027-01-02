@@ -9,6 +9,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { Layer } from '../container/Layer';
@@ -40,6 +41,8 @@ import { RequiresDefaultProps, resolveDefaultProps } from '../util/resolveDefaul
 import { svgPropertiesNoEvents } from '../util/svgPropertiesNoEvents';
 import { RechartsFill } from '../fill/RechartsFill';
 import { splitFill, useFillPaint } from '../fill/fillDefinitions';
+import { getZIndexFromUnknown } from '../zIndex/getZIndexFromUnknown';
+import { ZIndexLayer } from '../zIndex/ZIndexLayer';
 import { BrushPointerEvent, BrushTravellerId, useBrushIndexes, useBrushWindow } from './useBrushWindow';
 
 /**
@@ -94,13 +97,18 @@ export interface BrushProps<DataPointType, DataValueType> extends DataConsumer<D
    * Custom accessible label applied to the brush's traveller handles. If
    * not provided, one is generated automatically from the data at the
    * current start and end index.
+   *
+   * Pass an object to give the start and end traveller separate labels that
+   * stay the same as the values change. Any traveller without its own label
+   * falls back to the generated label.
+   *
+   * @example <Brush ariaLabel={{ start: 'Start date', end: 'End date' }} />
    */
-  ariaLabel?: string;
+  ariaLabel?: string | { start?: string; end?: string };
 
   /**
    * Height of the brush in pixels.
-   *
-   * @defaultValue 40
+   * If undefined, defaults to 40 for a horizontal brush.
    */
   height?: number;
   /**
@@ -201,6 +209,17 @@ export interface BrushProps<DataPointType, DataValueType> extends DataConsumer<D
    * @defaultValue false
    */
   alwaysShowText?: boolean;
+  /**
+   * Z-Index of this component and its children. The higher the value,
+   * the more on top it will be rendered.
+   * Components with higher zIndex will appear in front of components with lower zIndex.
+   * If undefined or 0, the content is rendered in the default layer without portals.
+   *
+   * @since 3.12
+   * @defaultValue 0
+   * @see {@link https://recharts.github.io/en-US/guide/zIndex/ Z-Index and layers guide}
+   */
+  zIndex?: number;
 }
 
 /**
@@ -221,6 +240,10 @@ type InternalProps = Omit<SVGProps<SVGElement>, 'onChange' | 'onDragEnd' | 'ref'
   RequiresDefaultProps<StringFillBrushProps, typeof defaultBrushProps>;
 
 type BrushInternalProps = InternalProps & {
+  /**
+   * Identifies this Brush in the store. Not the `id` prop, which users can repeat.
+   */
+  brushId: string;
   travellerStyleProps: BrushStyleProps;
   /**
    * The definition of the background fill object, if there is one.
@@ -235,6 +258,7 @@ type BrushLayoutProps = BrushInternalProps & {
   x: number;
   y: number;
   width: number;
+  height: number;
   data: ChartData;
   startIndex: number;
   endIndex: number;
@@ -277,36 +301,46 @@ function getNameFromUnknown(value: unknown): string | undefined {
   return undefined;
 }
 
-function getAriaLabelText(data: ReadonlyArray<unknown>, index: number, dataKey: Props['dataKey']): string | undefined {
-  const name = getNameFromUnknown(data[index]);
-  if (name != null) {
-    return name;
-  }
-  if (dataKey == null) {
-    return undefined;
-  }
+function getTickLabels(
+  data: ChartData,
+  index: number,
+  dataKey: Props['dataKey'],
+  tickFormatter: BrushTickFormatter | undefined,
+): { text: string | number; ariaText: string | undefined } {
   const value = getValueByDataKey(data[index], dataKey);
-  return isNotNil(value) ? String(value) : undefined;
+  const text = value === undefined ? index : value;
+  if (typeof tickFormatter === 'function') {
+    const formatted = tickFormatter(text, index);
+    return { text: formatted, ariaText: String(formatted) };
+  }
+  const ariaText = getNameFromUnknown(data[index]) ?? (isNotNil(value) ? String(value) : undefined);
+  return { text, ariaText };
 }
 
-function getAriaLabel(
-  data: ReadonlyArray<unknown>,
-  startIndex: number,
-  endIndex: number,
-  dataKey: Props['dataKey'],
-): string | undefined {
-  const start = getAriaLabelText(data, startIndex, dataKey);
-  const end = getAriaLabelText(data, endIndex, dataKey);
+function getAriaLabel(start: string | undefined, end: string | undefined): string | undefined {
   if (start == null || end == null) {
     return undefined;
   }
   return `Min value: ${start}, Max value: ${end}`;
 }
 
+function getTravellerAriaLabel(
+  ariaLabel: Props['ariaLabel'],
+  traveller: 'start' | 'end',
+  start: string | undefined,
+  end: string | undefined,
+): string | undefined {
+  const customLabel = typeof ariaLabel === 'string' ? ariaLabel : ariaLabel?.[traveller];
+  return customLabel || getAriaLabel(start, end);
+}
+
 function TravellerLayer({
   otherProps,
+  isFocused,
   travellerX,
   valueIndex,
+  valueText,
+  ariaLabel,
   id,
   onMouseEnter,
   onMouseLeave,
@@ -322,28 +356,22 @@ function TravellerLayer({
    * Index of the data point this traveller sits on.
    */
   valueIndex: number;
+  /**
+   * Whether this traveller had the keyboard focus last.
+   */
+  isFocused: boolean;
+  valueText: string | undefined;
+  ariaLabel: string | undefined;
   otherProps: BrushLayoutProps;
   onMouseEnter: (e: BrushPointerEvent) => void;
   onMouseLeave: (e: BrushPointerEvent) => void;
   onMouseDown: (e: BrushPointerEvent) => void;
   onTouchStart: (e: BrushPointerEvent) => void;
   onTravellerMoveKeyboard: (direction: -1 | 1, travellerId: BrushTravellerId) => void;
-  onFocus: () => void;
-  onBlur: () => void;
+  onFocus: (id: BrushTravellerId) => void;
+  onBlur: (id: BrushTravellerId) => void;
 }) {
-  const {
-    y,
-    x: xFromProps,
-    travellerWidth,
-    height,
-    traveller,
-    ariaLabel,
-    data,
-    startIndex,
-    endIndex,
-    dataKey,
-  } = otherProps;
-  const { travellerStyleProps } = otherProps;
+  const { y, x: xFromProps, travellerWidth, height, traveller, data, travellerStyleProps } = otherProps;
   const x = Math.max(travellerX, xFromProps);
   const travellerProps: TravellerProps = {
     ...svgPropertiesNoEvents(otherProps),
@@ -364,7 +392,25 @@ function TravellerLayer({
     customTravellerProps.stroke = travellerStyleProps.stroke;
   }
 
-  const ariaLabelBrush = ariaLabel || getAriaLabel(data, startIndex, endIndex, dataKey);
+  const ref = useRef<SVGGElement>(null);
+  const wasFocusedBeforeMount = useRef(isFocused);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    /*
+     * Moving to another zIndex layer replaces the DOM elements, and the browser then drops the focus to the body.
+     * If the focus is anywhere else, the user has moved on, so leave it there, and forget that the traveller had it:
+     * a removed element does not always get a blur event.
+     */
+    if (!wasFocusedBeforeMount.current || element == null) {
+      return;
+    }
+    const { activeElement, body } = element.ownerDocument;
+    if (activeElement === body) {
+      element.focus({ preventScroll: true });
+    } else if (!element.contains(activeElement)) {
+      onBlur(id);
+    }
+  }, [onBlur, id]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<SVGGElement>) => {
@@ -378,23 +424,27 @@ function TravellerLayer({
     [onTravellerMoveKeyboard, id],
   );
 
+  const handleFocus = useCallback(() => onFocus(id), [onFocus, id]);
+  const handleBlur = useCallback(() => onBlur(id), [onBlur, id]);
+
   return (
     <Layer
+      ref={ref}
       tabIndex={0}
       role="slider"
-      aria-label={ariaLabelBrush}
+      aria-label={ariaLabel}
       aria-valuemin={0}
       aria-valuemax={data.length - 1}
       aria-valuenow={valueIndex}
-      aria-valuetext={getAriaLabelText(data, valueIndex, dataKey)}
+      aria-valuetext={valueText}
       className="recharts-brush-traveller"
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       onMouseDown={onMouseDown}
       onTouchStart={onTouchStart}
       onKeyDown={handleKeyDown}
-      onFocus={onFocus}
-      onBlur={onBlur}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
       style={{ cursor: 'col-resize' }}
     >
       <Traveller
@@ -404,24 +454,6 @@ function TravellerLayer({
       />
     </Layer>
   );
-}
-
-type TextOfTickProps = {
-  index: number;
-  data: ChartData;
-  dataKey: Props['dataKey'];
-  tickFormatter: BrushTickFormatter | undefined;
-};
-
-/*
- * This one cannot be a React Component because React is not happy with it returning only string | number.
- * React wants a full React.JSX.Element but that is not compatible with Text component.
- */
-function getTextOfTick(props: TextOfTickProps): number | string {
-  const { index, data, tickFormatter, dataKey } = props;
-  const text: string | number = getValueByDataKey(data[index], dataKey, index);
-
-  return typeof tickFormatter === 'function' ? tickFormatter(text, index) : text;
 }
 
 function Background({
@@ -443,27 +475,21 @@ function Background({
 }
 
 function BrushText({
-  startIndex,
-  endIndex,
+  startText,
+  endText,
   y,
   height,
   travellerWidth,
   stroke,
-  tickFormatter,
-  dataKey,
-  data,
   startX,
   endX,
 }: {
-  startIndex: number;
-  endIndex: number;
+  startText: string | number;
+  endText: string | number;
   y: number;
   height: number;
   travellerWidth: number;
   stroke: string | undefined;
-  tickFormatter: BrushTickFormatter | undefined;
-  dataKey: Props['dataKey'];
-  data: ChartData;
   startX: number;
   endX: number;
 }) {
@@ -476,10 +502,10 @@ function BrushText({
   return (
     <Layer className="recharts-brush-texts">
       <Text textAnchor="end" verticalAnchor="middle" x={startX - offset} y={y + height / 2} {...attrs}>
-        {getTextOfTick({ index: startIndex, tickFormatter, dataKey, data })}
+        {startText}
       </Text>
       <Text textAnchor="start" verticalAnchor="middle" x={endX + travellerWidth + offset} y={y + height / 2} {...attrs}>
-        {getTextOfTick({ index: endIndex, tickFormatter, dataKey, data })}
+        {endText}
       </Text>
     </Layer>
   );
@@ -539,7 +565,7 @@ type TravellerProps = {
   stroke?: SVGAttributes<SVGElement>['stroke'];
 };
 
-/** Makes the value axis fit the visible data, as it did when the Brush sliced the data. `ZoomAndPan` overrules it. */
+/** Makes the value axis fit the visible data, as it did when the Brush sliced the data. The zoom gestures overrule it. */
 function useFitValueAxis(): void {
   const dispatch = useAppDispatch();
   const hasValueAxisFit = useAppSelector(state => state.zoom.valueAxisFit != null);
@@ -551,14 +577,14 @@ function useFitValueAxis(): void {
 }
 
 const noData: ChartData = [];
-const noDimensions = { x: 0, y: 0, width: 0 };
+const noDimensions = { x: 0, y: 0, width: 0, height: 0 };
 
 function BrushInternal(props: BrushInternalProps) {
   const {
+    brushId,
     className,
     children,
     dy,
-    height,
     alwaysShowText,
     fill,
     fillDefinition,
@@ -571,14 +597,17 @@ function BrushInternal(props: BrushInternalProps) {
     onDragEnd,
   } = props;
   const data = useChartData();
-  const { x, y, width } = useAppSelector(selectBrushDimensions) ?? noDimensions;
+  const { x, y, width, height } = useAppSelector(state => selectBrushDimensions(state, brushId)) ?? noDimensions;
   const calculatedY = y + (dy ?? 0);
   const [isTextActive, setIsTextActive] = useState(false);
   const showText = useCallback(() => setIsTextActive(true), []);
   const hideText = useCallback(() => setIsTextActive(false), []);
-  const [isTravellerFocused, setIsTravellerFocused] = useState(false);
-  const onFocus = useCallback(() => setIsTravellerFocused(true), []);
-  const onBlur = useCallback(() => setIsTravellerFocused(false), []);
+  const [focusedTraveller, setFocusedTraveller] = useState<BrushTravellerId | null>(null);
+  // Only the traveller that has the focus can give it up: the other one may have taken it in the meantime.
+  const onBlur = useCallback(
+    (id: BrushTravellerId) => setFocusedTraveller(current => (current === id ? null : current)),
+    [],
+  );
 
   useRegisterZoomAnimation(zoomAwareAnimation);
   useBrushSelectionSynchronisation();
@@ -601,11 +630,12 @@ function BrushInternal(props: BrushInternalProps) {
       x,
       y: calculatedY,
       width,
+      height,
       data: data ?? noData,
       startIndex: leftIndex,
       endIndex: rightIndex,
     }),
-    [props, x, calculatedY, width, data, leftIndex, rightIndex],
+    [props, x, calculatedY, width, height, data, leftIndex, rightIndex],
   );
 
   if (
@@ -618,80 +648,100 @@ function BrushInternal(props: BrushInternalProps) {
     width <= 0 ||
     height <= 0
   ) {
+    // The travellers are gone for good, unlike on a zIndex change, so their focus must not come back with them.
+    if (focusedTraveller != null) {
+      setFocusedTraveller(null);
+    }
     return null;
   }
 
+  const start = getTickLabels(data, leftIndex, dataKey, tickFormatter);
+  const end = getTickLabels(data, rightIndex, dataKey, tickFormatter);
+  const startAriaLabel = getTravellerAriaLabel(props.ariaLabel, 'start', start.ariaText, end.ariaText);
+  const endAriaLabel = getTravellerAriaLabel(props.ariaLabel, 'end', start.ariaText, end.ariaText);
   const style = generatePrefixStyle('userSelect', 'none');
 
   return (
-    <Layer className={clsx('recharts-brush', className)} style={style}>
-      {fillDefinition != null && <defs>{fillDefinition}</defs>}
-      <Background x={x} y={calculatedY} width={width} height={height} fill={fill} stroke={stroke} />
-      {React.Children.toArray(children).length > 0 && (
-        <PanoramaContextProvider>
-          <BrushPanoramaSurface y={calculatedY}>{children}</BrushPanoramaSurface>
-        </PanoramaContextProvider>
-      )}
-      <Slide
-        y={calculatedY}
-        height={height}
-        stroke={stroke}
-        travellerWidth={travellerWidth}
-        startX={startX}
-        endX={endX}
-        onMouseEnter={showText}
-        onMouseLeave={hideText}
-        onMouseDown={onSlideDragStart}
-        onTouchStart={onSlideDragStart}
-      />
-      <TravellerLayer
-        travellerX={startX}
-        valueIndex={leftIndex}
-        id="startX"
-        otherProps={travellerProps}
-        onMouseEnter={showText}
-        onMouseLeave={hideText}
-        onMouseDown={travellerDragStartHandlers.startX}
-        onTouchStart={travellerDragStartHandlers.startX}
-        onTravellerMoveKeyboard={onTravellerMoveKeyboard}
-        onFocus={onFocus}
-        onBlur={onBlur}
-      />
-      <TravellerLayer
-        travellerX={endX}
-        valueIndex={rightIndex}
-        id="endX"
-        otherProps={travellerProps}
-        onMouseEnter={showText}
-        onMouseLeave={hideText}
-        onMouseDown={travellerDragStartHandlers.endX}
-        onTouchStart={travellerDragStartHandlers.endX}
-        onTravellerMoveKeyboard={onTravellerMoveKeyboard}
-        onFocus={onFocus}
-        onBlur={onBlur}
-      />
-      {(isTextActive || isDragging || isTravellerFocused || alwaysShowText) && (
-        <BrushText
-          startIndex={leftIndex}
-          endIndex={rightIndex}
+    <ZIndexLayer zIndex={getZIndexFromUnknown(props, 0)}>
+      <Layer
+        className={clsx('recharts-brush', className)}
+        style={style}
+        // A Brush can be placed over the plot area, where a drag on it must not start a zoom gesture of the chart too,
+        // and where the pointer must not show the tooltip of the data behind it. The value tells the zoom gestures with
+        // the 'brush' region which Brush is under the pointer.
+        data-recharts-zoom-interaction-island={brushId}
+        data-recharts-plot-overlay
+      >
+        {fillDefinition != null && <defs>{fillDefinition}</defs>}
+        <Background x={x} y={calculatedY} width={width} height={height} fill={fill} stroke={stroke} />
+        {React.Children.toArray(children).length > 0 && (
+          <PanoramaContextProvider brushId={brushId}>
+            <BrushPanoramaSurface y={calculatedY}>{children}</BrushPanoramaSurface>
+          </PanoramaContextProvider>
+        )}
+        <Slide
           y={calculatedY}
           height={height}
-          travellerWidth={travellerWidth}
           stroke={stroke}
-          tickFormatter={tickFormatter}
-          dataKey={dataKey}
-          data={data}
+          travellerWidth={travellerWidth}
           startX={startX}
           endX={endX}
+          onMouseEnter={showText}
+          onMouseLeave={hideText}
+          onMouseDown={onSlideDragStart}
+          onTouchStart={onSlideDragStart}
         />
-      )}
-    </Layer>
+        <TravellerLayer
+          travellerX={startX}
+          valueIndex={leftIndex}
+          valueText={start.ariaText}
+          ariaLabel={startAriaLabel}
+          id="startX"
+          isFocused={focusedTraveller === 'startX'}
+          otherProps={travellerProps}
+          onMouseEnter={showText}
+          onMouseLeave={hideText}
+          onMouseDown={travellerDragStartHandlers.startX}
+          onTouchStart={travellerDragStartHandlers.startX}
+          onTravellerMoveKeyboard={onTravellerMoveKeyboard}
+          onFocus={setFocusedTraveller}
+          onBlur={onBlur}
+        />
+        <TravellerLayer
+          travellerX={endX}
+          valueIndex={rightIndex}
+          valueText={end.ariaText}
+          ariaLabel={endAriaLabel}
+          id="endX"
+          isFocused={focusedTraveller === 'endX'}
+          otherProps={travellerProps}
+          onMouseEnter={showText}
+          onMouseLeave={hideText}
+          onMouseDown={travellerDragStartHandlers.endX}
+          onTouchStart={travellerDragStartHandlers.endX}
+          onTravellerMoveKeyboard={onTravellerMoveKeyboard}
+          onFocus={setFocusedTraveller}
+          onBlur={onBlur}
+        />
+        {(isTextActive || isDragging || focusedTraveller != null || alwaysShowText) && (
+          <BrushText
+            startText={start.text}
+            endText={end.text}
+            y={calculatedY}
+            height={height}
+            travellerWidth={travellerWidth}
+            stroke={stroke}
+            startX={startX}
+            endX={endX}
+          />
+        )}
+      </Layer>
+    </ZIndexLayer>
   );
 }
 
-function BrushSettingsDispatcher({ geometry }: { geometry: BrushSettings }): null {
+function BrushSettingsDispatcher({ id, geometry }: { id: string; geometry: BrushSettings }): null {
   const dispatch = useAppDispatch();
-  const id = useUniqueId();
   useEffect(() => {
     dispatch(setBrushSettings({ id, settings: geometry }));
   }, [dispatch, id, geometry]);
@@ -711,11 +761,11 @@ const defaultLegacyBrushThemeProps: BrushStyleProps = {
 };
 
 export const defaultBrushProps = {
-  height: 40,
   travellerWidth: 5,
   gap: 1,
   padding: { top: 1, right: 1, bottom: 1, left: 1 },
   alwaysShowText: false,
+  zIndex: 0,
 } as const satisfies Partial<Props>;
 
 /**
@@ -735,8 +785,15 @@ export const defaultBrushProps = {
  * and `endIndex` move the viewport to whole data points, and `onChange` and `onDragEnd` report the first
  * and the last visible data index. Read the exact viewport with `useZoom`.
  *
- * The value axis fits the visible data. Add `ZoomAndPan` to the chart to keep the domain of all the data
- * instead; the Brush then zooms in up to its `maxZoom`.
+ * When the Brush unmounts, the chart shows all the data again, unless something else can change the selection at that
+ * moment: another Brush, `ZoomAndPan` with a gesture for the same axis, or a Brush in a chart with the same `syncId`.
+ * Then the selection stays, also when `ZoomAndPan` unmounts later. Zoom set by `useZoom` stays too.
+ *
+ * A chart can have more than one Brush, each with its own place, size and preview. Brushes for the same axis show
+ * and move the same viewport, so set `startIndex` and `endIndex` on only one of them.
+ *
+ * The value axis fits the visible data. Add `ZoomAndPan`, or one of its gestures such as `ZoomWheel`, to the
+ * chart to keep the domain of all the data instead; the Brush then zooms in up to its `maxZoom`.
  *
  * @see {@link https://recharts.github.io/en-US/examples/BrushBarChart/ BarChart with Brush}
  * @see {@link https://recharts.github.io/en-US/examples/SynchronizedLineChart/ Synchronized Brush}
@@ -779,6 +836,7 @@ export function Brush<DataPointType = any, DataValueType = any>(
           fill: outsideProps.fill,
           stroke: outsideProps.stroke,
         };
+  const brushId = useUniqueId();
   const isZoomSupported = useAppSelector(selectIsZoomSupported);
   if (!isZoomSupported) {
     // There is no viewport to move, so do not show controls that do nothing, or reserve space for them.
@@ -786,8 +844,13 @@ export function Brush<DataPointType = any, DataValueType = any>(
   }
   return (
     <>
-      <BrushSettingsDispatcher geometry={geometry} />
-      <BrushInternal {...props} travellerStyleProps={travellerStyleProps} fillDefinition={background.definition} />
+      <BrushSettingsDispatcher id={brushId} geometry={geometry} />
+      <BrushInternal
+        {...props}
+        brushId={brushId}
+        travellerStyleProps={travellerStyleProps}
+        fillDefinition={background.definition}
+      />
     </>
   );
 }

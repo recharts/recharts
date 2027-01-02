@@ -170,54 +170,48 @@ export function resizeZoomStateRect(
   return rectToZoomState({ x: left, y: top, width: right - left, height: bottom - top }, area, flipped);
 }
 
+type AxisEdge = 'start' | 'end' | 'center';
+
+const TOP_HITS: Record<AxisEdge, ViewportWindowHit> = { start: 'top-left', end: 'top-right', center: 'top' };
+const BOTTOM_HITS: Record<AxisEdge, ViewportWindowHit> = {
+  start: 'bottom-left',
+  end: 'bottom-right',
+  center: 'bottom',
+};
+const CENTER_HITS: Record<AxisEdge, ViewportWindowHit> = { start: 'left', end: 'right', center: 'body' };
+
+function hitAxisEdge(value: number, start: number, end: number, handleSize: number): AxisEdge {
+  const distanceStart = Math.abs(value - start);
+  const distanceEnd = Math.abs(value - end);
+  if (distanceStart <= handleSize && distanceStart <= distanceEnd) {
+    return 'start';
+  }
+  if (distanceEnd <= handleSize && distanceEnd < distanceStart) {
+    return 'end';
+  }
+  return 'center';
+}
+
 export function hitTestViewportWindow(
   rect: ViewportWindowArea,
   x: number,
   y: number,
   handleSize = 8,
 ): ViewportWindowHit {
-  const left = rect.x;
   const right = rect.x + rect.width;
-  const top = rect.y;
   const bottom = rect.y + rect.height;
-  const inX = x >= left && x <= right;
-  const inY = y >= top && y <= bottom;
-  if (!inX || !inY) {
+  if (!(x >= rect.x && x <= right) || !(y >= rect.y && y <= bottom)) {
     return 'outside';
   }
 
-  const distanceLeft = Math.abs(x - left);
-  const distanceRight = Math.abs(x - right);
-  const distanceTop = Math.abs(y - top);
-  const distanceBottom = Math.abs(y - bottom);
-  const onLeft = distanceLeft <= handleSize && distanceLeft <= distanceRight;
-  const onRight = distanceRight <= handleSize && distanceRight < distanceLeft;
-  const onTop = distanceTop <= handleSize && distanceTop <= distanceBottom;
-  const onBottom = distanceBottom <= handleSize && distanceBottom < distanceTop;
+  const xEdge = hitAxisEdge(x, rect.x, right, handleSize);
+  const yEdge = hitAxisEdge(y, rect.y, bottom, handleSize);
 
-  if (onTop && onLeft) {
-    return 'top-left';
+  if (yEdge === 'start') {
+    return TOP_HITS[xEdge];
   }
-  if (onTop && onRight) {
-    return 'top-right';
+  if (yEdge === 'end') {
+    return BOTTOM_HITS[xEdge];
   }
-  if (onBottom && onLeft) {
-    return 'bottom-left';
-  }
-  if (onBottom && onRight) {
-    return 'bottom-right';
-  }
-  if (onLeft) {
-    return 'left';
-  }
-  if (onRight) {
-    return 'right';
-  }
-  if (onTop) {
-    return 'top';
-  }
-  if (onBottom) {
-    return 'bottom';
-  }
-  return 'body';
+  return CENTER_HITS[xEdge];
 }

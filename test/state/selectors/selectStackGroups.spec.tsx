@@ -8,7 +8,7 @@ import {
   shouldReturnUndefinedOutOfContext,
   useAppSelectorWithStableTest,
 } from '../../helper/selectorTestHelpers';
-import { useIsPanorama } from '../../../src/context/PanoramaContext';
+import { usePanoramaId } from '../../../src/context/PanoramaContext';
 import { Area, AreaChart, Bar, BarChart, Legend, LegendPayload } from '../../../src';
 import { PageData } from '../../_data';
 import { createSelectorTestCase } from '../../helper/createSelectorTestCase';
@@ -25,7 +25,7 @@ describe('selectStackGroups', () => {
   it('should return empty object in an empty BarChart', () => {
     const stackGroupsSpy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       stackGroupsSpy(useAppSelectorWithStableTest(state => selectStackGroups(state, 'xAxis', 0, isPanorama)));
       return null;
     };
@@ -41,7 +41,7 @@ describe('selectStackGroups', () => {
   it('should return object keyed by stack IDs, with bar settings and stacked data', () => {
     const stackGroupsSpy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       stackGroupsSpy(useAppSelectorWithStableTest(state => selectStackGroups(state, 'xAxis', 0, isPanorama)));
       return null;
     };
@@ -170,7 +170,7 @@ describe('selectStackGroups', () => {
   it('should return empty object for Bars without stackId', () => {
     const stackGroupsSpy = vi.fn();
     const Comp = (): null => {
-      const isPanorama = useIsPanorama();
+      const isPanorama = usePanoramaId();
       stackGroupsSpy(useAppSelectorWithStableTest(state => selectStackGroups(state, 'xAxis', 0, isPanorama)));
       return null;
     };
@@ -324,7 +324,7 @@ describe('selectStackGroups', () => {
     it('should reverse the order of graphical items and stacked data when reverseStackOrder is true', () => {
       const stackGroupsSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         stackGroupsSpy(useAppSelectorWithStableTest(state => selectStackGroups(state, 'xAxis', 0, isPanorama)));
         return null;
       };
@@ -399,7 +399,7 @@ describe('selectStackGroups', () => {
     it('should maintain original order when reverseStackOrder is false', () => {
       const stackGroupsSpy = vi.fn();
       const Comp = (): null => {
-        const isPanorama = useIsPanorama();
+        const isPanorama = usePanoramaId();
         stackGroupsSpy(useAppSelectorWithStableTest(state => selectStackGroups(state, 'xAxis', 0, isPanorama)));
         return null;
       };

@@ -46,7 +46,7 @@ import { GraphicalItemClipPath, useNeedsClip } from './GraphicalItemClipPath';
 import { BaseAxisWithScale } from '../state/selectors/axisSelectors';
 import { ChartData } from '../state/chartDataSlice';
 import { AreaPointItem, ComputedArea, selectArea } from '../state/selectors/areaSelectors';
-import { useIsPanorama } from '../context/PanoramaContext';
+import { usePanoramaId } from '../context/PanoramaContext';
 import { useCartesianChartLayout, useChartLayout } from '../context/chartLayoutContext';
 import { SetLegendPayload } from '../state/SetLegendPayload';
 import { useAppSelector } from '../state/hooks';
@@ -1030,7 +1030,7 @@ function AreaImpl<DataPointType, ValueAxisType>(
   } = props;
   const layout = useChartLayout();
   const { needClip } = useNeedsClip(xAxisId, yAxisId);
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
 
   const { points, isRange, baseLine } = useAppSelector(state => selectArea(state, props.id, isPanorama)) ?? {};
   const plotArea = usePlotArea();
@@ -1262,7 +1262,7 @@ function AreaFn(propsWithFillObject: Props<any, any>) {
   );
   const dotFill =
     outsideProps.fill ?? (rechartsTheme == null ? props.fill : getLegendItemColor(props.stroke, theme?.fill));
-  const isPanorama = useIsPanorama();
+  const isPanorama = usePanoramaId();
   // Report all props to Redux store first, before calling hooks, to avoid circular dependencies.
   const labelColors = useSeriesDataLabelColors(getLegendItemColor(props.stroke, props.fill));
   return (
