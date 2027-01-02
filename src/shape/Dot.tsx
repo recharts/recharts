@@ -27,7 +27,8 @@ interface DotProps {
    */
   cy?: number;
   /**
-   * The radius of dot.
+   * The radius in pixels. A number and its numeric string representation, such as `5` and `"5"`,
+   * give the same radius. Strings with units, such as `"5px"`, are not supported.
    */
   r?: number | string;
   /**
@@ -94,11 +95,11 @@ const DotImpl: React.FC<StringFillProps> = props => {
 };
 
 /**
- * Renders a dot in the chart.
+ * Draws an SVG circle centered at `(cx, cy)` with radius `r`. All three values are required
+ * to draw the circle. For example, `<Dot cx={100} cy={50} r={5} />` draws a circle
+ * 10 pixels across, centered 100 pixels from the left and 50 pixels from the top of the SVG.
  *
- * This component accepts X and Y coordinates in pixels.
- * If you need to position the rectangle based on your chart's data,
- * consider using the {@link ReferenceDot} component instead.
+ * Use {@link ReferenceDot} to position a dot using data values on the chart axes.
  *
  * @param props
  * @constructor

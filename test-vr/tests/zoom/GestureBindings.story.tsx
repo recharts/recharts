@@ -34,8 +34,9 @@ const pointer: ZoomPointerBindings = {
 };
 const touch: ZoomTouchBindings = {
   ...zoomBindingsX.touch,
-  doubleTap: [{ action: 'zoomIn', axis: 'x' }],
-  doubleTapDrag: [],
+  zoom: [{ kind: 'twoFingers', axis: 'x' }],
+  zoomIn: [{ kind: 'doubleTap', axis: 'x' }],
+  reset: [],
 };
 
 /** Starts the chart at `initialViewport` and reports every viewport change, through `useZoom`. */

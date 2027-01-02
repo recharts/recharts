@@ -113,6 +113,28 @@ describe.each(setups)('zoom with %s', (_name, renderZoom) => {
     expect(viewport().x.end - viewport().x.start).toBeCloseTo(0.25);
   });
 
+  it.each(['zoom first', 'brush first'])('makes a Brush follow a named axis, when rendered %s it', order => {
+    let zoom: UseZoomResult | undefined;
+    function Probe(): null {
+      zoom = useZoom();
+      return null;
+    }
+    render(
+      <LineChart width={400} height={300} data={[0, 1, 2, 3, 100].map(x => ({ x, uv: x }))}>
+        <XAxis dataKey="uv" />
+        <XAxis xAxisId="value" dataKey="x" type="number" domain={[0, 100]} />
+        <Line dataKey="uv" isAnimationActive={false} />
+        <Line xAxisId="value" dataKey="uv" isAnimationActive={false} />
+        {order === 'zoom first' && renderZoom({ xAxisId: 'value' })}
+        <Brush startIndex={3} />
+        {order === 'brush first' && renderZoom({ xAxisId: 'value' })}
+        <Probe />
+      </LineChart>,
+    );
+    assertNotNull(zoom);
+    expect(zoom.viewport.x.start).toBeCloseTo(0.03);
+  });
+
   it('makes a Brush follow the direction of xAxisId', () => {
     const { container, viewport } = renderChart(
       <>
@@ -168,6 +190,40 @@ describe('one zoom gesture next to a Brush', () => {
     narrowBrush();
     expect(viewport().x.end - viewport().x.start).toBeCloseTo(0.25);
   });
+
+  it.each(['wheel first', 'keyboard first'] as const)(
+    'follows the default axis when separate gestures name different axes, with the %s',
+    order => {
+      let zoom: UseZoomResult | undefined;
+      function Probe(): null {
+        zoom = useZoom();
+        return null;
+      }
+      render(
+        <LineChart width={400} height={300} data={[0, 1, 2, 3, 100].map(x => ({ x, uv: x }))}>
+          <XAxis dataKey="uv" />
+          <XAxis xAxisId="value" dataKey="x" type="number" domain={[0, 100]} />
+          <Line dataKey="uv" isAnimationActive={false} />
+          <Line xAxisId="value" dataKey="uv" isAnimationActive={false} />
+          {order === 'wheel first' ? (
+            <>
+              <ZoomWheel />
+              <ZoomKeyboard xAxisId="value" />
+            </>
+          ) : (
+            <>
+              <ZoomKeyboard xAxisId="value" />
+              <ZoomWheel />
+            </>
+          )}
+          <Brush startIndex={3} />
+          <Probe />
+        </LineChart>,
+      );
+      assertNotNull(zoom);
+      expect(zoom.viewport.x.start).toBeCloseTo(0.75);
+    },
+  );
 
   it('ZoomAnnouncements alone, or ZoomAndPan without gestures, leaves the Brush as it is', () => {
     const domains = [

@@ -112,7 +112,7 @@ describe('<ZoomAndPan />', () => {
     const onViewportChange = vi.fn();
     const { wrapper } = renderChart({
       initialViewport: { x: { start: 0.25, end: 0.75 } },
-      touch: { ...defaultZoomTouchBindings, oneFingerDrag: [{ action: 'pan' }] },
+      touch: { ...defaultZoomTouchBindings, pan: [{ kind: 'twoFingers' }, { kind: 'oneFingerDrag' }] },
       onViewportChange,
     });
     await waitFor(() => expect(onViewportChange).toHaveBeenCalled());

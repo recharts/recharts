@@ -24,7 +24,7 @@ function useRegisterZoomControl({ maxZoom, xAxisId, yAxisId }: ZoomControl, enab
   const dispatch = useAppDispatch();
   /*
    * Two effects, so that a change of the settings updates the control without removing it first.
-   * Removing it would move this control after the ones that mounted later, and the Brush would follow its axes.
+   * Removing it would briefly drop this gesture from the chart, and the Brush would follow the others.
    */
   useLayoutEffect(() => {
     if (!enabled) {
