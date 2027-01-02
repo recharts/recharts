@@ -27,12 +27,15 @@ export interface RechartsScale<Domain extends CategoricalDomainItem = Categorica
   range(): ReadonlyArray<number>;
 
   /**
-   * Returns the minimum value from the range.
+   * Returns the coordinate where the domain starts.
+   *
+   * It is not always the smaller one of the two: the YAxis of a horizontal chart starts at the bottom,
+   * and a `reversed` XAxis starts on the right, so there `rangeMin` is larger than `rangeMax`.
    */
   rangeMin(): number;
 
   /**
-   * Returns the maximum value from the range.
+   * Returns the coordinate where the domain ends. See {@link rangeMin}.
    */
   rangeMax(): number;
 
@@ -103,13 +106,14 @@ export function rechartsScaleFactory<Domain extends CategoricalDomainItem = Cate
   const bandwidthFn = d3Scale.bandwidth;
   const d3Range: ReadonlyArray<number> = d3Scale.range();
   const range: [number, number] = [Math.min(...d3Range), Math.max(...d3Range)];
+  const isBackwards = d3Range[0] !== range[0];
   const inRange: [number, number] =
     visibleRange != null && visibleRange.length >= 2 ? [Math.min(...visibleRange), Math.max(...visibleRange)] : range;
   return {
     domain: () => d3Scale.domain(),
     range: () => range,
-    rangeMin: () => range[0],
-    rangeMax: () => range[1],
+    rangeMin: () => range[isBackwards ? 1 : 0],
+    rangeMax: () => range[isBackwards ? 0 : 1],
     isInRange(value: number): boolean {
       return value >= inRange[0] && value <= inRange[1];
     },
