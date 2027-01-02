@@ -169,7 +169,7 @@ export const selectTickChoosers: (
   axisId: AxisId,
   isPanorama: PanoramaId,
   sizeCache: LabelSizeCache,
-) => TickChoosers | undefined = createSelector(
+) => TickChoosers | undefined = /* @__PURE__ */ createSelector(
   [
     selectAxisRangeWithReverse,
     selectZoomedAxisRangeWithReverse,
@@ -189,7 +189,7 @@ const selectNiceTicksInBlocks: (
   axisType: 'xAxis' | 'yAxis',
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => ReadonlyArray<number> | undefined = createSelector(
+) => ReadonlyArray<number> | undefined = /* @__PURE__ */ createSelector(
   [
     selectNiceTicks,
     selectRenderableAxisSettings,
@@ -211,7 +211,7 @@ export const selectAllTicksOfAxis: (
   axisType: 'xAxis' | 'yAxis',
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => ReadonlyArray<CartesianTickItem> | undefined = createSelector(
+) => ReadonlyArray<CartesianTickItem> | undefined = /* @__PURE__ */ createSelector(
   [
     selectChartLayout,
     selectRenderableAxisSettings,

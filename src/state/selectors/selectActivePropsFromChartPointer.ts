@@ -14,7 +14,7 @@ const pickChartPointer = (_state: RechartsRootState, chartPointer: RelativePoint
 export const selectActivePropsFromChartPointer: (
   state: RechartsRootState,
   chartPointer: RelativePointer,
-) => ActiveTooltipProps | undefined = createSelector(
+) => ActiveTooltipProps | undefined = /* @__PURE__ */ createSelector(
   [
     pickChartPointer,
     selectChartLayout,

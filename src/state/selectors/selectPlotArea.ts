@@ -2,7 +2,7 @@ import { createSelector } from 'reselect';
 import { selectChartOffset } from './selectChartOffset';
 import { selectChartHeight, selectChartWidth } from './containerSelectors';
 
-export const selectPlotArea = createSelector(
+export const selectPlotArea = /* @__PURE__ */ createSelector(
   [selectChartOffset, selectChartWidth, selectChartHeight],
   (offset, chartWidth, chartHeight) => {
     if (!offset || chartWidth == null || chartHeight == null) {

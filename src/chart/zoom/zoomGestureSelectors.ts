@@ -25,11 +25,13 @@ function withGestureSettings<Kind extends ZoomGestureKind>(
 const selectZoomGestureRegistrations = (state: RechartsRootState) => state.zoom.gestures;
 
 /** Every installed gesture on its own, in the order their listeners were added. */
-export const selectInstalledZoomGestures = createSelector([selectZoomGestureRegistrations], registrations =>
-  Object.values(registrations).map(registration => ({
-    id: registration.id,
-    gestures: withGestureSettings(noGestures, registration),
-  })),
+export const selectInstalledZoomGestures = /* @__PURE__ */ createSelector(
+  [selectZoomGestureRegistrations],
+  registrations =>
+    Object.values(registrations).map(registration => ({
+      id: registration.id,
+      gestures: withGestureSettings(noGestures, registration),
+    })),
 );
 
 /**
@@ -38,7 +40,7 @@ export const selectInstalledZoomGestures = createSelector([selectZoomGestureRegi
  * When more than one component installs the same gesture, the one installed first handles its
  * input, and its settings show here.
  */
-export const selectZoomGestureSettings: (state: RechartsRootState) => ZoomGestureSettings = createSelector(
-  [selectZoomGestureRegistrations],
-  (registrations): ZoomGestureSettings => Object.values(registrations).reduce(withGestureSettings, noGestures),
-);
+export const selectZoomGestureSettings: (state: RechartsRootState) => ZoomGestureSettings =
+  /* @__PURE__ */ createSelector([selectZoomGestureRegistrations], (registrations): ZoomGestureSettings =>
+    Object.values(registrations).reduce(withGestureSettings, noGestures),
+  );

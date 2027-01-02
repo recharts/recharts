@@ -13,7 +13,7 @@ const selectAngleAxisTicks = (state: RechartsRootState, anglexisId: AxisId) =>
   selectPolarAngleAxisTicks(state, 'angleAxis', anglexisId, false);
 
 export const selectPolarGridAngles: (state: RechartsRootState, angleAxisId: AxisId) => PolarAngles | undefined =
-  createSelector(
+  /* @__PURE__ */ createSelector(
     [selectAngleAxisTicks],
     (ticks: ReadonlyArray<CartesianTickItem> | undefined): PolarAngles | undefined => {
       if (!ticks) {
@@ -28,7 +28,7 @@ const selectRadiusAxisTicks = (state: RechartsRootState, radiusAxisId: AxisId) =
   selectPolarAxisTicks(state, 'radiusAxis', radiusAxisId, false);
 
 export const selectPolarGridRadii: (state: RechartsRootState, radiusAxisId: AxisId) => PolarRadius | undefined =
-  createSelector(
+  /* @__PURE__ */ createSelector(
     [selectRadiusAxisTicks],
     (ticks: ReadonlyArray<CartesianTickItem> | undefined): PolarRadius | undefined => {
       if (!ticks) {

@@ -13,7 +13,7 @@ export function selectYAxisIdFromGraphicalItemId(state: RechartsRootState, id: G
 
 export const selectAllUnfilteredGraphicalItems: (
   state: RechartsRootState,
-) => ReadonlyArray<CartesianGraphicalItemSettings | PolarGraphicalItemSettings> = createSelector(
+) => ReadonlyArray<CartesianGraphicalItemSettings | PolarGraphicalItemSettings> = /* @__PURE__ */ createSelector(
   [
     (state: RechartsRootState) => state.graphicalItems.cartesianItems,
     (state: RechartsRootState) => state.graphicalItems.polarItems,

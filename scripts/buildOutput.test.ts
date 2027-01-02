@@ -1,4 +1,6 @@
 import { existsSync, readFileSync } from 'fs';
+import { createRequire } from 'module';
+import { resolve } from 'path';
 import { describe, it, expect } from 'vitest';
 import { globSync } from 'glob';
 
@@ -17,6 +19,33 @@ import packageJson from '../package.json';
  * We do not want to npm publish too many files, or not enough files.
  */
 describe('expected folder structure', () => {
+  describe.each(['es6', 'lib'])('%s shared helpers', folder => {
+    it('declares and resolves its shared Babel helpers as production dependencies', () => {
+      const requireFromPackage = createRequire(resolve('package.json'));
+      const files = globSync(`${folder}/**/*.js`, { platform: 'linux' });
+      const imports = new Set(
+        files.flatMap(file =>
+          Array.from(
+            readFileSync(file, 'utf8').matchAll(/['"](@babel\/runtime\/helpers\/[^'"]+)['"]/g),
+            match => match[1],
+          ).filter((helper): helper is string => helper !== undefined),
+        ),
+      );
+
+      expect(packageJson.dependencies['@babel/runtime']).toBeDefined();
+      expect(imports.size).toBeGreaterThan(0);
+      for (const helper of imports) {
+        expect(() => requireFromPackage.resolve(helper)).not.toThrow();
+      }
+    });
+
+    it('does not duplicate object spread or JSX spread helper implementations', () => {
+      const files = globSync(`${folder}/**/*.js`, { platform: 'linux' });
+      expect(files.length).toBeGreaterThan(0);
+      const inlined = files.filter(file => /function _(?:objectSpread\d*|extends)\(/.test(readFileSync(file, 'utf8')));
+      expect(inlined).toEqual([]);
+    });
+  });
   describe('package.json', () => {
     it('should include output files', () => {
       expect(packageJson.files).toHaveLength(5);

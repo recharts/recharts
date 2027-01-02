@@ -27,7 +27,7 @@ const selectDataOfGraphicalItem = (state: RechartsRootState, id: GraphicalItemId
  * Returns `null` when nothing is active, and `'-1'` when the item has no row in the active category.
  */
 export const selectActiveRowIndex: (state: RechartsRootState, id: GraphicalItemId) => TooltipIndex | null =
-  createSelector(
+  /* @__PURE__ */ createSelector(
     [
       selectActiveTooltipIndex,
       selectTooltipEventType,

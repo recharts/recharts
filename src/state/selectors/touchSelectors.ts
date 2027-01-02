@@ -6,13 +6,13 @@ import { selectTooltipState } from './selectTooltipState';
 import { GraphicalItemId } from '../graphicalItemsSlice';
 
 const selectAllTooltipPayloadConfiguration: (state: RechartsRootState) => ReadonlyArray<TooltipPayloadConfiguration> =
-  createSelector([selectTooltipState], tooltipState => tooltipState.tooltipItemPayloads);
+  /* @__PURE__ */ createSelector([selectTooltipState], tooltipState => tooltipState.tooltipItemPayloads);
 
 export const selectTooltipCoordinate: (
   state: RechartsRootState,
   tooltipIndex: TooltipIndex,
   graphicalItemId: GraphicalItemId,
-) => Coordinate | undefined = createSelector(
+) => Coordinate | undefined = /* @__PURE__ */ createSelector(
   [
     selectAllTooltipPayloadConfiguration,
     (_state: RechartsRootState, tooltipIndex: TooltipIndex): TooltipIndex => tooltipIndex,

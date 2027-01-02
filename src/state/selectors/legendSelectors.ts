@@ -12,10 +12,8 @@ export const selectLegendSize = (state: RechartsRootState): Size => state.legend
 const selectAllLegendPayload2DArray = (state: RechartsRootState): ReadonlyArray<ReadonlyArray<LegendPayload>> =>
   state.legend.payload;
 
-export const selectLegendPayload: (state: RechartsRootState) => ReadonlyArray<LegendPayload> = createSelector(
-  [selectAllLegendPayload2DArray, selectLegendSettings],
-  (payloads, { itemSorter }) => {
+export const selectLegendPayload: (state: RechartsRootState) => ReadonlyArray<LegendPayload> =
+  /* @__PURE__ */ createSelector([selectAllLegendPayload2DArray, selectLegendSettings], (payloads, { itemSorter }) => {
     const flat = payloads.flat(1);
     return itemSorter ? sortBy(flat, itemSorter) : flat;
-  },
-);
+  });

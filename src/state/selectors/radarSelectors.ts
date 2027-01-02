@@ -25,17 +25,20 @@ const selectRadiusAxisScale = (state: RechartsRootState, radiusAxisId: AxisId): 
   selectPolarAxisScale(state, 'radiusAxis', radiusAxisId);
 
 const selectRadiusAxisForRadar: (state: RechartsRootState, radiusAxisId: AxisId) => RadiusAxisForRadar | undefined =
-  createSelector([selectRadiusAxisScale], (scale: RechartsScale | undefined): RadiusAxisForRadar | undefined => {
-    if (scale == null) {
-      return undefined;
-    }
-    return { scale };
-  });
+  /* @__PURE__ */ createSelector(
+    [selectRadiusAxisScale],
+    (scale: RechartsScale | undefined): RadiusAxisForRadar | undefined => {
+      if (scale == null) {
+        return undefined;
+      }
+      return { scale };
+    },
+  );
 
 export const selectRadiusAxisForBandSize: (
   state: RechartsRootState,
   radiusAxisId: AxisId,
-) => BaseAxisWithScale | undefined = createSelector(
+) => BaseAxisWithScale | undefined = /* @__PURE__ */ createSelector(
   [selectRadiusAxis, selectRadiusAxisScale],
   (axisSettings: RadiusAxisSettings | undefined, scale: RechartsScale | undefined): BaseAxisWithScale | undefined => {
     if (axisSettings == null || scale == null) {
@@ -73,7 +76,7 @@ export const selectAngleAxisForBandSize: (
   state: RechartsRootState,
   _radiusAxisId: AxisId,
   angleAxisId: AxisId,
-) => BaseAxisWithScale | undefined = createSelector(
+) => BaseAxisWithScale | undefined = /* @__PURE__ */ createSelector(
   [selectAngleAxisForRadar, selectPolarAxisScaleForRadar],
   (axisSettings: AngleAxisSettings, scale: RechartsScale | undefined): BaseAxisWithScale | undefined => {
     if (axisSettings == null || scale == null) {
@@ -105,7 +108,7 @@ export const selectAngleAxisWithScaleAndViewport: (
   state: RechartsRootState,
   _radiusAxisId: AxisId,
   angleAxisId: AxisId,
-) => AngleAxisForRadar | undefined = createSelector(
+) => AngleAxisForRadar | undefined = /* @__PURE__ */ createSelector(
   [selectAngleAxisForRadar, selectPolarAxisScaleForRadar, selectPolarViewBox, selectAngleAxisRangeForRadar],
   (
     axisOptions: AngleAxisSettings,
@@ -141,7 +144,7 @@ const selectBandSizeOfAxis: (
   angleAxisId: AxisId,
   isPanorama: PanoramaId,
   radarId: GraphicalItemId,
-) => number | undefined = createSelector(
+) => number | undefined = /* @__PURE__ */ createSelector(
   [
     selectChartLayout,
     selectRadiusAxisForBandSize,
@@ -169,15 +172,18 @@ const selectSynchronisedRadarDataKey: (
   _angleAxisId: AxisId,
   _isPanorama: PanoramaId,
   radarId: GraphicalItemId,
-) => DataKey<unknown> | undefined = createSelector([selectUnfilteredPolarItems, pickId], (graphicalItems, radarId) => {
-  if (graphicalItems == null) {
-    return undefined;
-  }
-  // Find the radar item with the given radarId
-  const pgis = graphicalItems.find(item => item.type === 'radar' && radarId === item.id);
-  // If found, return its dataKey
-  return pgis?.dataKey;
-});
+) => DataKey<unknown> | undefined = /* @__PURE__ */ createSelector(
+  [selectUnfilteredPolarItems, pickId],
+  (graphicalItems, radarId) => {
+    if (graphicalItems == null) {
+      return undefined;
+    }
+    // Find the radar item with the given radarId
+    const pgis = graphicalItems.find(item => item.type === 'radar' && radarId === item.id);
+    // If found, return its dataKey
+    return pgis?.dataKey;
+  },
+);
 
 export const selectRadarPoints: (
   state: RechartsRootState,
@@ -185,7 +191,7 @@ export const selectRadarPoints: (
   angleAxisId: AxisId,
   isPanorama: PanoramaId,
   radarId: GraphicalItemId,
-) => RadarComposedData | undefined = createSelector(
+) => RadarComposedData | undefined = /* @__PURE__ */ createSelector(
   [
     selectRadiusAxisForRadar,
     selectAngleAxisWithScaleAndViewport,

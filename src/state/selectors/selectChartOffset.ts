@@ -3,7 +3,7 @@ import { selectChartOffsetInternal } from './selectChartOffsetInternal';
 import { ChartOffsetInternal } from '../../util/types';
 import { ChartOffset } from '../../types';
 
-export const selectChartOffset = createSelector(
+export const selectChartOffset = /* @__PURE__ */ createSelector(
   [selectChartOffsetInternal],
   (offsetInternal: ChartOffsetInternal): ChartOffset => {
     return {

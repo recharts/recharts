@@ -3,7 +3,7 @@ import { RechartsRootState } from '../store';
 import { CartesianViewBoxRequired, Margin } from '../../util/types';
 import { selectChartHeight, selectChartWidth, selectMargin } from './containerSelectors';
 
-export const selectLegendArea: (state: RechartsRootState) => CartesianViewBoxRequired = createSelector(
+export const selectLegendArea: (state: RechartsRootState) => CartesianViewBoxRequired = /* @__PURE__ */ createSelector(
   [selectChartWidth, selectChartHeight, selectMargin],
   (chartWidth: number, chartHeight: number, margin: Margin) => {
     return {

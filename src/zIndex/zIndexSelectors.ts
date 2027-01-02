@@ -15,7 +15,7 @@ export const selectZIndexPortalElement: (
   state: RechartsRootState,
   zIndex: number | undefined,
   isPanorama: PanoramaId,
-) => Element | undefined = createSelector(
+) => Element | undefined = /* @__PURE__ */ createSelector(
   (state: RechartsRootState) => state.zIndex.zIndexMap,
   (_: RechartsRootState, zIndex: number | undefined) => zIndex,
   (_: RechartsRootState, _zIndex: number | undefined, isPanorama: PanoramaId) => isPanorama,
@@ -31,7 +31,7 @@ export const selectZIndexPortalElement: (
   },
 );
 
-export const selectAllRegisteredZIndexes = createSelector(
+export const selectAllRegisteredZIndexes = /* @__PURE__ */ createSelector(
   (state: RechartsRootState) => state.zIndex.zIndexMap,
   zIndexMap => {
     const allNumbers = Object.keys(zIndexMap).map(Number).concat(Object.values(DefaultZIndexes));

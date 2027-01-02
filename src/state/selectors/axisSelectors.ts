@@ -329,7 +329,10 @@ const selectAxisPredicate: (
   _state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
-) => (item: CartesianGraphicalItemSettings) => boolean = createSelector([pickAxisType, pickAxisId], itemAxisPredicate);
+) => (item: CartesianGraphicalItemSettings) => boolean = /* @__PURE__ */ createSelector(
+  [pickAxisType, pickAxisId],
+  itemAxisPredicate,
+);
 
 export const combineGraphicalItemsSettings = <T extends GraphicalItemSettings>(
   graphicalItems: ReadonlyArray<T>,
@@ -346,7 +349,7 @@ export const combineGraphicalItemsSettings = <T extends GraphicalItemSettings>(
 /**
  * Graphical items inside a Brush panorama only affect the panorama, and the main chart items only affect the main chart.
  */
-const selectCartesianItemsInSameChart = createSelector(
+const selectCartesianItemsInSameChart = /* @__PURE__ */ createSelector(
   [
     selectUnfilteredCartesianItems,
     (_state: RechartsRootState, _axisType: AllAxisTypes, _axisId: AxisId, isPanorama?: PanoramaId): PanoramaId =>
@@ -366,7 +369,7 @@ export const selectCartesianItemsSettings: (
   axisType: AllAxisTypes,
   axisId: AxisId,
   isPanorama?: PanoramaId,
-) => ReadonlyArray<CartesianGraphicalItemSettings> = createSelector(
+) => ReadonlyArray<CartesianGraphicalItemSettings> = /* @__PURE__ */ createSelector(
   [selectCartesianItemsInSameChart, selectBaseAxis, selectAxisPredicate],
   combineGraphicalItemsSettings,
   {
@@ -380,7 +383,7 @@ export const selectStackedCartesianItemsSettings: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
-) => ReadonlyArray<StackedGraphicalItem> = createSelector(
+) => ReadonlyArray<StackedGraphicalItem> = /* @__PURE__ */ createSelector(
   [selectCartesianItemsSettings],
   (cartesianItems: ReadonlyArray<CartesianGraphicalItemSettings>): ReadonlyArray<StackedGraphicalItem> => {
     return cartesianItems.filter(isStackedGraphicalItem);
@@ -396,7 +399,7 @@ const selectCartesianItemsSettingsExceptStacked: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
-) => ReadonlyArray<GraphicalItemSettings> = createSelector(
+) => ReadonlyArray<GraphicalItemSettings> = /* @__PURE__ */ createSelector(
   [selectCartesianItemsSettings],
   filterGraphicalNotStackedItems,
 );
@@ -416,7 +419,7 @@ export const selectAnyCartesianItemsUsesChartData: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
-) => boolean = createSelector([selectCartesianItemsSettings], items => items.some(item => !item.data));
+) => boolean = /* @__PURE__ */ createSelector([selectCartesianItemsSettings], items => items.some(item => !item.data));
 
 /**
  * This is a "cheap" selector - it returns the data but doesn't iterate them, so it is not sensitive on the array length.
@@ -428,7 +431,7 @@ export const selectCartesianGraphicalItemsData: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
-) => ChartData = createSelector([selectCartesianItemsSettings], combineGraphicalItemsData, {
+) => ChartData = /* @__PURE__ */ createSelector([selectCartesianItemsSettings], combineGraphicalItemsData, {
   memoizeOptions: {
     resultEqualityCheck: emptyArraysAreEqualCheck,
   },
@@ -497,7 +500,7 @@ const selectChartDataArrayInAxisDomain: (
   axisType: AllAxisTypes,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => ChartData = createSelector(
+) => ChartData = /* @__PURE__ */ createSelector(
   [selectChartDataArray, selectDataIndexesInAxisDomain],
   (chartData, indexes): ChartData => indexes?.map(index => chartData[index]) ?? chartData,
 );
@@ -532,7 +535,7 @@ export const selectDisplayedData: (
   axisType: AllAxisTypes,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => ChartData = createSelector(
+) => ChartData = /* @__PURE__ */ createSelector(
   [selectCartesianGraphicalItemsData, selectChartDataArrayInAxisDomain],
   combineDisplayedData,
 );
@@ -601,7 +604,7 @@ export const selectAllAppliedValues: (
   axisType: AllAxisTypes,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => AppliedChartData = createSelector(
+) => AppliedChartData = /* @__PURE__ */ createSelector(
   [
     selectDisplayedData,
     selectBaseAxis,
@@ -664,7 +667,7 @@ export const selectSortedDataPoints: (
   axisType: AllAxisTypes,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => ReadonlyArray<unknown> | undefined = createSelector([selectAllAppliedValues], appliedData => {
+) => ReadonlyArray<unknown> | undefined = /* @__PURE__ */ createSelector([selectAllAppliedValues], appliedData => {
   return appliedData?.map(item => item.value).sort(sortBy);
 });
 
@@ -750,17 +753,18 @@ export const selectTooltipAxis = (state: RechartsRootState): RenderableAxisSetti
   return selectRenderableAxisSettings(state, axisType, axisId);
 };
 
-export const selectTooltipAxisDataKey: (state: RechartsRootState) => DataKey<any> | undefined = createSelector(
-  [selectTooltipAxis],
-  (axis: RenderableAxisSettings | undefined): DataKey<any> | undefined => axis?.dataKey,
-);
+export const selectTooltipAxisDataKey: (state: RechartsRootState) => DataKey<any> | undefined =
+  /* @__PURE__ */ createSelector(
+    [selectTooltipAxis],
+    (axis: RenderableAxisSettings | undefined): DataKey<any> | undefined => axis?.dataKey,
+  );
 
 export const selectDisplayedStackedData: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => DisplayedStackedData = createSelector(
+) => DisplayedStackedData = /* @__PURE__ */ createSelector(
   [selectStackedCartesianItemsSettings, selectChartDataState, selectTooltipAxis],
   combineDisplayedStackedData,
 );
@@ -832,7 +836,7 @@ export const selectStackGroups: (
   axisType: AllAxisTypes,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => AllStackGroups | undefined = createSelector(
+) => AllStackGroups | undefined = /* @__PURE__ */ createSelector(
   [selectDisplayedStackedData, selectStackedCartesianItemsSettings, selectStackOffsetType, selectReverseStackOrder],
   combineStackGroups,
 );
@@ -904,7 +908,7 @@ export const combineDomainOfStackGroups = (
 };
 
 const selectAllowsDataOverflow: (state: RechartsRootState, axisType: AllAxisTypes, axisId: AxisId) => boolean =
-  createSelector([selectBaseAxis], axisSettings => axisSettings.allowDataOverflow);
+  /* @__PURE__ */ createSelector([selectBaseAxis], axisSettings => axisSettings.allowDataOverflow);
 
 export const getDomainDefinition = (axisSettings: AllAxisSettings): AxisDomain => {
   if (axisSettings == null || !('domain' in axisSettings)) {
@@ -927,7 +931,7 @@ export const getDomainDefinition = (axisSettings: AllAxisSettings): AxisDomain =
 };
 
 export const selectDomainDefinition: (state: RechartsRootState, axisType: AllAxisTypes, axisId: AxisId) => AxisDomain =
-  createSelector([selectBaseAxis], getDomainDefinition);
+  /* @__PURE__ */ createSelector([selectBaseAxis], getDomainDefinition);
 
 /**
  * Under certain circumstances, we can determine the domain without looking at the data at all.
@@ -946,7 +950,7 @@ export const selectDomainFromUserPreference: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
-) => NumberDomain | undefined = createSelector(
+) => NumberDomain | undefined = /* @__PURE__ */ createSelector(
   [selectDomainDefinition, selectAllowsDataOverflow],
   numericalDomainSpecifiedWithoutRequiringData,
 );
@@ -956,7 +960,7 @@ export const selectDomainOfStackGroups: (
   axisType: AllAxisTypes,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => NumberDomain | undefined = createSelector(
+) => NumberDomain | undefined = /* @__PURE__ */ createSelector(
   [
     selectStackGroups,
     selectChartDataArray,
@@ -1074,7 +1078,7 @@ const selectDomainOfAllAppliedNumericalValuesIncludingErrorValues: (
   axisType: AllAxisTypes,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => NumberDomain | undefined = createSelector(
+) => NumberDomain | undefined = /* @__PURE__ */ createSelector(
   [
     selectDisplayedData,
     selectBaseAxis,
@@ -1144,7 +1148,7 @@ export const selectReferenceDotsByAxis: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
-) => ReadonlyArray<ReferenceDotSettings> = createSelector(
+) => ReadonlyArray<ReferenceDotSettings> = /* @__PURE__ */ createSelector(
   [selectReferenceDots, pickAxisType, pickAxisId],
   filterReferenceElements,
 );
@@ -1156,7 +1160,7 @@ export const selectReferenceAreasByAxis: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
-) => ReadonlyArray<ReferenceAreaSettings> = createSelector(
+) => ReadonlyArray<ReferenceAreaSettings> = /* @__PURE__ */ createSelector(
   [selectReferenceAreas, pickAxisType, pickAxisId],
   filterReferenceElements,
 );
@@ -1168,7 +1172,7 @@ export const selectReferenceLinesByAxis: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
-) => ReadonlyArray<ReferenceLineSettings> = createSelector(
+) => ReadonlyArray<ReferenceLineSettings> = /* @__PURE__ */ createSelector(
   [selectReferenceLines, pickAxisType, pickAxisId],
   filterReferenceElements,
 );
@@ -1187,7 +1191,11 @@ export const combineDotsDomain = (
   return [Math.min(...allCoords), Math.max(...allCoords)];
 };
 
-const selectReferenceDotsDomain = createSelector(selectReferenceDotsByAxis, pickAxisType, combineDotsDomain);
+const selectReferenceDotsDomain = /* @__PURE__ */ createSelector(
+  selectReferenceDotsByAxis,
+  pickAxisType,
+  combineDotsDomain,
+);
 
 export const combineAreasDomain = (
   areas: ReadonlyArray<ReferenceAreaSettings> | undefined,
@@ -1205,7 +1213,10 @@ export const combineAreasDomain = (
   return [Math.min(...allCoords), Math.max(...allCoords)];
 };
 
-const selectReferenceAreasDomain = createSelector([selectReferenceAreasByAxis, pickAxisType], combineAreasDomain);
+const selectReferenceAreasDomain = /* @__PURE__ */ createSelector(
+  [selectReferenceAreasByAxis, pickAxisType],
+  combineAreasDomain,
+);
 
 function extractXCoordinates(line: ReferenceLineSettings): ReadonlyArray<number> {
   if (line.x != null) {
@@ -1245,9 +1256,12 @@ export const combineLinesDomain = (
   return [Math.min(...allCoords), Math.max(...allCoords)];
 };
 
-const selectReferenceLinesDomain = createSelector([selectReferenceLinesByAxis, pickAxisType], combineLinesDomain);
+const selectReferenceLinesDomain = /* @__PURE__ */ createSelector(
+  [selectReferenceLinesByAxis, pickAxisType],
+  combineLinesDomain,
+);
 
-const selectReferenceElementsDomain = createSelector(
+const selectReferenceElementsDomain = /* @__PURE__ */ createSelector(
   selectReferenceDotsDomain,
   selectReferenceLinesDomain,
   selectReferenceAreasDomain,
@@ -1336,7 +1350,7 @@ export const selectNumericTicksDomain: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
-) => NumberDomain | undefined = createSelector([selectBaseAxis], combineNumericTicksDomain, {
+) => NumberDomain | undefined = /* @__PURE__ */ createSelector([selectBaseAxis], combineNumericTicksDomain, {
   memoizeOptions: {
     resultEqualityCheck: numberDomainEqualityCheck,
   },
@@ -1347,7 +1361,7 @@ export const selectNumericalDomain: (
   axisType: AllAxisTypes,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => NumberDomain | undefined = createSelector(
+) => NumberDomain | undefined = /* @__PURE__ */ createSelector(
   [
     selectBaseAxis,
     selectDomainDefinition,
@@ -1415,7 +1429,7 @@ const selectStackOffsetTypeOfAxis: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
-) => StackOffsetType = createSelector(
+) => StackOffsetType = /* @__PURE__ */ createSelector(
   [selectStackOffsetType, selectUnfilteredCartesianItems, selectAxisPredicate],
   combineStackOffsetTypeOfAxis,
 );
@@ -1425,7 +1439,7 @@ export const selectAxisDomain: (
   axisType: AllAxisTypes,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => NumberDomain | CategoricalDomain | undefined = createSelector(
+) => NumberDomain | CategoricalDomain | undefined = /* @__PURE__ */ createSelector(
   [
     selectBaseAxis,
     selectChartLayout,
@@ -1442,7 +1456,7 @@ export const selectRealScaleType: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
-) => RechartsScaleType | undefined = createSelector(
+) => RechartsScaleType | undefined = /* @__PURE__ */ createSelector(
   [selectBaseAxis, selectHasBar, selectChartName],
   combineRealScaleType,
 );
@@ -1497,7 +1511,7 @@ export const selectNiceTicks: (
   axisType: RenderableAxisType,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => ReadonlyArray<number> | undefined = createSelector(
+) => ReadonlyArray<number> | undefined = /* @__PURE__ */ createSelector(
   [selectAxisDomain, selectRenderableAxisSettings, selectRealScaleType],
   combineNiceTicks,
 );
@@ -1535,7 +1549,7 @@ export const selectAxisDomainIncludingNiceTicks: (
   axisType: RenderableAxisType,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => NumberDomain | CategoricalDomain | undefined = createSelector(
+) => NumberDomain | CategoricalDomain | undefined = /* @__PURE__ */ createSelector(
   [selectBaseAxis, selectAxisDomain, selectNiceTicks, pickAxisType],
   combineAxisDomainWithNiceTicks,
 );
@@ -1551,7 +1565,7 @@ export const selectSmallestDistanceBetweenValues: (
   axisType: RenderableAxisType,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => number | undefined = createSelector(
+) => number | undefined = /* @__PURE__ */ createSelector(
   selectAllAppliedValues,
   selectBaseAxis,
   (allDataSquished: AppliedChartData, axisSettings: BaseCartesianAxis): number | undefined => {
@@ -1589,7 +1603,7 @@ const selectCalculatedPadding: (
   axisId: AxisId,
   isPanorama: PanoramaId,
   padding: string,
-) => number = createSelector(
+) => number = /* @__PURE__ */ createSelector(
   selectSmallestDistanceBetweenValues,
   selectChartLayout,
   selectBarCategoryGap,
@@ -1649,7 +1663,7 @@ const selectXAxisPadding: (
   state: RechartsRootState,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => { left: number; right: number } = createSelector(
+) => { left: number; right: number } = /* @__PURE__ */ createSelector(
   selectXAxisSettings,
   selectCalculatedXAxisPadding,
   (xAxisSettings: XAxisSettings, calculated: number) => {
@@ -1671,7 +1685,7 @@ const selectYAxisPadding: (
   state: RechartsRootState,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => { top: number; bottom: number } = createSelector(
+) => { top: number; bottom: number } = /* @__PURE__ */ createSelector(
   selectYAxisSettings,
   selectCalculatedYAxisPadding,
   (yAxisSettings: YAxisSettings, calculated: number) => {
@@ -1693,7 +1707,7 @@ export const selectXAxisRange: (
   state: RechartsRootState,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => AxisRange | undefined = createSelector(
+) => AxisRange | undefined = /* @__PURE__ */ createSelector(
   [
     selectChartOffsetInternal,
     selectXAxisPadding,
@@ -1725,7 +1739,7 @@ export const selectYAxisRange: (
   state: RechartsRootState,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => AxisRange | undefined = createSelector(
+) => AxisRange | undefined = /* @__PURE__ */ createSelector(
   [
     selectChartOffsetInternal,
     selectChartLayout,
@@ -1779,14 +1793,17 @@ export const selectAxisRangeWithReverse: (
   axisType: AllAxisTypes,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => AxisRange | undefined = createSelector([selectBaseAxis, selectAxisRange], combineAxisRangeWithReverse);
+) => AxisRange | undefined = /* @__PURE__ */ createSelector(
+  [selectBaseAxis, selectAxisRange],
+  combineAxisRangeWithReverse,
+);
 
 export const selectCheckedAxisDomain: (
   state: RechartsRootState,
   axisType: RenderableAxisType,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => NumberDomain | CategoricalDomain | undefined = createSelector(
+) => NumberDomain | CategoricalDomain | undefined = /* @__PURE__ */ createSelector(
   [selectRealScaleType, selectAxisDomainIncludingNiceTicks],
   combineCheckedDomain,
 );
@@ -1815,7 +1832,7 @@ export const selectZoomedAxisRangeWithReverse: (
   axisType: RenderableAxisType,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => AxisRange | undefined = createSelector(
+) => AxisRange | undefined = /* @__PURE__ */ createSelector(
   [
     selectAxisRangeWithReverse,
     selectViewportForAxisType,
@@ -1834,7 +1851,7 @@ const selectConfiguredScale: (
   axisType: RenderableAxisType,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => CustomScaleDefinition | undefined = createSelector(
+) => CustomScaleDefinition | undefined = /* @__PURE__ */ createSelector(
   [selectBaseAxis, selectRealScaleType, selectCheckedAxisDomain, selectZoomedAxisRangeWithReverse],
   combineConfiguredScale,
 );
@@ -1861,7 +1878,7 @@ export const selectCategoricalDomain: (
   axisType: RenderableAxisType,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => ReadonlyArray<unknown> | undefined = createSelector(
+) => ReadonlyArray<unknown> | undefined = /* @__PURE__ */ createSelector(
   [selectChartLayout, selectAllAppliedValues, selectRenderableAxisSettings, pickAxisType],
   combineCategoricalDomain,
 );
@@ -1871,7 +1888,7 @@ export const selectAxisScale: (
   axisType: RenderableAxisType,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => RechartsScale | undefined = createSelector(
+) => RechartsScale | undefined = /* @__PURE__ */ createSelector(
   [selectConfiguredScale, selectAxisRangeWithReverse],
   (scale, visibleRange) => rechartsScaleFactory(scale, visibleRange),
 );
@@ -1881,14 +1898,17 @@ export const selectAxisInverseScale: (
   axisType: RenderableAxisType,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => InverseScaleFunction | undefined = createSelector([selectConfiguredScale], combineInverseScaleFunction);
+) => InverseScaleFunction | undefined = /* @__PURE__ */ createSelector(
+  [selectConfiguredScale],
+  combineInverseScaleFunction,
+);
 
 export const selectAxisInverseDataSnapScale: (
   state: RechartsRootState,
   axisType: RenderableAxisType,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => InverseScaleFunction | undefined = createSelector(
+) => InverseScaleFunction | undefined = /* @__PURE__ */ createSelector(
   [selectConfiguredScale, selectSortedDataPoints],
   createCategoricalInverse,
 );
@@ -1897,7 +1917,7 @@ export const selectErrorBarsSettings: (
   state: RechartsRootState,
   axisType: AllAxisTypes,
   axisId: AxisId,
-) => ReadonlyArray<ErrorBarsSettings> = createSelector(
+) => ReadonlyArray<ErrorBarsSettings> = /* @__PURE__ */ createSelector(
   [selectCartesianItemsSettings, selectAllErrorBarSettings, pickAxisType],
   combineRelevantErrorBarSettings,
 );
@@ -1920,7 +1940,7 @@ const selectAllXAxesWithOffsetType: (
   state: RechartsRootState,
   orientation: XAxisOrientation,
   mirror: boolean,
-) => ReadonlyArray<XAxisSettings> = createSelector(
+) => ReadonlyArray<XAxisSettings> = /* @__PURE__ */ createSelector(
   selectAllXAxes,
   pickAxisOrientation,
   pickMirror,
@@ -1935,7 +1955,7 @@ const selectAllYAxesWithOffsetType: (
   state: RechartsRootState,
   orientation: YAxisOrientation,
   mirror: boolean,
-) => ReadonlyArray<YAxisSettings> = createSelector(
+) => ReadonlyArray<YAxisSettings> = /* @__PURE__ */ createSelector(
   selectAllYAxes,
   pickAxisOrientation,
   pickMirror,
@@ -1962,7 +1982,7 @@ const getYAxisSize = (offset: ChartOffsetInternal, axisSettings: YAxisSettings):
   };
 };
 
-export const selectXAxisSize: (state: RechartsRootState, xAxisId: AxisId) => Size = createSelector(
+export const selectXAxisSize: (state: RechartsRootState, xAxisId: AxisId) => Size = /* @__PURE__ */ createSelector(
   selectChartOffsetInternal,
   selectXAxisSettings,
   getXAxisSize,
@@ -2004,7 +2024,7 @@ export const selectAllXAxesOffsetSteps: (
   state: RechartsRootState,
   orientation: XAxisOrientation,
   mirror: boolean,
-) => AxisOffsetSteps = createSelector(
+) => AxisOffsetSteps = /* @__PURE__ */ createSelector(
   selectChartHeight,
   selectChartOffsetInternal,
   selectAllXAxesWithOffsetType,
@@ -2030,7 +2050,7 @@ export const selectAllYAxesOffsetSteps: (
   state: RechartsRootState,
   orientation: YAxisOrientation,
   mirror: boolean,
-) => AxisOffsetSteps = createSelector(
+) => AxisOffsetSteps = /* @__PURE__ */ createSelector(
   selectChartWidth,
   selectChartOffsetInternal,
   selectAllYAxesWithOffsetType,
@@ -2060,19 +2080,20 @@ const selectXAxisOffsetSteps = (state: RechartsRootState, axisId: AxisId) => {
   return selectAllXAxesOffsetSteps(state, axisSettings.orientation, axisSettings.mirror);
 };
 
-export const selectXAxisPosition: (state: RechartsRootState, axisId: AxisId) => Coordinate | undefined = createSelector(
-  [selectChartOffsetInternal, selectXAxisSettings, selectXAxisOffsetSteps, (_: unknown, axisId: AxisId) => axisId],
-  (offset, axisSettings, allSteps, axisId) => {
-    if (axisSettings == null) {
-      return undefined;
-    }
-    const stepOfThisAxis = allSteps?.[axisId];
-    if (stepOfThisAxis == null) {
-      return { x: offset.left, y: 0 };
-    }
-    return { x: offset.left, y: stepOfThisAxis };
-  },
-);
+export const selectXAxisPosition: (state: RechartsRootState, axisId: AxisId) => Coordinate | undefined =
+  /* @__PURE__ */ createSelector(
+    [selectChartOffsetInternal, selectXAxisSettings, selectXAxisOffsetSteps, (_: unknown, axisId: AxisId) => axisId],
+    (offset, axisSettings, allSteps, axisId) => {
+      if (axisSettings == null) {
+        return undefined;
+      }
+      const stepOfThisAxis = allSteps?.[axisId];
+      if (stepOfThisAxis == null) {
+        return { x: offset.left, y: 0 };
+      }
+      return { x: offset.left, y: stepOfThisAxis };
+    },
+  );
 
 const selectYAxisOffsetSteps = (state: RechartsRootState, axisId: AxisId) => {
   const axisSettings = selectYAxisSettings(state, axisId);
@@ -2081,21 +2102,22 @@ const selectYAxisOffsetSteps = (state: RechartsRootState, axisId: AxisId) => {
   }
   return selectAllYAxesOffsetSteps(state, axisSettings.orientation, axisSettings.mirror);
 };
-export const selectYAxisPosition: (state: RechartsRootState, axisId: AxisId) => Coordinate | undefined = createSelector(
-  [selectChartOffsetInternal, selectYAxisSettings, selectYAxisOffsetSteps, (_: unknown, axisId: AxisId) => axisId],
-  (offset, axisSettings, allSteps, axisId) => {
-    if (axisSettings == null) {
-      return undefined;
-    }
-    const stepOfThisAxis = allSteps?.[axisId];
-    if (stepOfThisAxis == null) {
-      return { x: 0, y: offset.top };
-    }
-    return { x: stepOfThisAxis, y: offset.top };
-  },
-);
+export const selectYAxisPosition: (state: RechartsRootState, axisId: AxisId) => Coordinate | undefined =
+  /* @__PURE__ */ createSelector(
+    [selectChartOffsetInternal, selectYAxisSettings, selectYAxisOffsetSteps, (_: unknown, axisId: AxisId) => axisId],
+    (offset, axisSettings, allSteps, axisId) => {
+      if (axisSettings == null) {
+        return undefined;
+      }
+      const stepOfThisAxis = allSteps?.[axisId];
+      if (stepOfThisAxis == null) {
+        return { x: 0, y: offset.top };
+      }
+      return { x: stepOfThisAxis, y: offset.top };
+    },
+  );
 
-export const selectYAxisSize: (state: RechartsRootState, yAxisId: AxisId) => Size = createSelector(
+export const selectYAxisSize: (state: RechartsRootState, yAxisId: AxisId) => Size = /* @__PURE__ */ createSelector(
   selectChartOffsetInternal,
   selectYAxisSettings,
   (offset: ChartOffsetInternal, axisSettings: YAxisSettings): Size => {
@@ -2150,7 +2172,7 @@ export const selectDuplicateDomain: (
   axisType: AllAxisTypes,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => ReadonlyArray<unknown> | undefined = createSelector(
+) => ReadonlyArray<unknown> | undefined = /* @__PURE__ */ createSelector(
   [selectChartLayout, selectAllAppliedValues, selectBaseAxis, pickAxisType],
   combineDuplicateDomain,
 );
@@ -2160,7 +2182,7 @@ export const selectAxisPropsNeededForCartesianGridTicksGenerator: (
   axisType: 'xAxis' | 'yAxis',
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => AxisPropsForCartesianGridTicksGeneration | undefined = createSelector(
+) => AxisPropsForCartesianGridTicksGeneration | undefined = /* @__PURE__ */ createSelector(
   [
     selectChartLayout,
     selectCartesianAxisSettings,
@@ -2402,7 +2424,7 @@ const selectNiceTicksInViewport: (
   axisType: RenderableAxisType,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => ReadonlyArray<number> | undefined = createSelector(
+) => ReadonlyArray<number> | undefined = /* @__PURE__ */ createSelector(
   [
     selectNiceTicks,
     selectRenderableAxisSettings,
@@ -2419,7 +2441,7 @@ const selectUnfilteredTicksOfAxis: (
   axisType: RenderableAxisType,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => ReadonlyArray<CartesianTickItem> | undefined = createSelector(
+) => ReadonlyArray<CartesianTickItem> | undefined = /* @__PURE__ */ createSelector(
   [
     selectChartLayout,
     selectRenderableAxisSettings,
@@ -2444,7 +2466,7 @@ export const selectTicksOfAxis: (
   axisType: RenderableAxisType,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => ReadonlyArray<CartesianTickItem> | undefined = createSelector(
+) => ReadonlyArray<CartesianTickItem> | undefined = /* @__PURE__ */ createSelector(
   [selectUnfilteredTicksOfAxis, selectAxisRange, selectViewportForAxisType],
   (ticks, axisRange, viewport) => {
     if (ticks == null || axisRange == null || isFullViewport(viewport)) {
@@ -2540,7 +2562,7 @@ export const selectTicksOfGraphicalItem: (
   axisType: RenderableAxisType,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => TickItem[] | undefined = createSelector(
+) => TickItem[] | undefined = /* @__PURE__ */ createSelector(
   [
     selectChartLayout,
     selectRenderableAxisSettings,
@@ -2565,7 +2587,7 @@ export const selectAxisWithScale: (
   axisType: RenderableAxisType,
   axisId: AxisId,
   isPanorama: PanoramaId,
-) => BaseAxisWithScale | undefined = createSelector(
+) => BaseAxisWithScale | undefined = /* @__PURE__ */ createSelector(
   selectBaseAxis,
   selectAxisScale,
   (axis, scale): BaseAxisWithScale | undefined => {
@@ -2584,7 +2606,7 @@ const selectZAxisConfiguredScale: (
   axisType: 'zAxis',
   axisId: AxisId,
   isPanorama: false,
-) => CustomScaleDefinition | undefined = createSelector(
+) => CustomScaleDefinition | undefined = /* @__PURE__ */ createSelector(
   [selectBaseAxis, selectRealScaleType, selectAxisDomain, selectAxisRangeWithReverse],
   combineConfiguredScale,
 );
@@ -2594,7 +2616,7 @@ const selectZAxisScale: (
   axisType: 'zAxis',
   axisId: AxisId,
   isPanorama: false,
-) => RechartsScale | undefined = createSelector([selectZAxisConfiguredScale], rechartsScaleFactory);
+) => RechartsScale | undefined = /* @__PURE__ */ createSelector([selectZAxisConfiguredScale], rechartsScaleFactory);
 
 export type ZAxisWithScale = Omit<ZAxisSettings, 'scale'> & { scale: RechartsScale };
 
@@ -2603,7 +2625,7 @@ export const selectZAxisWithScale: (
   _axisType: 'zAxis',
   axisId: AxisId,
   isPanorama: false,
-) => ZAxisWithScale | undefined = createSelector(
+) => ZAxisWithScale | undefined = /* @__PURE__ */ createSelector(
   (state: RechartsRootState, _axisType: 'zAxis', axisId: AxisId) => selectZAxisSettings(state, axisId),
   selectZAxisScale,
   (axis: ZAxisSettings, scale: RechartsScale | undefined): ZAxisWithScale | undefined => {
@@ -2622,32 +2644,33 @@ export const selectZAxisWithScale: (
  */
 export type AxisDirection = 'left-to-right' | 'right-to-left' | 'top-to-bottom' | 'bottom-to-top';
 
-export const selectChartDirection: (state: RechartsRootState) => AxisDirection | undefined = createSelector(
-  [selectChartLayout, selectAllXAxes, selectAllYAxes],
-  (
-    layout: LayoutType,
-    allXAxes: ReadonlyArray<XAxisSettings>,
-    allYAxes: ReadonlyArray<YAxisSettings>,
-  ): AxisDirection | undefined => {
-    switch (layout) {
-      case 'horizontal': {
-        return allXAxes.some(axis => axis.reversed) ? 'right-to-left' : 'left-to-right';
+export const selectChartDirection: (state: RechartsRootState) => AxisDirection | undefined =
+  /* @__PURE__ */ createSelector(
+    [selectChartLayout, selectAllXAxes, selectAllYAxes],
+    (
+      layout: LayoutType,
+      allXAxes: ReadonlyArray<XAxisSettings>,
+      allYAxes: ReadonlyArray<YAxisSettings>,
+    ): AxisDirection | undefined => {
+      switch (layout) {
+        case 'horizontal': {
+          return allXAxes.some(axis => axis.reversed) ? 'right-to-left' : 'left-to-right';
+        }
+        case 'vertical': {
+          return allYAxes.some(axis => axis.reversed) ? 'bottom-to-top' : 'top-to-bottom';
+        }
+        // TODO: make this better. For now, right arrow triggers "forward", left arrow "back"
+        // however, the tooltip moves an unintuitive direction because of how the indices are rendered
+        case 'centric':
+        case 'radial': {
+          return 'left-to-right';
+        }
+        default: {
+          return undefined;
+        }
       }
-      case 'vertical': {
-        return allYAxes.some(axis => axis.reversed) ? 'bottom-to-top' : 'top-to-bottom';
-      }
-      // TODO: make this better. For now, right arrow triggers "forward", left arrow "back"
-      // however, the tooltip moves an unintuitive direction because of how the indices are rendered
-      case 'centric':
-      case 'radial': {
-        return 'left-to-right';
-      }
-      default: {
-        return undefined;
-      }
-    }
-  },
-);
+    },
+  );
 
 export const selectRenderedTicksOfAxis: (
   state: RechartsRootState,
@@ -2661,7 +2684,7 @@ export const selectAxisInverseTickSnapScale: (
   state: RechartsRootState,
   axisType: 'xAxis' | 'yAxis',
   axisId: AxisId,
-) => InverseScaleFunction | undefined = createSelector(
+) => InverseScaleFunction | undefined = /* @__PURE__ */ createSelector(
   [selectRenderedTicksOfAxis],
   (ticks: ReadonlyArray<TickItem> | undefined) => {
     if (!ticks || ticks.length === 0) {
