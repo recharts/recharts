@@ -706,11 +706,6 @@
       "count": 3
     }
   },
-  "test/cartesian/Scatter.animation.spec.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "test/cartesian/XAxis/XAxis.tick.spec.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 3
