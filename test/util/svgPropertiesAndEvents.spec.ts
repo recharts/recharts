@@ -139,4 +139,15 @@ describe('svgPropertiesAndEvents', () => {
       onClick: input.onClick,
     });
   });
+
+  it.each(['dark', 1, true, false, ['a', 'b']])('should leave out style when it is %s', (style: unknown) => {
+    expect(svgPropertiesAndEvents({ style, cx: 10 })).toEqual({ cx: 10 });
+  });
+
+  it.each([{ opacity: 0.5 }, null, undefined])(
+    'should keep style when it is %s',
+    (style: { opacity: number } | null | undefined) => {
+      expect(svgPropertiesAndEvents({ style, cx: 10 })).toStrictEqual({ style, cx: 10 });
+    },
+  );
 });

@@ -3,6 +3,7 @@ import { EventKeysType, isEventKey } from './excludeEventProps';
 import {
   DataAttributeKeyType,
   isDataAttribute,
+  isInvalidStyle,
   isSvgElementPropKey,
   SVGElementPropKeysType,
 } from './svgPropertiesNoEvents';
@@ -22,7 +23,7 @@ export function svgPropertiesAndEvents<T extends Record<PropertyKey, any>>(obj: 
 
   for (const key in obj) {
     if (Object.prototype.hasOwnProperty.call(obj, key)) {
-      if (isSvgElementPropKey(key) || isDataAttribute(key) || isEventKey(key)) {
+      if ((isSvgElementPropKey(key) || isDataAttribute(key) || isEventKey(key)) && !isInvalidStyle(key, obj[key])) {
         result[key] = obj[key];
       }
     }

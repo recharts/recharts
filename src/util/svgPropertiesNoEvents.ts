@@ -336,6 +336,17 @@ export function isDataAttribute(key: PropertyKey): key is DataAttributeKeyType {
 }
 
 /**
+ * A data entry may have its own field called `style`, for example a text. Its props go on the shape,
+ * and React or the shape breaks when `style` is not an object of CSS properties.
+ * @param key The property key.
+ * @param value The property value.
+ * @returns True if this is a `style` that is not an object of CSS properties.
+ */
+export function isInvalidStyle(key: PropertyKey, value: unknown): boolean {
+  return key === 'style' && value != null && (typeof value !== 'object' || Array.isArray(value));
+}
+
+/**
  * Filters an object to only include SVG properties. Removes all event handlers too.
  * @param obj - The object to filter
  * @returns A new object containing only valid SVG properties, excluding event handlers.
@@ -348,7 +359,7 @@ export function svgPropertiesNoEvents<T extends Record<PropertyKey, any>>(obj: T
 
   for (const key in obj) {
     if (Object.prototype.hasOwnProperty.call(obj, key)) {
-      if (isSvgElementPropKey(key) || isDataAttribute(key)) {
+      if ((isSvgElementPropKey(key) || isDataAttribute(key)) && !isInvalidStyle(key, obj[key])) {
         result[key] = obj[key];
       }
     }
