@@ -116,6 +116,19 @@ function ResponsiveContainerContextProvider({
 
 export const useResponsiveContainerContext = () => useContext(ResponsiveContainerContext);
 
+/**
+ * An element that is not displayed always measures zero, whatever its styles are,
+ * and it gets its real size once it shows. This happens for example in a closed tab,
+ * and in a Suspense boundary, which hides its children with `display: none` while it shows the fallback.
+ *
+ * @param element the element to check
+ * @returns true if the element or one of its ancestors is not displayed. False if the browser cannot tell.
+ */
+function isNotDisplayed(element: HTMLElement | null): boolean {
+  // jsdom and older browsers do not have checkVisibility
+  return element != null && typeof element.checkVisibility === 'function' && !element.checkVisibility();
+}
+
 const SizeDetectorContainer = forwardRef<HTMLDivElement | null, Props>(
   (
     {
@@ -174,7 +187,8 @@ const SizeDetectorContainer = forwardRef<HTMLDivElement | null, Props>(
       containerWidth < 0 ||
         containerHeight < 0 ||
         (calculatedWidth != null && calculatedWidth > 0) ||
-        (calculatedHeight != null && calculatedHeight > 0),
+        (calculatedHeight != null && calculatedHeight > 0) ||
+        isNotDisplayed(containerRef.current),
       `The width(%s) and height(%s) of chart should be greater than 0,
        please check the style of container, or the props width(%s) and height(%s),
        or add a minWidth(%s) or minHeight(%s) or use aspect(%s) to control the
