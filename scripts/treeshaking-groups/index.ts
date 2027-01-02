@@ -108,6 +108,7 @@ export const treeshakingGroups: Record<string, ReadonlyArray<string>> = {
   SunburstChart,
   Text: ['DefaultZIndexes', 'Global', 'Text', 'ZIndexLayer', 'useChartLayout', 'useRechartsTheme'],
   Tooltip,
+  TooltipEntry: ['DefaultZIndexes'],
   Trapezoid: ['Global', 'interpolate', 'Trapezoid'],
   Treemap,
   XAxis,

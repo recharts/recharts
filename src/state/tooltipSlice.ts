@@ -436,6 +436,14 @@ const tooltipSlice = createSlice({
     mouseLeaveItem(state) {
       state.itemInteraction.hover.active = false;
     },
+    /** The pointer selected something that is not data. */
+    leaveData(state, action: PayloadAction<TooltipTrigger>) {
+      state.itemInteraction[action.payload].active = false;
+      state.axisInteraction[action.payload].active = false;
+      state.keyboardInteraction.active = false;
+      state.syncInteraction.active = false;
+      state.syncInteraction.sourceViewBox = undefined;
+    },
     setActiveClickItemIndex(state, action: PayloadAction<GraphicalItemTooltipActionPayload>) {
       state.syncInteraction.active = false;
       state.syncInteraction.sourceViewBox = undefined;
@@ -483,6 +491,7 @@ export const {
   setActiveMouseOverItemIndex,
   mouseLeaveItem,
   mouseLeaveChart,
+  leaveData,
   setActiveClickItemIndex,
   setMouseOverAxisIndex,
   setMouseClickAxisIndex,
