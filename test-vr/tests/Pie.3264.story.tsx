@@ -2,6 +2,7 @@
  * @fileOverview https://github.com/recharts/recharts/issues/3264
  */
 import * as React from 'react';
+import { RechartsDevtools } from '@recharts/devtools';
 import { Pie, PieChart } from '../../src';
 
 const data = [
@@ -14,5 +15,6 @@ const data = [
 export const DonutWithFocusableSlices = () => (
   <PieChart width={300} height={300}>
     <Pie data={data} dataKey="value" innerRadius={60} outerRadius={120} cornerRadius={12} isAnimationActive={false} />
+    <RechartsDevtools />
   </PieChart>
 );
