@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { createRechartsStore } from '../../src/state/store';
-import { addLegendPayload, removeLegendPayload } from '../../src/state/legendSlice';
+import {
+  addLegendPayload,
+  LegendRegistration,
+  removeLegend,
+  removeLegendPayload,
+  setLegend,
+} from '../../src/state/legendSlice';
 import { LegendPayload } from '../../src/component/DefaultLegendContent';
 
 describe('legendSlice', () => {
@@ -24,5 +30,23 @@ describe('legendSlice', () => {
 
     store.dispatch(removeLegendPayload(payload1));
     expect(store.getState().legend.payload).toHaveLength(0);
+  });
+
+  it('should keep every legend separately, and remove only the one with matching ID', () => {
+    const store = createRechartsStore();
+    const top: LegendRegistration = {
+      settings: { layout: 'horizontal', align: 'center', verticalAlign: 'top' },
+      size: { width: 10, height: 20 },
+    };
+    const right: LegendRegistration = {
+      settings: { layout: 'vertical', align: 'right', verticalAlign: 'middle' },
+      size: { width: 30, height: 40 },
+    };
+    store.dispatch(setLegend({ id: 'a', ...top }));
+    store.dispatch(setLegend({ id: 'b', ...right }));
+    expect(store.getState().legend.legends).toEqual({ a: top, b: right });
+
+    store.dispatch(removeLegend('a'));
+    expect(store.getState().legend.legends).toEqual({ b: right });
   });
 });

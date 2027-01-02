@@ -81,14 +81,10 @@ import { selectChartLayout } from '../../../src/context/chartLayoutContext';
 import { TooltipIndex, TooltipState } from '../../../src/state/tooltipSlice';
 import { selectTooltipState } from '../../../src/state/selectors/selectTooltipState';
 import { selectChartOffsetInternal } from '../../../src/state/selectors/selectChartOffsetInternal';
-import {
-  selectLegendPayload,
-  selectLegendSettings,
-  selectLegendSize,
-} from '../../../src/state/selectors/legendSelectors';
+import { selectAllLegends, selectLegendPayload } from '../../../src/state/selectors/legendSelectors';
 import { mockTouchingElement } from '../../helper/mockTouchingElement';
 import { assertNotNull } from '../../helper/assertNotNull';
-import { LegendSettings } from '../../../src/state/legendSlice';
+import { LegendRegistration } from '../../../src/state/legendSlice';
 import { selectTooltipAxisId } from '../../../src/state/selectors/selectTooltipAxisId';
 import { selectTooltipAxisType } from '../../../src/state/selectors/selectTooltipAxisType';
 import { expectLastCalledWith } from '../../helper/expectLastCalledWith';
@@ -828,25 +824,22 @@ describe('Tooltip visibility', () => {
       });
     });
 
-    it('should select legend settings', () => {
-      const { spy } = renderTestCase(selectLegendSettings);
-      const expected: LegendSettings = {
-        align: 'center',
-        itemSorter: 'value',
-        layout: 'horizontal',
-        verticalAlign: 'bottom',
-        offset: 0,
-        position: undefined,
+    it('should select all legends', () => {
+      const { spy } = renderTestCase(state => Object.values(selectAllLegends(state))[0]);
+      const expected: LegendRegistration = {
+        settings: {
+          align: 'center',
+          layout: 'horizontal',
+          verticalAlign: 'bottom',
+          offset: 0,
+          position: undefined,
+        },
+        size: {
+          height: 100,
+          width: 100,
+        },
       };
       expectLastCalledWith(spy, expected);
-    });
-
-    it('should select legend size', () => {
-      const { spy } = renderTestCase(selectLegendSize);
-      expectLastCalledWith(spy, {
-        height: 100,
-        width: 100,
-      });
     });
 
     it('should select legend payload', () => {

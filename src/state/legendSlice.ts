@@ -2,16 +2,26 @@ import { createSlice, current, PayloadAction, prepareAutoBatched, Reducer } from
 import { castDraft } from './castDraft';
 import { LayoutType, Size } from '../util/types';
 import { HorizontalAlignmentType, LegendPayload, VerticalAlignmentType } from '../component/DefaultLegendContent';
-import type { LegendItemSorter } from '../component/Legend';
 import { CartesianPosition } from '../cartesian/getCartesianPosition';
 
 export type LegendSettings = {
   layout: LayoutType;
   align: HorizontalAlignmentType;
   verticalAlign: VerticalAlignmentType;
-  itemSorter: LegendItemSorter | null;
   position?: CartesianPosition;
   offset?: number;
+};
+
+/**
+ * One Legend element, as the rest of the chart sees it.
+ */
+export type LegendRegistration = {
+  settings: LegendSettings;
+  /**
+   * Measured size of the Legend. Zero until it is measured, and always zero for a Legend that renders inside a portal
+   * or inside the plot area.
+   */
+  size: Size;
 };
 
 /**
@@ -22,8 +32,10 @@ export type LegendSettings = {
  * This is why this state type is not exported - don't use it directly.
  */
 type LegendState = {
-  settings: LegendSettings;
-  size: Size;
+  /**
+   * All Legends in the chart, by their ID. One chart can have several, each with its own settings and size.
+   */
+  legends: Readonly<Record<string, LegendRegistration>>;
   /**
    * This is a 2D array of LegendPayloads. The first dimension is for each graphical item.
    * Some items may have multiple legend items, so the second dimension is for each legend item.
@@ -32,18 +44,7 @@ type LegendState = {
 };
 
 const initialState: LegendState = {
-  settings: {
-    layout: 'horizontal',
-    align: 'center',
-    verticalAlign: 'bottom',
-    itemSorter: 'value',
-    position: undefined,
-    offset: 0,
-  },
-  size: {
-    width: 0,
-    height: 0,
-  },
+  legends: {},
   payload: [],
 };
 
@@ -51,17 +52,12 @@ const legendSlice = createSlice({
   name: 'legend',
   initialState,
   reducers: {
-    setLegendSize(state, action: PayloadAction<Size>) {
-      state.size.width = action.payload.width;
-      state.size.height = action.payload.height;
+    setLegend(state, action: PayloadAction<LegendRegistration & { id: string }>) {
+      const { id, settings, size } = action.payload;
+      state.legends[id] = { settings, size };
     },
-    setLegendSettings(state, action: PayloadAction<LegendSettings>) {
-      state.settings.align = action.payload.align;
-      state.settings.layout = action.payload.layout;
-      state.settings.verticalAlign = action.payload.verticalAlign;
-      state.settings.itemSorter = action.payload.itemSorter;
-      state.settings.position = action.payload.position;
-      state.settings.offset = action.payload.offset;
+    removeLegend(state, action: PayloadAction<string>) {
+      delete state.legends[action.payload];
     },
     addLegendPayload: {
       reducer(state, action: PayloadAction<ReadonlyArray<LegendPayload>>) {
@@ -100,7 +96,7 @@ const legendSlice = createSlice({
   },
 });
 
-export const { setLegendSize, setLegendSettings, addLegendPayload, replaceLegendPayload, removeLegendPayload } =
+export const { setLegend, removeLegend, addLegendPayload, replaceLegendPayload, removeLegendPayload } =
   legendSlice.actions;
 
 export const legendReducer: Reducer<LegendState> = legendSlice.reducer;

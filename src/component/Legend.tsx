@@ -17,10 +17,11 @@ import { useLegendPayload } from '../context/legendPayloadContext';
 import { ElementOffset } from '../util/useElementOffset';
 import { useElementSize } from '../util/useElementSize';
 import { useChartHeight, useChartWidth, useMargin } from '../context/chartLayoutContext';
-import { LegendSettings, setLegendSettings, setLegendSize } from '../state/legendSlice';
+import { LegendSettings, removeLegend, setLegend } from '../state/legendSlice';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import { resolveDefaultProps } from '../util/resolveDefaultProps';
 import { propsAreEqual } from '../util/propsAreEqual';
+import { useId } from '../util/useId';
 import { selectLegendArea } from '../state/selectors/selectLegendArea';
 import { cartesianPositionToCSSTranslate } from '../cartesian/cartesianPositionToCSSTranslate';
 import { selectChartViewBox } from '../state/selectors/selectChartOffsetInternal';
@@ -233,32 +234,28 @@ export type Props = Omit<DefaultLegendContentProps, 'payload' | 'ref' | 'vertica
   offset?: number;
 };
 
-function LegendSettingsDispatcher({
+const noSize: Size = { width: 0, height: 0 };
+
+function LegendDispatcher({
   align,
   layout,
   verticalAlign,
-  itemSorter,
   position,
   offset,
-}: LegendSettings): null {
+  width,
+  height,
+}: LegendSettings & Size): null {
   const dispatch = useAppDispatch();
+  const id = useId();
   useLayoutEffect(() => {
-    dispatch(setLegendSettings({ align, layout, verticalAlign, itemSorter, position, offset }));
-  }, [dispatch, align, layout, verticalAlign, itemSorter, position, offset]);
-  return null;
-}
-
-function LegendSizeDispatcher({ width, height }: Size): null {
-  const dispatch = useAppDispatch();
-  useLayoutEffect(() => {
-    dispatch(setLegendSize({ width, height }));
-  }, [dispatch, width, height]);
+    dispatch(setLegend({ id, settings: { align, layout, verticalAlign, position, offset }, size: { width, height } }));
+  }, [dispatch, id, align, layout, verticalAlign, position, offset, width, height]);
 
   useLayoutEffect(() => {
     return () => {
-      dispatch(setLegendSize({ width: 0, height: 0 }));
+      dispatch(removeLegend(id));
     };
-  }, [dispatch]);
+  }, [dispatch, id]);
   return null;
 }
 
@@ -318,7 +315,7 @@ function LegendImpl(outsideProps: Props) {
   );
   const layout: CartesianLayout =
     outsideProps.layout && outsideProps.layout !== 'auto' ? outsideProps.layout : getLayoutForPosition(props.position);
-  const contextPayload = useLegendPayload();
+  const contextPayload = useLegendPayload(props.itemSorter);
   const legendPortalFromContext = useLegendPortal();
   const margin = useMargin();
   const positionViewBox = useAppSelector(state => selectPositionViewBox(state, props.position));
@@ -395,15 +392,14 @@ function LegendImpl(outsideProps: Props) {
 
   const legendElement = (
     <div className="recharts-legend-wrapper" style={outerStyle} ref={updateBoundingBox}>
-      <LegendSettingsDispatcher
+      <LegendDispatcher
         layout={layout}
         align={props.align}
         verticalAlign={props.verticalAlign}
-        itemSorter={props.itemSorter}
         position={props.position}
         offset={props.offset}
+        {...(shouldReportDimensions ? lastBoundingBox : noSize)}
       />
-      {shouldReportDimensions && <LegendSizeDispatcher {...lastBoundingBox} />}
       <LegendContent
         {...props}
         layout={layout}
@@ -420,6 +416,9 @@ function LegendImpl(outsideProps: Props) {
 }
 
 /**
+ * A chart can have several Legends, and the chart makes space for each of them.
+ * Legends on the same side of the chart render over each other, unless you move them with `wrapperStyle` or `align`.
+ *
  * @public
  */
 export const Legend = React.memo(LegendImpl, propsAreEqual);
