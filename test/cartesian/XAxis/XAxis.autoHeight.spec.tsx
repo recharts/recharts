@@ -1,7 +1,7 @@
 import React, { ComponentProps } from 'react';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { Bar, BarChart, XAxis } from '../../../src';
+import { Bar, BarChart, Line, LineChart, XAxis, YAxis } from '../../../src';
 import { mockGetBoundingClientRect } from '../../helper/mockGetBoundingClientRect';
 import { assertNotNull } from '../../helper/assertNotNull';
 import { getCalculatedXAxisHeight } from '../../../src/util/XAxisUtils';
@@ -84,5 +84,24 @@ describe('<XAxis height="auto" />', () => {
     const xAxisLine = xAxis.querySelector('line');
 
     expect(xAxisLine).toHaveAttribute('height', '88'); // 80 height + 6 tick size + 2 tick margin
+  });
+
+  it('measures both auto-sized axes when an initially empty Line receives data', () => {
+    mockGetBoundingClientRect({ width: 30, height: 80 });
+
+    const chart = (rows: typeof data) => (
+      <LineChart width={400} height={400}>
+        <XAxis dataKey="name" height="auto" />
+        <YAxis width="auto" />
+        <Line data={rows} dataKey="amt" isAnimationActive={false} />
+      </LineChart>
+    );
+
+    const { container, rerender } = render(chart([]));
+    rerender(chart(data));
+
+    // Each axis adds the tick size (6) and margin (2) to the measured labels.
+    expect(container.querySelector('.xAxis line')).toHaveAttribute('height', '88');
+    expect(container.querySelector('.yAxis line')).toHaveAttribute('width', '38');
   });
 });
