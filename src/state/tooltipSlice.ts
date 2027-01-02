@@ -422,7 +422,7 @@ const tooltipSlice = createSlice({
       state.itemInteraction.hover.graphicalItemId = action.payload.activeGraphicalItemId;
       state.itemInteraction.hover.coordinate = action.payload.activeCoordinate;
     },
-    mouseLeaveChart(state) {
+    mouseLeaveChart(state, _action: PayloadAction<{ preserveMoveCooldown: true } | undefined>) {
       /*
        * Clear only the active flags. Why?
        * 1. Keep Coordinate to preserve animation - next time the Tooltip appears, we want to render it from

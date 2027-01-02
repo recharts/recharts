@@ -75,12 +75,13 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
    */
   mouseMoveMiddleware.startListening({
     matcher: isAnyOf(mouseLeaveChart, touchStartAction),
-    effect: () => {
+    effect: action => {
       if (rafId !== null) {
         cancelAnimationFrame(rafId);
         rafId = null;
       }
-      if (timeoutId !== null) {
+      const preserveMoveCooldown = mouseLeaveChart.match(action) && action.payload?.preserveMoveCooldown;
+      if (timeoutId !== null && !preserveMoveCooldown) {
         clearTimeout(timeoutId);
         timeoutId = null;
       }
@@ -89,12 +90,13 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
   });
 
   mouseMoveMiddleware.startListening({
-    actionCreator: mouseMoveAction,
-    effect: (
-      action: PayloadAction<HTMLMousePointer>,
-      listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>,
-    ) => {
-      const mousePointer = action.payload;
+    matcher: isAnyOf(mouseMoveAction, mouseClickAction),
+    effect: (action, listenerApi: ListenerEffectAPI<RechartsRootState, AppDispatch>) => {
+      // Flush a pending move before onClick reads the hover state. A click on its own should not start a hover.
+      const isClick = action.type === mouseClickAction.type;
+      if (isClick && !latestChartPointer) {
+        return;
+      }
 
       const state = listenerApi.getState();
       const { throttleDelay, throttledEvents } = state.eventSettings;
@@ -115,26 +117,35 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
        * because once we leave the current event loop, the mousePointer event object will lose
        * reference to currentTarget which getRelativeCoordinate uses.
        */
-      latestChartPointer = getRelativeCoordinate(mousePointer);
+      if (!isClick) {
+        latestChartPointer = getRelativeCoordinate(action.payload);
+      }
       const callback = () => {
+        // A click consumes the pending move, but the next move must still share the original
+        // timeout with the trailing onMouseMove callback in externalEventsMiddleware.
+        rafId = null;
+        if (!isClick) {
+          timeoutId = null;
+        }
+        const chartPointer = latestChartPointer;
+        latestChartPointer = null;
+        if (!chartPointer) {
+          return;
+        }
+
         /*
          * Here we read a fresh state again inside the callback to ensure we have the latest state values
          * after any potential actions that may have been dispatched between the original event and this callback.
          */
         const currentState = listenerApi.getState();
         const tooltipEventType = selectTooltipEventType(currentState, currentState.tooltip.settings.shared);
-        if (!latestChartPointer) {
-          rafId = null;
-          timeoutId = null;
-          return;
-        }
 
         /*
          * This functionality only applies to charts that have axes.
          * Graphical items have its own mouse events handling mechanism where they attach events directly to the items.
          */
         if (tooltipEventType === 'axis') {
-          const activeProps = selectActivePropsFromChartPointer(currentState, latestChartPointer);
+          const activeProps = selectActivePropsFromChartPointer(currentState, chartPointer);
           if (activeProps?.activeIndex != null) {
             listenerApi.dispatch(
               setMouseOverAxisIndex({
@@ -145,14 +156,13 @@ export function createMouseMoveMiddleware(): ListenerMiddlewareInstance<Recharts
             );
           } else {
             // this is needed to clear tooltip state when the mouse moves out of the inRange (svg - offset) function, but not yet out of the svg
-            listenerApi.dispatch(mouseLeaveChart());
+            // A click-flushed move outside the plot must keep the pending numeric deadline.
+            listenerApi.dispatch(mouseLeaveChart(isClick ? { preserveMoveCooldown: true } : undefined));
           }
         }
-        rafId = null;
-        timeoutId = null;
       };
 
-      if (!isThrottled) {
+      if (isClick || !isThrottled) {
         callback();
         return;
       }
