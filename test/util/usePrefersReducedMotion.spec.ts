@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react';
 import { test } from 'vitest';
 import { renderHook } from '@testing-library/react';
 
@@ -47,4 +48,24 @@ test('in SSR should return false', () => {
   const { result } = renderHook(() => usePrefersReducedMotion());
 
   expect(result.current).toBe(false);
+});
+
+test('picks up a preference change between render and subscription', () => {
+  vi.spyOn(Global, 'isSsr', 'get').mockReturnValue(false);
+  let matches = false;
+  vi.stubGlobal('matchMedia', () => ({
+    matches,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+
+  const { result } = renderHook(() => {
+    const reducedMotion = usePrefersReducedMotion();
+    useLayoutEffect(() => {
+      matches = true;
+    }, []);
+    return reducedMotion;
+  });
+
+  expect(result.current).toBe(true);
 });
