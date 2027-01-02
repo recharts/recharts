@@ -62,7 +62,10 @@ const getSinglePolygonPath = (points: ReadonlyArray<Coordinate>, connectNulls?: 
     })
     .join('');
 
-  return segmentPoints.length === 1 ? `${polygonPath}Z` : polygonPath;
+  // A gap at the first point doesn't split the outline, but it still leaves it open.
+  const isClosed = segmentPoints.length === 1 && (connectNulls || isValidatePoint(points[0]));
+
+  return isClosed ? `${polygonPath}Z` : polygonPath;
 };
 
 const getRanglePath = (

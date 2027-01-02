@@ -123,6 +123,29 @@ describe('<Polygon />', () => {
     expect(container).toMatchSnapshot();
   });
 
+  test('Render an open path when only the first point is invalid', () => {
+    const points = [
+      { x: NaN, y: NaN },
+      { x: 300, y: 300 },
+      { x: 200, y: 50 },
+      { x: 100, y: 100 },
+    ];
+    const { container } = render(
+      <Surface width={400} height={400}>
+        <Polygon points={points} fill="#ff7300" />
+        <Polygon points={points} fill="#ff7300" connectNulls />
+      </Surface>,
+    );
+
+    const [withGap, connected] = container.querySelectorAll('.recharts-polygon');
+    assertNotNull(withGap);
+    expect(withGap.getAttribute('d')).toBe('M300,300L200,50L100,100');
+    expect(withGap.getAttribute('fill')).toBe('none');
+    assertNotNull(connected);
+    expect(connected.getAttribute('d')).toBe('M300,300L200,50L100,100Z');
+    expect(connected.getAttribute('fill')).toBe('#ff7300');
+  });
+
   test('Render range polygon with baseLinePoints', () => {
     const points = [
       { x: 100, y: 300 },
@@ -240,6 +263,29 @@ describe('<Polygon />', () => {
     expect(d).toContain('100,400');
     // And NO Z at the end?
     expect(d).not.toMatch(/Z$/);
+  });
+
+  test('Render range polygon with an open path when only the last baseline point is invalid', () => {
+    const points = [
+      { x: 100, y: 300 },
+      { x: 600, y: 300 },
+    ];
+    const baseLinePoints = [
+      { x: 100, y: 400 },
+      { x: 600, y: 400 },
+      { x: NaN, y: NaN },
+    ];
+    const { container } = render(
+      <Surface width={400} height={400}>
+        <Polygon points={points} baseLinePoints={baseLinePoints} fill="blue" />
+      </Surface>,
+    );
+
+    const path = container.querySelector('.recharts-polygon path');
+    assertNotNull(path);
+    // The baseline is drawn in reverse, so its last point comes first
+    expect(path.getAttribute('d')).toBe('M100,300L600,300L100,300L600,400L100,400');
+    expect(path.getAttribute('fill')).toBe('none');
   });
 
   test('Render range polygon without stroke', () => {
