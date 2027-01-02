@@ -1,8 +1,8 @@
 import React, { ReactNode, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from '@testing-library/react';
-import { createSelectorTestCase } from '../helper/createSelectorTestCase';
-import { Funnel, FunnelChart, FunnelTrapezoidItem } from '../../src';
+import { createSelectorTestCase, rechartsTestRender } from '../helper/createSelectorTestCase';
+import { Funnel, FunnelChart, FunnelTrapezoidItem, LabelList } from '../../src';
 import { assertNotNull } from '../helper/assertNotNull';
 import { PageData } from '../_data';
 import { MockAnimationManager } from '../animation/MockProgressAnimationManager';
@@ -79,6 +79,100 @@ describe('Funnel animation', () => {
       ];
       expect(getFunnelPathStrings(container)).toEqual(expected);
     });
+  });
+
+  describe('horizontal entrance animation', () => {
+    const data = [{ value: 2 }, { value: 1 }];
+    const renderTestCase = createSelectorTestCase(({ children }) => (
+      <FunnelChart width={210} height={110}>
+        <Funnel data={data} dataKey="value" taperDirection="horizontal" isAnimationActive animationEasing="linear" />
+        {children}
+      </FunnelChart>
+    ));
+
+    it('grows each stage from its center and keeps the final path on rerender', async () => {
+      const { container, animationManager, rerenderSameComponent } = renderTestCase();
+
+      await animationManager.setAnimationProgress(0.5);
+      expect(getFunnelPathStrings(container)).toEqual([
+        'M 30,30L 30,80L 80,67.5L 80,42.5L 30,30 Z',
+        'M 130,42.5L 130,67.5L 180,55L 180,55L 130,42.5 Z',
+      ]);
+
+      await animationManager.completeAnimation();
+      const finalPaths = ['M 5,5L 5,105L 105,80L 105,30L 5,5 Z', 'M 105,30L 105,80L 205,55L 205,55L 105,30 Z'];
+      expect(getFunnelPathStrings(container)).toEqual(finalPaths);
+
+      rerenderSameComponent();
+      expect(getFunnelPathStrings(container)).toEqual(finalPaths);
+    });
+  });
+
+  it('interpolates the length of a horizontal stage when the chart resizes', async () => {
+    const data = [{ value: 100 }, { value: 50 }];
+    const chart = (width: number) => (
+      <FunnelChart width={width} height={110}>
+        <Funnel data={data} dataKey="value" taperDirection="horizontal" isAnimationActive animationEasing="linear" />
+      </FunnelChart>
+    );
+    const { container, animationManager, rerender } = rechartsTestRender(chart(210));
+
+    await animationManager.completeAnimation();
+    rerender(chart(410));
+
+    await animationManager.setAnimationProgress(0.5);
+    expect(getFunnelPathStrings(container)[0]).toBe('M 5,5L 5,105L 155,80L 155,30L 5,5 Z');
+
+    await animationManager.completeAnimation();
+    expect(getFunnelPathStrings(container)[0]).toBe('M 5,5L 5,105L 205,80L 205,30L 5,5 Z');
+  });
+
+  it('grows the stages from their new centers when the taper direction changes', async () => {
+    const data = [{ value: 100 }, { value: 50 }];
+    const chart = (taperDirection: 'vertical' | 'horizontal') => (
+      <FunnelChart width={410} height={110}>
+        <Funnel
+          data={data}
+          dataKey="value"
+          taperDirection={taperDirection}
+          isAnimationActive
+          animationEasing="linear"
+        />
+      </FunnelChart>
+    );
+    const { container, animationManager, rerender } = rechartsTestRender(chart('vertical'));
+
+    await animationManager.setAnimationProgress(0.5);
+    const verticalPaths = getFunnelPathStrings(container);
+    await animationManager.completeAnimation();
+
+    rerender(chart('horizontal'));
+    await animationManager.setAnimationProgress(0.5);
+    expect(getFunnelPathStrings(container)).toEqual([
+      'M 55,30L 55,80L 155,67.5L 155,42.5L 55,30 Z',
+      'M 255,42.5L 255,67.5L 355,55L 355,55L 255,42.5 Z',
+    ]);
+
+    rerender(chart('vertical'));
+    await animationManager.setAnimationProgress(0.5);
+    expect(getFunnelPathStrings(container)).toEqual(verticalPaths);
+  });
+
+  it('shows labels when a static horizontal funnel interrupts an animation', async () => {
+    const chart = (isAnimationActive: boolean) => (
+      <FunnelChart width={410} height={110}>
+        <Funnel data={smallerData} dataKey="uv" taperDirection="horizontal" isAnimationActive={isAnimationActive}>
+          <LabelList dataKey="name" position="middle" />
+        </Funnel>
+      </FunnelChart>
+    );
+    const { container, animationManager, rerender } = rechartsTestRender(chart(true));
+
+    await animationManager.setAnimationProgress(0.5);
+    expect(container.querySelectorAll('.recharts-label')).toHaveLength(0);
+
+    rerender(chart(false));
+    expect(container.querySelectorAll('.recharts-label')).toHaveLength(smallerData.length);
   });
 
   describe('initial animation with simple props', () => {
