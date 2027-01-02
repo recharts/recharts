@@ -90,6 +90,20 @@ describe('DefaultTooltipContent', () => {
     expect(label?.innerHTML).toBe('<strong>January</strong><em>2026</em>');
   });
 
+  it('renders objects as text when they are next to a React element in an array', () => {
+    const date = new Date(0);
+    const { container } = render(
+      <DefaultTooltipContent
+        {...mockProps}
+        // @ts-expect-error the label of a time axis can be a Date, which the type does not include
+        label={date}
+        labelFormatter={value => [<strong key="day">Day</strong>, value, [value]]}
+      />,
+    );
+    const label = container.querySelector('.recharts-tooltip-label');
+    expect(label?.innerHTML).toBe(`<strong>Day</strong>${date}${date}`);
+  });
+
   it('separates the values with a comma when the label is an array without React elements', () => {
     const { container } = render(
       <DefaultTooltipContent {...mockProps} label={['January', 2026]} labelFormatter={undefined} />,
