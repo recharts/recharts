@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Size } from './types';
-import { subscribeToPrintMedia } from './printMedia';
+import { isPrintLayout, subscribeToPrintMedia } from './printMedia';
 
 /**
  * Which box of an element to measure.
@@ -183,20 +183,19 @@ export function useElementSize(options: UseElementSizeOptions): [Size, SetMeasur
 
   const shouldMeasure = !observe || measureWithoutResizeObserver || typeof ResizeObserver !== 'undefined';
 
-  const measure = useCallback(
-    (fallbackForZero: Size): Size | null => {
-      const node = elementRef.current;
-      if (node == null) {
-        return null;
-      }
-      const { width, height } = getElementSize(node, box);
-      const measured = { width: width || fallbackForZero.width, height: height || fallbackForZero.height };
-      lastMeasuredRef.current = measured;
-      setSize(previous => (hasSignificantChange(previous, measured, threshold) ? measured : previous));
-      return measured;
-    },
-    [box, threshold],
-  );
+  const measure = useCallback((): Size | null => {
+    const node = elementRef.current;
+    if (node == null) {
+      return null;
+    }
+    const { width, height } = getElementSize(node, box);
+    // Print styles often hide an element or collapse its height. A chart without a size unmounts, so keep the last one.
+    const fallbackForZero = isPrintLayout() ? lastMeasuredRef.current : ZERO_SIZE;
+    const measured = { width: width || fallbackForZero.width, height: height || fallbackForZero.height };
+    lastMeasuredRef.current = measured;
+    setSize(previous => (hasSignificantChange(previous, measured, threshold) ? measured : previous));
+    return measured;
+  }, [box, threshold]);
 
   const setMeasuredElement = useCallback(
     (node: HTMLElement | null) => {
@@ -209,13 +208,13 @@ export function useElementSize(options: UseElementSizeOptions): [Size, SetMeasur
         return;
       }
 
-      measure(ZERO_SIZE);
+      measure();
 
       if (!observe || typeof ResizeObserver === 'undefined') {
         return;
       }
       const onObserved = () => {
-        const measured = measure(ZERO_SIZE);
+        const measured = measure();
         if (measured != null) {
           onResizeRef.current?.(measured);
         }
@@ -235,10 +234,9 @@ export function useElementSize(options: UseElementSizeOptions): [Size, SetMeasur
       const observer = new ResizeObserver(callback ?? onObserved);
       // Observe the same box that this hook measures, so that a padding or border change notifies too
       observer.observe(node, { box });
-      const unsubscribeFromPrintMedia = subscribeToPrintMedia(isPrinting => {
+      const unsubscribeFromPrintMedia = subscribeToPrintMedia(() => {
         const previous = lastMeasuredRef.current;
-        // Print styles often hide an element or collapse its height. A chart without a size unmounts, so keep the last one.
-        const measured = measure(isPrinting ? previous : ZERO_SIZE);
+        const measured = measure();
         if (measured != null && hasSignificantChange(previous, measured, 0)) {
           onResizeRef.current?.(measured);
         }
@@ -257,7 +255,7 @@ export function useElementSize(options: UseElementSizeOptions): [Size, SetMeasur
 
   useEffect(() => {
     if (observe && shouldMeasure) {
-      measure(ZERO_SIZE);
+      measure();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [measure, observe, shouldMeasure, ...extraDependencies]);

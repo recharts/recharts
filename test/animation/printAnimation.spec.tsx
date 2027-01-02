@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render } from '@testing-library/react';
 import { Bar, BarChart } from '../../src';
 import { CSSTransitionAnimate } from '../../src/animation/CSSTransitionAnimate';
+import { noop } from '../../src/util/DataUtils';
 import { createSelectorTestCase } from '../helper/createSelectorTestCase';
 import { expectLastCalledWith } from '../helper/expectLastCalledWith';
 import { getAllBarPaths } from '../helper/expectBars';
@@ -88,5 +89,23 @@ describe('printing during an animation', () => {
 
     setPrinting(false);
     expectLastCalledWith(children, { opacity: '0' });
+  });
+
+  it('prints the end of a CSS transition that mounts right before printing', () => {
+    // This root runs effects as late as React 17 does, and logs that it is deprecated
+    vi.spyOn(console, 'error').mockImplementation(noop);
+    const { setPrinting } = stubPrintMedia();
+    const children = vi.fn();
+    act(() => {
+      render(
+        <CSSTransitionAnimate animationId="1" from="0" to="1" attributeName="opacity" canBegin={false}>
+          {children}
+        </CSSTransitionAnimate>,
+        { legacyRoot: true },
+      );
+      expectLastCalledWith(children, { opacity: '0' });
+      setPrinting(true);
+      expectLastCalledWith(children, { opacity: '1' });
+    });
   });
 });

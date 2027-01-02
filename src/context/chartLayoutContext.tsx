@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect } from 'react';
 import {
   CartesianLayout,
   CartesianViewBoxRequired,
@@ -17,6 +17,7 @@ import { useIsPanorama, usePanoramaId } from './PanoramaContext';
 import { selectBrushDimensions, selectBrushSettings } from '../state/selectors/brushSelectors';
 import { useResponsiveContainerContext } from '../component/ResponsiveContainer';
 import { isPositiveNumber } from '../util/isWellBehavedNumber';
+import { useIsomorphicLayoutEffect } from '../util/printMedia';
 
 export const useViewBox = (): CartesianViewBoxRequired | undefined => {
   const panoramaId = usePanoramaId();
@@ -201,12 +202,6 @@ export const useIsInChartContext = (): boolean => {
   return layout !== undefined;
 };
 
-/*
- * React 16 and 17 may run other effects only after the page has printed, which is too late for the paper size.
- * React 16 to 18 warn about layout effects on the server.
- */
-const useSizeEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-
 export const ReportChartSize = (props: {
   width: number | Percent | undefined;
   height: number | Percent | undefined;
@@ -243,7 +238,7 @@ export const ReportChartSize = (props: {
     height = responsiveContainerCalculations.height > 0 ? responsiveContainerCalculations.height : heightFromProps;
   }
 
-  useSizeEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!isPanorama && isPositiveNumber(width) && isPositiveNumber(height)) {
       dispatch(setChartSize({ width, height }));
     }

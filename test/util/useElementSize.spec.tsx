@@ -292,6 +292,12 @@ describe('useElementSize', () => {
       resize(measured);
       setPrinting(true);
       expect(result.current[0]).toEqual(expected);
+
+      // Print emulation, unlike printing, also notifies ResizeObserver
+      act(() => {
+        resizeObserverCallback?.([]);
+      });
+      expect(result.current[0]).toEqual(expected);
     });
 
     it('clears the size of an element that is visible only on paper', () => {

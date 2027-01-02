@@ -1,6 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { noop } from './DataUtils';
+
+/**
+ * React 16 and 17 may run other effects only after the page has printed, which is too late for the paper.
+ * React 16 to 18 warn about layout effects on the server.
+ */
+export const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+/**
+ * @returns `true` while the page has its print layout
+ */
+export function isPrintLayout(): boolean {
+  return typeof window !== 'undefined' && Boolean(window.matchMedia?.('print')?.matches);
+}
 
 /**
  * Calls the listener when the page switches to its print layout, and again when it switches back.
@@ -27,11 +40,9 @@ export function subscribeToPrintMedia(listener: (isPrinting: boolean) => void): 
  * @returns `true` while the page has its print layout
  */
 export function useIsPrinting(): boolean {
-  const [isPrinting, setIsPrinting] = useState(
-    () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('print')?.matches),
-  );
+  const [isPrinting, setIsPrinting] = useState(isPrintLayout);
 
-  useEffect(() => subscribeToPrintMedia(setIsPrinting), []);
+  useIsomorphicLayoutEffect(() => subscribeToPrintMedia(setIsPrinting), []);
 
   return isPrinting;
 }
