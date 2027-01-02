@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { RechartsDevtools } from '@recharts/devtools';
 import { Sankey, Tooltip } from '../../src';
 
 const data = {
@@ -71,6 +72,24 @@ export const SankeyKeepIntermediateNodesOutOfSkippedDepthLinks = () => {
   return (
     <Sankey width={760} height={420} data={overlappingData}>
       <Tooltip />
+    </Sankey>
+  );
+};
+
+export const SankeyDefaultIndexNode = () => {
+  return (
+    <Sankey width={1000} height={500} data={data}>
+      <Tooltip defaultIndex="node-2" />
+      <RechartsDevtools />
+    </Sankey>
+  );
+};
+
+export const SankeyDefaultIndexLink = () => {
+  return (
+    <Sankey width={1000} height={500} data={data}>
+      <Tooltip defaultIndex="link-1" />
+      <RechartsDevtools />
     </Sankey>
   );
 };
