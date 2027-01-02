@@ -1,4 +1,5 @@
 import TinyBarChart from './TinyBarChart';
+import WorkLogExample from './WorkLogExample';
 import SimpleBarChart from './SimpleBarChart';
 import StackedBarChart from './StackedBarChart';
 import MixBarChart from './MixBarChart';
@@ -12,6 +13,7 @@ import BiaxialBarChart from './BiaxialBarChart';
 import BarChartHasBackground from './BarChartHasBackground';
 import BarChartWithMultiXAxis from './BarChartWithMultiXAxis';
 import tinyBarChartSource from './TinyBarChart?raw';
+import workLogExampleSource from './WorkLogExample?raw';
 import simpleBarChartSource from './SimpleBarChart?raw';
 import stackedBarChartSource from './StackedBarChart?raw';
 import mixBarChartSource from './MixBarChart?raw';
@@ -265,6 +267,11 @@ export const barChartExamples = {
     Component: BarChartRangeExample,
     sourceCode: barChartRangeExampleSource,
     name: 'Ranged Bar Chart',
+  },
+  WorkLogExample: {
+    Component: WorkLogExample,
+    sourceCode: workLogExampleSource,
+    name: 'Center Bars in Each Category',
   },
   TinyBarChart: {
     Component: TinyBarChart,

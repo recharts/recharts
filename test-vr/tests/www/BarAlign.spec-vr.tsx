@@ -22,3 +22,8 @@ testWithThemes('CustomBandScaleExample - left aligned', async ({ mountStory }) =
   });
   await expect(component).toHaveScreenshot();
 });
+
+testWithThemes('WorkLogExample', async ({ mountStory }) => {
+  const component = await mountStory('www/BarAlign/WorkLogExample');
+  await expect(component).toHaveScreenshot();
+});

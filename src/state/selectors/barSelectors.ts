@@ -41,6 +41,7 @@ import { combineAllBarPositions } from './combiners/combineAllBarPositions';
 import { combineStackedData } from './combiners/combineStackedData';
 import { selectXAxisIdFromGraphicalItemId, selectYAxisIdFromGraphicalItemId } from './graphicalItemSelectors';
 import { combineBarPosition } from './combiners/combineBarPosition';
+import type { CategoryBarPosition } from './combiners/combineCategoryBarOffsets';
 import type { PanoramaId } from '../../context/PanoramaContext';
 
 const pickIsPanorama = (_state: RechartsRootState, _id: GraphicalItemId, isPanorama: PanoramaId): PanoramaId =>
@@ -242,6 +243,26 @@ const selectYAxisTicks = (state: RechartsRootState, id: GraphicalItemId, isPanor
   return selectTicksOfGraphicalItem(state, 'yAxis', yAxisId, isPanorama);
 };
 
+const selectCategoryBarPositions = (state: RechartsRootState, id: GraphicalItemId, isPanorama: PanoramaId) => {
+  const layout = state.graphicalItems.categoryBarLayout;
+  if (!layout) {
+    return undefined;
+  }
+
+  const horizontal = selectChartLayout(state) === 'horizontal';
+  return layout.combine(
+    selectBarSizeList(state, id, isPanorama),
+    selectRootMaxBarSize(state),
+    selectBarGap(state),
+    selectBarCategoryGap(state),
+    selectAxisBandSize(state, id, isPanorama),
+    selectAllVisibleBars(state, id, isPanorama),
+    selectChartDataState(state),
+    horizontal ? selectXAxisWithScale(state, id, isPanorama) : selectYAxisWithScale(state, id, isPanorama),
+    horizontal ? selectXAxisTicks(state, id, isPanorama) : selectYAxisTicks(state, id, isPanorama),
+  );
+};
+
 export const selectBarPosition: (
   state: RechartsRootState,
   id: GraphicalItemId,
@@ -289,6 +310,7 @@ export const selectStackedMinPointSizeShift: (
     selectXAxisWithScale,
     selectYAxisWithScale,
     selectStackOffsetType,
+    selectCategoryBarPositions,
   ],
   (
     stackGroups: AllStackGroups | undefined,
@@ -297,6 +319,7 @@ export const selectStackedMinPointSizeShift: (
     xAxis: BaseAxisWithScale | undefined,
     yAxis: BaseAxisWithScale | undefined,
     stackOffset: StackOffsetType,
+    categoryPositions: ReadonlyMap<GraphicalItemId, CategoryBarPosition> | undefined,
   ): ReadonlyArray<number> | undefined => {
     if (stackGroups == null || barSettings?.stackId == null) {
       return undefined;
@@ -325,8 +348,9 @@ export const selectStackedMinPointSizeShift: (
         continue;
       }
       const minPointSizeProp = item.minPointSize;
+      const position = categoryPositions?.get(item.id);
       series.forEach((point, dataIndex) => {
-        if (point == null) {
+        if (point == null || (position != null && position.offsets[dataIndex] == null)) {
           return;
         }
         const start = numericAxis.scale.map(point[0]);
@@ -361,6 +385,8 @@ export const selectBarRectangles: (
     selectXAxisTicks,
     selectYAxisTicks,
     selectBarPosition,
+    (state: RechartsRootState, id: GraphicalItemId, isPanorama: PanoramaId) =>
+      selectCategoryBarPositions(state, id, isPanorama)?.get(id),
     selectChartLayout,
     selectChartDataState,
     selectAxisBandSize,
@@ -377,6 +403,7 @@ export const selectBarRectangles: (
     xAxisTicks,
     yAxisTicks,
     pos: BarPositionPosition | undefined,
+    categoryPosition: CategoryBarPosition | undefined,
     layout: LayoutType,
     { chartData },
     bandSize,
@@ -415,6 +442,7 @@ export const selectBarRectangles: (
       layout,
       barSettings,
       pos,
+      categoryPosition,
       parentViewBox: axisViewBox,
       bandSize,
       xAxis,

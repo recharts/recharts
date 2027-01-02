@@ -127,6 +127,18 @@ describe.skipIf(!es6EntryExists)('tree-shaking: bundle sizes', () => {
 
 const srcDirectory = path.resolve(__dirname, '..', 'src');
 
+describe('tree-shaking: centered bars are opt-in', () => {
+  it('includes the category layout only when CenterBarsInCategory is imported', async () => {
+    const bars = ['BarChart', 'Bar', 'XAxis', 'YAxis'];
+    const defaultChart = await getModuleGraph(bars);
+    const centeredChart = await getModuleGraph([...bars, 'CenterBarsInCategory']);
+
+    const layout = path.join(srcDirectory, 'state', 'selectors', 'combiners', 'combineCategoryBarOffsets.ts');
+    expect(defaultChart.some(node => node.id === layout && node.renderedLength > 0)).toBe(false);
+    expect(centeredChart.some(node => node.id === layout && node.renderedLength > 0)).toBe(true);
+  }, 60_000);
+});
+
 /**
  * Returns the src-relative paths of zoom modules that contribute code to a tree-shaken bundle of the given components.
  * A module counts as a zoom module when its path mentions zoom.
