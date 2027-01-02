@@ -676,26 +676,29 @@ const SetRadialBarTooltipEntrySettings = React.memo(
     InternalProps,
     'dataKey' | 'sectors' | 'stroke' | 'strokeWidth' | 'name' | 'hide' | 'fill' | 'tooltipType' | 'formatter' | 'id'
   > & { unthemedColors: UnthemedColors | undefined }) => {
-    const tooltipEntrySettings: TooltipPayloadConfiguration = {
-      dataDefinedOnItem: sectors.map(addEntryId),
-      getPosition: noop,
-      // The tooltip data are the sectors, so the entry here already includes the props of its Cell.
-      getEntryColor: sector => getEntryColor(sector, fill, stroke, unthemedColors),
-      settings: {
-        graphicalItemId: id,
-        stroke,
-        strokeWidth,
-        fill,
-        nameKey: undefined, // RadialBar does not have nameKey, why?
-        dataKey,
-        name: getTooltipNameProp(name, dataKey),
-        hide,
-        type: tooltipType,
-        color: fill,
-        unit: '', // Why does RadialBar not support unit?
-        formatter,
-      },
-    };
+    const tooltipEntrySettings: TooltipPayloadConfiguration = React.useMemo(
+      () => ({
+        dataDefinedOnItem: sectors.map(addEntryId),
+        getPosition: noop,
+        // The tooltip data are the sectors, so the entry here already includes the props of its Cell.
+        getEntryColor: sector => getEntryColor(sector, fill, stroke, unthemedColors),
+        settings: {
+          graphicalItemId: id,
+          stroke,
+          strokeWidth,
+          fill,
+          nameKey: undefined, // RadialBar does not have nameKey, why?
+          dataKey,
+          name: getTooltipNameProp(name, dataKey),
+          hide,
+          type: tooltipType,
+          color: fill,
+          unit: '', // Why does RadialBar not support unit?
+          formatter,
+        },
+      }),
+      [sectors, fill, stroke, unthemedColors, id, strokeWidth, dataKey, name, hide, tooltipType, formatter],
+    );
     return <SetTooltipEntrySettings tooltipEntrySettings={tooltipEntrySettings} />;
   },
 );
