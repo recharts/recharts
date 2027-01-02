@@ -408,8 +408,12 @@ const TickItemText = ({ tick, tickProps, value }: TickItemProps): ReactNode => {
   if (!tick) {
     return null;
   }
-  if (React.isValidElement(tick)) {
-    return React.cloneElement(tick, tickProps);
+  if (React.isValidElement<Partial<BaseTickContentProps>>(tick)) {
+    return React.cloneElement(tick, {
+      ...tickProps,
+      // The formatter that the element already has wins over the one from the axis
+      tickFormatter: tick.props.tickFormatter ?? tickProps.tickFormatter,
+    });
   }
   if (typeof tick === 'function') {
     return tick(tickProps);
@@ -447,6 +451,8 @@ const Ticks = (props: InternalPolarAngleAxisProps) => {
       ...customTickProps,
       index: i,
       payload: entry,
+      visibleTicksCount: ticks.length,
+      tickFormatter,
       x: lineCoord.x2,
       y: lineCoord.y2,
     };

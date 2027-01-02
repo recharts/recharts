@@ -822,6 +822,10 @@ export type BaseTickContentProps = {
   stroke: string;
   payload: CartesianTickItem;
   textAnchor: TextAnchor;
+  /**
+   * The `tickFormatter` prop of the axis.
+   * Custom ticks receive the original value in `payload.value`; call this function to get the formatted one.
+   */
   tickFormatter: TickFormatter | undefined;
   verticalAnchor: TextVerticalAnchor;
   visibleTicksCount: number;
