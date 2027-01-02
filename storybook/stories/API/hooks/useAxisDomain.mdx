@@ -4,7 +4,10 @@ These two hooks return the domain of the X and Y axes respectively.
 
 The domain can be either numeric or categorical, depending on the type of axis.
 
-Numeric domains will return an array of two numbers, representing the minimum and maximum values of the axis.
+For a numeric axis, these hooks return `[min, max]` before Recharts extends the scale to fit evenly spaced ticks.
+For example, `useYAxisDomain()` can return `[0, 9800]` while the last tick on the Y-axis is `10000`.
+Use `useXAxisTicks` or `useYAxisTicks` to read the rendered ticks.
+To position a chart element, map its value to pixels with `useXAxisScale` or `useYAxisScale`.
 
 Categorical domains will return an array of values, representing the categories on the axis.
 In case there are no data points, and in case of categorical axis that requires unique values but the data contains duplicates,
