@@ -109,16 +109,14 @@ export const selectTooltipDataKey = (
     return undefined;
   }
   const tooltipState = selectTooltipState(state);
+  let interaction = tooltipState.itemInteraction;
   if (tooltipEventType === 'axis') {
-    if (trigger === 'hover') {
-      return tooltipState.axisInteraction.hover.dataKey;
-    }
-    return tooltipState.axisInteraction.click.dataKey;
+    interaction = tooltipState.axisInteraction;
   }
   if (trigger === 'hover') {
-    return tooltipState.itemInteraction.hover.dataKey;
+    return interaction.hover.dataKey;
   }
-  return tooltipState.itemInteraction.click.dataKey;
+  return interaction.click.dataKey;
 };
 
 export const selectTooltipPayloadConfigurations: (

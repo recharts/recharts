@@ -17,7 +17,7 @@ describe('ZoomAndPan binding types', () => {
           wheel={{ ...defaultZoomWheelBindings, zoom: [{ reverse: true }] }}
           pointer={{ ...defaultZoomPointerBindings, pan: [] }}
           keyboard={{ ...defaultZoomKeyboardBindings, zoomIn: [{ key: 'z' }] }}
-          touch={{ ...defaultZoomTouchBindings, doubleTap: [] }}
+          touch={{ ...defaultZoomTouchBindings, reset: [] }}
         />
         <ZoomAndPan
           keyboard={{
@@ -43,8 +43,8 @@ describe('ZoomAndPan binding types', () => {
         <ZoomAndPan pointer={{ pan: [] }} />
         {/* @ts-expect-error TypeScript is correct here - every keyboard action must be listed */}
         <ZoomAndPan keyboard={{ zoomIn: [{ key: 'z' }] }} />
-        {/* @ts-expect-error TypeScript is correct here - every touch input must be listed */}
-        <ZoomAndPan touch={{ doubleTap: [] }} />
+        {/* @ts-expect-error TypeScript is correct here - every touch action must be listed */}
+        <ZoomAndPan touch={{ reset: [] }} />
       </>
     );
   });

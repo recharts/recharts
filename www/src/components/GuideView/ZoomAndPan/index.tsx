@@ -256,9 +256,11 @@ export function ZoomAndPanGuide() {
   }}
   touch={{
     ...defaultZoomTouchBindings,
-    twoFingers: [{ scale: 'zoom' }], // pinch without panning
-    doubleTap: [{ action: 'zoomIn' }],
-    doubleTapDrag: [{ action: 'select' }],
+    zoom: [{ kind: 'twoFingers' }],
+    pan: [], // pinch without panning
+    select: [{ kind: 'doubleTapDrag' }],
+    zoomIn: [{ kind: 'doubleTap' }],
+    reset: [],
   }}
 />`}</pre>
       <p>
@@ -303,17 +305,20 @@ export function ZoomAndPanGuide() {
       <pre>{`// Select with a plain drag instead of panning.
 <ZoomAndPan pointer={{ ...defaultZoomPointerBindings, pan: [], select: [{ kind: 'drag' }] }} />`}</pre>
       <p>
-        Touch bindings configure <code>oneFingerDrag</code>, <code>twoFingers</code>, <code>doubleTap</code> and{' '}
-        <code>doubleTapDrag</code>. Scale and translation can be enabled separately for two fingers, but handling either
-        claims the whole touch gesture from page scrolling. A one-finger pan can be limited to the plot or axis bands.
-        Double-tap can <code>reset</code>, <code>zoomIn</code> or <code>zoomOut</code>; double-tap-drag can{' '}
-        <code>zoom</code>, <code>pan</code> or <code>select</code>. Tooltip input is configured separately.
+        Touch actions <code>zoom</code> and <code>pan</code> accept <code>twoFingers</code> and{' '}
+        <code>doubleTapDrag</code> bindings, and <code>pan</code> also accepts <code>oneFingerDrag</code>.{' '}
+        <code>select</code> accepts <code>doubleTapDrag</code>; <code>zoomIn</code>, <code>zoomOut</code> and{' '}
+        <code>reset</code> accept <code>doubleTap</code>. Two fingers can zoom and pan at the same time, and binding
+        either claims the whole touch gesture from page scrolling. Limit a <code>oneFingerDrag</code> to some of the{' '}
+        <code>{`'plot'`}</code>, <code>{`'xAxis'`}</code> and <code>{`'yAxis'`}</code> with its <code>regions</code>.
+        Tooltip input is configured separately.
       </p>
       <pre>{`// Pan with one finger and select with double-tap-drag.
 <ZoomAndPan touch={{
   ...defaultZoomTouchBindings,
-  oneFingerDrag: [{ action: 'pan' }],
-  doubleTapDrag: [{ action: 'select' }],
+  zoom: [{ kind: 'twoFingers' }],
+  pan: [{ kind: 'twoFingers' }, { kind: 'oneFingerDrag' }],
+  select: [{ kind: 'doubleTapDrag' }],
 }} />`}</pre>
 
       <h2>Configuration</h2>
@@ -445,7 +450,8 @@ export function ZoomAndPanGuide() {
         pan there too, with the same keys as over the plot. The wheel then changes only the axis of the Brush, around
         the position under the pointer, or around the nearest edge of the window when the pointer is outside it. A
         double-click or double-tap resets that axis. Dragging always moves the Brush itself, and a touch pinch over it
-        is not supported. A separate gesture component must use the same axis as the Brush.
+        is not supported. The Brush follows the axis that the zoom gestures name. When they name different axes, it
+        follows the default axis, in either JSX order.
       </p>
       <CodeEditorWithPreview
         Component={BrushOverviewExample}

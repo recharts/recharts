@@ -1,7 +1,7 @@
 import { createSelector } from 'reselect';
 import type { RechartsRootState } from '../store';
 import { AxisId, defaultAxisId } from '../cartesianAxisSlice';
-import type { ValueAxisFit, ZoomControl } from '../zoomSlice';
+import type { ValueAxisFit } from '../zoomSlice';
 import { selectIsZoomSupported } from './zoomSelectors';
 import { selectChartLayout } from '../../context/chartLayoutContext';
 import {
@@ -37,9 +37,20 @@ import type { RechartsScale } from '../../util/scale/RechartsScale';
  * this module.
  */
 
-/** The zoom gesture whose axes the Brush follows, or `undefined` when the chart has none. The one mounted last wins. */
-const selectActiveZoomControl = (state: RechartsRootState): ZoomControl | undefined =>
-  Object.values(state.zoom.controls).pop();
+/**
+ * The axis id that the Brush follows on one dimension. Every zoom gesture has to name the same one.
+ * When they name different ids, the Brush uses the default axis, the same as a chart with no gestures.
+ * That does not depend on the order the gestures mounted.
+ */
+const selectBrushAxisId = (state: RechartsRootState, dimension: 'xAxisId' | 'yAxisId'): AxisId => {
+  const controls = Object.values(state.zoom.controls);
+  const first = controls[0];
+  if (first == null) {
+    return defaultAxisId;
+  }
+  const axisId = first[dimension];
+  return controls.every(control => control[dimension] === axisId) ? axisId : defaultAxisId;
+};
 
 /**
  * How far the zoom gestures of the chart can zoom in, or `undefined` when it has none. The gestures can have
@@ -55,8 +66,8 @@ export const selectGesturesMaxZoom = (state: RechartsRootState): number | undefi
 
 /**
  * The categorical axis that the visible data is measured along, or `undefined` in a chart that cannot
- * zoom. A Brush does not name an axis, so this is the axis that a zoom gesture names, then the axis with the
- * default id, like the axes use, and then the first one.
+ * zoom. A Brush does not name an axis, so this is the axis that every zoom gesture names, then the axis with the
+ * default id, like the axes use, and then the first one. When the gestures name different axes, the default id is used.
  */
 type CategoricalZoomAxis = { axisType: 'xAxis' | 'yAxis'; axisId: AxisId };
 
@@ -69,14 +80,15 @@ const selectCategoricalZoomAxis: (state: RechartsRootState) => CategoricalZoomAx
       selectChartLayout,
       (state: RechartsRootState) => state.cartesianAxis.xAxis,
       (state: RechartsRootState) => state.cartesianAxis.yAxis,
-      selectActiveZoomControl,
+      (state: RechartsRootState) => selectBrushAxisId(state, 'xAxisId'),
+      (state: RechartsRootState) => selectBrushAxisId(state, 'yAxisId'),
     ],
-    (layout, xAxes, yAxes, control): CategoricalZoomAxis | undefined => {
+    (layout, xAxes, yAxes, xAxisId, yAxisId): CategoricalZoomAxis | undefined => {
       if (layout === 'horizontal') {
-        return { axisType: 'xAxis', axisId: pickAxisId(xAxes, control?.xAxisId) };
+        return { axisType: 'xAxis', axisId: pickAxisId(xAxes, xAxisId) };
       }
       if (layout === 'vertical') {
-        return { axisType: 'yAxis', axisId: pickAxisId(yAxes, control?.yAxisId) };
+        return { axisType: 'yAxis', axisId: pickAxisId(yAxes, yAxisId) };
       }
       return undefined;
     },

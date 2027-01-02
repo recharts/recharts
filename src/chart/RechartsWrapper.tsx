@@ -21,7 +21,7 @@ import { focusAction, keyDownAction, blurAction } from '../state/keyboardEventsM
 import { useReportScale } from '../util/useReportScale';
 import { ExternalMouseEvents } from './types';
 import { externalEventAction } from '../state/externalEventsMiddleware';
-import { touchEventAction, touchStartAction } from '../state/touchEventsMiddleware';
+import { isPenPanTouch, touchEventAction, touchStartAction } from '../state/touchEventsMiddleware';
 import { ChartElementContext, createChartElementHost, MutableChartElementHost } from '../context/chartElementContext';
 import { TooltipPortalContext } from '../context/tooltipPortalContext';
 import { LegendPortalContext } from '../context/legendPortalContext';
@@ -328,7 +328,10 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
 
     const myOnMouseEnter = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
-        dispatch(isOnPlotOverlay(e.target) ? mouseLeaveChart() : mouseMoveAction(e));
+        // Prevented while a pen pans the chart, as for mousemove below.
+        if (!e.defaultPrevented) {
+          dispatch(isOnPlotOverlay(e.target) ? mouseLeaveChart() : mouseMoveAction(e));
+        }
         dispatch(externalEventAction({ handler: onMouseEnter, reactEvent: e }));
       },
       [dispatch, onMouseEnter],
@@ -444,7 +447,7 @@ export const RechartsWrapper = forwardRef<HTMLDivElement | null, RechartsWrapper
      */
     const myOnTouchMove = useCallback(
       (e: React.TouchEvent<HTMLDivElement>) => {
-        if (dispatchTouchEvents) {
+        if (dispatchTouchEvents && !isPenPanTouch(e.nativeEvent)) {
           const onOverlay = isTouchOnPlotOverlay(e);
           // The middleware shows no tooltip for two fingers, but it must know about them even over an overlay.
           if (!onOverlay || e.touches?.length > 1) {

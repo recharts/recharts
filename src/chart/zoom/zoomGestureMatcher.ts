@@ -103,7 +103,7 @@ const defaultMaxZoom = () => DEFAULT_MAX_ZOOM;
 
 /**
  * Returns a function that tells which `ZoomAndPan` bindings an input event matches, such as
- * `'wheel.zoom'` for Ctrl + wheel or `'touch.twoFingers.zoom'` for a pinch. It runs the same
+ * `'wheel.zoom'` for Ctrl + wheel or `'touch.zoom'` for a pinch. It runs the same
  * decisions as the installed gestures, with the chart's current gesture settings and geometry, and
  * changes nothing on the chart. Use it in developer tools to explain what an input does.
  *
