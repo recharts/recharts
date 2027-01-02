@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, renderHook, screen } from '@testing-library/react';
 import { useElementSize, UseElementSizeOptions } from '../../src/util/useElementSize';
 import { getMockDomRect } from '../helper/mockGetBoundingClientRect';
+import { stubPrintMedia } from '../helper/stubPrintMedia';
 import { Size } from '../../src/util/types';
 
 /**
@@ -250,6 +251,100 @@ describe('useElementSize', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('when the page switches to its print layout', () => {
+    it('measures at once in both directions, even with a throttle', () => {
+      const { setPrinting } = stubPrintMedia();
+      const onResize = vi.fn();
+      const { node, resize } = createMeasuredNode({ width: 1600, height: 300 });
+      const { result } = renderHook(() => useElementSize({ ...borderBoxOptions, throttleMs: 200, onResize }));
+      act(() => {
+        result.current[1](node);
+      });
+
+      resize({ width: 700, height: 300 });
+      setPrinting(true);
+      expect(result.current[0]).toEqual({ width: 700, height: 300 });
+      expect(onResize).toHaveBeenLastCalledWith({ width: 700, height: 300 });
+
+      resize({ width: 1600, height: 300 });
+      setPrinting(false);
+      expect(result.current[0]).toEqual({ width: 1600, height: 300 });
+      expect(onResize).toHaveBeenLastCalledWith({ width: 1600, height: 300 });
+    });
+
+    it.each([
+      { printStyles: 'hide the element', measured: { width: 0, height: 0 }, expected: { width: 1600, height: 300 } },
+      {
+        printStyles: 'collapse its height',
+        measured: { width: 700, height: 0 },
+        expected: { width: 700, height: 300 },
+      },
+    ])('keeps the last size of a dimension when print styles $printStyles', ({ measured, expected }) => {
+      const { setPrinting } = stubPrintMedia();
+      const { node, resize } = createMeasuredNode({ width: 1600, height: 300 });
+      const { result } = renderHook(() => useElementSize(borderBoxOptions));
+      act(() => {
+        result.current[1](node);
+      });
+
+      resize(measured);
+      setPrinting(true);
+      expect(result.current[0]).toEqual(expected);
+
+      // Print emulation, unlike printing, also notifies ResizeObserver
+      act(() => {
+        resizeObserverCallback?.([]);
+      });
+      expect(result.current[0]).toEqual(expected);
+    });
+
+    it('clears the size of an element that is visible only on paper', () => {
+      const { setPrinting } = stubPrintMedia();
+      const { node, resize } = createMeasuredNode({ width: 0, height: 0 });
+      const { result } = renderHook(() => useElementSize(borderBoxOptions));
+      act(() => {
+        result.current[1](node);
+      });
+
+      resize({ width: 700, height: 300 });
+      setPrinting(true);
+      expect(result.current[0]).toEqual({ width: 700, height: 300 });
+
+      resize({ width: 0, height: 0 });
+      setPrinting(false);
+      expect(result.current[0]).toEqual({ width: 0, height: 0 });
+    });
+
+    it('does not call onResize when the size stays the same', () => {
+      const { setPrinting } = stubPrintMedia();
+      const onResize = vi.fn();
+      const { node } = createMeasuredNode({ width: 1600, height: 300 });
+      const { result } = renderHook(() => useElementSize({ ...borderBoxOptions, onResize }));
+      act(() => {
+        result.current[1](node);
+      });
+
+      setPrinting(true);
+      setPrinting(false);
+      expect(onResize).not.toHaveBeenCalled();
+    });
+
+    it('stops listening when the element detaches', () => {
+      const { listeners } = stubPrintMedia();
+      const { node } = createMeasuredNode({ width: 1600, height: 300 });
+      const { result } = renderHook(() => useElementSize(borderBoxOptions));
+      act(() => {
+        result.current[1](node);
+      });
+      expect(listeners.size).toBe(1);
+
+      act(() => {
+        result.current[1](null);
+      });
+      expect(listeners.size).toBe(0);
+    });
   });
 
   it('measures once and does not observe when observe is false', () => {

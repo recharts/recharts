@@ -3,6 +3,7 @@ import { MutableRefObject, ReactNode, useCallback, useEffect, useState } from 'r
 import { JavascriptAnimate } from './JavascriptAnimate';
 import { EasingInput } from './easing';
 import { useAnimationId } from '../util/useAnimationId';
+import { useIsPrinting } from '../util/printMedia';
 import { AnimationItem, AnimationMatchByProp, matchAnimationItems, matchByIndex } from './matchBy';
 import { useAnimationStartSnapshot } from './useAnimationStartSnapshot';
 import { CartesianLayout, PolarLayout } from '../util/types';
@@ -24,6 +25,7 @@ export function useAnimationCallbacks(
   handleAnimationEnd: () => void;
 } {
   const [isAnimating, setIsAnimating] = useState(false);
+  const isPrinting = useIsPrinting();
   if (!enabled && isAnimating) {
     setIsAnimating(false);
   }
@@ -42,7 +44,7 @@ export function useAnimationCallbacks(
     setIsAnimating(false);
   }, [onAnimationEnd]);
 
-  return { isAnimating, handleAnimationStart, handleAnimationEnd };
+  return { isAnimating: isAnimating && !isPrinting, handleAnimationStart, handleAnimationEnd };
 }
 
 /**

@@ -6,6 +6,7 @@ import { createEasingFunction, EasingInput } from './easing';
 import { useAnimationController } from './useAnimationController';
 import { Global } from '../util/Global';
 import { usePrefersReducedMotion } from '../util/usePrefersReducedMotion';
+import { useIsPrinting } from '../util/printMedia';
 import { JavascriptAnimation } from './AnimationHandle';
 import { RequestAnimationFrameTimeoutController } from './timeoutController';
 import { AnimationController } from './AnimationController';
@@ -51,6 +52,7 @@ export function JavascriptAnimate(outsideProps: JavascriptAnimateProps) {
   } = props;
 
   const prefersReducedMotion = usePrefersReducedMotion();
+  const isPrinting = useIsPrinting();
 
   const isActive = isActiveProp === 'auto' ? !Global.isSsr && !prefersReducedMotion : isActiveProp;
 
@@ -101,5 +103,5 @@ export function JavascriptAnimate(outsideProps: JavascriptAnimateProps) {
     setStyle(isActive ? from : to);
     return null;
   }
-  return children(Number(isActive ? style : to));
+  return children(Number(isActive && !isPrinting ? style : to));
 }

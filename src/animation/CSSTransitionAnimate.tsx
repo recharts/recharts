@@ -6,6 +6,7 @@ import { useAnimationController } from './useAnimationController';
 import { getTransitionVal } from './util';
 import { Global } from '../util/Global';
 import { usePrefersReducedMotion } from '../util/usePrefersReducedMotion';
+import { useIsPrinting } from '../util/printMedia';
 import { CSSTransitionAnimation } from './AnimationHandle';
 import { RequestAnimationFrameTimeoutController } from './timeoutController';
 import { EasingInput, NamedBezier } from './easing';
@@ -62,6 +63,7 @@ export function CSSTransitionAnimate(outsideProps: CSSTransitionAnimateProps) {
   } = props;
 
   const prefersReducedMotion = usePrefersReducedMotion();
+  const isPrinting = useIsPrinting();
 
   const isActive = isActiveProp === 'auto' ? !Global.isSsr && !prefersReducedMotion : isActiveProp;
 
@@ -115,7 +117,7 @@ export function CSSTransitionAnimate(outsideProps: CSSTransitionAnimateProps) {
     attributeName,
   ]);
 
-  if (!isActive) {
+  if (!isActive || isPrinting) {
     return children({
       [attributeName]: to,
     });

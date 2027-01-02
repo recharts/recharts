@@ -17,6 +17,7 @@ import { useIsPanorama, usePanoramaId } from './PanoramaContext';
 import { selectBrushDimensions, selectBrushSettings } from '../state/selectors/brushSelectors';
 import { useResponsiveContainerContext } from '../component/ResponsiveContainer';
 import { isPositiveNumber } from '../util/isWellBehavedNumber';
+import { useIsomorphicLayoutEffect } from '../util/printMedia';
 
 export const useViewBox = (): CartesianViewBoxRequired | undefined => {
   const panoramaId = usePanoramaId();
@@ -237,7 +238,7 @@ export const ReportChartSize = (props: {
     height = responsiveContainerCalculations.height > 0 ? responsiveContainerCalculations.height : heightFromProps;
   }
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!isPanorama && isPositiveNumber(width) && isPositiveNumber(height)) {
       dispatch(setChartSize({ width, height }));
     }
