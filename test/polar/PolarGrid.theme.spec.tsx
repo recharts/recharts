@@ -49,6 +49,24 @@ describe('PolarGrid theme', () => {
     expect(polygon).toHaveAttribute('fill', 'none');
   });
 
+  it('radialLines object overrides the theme for radial lines only', () => {
+    const { container } = rechartsTestRender(
+      <RechartsThemeProvider value={{ graphicalItems: [], grid: { stroke: 'gold', strokeWidth: 2 } }}>
+        <MyChart>
+          <PolarGrid radialLines={{ stroke: 'navy' }} />
+        </MyChart>
+      </RechartsThemeProvider>,
+    );
+
+    const line = getFirstAngleLine(container);
+    expect(line).toHaveAttribute('stroke', 'navy');
+    expect(line).toHaveAttribute('stroke-width', '2');
+
+    const polygon = getFirstConcentricPolygon(container);
+    expect(polygon).toHaveAttribute('stroke', 'gold');
+    expect(polygon).toHaveAttribute('stroke-width', '2');
+  });
+
   it('applies all grid styles from the theme', () => {
     const { container } = rechartsTestRender(
       <RechartsThemeProvider

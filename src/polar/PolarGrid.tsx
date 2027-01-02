@@ -70,11 +70,17 @@ interface PolarGridProps extends ZIndexable {
    */
   gridType?: 'polygon' | 'circle';
   /**
-   * Whether to render the radial lines extending from the inner radius to the outer edge at each angle.
-   * When false, only the circular or polygonal grid lines are rendered.
+   * Controls the radial lines extending from the inner radius to the outer edge at each angle.
+   *
+   * - `true`: radial lines have the same style as the concentric grid lines.
+   * - `false`: only the circular or polygonal grid lines are rendered.
+   * - `object`: SVG props merged on top of the grid style. They apply to the radial lines only,
+   *   so the radial and the concentric lines can look different.
+   *
    * @defaultValue true
+   * @example <PolarGrid stroke="#ccc" radialLines={{ stroke: '#888', strokeDasharray: '3 3' }} />
    */
-  radialLines?: boolean;
+  radialLines?: boolean | SVGProps<SVGLineElement>;
   /**
    * @defaultValue 0
    */
@@ -168,8 +174,11 @@ const PolarAngles: React.FC<PropsWithDefaults> = (props: PropsWithDefaults) => {
   if (!polarAngles || !polarAngles.length || !radialLines) {
     return null;
   }
+  // The same `key` on all lines would leave stale lines behind when the angles change
+  const { key, ...radialLineProps } = svgPropertiesNoEvents(radialLines);
   const polarAnglesProps = {
     ...svgPropertiesNoEvents(props),
+    ...radialLineProps,
   };
 
   return (
