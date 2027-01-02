@@ -10,6 +10,7 @@ import {
 import { CustomScaleDefinition } from '../../../util/scale/CustomScaleDefinition';
 import { AxisRange } from '../axisSelectors';
 import { upperFirst } from '../../../util/DataUtils';
+import { isWellBehavedNumber } from '../../../util/isWellBehavedNumber';
 
 const d3ScaleByName: ReadonlyMap<string, unknown> = new Map(Object.entries(d3Scales));
 
@@ -25,6 +26,38 @@ function getD3ScaleFromType<Domain extends CategoricalDomainItem = CategoricalDo
     return prefixedScale();
   }
   return undefined;
+}
+
+/**
+ * Continuous scales (linear, log, time...) use only as many values from the domain as there are in the range, which is two.
+ * The domain of a category axis has all the categories in it, so everything after the second one
+ * would end up outside of the chart. So here we only keep the smallest and the largest category.
+ */
+function combineDomainOfScale<Domain extends CategoricalDomainItem>(
+  scale: CustomScaleDefinition<Domain>,
+  axisDomain: ReadonlyArray<Domain>,
+): ReadonlyArray<Domain> {
+  const isContinuous = scale.invert != null && scale.bandwidth == null;
+  if (!isContinuous || axisDomain.length <= 2) {
+    return axisDomain;
+  }
+  let min: Domain | undefined, max: Domain | undefined;
+  for (const value of axisDomain) {
+    if (isWellBehavedNumber(Number(value))) {
+      if (min === undefined || Number(value) < Number(min)) {
+        min = value;
+      }
+      if (max === undefined || Number(value) > Number(max)) {
+        max = value;
+      }
+    }
+  }
+  if (min === undefined || max === undefined) {
+    return axisDomain;
+  }
+  // Categories render in the order of the data, so descending data make a descending axis
+  const isDescending = axisDomain[0] === max && axisDomain[axisDomain.length - 1] === min;
+  return isDescending ? [max, min] : [min, max];
 }
 
 /**
@@ -65,7 +98,7 @@ export function combineConfiguredScaleInternal<Domain extends CategoricalDomainI
   axisRange: AxisRange,
 ): CustomScaleDefinition<Domain> | undefined {
   if (typeof scale === 'function') {
-    return scale.copy().domain(axisDomain).range(axisRange);
+    return scale.copy().domain(combineDomainOfScale(scale, axisDomain)).range(axisRange);
   }
   if (scale == null) {
     return undefined;
@@ -74,7 +107,7 @@ export function combineConfiguredScaleInternal<Domain extends CategoricalDomainI
   if (d3ScaleFunction == null) {
     return undefined;
   }
-  d3ScaleFunction.domain(axisDomain).range(axisRange);
+  d3ScaleFunction.domain(combineDomainOfScale(d3ScaleFunction, axisDomain)).range(axisRange);
   return d3ScaleFunction;
 }
 

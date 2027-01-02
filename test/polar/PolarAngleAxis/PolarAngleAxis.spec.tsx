@@ -2796,67 +2796,67 @@ describe('<PolarAngleAxis />', () => {
       expect(angleAxisScaleSpy).toHaveBeenCalledTimes(2);
 
       expectLastCalledWithScale(angleAxisScaleSpy, {
-        domain: [420, 460, 999, 500, 864, 650, 765, 365],
+        domain: [365, 999],
         range: [-270, 90],
       });
 
       expect(angleAxisTicksSpy).toHaveBeenLastCalledWith([
         {
-          coordinate: -24172.926148617094,
+          coordinate: -2379.4973274397203,
           index: 0,
           offset: 0,
           value: 1,
         },
         {
-          coordinate: -21429.954757673444,
+          coordinate: -2131.6638419934484,
           index: 1,
           offset: 0,
           value: 2,
         },
         {
-          coordinate: -19825.41935342046,
+          coordinate: -1986.6905465843572,
           index: 2,
           offset: 0,
           value: 3,
         },
         {
-          coordinate: -18686.983366729797,
+          coordinate: -1883.830356547177,
           index: 3,
           offset: 0,
           value: 4,
         },
         {
-          coordinate: -17803.943812512767,
+          coordinate: -1804.045794728164,
           index: 4,
           offset: 0,
           value: 5,
         },
         {
-          coordinate: -17082.44796247681,
+          coordinate: -1738.857061138086,
           index: 5,
           offset: 0,
           value: 6,
         },
         {
-          coordinate: -16472.431913188248,
+          coordinate: -1683.7407722214384,
           index: 6,
           offset: 0,
           value: 7,
         },
         {
-          coordinate: -15944.011975786148,
+          coordinate: -1635.996871100906,
           index: 7,
           offset: 0,
           value: 8,
         },
         {
-          coordinate: -15477.912558223828,
+          coordinate: -1593.8837657289946,
           index: 8,
           offset: 0,
           value: 9,
         },
         {
-          coordinate: -15060.972421569122,
+          coordinate: -1556.2123092818927,
           index: 9,
           offset: 0,
           value: 10,

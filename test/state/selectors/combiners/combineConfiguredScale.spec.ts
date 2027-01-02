@@ -53,4 +53,22 @@ describe('combineConfiguredScaleInternal', () => {
     expect(result.domain()).toEqual(testDomain);
     expect(result.range()).toEqual(testRange);
   });
+
+  it('reduces a domain with many categories to the smallest and the largest one in continuous scales', () => {
+    expect(combineConfiguredScaleInternal('log', [1, 10, 100, 1000], testRange)?.domain()).toEqual([1, 1000]);
+    expect(combineConfiguredScaleInternal(scaleLinear(), [20, 10, 50, 30], testRange)?.domain()).toEqual([10, 50]);
+    const dates = [new Date(3000), new Date(1000), new Date(2000)];
+    expect(combineConfiguredScaleInternal('time', dates, testRange)?.domain()).toEqual([dates[1], dates[0]]);
+  });
+
+  it('keeps the direction of descending categories in continuous scales', () => {
+    expect(combineConfiguredScaleInternal('log', [1000, 100, 10, 1], testRange)?.domain()).toEqual([1000, 1]);
+  });
+
+  it('keeps all categories in scales that are not continuous', () => {
+    expect(combineConfiguredScaleInternal('band', [10, 20, 50], testRange)?.domain()).toEqual([10, 20, 50]);
+    expect(combineConfiguredScaleInternal('point', [10, 20, 50], testRange)?.domain()).toEqual([10, 20, 50]);
+    expect(combineConfiguredScaleInternal('ordinal', [10, 20, 50], testRange)?.domain()).toEqual([10, 20, 50]);
+    expect(combineConfiguredScaleInternal('quantile', [10, 20, 50], testRange)?.domain()).toEqual([10, 20, 50]);
+  });
 });
