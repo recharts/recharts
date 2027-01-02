@@ -19,7 +19,7 @@ export function usePrefersReducedMotion(): boolean {
   });
 
   useEffect(() => {
-    if (!window.matchMedia) {
+    if (Global.isSsr || !window.matchMedia) {
       return;
     }
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -27,6 +27,8 @@ export function usePrefersReducedMotion(): boolean {
       setPrefersReducedMotion(mediaQuery.matches);
     };
     mediaQuery.addEventListener('change', handleChange);
+    // The preference may have changed between the initial render and subscribing.
+    handleChange();
     // eslint-disable-next-line consistent-return
     return () => {
       mediaQuery.removeEventListener('change', handleChange);
