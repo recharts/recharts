@@ -38,7 +38,7 @@ describe('<PieChart />', () => {
       </PieChart>,
     );
 
-    expectPieSectors(container, [{ d: 'M 285,205 A 80,80,0, 1,0, 285,205.0014 L 205,205 Z' }]);
+    expectPieSectors(container, [{ d: 'M 285,205 A 80,80,0,0,0,125,205 A 80,80,0,0,0,285,205 Z' }]);
   });
 
   test('render 4 equal sectors in PieChart with 4 data points', () => {
