@@ -5,7 +5,7 @@ import { isNan } from './DataUtils';
  * see https://www.w3.org/TR/css-syntax-3/#number-token-diagram
  */
 const MULTIPLY_OR_DIVIDE_REGEX =
-  /(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[a-zA-Z%]*)([*/])(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[a-zA-Z%]*)/;
+  /((?:(?<=^|[+\-*/])-)?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[a-zA-Z%]*)([*/])(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[a-zA-Z%]*)/;
 const ADD_OR_SUBTRACT_REGEX =
   /(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[a-zA-Z%]*)([+-])(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[a-zA-Z%]*)/;
 const CSS_LENGTH_UNIT_REGEX = /^(px|cm|vh|vw|em|rem|%|mm|in|pt|pc|ex|ch|vmin|vmax|Q)$/;
