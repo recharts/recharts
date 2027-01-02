@@ -5,7 +5,7 @@ import { isNan } from './DataUtils';
  * see https://www.w3.org/TR/css-syntax-3/#number-token-diagram
  */
 const MULTIPLY_OR_DIVIDE_REGEX =
-  /((?:(?<=^|[+\-*/])-)?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[a-zA-Z%]*)([*/])(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[a-zA-Z%]*)/;
+  /(^|[+\-*/])(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[a-zA-Z%]*)([*/])(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[a-zA-Z%]*)/;
 const ADD_OR_SUBTRACT_REGEX =
   /(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[a-zA-Z%]*)([+-])(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[a-zA-Z%]*)/;
 const CSS_LENGTH_UNIT_REGEX = /^(px|cm|vh|vw|em|rem|%|mm|in|pt|pc|ex|ch|vmin|vmax|Q)$/;
@@ -134,14 +134,14 @@ function calculateArithmetic(expr: string | undefined): string {
 
   let newExpr = expr;
   while (newExpr.includes('*') || newExpr.includes('/')) {
-    const [, leftOperand, operator, rightOperand] = MULTIPLY_OR_DIVIDE_REGEX.exec(newExpr) ?? [];
+    const [, prefix = '', leftOperand, operator, rightOperand] = MULTIPLY_OR_DIVIDE_REGEX.exec(newExpr) ?? [];
     const lTs = DecimalCSS.parse(leftOperand ?? '');
     const rTs = DecimalCSS.parse(rightOperand ?? '');
     const result = operator === '*' ? lTs.multiply(rTs) : lTs.divide(rTs);
     if (result.isNaN()) {
       return STR_NAN;
     }
-    newExpr = newExpr.replace(MULTIPLY_OR_DIVIDE_REGEX, result.toString());
+    newExpr = newExpr.replace(MULTIPLY_OR_DIVIDE_REGEX, () => `${prefix}${result.toString()}`);
   }
 
   while (/(?:^|[^eE])\+/.test(newExpr) || /[^eE]-\.?\d/.test(newExpr)) {
