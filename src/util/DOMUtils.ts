@@ -41,6 +41,8 @@ function createCacheKey(text: string | number, style: CSSProperties): string {
   return `${text}|${fontSize}|${fontFamily}|${fontWeight}|${fontStyle}|${letterSpacing}|${textTransform}`;
 }
 
+let textNode: Text | undefined, lastStyle: string | undefined;
+
 /**
  * Measure text using DOM (accurate but slower)
  * @param text - The text to measure
@@ -57,9 +59,15 @@ const measureTextWithDOM = (text: string | number, style: CSSProperties): Size =
       document.body.appendChild(measurementSpan);
     }
 
-    // Apply styles directly without unnecessary object creation
-    Object.assign(measurementSpan.style, SPAN_STYLE, style);
-    measurementSpan.textContent = `${text}`;
+    const newStyle = JSON.stringify(style);
+    if (textNode == null || textNode !== measurementSpan.firstChild || lastStyle !== newStyle) {
+      Object.assign(measurementSpan.style, SPAN_STYLE, style);
+      textNode = document.createTextNode('');
+      measurementSpan.textContent = '';
+      measurementSpan.appendChild(textNode);
+      lastStyle = newStyle;
+    }
+    textNode.data = `${text}`;
 
     const rect = measurementSpan.getBoundingClientRect();
     return { width: rect.width, height: rect.height };

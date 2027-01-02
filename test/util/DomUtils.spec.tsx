@@ -7,6 +7,7 @@ import {
   configureTextMeasurement,
   getTextMeasurementConfig,
 } from '../../src/util/DOMUtils';
+import { assertNotNull } from '../helper/assertNotNull';
 import { mockGetBoundingClientRect } from '../helper/mockGetBoundingClientRect';
 
 describe('DOMUtils', () => {
@@ -83,6 +84,66 @@ describe('DOMUtils', () => {
     getStringSize('test', { fontSize: '16px' });
 
     expect(getStringCacheStats().size).toBe(2);
+  });
+
+  describe('style of the measurement element', () => {
+    const getSpan = (): HTMLElement => {
+      const span = document.getElementById('recharts_measurement_span');
+      assertNotNull(span);
+      return span;
+    };
+
+    test('is set once for many texts that have the same style', () => {
+      getStringSize('first', { fontSize: '14px' });
+      const span = getSpan();
+      const setFontSize = vi.spyOn(span.style, 'fontSize', 'set');
+
+      getStringSize('second', { fontSize: '14px' });
+      getStringSize('third', { fontSize: '14px' });
+      expect(span.textContent).toBe('third');
+      expect(setFontSize).toHaveBeenCalledTimes(0);
+
+      getStringSize('third', { fontSize: '20px' });
+      expect(setFontSize).toHaveBeenCalledTimes(1);
+      expect(setFontSize).toHaveBeenCalledWith('20px');
+    });
+
+    test('is set again after another copy of Recharts has measured a text with the same element', () => {
+      getStringSize('first', { fontSize: '14px' });
+      const span = getSpan();
+      span.style.fontSize = '30px';
+      span.textContent = 'first';
+
+      getStringSize('second', { fontSize: '14px' });
+      expect(span.style.fontSize).toBe('14px');
+      expect(span.textContent).toBe('second');
+    });
+
+    test('is set again when the same properties come in another order', () => {
+      getStringSize('first', { font: '10px serif', fontSize: '20px' });
+      expect(getSpan().style.fontSize).toBe('20px');
+      getStringSize('second', { fontSize: '20px', font: '10px serif' });
+      expect(getSpan().style.fontSize).toBe('10px');
+    });
+
+    test('is set again when the same style object has a new value', () => {
+      const style = { fontSize: '14px' };
+      getStringSize('first', style);
+      style.fontSize = '20px';
+      getStringSize('second', style);
+      expect(getSpan().style.fontSize).toBe('20px');
+    });
+
+    test('is set on a new element after the old one was removed', () => {
+      getStringSize('first', { fontSize: '14px' });
+      const oldSpan = getSpan();
+      oldSpan.remove();
+
+      getStringSize('second', { fontSize: '14px' });
+      expect(getSpan()).not.toBe(oldSpan);
+      expect(getSpan().style.position).toBe('absolute');
+      expect(getSpan().style.fontSize).toBe('14px');
+    });
   });
 
   test('configureTextMeasurement should update configuration', () => {
