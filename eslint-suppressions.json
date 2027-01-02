@@ -455,9 +455,6 @@
   "src/polar/RadialBar.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 12
-    },
-    "react-perf/jsx-no-new-object-as-prop": {
-      "count": 1
     }
   },
   "src/state/cartesianAxisSlice.ts": {
