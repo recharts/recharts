@@ -696,6 +696,71 @@ function resolveHaloSettings(halo: Props['halo']): TextHaloProps | undefined {
   return halo;
 }
 
+/**
+ * Where the first line of text starts, relative to `y`.
+ */
+type FirstLineOffset = {
+  /**
+   * The `dy` of the first line, a CSS length such as `-0.645em`. Empty when it cannot be computed.
+   */
+  dy: string;
+  /**
+   * Extra shift in user units (px), added to the `y` of the first line.
+   * Used for the part of the offset that cannot share a unit with `dy`.
+   */
+  y: number;
+};
+
+/**
+ * Reads a reduced CSS length as px, which is what SVG user units are.
+ * Returns null for relative units such as `em`, and for an empty string.
+ */
+function absoluteLengthToPx(length: string): number | null {
+  if (length === '') {
+    return null;
+  }
+  const px = Number(length.endsWith('px') ? length.slice(0, -2) : length);
+  return Number.isFinite(px) ? px : null;
+}
+
+function getFirstLineOffset(
+  verticalAnchor: TextVerticalAnchor,
+  lineCount: number,
+  lineHeight: number | string,
+  capHeight: number | string,
+): FirstLineOffset {
+  switch (verticalAnchor) {
+    case 'start':
+      return { dy: reduceCSSCalc(`calc(${capHeight})`), y: 0 };
+    case 'middle': {
+      const linesUp = `${(lineCount - 1) / 2} * -${lineHeight}`;
+      const halfCapHeight = `${capHeight} / 2`;
+      const combined = reduceCSSCalc(`calc(${linesUp} + (${halfCapHeight}))`);
+      if (combined !== '') {
+        return { dy: combined, y: 0 };
+      }
+      /*
+       * The two terms have different units, for example a px lineHeight and the default 0.71em capHeight.
+       * SVG `dy` cannot hold an expression like `-20px + 0.355em`,
+       * so the term that is in px moves to the `y` of the first line and the other one stays in `dy`.
+       */
+      const linesUpValue = reduceCSSCalc(`calc(${linesUp})`);
+      const halfCapHeightValue = reduceCSSCalc(`calc(${halfCapHeight})`);
+      const linesUpPx = absoluteLengthToPx(linesUpValue);
+      if (linesUpPx != null) {
+        return { dy: halfCapHeightValue, y: linesUpPx };
+      }
+      const halfCapHeightPx = absoluteLengthToPx(halfCapHeightValue);
+      if (halfCapHeightPx != null) {
+        return { dy: linesUpValue, y: halfCapHeightPx };
+      }
+      return { dy: '', y: 0 };
+    }
+    default:
+      return { dy: reduceCSSCalc(`calc(${lineCount - 1} * -${lineHeight})`), y: 0 };
+  }
+}
+
 export const textDefaultProps = {
   angle: 0,
   breakAll: false,
@@ -902,18 +967,8 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
     return null;
   }
 
-  let startDy: string;
-  switch (verticalAnchor) {
-    case 'start':
-      startDy = reduceCSSCalc(`calc(${capHeight})`);
-      break;
-    case 'middle':
-      startDy = reduceCSSCalc(`calc(${(wordsByLines.length - 1) / 2} * -${lineHeight} + (${capHeight} / 2))`);
-      break;
-    default:
-      startDy = reduceCSSCalc(`calc(${wordsByLines.length - 1} * -${lineHeight})`);
-      break;
-  }
+  const firstLineOffset = getFirstLineOffset(verticalAnchor, wordsByLines.length, lineHeight, capHeight);
+  const firstLineY = firstLineOffset.y === 0 ? undefined : y + firstLineOffset.y;
 
   const transform = svgTransforms.length > 0 ? svgTransforms.join(' ') : undefined;
 
@@ -938,7 +993,12 @@ export const Text = forwardRef<SVGTextElement, Props>((outsideProps, ref) => {
           const words = line.words.join(breakAll ? '' : ' ');
           return (
             // duplicate words will cause duplicate keys which is why we add the array index here
-            <tspan x={x} dy={index === 0 ? startDy : lineHeight} key={`${words}-${index}`}>
+            <tspan
+              x={x}
+              y={index === 0 ? firstLineY : undefined}
+              dy={index === 0 ? firstLineOffset.dy : lineHeight}
+              key={`${words}-${index}`}
+            >
               {words}
             </tspan>
           );
