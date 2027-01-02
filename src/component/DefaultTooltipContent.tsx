@@ -120,6 +120,14 @@ function lodashLikeSortBy<T>(array: ReadonlyArray<T>, itemSorter: TooltipItemSor
 }
 
 /**
+ * An array of plain values, such as a label that comes directly from the data, is not enough:
+ * React would render its values without a separator.
+ */
+function containsReactElement(node: unknown): boolean {
+  return Array.isArray(node) ? node.some(containsReactElement) : React.isValidElement(node);
+}
+
+/**
  * This component is by default rendered inside the {@link Tooltip} component. You would not use it directly.
  *
  * You can use this component to customize the content of the tooltip,
@@ -239,7 +247,7 @@ export const DefaultTooltipContent = (props: Props) => {
   return (
     <div className={wrapperCN} style={finalStyle} {...accessibilityAttributes}>
       <p className={labelCN} style={finalLabelStyle}>
-        {React.isValidElement(finalLabel) ? finalLabel : `${finalLabel}`}
+        {containsReactElement(finalLabel) ? finalLabel : `${finalLabel}`}
       </p>
       {renderContent()}
     </div>

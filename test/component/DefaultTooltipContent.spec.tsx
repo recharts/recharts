@@ -67,6 +67,36 @@ describe('DefaultTooltipContent', () => {
     expect(tooltip[0]).toHaveTextContent('mock labelFormatterSOME NAME : SOME VALUE');
   });
 
+  it('renders every element when labelFormatter returns an array of React elements', () => {
+    const { container } = render(
+      <DefaultTooltipContent
+        {...mockProps}
+        labelFormatter={() => [<strong key="month">January</strong>, ' ', <em key="year">2026</em>]}
+      />,
+    );
+    const label = container.querySelector('.recharts-tooltip-label');
+    expect(label?.innerHTML).toBe('<strong>January</strong> <em>2026</em>');
+  });
+
+  it('renders every element when the label is an array of React elements', () => {
+    const { container } = render(
+      <DefaultTooltipContent
+        {...mockProps}
+        label={[<strong key="month">January</strong>, <em key="year">2026</em>]}
+        labelFormatter={undefined}
+      />,
+    );
+    const label = container.querySelector('.recharts-tooltip-label');
+    expect(label?.innerHTML).toBe('<strong>January</strong><em>2026</em>');
+  });
+
+  it('separates the values with a comma when the label is an array without React elements', () => {
+    const { container } = render(
+      <DefaultTooltipContent {...mockProps} label={['January', 2026]} labelFormatter={undefined} />,
+    );
+    expect(container.querySelector('.recharts-tooltip-label')).toHaveTextContent('January,2026');
+  });
+
   it('renders without crashing when payload contains null or undefined entries', () => {
     const mockPropsWithSparsePayload: DefaultTooltipContentProps = {
       ...mockProps,
