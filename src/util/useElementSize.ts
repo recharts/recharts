@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Size } from './types';
+import { subscribeToPrintMedia } from './printMedia';
 
 /**
  * Which box of an element to measure.
@@ -98,7 +99,8 @@ export type UseElementSizeOptions = {
    */
   initialSize: Size;
   /**
-   * If true, measures again whenever ResizeObserver reports that the element changed size.
+   * If true, measures again whenever ResizeObserver reports that the element changed size,
+   * and when the page switches to its print layout and back.
    * If false, measures once when the element attaches.
    */
   observe: boolean;
@@ -125,7 +127,8 @@ export type UseElementSizeOptions = {
    */
   extraDependencies?: ReadonlyArray<unknown>;
   /**
-   * Called with the measured size after every ResizeObserver notification, including the first one.
+   * Called with the measured size after every ResizeObserver notification, including the first one,
+   * and when the print layout changes the size.
    */
   onResize?: (size: Size) => void;
 };
@@ -139,6 +142,8 @@ export type UseElementSizeOptions = {
  */
 export type SetMeasuredElement = (node: HTMLElement | null) => void;
 
+const ZERO_SIZE: Size = { width: 0, height: 0 };
+
 function hasSignificantChange(previous: Size, next: Size, threshold: number): boolean {
   return Math.abs(previous.width - next.width) > threshold || Math.abs(previous.height - next.height) > threshold;
 }
@@ -147,7 +152,7 @@ function hasSignificantChange(previous: Size, next: Size, threshold: number): bo
  * Measures the layout size of a DOM element, and optionally keeps measuring it as it resizes.
  *
  * Every measurement reads the layout size from the element itself, see {@link getElementSize}.
- * ResizeObserver only tells this hook when to measure again.
+ * ResizeObserver and the print media query only tell this hook when to measure again.
  *
  * @param options see {@link UseElementSizeOptions}
  * @returns [size, setMeasuredElement]. Pass the setter to a DOM element ref like this: `<div ref={setMeasuredElement}>`
@@ -165,6 +170,7 @@ export function useElementSize(options: UseElementSizeOptions): [Size, SetMeasur
   } = options;
   const [size, setSize] = useState<Size>(initialSize);
   const elementRef = useRef<HTMLElement | null>(null);
+  const lastMeasuredRef = useRef<Size>(initialSize);
   const stopObservingRef = useRef<(() => void) | null>(null);
   /*
    * A ref keeps the ResizeObserver from being re-created when the onResize function changes.
@@ -177,15 +183,20 @@ export function useElementSize(options: UseElementSizeOptions): [Size, SetMeasur
 
   const shouldMeasure = !observe || measureWithoutResizeObserver || typeof ResizeObserver !== 'undefined';
 
-  const measure = useCallback((): Size | null => {
-    const node = elementRef.current;
-    if (node == null) {
-      return null;
-    }
-    const measured = getElementSize(node, box);
-    setSize(previous => (hasSignificantChange(previous, measured, threshold) ? measured : previous));
-    return measured;
-  }, [box, threshold]);
+  const measure = useCallback(
+    (fallbackForZero: Size): Size | null => {
+      const node = elementRef.current;
+      if (node == null) {
+        return null;
+      }
+      const { width, height } = getElementSize(node, box);
+      const measured = { width: width || fallbackForZero.width, height: height || fallbackForZero.height };
+      lastMeasuredRef.current = measured;
+      setSize(previous => (hasSignificantChange(previous, measured, threshold) ? measured : previous));
+      return measured;
+    },
+    [box, threshold],
+  );
 
   const setMeasuredElement = useCallback(
     (node: HTMLElement | null) => {
@@ -198,13 +209,13 @@ export function useElementSize(options: UseElementSizeOptions): [Size, SetMeasur
         return;
       }
 
-      measure();
+      measure(ZERO_SIZE);
 
       if (!observe || typeof ResizeObserver === 'undefined') {
         return;
       }
       const onObserved = () => {
-        const measured = measure();
+        const measured = measure(ZERO_SIZE);
         if (measured != null) {
           onResizeRef.current?.(measured);
         }
@@ -224,8 +235,17 @@ export function useElementSize(options: UseElementSizeOptions): [Size, SetMeasur
       const observer = new ResizeObserver(callback ?? onObserved);
       // Observe the same box that this hook measures, so that a padding or border change notifies too
       observer.observe(node, { box });
+      const unsubscribeFromPrintMedia = subscribeToPrintMedia(isPrinting => {
+        const previous = lastMeasuredRef.current;
+        // Print styles often hide an element or collapse its height. A chart without a size unmounts, so keep the last one.
+        const measured = measure(isPrinting ? previous : ZERO_SIZE);
+        if (measured != null && hasSignificantChange(previous, measured, 0)) {
+          onResizeRef.current?.(measured);
+        }
+      });
       stopObservingRef.current = () => {
         observer.disconnect();
+        unsubscribeFromPrintMedia();
         if (timerId !== undefined) {
           clearTimeout(timerId);
           timerId = undefined;
@@ -237,7 +257,7 @@ export function useElementSize(options: UseElementSizeOptions): [Size, SetMeasur
 
   useEffect(() => {
     if (observe && shouldMeasure) {
-      measure();
+      measure(ZERO_SIZE);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [measure, observe, shouldMeasure, ...extraDependencies]);

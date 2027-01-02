@@ -321,6 +321,7 @@
   "es6/util/isWellBehavedNumber.js",
   "es6/util/payload",
   "es6/util/payload/getUniqPayload.js",
+  "es6/util/printMedia.js",
   "es6/util/propsAreEqual.js",
   "es6/util/resolveDefaultProps.js",
   "es6/util/round.js",

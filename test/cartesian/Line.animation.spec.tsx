@@ -2169,8 +2169,8 @@ describe('Line animation', () => {
     });
 
     it('keeps Line children mounted and restores labels when animation is interrupted', () => {
-      vi.stubGlobal('matchMedia', () => ({
-        matches: true,
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query === '(prefers-reduced-motion: reduce)',
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
       }));
