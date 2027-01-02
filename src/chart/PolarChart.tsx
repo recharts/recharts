@@ -1,4 +1,4 @@
-import { forwardRef } from 'react';
+import { forwardRef, useMemo } from 'react';
 import * as React from 'react';
 import { ChartOptions } from '../state/optionsSlice';
 import { RechartsStoreProvider } from '../state/RechartsStoreProvider';
@@ -75,16 +75,19 @@ export const PolarChart = forwardRef<SVGSVGElement, PolarChartOptions>(function 
 
   const { chartName, defaultTooltipEventType, validateTooltipEventTypes, tooltipPayloadSearcher } = props;
 
-  const options: ChartOptions = {
-    chartName,
-    defaultTooltipEventType,
-    validateTooltipEventTypes,
-    tooltipPayloadSearcher,
-    eventEmitter: undefined,
-  };
+  const preloadedState = useMemo(() => {
+    const options: ChartOptions = {
+      chartName,
+      defaultTooltipEventType,
+      validateTooltipEventTypes,
+      tooltipPayloadSearcher,
+      eventEmitter: undefined,
+    };
+    return { options };
+  }, [chartName, defaultTooltipEventType, validateTooltipEventTypes, tooltipPayloadSearcher]);
 
   return (
-    <RechartsStoreProvider preloadedState={{ options }} reduxStoreName={polarChartProps.id ?? chartName}>
+    <RechartsStoreProvider preloadedState={preloadedState} reduxStoreName={polarChartProps.id ?? chartName}>
       <ChartDataContextProvider chartData={polarChartProps.data} />
       <ReportMainChartProps layout={layout} margin={polarChartProps.margin} />
       <ReportEventSettings
